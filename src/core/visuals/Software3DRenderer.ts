@@ -103,15 +103,90 @@ export class Software3DRenderer {
         return geom;
     }
 
-    public static getTransformedBossGeometry(_phase: number, _time: number): Geometry {
-        const baseBox = [
-            { x: -0.5, y: -0.5, z: -0.5 }, { x: 0.5, y: -0.5, z: -0.5 },
-            { x: 0.5, y: 0.5, z: -0.5 }, { x: -0.5, y: 0.5, z: -0.5 },
-            { x: -0.5, y: -0.5, z: 0.5 }, { x: 0.5, y: -0.5, z: 0.5 },
-            { x: 0.5, y: 0.5, z: 0.5 }, { x: -0.5, y: 0.5, z: 0.5 },
-        ];
-        const vertices = baseBox.map((v) => ({ x: v.x, y: v.y, z: v.z * 0.9 }));
-        return { vertices, faces: Software3DRenderer.BOX_GEOMETRY.faces };
+    /**
+     * Prime Aphelion's silhouette: a crowned, chamfered monolith (never a square — the player
+     * is the only perfect cube). From phase 2 it splits along a diagonal fracture that widens
+     * in phase 3. Geometry is built once per phase and cached.
+     */
+    public static readonly BOSS_OUTLINE: ReadonlyArray<{ x: number; y: number }> = [
+        { x: -0.30, y: -0.50 }, { x: 0.0, y: -0.62 }, { x: 0.30, y: -0.50 },
+        { x: 0.50, y: -0.16 }, { x: 0.42, y: 0.50 }, { x: -0.42, y: 0.50 }, { x: -0.50, y: -0.16 },
+    ];
+    /** Fracture line through the body (local units), from upper-right shoulder to lower-left foot. */
+    public static readonly BOSS_FRACTURE = { x1: 0.34, y1: -0.56, x2: -0.30, y2: 0.56 };
+
+    private static clipHalfPlane(poly: { x: number; y: number }[], nx: number, ny: number, c: number) {
+        // Keeps points with nx*x + ny*y >= c (Sutherland-Hodgman against one edge).
+        const out: { x: number; y: number }[] = [];
+        for (let i = 0; i < poly.length; i++) {
+            const p = poly[i];
+            const q = poly[(i + 1) % poly.length];
+            const dp = nx * p.x + ny * p.y - c;
+            const dq = nx * q.x + ny * q.y - c;
+            if (dp >= 0) out.push(p);
+            if ((dp >= 0) !== (dq >= 0)) {
+                const t = dp / (dp - dq);
+                out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+            }
+        }
+        return out;
+    }
+
+    private static mergeGeometries(parts: Geometry[]): Geometry {
+        const vertices: Vector3D[] = [];
+        const faces: Face[] = [];
+        for (const g of parts) {
+            const offset = vertices.length;
+            for (const v of g.vertices) vertices.push({ x: v.x, y: v.y, z: v.z });
+            for (const f of g.faces) faces.push({ indices: f.indices.map((i) => i + offset), color: f.color, baseNormal: f.baseNormal });
+        }
+        return { vertices, faces };
+    }
+
+    public static getTransformedBossGeometry(phase: number, _time: number): Geometry {
+        const cacheId = `boss-monolith:${phase}`;
+        const cached = this.geometryCache.get(cacheId);
+        if (cached) return cached;
+
+        const outline = this.BOSS_OUTLINE.map((p) => ({ x: p.x, y: p.y }));
+        const depth = phase === 1 ? 0.72 : phase === 2 ? 0.78 : 0.84;
+        let geom: Geometry;
+
+        if (phase <= 1) {
+            geom = this.getPrismGeometry(`${cacheId}:whole`, outline, depth);
+        } else {
+            const f = this.BOSS_FRACTURE;
+            const dx = f.x2 - f.x1;
+            const dy = f.y2 - f.y1;
+            const len = Math.hypot(dx, dy);
+            const nx = -dy / len;
+            const ny = dx / len;
+            const c = nx * f.x1 + ny * f.y1;
+            const gap = phase === 2 ? 0.035 : 0.075;
+            const shear = phase === 2 ? 0.0 : 0.04;
+
+            const sideA = this.clipHalfPlane(outline, nx, ny, c).map((p) => ({ x: p.x + nx * gap, y: p.y + ny * gap - shear }));
+            const sideB = this.clipHalfPlane(outline, -nx, -ny, -c).map((p) => ({ x: p.x - nx * gap, y: p.y - ny * gap + shear }));
+            geom = this.mergeGeometries([
+                this.getPrismGeometry(`${cacheId}:a`, sideA, depth),
+                this.getPrismGeometry(`${cacheId}:b`, sideB, depth * 0.92),
+            ]);
+        }
+
+        this.geometryCache.set(cacheId, geom);
+        return geom;
+    }
+
+    private static hslCache = new Map<string, { h: number; s: number; l: number }>();
+
+    private static parseHslCached(color: string): { h: number; s: number; l: number } {
+        let hit = this.hslCache.get(color);
+        if (hit) return hit;
+        const m = color.match(/hsla?\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%/);
+        hit = m ? { h: parseFloat(m[1]), s: parseFloat(m[2]), l: parseFloat(m[3]) } : { h: 142, s: 71, l: 58 };
+        if (this.hslCache.size > 512) this.hslCache.clear();
+        this.hslCache.set(color, hit);
+        return hit;
     }
 
     public static drawGeometry(
@@ -122,10 +197,10 @@ export class Software3DRenderer {
         _bossStageIdx: number = -1
     ) {
         const projected = this.vertexPool;
-        const hslMatch = baseHslColor.match(/hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)/);
-        const h = hslMatch ? parseFloat(hslMatch[1]) : 142;
-        const s = hslMatch ? parseFloat(hslMatch[2]) : 71;
-        const l = hslMatch ? parseFloat(hslMatch[3]) : 58;
+        const hsl = Software3DRenderer.parseHslCached(baseHslColor);
+        const h = hsl.h;
+        const s = hsl.s;
+        const l = hsl.l;
         
         const cosY = TrigLUT.cos(yaw), sinY = TrigLUT.sin(yaw);
         const cosP = TrigLUT.cos(pitch), sinP = TrigLUT.sin(pitch);
@@ -184,8 +259,18 @@ export class Software3DRenderer {
             faceCount++;
         }
 
-        const activeFaces = facesWithDepth.slice(0, faceCount);
-        activeFaces.sort((a, b) => b.avgZ - a.avgZ);
+        // In-place insertion sort (painter's order, far to near): face counts are tiny and this avoids
+        // allocating a sliced array and comparator closure on every draw call.
+        for (let i = 1; i < faceCount; i++) {
+            const item = facesWithDepth[i];
+            let j = i - 1;
+            while (j >= 0 && facesWithDepth[j].avgZ < item.avgZ) {
+                facesWithDepth[j + 1] = facesWithDepth[j];
+                j--;
+            }
+            facesWithDepth[j + 1] = item;
+        }
+        const activeFaces = facesWithDepth;
 
         ctx.save();
         ctx.globalAlpha = alpha;

@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/5/2026, 8:24:16 PM
+ [SYSTEM] Generated: 12/5/2026, 8:32:43 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -194,7 +194,8 @@
 │   ├── App.css
 │   ├── App.tsx
 │   ├── index.css
-│   └── main.tsx
+│   ├── main.tsx
+│   └── vite-env.d.ts
 ├── boxbattle_player_character.txt
 ├── eslint.config.js
 ├── index.html
@@ -7684,7 +7685,7 @@ import { MinionCollisionSystem } from "@/core/systems/MinionCollisionSystem";
 import { EntityResetService } from "@/core/systems/EntityResetService";
 import { setVec, copyVec, zeroVec } from "@/core/VecUtils";
 import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
-import { useSessionStore } from "@/store/useGameStore";
+import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
 
 export class Engine {
@@ -7706,6 +7707,7 @@ export class Engine {
   private springPlatforms: { rect: Rectangle; offsetY: number; velocityY: number }[] = [];
   private unsubPlatformImpact!: () => void;
   private unsubLoadStage!: () => void;
+  private unsubPhaseShift!: () => void;
 
   public activeDissolvePlatforms: DissolvePlatform[] = [];
   public activePogoPosts: PogoPost[] = [];
@@ -7804,7 +7806,16 @@ export class Engine {
       this.loadStage(stageIndex);
     });
 
+    this.unsubPhaseShift = this.world.events.subscribe("BOSS_PHASE_SHIFT", () => {
+      this.triggerPhaseBreak();
+    });
+
     this.rebuildPhysics();
+
+    // Dev-only console handle for tuning (e.g. __boxbattle.boss.health.currentHealth = 20). Stripped from production builds.
+    if (import.meta.env.DEV && typeof window !== "undefined") {
+      (window as unknown as { __boxbattle?: unknown }).__boxbattle = { engine: this, world: this.world, player: this.player, boss: this.boss };
+    }
 
     this.loop = new GameLoop(
       (dt) => this.update(dt),
@@ -7978,6 +7989,34 @@ export class Engine {
     this.stateProjection.project(this.player, this.boss);
   }
 
+  /**
+   * Phase break: the boss's new form announces itself and wipes the board. Every boss projectile
+   * shatters, pending warnings are cancelled and the boss is interrupted into a short recovery,
+   * so a phase transition is a breath for the player instead of a pile-up.
+   */
+  private triggerPhaseBreak() {
+    if (this.boss.isDead) return;
+    const bx = this.boss.position.x;
+    const by = this.boss.position.y;
+
+    for (const proj of this.pool.getActive()) {
+      if (proj.isActive && proj.ownerId === "boss") {
+        this.world.events.publishSpark(proj.position.x, proj.position.y, 0, "hsl(350, 82%, 58%)", true, 4);
+        proj.deactivate();
+      }
+    }
+    this.world.telegraphs.clear();
+
+    this.world.events.publishBlast(bx, by, "hsl(45, 100%, 65%)");
+    this.world.events.publishBlast(bx, by, "hsl(350, 100%, 70%)");
+    this.world.events.publishSpark(bx, by, 0, "hsl(350, 82%, 58%)", true, 36, "line");
+    useGameplayStore.getState().triggerGlitch(320);
+
+    this.boss.cooldownState.setDuration(1.4);
+    this.boss.stateMachine.changeState(this.boss.cooldownState);
+    setVec(this.boss.visualScale, 0.6, 1.45);
+  }
+
   private tickStageFanfare(dt: number) {
     if (!this.pendingStageFanfare) return;
     this.stageFanfareDelay -= dt;
@@ -8124,6 +8163,9 @@ export class Engine {
     }
     if (this.unsubLoadStage) {
       this.unsubLoadStage();
+    }
+    if (this.unsubPhaseShift) {
+      this.unsubPhaseShift();
     }
 
     this.encounterDirector.teardown();
@@ -9268,14 +9310,16 @@ export class ParticleRenderer {
       const sparkColor = p.startColor && p.endColor ? lerpHsl(p.startColor, p.endColor, pct) : p.color;
       ctx.fillStyle = getHslaColor(sparkColor, pct);
       ctx.globalAlpha = 1.0;
+      // One path + one fill per colour bucket instead of one per particle.
+      ctx.beginPath();
       for (let j = 0; j < bucket.length; j++) {
         const sp = bucket[j];
         const renderX = sp.x + (sp.vx * alpha * timeStep);
         const renderY = sp.y + (sp.vy * alpha * timeStep);
-        ctx.beginPath();
+        ctx.moveTo(renderX + sp.size, renderY);
         ctx.arc(renderX, renderY, sp.size, 0, Math.PI * 2);
-        ctx.fill();
       }
+      ctx.fill();
     }
 
     for (const [color, bucket] of dustBuckets) {
@@ -10096,8 +10140,7 @@ export class SimulationSystems {
       this.events.subscribe("BOSS_PHASE_SHIFT", () => {
         Camera.shake(18, 0.45);
         Camera.triggerHitStop(0.12);
-        const bossX = getBossX();
-        this.events.publishSpark(bossX, 1000, 0, "hsl(45, 100%, 65%)", true, 25);
+        // Visual burst for the phase break is emitted by Engine at the boss's actual position.
       })
     );
   }
@@ -11296,8 +11339,15 @@ import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHa
 import { useGameplayStore } from "@/store/useGameStore";
 import { renderTelegraphs } from "./TelegraphSystem";
 
+/** Note names for the C Dorian ladder the hit-confirm SFX climbs (see MUSIC_ARCHITECTURE.txt). */
+const DORIAN_NOTE_NAMES = ["C", "D", "E\u266D", "F", "G", "A", "B\u266D", "C", "D", "E\u266D", "F", "G"];
+
 export class WorldRenderer {
   private ctx: CanvasRenderingContext2D;
+  private lastCombo = 0;
+  private comboPopAt = 0;
+  private comboFadeFrom = 0;
+  private comboFadeAt = 0;
   private staticMap: StaticMapRenderer;
   private entityRenderer: EntityRenderer;
   private particleRenderer: ParticleRenderer;
@@ -11315,6 +11365,58 @@ export class WorldRenderer {
 
   public resetCache(): void {
     this.staticMap.resetCache();
+  }
+
+  /**
+   * Airborne combo readout. Mirrors the Dorian scale-degree the hit SFX is pitched to,
+   * so the number on screen and the rising pitch you hear tell the same story.
+   */
+  private renderComboReadout(now: number) {
+    const combo = useGameplayStore.getState().comboCounter;
+    if (combo > this.lastCombo) {
+      this.comboPopAt = now;
+    } else if (combo < this.lastCombo && this.lastCombo >= 2) {
+      this.comboFadeFrom = this.lastCombo;
+      this.comboFadeAt = now;
+    }
+    this.lastCombo = combo;
+
+    let shown = combo;
+    let opacity = 1;
+    // The chain only counts while it is live: fade the readout if no hit has landed for a while.
+    const idleMs = now - this.comboPopAt;
+    if (combo >= 2 && idleMs > 2200) {
+      opacity = Math.max(0, 1 - (idleMs - 2200) / 400);
+      if (opacity <= 0) return;
+    }
+    if (combo < 2) {
+      const fadeT = (now - this.comboFadeAt) / 450;
+      if (this.comboFadeFrom < 2 || fadeT >= 1) return;
+      shown = this.comboFadeFrom;
+      opacity = 1 - fadeT;
+    }
+
+    const pop = Math.max(0, 1 - (now - this.comboPopAt) / 160);
+    const scale = 1 + pop * 0.35;
+    const note = DORIAN_NOTE_NAMES[shown % DORIAN_NOTE_NAMES.length];
+    const ctx = this.ctx;
+
+    ctx.save();
+    ctx.globalAlpha = 0.9 * opacity;
+    ctx.translate(UNITS.WORLD_HALF_SIZE, 96);
+    ctx.scale(scale, scale);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "hsl(142, 72%, 56%)";
+    ctx.shadowBlur = 10 + pop * 14;
+    ctx.fillStyle = "hsl(142, 100%, 78%)";
+    ctx.font = "900 38px monospace";
+    ctx.fillText("\u00D7" + shown, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.font = "bold 12px monospace";
+    ctx.fillStyle = "hsla(142, 60%, 70%, 0.75)";
+    ctx.fillText("CHAIN \u00B7 " + note, 0, 28);
+    ctx.restore();
   }
 
   public render(
@@ -11350,11 +11452,11 @@ export class WorldRenderer {
         if (dp.state === "idle") {
           this.ctx.fillStyle = "hsl(215, 10%, 12%)";
           
-          // Pulsing green boundary to convey stability [4]
-          const glow = Math.sin(nowTime * 0.008) * 3 + 6;
-          this.ctx.shadowColor = "rgba(34, 197, 94, 0.45)";
+          // Stone-grey with a faint neutral rim: green is reserved for player agency.
+          const glow = Math.sin(nowTime * 0.004) * 2 + 4;
+          this.ctx.shadowColor = "hsla(215, 20%, 80%, 0.25)";
           this.ctx.shadowBlur = glow;
-          this.ctx.strokeStyle = "rgba(34, 197, 94, 0.65)";
+          this.ctx.strokeStyle = "hsla(215, 15%, 62%, 0.7)";
           
           this.ctx.lineWidth = 2.0;
           this.ctx.fillRect(dp.rect.x, dp.rect.y, dp.rect.width, dp.rect.height);
@@ -11379,7 +11481,7 @@ export class WorldRenderer {
           this.ctx.lineTo(dp.rect.x + dp.rect.width / 2, dp.rect.y + dp.rect.height / 2);
           this.ctx.stroke();
         } else if (dp.state === "respawning") {
-          this.ctx.strokeStyle = "rgba(34, 197, 94, 0.45)";
+          this.ctx.strokeStyle = "hsla(215, 15%, 62%, 0.45)";
           this.ctx.lineWidth = 1.5;
           this.ctx.setLineDash([4, 4]);
           this.ctx.strokeRect(dp.rect.x, dp.rect.y, dp.rect.width, dp.rect.height);
@@ -11503,6 +11605,8 @@ export class WorldRenderer {
     // Main sharp foreground layer rendered normally (zero-latency)
     this.entityRenderer.renderEntities(world, projectilePool, alpha);
     this.particleRenderer.renderParticles(particles, alpha);
+
+    this.renderComboReadout(nowTime);
 
     if (bossDeathTimer >= 0 && bossDeathPos) {
       CinematicDeathRenderer.render(this.ctx, world, bossDeathTimer, bossDeathPos, alpha);
@@ -14411,6 +14515,12 @@ import { UNITS } from "@/core/Units";
 import { setVec } from "@/core/VecUtils";
 
 export class HazardSystem {
+  /**
+   * True while hazard damage is being applied. Hurt events fire synchronously inside takeDamage,
+   * so listeners can tell environmental damage apart from player-caused hits (e.g. for the combo).
+   */
+  public static resolvingContact = false;
+
   public static checkContact(entity: BaseEntity, physicsWorld: IPhysicsWorld, damage: number = UNITS.HAZARD_SPIKE_DAMAGE): boolean {
     const health = entity.getComponent(HealthComponent);
     if (!health || health.isInvincible() || entity.isDead) return false;
@@ -14427,7 +14537,13 @@ export class HazardSystem {
 
       if (isHit && entity.velocity.y >= 0) {
         entity.world.events.publish("PLAYER_SPIKED", { x: entity.position.x });
-        const damaged = health.takeDamage(damage);
+        HazardSystem.resolvingContact = true;
+        let damaged: boolean;
+        try {
+          damaged = health.takeDamage(damage);
+        } finally {
+          HazardSystem.resolvingContact = false;
+        }
         if (damaged && !entity.isDead) {
           entity.velocity.y = -550;
           setVec(entity.visualScale, 0.5, 1.5);
@@ -14594,14 +14710,10 @@ export class PogoPost {
         player.hasDoubleJump = true;
         player.dashComponent.resetDashCharge();
         player.world.events.publish("PLAYER_POGOED", undefined);
-        player.world.events.publishSpark(
-          this.rect.x + this.rect.width / 2,
-          this.rect.y,
-          -Math.PI / 2,
-          "hsl(280, 100%, 75%)",
-          true,
-          12
-        );
+        const contactX = this.rect.x + this.rect.width / 2;
+        player.world.events.publishSpark(contactX, this.rect.y, -Math.PI / 2, "hsl(286, 85%, 62%)", true, 12);
+        player.world.events.publishSpark(contactX, this.rect.y, -Math.PI / 2, "hsl(142, 72%, 56%)", false, 8, "line");
+        player.world.events.publishBlast(contactX, this.rect.y, "hsl(286, 85%, 62%)");
       } else {
         const health = player.getComponent(HealthComponent);
         if (health && !health.isInvincible()) {
@@ -14671,6 +14783,9 @@ export class DashResetGate {
 import { Boss } from "@/entities/Boss";
 import { Software3DRenderer } from "./Software3DRenderer";
 
+const BOSS_RED = "hsl(350, 82%, 58%)";
+const TELEGRAPH_YELLOW = "hsl(45, 100%, 60%)";
+
 export class BossVisuals {
   static draw(ctx: CanvasRenderingContext2D, boss: Boss, alpha: number): void {
     if (boss.isDead) return;
@@ -14680,23 +14795,27 @@ export class BossVisuals {
     const drawY = boss.previousPosition.y + (boss.position.y - boss.previousPosition.y) * alphaVal;
 
     const activeState = boss.activeStateName;
+    const nowTime = performance.now();
+    const time = nowTime / 1000;
 
-    ctx.save();
+    // Wind-ups read in the telegraph colour: the body strobes red/yellow, faster as commit nears.
+    const windingUp =
+      activeState === "TELEGRAPH" ||
+      (activeState === "ATTACK" && boss.attackState.isWindingUp) ||
+      (activeState === "MELEE" && boss.meleeState.isWindingUp);
 
-    let baseColor = "hsl(350, 82%, 58%)";
+    let baseColor = BOSS_RED;
     if (boss.health.isFlashing()) {
       baseColor = "hsl(0, 0%, 100%)";
-    } else if (activeState === "TELEGRAPH") {
-      baseColor = "hsl(45, 100%, 60%)";
+    } else if (windingUp) {
+      baseColor = Math.sin(time * Math.PI * 2 * 9) > -0.2 ? TELEGRAPH_YELLOW : BOSS_RED;
     }
 
     const feetY = drawY + boss.size.height / 2;
 
+    ctx.save();
     ctx.translate(drawX, feetY);
     ctx.rotate(boss.previousRotation + (boss.rotation - boss.previousRotation) * alphaVal);
-
-    const nowTime = performance.now();
-    const time = nowTime / 1000;
 
     const geometry = Software3DRenderer.getTransformedBossGeometry(boss.currentPhase, time);
 
@@ -14704,23 +14823,40 @@ export class BossVisuals {
     const pitch = 0.08 + (boss.velocity.y / 1200) * 0.25;
 
     Software3DRenderer.drawGeometry(
-      ctx,
-      geometry,
-      0,
-      0,
-      boss.size.width,
-      boss.size.height,
-      boss.visualScale.x,
-      boss.visualScale.y,
-      yaw,
-      pitch,
-      0,
-      baseColor,
-      1.0,
-      "feet",
-      0
+      ctx, geometry, 0, 0,
+      boss.size.width, boss.size.height,
+      boss.visualScale.x, boss.visualScale.y,
+      yaw, pitch, 0, baseColor, 1.0, "feet", 0
     );
 
+    const w = boss.size.width * boss.visualScale.x;
+    const h = boss.size.height * boss.visualScale.y;
+    const toLocal = (x: number, y: number) => ({ x: x * w, y: (y - 0.5) * h });
+
+    // Molten seam inside the fracture from phase 2 onward.
+    if (boss.currentPhase >= 2 && !boss.health.isFlashing()) {
+      const f = Software3DRenderer.BOSS_FRACTURE;
+      const a = toLocal(f.x1, f.y1);
+      const b = toLocal(f.x2, f.y2);
+      const pulse = 0.55 + 0.45 * Math.sin(time * (boss.currentPhase === 3 ? 11 : 6));
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineCap = "round";
+      ctx.shadowColor = "hsl(15, 100%, 60%)";
+      ctx.shadowBlur = 10 + pulse * 8;
+      ctx.strokeStyle = `hsla(28, 100%, 70%, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = boss.currentPhase === 3 ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      // A slight zig-zag keeps the crack organic.
+      ctx.lineTo(a.x + (b.x - a.x) * 0.35 + 3, a.y + (b.y - a.y) * 0.35);
+      ctx.lineTo(a.x + (b.x - a.x) * 0.62 - 3, a.y + (b.y - a.y) * 0.62);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Eyes: two dark slits that track facing.
     ctx.save();
     const localY = -boss.size.height / 2;
     ctx.globalAlpha = boss.health.isFlashing() ? 0.25 : 0.9;
@@ -15294,15 +15430,90 @@ export class Software3DRenderer {
         return geom;
     }
 
-    public static getTransformedBossGeometry(_phase: number, _time: number): Geometry {
-        const baseBox = [
-            { x: -0.5, y: -0.5, z: -0.5 }, { x: 0.5, y: -0.5, z: -0.5 },
-            { x: 0.5, y: 0.5, z: -0.5 }, { x: -0.5, y: 0.5, z: -0.5 },
-            { x: -0.5, y: -0.5, z: 0.5 }, { x: 0.5, y: -0.5, z: 0.5 },
-            { x: 0.5, y: 0.5, z: 0.5 }, { x: -0.5, y: 0.5, z: 0.5 },
-        ];
-        const vertices = baseBox.map((v) => ({ x: v.x, y: v.y, z: v.z * 0.9 }));
-        return { vertices, faces: Software3DRenderer.BOX_GEOMETRY.faces };
+    /**
+     * Prime Aphelion's silhouette: a crowned, chamfered monolith (never a square — the player
+     * is the only perfect cube). From phase 2 it splits along a diagonal fracture that widens
+     * in phase 3. Geometry is built once per phase and cached.
+     */
+    public static readonly BOSS_OUTLINE: ReadonlyArray<{ x: number; y: number }> = [
+        { x: -0.30, y: -0.50 }, { x: 0.0, y: -0.62 }, { x: 0.30, y: -0.50 },
+        { x: 0.50, y: -0.16 }, { x: 0.42, y: 0.50 }, { x: -0.42, y: 0.50 }, { x: -0.50, y: -0.16 },
+    ];
+    /** Fracture line through the body (local units), from upper-right shoulder to lower-left foot. */
+    public static readonly BOSS_FRACTURE = { x1: 0.34, y1: -0.56, x2: -0.30, y2: 0.56 };
+
+    private static clipHalfPlane(poly: { x: number; y: number }[], nx: number, ny: number, c: number) {
+        // Keeps points with nx*x + ny*y >= c (Sutherland-Hodgman against one edge).
+        const out: { x: number; y: number }[] = [];
+        for (let i = 0; i < poly.length; i++) {
+            const p = poly[i];
+            const q = poly[(i + 1) % poly.length];
+            const dp = nx * p.x + ny * p.y - c;
+            const dq = nx * q.x + ny * q.y - c;
+            if (dp >= 0) out.push(p);
+            if ((dp >= 0) !== (dq >= 0)) {
+                const t = dp / (dp - dq);
+                out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+            }
+        }
+        return out;
+    }
+
+    private static mergeGeometries(parts: Geometry[]): Geometry {
+        const vertices: Vector3D[] = [];
+        const faces: Face[] = [];
+        for (const g of parts) {
+            const offset = vertices.length;
+            for (const v of g.vertices) vertices.push({ x: v.x, y: v.y, z: v.z });
+            for (const f of g.faces) faces.push({ indices: f.indices.map((i) => i + offset), color: f.color, baseNormal: f.baseNormal });
+        }
+        return { vertices, faces };
+    }
+
+    public static getTransformedBossGeometry(phase: number, _time: number): Geometry {
+        const cacheId = `boss-monolith:${phase}`;
+        const cached = this.geometryCache.get(cacheId);
+        if (cached) return cached;
+
+        const outline = this.BOSS_OUTLINE.map((p) => ({ x: p.x, y: p.y }));
+        const depth = phase === 1 ? 0.72 : phase === 2 ? 0.78 : 0.84;
+        let geom: Geometry;
+
+        if (phase <= 1) {
+            geom = this.getPrismGeometry(`${cacheId}:whole`, outline, depth);
+        } else {
+            const f = this.BOSS_FRACTURE;
+            const dx = f.x2 - f.x1;
+            const dy = f.y2 - f.y1;
+            const len = Math.hypot(dx, dy);
+            const nx = -dy / len;
+            const ny = dx / len;
+            const c = nx * f.x1 + ny * f.y1;
+            const gap = phase === 2 ? 0.035 : 0.075;
+            const shear = phase === 2 ? 0.0 : 0.04;
+
+            const sideA = this.clipHalfPlane(outline, nx, ny, c).map((p) => ({ x: p.x + nx * gap, y: p.y + ny * gap - shear }));
+            const sideB = this.clipHalfPlane(outline, -nx, -ny, -c).map((p) => ({ x: p.x - nx * gap, y: p.y - ny * gap + shear }));
+            geom = this.mergeGeometries([
+                this.getPrismGeometry(`${cacheId}:a`, sideA, depth),
+                this.getPrismGeometry(`${cacheId}:b`, sideB, depth * 0.92),
+            ]);
+        }
+
+        this.geometryCache.set(cacheId, geom);
+        return geom;
+    }
+
+    private static hslCache = new Map<string, { h: number; s: number; l: number }>();
+
+    private static parseHslCached(color: string): { h: number; s: number; l: number } {
+        let hit = this.hslCache.get(color);
+        if (hit) return hit;
+        const m = color.match(/hsla?\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%/);
+        hit = m ? { h: parseFloat(m[1]), s: parseFloat(m[2]), l: parseFloat(m[3]) } : { h: 142, s: 71, l: 58 };
+        if (this.hslCache.size > 512) this.hslCache.clear();
+        this.hslCache.set(color, hit);
+        return hit;
     }
 
     public static drawGeometry(
@@ -15313,10 +15524,10 @@ export class Software3DRenderer {
         _bossStageIdx: number = -1
     ) {
         const projected = this.vertexPool;
-        const hslMatch = baseHslColor.match(/hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)/);
-        const h = hslMatch ? parseFloat(hslMatch[1]) : 142;
-        const s = hslMatch ? parseFloat(hslMatch[2]) : 71;
-        const l = hslMatch ? parseFloat(hslMatch[3]) : 58;
+        const hsl = Software3DRenderer.parseHslCached(baseHslColor);
+        const h = hsl.h;
+        const s = hsl.s;
+        const l = hsl.l;
         
         const cosY = TrigLUT.cos(yaw), sinY = TrigLUT.sin(yaw);
         const cosP = TrigLUT.cos(pitch), sinP = TrigLUT.sin(pitch);
@@ -15375,8 +15586,18 @@ export class Software3DRenderer {
             faceCount++;
         }
 
-        const activeFaces = facesWithDepth.slice(0, faceCount);
-        activeFaces.sort((a, b) => b.avgZ - a.avgZ);
+        // In-place insertion sort (painter's order, far to near): face counts are tiny and this avoids
+        // allocating a sliced array and comparator closure on every draw call.
+        for (let i = 1; i < faceCount; i++) {
+            const item = facesWithDepth[i];
+            let j = i - 1;
+            while (j >= 0 && facesWithDepth[j].avgZ < item.avgZ) {
+                facesWithDepth[j + 1] = facesWithDepth[j];
+                j--;
+            }
+            facesWithDepth[j + 1] = item;
+        }
+        const activeFaces = facesWithDepth;
 
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -16709,6 +16930,10 @@ export class BossMeleeState extends BossState {
   private recovery: number = 0.35;
   private committed = false;
 
+  public get isWindingUp(): boolean {
+    return !this.committed;
+  }
+
   public enter(): void {
     this.owner.velocity.x = 0;
     this.committed = false;
@@ -16791,6 +17016,10 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
   constructor(owner: Boss) {
     super(owner);
+  }
+
+  public get isWindingUp(): boolean {
+    return !this.committed;
   }
 
   public getBoss(): Boss {
@@ -20239,6 +20468,10 @@ export class HealthComponent implements IEntityComponent {
     return this.invincibilityTimer > 0;
   }
 
+  public getInvincibilityRemaining(): number {
+    return Math.max(0, this.invincibilityTimer);
+  }
+
   public isFlashing(): boolean {
     return this.hitFlashTimer > 0;
   }
@@ -21403,6 +21636,15 @@ export class PlayerVisuals {
       PlayerFxRenderer.prepareChargeSegments(nowTime, this.player.chargeTimer, this.player.size.height, chargeCounts);
     }
 
+    // I-frame shimmer: a steady blink while invincible that accelerates in the last 0.35s,
+    // so the player can read exactly when they become vulnerable again.
+    let bodyOpacity = 1.0;
+    const iFrames = this.player.health.getInvincibilityRemaining();
+    if (iFrames > 0 && !this.player.health.isFlashing()) {
+      const hz = iFrames < 0.35 ? 22 : 10;
+      bodyOpacity = Math.sin(nowTime * 0.001 * hz * Math.PI * 2) > 0 ? 1.0 : 0.3;
+    }
+
     ctx.save();
     ctx.translate(drawX, feetY);
     ctx.rotate(this.player.previousRotation + (this.player.rotation - this.player.previousRotation) * alphaVal);
@@ -21436,7 +21678,7 @@ export class PlayerVisuals {
       0.08 + (this.player.velocity.y / 1200) * 0.22,
       0,
       this.player.health.isFlashing() ? "hsl(0, 0%, 100%)" : "hsl(142, 71%, 58%)",
-      1.0,
+      bodyOpacity,
       "feet"
     );
 
@@ -21665,6 +21907,7 @@ export function useBootSequence() {
 import { useEffect, useRef } from "react";
 import { eventBroker } from "@/core/eventBroker";
 import { useGameplayStore } from "@/store/useGameStore";
+import { HazardSystem } from "@/core/systems/HazardSystem";
 
 export function useEngineSubscriptions(
   triggerDialogue: (speaker: "player" | "boss", text: string) => void,
@@ -21689,11 +21932,12 @@ export function useEngineSubscriptions(
       eventBroker.subscribe("PLAYER_LANDED", () => {
         useGameplayStore.getState().resetCombo();
       }),
+      // Only hits the player causes extend the chain; spike-pit damage does not.
       eventBroker.subscribe("BOSS_HURT", () => {
-        useGameplayStore.getState().incrementCombo();
+        if (!HazardSystem.resolvingContact) useGameplayStore.getState().incrementCombo();
       }),
       eventBroker.subscribe("MINION_HURT", () => {
-        useGameplayStore.getState().incrementCombo();
+        if (!HazardSystem.resolvingContact) useGameplayStore.getState().incrementCombo();
       }),
     ];
 
@@ -23228,6 +23472,12 @@ export const useTutorialStore = create<TutorialState>((set) => ({
 .led-elastic-spring {
   animation: led-elastic-pop 0.42s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards !important;
 }
+
+
+
+● ./src/vite-env.d.ts
+────────────────────────────────────────────────────
+/// <reference types="vite/client" />
 
 
 

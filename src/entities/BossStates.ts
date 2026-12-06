@@ -118,6 +118,10 @@ export class BossMeleeState extends BossState {
   private recovery: number = 0.35;
   private committed = false;
 
+  public get isWindingUp(): boolean {
+    return !this.committed;
+  }
+
   public enter(): void {
     this.owner.velocity.x = 0;
     this.committed = false;
@@ -200,6 +204,10 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
   constructor(owner: Boss) {
     super(owner);
+  }
+
+  public get isWindingUp(): boolean {
+    return !this.committed;
   }
 
   public getBoss(): Boss {

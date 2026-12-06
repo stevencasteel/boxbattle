@@ -12,8 +12,15 @@ import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHa
 import { useGameplayStore } from "@/store/useGameStore";
 import { renderTelegraphs } from "./TelegraphSystem";
 
+/** Note names for the C Dorian ladder the hit-confirm SFX climbs (see MUSIC_ARCHITECTURE.txt). */
+const DORIAN_NOTE_NAMES = ["C", "D", "E\u266D", "F", "G", "A", "B\u266D", "C", "D", "E\u266D", "F", "G"];
+
 export class WorldRenderer {
   private ctx: CanvasRenderingContext2D;
+  private lastCombo = 0;
+  private comboPopAt = 0;
+  private comboFadeFrom = 0;
+  private comboFadeAt = 0;
   private staticMap: StaticMapRenderer;
   private entityRenderer: EntityRenderer;
   private particleRenderer: ParticleRenderer;
@@ -31,6 +38,58 @@ export class WorldRenderer {
 
   public resetCache(): void {
     this.staticMap.resetCache();
+  }
+
+  /**
+   * Airborne combo readout. Mirrors the Dorian scale-degree the hit SFX is pitched to,
+   * so the number on screen and the rising pitch you hear tell the same story.
+   */
+  private renderComboReadout(now: number) {
+    const combo = useGameplayStore.getState().comboCounter;
+    if (combo > this.lastCombo) {
+      this.comboPopAt = now;
+    } else if (combo < this.lastCombo && this.lastCombo >= 2) {
+      this.comboFadeFrom = this.lastCombo;
+      this.comboFadeAt = now;
+    }
+    this.lastCombo = combo;
+
+    let shown = combo;
+    let opacity = 1;
+    // The chain only counts while it is live: fade the readout if no hit has landed for a while.
+    const idleMs = now - this.comboPopAt;
+    if (combo >= 2 && idleMs > 2200) {
+      opacity = Math.max(0, 1 - (idleMs - 2200) / 400);
+      if (opacity <= 0) return;
+    }
+    if (combo < 2) {
+      const fadeT = (now - this.comboFadeAt) / 450;
+      if (this.comboFadeFrom < 2 || fadeT >= 1) return;
+      shown = this.comboFadeFrom;
+      opacity = 1 - fadeT;
+    }
+
+    const pop = Math.max(0, 1 - (now - this.comboPopAt) / 160);
+    const scale = 1 + pop * 0.35;
+    const note = DORIAN_NOTE_NAMES[shown % DORIAN_NOTE_NAMES.length];
+    const ctx = this.ctx;
+
+    ctx.save();
+    ctx.globalAlpha = 0.9 * opacity;
+    ctx.translate(UNITS.WORLD_HALF_SIZE, 96);
+    ctx.scale(scale, scale);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "hsl(142, 72%, 56%)";
+    ctx.shadowBlur = 10 + pop * 14;
+    ctx.fillStyle = "hsl(142, 100%, 78%)";
+    ctx.font = "900 38px monospace";
+    ctx.fillText("\u00D7" + shown, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.font = "bold 12px monospace";
+    ctx.fillStyle = "hsla(142, 60%, 70%, 0.75)";
+    ctx.fillText("CHAIN \u00B7 " + note, 0, 28);
+    ctx.restore();
   }
 
   public render(
@@ -66,11 +125,11 @@ export class WorldRenderer {
         if (dp.state === "idle") {
           this.ctx.fillStyle = "hsl(215, 10%, 12%)";
           
-          // Pulsing green boundary to convey stability [4]
-          const glow = Math.sin(nowTime * 0.008) * 3 + 6;
-          this.ctx.shadowColor = "rgba(34, 197, 94, 0.45)";
+          // Stone-grey with a faint neutral rim: green is reserved for player agency.
+          const glow = Math.sin(nowTime * 0.004) * 2 + 4;
+          this.ctx.shadowColor = "hsla(215, 20%, 80%, 0.25)";
           this.ctx.shadowBlur = glow;
-          this.ctx.strokeStyle = "rgba(34, 197, 94, 0.65)";
+          this.ctx.strokeStyle = "hsla(215, 15%, 62%, 0.7)";
           
           this.ctx.lineWidth = 2.0;
           this.ctx.fillRect(dp.rect.x, dp.rect.y, dp.rect.width, dp.rect.height);
@@ -95,7 +154,7 @@ export class WorldRenderer {
           this.ctx.lineTo(dp.rect.x + dp.rect.width / 2, dp.rect.y + dp.rect.height / 2);
           this.ctx.stroke();
         } else if (dp.state === "respawning") {
-          this.ctx.strokeStyle = "rgba(34, 197, 94, 0.45)";
+          this.ctx.strokeStyle = "hsla(215, 15%, 62%, 0.45)";
           this.ctx.lineWidth = 1.5;
           this.ctx.setLineDash([4, 4]);
           this.ctx.strokeRect(dp.rect.x, dp.rect.y, dp.rect.width, dp.rect.height);
@@ -219,6 +278,8 @@ export class WorldRenderer {
     // Main sharp foreground layer rendered normally (zero-latency)
     this.entityRenderer.renderEntities(world, projectilePool, alpha);
     this.particleRenderer.renderParticles(particles, alpha);
+
+    this.renderComboReadout(nowTime);
 
     if (bossDeathTimer >= 0 && bossDeathPos) {
       CinematicDeathRenderer.render(this.ctx, world, bossDeathTimer, bossDeathPos, alpha);

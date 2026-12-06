@@ -5,6 +5,12 @@ import { UNITS } from "@/core/Units";
 import { setVec } from "@/core/VecUtils";
 
 export class HazardSystem {
+  /**
+   * True while hazard damage is being applied. Hurt events fire synchronously inside takeDamage,
+   * so listeners can tell environmental damage apart from player-caused hits (e.g. for the combo).
+   */
+  public static resolvingContact = false;
+
   public static checkContact(entity: BaseEntity, physicsWorld: IPhysicsWorld, damage: number = UNITS.HAZARD_SPIKE_DAMAGE): boolean {
     const health = entity.getComponent(HealthComponent);
     if (!health || health.isInvincible() || entity.isDead) return false;
@@ -21,7 +27,13 @@ export class HazardSystem {
 
       if (isHit && entity.velocity.y >= 0) {
         entity.world.events.publish("PLAYER_SPIKED", { x: entity.position.x });
-        const damaged = health.takeDamage(damage);
+        HazardSystem.resolvingContact = true;
+        let damaged: boolean;
+        try {
+          damaged = health.takeDamage(damage);
+        } finally {
+          HazardSystem.resolvingContact = false;
+        }
         if (damaged && !entity.isDead) {
           entity.velocity.y = -550;
           setVec(entity.visualScale, 0.5, 1.5);

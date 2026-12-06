@@ -125,8 +125,7 @@ export class SimulationSystems {
       this.events.subscribe("BOSS_PHASE_SHIFT", () => {
         Camera.shake(18, 0.45);
         Camera.triggerHitStop(0.12);
-        const bossX = getBossX();
-        this.events.publishSpark(bossX, 1000, 0, "hsl(45, 100%, 65%)", true, 25);
+        // Visual burst for the phase break is emitted by Engine at the boss's actual position.
       })
     );
   }

@@ -90,14 +90,10 @@ export class PogoPost {
         player.hasDoubleJump = true;
         player.dashComponent.resetDashCharge();
         player.world.events.publish("PLAYER_POGOED", undefined);
-        player.world.events.publishSpark(
-          this.rect.x + this.rect.width / 2,
-          this.rect.y,
-          -Math.PI / 2,
-          "hsl(280, 100%, 75%)",
-          true,
-          12
-        );
+        const contactX = this.rect.x + this.rect.width / 2;
+        player.world.events.publishSpark(contactX, this.rect.y, -Math.PI / 2, "hsl(286, 85%, 62%)", true, 12);
+        player.world.events.publishSpark(contactX, this.rect.y, -Math.PI / 2, "hsl(142, 72%, 56%)", false, 8, "line");
+        player.world.events.publishBlast(contactX, this.rect.y, "hsl(286, 85%, 62%)");
       } else {
         const health = player.getComponent(HealthComponent);
         if (health && !health.isInvincible()) {

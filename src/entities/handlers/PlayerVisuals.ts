@@ -122,6 +122,15 @@ export class PlayerVisuals {
       PlayerFxRenderer.prepareChargeSegments(nowTime, this.player.chargeTimer, this.player.size.height, chargeCounts);
     }
 
+    // I-frame shimmer: a steady blink while invincible that accelerates in the last 0.35s,
+    // so the player can read exactly when they become vulnerable again.
+    let bodyOpacity = 1.0;
+    const iFrames = this.player.health.getInvincibilityRemaining();
+    if (iFrames > 0 && !this.player.health.isFlashing()) {
+      const hz = iFrames < 0.35 ? 22 : 10;
+      bodyOpacity = Math.sin(nowTime * 0.001 * hz * Math.PI * 2) > 0 ? 1.0 : 0.3;
+    }
+
     ctx.save();
     ctx.translate(drawX, feetY);
     ctx.rotate(this.player.previousRotation + (this.player.rotation - this.player.previousRotation) * alphaVal);
@@ -155,7 +164,7 @@ export class PlayerVisuals {
       0.08 + (this.player.velocity.y / 1200) * 0.22,
       0,
       this.player.health.isFlashing() ? "hsl(0, 0%, 100%)" : "hsl(142, 71%, 58%)",
-      1.0,
+      bodyOpacity,
       "feet"
     );
 

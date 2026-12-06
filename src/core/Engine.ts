@@ -17,7 +17,7 @@ import { MinionCollisionSystem } from "@/core/systems/MinionCollisionSystem";
 import { EntityResetService } from "@/core/systems/EntityResetService";
 import { setVec, copyVec, zeroVec } from "@/core/VecUtils";
 import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
-import { useSessionStore } from "@/store/useGameStore";
+import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
 
 export class Engine {
@@ -39,6 +39,7 @@ export class Engine {
   private springPlatforms: { rect: Rectangle; offsetY: number; velocityY: number }[] = [];
   private unsubPlatformImpact!: () => void;
   private unsubLoadStage!: () => void;
+  private unsubPhaseShift!: () => void;
 
   public activeDissolvePlatforms: DissolvePlatform[] = [];
   public activePogoPosts: PogoPost[] = [];
@@ -137,7 +138,16 @@ export class Engine {
       this.loadStage(stageIndex);
     });
 
+    this.unsubPhaseShift = this.world.events.subscribe("BOSS_PHASE_SHIFT", () => {
+      this.triggerPhaseBreak();
+    });
+
     this.rebuildPhysics();
+
+    // Dev-only console handle for tuning (e.g. __boxbattle.boss.health.currentHealth = 20). Stripped from production builds.
+    if (import.meta.env.DEV && typeof window !== "undefined") {
+      (window as unknown as { __boxbattle?: unknown }).__boxbattle = { engine: this, world: this.world, player: this.player, boss: this.boss };
+    }
 
     this.loop = new GameLoop(
       (dt) => this.update(dt),
@@ -311,6 +321,34 @@ export class Engine {
     this.stateProjection.project(this.player, this.boss);
   }
 
+  /**
+   * Phase break: the boss's new form announces itself and wipes the board. Every boss projectile
+   * shatters, pending warnings are cancelled and the boss is interrupted into a short recovery,
+   * so a phase transition is a breath for the player instead of a pile-up.
+   */
+  private triggerPhaseBreak() {
+    if (this.boss.isDead) return;
+    const bx = this.boss.position.x;
+    const by = this.boss.position.y;
+
+    for (const proj of this.pool.getActive()) {
+      if (proj.isActive && proj.ownerId === "boss") {
+        this.world.events.publishSpark(proj.position.x, proj.position.y, 0, "hsl(350, 82%, 58%)", true, 4);
+        proj.deactivate();
+      }
+    }
+    this.world.telegraphs.clear();
+
+    this.world.events.publishBlast(bx, by, "hsl(45, 100%, 65%)");
+    this.world.events.publishBlast(bx, by, "hsl(350, 100%, 70%)");
+    this.world.events.publishSpark(bx, by, 0, "hsl(350, 82%, 58%)", true, 36, "line");
+    useGameplayStore.getState().triggerGlitch(320);
+
+    this.boss.cooldownState.setDuration(1.4);
+    this.boss.stateMachine.changeState(this.boss.cooldownState);
+    setVec(this.boss.visualScale, 0.6, 1.45);
+  }
+
   private tickStageFanfare(dt: number) {
     if (!this.pendingStageFanfare) return;
     this.stageFanfareDelay -= dt;
@@ -457,6 +495,9 @@ export class Engine {
     }
     if (this.unsubLoadStage) {
       this.unsubLoadStage();
+    }
+    if (this.unsubPhaseShift) {
+      this.unsubPhaseShift();
     }
 
     this.encounterDirector.teardown();

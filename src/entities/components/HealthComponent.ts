@@ -103,6 +103,10 @@ export class HealthComponent implements IEntityComponent {
     return this.invincibilityTimer > 0;
   }
 
+  public getInvincibilityRemaining(): number {
+    return Math.max(0, this.invincibilityTimer);
+  }
+
   public isFlashing(): boolean {
     return this.hitFlashTimer > 0;
   }

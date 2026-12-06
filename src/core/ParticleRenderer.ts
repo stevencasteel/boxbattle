@@ -83,14 +83,16 @@ export class ParticleRenderer {
       const sparkColor = p.startColor && p.endColor ? lerpHsl(p.startColor, p.endColor, pct) : p.color;
       ctx.fillStyle = getHslaColor(sparkColor, pct);
       ctx.globalAlpha = 1.0;
+      // One path + one fill per colour bucket instead of one per particle.
+      ctx.beginPath();
       for (let j = 0; j < bucket.length; j++) {
         const sp = bucket[j];
         const renderX = sp.x + (sp.vx * alpha * timeStep);
         const renderY = sp.y + (sp.vy * alpha * timeStep);
-        ctx.beginPath();
+        ctx.moveTo(renderX + sp.size, renderY);
         ctx.arc(renderX, renderY, sp.size, 0, Math.PI * 2);
-        ctx.fill();
       }
+      ctx.fill();
     }
 
     for (const [color, bucket] of dustBuckets) {

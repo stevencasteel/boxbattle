@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { eventBroker } from "@/core/eventBroker";
 import { useGameplayStore } from "@/store/useGameStore";
+import { HazardSystem } from "@/core/systems/HazardSystem";
 
 export function useEngineSubscriptions(
   triggerDialogue: (speaker: "player" | "boss", text: string) => void,
@@ -25,11 +26,12 @@ export function useEngineSubscriptions(
       eventBroker.subscribe("PLAYER_LANDED", () => {
         useGameplayStore.getState().resetCombo();
       }),
+      // Only hits the player causes extend the chain; spike-pit damage does not.
       eventBroker.subscribe("BOSS_HURT", () => {
-        useGameplayStore.getState().incrementCombo();
+        if (!HazardSystem.resolvingContact) useGameplayStore.getState().incrementCombo();
       }),
       eventBroker.subscribe("MINION_HURT", () => {
-        useGameplayStore.getState().incrementCombo();
+        if (!HazardSystem.resolvingContact) useGameplayStore.getState().incrementCombo();
       }),
     ];
 
