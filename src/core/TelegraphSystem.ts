@@ -15,7 +15,8 @@ export type TelegraphShape =
   | { kind: "line"; x1: number; y1: number; x2: number; y2: number; width: number }
   | { kind: "ring"; x: number; y: number; radius: number; gapAngle?: number; gapWidth?: number }
   | { kind: "floor"; x: number; y: number; halfWidth: number }
-  | { kind: "zone"; x: number; y: number; radius: number };
+  | { kind: "zone"; x: number; y: number; radius: number }
+  | { kind: "rect"; x: number; y: number; width: number; height: number };
 
 export interface Telegraph {
   shape: TelegraphShape | null;
@@ -225,6 +226,17 @@ export function renderTelegraphs(ctx: CanvasRenderingContext2D, telegraphs: read
           ctx.lineTo(ex - dir * 12, shape.y + 2);
           ctx.stroke();
         }
+        break;
+      }
+      case "rect": {
+        ctx.fillStyle = fill + (0.04 + progress * 0.1) + ")";
+        ctx.fillRect(shape.x, shape.y, shape.width, shape.height);
+        ctx.strokeStyle = core + alpha * 0.85 + ")";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -now * 0.08;
+        ctx.strokeRect(shape.x, shape.y, shape.width, shape.height);
+        ctx.setLineDash([]);
         break;
       }
       case "zone": {

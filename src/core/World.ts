@@ -6,6 +6,7 @@ import { TelegraphSystem } from "./TelegraphSystem";
 
 export class World implements IWorld {
   public telegraphs: TelegraphSystem = new TelegraphSystem();
+  public pogoPostRects: Rectangle[] = [];
   public player: IEntity | null = null;
   public boss: IEntity | null = null;
   public minions: IEntity[] = [];

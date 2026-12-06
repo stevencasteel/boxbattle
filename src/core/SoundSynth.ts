@@ -29,6 +29,49 @@ class SoundSynth {
     this.drones = new DroneManager(this.ctxManager, this.music);
 
     this.setupDroneEventSubscriptions();
+    this.setupCombatMusicSubscriptions();
+  }
+
+  /** Combat score follows the fight: escalates on phase breaks, fades on victory/defeat, resets on retry. */
+  private setupCombatMusicSubscriptions() {
+    eventBroker.subscribe("BOSS_PHASE_SHIFT", () => {
+      const level = this.music.getCombatLevel();
+      if (level >= 1 && level < 3) this.music.setCombatLevel((level + 1) as 2 | 3);
+    });
+    const fade = () => {
+      if (this.music.getCombatLevel() >= 1) this.music.fadeOutMusic(2.0);
+    };
+    eventBroker.subscribe("RECORD_WIN", fade);
+    eventBroker.subscribe("RECORD_LOSS", fade);
+    eventBroker.subscribe("SESSION_RESET", () => {
+      if (this.music.getCombatLevel() >= 1) this.startCombatMusic();
+    });
+  }
+
+  /** Starts (or restarts) the boss-fight score at phase 1. */
+  public startCombatMusic(): void {
+    this.music.cancelFade();
+    this.music.setCombatLevel(1);
+    if (this.ctxManager.hasUserGestured) {
+      if (this.music.isMusicPlaying) {
+        this.music.fadeInMusic(0.6);
+      } else {
+        this.music.startMusic();
+      }
+    }
+  }
+
+  /** Returns to the cabinet/menu loop. */
+  public startMenuMusic(): void {
+    this.music.cancelFade();
+    this.music.setCombatLevel(0);
+    if (this.ctxManager.hasUserGestured) {
+      if (this.music.isMusicPlaying) {
+        this.music.fadeInMusic(0.6);
+      } else {
+        this.music.startMusic();
+      }
+    }
   }
 
   private setupDroneEventSubscriptions() {

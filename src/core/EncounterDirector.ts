@@ -13,6 +13,8 @@ export class EncounterDirector {
   private waveClearTimer = 1.2;
   private isBetweenWaves = true;
   private activeStageConfig: StageConfig = GAUNTLET_STAGES[0];
+  /** Spawn anchors for the current arena layout (set when the arena morphs between phases). */
+  private anchorOverride: SpawnAnchor[] | null = null;
 
   private spawnsLeftInWave = 0;
   private spawnCooldownTimer = 0;
@@ -42,8 +44,13 @@ export class EncounterDirector {
     );
   }
 
+  public setSpawnAnchors(anchors: SpawnAnchor[] | null) {
+    this.anchorOverride = anchors;
+  }
+
   public loadStage(stage: StageConfig) {
     this.activeStageConfig = stage;
+    this.anchorOverride = null;
     this.reset();
   }
 
@@ -170,7 +177,7 @@ export class EncounterDirector {
   }
 
   private findSafeAnchor(ids?: string[], tags?: string[]): SpawnAnchor | null {
-    let candidates = this.activeStageConfig.spawnAnchors;
+    let candidates = this.anchorOverride ?? this.activeStageConfig.spawnAnchors;
 
     if (ids && ids.length > 0) {
       candidates = candidates.filter((a) => ids.includes(a.id));

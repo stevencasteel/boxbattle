@@ -90,6 +90,17 @@ export class StaticMapRenderer {
         }
         sctx.restore();
 
+        // Interior structures carry the crucible's infection tint. Derived from the live solids
+        // (rather than a fixed polygon) so it follows platforms when the arena morphs between phases.
+        sctx.fillStyle = "hsla(330, 28%, 25%, 0.78)";
+        sctx.beginPath();
+        for (const solid of solids) {
+            if (solid.width < 1 || solid.height < 1) continue;
+            const isBoundary = solid.x <= 40 || solid.x + solid.width >= 960 || solid.y <= 40 || solid.y + solid.height >= 920;
+            if (!isBoundary) this.drawRoundedRectPath(sctx, solid.x, solid.y, solid.width, solid.height, 8);
+        }
+        sctx.fill();
+
         // GRAMMAR FIX: Inset line is now Arena Infection (Magenta/Red), NOT Green (Player Agency)
         sctx.strokeStyle = "hsl(336, 42%, 38%)"; 
         sctx.lineWidth = 3.2;
@@ -97,7 +108,7 @@ export class StaticMapRenderer {
         sctx.shadowColor = "hsl(330, 28%, 25%)";
         sctx.shadowBlur = 6.4;
         sctx.beginPath();
-        this.drawInnerPerimeterPath(sctx, 1.6, stageIdx);
+        this.drawInnerPerimeterPath(sctx, 1.6, hazards);
         for (const solid of solids) {
             const isBoundary = solid.x <= 40 || solid.x + solid.width >= 960 || solid.y <= 40 || solid.y + solid.height >= 920;
             if (!isBoundary) {
@@ -146,14 +157,17 @@ export class StaticMapRenderer {
         ctx.lineTo(x, y + rad); ctx.quadraticCurveTo(x, y, x + rad, y);
     }
 
-    private drawInnerPerimeterPath(ctx: CanvasRenderingContext2D, inset: number, _stageIdx: number) {
-        ctx.moveTo(40 - inset, 40 - inset); 
+    private drawInnerPerimeterPath(ctx: CanvasRenderingContext2D, inset: number, hazards: Rectangle[]) {
+        const pit = hazards.find((h) => h.y >= 900 && h.width > 1);
+        const pitL = pit ? pit.x : 320;
+        const pitR = pit ? pit.x + pit.width : 680;
+        ctx.moveTo(40 - inset, 40 - inset);
         ctx.lineTo(960 + inset, 40 - inset);
         ctx.lineTo(960 + inset, 920 + inset);
-        ctx.lineTo(680 + inset, 920 + inset);
-        ctx.lineTo(680 + inset, 960 + inset);
-        ctx.lineTo(320 - inset, 960 + inset);
-        ctx.lineTo(320 - inset, 920 + inset);
+        ctx.lineTo(pitR + inset, 920 + inset);
+        ctx.lineTo(pitR + inset, 960 + inset);
+        ctx.lineTo(pitL - inset, 960 + inset);
+        ctx.lineTo(pitL - inset, 920 + inset);
         ctx.lineTo(40 - inset, 920 + inset);
         ctx.closePath();
     }

@@ -21,6 +21,8 @@ export class WorldRenderer {
   private comboPopAt = 0;
   private comboFadeFrom = 0;
   private comboFadeAt = 0;
+  private arenaBanner: string | null = null;
+  private arenaBannerAt = 0;
   private staticMap: StaticMapRenderer;
   private entityRenderer: EntityRenderer;
   private particleRenderer: ParticleRenderer;
@@ -34,6 +36,50 @@ export class WorldRenderer {
 
   public getCanvas(): HTMLCanvasElement {
     return this.ctx.canvas;
+  }
+
+  /** Shows the arena's new name across the crucible for a few seconds (null clears it). */
+  public showArenaBanner(name: string | null): void {
+    this.arenaBanner = name;
+    this.arenaBannerAt = performance.now();
+  }
+
+  private renderArenaBanner(now: number) {
+    if (!this.arenaBanner) return;
+    const t = (now - this.arenaBannerAt) / 1000;
+    const total = 2.8;
+    if (t >= total) {
+      this.arenaBanner = null;
+      return;
+    }
+    const fadeIn = Math.min(1, t / 0.25);
+    const fadeOut = Math.min(1, (total - t) / 0.6);
+    const opacity = Math.min(fadeIn, fadeOut);
+    const ctx = this.ctx;
+    const y = 330;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = "rgba(6, 7, 10, 0.72)";
+    ctx.fillRect(40, y - 34, UNITS.WORLD_SIZE - 80, 68);
+    ctx.strokeStyle = "hsla(350, 82%, 58%, 0.7)";
+    ctx.lineWidth = 2;
+    const reveal = (UNITS.WORLD_SIZE - 80) * Math.min(1, t / 0.5);
+    ctx.beginPath();
+    ctx.moveTo(UNITS.WORLD_HALF_SIZE - reveal / 2, y - 34);
+    ctx.lineTo(UNITS.WORLD_HALF_SIZE + reveal / 2, y - 34);
+    ctx.moveTo(UNITS.WORLD_HALF_SIZE - reveal / 2, y + 34);
+    ctx.lineTo(UNITS.WORLD_HALF_SIZE + reveal / 2, y + 34);
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 12px monospace";
+    ctx.fillStyle = "hsla(350, 82%, 70%, 0.85)";
+    ctx.fillText("THE CRUCIBLE SHIFTS", UNITS.WORLD_HALF_SIZE, y - 14);
+    ctx.font = "900 26px monospace";
+    ctx.fillStyle = "hsl(0, 0%, 96%)";
+    ctx.fillText(this.arenaBanner, UNITS.WORLD_HALF_SIZE, y + 10);
+    ctx.restore();
   }
 
   public resetCache(): void {
@@ -280,6 +326,7 @@ export class WorldRenderer {
     this.particleRenderer.renderParticles(particles, alpha);
 
     this.renderComboReadout(nowTime);
+    this.renderArenaBanner(nowTime);
 
     if (bossDeathTimer >= 0 && bossDeathPos) {
       CinematicDeathRenderer.render(this.ctx, world, bossDeathTimer, bossDeathPos, alpha);

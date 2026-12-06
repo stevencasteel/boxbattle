@@ -9,6 +9,18 @@ export class MusicSequencer {
   public musicArpSynth!: Tone.PolySynth;
   private bassSeq!: Tone.Sequence<string>;
   private arpSeq!: Tone.Sequence<string>;
+  private pulseSynth!: Tone.MembraneSynth;
+  private pulseSeq!: Tone.Sequence<string>;
+  private drivingBassSeq!: Tone.Sequence<string>;
+
+  /**
+   * 0 = menu/cabinet loop, 1-3 = boss phases. Each level raises tempo and opens the bass
+   * filter; phase 2 adds a pulse, phase 3 switches to driving eighth-note bass with the
+   * C harmonic-minor (B natural) turnaround described in MUSIC_ARCHITECTURE.txt.
+   */
+  private combatLevel: 0 | 1 | 2 | 3 = 0;
+  private static readonly LEVEL_BPM = [135, 132, 142, 152];
+  private static readonly LEVEL_BASS_CUTOFF = [350, 380, 540, 780];
 
   public isMusicPlaying: boolean = false;
 
@@ -38,11 +50,18 @@ export class MusicSequencer {
       this.musicArpSynth.connect(delay);
     }
 
+    this.pulseSynth = new Tone.MembraneSynth({
+      pitchDecay: 0.04,
+      octaves: 5,
+      envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.1 },
+      volume: -9,
+    }).connect(musicGain);
+
     this.setupMusicSequences();
+    this.applyCombatLevel(false);
 
     if (this.isMusicPlaying) {
-      this.bassSeq.start(0);
-      this.arpSeq.start(0);
+      this.startSequences();
       Tone.getTransport().start();
       this.fadeInMusic(0.4);
     }
@@ -78,7 +97,59 @@ export class MusicSequencer {
       "2n"
     );
 
-    Tone.getTransport().bpm.value = 135;
+    // Pulse on every beat with a ghost hit on the "and" of 4.
+    this.pulseSeq = new Tone.Sequence<string>(
+      (time, hit) => {
+        if (hit === "x") this.pulseSynth.triggerAttackRelease("C1", "8n", time);
+        else if (hit === "o") this.pulseSynth.triggerAttackRelease("C1", "16n", time, 0.35);
+      },
+      ["x", "-", "x", "-", "x", "-", "x", "o"],
+      "8n"
+    );
+
+    const drivingBass = [
+      "C2", "C3", "C2", "C3", "D#2", "D#3", "D#2", "D#3",
+      "F2", "F3", "F2", "F3", "G1", "G2", "B1", "B2",
+    ];
+    this.drivingBassSeq = new Tone.Sequence<string>(
+      (time, note) => {
+        this.musicBassSynth.triggerAttackRelease(note, "16n", time);
+      },
+      drivingBass,
+      "8n"
+    );
+
+    Tone.getTransport().bpm.value = MusicSequencer.LEVEL_BPM[this.combatLevel];
+  }
+
+  private startSequences() {
+    this.bassSeq.start(0);
+    this.arpSeq.start(0);
+    this.pulseSeq.start(0);
+    this.drivingBassSeq.start(0);
+  }
+
+  private applyCombatLevel(ramp: boolean) {
+    const level = this.combatLevel;
+    const transport = Tone.getTransport();
+    const bpm = MusicSequencer.LEVEL_BPM[level];
+    if (ramp) transport.bpm.rampTo(bpm, 2.5);
+    else transport.bpm.value = bpm;
+
+    this.musicBassSynth.filterEnvelope.baseFrequency = MusicSequencer.LEVEL_BASS_CUTOFF[level];
+    this.pulseSeq.mute = level < 2;
+    this.drivingBassSeq.mute = level < 3;
+    this.bassSeq.mute = level >= 3;
+  }
+
+  public setCombatLevel(level: 0 | 1 | 2 | 3) {
+    if (level === this.combatLevel) return;
+    this.combatLevel = level;
+    if (this.ctxManager.initialized) this.applyCombatLevel(true);
+  }
+
+  public getCombatLevel(): 0 | 1 | 2 | 3 {
+    return this.combatLevel;
   }
 
   public startMusic() {
@@ -87,8 +158,7 @@ export class MusicSequencer {
     this.isMusicPlaying = true;
 
     if (this.ctxManager.initialized) {
-      this.bassSeq.start(0);
-      this.arpSeq.start(0);
+      this.startSequences();
       Tone.getTransport().start();
       this.fadeInMusic(0.4);
     }
@@ -98,21 +168,33 @@ export class MusicSequencer {
     if (this.ctxManager.initialized) {
       this.bassSeq.stop();
       this.arpSeq.stop();
+      this.pulseSeq.stop();
+      this.drivingBassSeq.stop();
       Tone.getTransport().stop();
     }
     this.isMusicPlaying = false;
   }
 
+  private fadeToken = 0;
+
   public fadeOutMusic(duration: number = 1.5) {
     if (!this.ctxManager.initialized || !this.isMusicPlaying) return;
     this.ctxManager.musicGain.volume.rampTo(-120, duration);
+    const token = ++this.fadeToken;
     setTimeout(
       () => {
+        // A restart during the fade (e.g. instant retry) cancels the pending stop.
+        if (token !== this.fadeToken) return;
         this.stopMusic();
         this.ctxManager.updateVolumes();
       },
       duration * 1000 + 100
     );
+  }
+
+  /** Cancels any pending fade-out stop. */
+  public cancelFade() {
+    this.fadeToken++;
   }
 
   public fadeInMusic(duration: number = 0.4) {

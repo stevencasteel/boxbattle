@@ -202,6 +202,8 @@ export interface IEntityFactory {
 
 export interface IWorld extends IEntityFactory {
   telegraphs: TelegraphSystem;
+  /** Rects of the pogo posts in the current arena layout. */
+  pogoPostRects: Rectangle[];
   player: IEntity | null;
   boss: IEntity | null;
   minions: IEntity[];

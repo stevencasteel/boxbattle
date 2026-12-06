@@ -16,7 +16,8 @@ import { StateProjectionSystem } from "@/core/StateProjectionSystem";
 import { MinionCollisionSystem } from "@/core/systems/MinionCollisionSystem";
 import { EntityResetService } from "@/core/systems/EntityResetService";
 import { setVec, copyVec, zeroVec } from "@/core/VecUtils";
-import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
+import { GAUNTLET_STAGES, StageConfig, PhaseLayout } from "./design/GauntletStages";
+import { UNITS } from "@/core/Units";
 import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
 
@@ -64,6 +65,7 @@ export class Engine {
   private targetHazards: Rectangle[] = [];
   private morphTimer: number = 0;
   private morphDuration: number = 0;
+  private arenaPhase = 1;
   private pendingStageFanfare: StageConfig | null = null;
   private stageFanfareDelay: number = 0;
 
@@ -119,6 +121,7 @@ export class Engine {
 
     this.activeDissolvePlatforms = (this.levelConfig.dissolvePlatforms || []).map((r) => new DissolvePlatform(r));
     this.activePogoPosts = (this.levelConfig.pogoPosts || []).map((r) => new PogoPost(r));
+    this.world.pogoPostRects = this.activePogoPosts.map((p) => p.rect);
     this.activeDashResetGates = (this.levelConfig.dashResetGates || []).map((r) => new DashResetGate(r));
 
     this.springPlatforms = this.onewayPlatforms.map((rect) => ({
@@ -182,9 +185,125 @@ export class Engine {
     }
   }
 
+  /**
+   * Pads two rect lists to equal length so they can be interpolated index-by-index.
+   * Extra targets grow out of the nearest source rect (a split); extra sources shrink
+   * to their own centre (a merge). Returns fresh copies.
+   */
+  private alignForMorph(src: Rectangle[], dst: Rectangle[]): { from: Rectangle[]; to: Rectangle[] } {
+    const from = src.map((r) => ({ ...r }));
+    const to = dst.map((r) => ({ ...r }));
+    for (let j = from.length; j < to.length; j++) {
+      const t = to[j];
+      let best = from[0] ?? { x: t.x + t.width / 2, y: t.y + t.height / 2, width: 0, height: 0 };
+      let bestD = Infinity;
+      for (const r of src) {
+        const d = Math.hypot(r.x + r.width / 2 - (t.x + t.width / 2), r.y + r.height / 2 - (t.y + t.height / 2));
+        if (d < bestD) {
+          bestD = d;
+          best = r;
+        }
+      }
+      from.push({ ...best });
+    }
+    for (let j = to.length; j < from.length; j++) {
+      const r = from[j];
+      to.push({ x: r.x + r.width / 2, y: r.y + r.height / 2, width: 0, height: 0 });
+    }
+    return { from, to };
+  }
+
+  /** Morph the crucible into the layout for the boss's new phase. */
+  private morphToPhaseLayout(layout: PhaseLayout, duration: number) {
+    const solids = this.alignForMorph(this.solids, layout.solids);
+    const oneways = this.alignForMorph(this.onewayPlatforms, layout.onewayPlatforms);
+    const hazards = this.alignForMorph(this.hazards, layout.hazards);
+
+    this.sourceSolids = solids.from;
+    this.targetSolids = solids.to;
+    this.sourceOneways = oneways.from;
+    this.targetOneways = oneways.to;
+    this.sourceHazards = hazards.from;
+    this.targetHazards = hazards.to;
+
+    // Output arrays get their final length now so spring platforms can bind to stable objects.
+    this.solids = solids.from.map((r) => ({ ...r }));
+    this.onewayPlatforms = oneways.from.map((r) => ({ ...r }));
+    this.hazards = hazards.from.map((r) => ({ ...r }));
+    this.springPlatforms = this.onewayPlatforms.map((rect) => ({ rect, offsetY: 0, velocityY: 0 }));
+
+    this.morphTimer = duration;
+    this.morphDuration = duration;
+
+    this.activeDissolvePlatforms = (layout.dissolvePlatforms || []).map((r) => new DissolvePlatform(r));
+    this.activePogoPosts = (layout.pogoPosts || []).map((r) => new PogoPost(r));
+    this.world.pogoPostRects = this.activePogoPosts.map((p) => p.rect);
+    this.activeDashResetGates = (layout.dashResetGates || []).map((r) => new DashResetGate(r));
+    this.encounterDirector.setSpawnAnchors(layout.spawnAnchors ?? null);
+
+    // Preview where the new footholds will be while the stone is still moving.
+    const tg = this.world.telegraphs;
+    for (const r of [...layout.solids, ...layout.onewayPlatforms]) {
+      const isBoundary = r.x <= 40 || r.x + r.width >= 960 || r.y <= 40 || r.y + r.height >= 920;
+      if (!isBoundary) tg.warn({ kind: "rect", x: r.x, y: r.y, width: r.width, height: r.height }, duration);
+    }
+    for (const r of [...(layout.dissolvePlatforms || []), ...(layout.pogoPosts || []), ...(layout.dashResetGates || [])]) {
+      this.world.events.publishBlast(r.x + r.width / 2, r.y + r.height / 2, "hsl(45, 100%, 65%)");
+    }
+
+    for (const h of layout.hazards) {
+      tg.warn({ kind: "rect", x: h.x, y: h.y - 14, width: h.width, height: 14 }, duration);
+    }
+
+    this.renderer.showArenaBanner(layout.name);
+    this.rebuildPhysics();
+    this.renderer.resetCache();
+  }
+
+  /** Push an entity out of any solid it ended up inside while the arena was moving. */
+  private ejectFromSolids(entity: BaseEntity) {
+    const hw = entity.size.width / 2;
+    const hh = entity.size.height / 2;
+    for (const s of this.solids) {
+      if (s.width < 1 || s.height < 1) continue;
+      const overlaps =
+        entity.position.x + hw > s.x &&
+        entity.position.x - hw < s.x + s.width &&
+        entity.position.y + hh > s.y &&
+        entity.position.y - hh < s.y + s.height;
+      if (!overlaps) continue;
+      const upShift = entity.position.y + hh - s.y;
+      const downShift = s.y + s.height - (entity.position.y - hh);
+      if (upShift <= downShift) {
+        entity.position.y = s.y - hh;
+        if (entity.velocity.y > 0) entity.velocity.y = 0;
+      } else {
+        entity.position.y = s.y + s.height + hh;
+        if (entity.velocity.y < 0) entity.velocity.y = 0;
+      }
+      entity.previousPosition.y = entity.position.y;
+    }
+  }
+
+  private finishMorph() {
+    // Drop rects that collapsed to nothing during a merge.
+    const keep = (r: Rectangle) => r.width >= 1 && r.height >= 1;
+    this.solids = this.solids.filter(keep);
+    this.hazards = this.hazards.filter(keep);
+    const oneways = this.onewayPlatforms.filter(keep);
+    if (oneways.length !== this.onewayPlatforms.length) {
+      this.onewayPlatforms = oneways;
+      this.springPlatforms = this.springPlatforms.filter((sp) => keep(sp.rect));
+    }
+    this.rebuildPhysics();
+    this.renderer.resetCache();
+  }
+
   public loadStage(stageIndex: number, forceInstant = false) {
     const stage = GAUNTLET_STAGES[stageIndex];
     if (!stage) return;
+    this.arenaPhase = 1;
+    this.renderer.showArenaBanner(null);
 
     // Differentiate retries (same stage) from screen transitions/progressions
     const isProgression = !forceInstant && this.levelConfig && this.levelConfig.id !== stage.id;
@@ -216,6 +335,7 @@ export class Engine {
 
     this.activeDissolvePlatforms = (stage.dissolvePlatforms || []).map((r) => new DissolvePlatform(r));
     this.activePogoPosts = (stage.pogoPosts || []).map((r) => new PogoPost(r));
+    this.world.pogoPostRects = this.activePogoPosts.map((p) => p.rect);
     this.activeDashResetGates = (stage.dashResetGates || []).map((r) => new DashResetGate(r));
 
     this.rebuildPhysics();
@@ -344,7 +464,16 @@ export class Engine {
     this.world.events.publishSpark(bx, by, 0, "hsl(350, 82%, 58%)", true, 36, "line");
     useGameplayStore.getState().triggerGlitch(320);
 
-    this.boss.cooldownState.setDuration(1.4);
+    // Phase is derived from HP here because the boss updates its own phase later this tick.
+    const hpRatio = this.boss.health.currentHealth / this.boss.health.maxHealth;
+    const targetPhase = hpRatio <= UNITS.BOSS_PHASE_3_HP_PCT ? 3 : 2;
+    const layout = this.levelConfig.phaseLayouts?.[targetPhase as 2 | 3];
+    if (targetPhase > this.arenaPhase && layout) {
+      this.arenaPhase = targetPhase;
+      this.morphToPhaseLayout(layout, 1.6);
+    }
+
+    this.boss.cooldownState.setDuration(2.0);
     this.boss.stateMachine.changeState(this.boss.cooldownState);
     setVec(this.boss.visualScale, 0.6, 1.45);
   }
@@ -381,7 +510,9 @@ export class Engine {
     // Apply morph interpolation during transitions
     if (this.morphTimer > 0) {
       this.morphTimer -= dt;
-      const progress = 1.0 - Math.max(0, this.morphTimer / this.morphDuration);
+      const linear = 1.0 - Math.max(0, this.morphTimer / this.morphDuration);
+      // easeInOutCubic: stone grinds into motion, then settles.
+      const progress = linear < 0.5 ? 4 * linear * linear * linear : 1 - Math.pow(-2 * linear + 2, 3) / 2;
 
       this.interpolateRects(this.sourceSolids, this.targetSolids, this.solids, progress);
       this.interpolateRects(this.sourceOneways, this.targetOneways, this.onewayPlatforms, progress);
@@ -389,6 +520,12 @@ export class Engine {
 
       this.rebuildPhysics();
       this.renderer.resetCache();
+
+      this.ejectFromSolids(this.player);
+      this.ejectFromSolids(this.boss);
+      for (const m of this.world.minions) this.ejectFromSolids(m as BaseEntity);
+
+      if (this.morphTimer <= 0) this.finishMorph();
     }
 
     const K = 320;

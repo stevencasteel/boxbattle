@@ -1,4 +1,4 @@
-import { LevelConfig } from "../levelData";
+import { LevelConfig, SpawnAnchor } from "../levelData";
 import { Rectangle } from "../Interfaces";
 
 export interface VisualShape {
@@ -10,7 +10,24 @@ export interface VisualShape {
     infectionSeams?: boolean;
 }
 
+/**
+ * Arena geometry the crucible morphs into when the boss reaches a new phase.
+ * Outer walls/ceiling stay fixed; interior pieces interpolate from the previous layout.
+ */
+export interface PhaseLayout {
+  name: string;
+  solids: Rectangle[];
+  onewayPlatforms: Rectangle[];
+  hazards: Rectangle[];
+  dissolvePlatforms?: Rectangle[];
+  pogoPosts?: Rectangle[];
+  dashResetGates?: Rectangle[];
+  spawnAnchors?: SpawnAnchor[];
+}
+
 export interface StageConfig extends LevelConfig {
+  /** Layouts for boss phases 2 and 3. Phase 1 is the stage's own geometry. */
+  phaseLayouts?: { 2?: PhaseLayout; 3?: PhaseLayout };
   visualShapes?: VisualShape[];
   id: string;
   title: string;
@@ -107,18 +124,88 @@ export const GAUNTLET_STAGES: StageConfig[] = [
     dashResetGates: [
       { x: 480, y: 280, width: 40, height: 40 }
     ],
-    visualShapes: [
-      {
-        type: "organic",
-        colorRole: "arena-infection",
-        infectionSeams: true,
-        points: [
-          { x: 340, y: 640 },
-          { x: 660, y: 640 },
-          { x: 660, y: 672 },
-          { x: 340, y: 672 }
-        ]
-      }
-    ]
+    phaseLayouts: {
+      // Phase 2 — The Shifting Redoubt: the bridge splits into staggered bastions,
+      // catwalks tilt to opposite heights and twin pogo posts open cross-ups over the pit.
+      2: {
+        name: "THE SHIFTING REDOUBT",
+        solids: [
+          { x: 0, y: 920, width: 320, height: 80 },
+          { x: 680, y: 920, width: 320, height: 80 },
+          { x: 320, y: 960, width: 360, height: 40 },
+          { x: 0, y: 0, width: 1000, height: 40 },
+          { x: 0, y: 0, width: 40, height: 1000 },
+          { x: 960, y: 0, width: 40, height: 1000 },
+          { x: 300, y: 690, width: 150, height: 32 },
+          { x: 560, y: 600, width: 150, height: 32 },
+        ],
+        onewayPlatforms: [
+          { x: 40, y: 500, width: 220, height: 16 },
+          { x: 740, y: 390, width: 220, height: 16 },
+        ],
+        hazards: [{ x: 320, y: 920, width: 360, height: 80 }],
+        dissolvePlatforms: [{ x: 390, y: 430, width: 200, height: 16 }],
+        pogoPosts: [
+          { x: 350, y: 800, width: 52, height: 30 },
+          { x: 598, y: 780, width: 52, height: 30 },
+        ],
+        dashResetGates: [{ x: 480, y: 260, width: 40, height: 40 }],
+        spawnAnchors: [
+          { id: "left-catwalk", x: 150, y: 452, tags: ["high", "left", "perch"] },
+          { id: "right-catwalk", x: 850, y: 342, tags: ["high", "right", "perch"] },
+          { id: "left-bastion", x: 375, y: 642, tags: ["mid", "left", "ground"] },
+          { id: "right-bastion", x: 635, y: 552, tags: ["mid", "right", "ground"] },
+          { id: "left-ground", x: 184, y: 872, tags: ["low", "left", "ground"] },
+          { id: "right-ground", x: 816, y: 872, tags: ["low", "right", "ground"] },
+          { id: "upper-air-left", x: 288, y: 304, tags: ["air", "left", "ambush"] },
+          { id: "upper-air-right", x: 712, y: 304, tags: ["air", "right", "ambush"] },
+          { id: "center-air", x: 500, y: 264, tags: ["air", "center", "elite"] },
+        ],
+      },
+      // Phase 3 — The Aphelion Sky-Circuit: the floor margins retreat, the pit widens and an
+      // upper circuit of perches, dissolving steps, twin dash gates and pogo anchors rewards staying airborne.
+      3: {
+        name: "THE APHELION SKY-CIRCUIT",
+        solids: [
+          { x: 0, y: 920, width: 260, height: 80 },
+          { x: 740, y: 920, width: 260, height: 80 },
+          { x: 260, y: 960, width: 480, height: 40 },
+          { x: 0, y: 0, width: 1000, height: 40 },
+          { x: 0, y: 0, width: 40, height: 1000 },
+          { x: 960, y: 0, width: 40, height: 1000 },
+          { x: 190, y: 640, width: 120, height: 24 },
+          { x: 690, y: 640, width: 120, height: 24 },
+        ],
+        onewayPlatforms: [
+          { x: 40, y: 430, width: 150, height: 16 },
+          { x: 810, y: 430, width: 150, height: 16 },
+        ],
+        hazards: [{ x: 260, y: 920, width: 480, height: 80 }],
+        dissolvePlatforms: [
+          { x: 300, y: 330, width: 110, height: 16 },
+          { x: 590, y: 330, width: 110, height: 16 },
+        ],
+        pogoPosts: [
+          { x: 474, y: 560, width: 52, height: 30 },
+          { x: 340, y: 790, width: 52, height: 30 },
+          { x: 608, y: 790, width: 52, height: 30 },
+        ],
+        dashResetGates: [
+          { x: 240, y: 210, width: 40, height: 40 },
+          { x: 720, y: 210, width: 40, height: 40 },
+        ],
+        spawnAnchors: [
+          { id: "left-catwalk", x: 115, y: 382, tags: ["high", "left", "perch"] },
+          { id: "right-catwalk", x: 885, y: 382, tags: ["high", "right", "perch"] },
+          { id: "left-perch", x: 250, y: 592, tags: ["mid", "left", "perch"] },
+          { id: "right-perch", x: 750, y: 592, tags: ["mid", "right", "perch"] },
+          { id: "left-ground", x: 150, y: 872, tags: ["low", "left", "ground"] },
+          { id: "right-ground", x: 850, y: 872, tags: ["low", "right", "ground"] },
+          { id: "upper-air-left", x: 300, y: 230, tags: ["air", "left", "ambush"] },
+          { id: "upper-air-right", x: 700, y: 230, tags: ["air", "right", "ambush"] },
+          { id: "center-air", x: 500, y: 200, tags: ["air", "center", "elite"] },
+        ],
+      },
+    },
   }
 ];

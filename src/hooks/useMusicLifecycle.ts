@@ -4,12 +4,11 @@ import { soundSynth } from "@/core/SoundSynth";
 export function useMusicLifecycle(isPlayingScreen: boolean) {
   useEffect(() => {
     if (isPlayingScreen) {
-      soundSynth.stopMusic();
+      // The C-minor score now plays under the fight and escalates with each boss phase.
+      soundSynth.startCombatMusic();
     } else {
       soundSynth.setCabinetMuffle(true);
-      if (soundSynth.hasUserGestured) {
-        soundSynth.startMusic();
-      }
+      soundSynth.startMenuMusic();
     }
   }, [isPlayingScreen]);
 }

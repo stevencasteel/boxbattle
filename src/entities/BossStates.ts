@@ -7,8 +7,7 @@ import { PhysicsComponent } from "@/entities/components/PhysicsComponent";
 import { HealthComponent } from "@/entities/components/HealthComponent";
 import { setVec } from "@/core/VecUtils";
 import { selectBestAttack, BossAttackContext, IBossAttackState } from "./BossAttackPatterns";
-import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
-import { GAUNTLET_STAGES } from "@/core/design/GauntletStages";
+import { useGameplayStore } from "@/store/useGameStore";
 import { MinionFactory } from "./MinionFactory";
 
 export abstract class BossState implements IState {
@@ -673,9 +672,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
   /** Targets the active stage's pogo post (previously read a non-existent stage index and would crash). */
   private getPogoTaxX(): number {
-    const stageIdx = useSessionStore.getState().currentStageIndex;
-    const stage = GAUNTLET_STAGES[stageIdx] ?? GAUNTLET_STAGES[0];
-    const posts = stage.pogoPosts ?? [];
+    const posts = this.owner.world.pogoPostRects;
     if (posts.length === 0) return UNITS.WORLD_HALF_SIZE;
     const player = this.owner.world.player;
     // Tax the post nearest the player.
