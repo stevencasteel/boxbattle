@@ -1,4 +1,5 @@
 import { Boss } from "./Boss";
+import { TrigLUT } from "@/core/TrigLUT";
 
 export type AttackTag = "projectile-heavy" | "melee" | "arena-denial" | "reposition";
 
@@ -9,7 +10,10 @@ export interface BossAttackContext {
   playerHP: number;
   activeMinionsCount: number;
   recentAttackIds: string[];
-  }
+  /** Attack-selection turn counter and the turn each pattern was last used, for staleness weighting. */
+  turn: number;
+  lastUsedTurn: Readonly<Record<string, number>>;
+}
 
 export interface IBossAttackState {
   volleyCount: number;
@@ -204,11 +208,12 @@ export class BellyTidePattern implements AttackPattern {
 export class BlisterSpawnPattern implements AttackPattern {
   public id = "BLISTER_SPAWN";
   public tags: AttackTag[] = ["arena-denial"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 45;
 
   public score(ctx: BossAttackContext): number {
     if (ctx.recentAttackIds.includes(this.id)) return 0;
+    if (ctx.activeMinionsCount >= 5) return 0;
     return this.basePriority + (ctx.activeMinionsCount < 2 ? 25 : 0);
   }
 
@@ -223,7 +228,7 @@ export class BlisterSpawnPattern implements AttackPattern {
 export class CathedralTollPattern implements AttackPattern {
   public id = "CATHEDRAL_TOLL";
   public tags: AttackTag[] = ["arena-denial", "projectile-heavy"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 60;
 
   public score(ctx: BossAttackContext): number {
@@ -320,7 +325,7 @@ export class GapRingPattern implements AttackPattern {
 export class CompressionMarchPattern implements AttackPattern {
   public id = "COMPRESSION_MARCH";
   public tags: AttackTag[] = ["arena-denial", "reposition"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 50;
 
   public score(ctx: BossAttackContext): number {
@@ -338,7 +343,7 @@ export class CompressionMarchPattern implements AttackPattern {
 export class SatelliteTaxPattern implements AttackPattern {
   public id = "SATELLITE_TAX";
   public tags: AttackTag[] = ["projectile-heavy", "arena-denial"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 55;
 
   public score(ctx: BossAttackContext): number {
@@ -374,7 +379,7 @@ export class PogoTaxPattern implements AttackPattern {
 export class SicknessLeanPattern implements AttackPattern {
   public id = "SICKNESS_LEAN";
   public tags: AttackTag[] = ["arena-denial", "reposition"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 50;
 
   public score(ctx: BossAttackContext): number {
@@ -431,20 +436,35 @@ export const ALL_PATTERNS: AttackPattern[] = [
   new GapRingPattern()
 ];
 
+/**
+ * Picks the next attack.
+ *
+ * Previously this took the strict maximum of static priorities, so the same
+ * 3-4 high-priority moves rotated forever and most of the library never fired.
+ * Now each eligible pattern's contextual score is combined with a staleness
+ * bonus (moves unused for a while climb the list) and deterministic gameplay
+ * jitter, so the boss stays readable but the full move set surfaces.
+ */
 export function selectBestAttack(ctx: BossAttackContext): AttackPattern {
-  // Allow our unified single boss to access all attack patterns
-  const candidates = ALL_PATTERNS;
+  let bestPattern: AttackPattern | null = null;
+  let highestScore = -Infinity;
 
-  let bestPattern = candidates[0] || ALL_PATTERNS[0];
-  let highestScore = -1;
+  for (const p of ALL_PATTERNS) {
+    if (ctx.phase < p.minPhase) continue;
+    const base = p.score(ctx);
+    if (base <= 0) continue;
 
-  for (const p of candidates) {
-    const score = p.score(ctx);
-    if (score > highestScore) {
-      highestScore = score;
+    const last = ctx.lastUsedTurn[p.id];
+    const turnsIdle = last === undefined ? 10 : ctx.turn - last;
+    const staleness = Math.min(10, turnsIdle) * 4;
+    const jitter = TrigLUT.randomGameplay() * 22;
+    const total = base + staleness + jitter;
+
+    if (total > highestScore) {
+      highestScore = total;
       bestPattern = p;
     }
   }
 
-  return bestPattern;
+  return bestPattern ?? ALL_PATTERNS[0];
 }

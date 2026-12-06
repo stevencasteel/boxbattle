@@ -233,8 +233,11 @@ export class MeleeComponent implements IEntityComponent {
       if (isColliding) {
         const health = target.getComponent(HealthComponent);
         if (health) {
-          health.takeDamage(UNITS.PLAYER_MELEE_DAMAGE_BASE);
-          this.owner.world.events.publish("DETERMINATION_CHANGED", { determination: 1 });
+          // Knock the target away from the player (not from the world origin) and only reward real hits.
+          const landed = health.takeDamage(UNITS.PLAYER_MELEE_DAMAGE_BASE, this.owner.position.x, this.owner.position.y);
+          if (landed) {
+            this.owner.world.events.publish("DETERMINATION_CHANGED", { determination: 1 });
+          }
         }
 
         this.applyPogoRebound();

@@ -63,6 +63,8 @@ export class Engine {
   private targetHazards: Rectangle[] = [];
   private morphTimer: number = 0;
   private morphDuration: number = 0;
+  private pendingStageFanfare: StageConfig | null = null;
+  private stageFanfareDelay: number = 0;
 
   constructor(world: World, renderer: WorldRenderer) {
     this.world = world;
@@ -190,15 +192,9 @@ export class Engine {
       this.morphDuration = 1.8;
       this.levelConfig = stage;
 
-      // Spawn progression particles
-      setTimeout(() => {
-        this.world.events.publishSpark(stage.playerStart.x, stage.playerStart.y, 0, "hsl(142, 71%, 58%)", true, 35);
-        this.world.events.publishBlast(stage.playerStart.x, stage.playerStart.y, "hsl(142, 100%, 80%)");
-        this.world.events.publishSpark(stage.bossStart.x, stage.bossStart.y, 0, "hsl(350, 82%, 58%)", true, 35);
-        this.world.events.publishBlast(stage.bossStart.x, stage.bossStart.y, "hsl(350, 100%, 80%)");
-        this.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.8 });
-        this.world.audio.playDashRecharge();
-      }, 50);
+      // Progression fanfare fires on the simulation clock (respects pause / hit-stop)
+      this.pendingStageFanfare = stage;
+      this.stageFanfareDelay = 0.05;
     } else {
       // Instant reload layout
       this.levelConfig = stage;
@@ -219,6 +215,7 @@ export class Engine {
     this.accumulator = 0;
     Camera.reset();
     this.pool.clear();
+    this.world.telegraphs.clear();
 
     this.springPlatforms = this.onewayPlatforms.map((rect) => ({
       rect,
@@ -236,8 +233,7 @@ export class Engine {
 
     this.encounterDirector.loadStage(stage);
 
-    this.particleSystem.cleanup();
-    this.particleSystem = new ParticleSystem(this.world.events);
+    this.particleSystem.clear();
     this.battleDirector.cleanup();
     this.battleDirector = new BattleDirector(this.world.events, this.world.audio, () => {});
     this.stateProjection.reset();
@@ -315,6 +311,20 @@ export class Engine {
     this.stateProjection.project(this.player, this.boss);
   }
 
+  private tickStageFanfare(dt: number) {
+    if (!this.pendingStageFanfare) return;
+    this.stageFanfareDelay -= dt;
+    if (this.stageFanfareDelay > 0) return;
+    const stage = this.pendingStageFanfare;
+    this.pendingStageFanfare = null;
+    this.world.events.publishSpark(stage.playerStart.x, stage.playerStart.y, 0, "hsl(142, 71%, 58%)", true, 35);
+    this.world.events.publishBlast(stage.playerStart.x, stage.playerStart.y, "hsl(142, 100%, 80%)");
+    this.world.events.publishSpark(stage.bossStart.x, stage.bossStart.y, 0, "hsl(350, 82%, 58%)", true, 35);
+    this.world.events.publishBlast(stage.bossStart.x, stage.bossStart.y, "hsl(350, 100%, 80%)");
+    this.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.8 });
+    this.world.audio.playDashRecharge();
+  }
+
   private fixedUpdate(dt: number) {
     this.world.input.update();
     if (this.world.input.isPauseJustPressed()) {
@@ -355,7 +365,11 @@ export class Engine {
 
     this.cachePreIntegrationPositions();
 
+    this.tickStageFanfare(dt);
+
     if (this.battleDirector.isCinematicActive()) {
+      this.world.telegraphs.clear();
+      this.particleSystem.update(dt);
       this.handleCinematicUpdate(dt);
       return;
     }
@@ -380,10 +394,14 @@ export class Engine {
       gate.update(dt, this.player);
     }
 
-    this.particleSystem.update(dt);
-
     this.player.update(dt);
     this.boss.update(dt);
+
+    if (this.boss.isDead) {
+      this.world.telegraphs.clear();
+    } else {
+      this.world.telegraphs.update(dt);
+    }
 
     this.encounterDirector.update(dt);
 
@@ -395,6 +413,10 @@ export class Engine {
         this.pool.releaseAt(i);
       }
     }
+
+    // Integrate particles after every system has had a chance to spawn this tick.
+    this.particleSystem.update(dt);
+
     this.world.input.postUpdate();
     this.stateProjection.project(this.player, this.boss);
   }

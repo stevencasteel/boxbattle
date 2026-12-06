@@ -1,59 +1,78 @@
 import { Particle, IEventBus } from "./Interfaces";
 import { TrigLUT } from "./TrigLUT";
 
-const STRIDE = 9;
-const MAX_PARTICLES = 400;
+const MAX_PARTICLES = 600;
 
+type ParticleShape = Particle["shape"];
+
+interface PooledParticle extends Particle {
+  active: boolean;
+  turbulence: number;
+  drag: number;
+  startColor: string;
+  endColor: string;
+}
+
+/**
+ * Synchronous, zero-allocation particle simulation.
+ *
+ * The previous implementation transferred its ArrayBuffer to a Web Worker every
+ * tick. Transfer detaches the buffer on the main thread, so every spawn issued
+ * during the same fixed step (and every render that followed it) saw an empty
+ * view and was silently dropped. A few hundred particles cost well under a
+ * tenth of a millisecond to integrate inline, so the worker bought nothing.
+ */
 export class ParticleSystem {
-  private worker: Worker | null = null;
-  private buffer: ArrayBuffer;
-  private view: Float32Array;
-  private isWorkerBusy: boolean = false;
+  private pool: PooledParticle[];
+  private liveList: PooledParticle[] = [];
+  private cursor = 0;
   private unsubs: (() => void)[] = [];
   private events: IEventBus;
 
-  private visualMetadata: {
-    color: string;
-    size: number;
-    shape: "spark" | "dust" | "ring" | "line";
-    startColor: string;
-    endColor: string;
-  }[];
-
   constructor(events: IEventBus) {
     this.events = events;
-    this.buffer = new ArrayBuffer(MAX_PARTICLES * STRIDE * Float32Array.BYTES_PER_ELEMENT);
-    this.view = new Float32Array(this.buffer);
-    this.visualMetadata = Array.from({ length: MAX_PARTICLES }, () => ({
+    this.pool = Array.from({ length: MAX_PARTICLES }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
       color: "",
       size: 0,
-      shape: "spark",
+      life: 0,
+      maxLife: 1,
+      shape: "spark" as ParticleShape,
+      drag: 1,
+      turbulence: 0,
       startColor: "",
       endColor: "",
     }));
-
-    if (typeof window !== "undefined") {
-      this.worker = new Worker("./workers/particle.worker.js");
-      this.setupWorker();
-    }
     this.setupListeners();
-  }
-
-  private setupWorker() {
-    if (!this.worker) return;
-    this.worker.onmessage = (e) => {
-      if (e.data.type === "UPDATE_COMPLETE") {
-        this.buffer = e.data.buffer;
-        this.view = new Float32Array(this.buffer);
-        this.isWorkerBusy = false;
-      }
-    };
   }
 
   private setupListeners() {
     this.unsubs.push(
       this.events.subscribe("SPAWN_SPARKS", ({ x, y, angle, color, radial, count, turbulence, shape }) => {
         const sparkCount = count || 12;
+        const pColor = color || "hsl(142, 71%, 58%)";
+
+        // Sparks burn hot then cool into their chromatic role. Violet (resolve/healing) previously
+        // matched the red branch and rendered as boss-lethal red.
+        let sCol = pColor;
+        let eCol = pColor;
+        const hueMatch = /hsl\(\s*(\d+)/.exec(pColor);
+        const hue = hueMatch ? parseInt(hueMatch[1], 10) : -1;
+        if (hue >= 340 || (hue >= 0 && hue <= 10) || pColor.includes("red")) {
+          sCol = "hsl(45, 100%, 75%)";
+          eCol = "hsl(350, 80%, 40%)";
+        } else if ((hue >= 120 && hue <= 150) || pColor.includes("green")) {
+          sCol = "hsl(120, 100%, 80%)";
+          eCol = "hsl(142, 100%, 30%)";
+        } else if (hue >= 270 && hue <= 300) {
+          sCol = "hsl(292, 100%, 85%)";
+          eCol = "hsl(276, 75%, 36%)";
+        }
+
         for (let i = 0; i < sparkCount; i++) {
           const pAngle = radial
             ? (i / sparkCount) * Math.PI * 2 + (TrigLUT.random() * 0.4 - 0.2)
@@ -62,19 +81,8 @@ export class ParticleSystem {
 
           const vx = TrigLUT.cos(pAngle) * pSpeed;
           const vy = TrigLUT.sin(pAngle) * pSpeed;
-          const pColor = color || "hsl(142, 71%, 58%)";
           const size = 2.5 + TrigLUT.random() * 3.5;
-          const life = 0.22;
-
-          let sCol = pColor;
-          let eCol = pColor;
-          if (pColor.includes("350") || pColor.includes("red") || pColor.includes("280")) {
-            sCol = "hsl(45, 100%, 75%)";
-            eCol = "hsl(350, 80%, 40%)";
-          } else if (pColor.includes("142") || pColor.includes("green")) {
-            sCol = "hsl(120, 100%, 80%)";
-            eCol = "hsl(142, 100%, 30%)";
-          }
+          const life = 0.18 + TrigLUT.random() * 0.12;
 
           this.spawn(x, y, vx, vy, size, life, shape || "spark", 0.94, sCol, eCol, turbulence || 0);
         }
@@ -99,73 +107,95 @@ export class ParticleSystem {
 
     this.unsubs.push(
       this.events.subscribe("SPAWN_BLAST", ({ x, y, color }) => {
-        this.spawn(x, y, 0, 0, 8, 0.16, "ring", 1.0, color, color, 0);
+        this.spawn(x, y, 0, 0, 8, 0.2, "ring", 1.0, color, color, 0);
       })
     );
   }
 
   private spawn(
     x: number, y: number, vx: number, vy: number,
-    size: number, life: number, shape: "spark" | "dust" | "ring" | "line",
+    size: number, life: number, shape: ParticleShape,
     drag: number, startColor: string, endColor: string, turbulence: number
   ) {
-    for (let i = 0; i < MAX_PARTICLES; i++) {
-      const idx = i * STRIDE;
-      if (this.view[idx + 8] === 0.0) {
-        this.view[idx] = x;
-        this.view[idx + 1] = y;
-        this.view[idx + 2] = vx;
-        this.view[idx + 3] = vy;
-        this.view[idx + 4] = life;
-        this.view[idx + 5] = life;
-        this.view[idx + 6] = drag;
-        this.view[idx + 7] = turbulence;
-        this.view[idx + 8] = 1.0;
-
-        this.visualMetadata[i] = { color: startColor, size, shape, startColor, endColor };
+    // Ring-buffer search: O(1) amortised, and when saturated the oldest slot is recycled
+    // instead of dropping the newest (and usually most important) effect.
+    let slot: PooledParticle | null = null;
+    for (let n = 0; n < MAX_PARTICLES; n++) {
+      const candidate = this.pool[this.cursor];
+      this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+      if (!candidate.active) {
+        slot = candidate;
         break;
       }
     }
+    if (!slot) {
+      slot = this.pool[this.cursor];
+      this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+    }
+
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.life = life;
+    slot.maxLife = life;
+    slot.size = size;
+    slot.shape = shape;
+    slot.drag = drag;
+    slot.turbulence = turbulence;
+    slot.color = startColor;
+    slot.startColor = startColor;
+    slot.endColor = endColor;
   }
 
   public update(dt: number) {
-    if (this.isWorkerBusy || !this.worker || this.buffer.byteLength === 0) {
-      return;
+    // Drag constants were tuned per 60 Hz step; scale them so the result is frame-rate independent.
+    const dragExponent = dt * 60;
+    const pool = this.pool;
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = pool[i];
+      if (!p.active) continue;
+
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        continue;
+      }
+
+      if (p.drag !== 1.0) {
+        const d = dragExponent === 1 ? p.drag : Math.pow(p.drag, dragExponent);
+        p.vx *= d;
+        p.vy *= d;
+      }
+
+      if (p.turbulence > 0) {
+        p.x += Math.sin(p.life * 22.0 + p.x * 0.02) * p.turbulence * dt;
+      }
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
     }
-    this.isWorkerBusy = true;
-    this.worker.postMessage({ type: "UPDATE", buffer: this.buffer, dt }, [this.buffer]);
   }
 
-  public getParticles(): Particle[] {
-    const list: Particle[] = [];
+  /** Returns a reused array of live particles. Do not retain it across frames. */
+  public getParticles(): readonly Particle[] {
+    const list = this.liveList;
+    list.length = 0;
+    const pool = this.pool;
     for (let i = 0; i < MAX_PARTICLES; i++) {
-      const idx = i * STRIDE;
-      if (this.view[idx + 8] === 1.0) {
-        const meta = this.visualMetadata[i];
-        list.push({
-          x: this.view[idx],
-          y: this.view[idx + 1],
-          vx: this.view[idx + 2],
-          vy: this.view[idx + 3],
-          life: this.view[idx + 4],
-          maxLife: this.view[idx + 5],
-          drag: this.view[idx + 6],
-          color: meta.color,
-          size: meta.size,
-          shape: meta.shape,
-          startColor: meta.startColor,
-          endColor: meta.endColor,
-        });
-      }
+      if (pool[i].active) list.push(pool[i]);
     }
     return list;
+  }
+
+  public clear() {
+    for (const p of this.pool) p.active = false;
   }
 
   public cleanup() {
     this.unsubs.forEach((unsub) => unsub());
     this.unsubs = [];
-    if (this.worker) {
-      this.worker.terminate();
-    }
+    this.clear();
   }
 }

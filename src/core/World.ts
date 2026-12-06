@@ -2,8 +2,10 @@ import { IWorld, IEntity, IPhysicsWorld, IProjectile, Rectangle, IEventBus, IAud
 import { PhysicsWorld } from "./PhysicsWorld";
 import { ObjectPool } from "./ObjectPool";
 import { Projectile } from "@/entities/Projectile";
+import { TelegraphSystem } from "./TelegraphSystem";
 
 export class World implements IWorld {
+  public telegraphs: TelegraphSystem = new TelegraphSystem();
   public player: IEntity | null = null;
   public boss: IEntity | null = null;
   public minions: IEntity[] = [];

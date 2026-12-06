@@ -152,13 +152,16 @@ export class PlayerInputHandler {
   }
 
   public handleJump(dt: number) {
-    if (!this.player.inputReceiver.consumeBufferedAction("JUMP", 100)) {
+    if (this.player.inputReceiver.consumeBufferedAction("JUMP", 100)) {
+      this.player.jumpBufferTimer = UNITS.PLAYER_JUMP_BUFFER;
+    } else if (this.player.jumpBufferTimer > 0) {
       this.player.jumpBufferTimer -= dt;
-      return;
     }
 
-    this.player.jumpBufferTimer = UNITS.PLAYER_JUMP_BUFFER;
-    this.resolveJump();
+    // A press that can't resolve yet (no double jump left) stays buffered and fires on landing / wall contact.
+    if (this.player.jumpBufferTimer > 0) {
+      this.resolveJump();
+    }
   }
 
   private resolveJump() {

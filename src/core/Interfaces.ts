@@ -1,3 +1,4 @@
+import type { TelegraphSystem } from "./TelegraphSystem";
 import { IEntityComponent } from "@/entities/EntityComponent";
 
 export type GameEventMap = {
@@ -200,6 +201,7 @@ export interface IEntityFactory {
 }
 
 export interface IWorld extends IEntityFactory {
+  telegraphs: TelegraphSystem;
   player: IEntity | null;
   boss: IEntity | null;
   minions: IEntity[];

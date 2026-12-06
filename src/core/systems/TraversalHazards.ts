@@ -79,7 +79,11 @@ export class PogoPost {
 
     if (isOverlapping) {
       const isPogoActive = player.meleeComponent.attackActive && player.meleeComponent.attackDirection === "down";
-      if (isPogoActive && player.velocity.y >= 0) {
+      if (isPogoActive && player.velocity.y < 0) {
+        // Rising through the post mid down-slash (e.g. at the apex of a bounce): forgive, don't punish.
+        return;
+      }
+      if (isPogoActive) {
         player.velocity.y = -450;
         player.position.y -= 4;
         player.meleeComponent.hasHitEnemyThisSwing = true;

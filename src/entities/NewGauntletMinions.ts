@@ -254,6 +254,7 @@ export class ClampjawMinion extends BaseMinion {
 
 export class HymnNailMinion extends BaseMinion {
   private pogoCount = 0;
+  private wasRebounding = false;
 
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
     super(id, startPos, world);
@@ -297,8 +298,15 @@ export class HymnNailMinion extends BaseMinion {
 
     const player = this.world.player;
     if (player && !player.isDead) {
-      const isRebounding = player.velocity.y < 0 && (player as Player).meleeComponent.hasHitEnemyThisSwing;
-      if (isRebounding && Math.abs(player.position.x - this.position.x) < 40 && player.position.y < this.position.y) {
+      const isRebounding =
+        player.velocity.y < 0 &&
+        (player as Player).meleeComponent.hasHitEnemyThisSwing &&
+        Math.abs(player.position.x - this.position.x) < 40 &&
+        player.position.y < this.position.y;
+      // Count the rising edge only: one bounce = one pogo, not one per frame of the swing.
+      const newBounce = isRebounding && !this.wasRebounding;
+      this.wasRebounding = isRebounding;
+      if (newBounce) {
         this.pogoCount++;
         if (this.pogoCount >= 3) {
           this.world.events.publish("CAMERA_SHAKE", { amplitude: 6, duration: 0.2 });
@@ -319,9 +327,7 @@ export class HymnNailMinion extends BaseMinion {
       }
     }
 
-    this.position.x += this.velocity.x * dt;
-    this.position.y += this.velocity.y * dt;
-
+    // PhysicsComponent (via super.update) integrates velocity with collision; integrating here too doubled speed and tunnelled walls.
     super.update(dt);
   }
 

@@ -48,6 +48,7 @@ export class EntityResetService {
     setVec(boss.previousPosition, startPos.x, startPos.y);
     zeroVec(boss.velocity);
     boss.facingDirection = facing;
+    boss.resetCombatMemory();
 
     const health = boss.getComponent(HealthComponent);
     if (health) health.reset();

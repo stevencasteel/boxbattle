@@ -222,7 +222,11 @@ export class Player extends BaseEntity {
     const isSliding =
       !this.physics.isGrounded && this.velocity.y > 0 && this.wallCoyoteTimer > 0 && isPressedAgainstWall;
 
-    this.inputHandler.updateWallVisuals(isPressedAgainstWall, isSliding);
+    // Rotation/neutral pose first, then wall deformation on top (previously the reset ran last and erased it).
+    if (!this.isCharging) {
+      this.visuals.updateRotation();
+      this.inputHandler.updateWallVisuals(isPressedAgainstWall, isSliding);
+    }
     this.inputHandler.updateAirTime(dt);
     this.combatHandler.updateGravity(isSliding);
     this.combatHandler.handleHurtTimer(dt);
@@ -233,10 +237,6 @@ export class Player extends BaseEntity {
 
     if (this.doubleJumpDiskTimer > 0) {
       this.doubleJumpDiskTimer -= dt;
-    }
-
-    if (!this.isCharging) {
-      this.visuals.updateRotation();
     }
 
     if (this.hurtTimer > 0) {
@@ -264,8 +264,8 @@ export class Player extends BaseEntity {
     this.inputHandler.updateMovement(moveAxis, dt);
     this.inputHandler.handleDash();
 
+    // Physics for this tick already integrated above; a dash that just started takes effect next tick.
     if (this.dashComponent.isDashing) {
-      super.update(dt);
       return;
     }
 

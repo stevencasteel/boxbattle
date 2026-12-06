@@ -80,7 +80,8 @@ export class Projectile extends BaseEntity implements IPoolable {
   }
 
   public update(dt: number): boolean {
-    if (!this.isActive) return false;
+    // A projectile deactivated by something else (e.g. a clash) must still be handed back to the pool.
+    if (!this.isActive) return true;
 
     this.lifespan -= dt;
     if (this.lifespan <= 0) {
@@ -94,10 +95,10 @@ export class Projectile extends BaseEntity implements IPoolable {
       const player = this.world.player;
       const dx = player.position.x - this.position.x;
       const dy = player.position.y - this.position.y;
-      const dist = TrigLUT.fastSqrt(dx * dx + dy * dy);
+      const dist = Math.sqrt(dx * dx + dy * dy);
 
       if (dist > 0) {
-        const speed = TrigLUT.fastSqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
+        const speed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
         const desiredVx = (dx / dist) * speed;
         const desiredVy = (dy / dist) * speed;
 
@@ -105,7 +106,7 @@ export class Projectile extends BaseEntity implements IPoolable {
         this.velocity.x += (desiredVx - this.velocity.x) * steerStrength;
         this.velocity.y += (desiredVy - this.velocity.y) * steerStrength;
 
-        const newSpeed = TrigLUT.fastSqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
+        const newSpeed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
         if (newSpeed > 0) {
           this.velocity.x = (this.velocity.x / newSpeed) * speed;
           this.velocity.y = (this.velocity.y / newSpeed) * speed;
@@ -125,7 +126,7 @@ export class Projectile extends BaseEntity implements IPoolable {
     const dx = this.velocity.x * dt;
     const dy = this.velocity.y * dt;
     const maxStepSize = UNITS.CCD_STEP_LIMIT_PROJECTILE;
-    const steps = Math.max(1, Math.ceil(TrigLUT.fastSqrt(dx * dx + dy * dy) / maxStepSize));
+    const steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / maxStepSize));
     const substepX = dx / steps;
     const substepY = dy / steps;
 
@@ -237,7 +238,9 @@ export class Projectile extends BaseEntity implements IPoolable {
 
         if (isColliding) {
           const incomingDamage = other.damage || 1;
-          (other as Projectile).deactivate();
+          const otherProj = other as Projectile;
+          otherProj.releaseEffects();
+          otherProj.deactivate();
           this.damage -= incomingDamage;
           if (this.damage <= 0) {
             return true;
@@ -289,7 +292,7 @@ export class Projectile extends BaseEntity implements IPoolable {
     return false;
   }
 
-  private releaseEffects() {
+  public releaseEffects() {
     const blastColor = this.strategy.getBlastColor(this.damage, this.customColor);
     const angle = TrigLUT.atan2(this.velocity.y, this.velocity.x) + Math.PI;
 
@@ -334,7 +337,7 @@ export class Projectile extends BaseEntity implements IPoolable {
       ctx.restore();
     }
 
-    const speed = TrigLUT.fastSqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
+    const speed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
     const angle = TrigLUT.atan2(this.velocity.y, this.velocity.x);
 
     const maxStretchSpeed = 1000;

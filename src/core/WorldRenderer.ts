@@ -10,6 +10,7 @@ import { EntityRenderer } from "@/core/EntityRenderer";
 import { ParticleRenderer } from "@/core/ParticleRenderer";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
 import { useGameplayStore } from "@/store/useGameStore";
+import { renderTelegraphs } from "./TelegraphSystem";
 
 export class WorldRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -191,6 +192,9 @@ export class WorldRenderer {
         this.ctx.restore();
       }
     }
+
+    // Yellow warnings sit beneath entities so the boss and player silhouettes stay readable on top.
+    renderTelegraphs(this.ctx, world.telegraphs.getActive(), nowTime);
 
     // Render dynamic entities and particles with a procedural zero-latency chromatic ghosting offset when glitching
     const isGlitching = useGameplayStore.getState().isGlitching;

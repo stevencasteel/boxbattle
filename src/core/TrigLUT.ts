@@ -81,15 +81,12 @@ export class TrigLUT {
     return min + TrigLUT.randomGameplay() * (max - min);
   }
 
+  /**
+   * Kept for API compatibility. Native Math.sqrt compiles to a single hardware
+   * instruction; the previous Newton-Raphson loop was slower and returned n
+   * unchanged for any 0 < n < 1 (e.g. fastSqrt(0.25) === 0.25).
+   */
   public static fastSqrt(n: number): number {
-    if (n <= 0) return 0;
-    let x = n;
-    let y = 1;
-    const e = 0.001;
-    while (x - y > e) {
-      x = (x + y) / 2;
-      y = n / x;
-    }
-    return x;
+    return n <= 0 ? 0 : Math.sqrt(n);
   }
 }

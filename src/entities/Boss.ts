@@ -38,6 +38,13 @@ export class Boss extends BaseEntity {
   public currentPhase: number = 1;
 
   public recentAttackIds: string[] = [];
+  public attackTurn: number = 0;
+  public lastUsedTurn: Record<string, number> = {};
+
+  private slamArmed = false;
+  private slamAirTime = 0;
+  private slamWarned = false;
+
   constructor(id: string, world: IWorld) {
     super(id, world);
     this.size = { width: 48, height: 48 };
@@ -94,6 +101,7 @@ export class Boss extends BaseEntity {
     }
 
     this.stateMachine.update(dt);
+    this.updateWeightTransferSlam(dt);
 
     this.checkPlayerContact();
     this.checkHazardContact();
@@ -129,6 +137,61 @@ export class Boss extends BaseEntity {
       250,
       10.0
     );
+  }
+
+  /** Called by WEIGHT_TRANSFER: the slam fires on the tick the boss touches down. */
+  public armWeightTransferSlam() {
+    this.slamArmed = true;
+    this.slamAirTime = 0;
+  }
+
+  public resetCombatMemory() {
+    this.recentAttackIds.length = 0;
+    this.attackTurn = 0;
+    this.lastUsedTurn = {};
+    this.slamArmed = false;
+    this.slamAirTime = 0;
+  }
+
+  private updateWeightTransferSlam(dt: number) {
+    if (!this.slamArmed) return;
+    if (!this.physics.isGrounded) {
+      this.slamAirTime += dt;
+      // Show where the slam will land while airborne and falling.
+      if (this.velocity.y > 0 && this.slamAirTime > 0.2 && !this.slamWarned) {
+        this.slamWarned = true;
+        this.world.telegraphs.warn(
+          { kind: "floor", x: this.position.x, y: 920, halfWidth: 260 },
+          0.35
+        );
+      }
+      if (this.slamAirTime > 3) this.slamArmed = false;
+      return;
+    }
+    if (this.slamAirTime < 0.12) return;
+
+    this.slamArmed = false;
+    this.slamWarned = false;
+    const footY = this.position.y + this.size.height / 2;
+    this.world.events.publish("CAMERA_SHAKE", { amplitude: 20, duration: 0.4 });
+    this.world.events.publishSpark(this.position.x, footY, 0, "hsl(15, 82%, 48%)", true, 20, "line");
+    this.world.events.publishBlast(this.position.x, footY, "hsl(15, 82%, 48%)");
+    this.world.events.publishDust(this.position.x, footY);
+    this.world.audio.playBossLunge();
+
+    const player = this.world.player;
+    if (player) {
+      const playerPhys = player.getComponent(PhysicsComponent);
+      if (playerPhys) {
+        playerPhys.disablePlatformCollisionTimer = 1.5;
+      }
+    }
+
+    if (this.currentPhase >= 2) {
+      for (const dir of [-1, 1]) {
+        this.world.spawnProjectile(this.position.x + dir * 30, footY - 12, dir, 0, "boss", 1, 340, 2.2, "hsl(15, 82%, 48%)", "swirl");
+      }
+    }
   }
 
   private evaluatePhaseShifts() {

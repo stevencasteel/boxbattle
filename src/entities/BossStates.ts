@@ -62,7 +62,8 @@ export class BossPatrolState extends BossState {
 
   public enter(): void {
     setVec(this.owner.targetVisualScale, 1.0, 1.0);
-    this.duration = this.owner.currentPhase === 3 ? 0.8 : 1.8;
+    const phase = this.owner.currentPhase;
+    this.duration = phase === 3 ? 0.7 : phase === 2 ? 1.1 : 1.4;
   }
 
   public update(dt: number): void {
@@ -83,8 +84,15 @@ export class BossPatrolState extends BossState {
     const player = this.owner.world.player;
     if (player && !player.isDead) {
       const distance = Math.abs(player.position.x - this.owner.position.x);
-      const distanceY = Math.abs(player.position.y - this.owner.position.y);
-      if (distance < 130 && distanceY < 60) {
+      const dy = player.position.y - this.owner.position.y;
+
+      // Player loitering on or just above the crown: answer with the close-range cleave.
+      if (distance < 110 && dy < -20 && dy > -220) {
+        this.owner.stateMachine.changeState(this.owner.meleeState);
+        return;
+      }
+
+      if (distance < 130 && Math.abs(dy) < 60) {
         this.owner.stateMachine.changeState(this.owner.telegraphState);
         return;
       }
@@ -100,20 +108,77 @@ export class BossPatrolState extends BossState {
   }
 }
 
+/**
+ * Sovereign Cleave: a telegraphed close-range shockwave that punishes camping
+ * on top of the boss. Previously this state existed but was never entered.
+ */
 export class BossMeleeState extends BossState {
-  private duration: number = 0.5;
+  private static readonly RADIUS = 130;
+  private windup: number = 0.45;
+  private recovery: number = 0.35;
+  private committed = false;
 
   public enter(): void {
     this.owner.velocity.x = 0;
-    this.duration = 0.5;
-    this.owner.world.events.publish("BOSS_SWIPED", undefined);
+    this.committed = false;
+    this.windup = this.owner.currentPhase === 3 ? 0.38 : 0.45;
+    this.recovery = 0.35;
+    setVec(this.owner.visualScale, 1.2, 0.8);
+    setVec(this.owner.targetVisualScale, 1.25, 0.72);
+    this.owner.world.telegraphs.warn(
+      { kind: "zone", x: this.owner.position.x, y: this.owner.position.y, radius: BossMeleeState.RADIUS },
+      this.windup
+    );
+    this.owner.world.audio.playBossTelegraph();
   }
 
   public update(dt: number): void {
-    this.duration -= dt;
-    if (this.duration <= 0) {
+    if (!this.committed) {
+      this.windup -= dt;
+      if (this.windup <= 0) this.commit();
+      return;
+    }
+
+    this.recovery -= dt;
+    if (this.recovery <= 0) {
       this.owner.cooldownState.setDuration(1.0);
       this.owner.stateMachine.changeState(this.owner.cooldownState);
+    }
+  }
+
+  private commit() {
+    this.committed = true;
+    const boss = this.owner;
+    setVec(boss.visualScale, 0.7, 1.35);
+    setVec(boss.targetVisualScale, 1.0, 1.0);
+    boss.world.events.publish("BOSS_SWIPED", undefined);
+    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 14, duration: 0.25 });
+    boss.world.events.publishBlast(boss.position.x, boss.position.y, "hsl(350, 82%, 58%)");
+    boss.world.events.publishSpark(boss.position.x, boss.position.y, 0, "hsl(350, 82%, 58%)", true, 24, "line");
+
+    const player = boss.world.player;
+    if (player && !player.isDead) {
+      const dx = player.position.x - boss.position.x;
+      const dy = player.position.y - boss.position.y;
+      if (dx * dx + dy * dy < BossMeleeState.RADIUS * BossMeleeState.RADIUS) {
+        const playerHealth = player.getComponent(HealthComponent);
+        if (playerHealth && playerHealth.takeDamage(UNITS.BOSS_LUNGE_DAMAGE, boss.position.x, boss.position.y)) {
+          const dir = Math.sign(dx) || 1;
+          player.velocity.x = dir * 560;
+          player.velocity.y = -480;
+        }
+      }
+    }
+
+    if (boss.currentPhase === 3) {
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        boss.world.spawnProjectile(
+          boss.position.x, boss.position.y,
+          TrigLUT.cos(angle), TrigLUT.sin(angle),
+          "boss", 1, 240, 2.0, "hsl(350, 82%, 58%)", "needle"
+        );
+      }
     }
   }
 
@@ -126,12 +191,24 @@ export class BossAttackState extends BossState implements IBossAttackState {
   public volleyCount: number = 0;
   public volleyTimer: number = 0;
 
+  private windupTimer: number = 0;
+  private committed: boolean = false;
+  /** Aim captured at wind-up so the commit matches exactly what the telegraph showed. */
+  private lockedAngle: number = 0;
+  private lockedX: number = 0;
+  private lockedY: number = 0;
+
   constructor(owner: Boss) {
     super(owner);
   }
 
   public getBoss(): Boss {
     return this.owner;
+  }
+
+  private get telegraphTime(): number {
+    const phase = this.owner.currentPhase;
+    return phase === 3 ? 0.4 : phase === 2 ? 0.47 : 0.55;
   }
 
   public enter(): void {
@@ -151,11 +228,15 @@ export class BossAttackState extends BossState implements IBossAttackState {
       playerIsAirborne: !player.physics.isGrounded,
       playerHP: playerHp,
       activeMinionsCount: this.owner.world.minions.length,
-      recentAttackIds: [...this.owner.recentAttackIds],
-      };
+      recentAttackIds: this.owner.recentAttackIds,
+      turn: this.owner.attackTurn,
+      lastUsedTurn: this.owner.lastUsedTurn,
+    };
 
     const pattern = selectBestAttack(ctx);
 
+    this.owner.lastUsedTurn[pattern.id] = this.owner.attackTurn;
+    this.owner.attackTurn++;
     this.owner.recentAttackIds.push(pattern.id);
     if (this.owner.recentAttackIds.length > 3) {
       this.owner.recentAttackIds.shift();
@@ -164,7 +245,94 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.attackType = pattern.id;
     pattern.configure(this);
 
-    this.executeImmediateFire();
+    this.committed = false;
+    this.windupTimer = this.telegraphTime;
+    this.beginWindup();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Wind-up: lock aim, show the yellow telegraph, crouch the silhouette.
+  // ---------------------------------------------------------------------------
+  private beginWindup() {
+    const boss = this.owner;
+    const player = boss.world.player;
+    if (!player) return;
+    const t = this.windupTimer;
+    const bx = boss.position.x;
+    const by = boss.position.y;
+    const tg = boss.world.telegraphs;
+
+    this.lockedX = player.position.x;
+    this.lockedY = player.position.y;
+    this.lockedAngle = TrigLUT.atan2(player.position.y - by, player.position.x - bx);
+
+    setVec(boss.targetVisualScale, 1.18, 0.82);
+    boss.world.events.publish("BOSS_TELEGRAPH", undefined);
+
+    const sightline = (len: number, width: number) =>
+      tg.warn(
+        {
+          kind: "line",
+          x1: bx,
+          y1: by,
+          x2: bx + Math.cos(this.lockedAngle) * len,
+          y2: by + Math.sin(this.lockedAngle) * len,
+          width,
+        },
+        t
+      );
+
+    switch (this.attackType) {
+      case "OMNI_BURST":
+      case "SATELLITE_TAX":
+        tg.warn({ kind: "ring", x: bx, y: by, radius: 70 }, t);
+        break;
+      case "GAP_RING": {
+        const leadTime = 0.3;
+        const predX = player.position.x + player.velocity.x * leadTime;
+        const predY = player.position.y + player.velocity.y * leadTime;
+        this.lockedAngle = TrigLUT.atan2(predY - by, predX - bx);
+        tg.warn({ kind: "ring", x: bx, y: by, radius: 80, gapAngle: this.lockedAngle, gapWidth: 0.22 }, t);
+        break;
+      }
+      case "APHELION_RING":
+        tg.warn({ kind: "ring", x: bx, y: by, radius: 80, gapAngle: this.lockedAngle, gapWidth: 0.45 }, t);
+        break;
+      case "FAN_BURST":
+      case "VOLLEY":
+      case "PREDICTIVE_SHOT":
+        sightline(Math.hypot(this.lockedX - bx, this.lockedY - by), 14);
+        break;
+      case "PERIHELION_DIVE":
+      case "DASH_THREAD":
+        sightline(Math.min(520, Math.hypot(this.lockedX - bx, this.lockedY - by) + 60), 34);
+        break;
+      case "BELLY_TIDE":
+        tg.warn({ kind: "floor", x: bx, y: by + boss.size.height / 2, halfWidth: 340 }, t);
+        break;
+      case "BLISTER_SPAWN":
+        this.lockedX = bx + (player.position.x > bx ? -120 : 120);
+        tg.warn({ kind: "zone", x: this.lockedX, y: by, radius: 34 }, t);
+        break;
+      case "CATHEDRAL_TOLL":
+      case "SICKNESS_LEAN":
+        tg.warn({ kind: "zone", x: bx, y: by, radius: 90 }, t);
+        break;
+      case "COMPRESSION_MARCH":
+        for (let y = 300; y <= 800; y += 150) {
+          tg.warn({ kind: "row", y, height: 22 }, t);
+        }
+        break;
+      case "POGO_TAX":
+        tg.warn({ kind: "column", x: this.getPogoTaxX(), width: 160 }, t);
+        break;
+      case "WEIGHT_TRANSFER":
+        tg.warn({ kind: "zone", x: bx, y: by, radius: 56 }, t);
+        break;
+      default:
+        // Column volleys (GATE_DROP, LOCKSTEP_VOLLEY, NEEDLE_RAIN, FALLING_NAVE) telegraph per step.
+        break;
+    }
   }
 
   private executeImmediateFire() {
@@ -179,10 +347,11 @@ export class BossAttackState extends BossState implements IBossAttackState {
         this.firePredictiveShot();
         break;
       case "GAP_RING":
-        this.fireGapRing();
+        this.fireRingWithGap(18, 0.22, 280, 4.0, undefined);
         break;
       case "APHELION_RING":
-        this.fireAphelionRing();
+        this.fireRingWithGap(20, 0.45, 220, 5.0, "hsl(338, 76%, 55%)");
+        this.owner.world.audio.playBossTelegraph();
         break;
       case "PERIHELION_DIVE":
         this.firePerihelionDive();
@@ -218,9 +387,22 @@ export class BossAttackState extends BossState implements IBossAttackState {
   }
 
   public update(dt: number): void {
-    this.durationTimer -= dt;
-
     const player = this.owner.world.player;
+
+    if (!this.committed) {
+      this.windupTimer -= dt;
+      // Slow forward creep during the wind-up keeps the boss feeling alive without moving the threat.
+      this.owner.velocity.x *= 0.85;
+      if (this.windupTimer <= 0) {
+        this.committed = true;
+        setVec(this.owner.visualScale, 0.86, 1.16);
+        setVec(this.owner.targetVisualScale, 1.0, 1.0);
+        if (player && !player.isDead) this.executeImmediateFire();
+      }
+      return;
+    }
+
+    this.durationTimer -= dt;
     if (!player || player.isDead) return;
 
     if (this.volleyCount > 0) {
@@ -233,9 +415,9 @@ export class BossAttackState extends BossState implements IBossAttackState {
     }
 
     if (this.durationTimer <= 0) {
-      let cooldown = 1.0;
-      if (this.attackType === "VOLLEY" || this.attackType === "LOCKSTEP_VOLLEY") cooldown = 1.6;
-      else if (["OMNI_BURST", "APHELION_RING", "GAP_RING", "CATHEDRAL_TOLL"].includes(this.attackType)) cooldown = 2.2;
+      let cooldown = 0.9;
+      if (this.attackType === "VOLLEY" || this.attackType === "LOCKSTEP_VOLLEY") cooldown = 1.3;
+      else if (["OMNI_BURST", "APHELION_RING", "GAP_RING", "CATHEDRAL_TOLL"].includes(this.attackType)) cooldown = 1.8;
 
       this.owner.cooldownState.setDuration(cooldown);
       this.owner.stateMachine.changeState(this.owner.cooldownState);
@@ -260,90 +442,58 @@ export class BossAttackState extends BossState implements IBossAttackState {
     }
   }
 
+  /** Warn a column, then run `spawn` when the warning commits. */
+  private columnStrike(x: number, width: number, spawn: () => void) {
+    const boss = this.owner;
+    boss.world.telegraphs.warn({ kind: "column", x, width }, 0.42, () => {
+      if (boss.isDead) return;
+      spawn();
+    });
+  }
+
   private executeVolleyStep() {
     const player = this.owner.world.player;
     if (!player || player.isDead) return;
 
     const phase = this.owner.currentPhase;
+    const world = this.owner.world;
 
     if (this.attackType === "VOLLEY") {
       this.owner.fireSingleShotAtPlayer();
     } else if (this.attackType === "LOCKSTEP_VOLLEY") {
-      // Fire modulo repeating lane projectiles with segmented-spine trails
       const laneCount = 5;
       const stepWidth = 140;
       const originX = 220;
       const activeLane = (this.volleyCount + phase) % laneCount;
       const targetX = originX + activeLane * stepWidth;
 
-      this.owner.world.spawnProjectile(
-        targetX,
-        80,
-        0,
-        1,
-        "boss",
-        1,
-        420,
-        3.0,
-        "hsl(4, 88%, 54%)",
-        "segmented-spine"
-      );
-      this.owner.world.audio.playSelectTick();
+      this.columnStrike(targetX, 44, () => {
+        world.spawnProjectile(targetX, 80, 0, 1, "boss", 1, 520, 3.0, "hsl(4, 88%, 54%)", "segmented-spine");
+        world.audio.playSelectTick();
+      });
     } else if (this.attackType === "GATE_DROP") {
-      // Gate Drop warning line spawning red vertical bars
-      const targetX = player.position.x + (TrigLUT.randomGameplay() * 120 - 60);
-      this.owner.world.events.publishSpark(targetX, 80, Math.PI/2, "hsl(4, 100%, 72%)", false, 8, "line");
-
-      // Spawn column of hazard-like needles
-      for (let yOffset = 80; yOffset < 900; yOffset += 96) {
-        this.owner.world.spawnProjectile(
-          targetX,
-          yOffset,
-          0,
-          1,
-          "boss",
-          1,
-          500,
-          2.0,
-          "hsl(4, 88%, 54%)",
-          "needle"
-        );
-      }
-      this.owner.world.audio.playErrorTick();
+      const targetX = Math.max(80, Math.min(920, player.position.x + (TrigLUT.randomGameplay() * 120 - 60)));
+      this.columnStrike(targetX, 52, () => {
+        world.events.publishSpark(targetX, 60, Math.PI / 2, "hsl(4, 100%, 72%)", false, 8, "line");
+        // Prison bars slam down the full column at once — only after the warning has been shown.
+        for (let yOffset = 80; yOffset < 900; yOffset += 96) {
+          world.spawnProjectile(targetX, yOffset, 0, 1, "boss", 1, 500, 1.6, "hsl(4, 88%, 54%)", "needle");
+        }
+        world.audio.playErrorTick();
+      });
     } else if (this.attackType === "NEEDLE_RAIN") {
-      // Fast, narrow descending needles
       const offset = (this.volleyCount * 140) % 600;
       const targetX = 200 + offset;
-      this.owner.world.spawnProjectile(
-        targetX,
-        80,
-        0,
-        1,
-        "boss",
-        1,
-        640,
-        2.5,
-        "hsl(356, 94%, 62%)",
-        "needle"
-      );
+      this.columnStrike(targetX, 30, () => {
+        world.spawnProjectile(targetX, 80, 0, 1, "boss", 1, 640, 2.5, "hsl(356, 94%, 62%)", "needle");
+      });
     } else if (this.attackType === "FALLING_NAVE") {
-      // Heavy blocks descending from the ceiling
-      const targetX = player.position.x;
-      this.owner.world.events.publishSpark(targetX, 40, Math.PI/2, "hsl(45, 100%, 60%)", true, 16);
-      
-      const proj = this.owner.world.spawnProjectile(
-        targetX,
-        40,
-        0,
-        1,
-        "boss",
-        2,
-        350,
-        3.0,
-        "hsl(15, 82%, 48%)",
-        "heavy-block"
-      );
-      proj.size = { width: 40, height: 40 };
+      const targetX = Math.max(80, Math.min(920, player.position.x));
+      this.columnStrike(targetX, 56, () => {
+        world.events.publishSpark(targetX, 40, Math.PI / 2, "hsl(15, 82%, 48%)", true, 16);
+        const proj = world.spawnProjectile(targetX, 40, 0, 1, "boss", 2, 380, 3.0, "hsl(15, 82%, 48%)", "heavy-block");
+        proj.size = { width: 40, height: 40 };
+      });
     }
   }
 
@@ -351,61 +501,39 @@ export class BossAttackState extends BossState implements IBossAttackState {
     const phase = this.owner.currentPhase;
     const projectileCount = phase === 1 ? 12 : phase === 2 ? 18 : 24;
     const angleStep = (Math.PI * 2) / projectileCount;
-    const stageIdx = useSessionStore.getState().currentStageIndex;
+    // Rotate each burst slightly so safe lanes are not identical every time.
+    const rotation = TrigLUT.randomGameplay() * angleStep;
 
     for (let i = 0; i < projectileCount; i++) {
-      const angle = i * angleStep;
+      const angle = i * angleStep + rotation;
       const dirX = TrigLUT.cos(angle);
       const dirY = TrigLUT.sin(angle);
-      const color = stageIdx === 4 ? "hsl(82, 38%, 44%)" : undefined;
 
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 40,
         this.owner.position.y + dirY * 40,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        280,
-        4.0,
-        color,
-        "needle"
+        dirX, dirY, "boss", 1, 280, 4.0, undefined, "needle"
       );
     }
   }
 
   private fireFanBurst() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    const dx = player.position.x - this.owner.position.x;
-    const dy = player.position.y - this.owner.position.y;
-    const centerAngle = TrigLUT.atan2(dy, dx);
-
+    const centerAngle = this.lockedAngle;
     const phase = this.owner.currentPhase;
     const count = phase === 2 ? 7 : 12;
     const totalSpread = (phase === 2 ? 55 : 80) * (Math.PI / 180);
     const startAngle = centerAngle - totalSpread / 2;
     const step = totalSpread / (count - 1);
-    const stageIdx = useSessionStore.getState().currentStageIndex;
 
     for (let i = 0; i < count; i++) {
       const angle = startAngle + i * step;
       const dirX = TrigLUT.cos(angle);
       const dirY = TrigLUT.sin(angle);
-      const color = stageIdx === 2 ? "hsl(338, 76%, 55%)" : undefined;
 
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 40,
         this.owner.position.y + dirY * 40,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        300,
-        5.0,
-        color,
-        "needle"
+        dirX, dirY, "boss", 1, 300, 5.0, undefined, "needle"
       );
     }
   }
@@ -425,146 +553,61 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
     const dirX = dx / mag;
     const dirY = dy / mag;
-    const stageIdx = useSessionStore.getState().currentStageIndex;
-    const color = stageIdx === 3 ? "hsl(356, 94%, 62%)" : undefined;
 
     const proj = this.owner.world.spawnProjectile(
       this.owner.position.x + dirX * 45,
       this.owner.position.y + dirY * 45,
-      dirX,
-      dirY,
-      "boss",
-      2,
-      450,
-      6.0,
-      color,
-      "needle"
+      dirX, dirY, "boss", 2, 450, 6.0, undefined, "needle"
     );
     proj.size = { width: 16, height: 16 };
   }
 
-  private fireGapRing() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    const leadTime = 0.3;
-    const predX = player.position.x + player.velocity.x * leadTime;
-    const predY = player.position.y + player.velocity.y * leadTime;
-
-    const dx = predX - this.owner.position.x;
-    const dy = predY - this.owner.position.y;
-    const targetAngle = TrigLUT.atan2(dy, dx);
-
-    const projCount = 18;
+  private fireRingWithGap(projCount: number, gapWidth: number, speed: number, life: number, color: string | undefined) {
     const angleStep = (Math.PI * 2) / projCount;
-
     for (let i = 0; i < projCount; i++) {
       const angle = i * angleStep;
-      let diff = Math.abs(angle - targetAngle) % (Math.PI * 2);
+      let diff = Math.abs(angle - this.lockedAngle) % (Math.PI * 2);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
-
-      if (diff < 0.22) {
-        continue;
-      }
-
-      const dirX = TrigLUT.cos(angle);
-      const dirY = TrigLUT.sin(angle);
-
-      this.owner.world.spawnProjectile(
-        this.owner.position.x + dirX * 40,
-        this.owner.position.y + dirY * 40,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        280,
-        4.0,
-        undefined,
-        "needle"
-      );
-    }
-  }
-
-  private fireAphelionRing() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    // Expanding ring leaving precisely one angular gap centered roughly on the player
-    const dx = player.position.x - this.owner.position.x;
-    const dy = player.position.y - this.owner.position.y;
-    const targetAngle = TrigLUT.atan2(dy, dx);
-
-    const projCount = 20;
-    const angleStep = (Math.PI * 2) / projCount;
-    const gapWidth = 0.45;
-
-    for (let i = 0; i < projCount; i++) {
-      const angle = i * angleStep;
-      let diff = Math.abs(angle - targetAngle) % (Math.PI * 2);
-      if (diff > Math.PI) diff = Math.PI * 2 - diff;
-
       if (diff < gapWidth) continue;
 
       const dirX = TrigLUT.cos(angle);
       const dirY = TrigLUT.sin(angle);
-
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 40,
         this.owner.position.y + dirY * 40,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        220,
-        5.0,
-        "hsl(338, 76%, 55%)",
-        "needle"
+        dirX, dirY, "boss", 1, speed, life, color, "needle"
       );
     }
-    this.owner.world.audio.playBossTelegraph();
+  }
+
+  private lungeAlongLockedAim(speedScale: number, verticalScale: number) {
+    const dx = this.lockedX - this.owner.position.x;
+    const dy = this.lockedY - this.owner.position.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist <= 0) return null;
+    const dirX = dx / dist;
+    const dirY = dy / dist;
+    this.owner.velocity.x = dirX * this.owner.lungeSpeed * speedScale;
+    this.owner.velocity.y = dirY * this.owner.lungeSpeed * verticalScale;
+    this.owner.physics.isGrounded = false;
+    return { dirX, dirY };
   }
 
   private firePerihelionDive() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    const dx = player.position.x - this.owner.position.x;
-    const dy = player.position.y - this.owner.position.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-
-    if (dist > 0) {
-      this.owner.velocity.x = (dx / dist) * this.owner.lungeSpeed * 0.95;
-      this.owner.velocity.y = (dy / dist) * this.owner.lungeSpeed * 0.5;
-      this.owner.physics.isGrounded = false;
+    if (this.lungeAlongLockedAim(0.95, 0.5)) {
       this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 10, duration: 0.2 });
+      this.owner.world.audio.playBossLunge();
     }
   }
 
   private fireDashThread() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    const dx = player.position.x - this.owner.position.x;
-    const dy = player.position.y - this.owner.position.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-
-    if (dist > 0) {
-      const dirX = dx / dist;
-      const dirY = dy / dist;
-
+    const dir = this.lungeAlongLockedAim(1.1, 0.45);
+    if (dir) {
       this.owner.world.events.publishSpark(
-        this.owner.position.x,
-        this.owner.position.y,
-        TrigLUT.atan2(dirY, dirX),
-        "hsl(356, 94%, 62%)",
-        false,
-        20,
-        "line"
+        this.owner.position.x, this.owner.position.y,
+        TrigLUT.atan2(dir.dirY, dir.dirX), "hsl(356, 94%, 62%)", false, 20, "line"
       );
-
-      this.owner.velocity.x = dirX * this.owner.lungeSpeed * 1.1;
-      this.owner.velocity.y = dirY * this.owner.lungeSpeed * 0.45;
-      this.owner.physics.isGrounded = false;
+      this.owner.world.audio.playBossLunge();
     }
   }
 
@@ -572,45 +615,24 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 12, duration: 0.3 });
     this.owner.applyScaleImpulse(-0.3, 0.3);
 
-    this.owner.world.spawnProjectile(
-      this.owner.position.x - 40,
-      this.owner.position.y + 12,
-      -1,
-      0,
-      "boss",
-      1,
-      300,
-      3.0,
-      "hsl(82, 38%, 44%)",
-      "swirl"
-    );
-
-    this.owner.world.spawnProjectile(
-      this.owner.position.x + 40,
-      this.owner.position.y + 12,
-      1,
-      0,
-      "boss",
-      1,
-      300,
-      3.0,
-      "hsl(82, 38%, 44%)",
-      "swirl"
-    );
+    for (const dir of [-1, 1]) {
+      this.owner.world.spawnProjectile(
+        this.owner.position.x + dir * 40,
+        this.owner.position.y + 12,
+        dir, 0, "boss", 1, 300, 3.0, "hsl(82, 38%, 44%)", "swirl"
+      );
+    }
     this.owner.world.audio.playBossSwipe();
   }
 
   private fireBlisterSpawn() {
-    const player = this.owner.world.player;
-    if (!player) return;
+    const spawnX = this.lockedX;
+    const mId = `cyst-spawn-${this.owner.attackTurn}-${Math.floor(TrigLUT.randomGameplay() * 1e6)}`;
 
-    const spawnX = this.owner.position.x + (player.position.x > this.owner.position.x ? -120 : 120);
-    const mId = `cyst-spawn-${Date.now()}`;
-    
     const type = TrigLUT.randomGameplay() < 0.5 ? "CLAMPJAW" : "PIT_LANCER";
     const cyst = MinionFactory.createMinion(type, mId, { x: spawnX, y: this.owner.position.y }, this.owner.world);
     this.owner.world.minions.push(cyst);
-    
+
     this.owner.world.events.publishBlast(spawnX, this.owner.position.y, "hsl(82, 38%, 44%)");
   }
 
@@ -618,12 +640,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 6, duration: 0.3 });
     this.owner.velocity.x = this.owner.facingDirection * 150;
     for (let y = 300; y <= 800; y += 150) {
-      this.owner.world.spawnProjectile(
-        40, y, 1, 0, "boss", 1, 350, 2.5, "hsl(4, 88%, 54%)", "needle"
-      );
-      this.owner.world.spawnProjectile(
-        960, y, -1, 0, "boss", 1, 350, 2.5, "hsl(4, 88%, 54%)", "needle"
-      );
+      this.owner.world.spawnProjectile(40, y, 1, 0, "boss", 1, 350, 2.5, "hsl(4, 88%, 54%)", "needle");
+      this.owner.world.spawnProjectile(960, y, -1, 0, "boss", 1, 350, 2.5, "hsl(4, 88%, 54%)", "needle");
     }
     this.owner.world.audio.playBossSwipe();
   }
@@ -639,65 +657,53 @@ export class BossAttackState extends BossState implements IBossAttackState {
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 50,
         this.owner.position.y + dirY * 50,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        320,
-        4.0,
-        "hsl(338, 76%, 55%)",
-        "homing"
+        dirX, dirY, "boss", 1, 320, 4.0, "hsl(338, 76%, 55%)", "homing"
       );
     }
     this.owner.world.audio.playBossTelegraph();
   }
 
+  /** Targets the active stage's pogo post (previously read a non-existent stage index and would crash). */
+  private getPogoTaxX(): number {
+    const stageIdx = useSessionStore.getState().currentStageIndex;
+    const stage = GAUNTLET_STAGES[stageIdx] ?? GAUNTLET_STAGES[0];
+    const posts = stage.pogoPosts ?? [];
+    if (posts.length === 0) return UNITS.WORLD_HALF_SIZE;
+    const player = this.owner.world.player;
+    // Tax the post nearest the player.
+    let best = posts[0];
+    if (player) {
+      let bestDist = Infinity;
+      for (const p of posts) {
+        const d = Math.abs(p.x + p.width / 2 - player.position.x);
+        if (d < bestDist) {
+          bestDist = d;
+          best = p;
+        }
+      }
+    }
+    return best.x + best.width / 2;
+  }
+
   private firePogoTax() {
-    const stage = GAUNTLET_STAGES[3];
-    const pogoX = stage.pogoPosts && stage.pogoPosts[0] ? stage.pogoPosts[0].x + stage.pogoPosts[0].width / 2 : 500;
+    const pogoX = this.getPogoTaxX();
     this.owner.world.events.publishSpark(pogoX, 80, Math.PI / 2, "hsl(356, 94%, 62%)", true, 12);
     for (let i = -2; i <= 2; i++) {
-      this.owner.world.spawnProjectile(
-        pogoX + i * 30,
-        80,
-        0,
-        1,
-        "boss",
-        1,
-        600,
-        2.5,
-        "hsl(356, 94%, 62%)",
-        "needle"
-      );
+      this.owner.world.spawnProjectile(pogoX + i * 30, 80, 0, 1, "boss", 1, 600, 2.5, "hsl(356, 94%, 62%)", "needle");
     }
     this.owner.world.audio.playErrorTick();
   }
 
   private fireSicknessLean() {
     this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 10, duration: 0.45 });
-    this.owner.world.events.publish("STATE_PROJECTED", {
-      playerHP: useGameplayStore.getState().playerHP,
-      bossHP: this.owner.health.currentHealth,
-      healingCharges: this.owner.world.player ? (this.owner.world.player as Player).healingCharges : 0,
-      determination: this.owner.world.player ? (this.owner.world.player as Player).determinationCounter : 0
-    });
     useGameplayStore.getState().triggerGlitch(250);
     const count = 8;
     for (let i = 0; i < count; i++) {
       const angle = (i * Math.PI * 2) / count;
-      const dirX = TrigLUT.cos(angle);
-      const dirY = TrigLUT.sin(angle);
       this.owner.world.spawnProjectile(
-        this.owner.position.x,
-        this.owner.position.y,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        260,
-        3.0,
-        "hsl(82, 38%, 44%)",
-        "swirl"
+        this.owner.position.x, this.owner.position.y,
+        TrigLUT.cos(angle), TrigLUT.sin(angle),
+        "boss", 1, 260, 3.0, "hsl(82, 38%, 44%)", "swirl"
       );
     }
     this.owner.world.audio.playBossPhaseShift();
@@ -707,50 +713,48 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 12, duration: 0.4 });
     this.owner.velocity.y = -650;
     this.owner.physics.isGrounded = false;
-    
-    setTimeout(() => {
-      if (this.owner && !this.owner.isDead) {
-        this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 20, duration: 0.4 });
-        this.owner.world.events.publishSpark(this.owner.position.x, 900, 0, "hsl(15, 82%, 48%)", true, 20, "line");
-        this.owner.world.events.publishBlast(this.owner.position.x, 900, "hsl(15, 82%, 48%)");
-        
-        if (this.owner.world.player) {
-          const playerPhys = this.owner.world.player.getComponent(PhysicsComponent);
-          if (playerPhys) {
-            playerPhys.disablePlatformCollisionTimer = 1.5;
-          }
-        }
-      }
-    }, 600);
+    // The slam resolves on the tick the boss actually lands (see Boss.update), not on a wall-clock timer.
+    this.owner.armWeightTransferSlam();
     this.owner.world.audio.playBossSwipe();
   }
 
   private fireCathedralToll() {
-    this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.4 });
-    const rings = 2;
-    for (let i = 0; i < rings; i++) {
-      const delay = i * 0.25;
-      setTimeout(() => {
-        if (this.owner && !this.owner.isDead) {
-          this.owner.world.events.publishBlast(this.owner.position.x, this.owner.position.y, "hsl(15, 82%, 48%)");
-          this.owner.fireSingleShotAtPlayer();
-        }
-      }, delay * 1000);
+    const boss = this.owner;
+    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.4 });
+    const tolls = boss.currentPhase === 3 ? 3 : 2;
+    for (let i = 0; i < tolls; i++) {
+      boss.world.telegraphs.schedule(i * 0.25, () => {
+        if (boss.isDead) return;
+        boss.world.events.publishBlast(boss.position.x, boss.position.y, "hsl(15, 82%, 48%)");
+        boss.fireSingleShotAtPlayer();
+      });
     }
   }
 
-  public exit(): void {}
+  public exit(): void {
+    this.committed = true;
+  }
 }
 
 export class BossTelegraphState extends BossState {
   private duration: number = 0.8;
+  private lockedDir: number = 1;
 
   public enter(): void {
     this.owner.velocity.x = 0;
-    this.duration = this.owner.currentPhase === 3 ? 0.3 : 0.55;
+    this.duration = this.owner.currentPhase === 3 ? 0.38 : 0.55;
     setVec(this.owner.visualScale, 1.25, 0.75);
     setVec(this.owner.targetVisualScale, 1.15, 0.85);
     this.owner.world.events.publish("BOSS_TELEGRAPH", undefined);
+
+    const player = this.owner.world.player;
+    const dir = player ? Math.sign(player.position.x - this.owner.position.x) || this.owner.facingDirection : this.owner.facingDirection;
+    this.lockedDir = dir;
+    const y = this.owner.position.y;
+    this.owner.world.telegraphs.warn(
+      { kind: "line", x1: this.owner.position.x, y1: y, x2: this.owner.position.x + dir * 380, y2: y, width: 40 },
+      this.duration
+    );
   }
 
   public update(dt: number): void {
@@ -761,13 +765,11 @@ export class BossTelegraphState extends BossState {
   }
 
   public exit(): void {
-    const player = this.owner.world.player;
-    if (player) {
-      const dir = Math.sign(player.position.x - this.owner.position.x);
-      this.owner.facingDirection = dir !== 0 ? dir : this.owner.facingDirection;
-    }
+    // Lunge exactly where the telegraph pointed; re-aiming at exit made the warning lie.
+    this.owner.facingDirection = this.lockedDir;
   }
 }
+
 
 export class BossLungeState extends BossState {
   private duration: number = 0.5;

@@ -9,7 +9,7 @@ import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
 export class EncounterDirector {
   private world: IWorld;
   private currentPhase = 1;
-  private currentWaveIndex = 0;
+  private elapsed = 0;
   private waveClearTimer = 1.2;
   private isBetweenWaves = true;
   private activeStageConfig: StageConfig = GAUNTLET_STAGES[0];
@@ -30,6 +30,8 @@ export class EncounterDirector {
     this.unsubs.push(
       this.world.events.subscribe("BOSS_PHASE_SHIFT", () => {
         this.currentPhase = Math.min(3, this.currentPhase + 1);
+        // A phase break shortens the lull so the new roster arrives with the boss's new form.
+        if (this.isBetweenWaves) this.waveClearTimer = Math.min(this.waveClearTimer, 1.5);
       })
     );
 
@@ -58,17 +60,17 @@ export class EncounterDirector {
       }
     }
 
-    const waves = this.activeStageConfig.encounterWaves;
-    if (waves.length === 0) return;
+    this.elapsed += dt;
 
-    const activeWave = waves[this.currentWaveIndex % waves.length];
+    const activeWave = this.getWaveForPhase();
+    if (!activeWave) return;
     const activeCount = this.world.minions.length;
 
     const scaledMaxActive = Math.ceil(activeWave.maxActiveMinions * 1.5);
 
     if (this.isBetweenWaves) {
       this.waveClearTimer -= dt;
-      if (this.waveClearTimer <= 0) {
+      if (this.waveClearTimer <= 0 && this.elapsed >= (activeWave.earliestTime ?? 0)) {
         this.isBetweenWaves = false;
         this.startNewWave(activeWave, scaledMaxActive);
       }
@@ -86,10 +88,19 @@ export class EncounterDirector {
 
       if (this.spawnsLeftInWave <= 0 && activeCount === 0) {
         this.isBetweenWaves = true;
-        this.waveClearTimer = 2.0;
-        this.currentWaveIndex++;
+        const [minCd, maxCd] = activeWave.cooldownRange;
+        this.waveClearTimer = TrigLUT.randomRangeGameplay(minCd, maxCd);
       }
     }
+  }
+
+  /** The roster for the boss's current phase (the latest wave whose phase has been reached). */
+  private getWaveForPhase(): EncounterWave | null {
+    let best: EncounterWave | null = null;
+    for (const wave of this.activeStageConfig.encounterWaves) {
+      if (wave.phase <= this.currentPhase && (!best || wave.phase >= best.phase)) best = wave;
+    }
+    return best;
   }
 
   private startNewWave(wave: EncounterWave, scaledMaxActive: number) {
@@ -224,7 +235,7 @@ export class EncounterDirector {
   public reset() {
     this.despawnAllMinions();
     this.currentPhase = 1;
-    this.currentWaveIndex = 0;
+    this.elapsed = 0;
     this.waveClearTimer = 1.2;
     this.isBetweenWaves = true;
     this.spawnsLeftInWave = 0;

@@ -33,7 +33,7 @@ export function SaveSelectScreen({
 }: SaveSelectScreenProps) {
   const selectHeaderTitle = isCopyMode
     ? copySourceIndex === -1
-      ? "COPY A SLAVE SLOT"
+      ? "COPY A SAVE SLOT"
       : "CHOOSE WHERE TO COPY"
     : isEraseMode
       ? "DELETE A SAVE SLOT"
