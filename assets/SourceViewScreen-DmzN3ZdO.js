@@ -1,4 +1,4 @@
-import{a as e}from"./rolldown-runtime-BYbx6iT9.js";import{n as t,r as n,t as r}from"./vendor-highlighter-42TrrCe7.js";import{C as i,E as a,L as o,S as s,b as c,w as l}from"./vendor-react-BnGnL2XQ.js";import{i as u}from"./vendor-motion-B8aDJsV-.js";import{a as d,i as f,n as p,r as m,t as h}from"./index-C9KDk2_-.js";var g=e(n(),1),_={"index.html":`<!doctype html>
+import{a as e}from"./rolldown-runtime-BYbx6iT9.js";import{n as t,r as n,t as r}from"./vendor-highlighter-42TrrCe7.js";import{C as i,E as a,L as o,S as s,b as c,w as l}from"./vendor-react-BnGnL2XQ.js";import{i as u}from"./vendor-motion-B8aDJsV-.js";import{a as d,i as f,n as p,r as m,t as h}from"./index-N38puDmS.js";var g=e(n(),1),_={"index.html":`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -4261,7 +4261,7 @@ export function SaveSelectScreen({
 }: SaveSelectScreenProps) {
   const selectHeaderTitle = isCopyMode
     ? copySourceIndex === -1
-      ? "COPY A SLAVE SLOT"
+      ? "COPY A SAVE SLOT"
       : "CHOOSE WHERE TO COPY"
     : isEraseMode
       ? "DELETE A SAVE SLOT"
@@ -5403,7 +5403,7 @@ import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
 export class EncounterDirector {
   private world: IWorld;
   private currentPhase = 1;
-  private currentWaveIndex = 0;
+  private elapsed = 0;
   private waveClearTimer = 1.2;
   private isBetweenWaves = true;
   private activeStageConfig: StageConfig = GAUNTLET_STAGES[0];
@@ -5424,6 +5424,8 @@ export class EncounterDirector {
     this.unsubs.push(
       this.world.events.subscribe("BOSS_PHASE_SHIFT", () => {
         this.currentPhase = Math.min(3, this.currentPhase + 1);
+        // A phase break shortens the lull so the new roster arrives with the boss's new form.
+        if (this.isBetweenWaves) this.waveClearTimer = Math.min(this.waveClearTimer, 1.5);
       })
     );
 
@@ -5452,17 +5454,17 @@ export class EncounterDirector {
       }
     }
 
-    const waves = this.activeStageConfig.encounterWaves;
-    if (waves.length === 0) return;
+    this.elapsed += dt;
 
-    const activeWave = waves[this.currentWaveIndex % waves.length];
+    const activeWave = this.getWaveForPhase();
+    if (!activeWave) return;
     const activeCount = this.world.minions.length;
 
     const scaledMaxActive = Math.ceil(activeWave.maxActiveMinions * 1.5);
 
     if (this.isBetweenWaves) {
       this.waveClearTimer -= dt;
-      if (this.waveClearTimer <= 0) {
+      if (this.waveClearTimer <= 0 && this.elapsed >= (activeWave.earliestTime ?? 0)) {
         this.isBetweenWaves = false;
         this.startNewWave(activeWave, scaledMaxActive);
       }
@@ -5480,10 +5482,19 @@ export class EncounterDirector {
 
       if (this.spawnsLeftInWave <= 0 && activeCount === 0) {
         this.isBetweenWaves = true;
-        this.waveClearTimer = 2.0;
-        this.currentWaveIndex++;
+        const [minCd, maxCd] = activeWave.cooldownRange;
+        this.waveClearTimer = TrigLUT.randomRangeGameplay(minCd, maxCd);
       }
     }
+  }
+
+  /** The roster for the boss's current phase (the latest wave whose phase has been reached). */
+  private getWaveForPhase(): EncounterWave | null {
+    let best: EncounterWave | null = null;
+    for (const wave of this.activeStageConfig.encounterWaves) {
+      if (wave.phase <= this.currentPhase && (!best || wave.phase >= best.phase)) best = wave;
+    }
+    return best;
   }
 
   private startNewWave(wave: EncounterWave, scaledMaxActive: number) {
@@ -5618,7 +5629,7 @@ export class EncounterDirector {
   public reset() {
     this.despawnAllMinions();
     this.currentPhase = 1;
-    this.currentWaveIndex = 0;
+    this.elapsed = 0;
     this.waveClearTimer = 1.2;
     this.isBetweenWaves = true;
     this.spawnsLeftInWave = 0;
@@ -5650,7 +5661,7 @@ import { MinionCollisionSystem } from "@/core/systems/MinionCollisionSystem";
 import { EntityResetService } from "@/core/systems/EntityResetService";
 import { setVec, copyVec, zeroVec } from "@/core/VecUtils";
 import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
-import { useSessionStore } from "@/store/useGameStore";
+import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
 
 export class Engine {
@@ -5672,6 +5683,7 @@ export class Engine {
   private springPlatforms: { rect: Rectangle; offsetY: number; velocityY: number }[] = [];
   private unsubPlatformImpact!: () => void;
   private unsubLoadStage!: () => void;
+  private unsubPhaseShift!: () => void;
 
   public activeDissolvePlatforms: DissolvePlatform[] = [];
   public activePogoPosts: PogoPost[] = [];
@@ -5696,6 +5708,8 @@ export class Engine {
   private targetHazards: Rectangle[] = [];
   private morphTimer: number = 0;
   private morphDuration: number = 0;
+  private pendingStageFanfare: StageConfig | null = null;
+  private stageFanfareDelay: number = 0;
 
   constructor(world: World, renderer: WorldRenderer) {
     this.world = world;
@@ -5768,7 +5782,16 @@ export class Engine {
       this.loadStage(stageIndex);
     });
 
+    this.unsubPhaseShift = this.world.events.subscribe("BOSS_PHASE_SHIFT", () => {
+      this.triggerPhaseBreak();
+    });
+
     this.rebuildPhysics();
+
+    // Dev-only console handle for tuning (e.g. __boxbattle.boss.health.currentHealth = 20). Stripped from production builds.
+    if (import.meta.env.DEV && typeof window !== "undefined") {
+      (window as unknown as { __boxbattle?: unknown }).__boxbattle = { engine: this, world: this.world, player: this.player, boss: this.boss };
+    }
 
     this.loop = new GameLoop(
       (dt) => this.update(dt),
@@ -5823,15 +5846,9 @@ export class Engine {
       this.morphDuration = 1.8;
       this.levelConfig = stage;
 
-      // Spawn progression particles
-      setTimeout(() => {
-        this.world.events.publishSpark(stage.playerStart.x, stage.playerStart.y, 0, "hsl(142, 71%, 58%)", true, 35);
-        this.world.events.publishBlast(stage.playerStart.x, stage.playerStart.y, "hsl(142, 100%, 80%)");
-        this.world.events.publishSpark(stage.bossStart.x, stage.bossStart.y, 0, "hsl(350, 82%, 58%)", true, 35);
-        this.world.events.publishBlast(stage.bossStart.x, stage.bossStart.y, "hsl(350, 100%, 80%)");
-        this.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.8 });
-        this.world.audio.playDashRecharge();
-      }, 50);
+      // Progression fanfare fires on the simulation clock (respects pause / hit-stop)
+      this.pendingStageFanfare = stage;
+      this.stageFanfareDelay = 0.05;
     } else {
       // Instant reload layout
       this.levelConfig = stage;
@@ -5852,6 +5869,7 @@ export class Engine {
     this.accumulator = 0;
     Camera.reset();
     this.pool.clear();
+    this.world.telegraphs.clear();
 
     this.springPlatforms = this.onewayPlatforms.map((rect) => ({
       rect,
@@ -5869,8 +5887,7 @@ export class Engine {
 
     this.encounterDirector.loadStage(stage);
 
-    this.particleSystem.cleanup();
-    this.particleSystem = new ParticleSystem(this.world.events);
+    this.particleSystem.clear();
     this.battleDirector.cleanup();
     this.battleDirector = new BattleDirector(this.world.events, this.world.audio, () => {});
     this.stateProjection.reset();
@@ -5948,6 +5965,48 @@ export class Engine {
     this.stateProjection.project(this.player, this.boss);
   }
 
+  /**
+   * Phase break: the boss's new form announces itself and wipes the board. Every boss projectile
+   * shatters, pending warnings are cancelled and the boss is interrupted into a short recovery,
+   * so a phase transition is a breath for the player instead of a pile-up.
+   */
+  private triggerPhaseBreak() {
+    if (this.boss.isDead) return;
+    const bx = this.boss.position.x;
+    const by = this.boss.position.y;
+
+    for (const proj of this.pool.getActive()) {
+      if (proj.isActive && proj.ownerId === "boss") {
+        this.world.events.publishSpark(proj.position.x, proj.position.y, 0, "hsl(350, 82%, 58%)", true, 4);
+        proj.deactivate();
+      }
+    }
+    this.world.telegraphs.clear();
+
+    this.world.events.publishBlast(bx, by, "hsl(45, 100%, 65%)");
+    this.world.events.publishBlast(bx, by, "hsl(350, 100%, 70%)");
+    this.world.events.publishSpark(bx, by, 0, "hsl(350, 82%, 58%)", true, 36, "line");
+    useGameplayStore.getState().triggerGlitch(320);
+
+    this.boss.cooldownState.setDuration(1.4);
+    this.boss.stateMachine.changeState(this.boss.cooldownState);
+    setVec(this.boss.visualScale, 0.6, 1.45);
+  }
+
+  private tickStageFanfare(dt: number) {
+    if (!this.pendingStageFanfare) return;
+    this.stageFanfareDelay -= dt;
+    if (this.stageFanfareDelay > 0) return;
+    const stage = this.pendingStageFanfare;
+    this.pendingStageFanfare = null;
+    this.world.events.publishSpark(stage.playerStart.x, stage.playerStart.y, 0, "hsl(142, 71%, 58%)", true, 35);
+    this.world.events.publishBlast(stage.playerStart.x, stage.playerStart.y, "hsl(142, 100%, 80%)");
+    this.world.events.publishSpark(stage.bossStart.x, stage.bossStart.y, 0, "hsl(350, 82%, 58%)", true, 35);
+    this.world.events.publishBlast(stage.bossStart.x, stage.bossStart.y, "hsl(350, 100%, 80%)");
+    this.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.8 });
+    this.world.audio.playDashRecharge();
+  }
+
   private fixedUpdate(dt: number) {
     this.world.input.update();
     if (this.world.input.isPauseJustPressed()) {
@@ -5988,7 +6047,11 @@ export class Engine {
 
     this.cachePreIntegrationPositions();
 
+    this.tickStageFanfare(dt);
+
     if (this.battleDirector.isCinematicActive()) {
+      this.world.telegraphs.clear();
+      this.particleSystem.update(dt);
       this.handleCinematicUpdate(dt);
       return;
     }
@@ -6013,10 +6076,14 @@ export class Engine {
       gate.update(dt, this.player);
     }
 
-    this.particleSystem.update(dt);
-
     this.player.update(dt);
     this.boss.update(dt);
+
+    if (this.boss.isDead) {
+      this.world.telegraphs.clear();
+    } else {
+      this.world.telegraphs.update(dt);
+    }
 
     this.encounterDirector.update(dt);
 
@@ -6028,6 +6095,10 @@ export class Engine {
         this.pool.releaseAt(i);
       }
     }
+
+    // Integrate particles after every system has had a chance to spawn this tick.
+    this.particleSystem.update(dt);
+
     this.world.input.postUpdate();
     this.stateProjection.project(this.player, this.boss);
   }
@@ -6068,6 +6139,9 @@ export class Engine {
     }
     if (this.unsubLoadStage) {
       this.unsubLoadStage();
+    }
+    if (this.unsubPhaseShift) {
+      this.unsubPhaseShift();
     }
 
     this.encounterDirector.teardown();
@@ -6758,7 +6832,8 @@ class InputProvider {
 }
 
 export const inputProvider = new InputProvider();
-`,"src/core/Interfaces.ts":`import { IEntityComponent } from "@/entities/EntityComponent";
+`,"src/core/Interfaces.ts":`import type { TelegraphSystem } from "./TelegraphSystem";
+import { IEntityComponent } from "@/entities/EntityComponent";
 
 export type GameEventMap = {
   LOAD_STAGE: { stageIndex: number };
@@ -6960,6 +7035,7 @@ export interface IEntityFactory {
 }
 
 export interface IWorld extends IEntityFactory {
+  telegraphs: TelegraphSystem;
   player: IEntity | null;
   boss: IEntity | null;
   minions: IEntity[];
@@ -7170,14 +7246,16 @@ export class ParticleRenderer {
       const sparkColor = p.startColor && p.endColor ? lerpHsl(p.startColor, p.endColor, pct) : p.color;
       ctx.fillStyle = getHslaColor(sparkColor, pct);
       ctx.globalAlpha = 1.0;
+      // One path + one fill per colour bucket instead of one per particle.
+      ctx.beginPath();
       for (let j = 0; j < bucket.length; j++) {
         const sp = bucket[j];
         const renderX = sp.x + (sp.vx * alpha * timeStep);
         const renderY = sp.y + (sp.vy * alpha * timeStep);
-        ctx.beginPath();
+        ctx.moveTo(renderX + sp.size, renderY);
         ctx.arc(renderX, renderY, sp.size, 0, Math.PI * 2);
-        ctx.fill();
       }
+      ctx.fill();
     }
 
     for (const [color, bucket] of dustBuckets) {
@@ -7243,59 +7321,78 @@ export class ParticleRenderer {
 `,"src/core/ParticleSystem.ts":`import { Particle, IEventBus } from "./Interfaces";
 import { TrigLUT } from "./TrigLUT";
 
-const STRIDE = 9;
-const MAX_PARTICLES = 400;
+const MAX_PARTICLES = 600;
 
+type ParticleShape = Particle["shape"];
+
+interface PooledParticle extends Particle {
+  active: boolean;
+  turbulence: number;
+  drag: number;
+  startColor: string;
+  endColor: string;
+}
+
+/**
+ * Synchronous, zero-allocation particle simulation.
+ *
+ * The previous implementation transferred its ArrayBuffer to a Web Worker every
+ * tick. Transfer detaches the buffer on the main thread, so every spawn issued
+ * during the same fixed step (and every render that followed it) saw an empty
+ * view and was silently dropped. A few hundred particles cost well under a
+ * tenth of a millisecond to integrate inline, so the worker bought nothing.
+ */
 export class ParticleSystem {
-  private worker: Worker | null = null;
-  private buffer: ArrayBuffer;
-  private view: Float32Array;
-  private isWorkerBusy: boolean = false;
+  private pool: PooledParticle[];
+  private liveList: PooledParticle[] = [];
+  private cursor = 0;
   private unsubs: (() => void)[] = [];
   private events: IEventBus;
 
-  private visualMetadata: {
-    color: string;
-    size: number;
-    shape: "spark" | "dust" | "ring" | "line";
-    startColor: string;
-    endColor: string;
-  }[];
-
   constructor(events: IEventBus) {
     this.events = events;
-    this.buffer = new ArrayBuffer(MAX_PARTICLES * STRIDE * Float32Array.BYTES_PER_ELEMENT);
-    this.view = new Float32Array(this.buffer);
-    this.visualMetadata = Array.from({ length: MAX_PARTICLES }, () => ({
+    this.pool = Array.from({ length: MAX_PARTICLES }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
       color: "",
       size: 0,
-      shape: "spark",
+      life: 0,
+      maxLife: 1,
+      shape: "spark" as ParticleShape,
+      drag: 1,
+      turbulence: 0,
       startColor: "",
       endColor: "",
     }));
-
-    if (typeof window !== "undefined") {
-      this.worker = new Worker("./workers/particle.worker.js");
-      this.setupWorker();
-    }
     this.setupListeners();
-  }
-
-  private setupWorker() {
-    if (!this.worker) return;
-    this.worker.onmessage = (e) => {
-      if (e.data.type === "UPDATE_COMPLETE") {
-        this.buffer = e.data.buffer;
-        this.view = new Float32Array(this.buffer);
-        this.isWorkerBusy = false;
-      }
-    };
   }
 
   private setupListeners() {
     this.unsubs.push(
       this.events.subscribe("SPAWN_SPARKS", ({ x, y, angle, color, radial, count, turbulence, shape }) => {
         const sparkCount = count || 12;
+        const pColor = color || "hsl(142, 71%, 58%)";
+
+        // Sparks burn hot then cool into their chromatic role. Violet (resolve/healing) previously
+        // matched the red branch and rendered as boss-lethal red.
+        let sCol = pColor;
+        let eCol = pColor;
+        const hueMatch = /hsl\\(\\s*(\\d+)/.exec(pColor);
+        const hue = hueMatch ? parseInt(hueMatch[1], 10) : -1;
+        if (hue >= 340 || (hue >= 0 && hue <= 10) || pColor.includes("red")) {
+          sCol = "hsl(45, 100%, 75%)";
+          eCol = "hsl(350, 80%, 40%)";
+        } else if ((hue >= 120 && hue <= 150) || pColor.includes("green")) {
+          sCol = "hsl(120, 100%, 80%)";
+          eCol = "hsl(142, 100%, 30%)";
+        } else if (hue >= 270 && hue <= 300) {
+          sCol = "hsl(292, 100%, 85%)";
+          eCol = "hsl(276, 75%, 36%)";
+        }
+
         for (let i = 0; i < sparkCount; i++) {
           const pAngle = radial
             ? (i / sparkCount) * Math.PI * 2 + (TrigLUT.random() * 0.4 - 0.2)
@@ -7304,19 +7401,8 @@ export class ParticleSystem {
 
           const vx = TrigLUT.cos(pAngle) * pSpeed;
           const vy = TrigLUT.sin(pAngle) * pSpeed;
-          const pColor = color || "hsl(142, 71%, 58%)";
           const size = 2.5 + TrigLUT.random() * 3.5;
-          const life = 0.22;
-
-          let sCol = pColor;
-          let eCol = pColor;
-          if (pColor.includes("350") || pColor.includes("red") || pColor.includes("280")) {
-            sCol = "hsl(45, 100%, 75%)";
-            eCol = "hsl(350, 80%, 40%)";
-          } else if (pColor.includes("142") || pColor.includes("green")) {
-            sCol = "hsl(120, 100%, 80%)";
-            eCol = "hsl(142, 100%, 30%)";
-          }
+          const life = 0.18 + TrigLUT.random() * 0.12;
 
           this.spawn(x, y, vx, vy, size, life, shape || "spark", 0.94, sCol, eCol, turbulence || 0);
         }
@@ -7341,74 +7427,96 @@ export class ParticleSystem {
 
     this.unsubs.push(
       this.events.subscribe("SPAWN_BLAST", ({ x, y, color }) => {
-        this.spawn(x, y, 0, 0, 8, 0.16, "ring", 1.0, color, color, 0);
+        this.spawn(x, y, 0, 0, 8, 0.2, "ring", 1.0, color, color, 0);
       })
     );
   }
 
   private spawn(
     x: number, y: number, vx: number, vy: number,
-    size: number, life: number, shape: "spark" | "dust" | "ring" | "line",
+    size: number, life: number, shape: ParticleShape,
     drag: number, startColor: string, endColor: string, turbulence: number
   ) {
-    for (let i = 0; i < MAX_PARTICLES; i++) {
-      const idx = i * STRIDE;
-      if (this.view[idx + 8] === 0.0) {
-        this.view[idx] = x;
-        this.view[idx + 1] = y;
-        this.view[idx + 2] = vx;
-        this.view[idx + 3] = vy;
-        this.view[idx + 4] = life;
-        this.view[idx + 5] = life;
-        this.view[idx + 6] = drag;
-        this.view[idx + 7] = turbulence;
-        this.view[idx + 8] = 1.0;
-
-        this.visualMetadata[i] = { color: startColor, size, shape, startColor, endColor };
+    // Ring-buffer search: O(1) amortised, and when saturated the oldest slot is recycled
+    // instead of dropping the newest (and usually most important) effect.
+    let slot: PooledParticle | null = null;
+    for (let n = 0; n < MAX_PARTICLES; n++) {
+      const candidate = this.pool[this.cursor];
+      this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+      if (!candidate.active) {
+        slot = candidate;
         break;
       }
     }
+    if (!slot) {
+      slot = this.pool[this.cursor];
+      this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+    }
+
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.life = life;
+    slot.maxLife = life;
+    slot.size = size;
+    slot.shape = shape;
+    slot.drag = drag;
+    slot.turbulence = turbulence;
+    slot.color = startColor;
+    slot.startColor = startColor;
+    slot.endColor = endColor;
   }
 
   public update(dt: number) {
-    if (this.isWorkerBusy || !this.worker || this.buffer.byteLength === 0) {
-      return;
+    // Drag constants were tuned per 60 Hz step; scale them so the result is frame-rate independent.
+    const dragExponent = dt * 60;
+    const pool = this.pool;
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = pool[i];
+      if (!p.active) continue;
+
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        continue;
+      }
+
+      if (p.drag !== 1.0) {
+        const d = dragExponent === 1 ? p.drag : Math.pow(p.drag, dragExponent);
+        p.vx *= d;
+        p.vy *= d;
+      }
+
+      if (p.turbulence > 0) {
+        p.x += Math.sin(p.life * 22.0 + p.x * 0.02) * p.turbulence * dt;
+      }
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
     }
-    this.isWorkerBusy = true;
-    this.worker.postMessage({ type: "UPDATE", buffer: this.buffer, dt }, [this.buffer]);
   }
 
-  public getParticles(): Particle[] {
-    const list: Particle[] = [];
+  /** Returns a reused array of live particles. Do not retain it across frames. */
+  public getParticles(): readonly Particle[] {
+    const list = this.liveList;
+    list.length = 0;
+    const pool = this.pool;
     for (let i = 0; i < MAX_PARTICLES; i++) {
-      const idx = i * STRIDE;
-      if (this.view[idx + 8] === 1.0) {
-        const meta = this.visualMetadata[i];
-        list.push({
-          x: this.view[idx],
-          y: this.view[idx + 1],
-          vx: this.view[idx + 2],
-          vy: this.view[idx + 3],
-          life: this.view[idx + 4],
-          maxLife: this.view[idx + 5],
-          drag: this.view[idx + 6],
-          color: meta.color,
-          size: meta.size,
-          shape: meta.shape,
-          startColor: meta.startColor,
-          endColor: meta.endColor,
-        });
-      }
+      if (pool[i].active) list.push(pool[i]);
     }
     return list;
+  }
+
+  public clear() {
+    for (const p of this.pool) p.active = false;
   }
 
   public cleanup() {
     this.unsubs.forEach((unsub) => unsub());
     this.unsubs = [];
-    if (this.worker) {
-      this.worker.terminate();
-    }
+    this.clear();
   }
 }
 `,"src/core/PhysicsWorld.ts":`import { Rectangle, IPhysicsWorld } from "./Interfaces";
@@ -7943,8 +8051,7 @@ export class SimulationSystems {
       this.events.subscribe("BOSS_PHASE_SHIFT", () => {
         Camera.shake(18, 0.45);
         Camera.triggerHitStop(0.12);
-        const bossX = getBossX();
-        this.events.publishSpark(bossX, 1000, 0, "hsl(45, 100%, 65%)", true, 25);
+        // Visual burst for the phase break is emitted by Engine at the boss's actual position.
       })
     );
   }
@@ -8512,6 +8619,252 @@ export class StaticMapRenderer {
     }
     public resetCache(): void { this.staticCacheBuilt = false; }
 }
+`,"src/core/TelegraphSystem.ts":`/**
+ * World-space telegraph pipeline: yellow warning -> red commit.
+ *
+ * Every boss attack that can hit the player registers a telegraph shape here
+ * before it commits. The telegraph is drawn in the "telegraph" colour role for
+ * its full duration and disappears on the exact simulation tick its commit
+ * callback fires. Because it is driven by the fixed-step simulation clock,
+ * pause, hit-stop and crisis slow-motion all stretch the warning correctly —
+ * unlike browser setTimeout, which this replaces for all gameplay timing.
+ */
+
+export type TelegraphShape =
+  | { kind: "column"; x: number; width: number }
+  | { kind: "row"; y: number; height: number }
+  | { kind: "line"; x1: number; y1: number; x2: number; y2: number; width: number }
+  | { kind: "ring"; x: number; y: number; radius: number; gapAngle?: number; gapWidth?: number }
+  | { kind: "floor"; x: number; y: number; halfWidth: number }
+  | { kind: "zone"; x: number; y: number; radius: number };
+
+export interface Telegraph {
+  shape: TelegraphShape | null;
+  timer: number;
+  duration: number;
+  onCommit: (() => void) | null;
+}
+
+/** Minimum readable warning time from the design doc's QA checklist. */
+export const MIN_TELEGRAPH_TIME = 0.35;
+
+export class TelegraphSystem {
+  private items: Telegraph[] = [];
+
+  /** Show a warning shape and run \`onCommit\` when it expires. */
+  public warn(shape: TelegraphShape, duration: number, onCommit?: () => void): void {
+    this.items.push({
+      shape,
+      timer: Math.max(MIN_TELEGRAPH_TIME, duration),
+      duration: Math.max(MIN_TELEGRAPH_TIME, duration),
+      onCommit: onCommit ?? null,
+    });
+  }
+
+  /** Run \`action\` after \`delay\` seconds of simulation time, with no visible warning. */
+  public schedule(delay: number, action: () => void): void {
+    this.items.push({ shape: null, timer: delay, duration: delay, onCommit: action });
+  }
+
+  public update(dt: number): void {
+    // Commits may enqueue new telegraphs, so iterate over a snapshot length and compact afterwards.
+    const len = this.items.length;
+    for (let i = 0; i < len; i++) {
+      const t = this.items[i];
+      t.timer -= dt;
+      if (t.timer <= 0 && t.onCommit) {
+        const fn = t.onCommit;
+        t.onCommit = null;
+        fn();
+      }
+    }
+    let write = 0;
+    for (let i = 0; i < this.items.length; i++) {
+      const t = this.items[i];
+      if (t.timer > 0) this.items[write++] = t;
+    }
+    this.items.length = write;
+  }
+
+  public getActive(): readonly Telegraph[] {
+    return this.items;
+  }
+
+  public clear(): void {
+    this.items.length = 0;
+  }
+}
+
+const WORLD_SIZE = 1000;
+const FLOOR_Y = 920;
+
+/** Renders active telegraphs. Kept beside the system so the visual grammar lives in one place. */
+export function renderTelegraphs(ctx: CanvasRenderingContext2D, telegraphs: readonly Telegraph[], now: number): void {
+  if (telegraphs.length === 0) return;
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  for (const t of telegraphs) {
+    const shape = t.shape;
+    if (!shape) continue;
+
+    const progress = 1 - Math.max(0, t.timer) / t.duration; // 0 -> 1
+    // Flicker accelerates as commit approaches so the timing is readable without numbers.
+    const flickerHz = 6 + progress * 18;
+    const flicker = 0.75 + 0.25 * Math.sin(now * 0.001 * flickerHz * Math.PI * 2);
+    const alpha = (0.28 + 0.62 * progress) * flicker;
+    const lastBeat = t.timer < 0.08;
+
+    const core = lastBeat ? "hsla(52, 100%, 86%, " : "hsla(45, 100%, 60%, ";
+    const fill = "hsla(45, 100%, 60%, ";
+
+    ctx.shadowColor = "hsl(45, 100%, 60%)";
+    ctx.shadowBlur = 8 + progress * 10;
+
+    switch (shape.kind) {
+      case "column": {
+        const half = shape.width / 2;
+        const left = shape.x - half;
+        ctx.fillStyle = fill + (0.08 + progress * 0.14) + ")";
+        ctx.fillRect(left, 40, shape.width, FLOOR_Y - 40);
+
+        ctx.strokeStyle = core + alpha + ")";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 8]);
+        ctx.lineDashOffset = -now * 0.12;
+        ctx.beginPath();
+        ctx.moveTo(left, 40);
+        ctx.lineTo(left, FLOOR_Y);
+        ctx.moveTo(left + shape.width, 40);
+        ctx.lineTo(left + shape.width, FLOOR_Y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Downward chevrons march toward the floor
+        ctx.lineWidth = 3;
+        const chevronSpacing = 120;
+        const scroll = (now * 0.25) % chevronSpacing;
+        for (let y = 60 + scroll; y < FLOOR_Y - 20; y += chevronSpacing) {
+          ctx.beginPath();
+          ctx.moveTo(shape.x - half * 0.55, y);
+          ctx.lineTo(shape.x, y + half * 0.45);
+          ctx.lineTo(shape.x + half * 0.55, y);
+          ctx.stroke();
+        }
+        break;
+      }
+      case "row": {
+        const half = shape.height / 2;
+        ctx.fillStyle = fill + (0.06 + progress * 0.12) + ")";
+        ctx.fillRect(40, shape.y - half, WORLD_SIZE - 80, shape.height);
+        ctx.strokeStyle = core + alpha + ")";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.moveTo(40, shape.y - half);
+        ctx.lineTo(WORLD_SIZE - 40, shape.y - half);
+        ctx.moveTo(40, shape.y + half);
+        ctx.lineTo(WORLD_SIZE - 40, shape.y + half);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        break;
+      }
+      case "line": {
+        const width = shape.width * (0.4 + 0.6 * progress);
+        ctx.strokeStyle = fill + (0.12 + progress * 0.18) + ")";
+        ctx.lineWidth = width * 3;
+        ctx.beginPath();
+        ctx.moveTo(shape.x1, shape.y1);
+        ctx.lineTo(shape.x2, shape.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = core + alpha + ")";
+        ctx.lineWidth = Math.max(1.5, width * 0.5);
+        ctx.setLineDash([14, 10]);
+        ctx.lineDashOffset = -now * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(shape.x1, shape.y1);
+        ctx.lineTo(shape.x2, shape.y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Target reticle at the far end
+        ctx.lineWidth = 2;
+        const r = 10 + (1 - progress) * 14;
+        ctx.beginPath();
+        ctx.arc(shape.x2, shape.y2, r, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      }
+      case "ring": {
+        // Ring contracts toward its launch radius as it charges.
+        const r = shape.radius * (1.6 - 0.6 * progress);
+        ctx.strokeStyle = core + alpha + ")";
+        ctx.lineWidth = 3;
+        if (shape.gapAngle !== undefined && shape.gapWidth !== undefined) {
+          const start = shape.gapAngle + shape.gapWidth;
+          const end = shape.gapAngle - shape.gapWidth + Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(shape.x, shape.y, r, start, end);
+          ctx.stroke();
+          // Bright tick marks on each side of the safe gap
+          ctx.lineWidth = 4;
+          for (const edge of [start, shape.gapAngle - shape.gapWidth]) {
+            ctx.beginPath();
+            ctx.moveTo(shape.x + Math.cos(edge) * (r - 10), shape.y + Math.sin(edge) * (r - 10));
+            ctx.lineTo(shape.x + Math.cos(edge) * (r + 14), shape.y + Math.sin(edge) * (r + 14));
+            ctx.stroke();
+          }
+        } else {
+          ctx.setLineDash([8, 6]);
+          ctx.lineDashOffset = now * 0.1;
+          ctx.beginPath();
+          ctx.arc(shape.x, shape.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        break;
+      }
+      case "floor": {
+        const reach = shape.halfWidth * (0.25 + 0.75 * progress);
+        ctx.fillStyle = fill + (0.1 + progress * 0.2) + ")";
+        ctx.fillRect(shape.x - reach, shape.y - 10, reach * 2, 10);
+        ctx.strokeStyle = core + alpha + ")";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(shape.x - reach, shape.y - 2);
+        ctx.lineTo(shape.x + reach, shape.y - 2);
+        ctx.stroke();
+        // Outward arrows at each edge
+        for (const dir of [-1, 1]) {
+          const ex = shape.x + dir * reach;
+          ctx.beginPath();
+          ctx.moveTo(ex - dir * 12, shape.y - 18);
+          ctx.lineTo(ex, shape.y - 8);
+          ctx.lineTo(ex - dir * 12, shape.y + 2);
+          ctx.stroke();
+        }
+        break;
+      }
+      case "zone": {
+        ctx.fillStyle = fill + (0.06 + progress * 0.14) + ")";
+        ctx.beginPath();
+        ctx.arc(shape.x, shape.y, shape.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = core + alpha + ")";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(shape.x, shape.y, shape.radius, 0, Math.PI * 2 * progress);
+        ctx.stroke();
+        break;
+      }
+    }
+  }
+
+  ctx.restore();
+}
 `,"src/core/TrigLUT.ts":`export class TrigLUT {
   private static readonly TABLE_SIZE = 2048;
   private static readonly INV_TABLE_SIZE = TrigLUT.TABLE_SIZE / (Math.PI * 2);
@@ -8595,16 +8948,13 @@ export class StaticMapRenderer {
     return min + TrigLUT.randomGameplay() * (max - min);
   }
 
+  /**
+   * Kept for API compatibility. Native Math.sqrt compiles to a single hardware
+   * instruction; the previous Newton-Raphson loop was slower and returned n
+   * unchanged for any 0 < n < 1 (e.g. fastSqrt(0.25) === 0.25).
+   */
   public static fastSqrt(n: number): number {
-    if (n <= 0) return 0;
-    let x = n;
-    let y = 1;
-    const e = 0.001;
-    while (x - y > e) {
-      x = (x + y) / 2;
-      y = n / x;
-    }
-    return x;
+    return n <= 0 ? 0 : Math.sqrt(n);
   }
 }
 `,"src/core/Units.ts":`export const UNITS = {
@@ -8775,8 +9125,10 @@ export function intersectsAABBWithRect(
 import { PhysicsWorld } from "./PhysicsWorld";
 import { ObjectPool } from "./ObjectPool";
 import { Projectile } from "@/entities/Projectile";
+import { TelegraphSystem } from "./TelegraphSystem";
 
 export class World implements IWorld {
+  public telegraphs: TelegraphSystem = new TelegraphSystem();
   public player: IEntity | null = null;
   public boss: IEntity | null = null;
   public minions: IEntity[] = [];
@@ -8846,9 +9198,17 @@ import { EntityRenderer } from "@/core/EntityRenderer";
 import { ParticleRenderer } from "@/core/ParticleRenderer";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
 import { useGameplayStore } from "@/store/useGameStore";
+import { renderTelegraphs } from "./TelegraphSystem";
+
+/** Note names for the C Dorian ladder the hit-confirm SFX climbs (see MUSIC_ARCHITECTURE.txt). */
+const DORIAN_NOTE_NAMES = ["C", "D", "E\\u266D", "F", "G", "A", "B\\u266D", "C", "D", "E\\u266D", "F", "G"];
 
 export class WorldRenderer {
   private ctx: CanvasRenderingContext2D;
+  private lastCombo = 0;
+  private comboPopAt = 0;
+  private comboFadeFrom = 0;
+  private comboFadeAt = 0;
   private staticMap: StaticMapRenderer;
   private entityRenderer: EntityRenderer;
   private particleRenderer: ParticleRenderer;
@@ -8866,6 +9226,58 @@ export class WorldRenderer {
 
   public resetCache(): void {
     this.staticMap.resetCache();
+  }
+
+  /**
+   * Airborne combo readout. Mirrors the Dorian scale-degree the hit SFX is pitched to,
+   * so the number on screen and the rising pitch you hear tell the same story.
+   */
+  private renderComboReadout(now: number) {
+    const combo = useGameplayStore.getState().comboCounter;
+    if (combo > this.lastCombo) {
+      this.comboPopAt = now;
+    } else if (combo < this.lastCombo && this.lastCombo >= 2) {
+      this.comboFadeFrom = this.lastCombo;
+      this.comboFadeAt = now;
+    }
+    this.lastCombo = combo;
+
+    let shown = combo;
+    let opacity = 1;
+    // The chain only counts while it is live: fade the readout if no hit has landed for a while.
+    const idleMs = now - this.comboPopAt;
+    if (combo >= 2 && idleMs > 2200) {
+      opacity = Math.max(0, 1 - (idleMs - 2200) / 400);
+      if (opacity <= 0) return;
+    }
+    if (combo < 2) {
+      const fadeT = (now - this.comboFadeAt) / 450;
+      if (this.comboFadeFrom < 2 || fadeT >= 1) return;
+      shown = this.comboFadeFrom;
+      opacity = 1 - fadeT;
+    }
+
+    const pop = Math.max(0, 1 - (now - this.comboPopAt) / 160);
+    const scale = 1 + pop * 0.35;
+    const note = DORIAN_NOTE_NAMES[shown % DORIAN_NOTE_NAMES.length];
+    const ctx = this.ctx;
+
+    ctx.save();
+    ctx.globalAlpha = 0.9 * opacity;
+    ctx.translate(UNITS.WORLD_HALF_SIZE, 96);
+    ctx.scale(scale, scale);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "hsl(142, 72%, 56%)";
+    ctx.shadowBlur = 10 + pop * 14;
+    ctx.fillStyle = "hsl(142, 100%, 78%)";
+    ctx.font = "900 38px monospace";
+    ctx.fillText("\\u00D7" + shown, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.font = "bold 12px monospace";
+    ctx.fillStyle = "hsla(142, 60%, 70%, 0.75)";
+    ctx.fillText("CHAIN \\u00B7 " + note, 0, 28);
+    ctx.restore();
   }
 
   public render(
@@ -8901,11 +9313,11 @@ export class WorldRenderer {
         if (dp.state === "idle") {
           this.ctx.fillStyle = "hsl(215, 10%, 12%)";
           
-          // Pulsing green boundary to convey stability [4]
-          const glow = Math.sin(nowTime * 0.008) * 3 + 6;
-          this.ctx.shadowColor = "rgba(34, 197, 94, 0.45)";
+          // Stone-grey with a faint neutral rim: green is reserved for player agency.
+          const glow = Math.sin(nowTime * 0.004) * 2 + 4;
+          this.ctx.shadowColor = "hsla(215, 20%, 80%, 0.25)";
           this.ctx.shadowBlur = glow;
-          this.ctx.strokeStyle = "rgba(34, 197, 94, 0.65)";
+          this.ctx.strokeStyle = "hsla(215, 15%, 62%, 0.7)";
           
           this.ctx.lineWidth = 2.0;
           this.ctx.fillRect(dp.rect.x, dp.rect.y, dp.rect.width, dp.rect.height);
@@ -8930,7 +9342,7 @@ export class WorldRenderer {
           this.ctx.lineTo(dp.rect.x + dp.rect.width / 2, dp.rect.y + dp.rect.height / 2);
           this.ctx.stroke();
         } else if (dp.state === "respawning") {
-          this.ctx.strokeStyle = "rgba(34, 197, 94, 0.45)";
+          this.ctx.strokeStyle = "hsla(215, 15%, 62%, 0.45)";
           this.ctx.lineWidth = 1.5;
           this.ctx.setLineDash([4, 4]);
           this.ctx.strokeRect(dp.rect.x, dp.rect.y, dp.rect.width, dp.rect.height);
@@ -9028,6 +9440,9 @@ export class WorldRenderer {
       }
     }
 
+    // Yellow warnings sit beneath entities so the boss and player silhouettes stay readable on top.
+    renderTelegraphs(this.ctx, world.telegraphs.getActive(), nowTime);
+
     // Render dynamic entities and particles with a procedural zero-latency chromatic ghosting offset when glitching
     const isGlitching = useGameplayStore.getState().isGlitching;
     if (isGlitching) {
@@ -9051,6 +9466,8 @@ export class WorldRenderer {
     // Main sharp foreground layer rendered normally (zero-latency)
     this.entityRenderer.renderEntities(world, projectilePool, alpha);
     this.particleRenderer.renderParticles(particles, alpha);
+
+    this.renderComboReadout(nowTime);
 
     if (bossDeathTimer >= 0 && bossDeathPos) {
       CinematicDeathRenderer.render(this.ctx, world, bossDeathTimer, bossDeathPos, alpha);
@@ -11841,6 +12258,7 @@ export class EntityResetService {
     setVec(boss.previousPosition, startPos.x, startPos.y);
     zeroVec(boss.velocity);
     boss.facingDirection = facing;
+    boss.resetCombatMemory();
 
     const health = boss.getComponent(HealthComponent);
     if (health) health.reset();
@@ -11853,6 +12271,12 @@ import { UNITS } from "@/core/Units";
 import { setVec } from "@/core/VecUtils";
 
 export class HazardSystem {
+  /**
+   * True while hazard damage is being applied. Hurt events fire synchronously inside takeDamage,
+   * so listeners can tell environmental damage apart from player-caused hits (e.g. for the combo).
+   */
+  public static resolvingContact = false;
+
   public static checkContact(entity: BaseEntity, physicsWorld: IPhysicsWorld, damage: number = UNITS.HAZARD_SPIKE_DAMAGE): boolean {
     const health = entity.getComponent(HealthComponent);
     if (!health || health.isInvincible() || entity.isDead) return false;
@@ -11869,7 +12293,13 @@ export class HazardSystem {
 
       if (isHit && entity.velocity.y >= 0) {
         entity.world.events.publish("PLAYER_SPIKED", { x: entity.position.x });
-        const damaged = health.takeDamage(damage);
+        HazardSystem.resolvingContact = true;
+        let damaged: boolean;
+        try {
+          damaged = health.takeDamage(damage);
+        } finally {
+          HazardSystem.resolvingContact = false;
+        }
         if (damaged && !entity.isDead) {
           entity.velocity.y = -550;
           setVec(entity.visualScale, 0.5, 1.5);
@@ -12015,21 +12445,21 @@ export class PogoPost {
 
     if (isOverlapping) {
       const isPogoActive = player.meleeComponent.attackActive && player.meleeComponent.attackDirection === "down";
-      if (isPogoActive && player.velocity.y >= 0) {
+      if (isPogoActive && player.velocity.y < 0) {
+        // Rising through the post mid down-slash (e.g. at the apex of a bounce): forgive, don't punish.
+        return;
+      }
+      if (isPogoActive) {
         player.velocity.y = -450;
         player.position.y -= 4;
         player.meleeComponent.hasHitEnemyThisSwing = true;
         player.hasDoubleJump = true;
         player.dashComponent.resetDashCharge();
         player.world.events.publish("PLAYER_POGOED", undefined);
-        player.world.events.publishSpark(
-          this.rect.x + this.rect.width / 2,
-          this.rect.y,
-          -Math.PI / 2,
-          "hsl(280, 100%, 75%)",
-          true,
-          12
-        );
+        const contactX = this.rect.x + this.rect.width / 2;
+        player.world.events.publishSpark(contactX, this.rect.y, -Math.PI / 2, "hsl(286, 85%, 62%)", true, 12);
+        player.world.events.publishSpark(contactX, this.rect.y, -Math.PI / 2, "hsl(142, 72%, 56%)", false, 8, "line");
+        player.world.events.publishBlast(contactX, this.rect.y, "hsl(286, 85%, 62%)");
       } else {
         const health = player.getComponent(HealthComponent);
         if (health && !health.isInvincible()) {
@@ -12094,6 +12524,9 @@ export class DashResetGate {
 `,"src/core/visuals/BossVisuals.ts":`import { Boss } from "@/entities/Boss";
 import { Software3DRenderer } from "./Software3DRenderer";
 
+const BOSS_RED = "hsl(350, 82%, 58%)";
+const TELEGRAPH_YELLOW = "hsl(45, 100%, 60%)";
+
 export class BossVisuals {
   static draw(ctx: CanvasRenderingContext2D, boss: Boss, alpha: number): void {
     if (boss.isDead) return;
@@ -12103,23 +12536,27 @@ export class BossVisuals {
     const drawY = boss.previousPosition.y + (boss.position.y - boss.previousPosition.y) * alphaVal;
 
     const activeState = boss.activeStateName;
+    const nowTime = performance.now();
+    const time = nowTime / 1000;
 
-    ctx.save();
+    // Wind-ups read in the telegraph colour: the body strobes red/yellow, faster as commit nears.
+    const windingUp =
+      activeState === "TELEGRAPH" ||
+      (activeState === "ATTACK" && boss.attackState.isWindingUp) ||
+      (activeState === "MELEE" && boss.meleeState.isWindingUp);
 
-    let baseColor = "hsl(350, 82%, 58%)";
+    let baseColor = BOSS_RED;
     if (boss.health.isFlashing()) {
       baseColor = "hsl(0, 0%, 100%)";
-    } else if (activeState === "TELEGRAPH") {
-      baseColor = "hsl(45, 100%, 60%)";
+    } else if (windingUp) {
+      baseColor = Math.sin(time * Math.PI * 2 * 9) > -0.2 ? TELEGRAPH_YELLOW : BOSS_RED;
     }
 
     const feetY = drawY + boss.size.height / 2;
 
+    ctx.save();
     ctx.translate(drawX, feetY);
     ctx.rotate(boss.previousRotation + (boss.rotation - boss.previousRotation) * alphaVal);
-
-    const nowTime = performance.now();
-    const time = nowTime / 1000;
 
     const geometry = Software3DRenderer.getTransformedBossGeometry(boss.currentPhase, time);
 
@@ -12127,23 +12564,40 @@ export class BossVisuals {
     const pitch = 0.08 + (boss.velocity.y / 1200) * 0.25;
 
     Software3DRenderer.drawGeometry(
-      ctx,
-      geometry,
-      0,
-      0,
-      boss.size.width,
-      boss.size.height,
-      boss.visualScale.x,
-      boss.visualScale.y,
-      yaw,
-      pitch,
-      0,
-      baseColor,
-      1.0,
-      "feet",
-      0
+      ctx, geometry, 0, 0,
+      boss.size.width, boss.size.height,
+      boss.visualScale.x, boss.visualScale.y,
+      yaw, pitch, 0, baseColor, 1.0, "feet", 0
     );
 
+    const w = boss.size.width * boss.visualScale.x;
+    const h = boss.size.height * boss.visualScale.y;
+    const toLocal = (x: number, y: number) => ({ x: x * w, y: (y - 0.5) * h });
+
+    // Molten seam inside the fracture from phase 2 onward.
+    if (boss.currentPhase >= 2 && !boss.health.isFlashing()) {
+      const f = Software3DRenderer.BOSS_FRACTURE;
+      const a = toLocal(f.x1, f.y1);
+      const b = toLocal(f.x2, f.y2);
+      const pulse = 0.55 + 0.45 * Math.sin(time * (boss.currentPhase === 3 ? 11 : 6));
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineCap = "round";
+      ctx.shadowColor = "hsl(15, 100%, 60%)";
+      ctx.shadowBlur = 10 + pulse * 8;
+      ctx.strokeStyle = \`hsla(28, 100%, 70%, \${0.45 + pulse * 0.45})\`;
+      ctx.lineWidth = boss.currentPhase === 3 ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      // A slight zig-zag keeps the crack organic.
+      ctx.lineTo(a.x + (b.x - a.x) * 0.35 + 3, a.y + (b.y - a.y) * 0.35);
+      ctx.lineTo(a.x + (b.x - a.x) * 0.62 - 3, a.y + (b.y - a.y) * 0.62);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Eyes: two dark slits that track facing.
     ctx.save();
     const localY = -boss.size.height / 2;
     ctx.globalAlpha = boss.health.isFlashing() ? 0.25 : 0.9;
@@ -12702,15 +13156,90 @@ export class Software3DRenderer {
         return geom;
     }
 
-    public static getTransformedBossGeometry(_phase: number, _time: number): Geometry {
-        const baseBox = [
-            { x: -0.5, y: -0.5, z: -0.5 }, { x: 0.5, y: -0.5, z: -0.5 },
-            { x: 0.5, y: 0.5, z: -0.5 }, { x: -0.5, y: 0.5, z: -0.5 },
-            { x: -0.5, y: -0.5, z: 0.5 }, { x: 0.5, y: -0.5, z: 0.5 },
-            { x: 0.5, y: 0.5, z: 0.5 }, { x: -0.5, y: 0.5, z: 0.5 },
-        ];
-        const vertices = baseBox.map((v) => ({ x: v.x, y: v.y, z: v.z * 0.9 }));
-        return { vertices, faces: Software3DRenderer.BOX_GEOMETRY.faces };
+    /**
+     * Prime Aphelion's silhouette: a crowned, chamfered monolith (never a square — the player
+     * is the only perfect cube). From phase 2 it splits along a diagonal fracture that widens
+     * in phase 3. Geometry is built once per phase and cached.
+     */
+    public static readonly BOSS_OUTLINE: ReadonlyArray<{ x: number; y: number }> = [
+        { x: -0.30, y: -0.50 }, { x: 0.0, y: -0.62 }, { x: 0.30, y: -0.50 },
+        { x: 0.50, y: -0.16 }, { x: 0.42, y: 0.50 }, { x: -0.42, y: 0.50 }, { x: -0.50, y: -0.16 },
+    ];
+    /** Fracture line through the body (local units), from upper-right shoulder to lower-left foot. */
+    public static readonly BOSS_FRACTURE = { x1: 0.34, y1: -0.56, x2: -0.30, y2: 0.56 };
+
+    private static clipHalfPlane(poly: { x: number; y: number }[], nx: number, ny: number, c: number) {
+        // Keeps points with nx*x + ny*y >= c (Sutherland-Hodgman against one edge).
+        const out: { x: number; y: number }[] = [];
+        for (let i = 0; i < poly.length; i++) {
+            const p = poly[i];
+            const q = poly[(i + 1) % poly.length];
+            const dp = nx * p.x + ny * p.y - c;
+            const dq = nx * q.x + ny * q.y - c;
+            if (dp >= 0) out.push(p);
+            if ((dp >= 0) !== (dq >= 0)) {
+                const t = dp / (dp - dq);
+                out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+            }
+        }
+        return out;
+    }
+
+    private static mergeGeometries(parts: Geometry[]): Geometry {
+        const vertices: Vector3D[] = [];
+        const faces: Face[] = [];
+        for (const g of parts) {
+            const offset = vertices.length;
+            for (const v of g.vertices) vertices.push({ x: v.x, y: v.y, z: v.z });
+            for (const f of g.faces) faces.push({ indices: f.indices.map((i) => i + offset), color: f.color, baseNormal: f.baseNormal });
+        }
+        return { vertices, faces };
+    }
+
+    public static getTransformedBossGeometry(phase: number, _time: number): Geometry {
+        const cacheId = \`boss-monolith:\${phase}\`;
+        const cached = this.geometryCache.get(cacheId);
+        if (cached) return cached;
+
+        const outline = this.BOSS_OUTLINE.map((p) => ({ x: p.x, y: p.y }));
+        const depth = phase === 1 ? 0.72 : phase === 2 ? 0.78 : 0.84;
+        let geom: Geometry;
+
+        if (phase <= 1) {
+            geom = this.getPrismGeometry(\`\${cacheId}:whole\`, outline, depth);
+        } else {
+            const f = this.BOSS_FRACTURE;
+            const dx = f.x2 - f.x1;
+            const dy = f.y2 - f.y1;
+            const len = Math.hypot(dx, dy);
+            const nx = -dy / len;
+            const ny = dx / len;
+            const c = nx * f.x1 + ny * f.y1;
+            const gap = phase === 2 ? 0.035 : 0.075;
+            const shear = phase === 2 ? 0.0 : 0.04;
+
+            const sideA = this.clipHalfPlane(outline, nx, ny, c).map((p) => ({ x: p.x + nx * gap, y: p.y + ny * gap - shear }));
+            const sideB = this.clipHalfPlane(outline, -nx, -ny, -c).map((p) => ({ x: p.x - nx * gap, y: p.y - ny * gap + shear }));
+            geom = this.mergeGeometries([
+                this.getPrismGeometry(\`\${cacheId}:a\`, sideA, depth),
+                this.getPrismGeometry(\`\${cacheId}:b\`, sideB, depth * 0.92),
+            ]);
+        }
+
+        this.geometryCache.set(cacheId, geom);
+        return geom;
+    }
+
+    private static hslCache = new Map<string, { h: number; s: number; l: number }>();
+
+    private static parseHslCached(color: string): { h: number; s: number; l: number } {
+        let hit = this.hslCache.get(color);
+        if (hit) return hit;
+        const m = color.match(/hsla?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)%\\s*,\\s*([\\d.]+)%/);
+        hit = m ? { h: parseFloat(m[1]), s: parseFloat(m[2]), l: parseFloat(m[3]) } : { h: 142, s: 71, l: 58 };
+        if (this.hslCache.size > 512) this.hslCache.clear();
+        this.hslCache.set(color, hit);
+        return hit;
     }
 
     public static drawGeometry(
@@ -12721,10 +13250,10 @@ export class Software3DRenderer {
         _bossStageIdx: number = -1
     ) {
         const projected = this.vertexPool;
-        const hslMatch = baseHslColor.match(/hsl\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)%\\s*,\\s*([\\d.]+)%\\s*\\)/);
-        const h = hslMatch ? parseFloat(hslMatch[1]) : 142;
-        const s = hslMatch ? parseFloat(hslMatch[2]) : 71;
-        const l = hslMatch ? parseFloat(hslMatch[3]) : 58;
+        const hsl = Software3DRenderer.parseHslCached(baseHslColor);
+        const h = hsl.h;
+        const s = hsl.s;
+        const l = hsl.l;
         
         const cosY = TrigLUT.cos(yaw), sinY = TrigLUT.sin(yaw);
         const cosP = TrigLUT.cos(pitch), sinP = TrigLUT.sin(pitch);
@@ -12783,8 +13312,18 @@ export class Software3DRenderer {
             faceCount++;
         }
 
-        const activeFaces = facesWithDepth.slice(0, faceCount);
-        activeFaces.sort((a, b) => b.avgZ - a.avgZ);
+        // In-place insertion sort (painter's order, far to near): face counts are tiny and this avoids
+        // allocating a sliced array and comparator closure on every draw call.
+        for (let i = 1; i < faceCount; i++) {
+            const item = facesWithDepth[i];
+            let j = i - 1;
+            while (j >= 0 && facesWithDepth[j].avgZ < item.avgZ) {
+                facesWithDepth[j + 1] = facesWithDepth[j];
+                j--;
+            }
+            facesWithDepth[j + 1] = item;
+        }
+        const activeFaces = facesWithDepth;
 
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -13255,6 +13794,13 @@ export class Boss extends BaseEntity {
   public currentPhase: number = 1;
 
   public recentAttackIds: string[] = [];
+  public attackTurn: number = 0;
+  public lastUsedTurn: Record<string, number> = {};
+
+  private slamArmed = false;
+  private slamAirTime = 0;
+  private slamWarned = false;
+
   constructor(id: string, world: IWorld) {
     super(id, world);
     this.size = { width: 48, height: 48 };
@@ -13311,6 +13857,7 @@ export class Boss extends BaseEntity {
     }
 
     this.stateMachine.update(dt);
+    this.updateWeightTransferSlam(dt);
 
     this.checkPlayerContact();
     this.checkHazardContact();
@@ -13346,6 +13893,61 @@ export class Boss extends BaseEntity {
       250,
       10.0
     );
+  }
+
+  /** Called by WEIGHT_TRANSFER: the slam fires on the tick the boss touches down. */
+  public armWeightTransferSlam() {
+    this.slamArmed = true;
+    this.slamAirTime = 0;
+  }
+
+  public resetCombatMemory() {
+    this.recentAttackIds.length = 0;
+    this.attackTurn = 0;
+    this.lastUsedTurn = {};
+    this.slamArmed = false;
+    this.slamAirTime = 0;
+  }
+
+  private updateWeightTransferSlam(dt: number) {
+    if (!this.slamArmed) return;
+    if (!this.physics.isGrounded) {
+      this.slamAirTime += dt;
+      // Show where the slam will land while airborne and falling.
+      if (this.velocity.y > 0 && this.slamAirTime > 0.2 && !this.slamWarned) {
+        this.slamWarned = true;
+        this.world.telegraphs.warn(
+          { kind: "floor", x: this.position.x, y: 920, halfWidth: 260 },
+          0.35
+        );
+      }
+      if (this.slamAirTime > 3) this.slamArmed = false;
+      return;
+    }
+    if (this.slamAirTime < 0.12) return;
+
+    this.slamArmed = false;
+    this.slamWarned = false;
+    const footY = this.position.y + this.size.height / 2;
+    this.world.events.publish("CAMERA_SHAKE", { amplitude: 20, duration: 0.4 });
+    this.world.events.publishSpark(this.position.x, footY, 0, "hsl(15, 82%, 48%)", true, 20, "line");
+    this.world.events.publishBlast(this.position.x, footY, "hsl(15, 82%, 48%)");
+    this.world.events.publishDust(this.position.x, footY);
+    this.world.audio.playBossLunge();
+
+    const player = this.world.player;
+    if (player) {
+      const playerPhys = player.getComponent(PhysicsComponent);
+      if (playerPhys) {
+        playerPhys.disablePlatformCollisionTimer = 1.5;
+      }
+    }
+
+    if (this.currentPhase >= 2) {
+      for (const dir of [-1, 1]) {
+        this.world.spawnProjectile(this.position.x + dir * 30, footY - 12, dir, 0, "boss", 1, 340, 2.2, "hsl(15, 82%, 48%)", "swirl");
+      }
+    }
   }
 
   private evaluatePhaseShifts() {
@@ -13440,6 +14042,7 @@ export class Boss extends BaseEntity {
   }
 }
 `,"src/entities/BossAttackPatterns.ts":`import { Boss } from "./Boss";
+import { TrigLUT } from "@/core/TrigLUT";
 
 export type AttackTag = "projectile-heavy" | "melee" | "arena-denial" | "reposition";
 
@@ -13450,7 +14053,10 @@ export interface BossAttackContext {
   playerHP: number;
   activeMinionsCount: number;
   recentAttackIds: string[];
-  }
+  /** Attack-selection turn counter and the turn each pattern was last used, for staleness weighting. */
+  turn: number;
+  lastUsedTurn: Readonly<Record<string, number>>;
+}
 
 export interface IBossAttackState {
   volleyCount: number;
@@ -13645,11 +14251,12 @@ export class BellyTidePattern implements AttackPattern {
 export class BlisterSpawnPattern implements AttackPattern {
   public id = "BLISTER_SPAWN";
   public tags: AttackTag[] = ["arena-denial"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 45;
 
   public score(ctx: BossAttackContext): number {
     if (ctx.recentAttackIds.includes(this.id)) return 0;
+    if (ctx.activeMinionsCount >= 5) return 0;
     return this.basePriority + (ctx.activeMinionsCount < 2 ? 25 : 0);
   }
 
@@ -13664,7 +14271,7 @@ export class BlisterSpawnPattern implements AttackPattern {
 export class CathedralTollPattern implements AttackPattern {
   public id = "CATHEDRAL_TOLL";
   public tags: AttackTag[] = ["arena-denial", "projectile-heavy"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 60;
 
   public score(ctx: BossAttackContext): number {
@@ -13761,7 +14368,7 @@ export class GapRingPattern implements AttackPattern {
 export class CompressionMarchPattern implements AttackPattern {
   public id = "COMPRESSION_MARCH";
   public tags: AttackTag[] = ["arena-denial", "reposition"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 50;
 
   public score(ctx: BossAttackContext): number {
@@ -13779,7 +14386,7 @@ export class CompressionMarchPattern implements AttackPattern {
 export class SatelliteTaxPattern implements AttackPattern {
   public id = "SATELLITE_TAX";
   public tags: AttackTag[] = ["projectile-heavy", "arena-denial"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 55;
 
   public score(ctx: BossAttackContext): number {
@@ -13815,7 +14422,7 @@ export class PogoTaxPattern implements AttackPattern {
 export class SicknessLeanPattern implements AttackPattern {
   public id = "SICKNESS_LEAN";
   public tags: AttackTag[] = ["arena-denial", "reposition"];
-  public minPhase: 1 | 2 | 3 = 1;
+  public minPhase: 1 | 2 | 3 = 2;
   public basePriority = 50;
 
   public score(ctx: BossAttackContext): number {
@@ -13872,22 +14479,37 @@ export const ALL_PATTERNS: AttackPattern[] = [
   new GapRingPattern()
 ];
 
+/**
+ * Picks the next attack.
+ *
+ * Previously this took the strict maximum of static priorities, so the same
+ * 3-4 high-priority moves rotated forever and most of the library never fired.
+ * Now each eligible pattern's contextual score is combined with a staleness
+ * bonus (moves unused for a while climb the list) and deterministic gameplay
+ * jitter, so the boss stays readable but the full move set surfaces.
+ */
 export function selectBestAttack(ctx: BossAttackContext): AttackPattern {
-  // Allow our unified single boss to access all attack patterns
-  const candidates = ALL_PATTERNS;
+  let bestPattern: AttackPattern | null = null;
+  let highestScore = -Infinity;
 
-  let bestPattern = candidates[0] || ALL_PATTERNS[0];
-  let highestScore = -1;
+  for (const p of ALL_PATTERNS) {
+    if (ctx.phase < p.minPhase) continue;
+    const base = p.score(ctx);
+    if (base <= 0) continue;
 
-  for (const p of candidates) {
-    const score = p.score(ctx);
-    if (score > highestScore) {
-      highestScore = score;
+    const last = ctx.lastUsedTurn[p.id];
+    const turnsIdle = last === undefined ? 10 : ctx.turn - last;
+    const staleness = Math.min(10, turnsIdle) * 4;
+    const jitter = TrigLUT.randomGameplay() * 22;
+    const total = base + staleness + jitter;
+
+    if (total > highestScore) {
+      highestScore = total;
       bestPattern = p;
     }
   }
 
-  return bestPattern;
+  return bestPattern ?? ALL_PATTERNS[0];
 }
 `,"src/entities/BossStates.ts":`import { TrigLUT } from "@/core/TrigLUT";
 import { IState } from "@/core/StateMachine";
@@ -13953,7 +14575,8 @@ export class BossPatrolState extends BossState {
 
   public enter(): void {
     setVec(this.owner.targetVisualScale, 1.0, 1.0);
-    this.duration = this.owner.currentPhase === 3 ? 0.8 : 1.8;
+    const phase = this.owner.currentPhase;
+    this.duration = phase === 3 ? 0.7 : phase === 2 ? 1.1 : 1.4;
   }
 
   public update(dt: number): void {
@@ -13974,8 +14597,15 @@ export class BossPatrolState extends BossState {
     const player = this.owner.world.player;
     if (player && !player.isDead) {
       const distance = Math.abs(player.position.x - this.owner.position.x);
-      const distanceY = Math.abs(player.position.y - this.owner.position.y);
-      if (distance < 130 && distanceY < 60) {
+      const dy = player.position.y - this.owner.position.y;
+
+      // Player loitering on or just above the crown: answer with the close-range cleave.
+      if (distance < 110 && dy < -20 && dy > -220) {
+        this.owner.stateMachine.changeState(this.owner.meleeState);
+        return;
+      }
+
+      if (distance < 130 && Math.abs(dy) < 60) {
         this.owner.stateMachine.changeState(this.owner.telegraphState);
         return;
       }
@@ -13991,20 +14621,81 @@ export class BossPatrolState extends BossState {
   }
 }
 
+/**
+ * Sovereign Cleave: a telegraphed close-range shockwave that punishes camping
+ * on top of the boss. Previously this state existed but was never entered.
+ */
 export class BossMeleeState extends BossState {
-  private duration: number = 0.5;
+  private static readonly RADIUS = 130;
+  private windup: number = 0.45;
+  private recovery: number = 0.35;
+  private committed = false;
+
+  public get isWindingUp(): boolean {
+    return !this.committed;
+  }
 
   public enter(): void {
     this.owner.velocity.x = 0;
-    this.duration = 0.5;
-    this.owner.world.events.publish("BOSS_SWIPED", undefined);
+    this.committed = false;
+    this.windup = this.owner.currentPhase === 3 ? 0.38 : 0.45;
+    this.recovery = 0.35;
+    setVec(this.owner.visualScale, 1.2, 0.8);
+    setVec(this.owner.targetVisualScale, 1.25, 0.72);
+    this.owner.world.telegraphs.warn(
+      { kind: "zone", x: this.owner.position.x, y: this.owner.position.y, radius: BossMeleeState.RADIUS },
+      this.windup
+    );
+    this.owner.world.audio.playBossTelegraph();
   }
 
   public update(dt: number): void {
-    this.duration -= dt;
-    if (this.duration <= 0) {
+    if (!this.committed) {
+      this.windup -= dt;
+      if (this.windup <= 0) this.commit();
+      return;
+    }
+
+    this.recovery -= dt;
+    if (this.recovery <= 0) {
       this.owner.cooldownState.setDuration(1.0);
       this.owner.stateMachine.changeState(this.owner.cooldownState);
+    }
+  }
+
+  private commit() {
+    this.committed = true;
+    const boss = this.owner;
+    setVec(boss.visualScale, 0.7, 1.35);
+    setVec(boss.targetVisualScale, 1.0, 1.0);
+    boss.world.events.publish("BOSS_SWIPED", undefined);
+    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 14, duration: 0.25 });
+    boss.world.events.publishBlast(boss.position.x, boss.position.y, "hsl(350, 82%, 58%)");
+    boss.world.events.publishSpark(boss.position.x, boss.position.y, 0, "hsl(350, 82%, 58%)", true, 24, "line");
+
+    const player = boss.world.player;
+    if (player && !player.isDead) {
+      const dx = player.position.x - boss.position.x;
+      const dy = player.position.y - boss.position.y;
+      if (dx * dx + dy * dy < BossMeleeState.RADIUS * BossMeleeState.RADIUS) {
+        const playerHealth = player.getComponent(HealthComponent);
+        if (playerHealth && playerHealth.takeDamage(UNITS.BOSS_LUNGE_DAMAGE, boss.position.x, boss.position.y)) {
+          const dir = Math.sign(dx) || 1;
+          player.velocity.x = dir * 560;
+          player.velocity.y = -480;
+        }
+      }
+    }
+
+    if (boss.currentPhase === 3) {
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        boss.world.spawnProjectile(
+          boss.position.x, boss.position.y,
+          TrigLUT.cos(angle), TrigLUT.sin(angle),
+          "boss", 1, 240, 2.0, "hsl(350, 82%, 58%)", "needle"
+        );
+      }
     }
   }
 
@@ -14017,12 +14708,28 @@ export class BossAttackState extends BossState implements IBossAttackState {
   public volleyCount: number = 0;
   public volleyTimer: number = 0;
 
+  private windupTimer: number = 0;
+  private committed: boolean = false;
+  /** Aim captured at wind-up so the commit matches exactly what the telegraph showed. */
+  private lockedAngle: number = 0;
+  private lockedX: number = 0;
+  private lockedY: number = 0;
+
   constructor(owner: Boss) {
     super(owner);
   }
 
+  public get isWindingUp(): boolean {
+    return !this.committed;
+  }
+
   public getBoss(): Boss {
     return this.owner;
+  }
+
+  private get telegraphTime(): number {
+    const phase = this.owner.currentPhase;
+    return phase === 3 ? 0.4 : phase === 2 ? 0.47 : 0.55;
   }
 
   public enter(): void {
@@ -14042,11 +14749,15 @@ export class BossAttackState extends BossState implements IBossAttackState {
       playerIsAirborne: !player.physics.isGrounded,
       playerHP: playerHp,
       activeMinionsCount: this.owner.world.minions.length,
-      recentAttackIds: [...this.owner.recentAttackIds],
-      };
+      recentAttackIds: this.owner.recentAttackIds,
+      turn: this.owner.attackTurn,
+      lastUsedTurn: this.owner.lastUsedTurn,
+    };
 
     const pattern = selectBestAttack(ctx);
 
+    this.owner.lastUsedTurn[pattern.id] = this.owner.attackTurn;
+    this.owner.attackTurn++;
     this.owner.recentAttackIds.push(pattern.id);
     if (this.owner.recentAttackIds.length > 3) {
       this.owner.recentAttackIds.shift();
@@ -14055,7 +14766,94 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.attackType = pattern.id;
     pattern.configure(this);
 
-    this.executeImmediateFire();
+    this.committed = false;
+    this.windupTimer = this.telegraphTime;
+    this.beginWindup();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Wind-up: lock aim, show the yellow telegraph, crouch the silhouette.
+  // ---------------------------------------------------------------------------
+  private beginWindup() {
+    const boss = this.owner;
+    const player = boss.world.player;
+    if (!player) return;
+    const t = this.windupTimer;
+    const bx = boss.position.x;
+    const by = boss.position.y;
+    const tg = boss.world.telegraphs;
+
+    this.lockedX = player.position.x;
+    this.lockedY = player.position.y;
+    this.lockedAngle = TrigLUT.atan2(player.position.y - by, player.position.x - bx);
+
+    setVec(boss.targetVisualScale, 1.18, 0.82);
+    boss.world.events.publish("BOSS_TELEGRAPH", undefined);
+
+    const sightline = (len: number, width: number) =>
+      tg.warn(
+        {
+          kind: "line",
+          x1: bx,
+          y1: by,
+          x2: bx + Math.cos(this.lockedAngle) * len,
+          y2: by + Math.sin(this.lockedAngle) * len,
+          width,
+        },
+        t
+      );
+
+    switch (this.attackType) {
+      case "OMNI_BURST":
+      case "SATELLITE_TAX":
+        tg.warn({ kind: "ring", x: bx, y: by, radius: 70 }, t);
+        break;
+      case "GAP_RING": {
+        const leadTime = 0.3;
+        const predX = player.position.x + player.velocity.x * leadTime;
+        const predY = player.position.y + player.velocity.y * leadTime;
+        this.lockedAngle = TrigLUT.atan2(predY - by, predX - bx);
+        tg.warn({ kind: "ring", x: bx, y: by, radius: 80, gapAngle: this.lockedAngle, gapWidth: 0.22 }, t);
+        break;
+      }
+      case "APHELION_RING":
+        tg.warn({ kind: "ring", x: bx, y: by, radius: 80, gapAngle: this.lockedAngle, gapWidth: 0.45 }, t);
+        break;
+      case "FAN_BURST":
+      case "VOLLEY":
+      case "PREDICTIVE_SHOT":
+        sightline(Math.hypot(this.lockedX - bx, this.lockedY - by), 14);
+        break;
+      case "PERIHELION_DIVE":
+      case "DASH_THREAD":
+        sightline(Math.min(520, Math.hypot(this.lockedX - bx, this.lockedY - by) + 60), 34);
+        break;
+      case "BELLY_TIDE":
+        tg.warn({ kind: "floor", x: bx, y: by + boss.size.height / 2, halfWidth: 340 }, t);
+        break;
+      case "BLISTER_SPAWN":
+        this.lockedX = bx + (player.position.x > bx ? -120 : 120);
+        tg.warn({ kind: "zone", x: this.lockedX, y: by, radius: 34 }, t);
+        break;
+      case "CATHEDRAL_TOLL":
+      case "SICKNESS_LEAN":
+        tg.warn({ kind: "zone", x: bx, y: by, radius: 90 }, t);
+        break;
+      case "COMPRESSION_MARCH":
+        for (let y = 300; y <= 800; y += 150) {
+          tg.warn({ kind: "row", y, height: 22 }, t);
+        }
+        break;
+      case "POGO_TAX":
+        tg.warn({ kind: "column", x: this.getPogoTaxX(), width: 160 }, t);
+        break;
+      case "WEIGHT_TRANSFER":
+        tg.warn({ kind: "zone", x: bx, y: by, radius: 56 }, t);
+        break;
+      default:
+        // Column volleys (GATE_DROP, LOCKSTEP_VOLLEY, NEEDLE_RAIN, FALLING_NAVE) telegraph per step.
+        break;
+    }
   }
 
   private executeImmediateFire() {
@@ -14070,10 +14868,11 @@ export class BossAttackState extends BossState implements IBossAttackState {
         this.firePredictiveShot();
         break;
       case "GAP_RING":
-        this.fireGapRing();
+        this.fireRingWithGap(18, 0.22, 280, 4.0, undefined);
         break;
       case "APHELION_RING":
-        this.fireAphelionRing();
+        this.fireRingWithGap(20, 0.45, 220, 5.0, "hsl(338, 76%, 55%)");
+        this.owner.world.audio.playBossTelegraph();
         break;
       case "PERIHELION_DIVE":
         this.firePerihelionDive();
@@ -14109,9 +14908,22 @@ export class BossAttackState extends BossState implements IBossAttackState {
   }
 
   public update(dt: number): void {
-    this.durationTimer -= dt;
-
     const player = this.owner.world.player;
+
+    if (!this.committed) {
+      this.windupTimer -= dt;
+      // Slow forward creep during the wind-up keeps the boss feeling alive without moving the threat.
+      this.owner.velocity.x *= 0.85;
+      if (this.windupTimer <= 0) {
+        this.committed = true;
+        setVec(this.owner.visualScale, 0.86, 1.16);
+        setVec(this.owner.targetVisualScale, 1.0, 1.0);
+        if (player && !player.isDead) this.executeImmediateFire();
+      }
+      return;
+    }
+
+    this.durationTimer -= dt;
     if (!player || player.isDead) return;
 
     if (this.volleyCount > 0) {
@@ -14124,9 +14936,9 @@ export class BossAttackState extends BossState implements IBossAttackState {
     }
 
     if (this.durationTimer <= 0) {
-      let cooldown = 1.0;
-      if (this.attackType === "VOLLEY" || this.attackType === "LOCKSTEP_VOLLEY") cooldown = 1.6;
-      else if (["OMNI_BURST", "APHELION_RING", "GAP_RING", "CATHEDRAL_TOLL"].includes(this.attackType)) cooldown = 2.2;
+      let cooldown = 0.9;
+      if (this.attackType === "VOLLEY" || this.attackType === "LOCKSTEP_VOLLEY") cooldown = 1.3;
+      else if (["OMNI_BURST", "APHELION_RING", "GAP_RING", "CATHEDRAL_TOLL"].includes(this.attackType)) cooldown = 1.8;
 
       this.owner.cooldownState.setDuration(cooldown);
       this.owner.stateMachine.changeState(this.owner.cooldownState);
@@ -14151,90 +14963,58 @@ export class BossAttackState extends BossState implements IBossAttackState {
     }
   }
 
+  /** Warn a column, then run \`spawn\` when the warning commits. */
+  private columnStrike(x: number, width: number, spawn: () => void) {
+    const boss = this.owner;
+    boss.world.telegraphs.warn({ kind: "column", x, width }, 0.42, () => {
+      if (boss.isDead) return;
+      spawn();
+    });
+  }
+
   private executeVolleyStep() {
     const player = this.owner.world.player;
     if (!player || player.isDead) return;
 
     const phase = this.owner.currentPhase;
+    const world = this.owner.world;
 
     if (this.attackType === "VOLLEY") {
       this.owner.fireSingleShotAtPlayer();
     } else if (this.attackType === "LOCKSTEP_VOLLEY") {
-      // Fire modulo repeating lane projectiles with segmented-spine trails
       const laneCount = 5;
       const stepWidth = 140;
       const originX = 220;
       const activeLane = (this.volleyCount + phase) % laneCount;
       const targetX = originX + activeLane * stepWidth;
 
-      this.owner.world.spawnProjectile(
-        targetX,
-        80,
-        0,
-        1,
-        "boss",
-        1,
-        420,
-        3.0,
-        "hsl(4, 88%, 54%)",
-        "segmented-spine"
-      );
-      this.owner.world.audio.playSelectTick();
+      this.columnStrike(targetX, 44, () => {
+        world.spawnProjectile(targetX, 80, 0, 1, "boss", 1, 520, 3.0, "hsl(4, 88%, 54%)", "segmented-spine");
+        world.audio.playSelectTick();
+      });
     } else if (this.attackType === "GATE_DROP") {
-      // Gate Drop warning line spawning red vertical bars
-      const targetX = player.position.x + (TrigLUT.randomGameplay() * 120 - 60);
-      this.owner.world.events.publishSpark(targetX, 80, Math.PI/2, "hsl(4, 100%, 72%)", false, 8, "line");
-
-      // Spawn column of hazard-like needles
-      for (let yOffset = 80; yOffset < 900; yOffset += 96) {
-        this.owner.world.spawnProjectile(
-          targetX,
-          yOffset,
-          0,
-          1,
-          "boss",
-          1,
-          500,
-          2.0,
-          "hsl(4, 88%, 54%)",
-          "needle"
-        );
-      }
-      this.owner.world.audio.playErrorTick();
+      const targetX = Math.max(80, Math.min(920, player.position.x + (TrigLUT.randomGameplay() * 120 - 60)));
+      this.columnStrike(targetX, 52, () => {
+        world.events.publishSpark(targetX, 60, Math.PI / 2, "hsl(4, 100%, 72%)", false, 8, "line");
+        // Prison bars slam down the full column at once — only after the warning has been shown.
+        for (let yOffset = 80; yOffset < 900; yOffset += 96) {
+          world.spawnProjectile(targetX, yOffset, 0, 1, "boss", 1, 500, 1.6, "hsl(4, 88%, 54%)", "needle");
+        }
+        world.audio.playErrorTick();
+      });
     } else if (this.attackType === "NEEDLE_RAIN") {
-      // Fast, narrow descending needles
       const offset = (this.volleyCount * 140) % 600;
       const targetX = 200 + offset;
-      this.owner.world.spawnProjectile(
-        targetX,
-        80,
-        0,
-        1,
-        "boss",
-        1,
-        640,
-        2.5,
-        "hsl(356, 94%, 62%)",
-        "needle"
-      );
+      this.columnStrike(targetX, 30, () => {
+        world.spawnProjectile(targetX, 80, 0, 1, "boss", 1, 640, 2.5, "hsl(356, 94%, 62%)", "needle");
+      });
     } else if (this.attackType === "FALLING_NAVE") {
-      // Heavy blocks descending from the ceiling
-      const targetX = player.position.x;
-      this.owner.world.events.publishSpark(targetX, 40, Math.PI/2, "hsl(45, 100%, 60%)", true, 16);
-      
-      const proj = this.owner.world.spawnProjectile(
-        targetX,
-        40,
-        0,
-        1,
-        "boss",
-        2,
-        350,
-        3.0,
-        "hsl(15, 82%, 48%)",
-        "heavy-block"
-      );
-      proj.size = { width: 40, height: 40 };
+      const targetX = Math.max(80, Math.min(920, player.position.x));
+      this.columnStrike(targetX, 56, () => {
+        world.events.publishSpark(targetX, 40, Math.PI / 2, "hsl(15, 82%, 48%)", true, 16);
+        const proj = world.spawnProjectile(targetX, 40, 0, 1, "boss", 2, 380, 3.0, "hsl(15, 82%, 48%)", "heavy-block");
+        proj.size = { width: 40, height: 40 };
+      });
     }
   }
 
@@ -14242,61 +15022,39 @@ export class BossAttackState extends BossState implements IBossAttackState {
     const phase = this.owner.currentPhase;
     const projectileCount = phase === 1 ? 12 : phase === 2 ? 18 : 24;
     const angleStep = (Math.PI * 2) / projectileCount;
-    const stageIdx = useSessionStore.getState().currentStageIndex;
+    // Rotate each burst slightly so safe lanes are not identical every time.
+    const rotation = TrigLUT.randomGameplay() * angleStep;
 
     for (let i = 0; i < projectileCount; i++) {
-      const angle = i * angleStep;
+      const angle = i * angleStep + rotation;
       const dirX = TrigLUT.cos(angle);
       const dirY = TrigLUT.sin(angle);
-      const color = stageIdx === 4 ? "hsl(82, 38%, 44%)" : undefined;
 
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 40,
         this.owner.position.y + dirY * 40,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        280,
-        4.0,
-        color,
-        "needle"
+        dirX, dirY, "boss", 1, 280, 4.0, undefined, "needle"
       );
     }
   }
 
   private fireFanBurst() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    const dx = player.position.x - this.owner.position.x;
-    const dy = player.position.y - this.owner.position.y;
-    const centerAngle = TrigLUT.atan2(dy, dx);
-
+    const centerAngle = this.lockedAngle;
     const phase = this.owner.currentPhase;
     const count = phase === 2 ? 7 : 12;
     const totalSpread = (phase === 2 ? 55 : 80) * (Math.PI / 180);
     const startAngle = centerAngle - totalSpread / 2;
     const step = totalSpread / (count - 1);
-    const stageIdx = useSessionStore.getState().currentStageIndex;
 
     for (let i = 0; i < count; i++) {
       const angle = startAngle + i * step;
       const dirX = TrigLUT.cos(angle);
       const dirY = TrigLUT.sin(angle);
-      const color = stageIdx === 2 ? "hsl(338, 76%, 55%)" : undefined;
 
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 40,
         this.owner.position.y + dirY * 40,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        300,
-        5.0,
-        color,
-        "needle"
+        dirX, dirY, "boss", 1, 300, 5.0, undefined, "needle"
       );
     }
   }
@@ -14316,146 +15074,61 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
     const dirX = dx / mag;
     const dirY = dy / mag;
-    const stageIdx = useSessionStore.getState().currentStageIndex;
-    const color = stageIdx === 3 ? "hsl(356, 94%, 62%)" : undefined;
 
     const proj = this.owner.world.spawnProjectile(
       this.owner.position.x + dirX * 45,
       this.owner.position.y + dirY * 45,
-      dirX,
-      dirY,
-      "boss",
-      2,
-      450,
-      6.0,
-      color,
-      "needle"
+      dirX, dirY, "boss", 2, 450, 6.0, undefined, "needle"
     );
     proj.size = { width: 16, height: 16 };
   }
 
-  private fireGapRing() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    const leadTime = 0.3;
-    const predX = player.position.x + player.velocity.x * leadTime;
-    const predY = player.position.y + player.velocity.y * leadTime;
-
-    const dx = predX - this.owner.position.x;
-    const dy = predY - this.owner.position.y;
-    const targetAngle = TrigLUT.atan2(dy, dx);
-
-    const projCount = 18;
+  private fireRingWithGap(projCount: number, gapWidth: number, speed: number, life: number, color: string | undefined) {
     const angleStep = (Math.PI * 2) / projCount;
-
     for (let i = 0; i < projCount; i++) {
       const angle = i * angleStep;
-      let diff = Math.abs(angle - targetAngle) % (Math.PI * 2);
+      let diff = Math.abs(angle - this.lockedAngle) % (Math.PI * 2);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
-
-      if (diff < 0.22) {
-        continue;
-      }
-
-      const dirX = TrigLUT.cos(angle);
-      const dirY = TrigLUT.sin(angle);
-
-      this.owner.world.spawnProjectile(
-        this.owner.position.x + dirX * 40,
-        this.owner.position.y + dirY * 40,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        280,
-        4.0,
-        undefined,
-        "needle"
-      );
-    }
-  }
-
-  private fireAphelionRing() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    // Expanding ring leaving precisely one angular gap centered roughly on the player
-    const dx = player.position.x - this.owner.position.x;
-    const dy = player.position.y - this.owner.position.y;
-    const targetAngle = TrigLUT.atan2(dy, dx);
-
-    const projCount = 20;
-    const angleStep = (Math.PI * 2) / projCount;
-    const gapWidth = 0.45;
-
-    for (let i = 0; i < projCount; i++) {
-      const angle = i * angleStep;
-      let diff = Math.abs(angle - targetAngle) % (Math.PI * 2);
-      if (diff > Math.PI) diff = Math.PI * 2 - diff;
-
       if (diff < gapWidth) continue;
 
       const dirX = TrigLUT.cos(angle);
       const dirY = TrigLUT.sin(angle);
-
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 40,
         this.owner.position.y + dirY * 40,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        220,
-        5.0,
-        "hsl(338, 76%, 55%)",
-        "needle"
+        dirX, dirY, "boss", 1, speed, life, color, "needle"
       );
     }
-    this.owner.world.audio.playBossTelegraph();
+  }
+
+  private lungeAlongLockedAim(speedScale: number, verticalScale: number) {
+    const dx = this.lockedX - this.owner.position.x;
+    const dy = this.lockedY - this.owner.position.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist <= 0) return null;
+    const dirX = dx / dist;
+    const dirY = dy / dist;
+    this.owner.velocity.x = dirX * this.owner.lungeSpeed * speedScale;
+    this.owner.velocity.y = dirY * this.owner.lungeSpeed * verticalScale;
+    this.owner.physics.isGrounded = false;
+    return { dirX, dirY };
   }
 
   private firePerihelionDive() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    const dx = player.position.x - this.owner.position.x;
-    const dy = player.position.y - this.owner.position.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-
-    if (dist > 0) {
-      this.owner.velocity.x = (dx / dist) * this.owner.lungeSpeed * 0.95;
-      this.owner.velocity.y = (dy / dist) * this.owner.lungeSpeed * 0.5;
-      this.owner.physics.isGrounded = false;
+    if (this.lungeAlongLockedAim(0.95, 0.5)) {
       this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 10, duration: 0.2 });
+      this.owner.world.audio.playBossLunge();
     }
   }
 
   private fireDashThread() {
-    const player = this.owner.world.player;
-    if (!player) return;
-
-    const dx = player.position.x - this.owner.position.x;
-    const dy = player.position.y - this.owner.position.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-
-    if (dist > 0) {
-      const dirX = dx / dist;
-      const dirY = dy / dist;
-
+    const dir = this.lungeAlongLockedAim(1.1, 0.45);
+    if (dir) {
       this.owner.world.events.publishSpark(
-        this.owner.position.x,
-        this.owner.position.y,
-        TrigLUT.atan2(dirY, dirX),
-        "hsl(356, 94%, 62%)",
-        false,
-        20,
-        "line"
+        this.owner.position.x, this.owner.position.y,
+        TrigLUT.atan2(dir.dirY, dir.dirX), "hsl(356, 94%, 62%)", false, 20, "line"
       );
-
-      this.owner.velocity.x = dirX * this.owner.lungeSpeed * 1.1;
-      this.owner.velocity.y = dirY * this.owner.lungeSpeed * 0.45;
-      this.owner.physics.isGrounded = false;
+      this.owner.world.audio.playBossLunge();
     }
   }
 
@@ -14463,45 +15136,24 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 12, duration: 0.3 });
     this.owner.applyScaleImpulse(-0.3, 0.3);
 
-    this.owner.world.spawnProjectile(
-      this.owner.position.x - 40,
-      this.owner.position.y + 12,
-      -1,
-      0,
-      "boss",
-      1,
-      300,
-      3.0,
-      "hsl(82, 38%, 44%)",
-      "swirl"
-    );
-
-    this.owner.world.spawnProjectile(
-      this.owner.position.x + 40,
-      this.owner.position.y + 12,
-      1,
-      0,
-      "boss",
-      1,
-      300,
-      3.0,
-      "hsl(82, 38%, 44%)",
-      "swirl"
-    );
+    for (const dir of [-1, 1]) {
+      this.owner.world.spawnProjectile(
+        this.owner.position.x + dir * 40,
+        this.owner.position.y + 12,
+        dir, 0, "boss", 1, 300, 3.0, "hsl(82, 38%, 44%)", "swirl"
+      );
+    }
     this.owner.world.audio.playBossSwipe();
   }
 
   private fireBlisterSpawn() {
-    const player = this.owner.world.player;
-    if (!player) return;
+    const spawnX = this.lockedX;
+    const mId = \`cyst-spawn-\${this.owner.attackTurn}-\${Math.floor(TrigLUT.randomGameplay() * 1e6)}\`;
 
-    const spawnX = this.owner.position.x + (player.position.x > this.owner.position.x ? -120 : 120);
-    const mId = \`cyst-spawn-\${Date.now()}\`;
-    
     const type = TrigLUT.randomGameplay() < 0.5 ? "CLAMPJAW" : "PIT_LANCER";
     const cyst = MinionFactory.createMinion(type, mId, { x: spawnX, y: this.owner.position.y }, this.owner.world);
     this.owner.world.minions.push(cyst);
-    
+
     this.owner.world.events.publishBlast(spawnX, this.owner.position.y, "hsl(82, 38%, 44%)");
   }
 
@@ -14509,12 +15161,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 6, duration: 0.3 });
     this.owner.velocity.x = this.owner.facingDirection * 150;
     for (let y = 300; y <= 800; y += 150) {
-      this.owner.world.spawnProjectile(
-        40, y, 1, 0, "boss", 1, 350, 2.5, "hsl(4, 88%, 54%)", "needle"
-      );
-      this.owner.world.spawnProjectile(
-        960, y, -1, 0, "boss", 1, 350, 2.5, "hsl(4, 88%, 54%)", "needle"
-      );
+      this.owner.world.spawnProjectile(40, y, 1, 0, "boss", 1, 350, 2.5, "hsl(4, 88%, 54%)", "needle");
+      this.owner.world.spawnProjectile(960, y, -1, 0, "boss", 1, 350, 2.5, "hsl(4, 88%, 54%)", "needle");
     }
     this.owner.world.audio.playBossSwipe();
   }
@@ -14530,65 +15178,53 @@ export class BossAttackState extends BossState implements IBossAttackState {
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 50,
         this.owner.position.y + dirY * 50,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        320,
-        4.0,
-        "hsl(338, 76%, 55%)",
-        "homing"
+        dirX, dirY, "boss", 1, 320, 4.0, "hsl(338, 76%, 55%)", "homing"
       );
     }
     this.owner.world.audio.playBossTelegraph();
   }
 
+  /** Targets the active stage's pogo post (previously read a non-existent stage index and would crash). */
+  private getPogoTaxX(): number {
+    const stageIdx = useSessionStore.getState().currentStageIndex;
+    const stage = GAUNTLET_STAGES[stageIdx] ?? GAUNTLET_STAGES[0];
+    const posts = stage.pogoPosts ?? [];
+    if (posts.length === 0) return UNITS.WORLD_HALF_SIZE;
+    const player = this.owner.world.player;
+    // Tax the post nearest the player.
+    let best = posts[0];
+    if (player) {
+      let bestDist = Infinity;
+      for (const p of posts) {
+        const d = Math.abs(p.x + p.width / 2 - player.position.x);
+        if (d < bestDist) {
+          bestDist = d;
+          best = p;
+        }
+      }
+    }
+    return best.x + best.width / 2;
+  }
+
   private firePogoTax() {
-    const stage = GAUNTLET_STAGES[3];
-    const pogoX = stage.pogoPosts && stage.pogoPosts[0] ? stage.pogoPosts[0].x + stage.pogoPosts[0].width / 2 : 500;
+    const pogoX = this.getPogoTaxX();
     this.owner.world.events.publishSpark(pogoX, 80, Math.PI / 2, "hsl(356, 94%, 62%)", true, 12);
     for (let i = -2; i <= 2; i++) {
-      this.owner.world.spawnProjectile(
-        pogoX + i * 30,
-        80,
-        0,
-        1,
-        "boss",
-        1,
-        600,
-        2.5,
-        "hsl(356, 94%, 62%)",
-        "needle"
-      );
+      this.owner.world.spawnProjectile(pogoX + i * 30, 80, 0, 1, "boss", 1, 600, 2.5, "hsl(356, 94%, 62%)", "needle");
     }
     this.owner.world.audio.playErrorTick();
   }
 
   private fireSicknessLean() {
     this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 10, duration: 0.45 });
-    this.owner.world.events.publish("STATE_PROJECTED", {
-      playerHP: useGameplayStore.getState().playerHP,
-      bossHP: this.owner.health.currentHealth,
-      healingCharges: this.owner.world.player ? (this.owner.world.player as Player).healingCharges : 0,
-      determination: this.owner.world.player ? (this.owner.world.player as Player).determinationCounter : 0
-    });
     useGameplayStore.getState().triggerGlitch(250);
     const count = 8;
     for (let i = 0; i < count; i++) {
       const angle = (i * Math.PI * 2) / count;
-      const dirX = TrigLUT.cos(angle);
-      const dirY = TrigLUT.sin(angle);
       this.owner.world.spawnProjectile(
-        this.owner.position.x,
-        this.owner.position.y,
-        dirX,
-        dirY,
-        "boss",
-        1,
-        260,
-        3.0,
-        "hsl(82, 38%, 44%)",
-        "swirl"
+        this.owner.position.x, this.owner.position.y,
+        TrigLUT.cos(angle), TrigLUT.sin(angle),
+        "boss", 1, 260, 3.0, "hsl(82, 38%, 44%)", "swirl"
       );
     }
     this.owner.world.audio.playBossPhaseShift();
@@ -14598,50 +15234,48 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 12, duration: 0.4 });
     this.owner.velocity.y = -650;
     this.owner.physics.isGrounded = false;
-    
-    setTimeout(() => {
-      if (this.owner && !this.owner.isDead) {
-        this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 20, duration: 0.4 });
-        this.owner.world.events.publishSpark(this.owner.position.x, 900, 0, "hsl(15, 82%, 48%)", true, 20, "line");
-        this.owner.world.events.publishBlast(this.owner.position.x, 900, "hsl(15, 82%, 48%)");
-        
-        if (this.owner.world.player) {
-          const playerPhys = this.owner.world.player.getComponent(PhysicsComponent);
-          if (playerPhys) {
-            playerPhys.disablePlatformCollisionTimer = 1.5;
-          }
-        }
-      }
-    }, 600);
+    // The slam resolves on the tick the boss actually lands (see Boss.update), not on a wall-clock timer.
+    this.owner.armWeightTransferSlam();
     this.owner.world.audio.playBossSwipe();
   }
 
   private fireCathedralToll() {
-    this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.4 });
-    const rings = 2;
-    for (let i = 0; i < rings; i++) {
-      const delay = i * 0.25;
-      setTimeout(() => {
-        if (this.owner && !this.owner.isDead) {
-          this.owner.world.events.publishBlast(this.owner.position.x, this.owner.position.y, "hsl(15, 82%, 48%)");
-          this.owner.fireSingleShotAtPlayer();
-        }
-      }, delay * 1000);
+    const boss = this.owner;
+    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.4 });
+    const tolls = boss.currentPhase === 3 ? 3 : 2;
+    for (let i = 0; i < tolls; i++) {
+      boss.world.telegraphs.schedule(i * 0.25, () => {
+        if (boss.isDead) return;
+        boss.world.events.publishBlast(boss.position.x, boss.position.y, "hsl(15, 82%, 48%)");
+        boss.fireSingleShotAtPlayer();
+      });
     }
   }
 
-  public exit(): void {}
+  public exit(): void {
+    this.committed = true;
+  }
 }
 
 export class BossTelegraphState extends BossState {
   private duration: number = 0.8;
+  private lockedDir: number = 1;
 
   public enter(): void {
     this.owner.velocity.x = 0;
-    this.duration = this.owner.currentPhase === 3 ? 0.3 : 0.55;
+    this.duration = this.owner.currentPhase === 3 ? 0.38 : 0.55;
     setVec(this.owner.visualScale, 1.25, 0.75);
     setVec(this.owner.targetVisualScale, 1.15, 0.85);
     this.owner.world.events.publish("BOSS_TELEGRAPH", undefined);
+
+    const player = this.owner.world.player;
+    const dir = player ? Math.sign(player.position.x - this.owner.position.x) || this.owner.facingDirection : this.owner.facingDirection;
+    this.lockedDir = dir;
+    const y = this.owner.position.y;
+    this.owner.world.telegraphs.warn(
+      { kind: "line", x1: this.owner.position.x, y1: y, x2: this.owner.position.x + dir * 380, y2: y, width: 40 },
+      this.duration
+    );
   }
 
   public update(dt: number): void {
@@ -14652,13 +15286,11 @@ export class BossTelegraphState extends BossState {
   }
 
   public exit(): void {
-    const player = this.owner.world.player;
-    if (player) {
-      const dir = Math.sign(player.position.x - this.owner.position.x);
-      this.owner.facingDirection = dir !== 0 ? dir : this.owner.facingDirection;
-    }
+    // Lunge exactly where the telegraph pointed; re-aiming at exit made the warning lie.
+    this.owner.facingDirection = this.lockedDir;
   }
 }
+
 
 export class BossLungeState extends BossState {
   private duration: number = 0.5;
@@ -15606,6 +16238,7 @@ export class ClampjawMinion extends BaseMinion {
 
 export class HymnNailMinion extends BaseMinion {
   private pogoCount = 0;
+  private wasRebounding = false;
 
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
     super(id, startPos, world);
@@ -15649,8 +16282,15 @@ export class HymnNailMinion extends BaseMinion {
 
     const player = this.world.player;
     if (player && !player.isDead) {
-      const isRebounding = player.velocity.y < 0 && (player as Player).meleeComponent.hasHitEnemyThisSwing;
-      if (isRebounding && Math.abs(player.position.x - this.position.x) < 40 && player.position.y < this.position.y) {
+      const isRebounding =
+        player.velocity.y < 0 &&
+        (player as Player).meleeComponent.hasHitEnemyThisSwing &&
+        Math.abs(player.position.x - this.position.x) < 40 &&
+        player.position.y < this.position.y;
+      // Count the rising edge only: one bounce = one pogo, not one per frame of the swing.
+      const newBounce = isRebounding && !this.wasRebounding;
+      this.wasRebounding = isRebounding;
+      if (newBounce) {
         this.pogoCount++;
         if (this.pogoCount >= 3) {
           this.world.events.publish("CAMERA_SHAKE", { amplitude: 6, duration: 0.2 });
@@ -15671,9 +16311,7 @@ export class HymnNailMinion extends BaseMinion {
       }
     }
 
-    this.position.x += this.velocity.x * dt;
-    this.position.y += this.velocity.y * dt;
-
+    // PhysicsComponent (via super.update) integrates velocity with collision; integrating here too doubled speed and tunnelled walls.
     super.update(dt);
   }
 
@@ -16188,7 +16826,11 @@ export class Player extends BaseEntity {
     const isSliding =
       !this.physics.isGrounded && this.velocity.y > 0 && this.wallCoyoteTimer > 0 && isPressedAgainstWall;
 
-    this.inputHandler.updateWallVisuals(isPressedAgainstWall, isSliding);
+    // Rotation/neutral pose first, then wall deformation on top (previously the reset ran last and erased it).
+    if (!this.isCharging) {
+      this.visuals.updateRotation();
+      this.inputHandler.updateWallVisuals(isPressedAgainstWall, isSliding);
+    }
     this.inputHandler.updateAirTime(dt);
     this.combatHandler.updateGravity(isSliding);
     this.combatHandler.handleHurtTimer(dt);
@@ -16199,10 +16841,6 @@ export class Player extends BaseEntity {
 
     if (this.doubleJumpDiskTimer > 0) {
       this.doubleJumpDiskTimer -= dt;
-    }
-
-    if (!this.isCharging) {
-      this.visuals.updateRotation();
     }
 
     if (this.hurtTimer > 0) {
@@ -16230,8 +16868,8 @@ export class Player extends BaseEntity {
     this.inputHandler.updateMovement(moveAxis, dt);
     this.inputHandler.handleDash();
 
+    // Physics for this tick already integrated above; a dash that just started takes effect next tick.
     if (this.dashComponent.isDashing) {
-      super.update(dt);
       return;
     }
 
@@ -16341,7 +16979,8 @@ export class Projectile extends BaseEntity implements IPoolable {
   }
 
   public update(dt: number): boolean {
-    if (!this.isActive) return false;
+    // A projectile deactivated by something else (e.g. a clash) must still be handed back to the pool.
+    if (!this.isActive) return true;
 
     this.lifespan -= dt;
     if (this.lifespan <= 0) {
@@ -16355,10 +16994,10 @@ export class Projectile extends BaseEntity implements IPoolable {
       const player = this.world.player;
       const dx = player.position.x - this.position.x;
       const dy = player.position.y - this.position.y;
-      const dist = TrigLUT.fastSqrt(dx * dx + dy * dy);
+      const dist = Math.sqrt(dx * dx + dy * dy);
 
       if (dist > 0) {
-        const speed = TrigLUT.fastSqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
+        const speed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
         const desiredVx = (dx / dist) * speed;
         const desiredVy = (dy / dist) * speed;
 
@@ -16366,7 +17005,7 @@ export class Projectile extends BaseEntity implements IPoolable {
         this.velocity.x += (desiredVx - this.velocity.x) * steerStrength;
         this.velocity.y += (desiredVy - this.velocity.y) * steerStrength;
 
-        const newSpeed = TrigLUT.fastSqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
+        const newSpeed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
         if (newSpeed > 0) {
           this.velocity.x = (this.velocity.x / newSpeed) * speed;
           this.velocity.y = (this.velocity.y / newSpeed) * speed;
@@ -16386,7 +17025,7 @@ export class Projectile extends BaseEntity implements IPoolable {
     const dx = this.velocity.x * dt;
     const dy = this.velocity.y * dt;
     const maxStepSize = UNITS.CCD_STEP_LIMIT_PROJECTILE;
-    const steps = Math.max(1, Math.ceil(TrigLUT.fastSqrt(dx * dx + dy * dy) / maxStepSize));
+    const steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / maxStepSize));
     const substepX = dx / steps;
     const substepY = dy / steps;
 
@@ -16498,7 +17137,9 @@ export class Projectile extends BaseEntity implements IPoolable {
 
         if (isColliding) {
           const incomingDamage = other.damage || 1;
-          (other as Projectile).deactivate();
+          const otherProj = other as Projectile;
+          otherProj.releaseEffects();
+          otherProj.deactivate();
           this.damage -= incomingDamage;
           if (this.damage <= 0) {
             return true;
@@ -16550,7 +17191,7 @@ export class Projectile extends BaseEntity implements IPoolable {
     return false;
   }
 
-  private releaseEffects() {
+  public releaseEffects() {
     const blastColor = this.strategy.getBlastColor(this.damage, this.customColor);
     const angle = TrigLUT.atan2(this.velocity.y, this.velocity.x) + Math.PI;
 
@@ -16595,7 +17236,7 @@ export class Projectile extends BaseEntity implements IPoolable {
       ctx.restore();
     }
 
-    const speed = TrigLUT.fastSqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
+    const speed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
     const angle = TrigLUT.atan2(this.velocity.y, this.velocity.x);
 
     const maxStretchSpeed = 1000;
@@ -17453,6 +18094,10 @@ export class HealthComponent implements IEntityComponent {
     return this.invincibilityTimer > 0;
   }
 
+  public getInvincibilityRemaining(): number {
+    return Math.max(0, this.invincibilityTimer);
+  }
+
   public isFlashing(): boolean {
     return this.hitFlashTimer > 0;
   }
@@ -17723,8 +18368,11 @@ export class MeleeComponent implements IEntityComponent {
       if (isColliding) {
         const health = target.getComponent(HealthComponent);
         if (health) {
-          health.takeDamage(UNITS.PLAYER_MELEE_DAMAGE_BASE);
-          this.owner.world.events.publish("DETERMINATION_CHANGED", { determination: 1 });
+          // Knock the target away from the player (not from the world origin) and only reward real hits.
+          const landed = health.takeDamage(UNITS.PLAYER_MELEE_DAMAGE_BASE, this.owner.position.x, this.owner.position.y);
+          if (landed) {
+            this.owner.world.events.publish("DETERMINATION_CHANGED", { determination: 1 });
+          }
         }
 
         this.applyPogoRebound();
@@ -18375,13 +19023,16 @@ export class PlayerInputHandler {
   }
 
   public handleJump(dt: number) {
-    if (!this.player.inputReceiver.consumeBufferedAction("JUMP", 100)) {
+    if (this.player.inputReceiver.consumeBufferedAction("JUMP", 100)) {
+      this.player.jumpBufferTimer = UNITS.PLAYER_JUMP_BUFFER;
+    } else if (this.player.jumpBufferTimer > 0) {
       this.player.jumpBufferTimer -= dt;
-      return;
     }
 
-    this.player.jumpBufferTimer = UNITS.PLAYER_JUMP_BUFFER;
-    this.resolveJump();
+    // A press that can't resolve yet (no double jump left) stays buffered and fires on landing / wall contact.
+    if (this.player.jumpBufferTimer > 0) {
+      this.resolveJump();
+    }
   }
 
   private resolveJump() {
@@ -18581,6 +19232,15 @@ export class PlayerVisuals {
       PlayerFxRenderer.prepareChargeSegments(nowTime, this.player.chargeTimer, this.player.size.height, chargeCounts);
     }
 
+    // I-frame shimmer: a steady blink while invincible that accelerates in the last 0.35s,
+    // so the player can read exactly when they become vulnerable again.
+    let bodyOpacity = 1.0;
+    const iFrames = this.player.health.getInvincibilityRemaining();
+    if (iFrames > 0 && !this.player.health.isFlashing()) {
+      const hz = iFrames < 0.35 ? 22 : 10;
+      bodyOpacity = Math.sin(nowTime * 0.001 * hz * Math.PI * 2) > 0 ? 1.0 : 0.3;
+    }
+
     ctx.save();
     ctx.translate(drawX, feetY);
     ctx.rotate(this.player.previousRotation + (this.player.rotation - this.player.previousRotation) * alphaVal);
@@ -18614,7 +19274,7 @@ export class PlayerVisuals {
       0.08 + (this.player.velocity.y / 1200) * 0.22,
       0,
       this.player.health.isFlashing() ? "hsl(0, 0%, 100%)" : "hsl(142, 71%, 58%)",
-      1.0,
+      bodyOpacity,
       "feet"
     );
 
@@ -18828,6 +19488,7 @@ export function useBootSequence() {
 `,"src/hooks/useEngineSubscriptions.ts":`import { useEffect, useRef } from "react";
 import { eventBroker } from "@/core/eventBroker";
 import { useGameplayStore } from "@/store/useGameStore";
+import { HazardSystem } from "@/core/systems/HazardSystem";
 
 export function useEngineSubscriptions(
   triggerDialogue: (speaker: "player" | "boss", text: string) => void,
@@ -18852,11 +19513,12 @@ export function useEngineSubscriptions(
       eventBroker.subscribe("PLAYER_LANDED", () => {
         useGameplayStore.getState().resetCombo();
       }),
+      // Only hits the player causes extend the chain; spike-pit damage does not.
       eventBroker.subscribe("BOSS_HURT", () => {
-        useGameplayStore.getState().incrementCombo();
+        if (!HazardSystem.resolvingContact) useGameplayStore.getState().incrementCombo();
       }),
       eventBroker.subscribe("MINION_HURT", () => {
-        useGameplayStore.getState().incrementCombo();
+        if (!HazardSystem.resolvingContact) useGameplayStore.getState().incrementCombo();
       }),
     ];
 
@@ -20326,4 +20988,5 @@ export const useTutorialStore = create<TutorialState>((set) => ({
 .led-elastic-spring {
   animation: led-elastic-pop 0.42s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards !important;
 }
+`,"src/vite-env.d.ts":`/// <reference types="vite/client" />
 `};function v({visibleNodes:e,activeIndex:t,setActiveIndex:n,expandedDirs:r,setExpandedDirs:i,setSelectedFile:a,onBack:o,isMobile:s,mobileView:c,setMobileView:l,handleDownload:u}){(0,g.useEffect)(()=>{let p=p=>{if(e.length===0)return;if(s&&c===`CODE`&&(m(p)||p.code===`ArrowLeft`||p.code===`KeyA`)){p.preventDefault(),d.playSelectTick(),l(`TOC`);return}let h=e[t<e.length?t:0];if(p.code===`ArrowDown`||p.code===`KeyS`)p.preventDefault(),d.playSelectTick(),n(t=>t>=e.length?t===e.length+2?0:t+1:t===e.length-1?e.length:t+1);else if(p.code===`ArrowUp`||p.code===`KeyW`)p.preventDefault(),d.playSelectTick(),n(t=>t>=e.length?t===e.length?e.length-1:t-1:t===0?e.length+2:t-1);else if(p.code===`ArrowRight`||p.code===`KeyD`)p.preventDefault(),d.playSelectTick(),t<e.length?h.isDir&&!r[h.path]&&i(e=>({...e,[h.path]:!0})):n(t=>t===e.length+2?0:t+1);else if(p.code===`ArrowLeft`||p.code===`KeyA`)if(p.preventDefault(),d.playSelectTick(),t<e.length)if(h.isDir&&r[h.path])i(e=>({...e,[h.path]:!1}));else{let t=h.path.split(`/`);if(t.length>1){let r=t.slice(0,-1).join(`/`),i=e.findIndex(e=>e.isDir&&e.path===r);if(i!==-1){n(i);return}}n(e.length+2)}else n(t=>t===e.length?e.length-1:t-1);else f(p)?(p.preventDefault(),t<e.length?(d.playHitConfirm(),h.isDir?i(e=>({...e,[h.path]:!e[h.path]})):(a(h.path),s&&l(`CODE`))):t===e.length?(d.playHitConfirm(),window.open(`https://github.com/stevencasteel/BOX-BATTLE`,`_blank`)):t===e.length+1?u():t===e.length+2&&(d.playErrorTick(),o())):m(p)&&(p.preventDefault(),t<e.length?h.isDir&&r[h.path]?(d.playErrorTick(),i(e=>({...e,[h.path]:!1}))):(d.playSelectTick(),n(e.length+2)):t===e.length+2?(d.playErrorTick(),o()):(d.playSelectTick(),n(e.length+2)))};return window.addEventListener(`keydown`,p),()=>window.removeEventListener(`keydown`,p)},[e,t,r,o,s,c,n,i,a,l,u])}var y=u();function b(){return(0,y.jsx)(`svg`,{viewBox:`0 0 24 24`,width:`16`,height:`16`,stroke:`currentColor`,strokeWidth:`2.5`,fill:`none`,strokeLinecap:`round`,strokeLinejoin:`round`,children:(0,y.jsx)(`path`,{d:`M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22`})})}function x({onBack:e,isMobile:t,activeIndex:n,visibleNodesLength:r,setActiveIndex:i}){let s=()=>{d.playHitConfirm();let e=document.createElement(`a`);e.href=`./boxbattle_source_code.txt`,e.download=`boxbattle_source_code.txt`,document.body.appendChild(e),e.click(),document.body.removeChild(e)};return t?(0,y.jsxs)(`div`,{className:`source-view-footer`,style:{display:`flex`,flexDirection:`row`,gap:`8px`,width:`100%`,boxSizing:`border-box`,marginTop:`12px`,flexShrink:0},children:[(0,y.jsx)(`div`,{style:{flex:1,display:`flex`},children:(0,y.jsx)(`button`,{onClick:()=>window.open(`https://github.com/stevencasteel/BOX-BATTLE`,`_blank`),className:`neo-btn`,style:{width:`100%`,padding:`12px`,fontSize:`12px`,display:`flex`,alignItems:`center`,justifyContent:`center`,boxSizing:`border-box`},children:(0,y.jsx)(b,{})})}),(0,y.jsx)(`div`,{style:{flex:1,display:`flex`},children:(0,y.jsx)(`button`,{onClick:s,className:`neo-btn`,style:{width:`100%`,padding:`12px`,fontSize:`12px`,boxSizing:`border-box`,display:`flex`,alignItems:`center`,justifyContent:`center`},children:(0,y.jsx)(a,{size:16,strokeWidth:2.5,style:{flexShrink:0}})})}),(0,y.jsx)(`div`,{style:{flex:1,display:`flex`},children:(0,y.jsx)(`button`,{onClick:e,className:`neo-btn`,style:{width:`100%`,padding:`12px`,fontSize:`12px`,boxSizing:`border-box`,display:`flex`,alignItems:`center`,justifyContent:`center`},children:(0,y.jsx)(o,{size:16,strokeWidth:2.5,style:{flexShrink:0}})})})]}):(0,y.jsxs)(`div`,{className:`source-view-footer`,style:{display:`flex`,flexDirection:`row`,gap:`16px`,width:`100%`,height:`50px`,boxSizing:`border-box`,marginTop:`12px`,flexShrink:0},children:[(0,y.jsx)(h,{variant:`led`,isFocused:n===r,onFocused:()=>i(r),onClick:()=>window.open(`https://github.com/stevencasteel/BOX-BATTLE`,`_blank`),leftIcon:(0,y.jsx)(b,{}),mainLabel:`GITHUB`,showArrow:!1,style:{flex:1,height:`100%`,boxSizing:`border-box`,justifyContent:`center`}}),(0,y.jsx)(h,{variant:`led`,isFocused:n===r+1,onFocused:()=>i(r+1),onClick:s,leftIcon:(0,y.jsx)(a,{size:16,strokeWidth:2.5,style:{flexShrink:0}}),mainLabel:`DOWNLOAD`,showArrow:!1,style:{flex:1,height:`100%`,boxSizing:`border-box`,justifyContent:`center`}}),(0,y.jsx)(h,{variant:`led`,isFocused:n===r+2,onFocused:()=>i(r+2),onClick:e,leftIcon:(0,y.jsx)(o,{size:16,strokeWidth:2.5,style:{flexShrink:0}}),mainLabel:`BACK`,showArrow:!1,style:{flex:1,height:`100%`,boxSizing:`border-box`,justifyContent:`center`}})]})}function S(e,t,n=[]){return e.depth===-1?(e.children.forEach(e=>S(e,t,n)),n):(n.push(e),e.isDir&&t[e.path]&&e.children.forEach(e=>S(e,t,n)),n)}function C(e){let t=e.split(`.`).pop()||``;return t===`tsx`?`tsx`:t===`ts`?`typescript`:t===`js`||t===`jsx`?`javascript`:t===`css`?`css`:t===`json`?`json`:t===`md`?`markdown`:`text`}function w({onBack:e}){let[n]=(0,g.useState)(_),[a,o]=(0,g.useState)({src:!0,"src/components":!0,"src/core":!0}),u=(0,g.useMemo)(()=>Object.keys(_).sort(),[]),[f,m]=(0,g.useState)(u[0]||``),[h,b]=(0,g.useState)(!1),[w,T]=(0,g.useState)(`TOC`),[E,D]=(0,g.useState)(null),[O,k]=(0,g.useState)(!0),A=(0,g.useRef)(null);(0,g.useEffect)(()=>{let e=new Worker(`./workers/tree-parser.worker.js`);return e.postMessage({paths:u}),e.onmessage=t=>{t.data.type===`TREE_BUILT`&&(D(t.data.root),k(!1),e.terminate())},()=>{e.terminate()}},[u]);let j=(0,g.useMemo)(()=>E?S(E,a):[],[E,a]),[M,N]=(0,g.useState)(0);return v({visibleNodes:j,activeIndex:M,setActiveIndex:N,expandedDirs:a,setExpandedDirs:o,setSelectedFile:m,onBack:e,isMobile:h,mobileView:w,setMobileView:T,handleDownload:()=>{d.playHitConfirm();let e=document.createElement(`a`);e.href=`./boxbattle_source_code.txt`,e.download=`boxbattle_source_code.txt`,document.body.appendChild(e),e.click(),document.body.removeChild(e)}}),(0,g.useEffect)(()=>{if(typeof window<`u`){let e=()=>{b(window.innerWidth<=800)};return e(),window.addEventListener(`resize`,e),()=>window.removeEventListener(`resize`,e)}},[]),(0,g.useEffect)(()=>{if(M<j.length){let e=A.current?.querySelector(`.file-item-active`);e&&e.scrollIntoView({block:`nearest`,behavior:`smooth`})}},[M,j.length]),O?(0,y.jsxs)(`div`,{className:`flex-col-center h-full w-full`,style:{gap:`12px`,background:`var(--void-bg)`,justifyContent:`center`},children:[(0,y.jsx)(`div`,{className:`led-dot led-green`,style:{width:`16px`,height:`16px`,animation:`crt-pulse 1s infinite alternate`}}),(0,y.jsx)(`span`,{style:{color:`#718096`,fontSize:`11px`,letterSpacing:`0.2em`,textTransform:`uppercase`},children:`COMPILING SOURCE ARCHIVE...`})]}):(0,y.jsxs)(`div`,{className:`flex-col h-full w-full`,style:{justifyContent:`space-between`,boxSizing:`border-box`,padding:`0 12px`},children:[(0,y.jsxs)(`div`,{className:`source-view-workspace`,children:[(!h||w===`TOC`)&&(0,y.jsx)(`div`,{ref:A,className:`directory-tree-pane neo-pressed`,style:{WebkitOverflowScrolling:`touch`,width:h?`100%`:`30%`,height:h?`100%`:``},children:j.map((e,t)=>{let n=t===M,r=e.isDir&&!!a[e.path],u=!e.isDir&&e.path===f;return(0,y.jsxs)(`div`,{className:n?`file-item-active`:``,onClick:()=>{d.playSelectTick(),N(t),e.isDir?o(t=>({...t,[e.path]:!t[e.path]})):(m(e.path),h&&T(`CODE`))},style:{paddingTop:h?`14px`:`6px`,paddingBottom:h?`14px`:`6px`,paddingRight:h?`16px`:`10px`,paddingLeft:`${e.depth*(h?22:16)+(h?16:10)}px`,borderRadius:`6px`,fontSize:h?`13px`:`11px`,fontFamily:`monospace`,cursor:`pointer`,display:`flex`,alignItems:`center`,gap:`8px`,color:n?`var(--signal-green)`:u?`#ffffff`:e.isDir?`#718096`:`#4a5568`,background:n?`rgba(34, 197, 94, 0.08)`:u?`rgba(255, 255, 255, 0.03)`:`transparent`,border:n?`1px solid rgba(34, 197, 94, 0.25)`:`1px solid transparent`,textShadow:n?`0 0 6px var(--signal-green-glow)`:`none`,wordBreak:`break-all`,transition:`all 0.12s ease`,textAlign:`left`},children:[(0,y.jsx)(`span`,{style:{minWidth:`12px`,fontSize:`10px`},children:e.isDir?r?`▼`:`▶`:` `}),e.isDir?r?(0,y.jsx)(s,{size:16,strokeWidth:1.5,style:{flexShrink:0}}):(0,y.jsx)(c,{size:16,strokeWidth:1.5,style:{flexShrink:0}}):e.name.endsWith(`.ts`)||e.name.endsWith(`.tsx`)||e.name.endsWith(`.js`)?(0,y.jsx)(l,{size:16,strokeWidth:1.5,style:{flexShrink:0}}):(0,y.jsx)(i,{size:16,strokeWidth:1.5,style:{flexShrink:0}}),(0,y.jsx)(`span`,{style:{fontWeight:e.isDir?`bold`:`normal`},children:e.name})]},e.path+`-`+t)})}),(!h||w===`CODE`)&&(0,y.jsxs)(`div`,{onMouseOver:()=>p.getState().setCursorType(`text`),onMouseLeave:()=>p.getState().setCursorType(`default`),className:`code-viewer-pane neo-pressed`,style:{WebkitOverflowScrolling:`touch`,width:h?`100%`:`70%`,height:h?`100%`:``,display:`flex`,flexDirection:`column`},children:[h&&(0,y.jsx)(`button`,{onClick:()=>{d.playSelectTick(),T(`TOC`)},className:`neo-btn`,style:{width:`100%`,padding:`12px`,fontSize:`12px`,marginBottom:`12px`,borderColor:`var(--signal-green)`,color:`var(--signal-green)`,flexShrink:0,borderRadius:`8px`,display:`flex`,alignItems:`center`,justifyContent:`center`,gap:`8px`},children:`📁 BACK TO DIRECTORY`}),f?(0,y.jsxs)(`div`,{style:{textAlign:`left`,fontSize:`11px`,fontFamily:`monospace`,display:`flex`,flexDirection:`column`,height:`100%`,overflow:`hidden`},children:[(0,y.jsxs)(`div`,{style:{color:`hsl(142, 70%, 75%)`,marginBottom:`14px`,fontFamily:`monospace`,flexShrink:0,fontSize:h?`10px`:`11px`,wordBreak:`break-all`},children:[`// FILE: `,f]}),(0,y.jsx)(`div`,{style:{flexGrow:1,overflow:`auto`},children:(0,y.jsx)(t,{language:C(f),style:r,customStyle:{margin:0,padding:0,background:`transparent`,fontSize:h?`10px`:`11px`,lineHeight:`1.5`},children:n[f]||``})})]}):(0,y.jsx)(`span`,{style:{color:`#4a5568`,fontSize:`11px`},children:`Select a file in the directory tree to view content.`})]})]}),(0,y.jsx)(x,{onBack:e,isMobile:h,activeIndex:M,visibleNodesLength:j.length,setActiveIndex:N})]})}export{w as SourceViewScreen};
