@@ -1,4 +1,4 @@
-import{a as e}from"./rolldown-runtime-BYbx6iT9.js";import{n as t,r as n,t as r}from"./vendor-highlighter-42TrrCe7.js";import{C as i,E as a,L as o,S as s,b as c,w as l}from"./vendor-react-BnGnL2XQ.js";import{i as u}from"./vendor-motion-B8aDJsV-.js";import{a as d,i as f,n as p,r as m,t as h}from"./index-N38puDmS.js";var g=e(n(),1),_={"index.html":`<!doctype html>
+import{a as e}from"./rolldown-runtime-BYbx6iT9.js";import{n as t,r as n,t as r}from"./vendor-highlighter-42TrrCe7.js";import{C as i,E as a,L as o,S as s,b as c,w as l}from"./vendor-react-BnGnL2XQ.js";import{i as u}from"./vendor-motion-B8aDJsV-.js";import{a as d,i as f,n as p,r as m,t as h}from"./index-DVlSlqwU.js";var g=e(n(),1),_={"index.html":`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -1210,11 +1210,141 @@ export default function App() {
 `,"src/components/DialogueConsole.tsx":`import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { DialogueState } from "@/hooks/useGameDialogue";
+import { eventBroker } from "@/core/eventBroker";
+import { Software3DRenderer } from "@/core/visuals/Software3DRenderer";
 
 interface DialogueConsoleProps { playerDialogue: DialogueState; bossDialogue: DialogueState; isTouchDevice: boolean; }
 
+const PORTRAIT_RES = 96;
+
+/** Draws Prime Aphelion's monolith as a live portrait: fracture widens with the boss phase, seam and eyes pulse with speech. */
+function drawBossPortrait(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, phase: number, typing: boolean) {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, "hsl(348, 40%, 10%)");
+    bg.addColorStop(1, "hsl(230, 14%, 5%)");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Speech cadence: a fast syllable flutter layered on a slower phrase swell.
+    const speech = typing ? 0.55 + 0.45 * Math.abs(Math.sin(t * 17)) * (0.6 + 0.4 * Math.sin(t * 3.1)) : 0.25 + 0.1 * Math.sin(t * 1.6);
+    const breathe = 1 + Math.sin(t * 1.8) * 0.015 + (typing ? Math.sin(t * 17) * 0.012 : 0);
+
+    const scale = w * 0.62 * breathe;
+    const cx = w / 2;
+    const cy = h * 0.54;
+    const outline = Software3DRenderer.BOSS_OUTLINE;
+    const f = Software3DRenderer.BOSS_FRACTURE;
+    // Exaggerated vs. the in-arena model so the split reads at portrait size.
+    const gap = phase >= 3 ? 0.12 : phase === 2 ? 0.06 : 0;
+
+    const fdx = f.x2 - f.x1;
+    const fdy = f.y2 - f.y1;
+    const flen = Math.hypot(fdx, fdy);
+    const nx = -fdy / flen;
+    const ny = fdx / flen;
+
+    const body = ctx.createLinearGradient(-scale / 2, -scale / 2, scale / 2, scale / 2);
+    body.addColorStop(0, "hsl(350, 82%, 64%)");
+    body.addColorStop(1, "hsl(348, 70%, 34%)");
+
+    // sign 0 = whole body; +1 / -1 = the half on that side of the fracture, pushed apart by \`gap\`.
+    const drawHalf = (sign: number) => {
+        ctx.save();
+        ctx.translate(cx + nx * gap * scale * sign, cy + ny * gap * scale * sign);
+        if (sign !== 0) {
+            const far = 3 * scale;
+            const ax = f.x1 * scale - fdx / flen * far, ay = f.y1 * scale - fdy / flen * far;
+            const bx = f.x2 * scale + fdx / flen * far, by = f.y2 * scale + fdy / flen * far;
+            ctx.beginPath();
+            ctx.moveTo(ax, ay);
+            ctx.lineTo(bx, by);
+            ctx.lineTo(bx + nx * sign * far, by + ny * sign * far);
+            ctx.lineTo(ax + nx * sign * far, ay + ny * sign * far);
+            ctx.closePath();
+            ctx.clip();
+        }
+        ctx.beginPath();
+        ctx.moveTo(outline[0].x * scale, outline[0].y * scale);
+        for (let i = 1; i < outline.length; i++) ctx.lineTo(outline[i].x * scale, outline[i].y * scale);
+        ctx.closePath();
+        ctx.fillStyle = body;
+        ctx.fill();
+        ctx.strokeStyle = "hsla(0, 100%, 80%, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+    };
+
+    if (gap > 0) {
+        drawHalf(1);
+        drawHalf(-1);
+    } else {
+        drawHalf(0);
+    }
+
+    // Molten seam: always faintly visible, blazing while speaking, wider with each phase.
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    ctx.shadowColor = "hsl(20, 100%, 60%)";
+    ctx.shadowBlur = 6 + speech * 14;
+    ctx.strokeStyle = \`hsla(28, 100%, 70%, \${(phase >= 2 ? 0.45 : 0.18) + speech * 0.5})\`;
+    ctx.lineWidth = 1 + phase * 0.4 + speech * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(f.x1 * scale, f.y1 * scale);
+    ctx.lineTo((f.x1 + fdx * 0.35) * scale + 3, (f.y1 + fdy * 0.35) * scale);
+    ctx.lineTo((f.x1 + fdx * 0.62) * scale - 3, (f.y1 + fdy * 0.62) * scale);
+    ctx.lineTo(f.x2 * scale, f.y2 * scale);
+    ctx.stroke();
+    ctx.restore();
+
+    // Eyes flare on each syllable.
+    ctx.save();
+    ctx.translate(cx, cy);
+    const eyeGlow = 0.35 + speech * 0.65;
+    ctx.shadowColor = "hsl(45, 100%, 70%)";
+    ctx.shadowBlur = 4 + speech * 10;
+    ctx.fillStyle = \`hsla(45, 100%, 82%, \${eyeGlow})\`;
+    ctx.fillRect(-scale * 0.26, -scale * 0.2, scale * 0.14, scale * 0.06);
+    ctx.fillRect(scale * 0.2, -scale * 0.16, scale * 0.12, scale * 0.05);
+    ctx.restore();
+
+    // CRT scanlines + signal roll.
+    ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+    const roll = ((t * 40) % (h + 20)) - 10;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
+    ctx.fillRect(0, roll, w, 8);
+}
+
+function drawPlayerPortrait(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, typing: boolean) {
+    ctx.fillStyle = "hsl(142, 72%, 56%)";
+    ctx.fillRect(0, 0, w, h);
+    if (typing) {
+        const size = 24 + Math.sin(t * (Math.PI * 2 / 0.045)) * 8;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(w / 2 - size / 2, h / 2 - size / 2, size, size, 6);
+        ctx.fill();
+    }
+    ctx.fillStyle = "rgba(0, 0, 0, 0.12)";
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+}
+
 function PortraitCanvas({ speaker, typing }: { speaker: "player" | "boss"; typing: boolean }) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const phaseRef = useRef(1);
+
+    useEffect(() => {
+        if (speaker !== "boss") return;
+        const unsubs = [
+            eventBroker.subscribe("BOSS_PHASE_SHIFT", () => { phaseRef.current = Math.min(3, phaseRef.current + 1); }),
+            eventBroker.subscribe("SESSION_RESET", () => { phaseRef.current = 1; }),
+        ];
+        return () => unsubs.forEach((u) => u());
+    }, [speaker]);
+
     useEffect(() => {
         const canvas = canvasRef.current; if (!canvas) return;
         const ctx = canvas.getContext("2d"); if (!ctx) return;
@@ -1222,26 +1352,14 @@ function PortraitCanvas({ speaker, typing }: { speaker: "player" | "boss"; typin
         const render = () => {
             const w = canvas.width, h = canvas.height, t = performance.now() / 1000;
             ctx.clearRect(0, 0, w, h);
-            if (speaker === "player") {
-                ctx.fillStyle = "hsl(142, 72%, 56%)"; ctx.fillRect(0, 0, w, h);
-                if (typing) {
-                    const size = 12 + Math.sin(t * (Math.PI * 2 / 0.045)) * 4;
-                    ctx.fillStyle = "#ffffff";
-                    ctx.beginPath();
-                    ctx.roundRect(w / 2 - size / 2, h / 2 - size / 2, size, size, 3);
-                    ctx.fill();
-                }
-            } else {
-                const baseColor = "hsl(350, 82%, 58%)";
-                ctx.fillStyle = baseColor;
-                ctx.fillRect(0, 0, w, h);
-            }
+            if (speaker === "player") drawPlayerPortrait(ctx, w, h, t, typing);
+            else drawBossPortrait(ctx, w, h, t, phaseRef.current, typing);
             frameId = requestAnimationFrame(render);
         };
         render();
         return () => cancelAnimationFrame(frameId);
     }, [speaker, typing]);
-    return <canvas ref={canvasRef} width={48} height={48} style={{ width: "100%", height: "100%", display: "block", borderRadius: "5px" }} />;
+    return <canvas ref={canvasRef} width={PORTRAIT_RES} height={PORTRAIT_RES} style={{ width: "100%", height: "100%", display: "block", borderRadius: "5px" }} />;
 }
 
 export function DialogueConsole({ playerDialogue, bossDialogue, isTouchDevice }: DialogueConsoleProps) {
@@ -5407,6 +5525,8 @@ export class EncounterDirector {
   private waveClearTimer = 1.2;
   private isBetweenWaves = true;
   private activeStageConfig: StageConfig = GAUNTLET_STAGES[0];
+  /** Spawn anchors for the current arena layout (set when the arena morphs between phases). */
+  private anchorOverride: SpawnAnchor[] | null = null;
 
   private spawnsLeftInWave = 0;
   private spawnCooldownTimer = 0;
@@ -5436,8 +5556,13 @@ export class EncounterDirector {
     );
   }
 
+  public setSpawnAnchors(anchors: SpawnAnchor[] | null) {
+    this.anchorOverride = anchors;
+  }
+
   public loadStage(stage: StageConfig) {
     this.activeStageConfig = stage;
+    this.anchorOverride = null;
     this.reset();
   }
 
@@ -5564,7 +5689,7 @@ export class EncounterDirector {
   }
 
   private findSafeAnchor(ids?: string[], tags?: string[]): SpawnAnchor | null {
-    let candidates = this.activeStageConfig.spawnAnchors;
+    let candidates = this.anchorOverride ?? this.activeStageConfig.spawnAnchors;
 
     if (ids && ids.length > 0) {
       candidates = candidates.filter((a) => ids.includes(a.id));
@@ -5660,7 +5785,8 @@ import { StateProjectionSystem } from "@/core/StateProjectionSystem";
 import { MinionCollisionSystem } from "@/core/systems/MinionCollisionSystem";
 import { EntityResetService } from "@/core/systems/EntityResetService";
 import { setVec, copyVec, zeroVec } from "@/core/VecUtils";
-import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
+import { GAUNTLET_STAGES, StageConfig, PhaseLayout } from "./design/GauntletStages";
+import { UNITS } from "@/core/Units";
 import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
 
@@ -5708,6 +5834,7 @@ export class Engine {
   private targetHazards: Rectangle[] = [];
   private morphTimer: number = 0;
   private morphDuration: number = 0;
+  private arenaPhase = 1;
   private pendingStageFanfare: StageConfig | null = null;
   private stageFanfareDelay: number = 0;
 
@@ -5763,6 +5890,7 @@ export class Engine {
 
     this.activeDissolvePlatforms = (this.levelConfig.dissolvePlatforms || []).map((r) => new DissolvePlatform(r));
     this.activePogoPosts = (this.levelConfig.pogoPosts || []).map((r) => new PogoPost(r));
+    this.world.pogoPostRects = this.activePogoPosts.map((p) => p.rect);
     this.activeDashResetGates = (this.levelConfig.dashResetGates || []).map((r) => new DashResetGate(r));
 
     this.springPlatforms = this.onewayPlatforms.map((rect) => ({
@@ -5826,9 +5954,125 @@ export class Engine {
     }
   }
 
+  /**
+   * Pads two rect lists to equal length so they can be interpolated index-by-index.
+   * Extra targets grow out of the nearest source rect (a split); extra sources shrink
+   * to their own centre (a merge). Returns fresh copies.
+   */
+  private alignForMorph(src: Rectangle[], dst: Rectangle[]): { from: Rectangle[]; to: Rectangle[] } {
+    const from = src.map((r) => ({ ...r }));
+    const to = dst.map((r) => ({ ...r }));
+    for (let j = from.length; j < to.length; j++) {
+      const t = to[j];
+      let best = from[0] ?? { x: t.x + t.width / 2, y: t.y + t.height / 2, width: 0, height: 0 };
+      let bestD = Infinity;
+      for (const r of src) {
+        const d = Math.hypot(r.x + r.width / 2 - (t.x + t.width / 2), r.y + r.height / 2 - (t.y + t.height / 2));
+        if (d < bestD) {
+          bestD = d;
+          best = r;
+        }
+      }
+      from.push({ ...best });
+    }
+    for (let j = to.length; j < from.length; j++) {
+      const r = from[j];
+      to.push({ x: r.x + r.width / 2, y: r.y + r.height / 2, width: 0, height: 0 });
+    }
+    return { from, to };
+  }
+
+  /** Morph the crucible into the layout for the boss's new phase. */
+  private morphToPhaseLayout(layout: PhaseLayout, duration: number) {
+    const solids = this.alignForMorph(this.solids, layout.solids);
+    const oneways = this.alignForMorph(this.onewayPlatforms, layout.onewayPlatforms);
+    const hazards = this.alignForMorph(this.hazards, layout.hazards);
+
+    this.sourceSolids = solids.from;
+    this.targetSolids = solids.to;
+    this.sourceOneways = oneways.from;
+    this.targetOneways = oneways.to;
+    this.sourceHazards = hazards.from;
+    this.targetHazards = hazards.to;
+
+    // Output arrays get their final length now so spring platforms can bind to stable objects.
+    this.solids = solids.from.map((r) => ({ ...r }));
+    this.onewayPlatforms = oneways.from.map((r) => ({ ...r }));
+    this.hazards = hazards.from.map((r) => ({ ...r }));
+    this.springPlatforms = this.onewayPlatforms.map((rect) => ({ rect, offsetY: 0, velocityY: 0 }));
+
+    this.morphTimer = duration;
+    this.morphDuration = duration;
+
+    this.activeDissolvePlatforms = (layout.dissolvePlatforms || []).map((r) => new DissolvePlatform(r));
+    this.activePogoPosts = (layout.pogoPosts || []).map((r) => new PogoPost(r));
+    this.world.pogoPostRects = this.activePogoPosts.map((p) => p.rect);
+    this.activeDashResetGates = (layout.dashResetGates || []).map((r) => new DashResetGate(r));
+    this.encounterDirector.setSpawnAnchors(layout.spawnAnchors ?? null);
+
+    // Preview where the new footholds will be while the stone is still moving.
+    const tg = this.world.telegraphs;
+    for (const r of [...layout.solids, ...layout.onewayPlatforms]) {
+      const isBoundary = r.x <= 40 || r.x + r.width >= 960 || r.y <= 40 || r.y + r.height >= 920;
+      if (!isBoundary) tg.warn({ kind: "rect", x: r.x, y: r.y, width: r.width, height: r.height }, duration);
+    }
+    for (const r of [...(layout.dissolvePlatforms || []), ...(layout.pogoPosts || []), ...(layout.dashResetGates || [])]) {
+      this.world.events.publishBlast(r.x + r.width / 2, r.y + r.height / 2, "hsl(45, 100%, 65%)");
+    }
+
+    for (const h of layout.hazards) {
+      tg.warn({ kind: "rect", x: h.x, y: h.y - 14, width: h.width, height: 14 }, duration);
+    }
+
+    this.renderer.showArenaBanner(layout.name);
+    this.rebuildPhysics();
+    this.renderer.resetCache();
+  }
+
+  /** Push an entity out of any solid it ended up inside while the arena was moving. */
+  private ejectFromSolids(entity: BaseEntity) {
+    const hw = entity.size.width / 2;
+    const hh = entity.size.height / 2;
+    for (const s of this.solids) {
+      if (s.width < 1 || s.height < 1) continue;
+      const overlaps =
+        entity.position.x + hw > s.x &&
+        entity.position.x - hw < s.x + s.width &&
+        entity.position.y + hh > s.y &&
+        entity.position.y - hh < s.y + s.height;
+      if (!overlaps) continue;
+      const upShift = entity.position.y + hh - s.y;
+      const downShift = s.y + s.height - (entity.position.y - hh);
+      if (upShift <= downShift) {
+        entity.position.y = s.y - hh;
+        if (entity.velocity.y > 0) entity.velocity.y = 0;
+      } else {
+        entity.position.y = s.y + s.height + hh;
+        if (entity.velocity.y < 0) entity.velocity.y = 0;
+      }
+      entity.previousPosition.y = entity.position.y;
+    }
+  }
+
+  private finishMorph() {
+    // Drop rects that collapsed to nothing during a merge.
+    const keep = (r: Rectangle) => r.width >= 1 && r.height >= 1;
+    this.solids = this.solids.filter(keep);
+    this.hazards = this.hazards.filter(keep);
+    const oneways = this.onewayPlatforms.filter(keep);
+    if (oneways.length !== this.onewayPlatforms.length) {
+      this.onewayPlatforms = oneways;
+      this.springPlatforms = this.springPlatforms.filter((sp) => keep(sp.rect));
+    }
+    this.rebuildPhysics();
+    this.renderer.resetCache();
+  }
+
   public loadStage(stageIndex: number, forceInstant = false) {
     const stage = GAUNTLET_STAGES[stageIndex];
     if (!stage) return;
+    this.arenaPhase = 1;
+    this.renderer.showArenaBanner(null);
 
     // Differentiate retries (same stage) from screen transitions/progressions
     const isProgression = !forceInstant && this.levelConfig && this.levelConfig.id !== stage.id;
@@ -5860,6 +6104,7 @@ export class Engine {
 
     this.activeDissolvePlatforms = (stage.dissolvePlatforms || []).map((r) => new DissolvePlatform(r));
     this.activePogoPosts = (stage.pogoPosts || []).map((r) => new PogoPost(r));
+    this.world.pogoPostRects = this.activePogoPosts.map((p) => p.rect);
     this.activeDashResetGates = (stage.dashResetGates || []).map((r) => new DashResetGate(r));
 
     this.rebuildPhysics();
@@ -5988,7 +6233,16 @@ export class Engine {
     this.world.events.publishSpark(bx, by, 0, "hsl(350, 82%, 58%)", true, 36, "line");
     useGameplayStore.getState().triggerGlitch(320);
 
-    this.boss.cooldownState.setDuration(1.4);
+    // Phase is derived from HP here because the boss updates its own phase later this tick.
+    const hpRatio = this.boss.health.currentHealth / this.boss.health.maxHealth;
+    const targetPhase = hpRatio <= UNITS.BOSS_PHASE_3_HP_PCT ? 3 : 2;
+    const layout = this.levelConfig.phaseLayouts?.[targetPhase as 2 | 3];
+    if (targetPhase > this.arenaPhase && layout) {
+      this.arenaPhase = targetPhase;
+      this.morphToPhaseLayout(layout, 1.6);
+    }
+
+    this.boss.cooldownState.setDuration(2.0);
     this.boss.stateMachine.changeState(this.boss.cooldownState);
     setVec(this.boss.visualScale, 0.6, 1.45);
   }
@@ -6025,7 +6279,9 @@ export class Engine {
     // Apply morph interpolation during transitions
     if (this.morphTimer > 0) {
       this.morphTimer -= dt;
-      const progress = 1.0 - Math.max(0, this.morphTimer / this.morphDuration);
+      const linear = 1.0 - Math.max(0, this.morphTimer / this.morphDuration);
+      // easeInOutCubic: stone grinds into motion, then settles.
+      const progress = linear < 0.5 ? 4 * linear * linear * linear : 1 - Math.pow(-2 * linear + 2, 3) / 2;
 
       this.interpolateRects(this.sourceSolids, this.targetSolids, this.solids, progress);
       this.interpolateRects(this.sourceOneways, this.targetOneways, this.onewayPlatforms, progress);
@@ -6033,6 +6289,12 @@ export class Engine {
 
       this.rebuildPhysics();
       this.renderer.resetCache();
+
+      this.ejectFromSolids(this.player);
+      this.ejectFromSolids(this.boss);
+      for (const m of this.world.minions) this.ejectFromSolids(m as BaseEntity);
+
+      if (this.morphTimer <= 0) this.finishMorph();
     }
 
     const K = 320;
@@ -7036,6 +7298,8 @@ export interface IEntityFactory {
 
 export interface IWorld extends IEntityFactory {
   telegraphs: TelegraphSystem;
+  /** Rects of the pogo posts in the current arena layout. */
+  pogoPostRects: Rectangle[];
   player: IEntity | null;
   boss: IEntity | null;
   minions: IEntity[];
@@ -8094,6 +8358,49 @@ class SoundSynth {
     this.drones = new DroneManager(this.ctxManager, this.music);
 
     this.setupDroneEventSubscriptions();
+    this.setupCombatMusicSubscriptions();
+  }
+
+  /** Combat score follows the fight: escalates on phase breaks, fades on victory/defeat, resets on retry. */
+  private setupCombatMusicSubscriptions() {
+    eventBroker.subscribe("BOSS_PHASE_SHIFT", () => {
+      const level = this.music.getCombatLevel();
+      if (level >= 1 && level < 3) this.music.setCombatLevel((level + 1) as 2 | 3);
+    });
+    const fade = () => {
+      if (this.music.getCombatLevel() >= 1) this.music.fadeOutMusic(2.0);
+    };
+    eventBroker.subscribe("RECORD_WIN", fade);
+    eventBroker.subscribe("RECORD_LOSS", fade);
+    eventBroker.subscribe("SESSION_RESET", () => {
+      if (this.music.getCombatLevel() >= 1) this.startCombatMusic();
+    });
+  }
+
+  /** Starts (or restarts) the boss-fight score at phase 1. */
+  public startCombatMusic(): void {
+    this.music.cancelFade();
+    this.music.setCombatLevel(1);
+    if (this.ctxManager.hasUserGestured) {
+      if (this.music.isMusicPlaying) {
+        this.music.fadeInMusic(0.6);
+      } else {
+        this.music.startMusic();
+      }
+    }
+  }
+
+  /** Returns to the cabinet/menu loop. */
+  public startMenuMusic(): void {
+    this.music.cancelFade();
+    this.music.setCombatLevel(0);
+    if (this.ctxManager.hasUserGestured) {
+      if (this.music.isMusicPlaying) {
+        this.music.fadeInMusic(0.6);
+      } else {
+        this.music.startMusic();
+      }
+    }
   }
 
   private setupDroneEventSubscriptions() {
@@ -8529,6 +8836,17 @@ export class StaticMapRenderer {
         }
         sctx.restore();
 
+        // Interior structures carry the crucible's infection tint. Derived from the live solids
+        // (rather than a fixed polygon) so it follows platforms when the arena morphs between phases.
+        sctx.fillStyle = "hsla(330, 28%, 25%, 0.78)";
+        sctx.beginPath();
+        for (const solid of solids) {
+            if (solid.width < 1 || solid.height < 1) continue;
+            const isBoundary = solid.x <= 40 || solid.x + solid.width >= 960 || solid.y <= 40 || solid.y + solid.height >= 920;
+            if (!isBoundary) this.drawRoundedRectPath(sctx, solid.x, solid.y, solid.width, solid.height, 8);
+        }
+        sctx.fill();
+
         // GRAMMAR FIX: Inset line is now Arena Infection (Magenta/Red), NOT Green (Player Agency)
         sctx.strokeStyle = "hsl(336, 42%, 38%)"; 
         sctx.lineWidth = 3.2;
@@ -8536,7 +8854,7 @@ export class StaticMapRenderer {
         sctx.shadowColor = "hsl(330, 28%, 25%)";
         sctx.shadowBlur = 6.4;
         sctx.beginPath();
-        this.drawInnerPerimeterPath(sctx, 1.6, stageIdx);
+        this.drawInnerPerimeterPath(sctx, 1.6, hazards);
         for (const solid of solids) {
             const isBoundary = solid.x <= 40 || solid.x + solid.width >= 960 || solid.y <= 40 || solid.y + solid.height >= 920;
             if (!isBoundary) {
@@ -8585,14 +8903,17 @@ export class StaticMapRenderer {
         ctx.lineTo(x, y + rad); ctx.quadraticCurveTo(x, y, x + rad, y);
     }
 
-    private drawInnerPerimeterPath(ctx: CanvasRenderingContext2D, inset: number, _stageIdx: number) {
-        ctx.moveTo(40 - inset, 40 - inset); 
+    private drawInnerPerimeterPath(ctx: CanvasRenderingContext2D, inset: number, hazards: Rectangle[]) {
+        const pit = hazards.find((h) => h.y >= 900 && h.width > 1);
+        const pitL = pit ? pit.x : 320;
+        const pitR = pit ? pit.x + pit.width : 680;
+        ctx.moveTo(40 - inset, 40 - inset);
         ctx.lineTo(960 + inset, 40 - inset);
         ctx.lineTo(960 + inset, 920 + inset);
-        ctx.lineTo(680 + inset, 920 + inset);
-        ctx.lineTo(680 + inset, 960 + inset);
-        ctx.lineTo(320 - inset, 960 + inset);
-        ctx.lineTo(320 - inset, 920 + inset);
+        ctx.lineTo(pitR + inset, 920 + inset);
+        ctx.lineTo(pitR + inset, 960 + inset);
+        ctx.lineTo(pitL - inset, 960 + inset);
+        ctx.lineTo(pitL - inset, 920 + inset);
         ctx.lineTo(40 - inset, 920 + inset);
         ctx.closePath();
     }
@@ -8636,7 +8957,8 @@ export type TelegraphShape =
   | { kind: "line"; x1: number; y1: number; x2: number; y2: number; width: number }
   | { kind: "ring"; x: number; y: number; radius: number; gapAngle?: number; gapWidth?: number }
   | { kind: "floor"; x: number; y: number; halfWidth: number }
-  | { kind: "zone"; x: number; y: number; radius: number };
+  | { kind: "zone"; x: number; y: number; radius: number }
+  | { kind: "rect"; x: number; y: number; width: number; height: number };
 
 export interface Telegraph {
   shape: TelegraphShape | null;
@@ -8846,6 +9168,17 @@ export function renderTelegraphs(ctx: CanvasRenderingContext2D, telegraphs: read
           ctx.lineTo(ex - dir * 12, shape.y + 2);
           ctx.stroke();
         }
+        break;
+      }
+      case "rect": {
+        ctx.fillStyle = fill + (0.04 + progress * 0.1) + ")";
+        ctx.fillRect(shape.x, shape.y, shape.width, shape.height);
+        ctx.strokeStyle = core + alpha * 0.85 + ")";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -now * 0.08;
+        ctx.strokeRect(shape.x, shape.y, shape.width, shape.height);
+        ctx.setLineDash([]);
         break;
       }
       case "zone": {
@@ -9129,6 +9462,7 @@ import { TelegraphSystem } from "./TelegraphSystem";
 
 export class World implements IWorld {
   public telegraphs: TelegraphSystem = new TelegraphSystem();
+  public pogoPostRects: Rectangle[] = [];
   public player: IEntity | null = null;
   public boss: IEntity | null = null;
   public minions: IEntity[] = [];
@@ -9209,6 +9543,8 @@ export class WorldRenderer {
   private comboPopAt = 0;
   private comboFadeFrom = 0;
   private comboFadeAt = 0;
+  private arenaBanner: string | null = null;
+  private arenaBannerAt = 0;
   private staticMap: StaticMapRenderer;
   private entityRenderer: EntityRenderer;
   private particleRenderer: ParticleRenderer;
@@ -9222,6 +9558,50 @@ export class WorldRenderer {
 
   public getCanvas(): HTMLCanvasElement {
     return this.ctx.canvas;
+  }
+
+  /** Shows the arena's new name across the crucible for a few seconds (null clears it). */
+  public showArenaBanner(name: string | null): void {
+    this.arenaBanner = name;
+    this.arenaBannerAt = performance.now();
+  }
+
+  private renderArenaBanner(now: number) {
+    if (!this.arenaBanner) return;
+    const t = (now - this.arenaBannerAt) / 1000;
+    const total = 2.8;
+    if (t >= total) {
+      this.arenaBanner = null;
+      return;
+    }
+    const fadeIn = Math.min(1, t / 0.25);
+    const fadeOut = Math.min(1, (total - t) / 0.6);
+    const opacity = Math.min(fadeIn, fadeOut);
+    const ctx = this.ctx;
+    const y = 330;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = "rgba(6, 7, 10, 0.72)";
+    ctx.fillRect(40, y - 34, UNITS.WORLD_SIZE - 80, 68);
+    ctx.strokeStyle = "hsla(350, 82%, 58%, 0.7)";
+    ctx.lineWidth = 2;
+    const reveal = (UNITS.WORLD_SIZE - 80) * Math.min(1, t / 0.5);
+    ctx.beginPath();
+    ctx.moveTo(UNITS.WORLD_HALF_SIZE - reveal / 2, y - 34);
+    ctx.lineTo(UNITS.WORLD_HALF_SIZE + reveal / 2, y - 34);
+    ctx.moveTo(UNITS.WORLD_HALF_SIZE - reveal / 2, y + 34);
+    ctx.lineTo(UNITS.WORLD_HALF_SIZE + reveal / 2, y + 34);
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 12px monospace";
+    ctx.fillStyle = "hsla(350, 82%, 70%, 0.85)";
+    ctx.fillText("THE CRUCIBLE SHIFTS", UNITS.WORLD_HALF_SIZE, y - 14);
+    ctx.font = "900 26px monospace";
+    ctx.fillStyle = "hsl(0, 0%, 96%)";
+    ctx.fillText(this.arenaBanner, UNITS.WORLD_HALF_SIZE, y + 10);
+    ctx.restore();
   }
 
   public resetCache(): void {
@@ -9468,6 +9848,7 @@ export class WorldRenderer {
     this.particleRenderer.renderParticles(particles, alpha);
 
     this.renderComboReadout(nowTime);
+    this.renderArenaBanner(nowTime);
 
     if (bossDeathTimer >= 0 && bossDeathPos) {
       CinematicDeathRenderer.render(this.ctx, world, bossDeathTimer, bossDeathPos, alpha);
@@ -9905,6 +10286,18 @@ export class MusicSequencer {
   public musicArpSynth!: Tone.PolySynth;
   private bassSeq!: Tone.Sequence<string>;
   private arpSeq!: Tone.Sequence<string>;
+  private pulseSynth!: Tone.MembraneSynth;
+  private pulseSeq!: Tone.Sequence<string>;
+  private drivingBassSeq!: Tone.Sequence<string>;
+
+  /**
+   * 0 = menu/cabinet loop, 1-3 = boss phases. Each level raises tempo and opens the bass
+   * filter; phase 2 adds a pulse, phase 3 switches to driving eighth-note bass with the
+   * C harmonic-minor (B natural) turnaround described in MUSIC_ARCHITECTURE.txt.
+   */
+  private combatLevel: 0 | 1 | 2 | 3 = 0;
+  private static readonly LEVEL_BPM = [135, 132, 142, 152];
+  private static readonly LEVEL_BASS_CUTOFF = [350, 380, 540, 780];
 
   public isMusicPlaying: boolean = false;
 
@@ -9934,11 +10327,18 @@ export class MusicSequencer {
       this.musicArpSynth.connect(delay);
     }
 
+    this.pulseSynth = new Tone.MembraneSynth({
+      pitchDecay: 0.04,
+      octaves: 5,
+      envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.1 },
+      volume: -9,
+    }).connect(musicGain);
+
     this.setupMusicSequences();
+    this.applyCombatLevel(false);
 
     if (this.isMusicPlaying) {
-      this.bassSeq.start(0);
-      this.arpSeq.start(0);
+      this.startSequences();
       Tone.getTransport().start();
       this.fadeInMusic(0.4);
     }
@@ -9974,7 +10374,59 @@ export class MusicSequencer {
       "2n"
     );
 
-    Tone.getTransport().bpm.value = 135;
+    // Pulse on every beat with a ghost hit on the "and" of 4.
+    this.pulseSeq = new Tone.Sequence<string>(
+      (time, hit) => {
+        if (hit === "x") this.pulseSynth.triggerAttackRelease("C1", "8n", time);
+        else if (hit === "o") this.pulseSynth.triggerAttackRelease("C1", "16n", time, 0.35);
+      },
+      ["x", "-", "x", "-", "x", "-", "x", "o"],
+      "8n"
+    );
+
+    const drivingBass = [
+      "C2", "C3", "C2", "C3", "D#2", "D#3", "D#2", "D#3",
+      "F2", "F3", "F2", "F3", "G1", "G2", "B1", "B2",
+    ];
+    this.drivingBassSeq = new Tone.Sequence<string>(
+      (time, note) => {
+        this.musicBassSynth.triggerAttackRelease(note, "16n", time);
+      },
+      drivingBass,
+      "8n"
+    );
+
+    Tone.getTransport().bpm.value = MusicSequencer.LEVEL_BPM[this.combatLevel];
+  }
+
+  private startSequences() {
+    this.bassSeq.start(0);
+    this.arpSeq.start(0);
+    this.pulseSeq.start(0);
+    this.drivingBassSeq.start(0);
+  }
+
+  private applyCombatLevel(ramp: boolean) {
+    const level = this.combatLevel;
+    const transport = Tone.getTransport();
+    const bpm = MusicSequencer.LEVEL_BPM[level];
+    if (ramp) transport.bpm.rampTo(bpm, 2.5);
+    else transport.bpm.value = bpm;
+
+    this.musicBassSynth.filterEnvelope.baseFrequency = MusicSequencer.LEVEL_BASS_CUTOFF[level];
+    this.pulseSeq.mute = level < 2;
+    this.drivingBassSeq.mute = level < 3;
+    this.bassSeq.mute = level >= 3;
+  }
+
+  public setCombatLevel(level: 0 | 1 | 2 | 3) {
+    if (level === this.combatLevel) return;
+    this.combatLevel = level;
+    if (this.ctxManager.initialized) this.applyCombatLevel(true);
+  }
+
+  public getCombatLevel(): 0 | 1 | 2 | 3 {
+    return this.combatLevel;
   }
 
   public startMusic() {
@@ -9983,8 +10435,7 @@ export class MusicSequencer {
     this.isMusicPlaying = true;
 
     if (this.ctxManager.initialized) {
-      this.bassSeq.start(0);
-      this.arpSeq.start(0);
+      this.startSequences();
       Tone.getTransport().start();
       this.fadeInMusic(0.4);
     }
@@ -9994,21 +10445,33 @@ export class MusicSequencer {
     if (this.ctxManager.initialized) {
       this.bassSeq.stop();
       this.arpSeq.stop();
+      this.pulseSeq.stop();
+      this.drivingBassSeq.stop();
       Tone.getTransport().stop();
     }
     this.isMusicPlaying = false;
   }
 
+  private fadeToken = 0;
+
   public fadeOutMusic(duration: number = 1.5) {
     if (!this.ctxManager.initialized || !this.isMusicPlaying) return;
     this.ctxManager.musicGain.volume.rampTo(-120, duration);
+    const token = ++this.fadeToken;
     setTimeout(
       () => {
+        // A restart during the fade (e.g. instant retry) cancels the pending stop.
+        if (token !== this.fadeToken) return;
         this.stopMusic();
         this.ctxManager.updateVolumes();
       },
       duration * 1000 + 100
     );
+  }
+
+  /** Cancels any pending fade-out stop. */
+  public cancelFade() {
+    this.fadeToken++;
   }
 
   public fadeInMusic(duration: number = 0.4) {
@@ -11082,7 +11545,7 @@ export function getColorHSL(role: ColorRole, variant: "core" | "light" | "dark" 
   }
   return base;
 }
-`,"src/core/design/GauntletStages.ts":`import { LevelConfig } from "../levelData";
+`,"src/core/design/GauntletStages.ts":`import { LevelConfig, SpawnAnchor } from "../levelData";
 import { Rectangle } from "../Interfaces";
 
 export interface VisualShape {
@@ -11094,7 +11557,24 @@ export interface VisualShape {
     infectionSeams?: boolean;
 }
 
+/**
+ * Arena geometry the crucible morphs into when the boss reaches a new phase.
+ * Outer walls/ceiling stay fixed; interior pieces interpolate from the previous layout.
+ */
+export interface PhaseLayout {
+  name: string;
+  solids: Rectangle[];
+  onewayPlatforms: Rectangle[];
+  hazards: Rectangle[];
+  dissolvePlatforms?: Rectangle[];
+  pogoPosts?: Rectangle[];
+  dashResetGates?: Rectangle[];
+  spawnAnchors?: SpawnAnchor[];
+}
+
 export interface StageConfig extends LevelConfig {
+  /** Layouts for boss phases 2 and 3. Phase 1 is the stage's own geometry. */
+  phaseLayouts?: { 2?: PhaseLayout; 3?: PhaseLayout };
   visualShapes?: VisualShape[];
   id: string;
   title: string;
@@ -11191,19 +11671,89 @@ export const GAUNTLET_STAGES: StageConfig[] = [
     dashResetGates: [
       { x: 480, y: 280, width: 40, height: 40 }
     ],
-    visualShapes: [
-      {
-        type: "organic",
-        colorRole: "arena-infection",
-        infectionSeams: true,
-        points: [
-          { x: 340, y: 640 },
-          { x: 660, y: 640 },
-          { x: 660, y: 672 },
-          { x: 340, y: 672 }
-        ]
-      }
-    ]
+    phaseLayouts: {
+      // Phase 2 — The Shifting Redoubt: the bridge splits into staggered bastions,
+      // catwalks tilt to opposite heights and twin pogo posts open cross-ups over the pit.
+      2: {
+        name: "THE SHIFTING REDOUBT",
+        solids: [
+          { x: 0, y: 920, width: 320, height: 80 },
+          { x: 680, y: 920, width: 320, height: 80 },
+          { x: 320, y: 960, width: 360, height: 40 },
+          { x: 0, y: 0, width: 1000, height: 40 },
+          { x: 0, y: 0, width: 40, height: 1000 },
+          { x: 960, y: 0, width: 40, height: 1000 },
+          { x: 300, y: 690, width: 150, height: 32 },
+          { x: 560, y: 600, width: 150, height: 32 },
+        ],
+        onewayPlatforms: [
+          { x: 40, y: 500, width: 220, height: 16 },
+          { x: 740, y: 390, width: 220, height: 16 },
+        ],
+        hazards: [{ x: 320, y: 920, width: 360, height: 80 }],
+        dissolvePlatforms: [{ x: 390, y: 430, width: 200, height: 16 }],
+        pogoPosts: [
+          { x: 350, y: 800, width: 52, height: 30 },
+          { x: 598, y: 780, width: 52, height: 30 },
+        ],
+        dashResetGates: [{ x: 480, y: 260, width: 40, height: 40 }],
+        spawnAnchors: [
+          { id: "left-catwalk", x: 150, y: 452, tags: ["high", "left", "perch"] },
+          { id: "right-catwalk", x: 850, y: 342, tags: ["high", "right", "perch"] },
+          { id: "left-bastion", x: 375, y: 642, tags: ["mid", "left", "ground"] },
+          { id: "right-bastion", x: 635, y: 552, tags: ["mid", "right", "ground"] },
+          { id: "left-ground", x: 184, y: 872, tags: ["low", "left", "ground"] },
+          { id: "right-ground", x: 816, y: 872, tags: ["low", "right", "ground"] },
+          { id: "upper-air-left", x: 288, y: 304, tags: ["air", "left", "ambush"] },
+          { id: "upper-air-right", x: 712, y: 304, tags: ["air", "right", "ambush"] },
+          { id: "center-air", x: 500, y: 264, tags: ["air", "center", "elite"] },
+        ],
+      },
+      // Phase 3 — The Aphelion Sky-Circuit: the floor margins retreat, the pit widens and an
+      // upper circuit of perches, dissolving steps, twin dash gates and pogo anchors rewards staying airborne.
+      3: {
+        name: "THE APHELION SKY-CIRCUIT",
+        solids: [
+          { x: 0, y: 920, width: 260, height: 80 },
+          { x: 740, y: 920, width: 260, height: 80 },
+          { x: 260, y: 960, width: 480, height: 40 },
+          { x: 0, y: 0, width: 1000, height: 40 },
+          { x: 0, y: 0, width: 40, height: 1000 },
+          { x: 960, y: 0, width: 40, height: 1000 },
+          { x: 190, y: 640, width: 120, height: 24 },
+          { x: 690, y: 640, width: 120, height: 24 },
+        ],
+        onewayPlatforms: [
+          { x: 40, y: 430, width: 150, height: 16 },
+          { x: 810, y: 430, width: 150, height: 16 },
+        ],
+        hazards: [{ x: 260, y: 920, width: 480, height: 80 }],
+        dissolvePlatforms: [
+          { x: 300, y: 330, width: 110, height: 16 },
+          { x: 590, y: 330, width: 110, height: 16 },
+        ],
+        pogoPosts: [
+          { x: 474, y: 560, width: 52, height: 30 },
+          { x: 340, y: 790, width: 52, height: 30 },
+          { x: 608, y: 790, width: 52, height: 30 },
+        ],
+        dashResetGates: [
+          { x: 240, y: 210, width: 40, height: 40 },
+          { x: 720, y: 210, width: 40, height: 40 },
+        ],
+        spawnAnchors: [
+          { id: "left-catwalk", x: 115, y: 382, tags: ["high", "left", "perch"] },
+          { id: "right-catwalk", x: 885, y: 382, tags: ["high", "right", "perch"] },
+          { id: "left-perch", x: 250, y: 592, tags: ["mid", "left", "perch"] },
+          { id: "right-perch", x: 750, y: 592, tags: ["mid", "right", "perch"] },
+          { id: "left-ground", x: 150, y: 872, tags: ["low", "left", "ground"] },
+          { id: "right-ground", x: 850, y: 872, tags: ["low", "right", "ground"] },
+          { id: "upper-air-left", x: 300, y: 230, tags: ["air", "left", "ambush"] },
+          { id: "upper-air-right", x: 700, y: 230, tags: ["air", "right", "ambush"] },
+          { id: "center-air", x: 500, y: 200, tags: ["air", "center", "elite"] },
+        ],
+      },
+    },
   }
 ];
 `,"src/core/effects/CinematicDeathRenderer.ts":`import { Software3DRenderer } from "../visuals/Software3DRenderer";
@@ -14520,8 +15070,7 @@ import { PhysicsComponent } from "@/entities/components/PhysicsComponent";
 import { HealthComponent } from "@/entities/components/HealthComponent";
 import { setVec } from "@/core/VecUtils";
 import { selectBestAttack, BossAttackContext, IBossAttackState } from "./BossAttackPatterns";
-import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
-import { GAUNTLET_STAGES } from "@/core/design/GauntletStages";
+import { useGameplayStore } from "@/store/useGameStore";
 import { MinionFactory } from "./MinionFactory";
 
 export abstract class BossState implements IState {
@@ -15186,9 +15735,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
   /** Targets the active stage's pogo post (previously read a non-existent stage index and would crash). */
   private getPogoTaxX(): number {
-    const stageIdx = useSessionStore.getState().currentStageIndex;
-    const stage = GAUNTLET_STAGES[stageIdx] ?? GAUNTLET_STAGES[0];
-    const posts = stage.pogoPosts ?? [];
+    const posts = this.owner.world.pogoPostRects;
     if (posts.length === 0) return UNITS.WORLD_HALF_SIZE;
     const player = this.owner.world.player;
     // Tax the post nearest the player.
@@ -19763,12 +20310,11 @@ import { soundSynth } from "@/core/SoundSynth";
 export function useMusicLifecycle(isPlayingScreen: boolean) {
   useEffect(() => {
     if (isPlayingScreen) {
-      soundSynth.stopMusic();
+      // The C-minor score now plays under the fight and escalates with each boss phase.
+      soundSynth.startCombatMusic();
     } else {
       soundSynth.setCabinetMuffle(true);
-      if (soundSynth.hasUserGestured) {
-        soundSynth.startMusic();
-      }
+      soundSynth.startMenuMusic();
     }
   }, [isPlayingScreen]);
 }
