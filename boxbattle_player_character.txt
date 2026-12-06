@@ -1,0 +1,317 @@
+BOX BATTLE - PLAYER CHARACTER REFERENCE
+Source: github.com/stevencasteel/boxbattle (main branch, read directly from the code)
+Files read: Player.ts, PlayerInputHandler.ts, PlayerCombatHandler.ts, PlayerVisuals.ts,
+BaseEntity.ts, Physics/Dash/Melee/Fireball/Heal/Health components, HazardSystem.ts,
+MinionCollisionSystem.ts, Boss.ts (contact knockback), Units.ts.
+Units: 1 unit = 1 pixel. Times in seconds. Sim runs at a fixed 60 Hz.
+
+Note: values marked (inferred) are my reading of the math, not something observed
+in play.
+
+
+======================================================================
+PART 1 - MECHANICS AND TUNING
+======================================================================
+
+1. BODY AND PHYSICS
+-------------------
+Hitbox ................ 40 x 40
+Max HP ................ 5
+Move speed ............ 360
+Horizontal smoothing .. v += (target - v) * rate * dt
+                        accel rate 12 (input held), decel rate 16 (no input)
+Gravity ............... 1200 base
+Collision ............. swept AABB, up to 3 iterations per step
+Ground check .......... 1 px below the feet
+One-way platforms ..... solid only when falling, and only if the feet were within
+                        2 px above the platform top
+
+Gravity modifiers (checked in this order, first match wins):
+  Wall sliding ............................ 650
+  Down-attack swing (pogo) ................ 1200 x 0.85
+  Near jump apex (|vy| < 120, airborne) ... 1200 x 0.65  (hang time)
+  Falling while holding Down .............. 1200 x 1.4   (fast fall)
+  Otherwise ............................... 1200
+
+
+2. JUMPING
+----------
+Jump force ............ 544 upward (about 123 px of height at flat gravity;
+                        slightly more with the apex hang)
+Variable height ....... releasing Jump while rising: vy *= 0.4
+Coyote time ........... 0.15
+Input buffer .......... 100 ms (jump, dash, attack)
+Double jump ........... one air jump at full jump force
+                        refreshes on: ground, wall contact, pogo
+
+When Jump is pressed, the first matching branch runs:
+  1. Down + standing on a one-way platform -> drop through
+  2. Down + grounded + 1 or more heal charge + HP below max -> start heal
+  3. Coyote time left -> ground jump
+  4. Wall coyote time left -> wall jump
+  5. Double jump available -> double jump
+
+Drop-through: platform collision off for 0.25, y += 12, vy = 180.
+"Standing on" means the feet are within 12 px of the platform top.
+
+
+3. WALL SLIDE AND WALL JUMP
+---------------------------
+Slide requires ... airborne, vy > 0, wall contact within the last 0.1, and the
+                   stick held toward the wall
+Slide effect ..... fall speed capped at 96, gravity drops to 650
+Wall coyote ...... 0.1
+Wall jump ........ vy = -544 (same as a normal jump), vx = 1320 away from the wall
+                   Does NOT require holding toward the wall, only recent contact.
+Wall contact refreshes the double jump and the dash charge.
+The 1320 horizontal kick is smoothed back toward your input at rate 12, so it
+fades quickly, roughly a tenth of a second (inferred).
+
+
+4. DASH
+-------
+Speed ............. 1120
+Duration .......... 0.15 (about 168 px)
+Cooldown .......... 0.5
+Charges ........... one; recharges on ground, wall contact, or pogo
+Direction ......... horizontal axis plus Up or Down, normalized
+                    Up beats Down; no input = facing direction
+Exit momentum ..... keeps 65% of horizontal speed (plus a 0.18 steering lockout)
+                    keeps 40% of vertical speed
+Invincibility ..... none found in the code
+Can't dash while healing. Dash is buffered (100 ms).
+
+
+5. MELEE (one button, three directions)
+---------------------------------------
+Direction rules ... Down only while airborne -> down swing
+                    Up held -> up swing
+                    otherwise -> side swing (so Down on the ground = side)
+Active window ..... 0.09
+Cooldown .......... 0.15
+Hits per swing .... 1
+Reach ............. radius 76 + half the target's size
+                    side swing: reach center 28 px ahead of you
+                    up swing: reach center 28 px above you
+Damage ............ 1 normally
+                    5 inside the sweet spot (within 60 px of the reach center)
+Self recoil on hit  200 backward on a sweet-spot hit, 90 otherwise
+                    airborne: also vy clamps to -120 or higher (a small pop)
+                    steering lockout 0.15 after a hit
+Deflection ........ side and up swings destroy boss projectiles
+During a swing .... input steering is ignored; friction 2000 slows you
+
+
+6. POGO (down attack)
+---------------------
+Hitbox ............ 72 x 35.6, centered on you horizontally,
+                    starting 12 px below your feet
+Hits .............. enemies (1 damage), boss projectiles, solids,
+                    one-way platforms, spikes (hazards)
+Rebound ........... vy = -450, nudge up 2 px
+Refreshes ......... double jump and dash charge
+Camera shake ...... 4 for 0.08
+
+
+7. CHARGE SHOT (same button as melee)
+-------------------------------------
+Pressing Attack triggers a swing and starts the charge at the same time.
+
+                 Level 1        Level 2
+Hold time        0.35           1.12
+Damage           1              3
+Speed            800            900
+Lifespan         2.0            3.0
+Size             16 x 16        36 x 36
+Self recoil      130            320
+Upward lift      70             150
+Steering lockout 0.22           0.35
+
+- Releasing before 0.35 fires nothing (cancel effect plays if held 0.12 or more).
+- Aim = held direction (Down only counts while airborne); defaults to facing.
+- Projectile spawns 30 px from your center.
+- Recoil: vx -= dirX * recoil; vy -= (lift + dirY * recoil).
+  A level 2 shot straight down gives about 470 upward (close to a pogo) but does
+  not refresh the double jump or dash.
+- Taking damage cancels a charge.
+
+
+8. DETERMINATION HEAL
+---------------------
+Heal charges ...... max 3
+Gaining charges ... +1 per 5 determination events
+                    (melee hit, pogo hit, projectile deflection; I did not check
+                    whether fireball hits count - that lives in Projectile.ts)
+Activation ........ hold Down + press Jump while grounded, with 1 or more
+                    charge and HP below max
+Duration .......... 2.0, rooted in place
+Result ............ +1 HP, -1 charge
+Cancel ............ releasing either key, or taking damage
+
+
+9. DAMAGE, INVINCIBILITY, KNOCKBACK
+-----------------------------------
+Invincibility ..... 1.5 after a hit
+Control lockout ... 0.15 (hurt timer); knockback friction 800
+Contact damage .... minion 1; boss 1 (2 during lunge or melee state); spikes 1
+
+Knockback (set by the attacker):
+  Minion body ....... vx 450 away,   vy -350
+  Lancer lance ...... vx 650 forward, vy -350
+  Boss body ......... vx 500 away,   vy -400
+  Spikes ............ vy -550 (only triggers while falling onto them)
+
+Recoil timer: after a charge shot, dash, or melee hit, steering rate drops to 15%
+for 0.15-0.35 so your input does not instantly cancel the recoil.
+
+
+======================================================================
+PART 2 - DEFORMATION AND ANIMATION
+======================================================================
+
+10. HOW THE DEFORMATION WORKS
+-----------------------------
+Squash and stretch is a spring on the drawn scale, separate from the hitbox.
+  - visualScale (x, y) is how the box is drawn; 1.0 = normal.
+  - Events set visualScale and/or scaleVelocity directly (instant pops).
+  - Every frame a spring pulls it back to the target (1, 1):
+        stiffness 180, damping 12
+    My calculation from those numbers: underdamped, damping ratio about 0.45,
+    overshoot about 21% of the initial deformation, one wobble cycle about 0.5 s,
+    and it settles in roughly half a second (inferred).
+  - Scale is anchored at the FEET when drawn, so squashes press into the floor and
+    stretches grow upward.
+  - Rotation has its own spring: stiffness 240, damping 16 (damping ratio about
+    0.52, overshoot about 15%).
+  - The box is drawn as a pseudo-3D cube with yaw and pitch tilt:
+        yaw   = 0.15 * facing + (vx / 1120) * 0.35
+        pitch = 0.08 + (vy / 1200) * 0.22
+    So the cube turns to show a side as you run or dash (up to about 20 degrees
+    extra at dash speed) and tips back or forward with vertical speed.
+  - Lean (rotation target): grounded = move axis * 0.12 rad (about 7 degrees);
+    airborne = sign(vx) * min(0.08, |vx|/1000 * 0.08) (about 4.6 degrees max).
+  - Body color is green hsl(142, 71%, 58%).
+
+Format below: scale as (x, y). 1.0 is neutral. Lower x / higher y = tall and thin.
+
+
+11. JUMP, LAND, WALL
+--------------------
+Ground jump ....... scale (0.82, 1.18), dust puff at the feet
+Wall jump ......... scale (0.82, 1.18), vertical dust on the wall side
+Double jump ....... scale (0.82, 1.18) plus an expanding green ellipse disk at the
+                    feet: lasts 0.22, radius 18 -> 62, flat (0.28 aspect), fades
+                    from 0.8 alpha; thin inner ring at 0.6 of the radius
+
+Landing (only if airtime was over 0.15):
+    speedFactor = max(0, (maxFallSpeed - 120) / 680)
+    factor = min(1, 0.3 * speedFactor + 0.7 * speedFactor^2)
+    scale  = (1 + 0.28 * factor, 1 - 0.28 * factor)      max (1.28, 0.72)
+    scaleVelocity = (10 * factor, -18 * factor)
+    horizontal velocity *= (1 - 0.8 * factor)             hard landings scrub speed
+    plus dust at the feet and a landing sound
+  Examples (computed):
+    fall speed 400  -> factor 0.24 -> scale about (1.07, 0.93)
+    fall speed 600  -> factor 0.56 -> scale about (1.16, 0.84)
+    fall speed 800+ -> factor 1.00 -> scale (1.28, 0.72)
+  Landings under factor 0.01 do nothing.
+
+Wall impact (first frame touching a wall while airborne):
+    scale (0.76, 1.24), dust and white sparks at the wall
+
+Wall press / slide: the code sets a target of (0.91, 1.09) when pressing into a
+  wall and (0.85, 1.15) while sliding, plus yellow sparks (35% chance per frame)
+  while sliding. HOWEVER, updateRotation() runs afterward each frame and resets
+  the target to (1, 1) whenever you are not charging, so the sustained wall-press
+  stretch appears to be overwritten. The sparks still fire. This looks like a bug
+  (inferred from reading the order of calls).
+
+
+12. DASH
+--------
+Start ............. scale (1.25, 0.75) - wide and flat; 0.035 hit-stop
+Afterimages ....... a green ghost cube every 0.025, starting at 0.6 opacity and
+                    fading at 5 per second (about 0.12 life), drawn with the same
+                    cube shape and the player's current scale
+Trail ............. faint white sparks (0.22 alpha) streaming opposite the dash
+Recharge .......... sound only, no deformation
+
+
+13. ATTACKS
+-----------
+Side swing ........ scale (1.06, 0.94), scaleVelocity (facing * 4, 1.5)
+Up swing .......... scale (0.92, 1.08), scaleVelocity (1.5, -5)
+Down swing ........ scale (0.92, 1.08), scaleVelocity (1.5, +5)
+Pogo rebound ...... no scale change; camera shake 4 for 0.08
+Slash visuals:
+  Side: a 180 degree crescent sweeps over 0.09 (outer radius 76, inner 20),
+        centered 28 px ahead of you, fading as it goes
+  Up / down: an expanding half-ring centered 28 px above / below you,
+        radius 30 -> 95, inner radius 15 -> 30, fading over 0.09
+Hit confirm: green spark at the target; sweet-spot hits add camera shake 8 for 0.15
+
+Charge shot fired:
+  Level 1: scale (0.96, 1.04), scaleVelocity (8, -8),
+           angular kick = -dirX * 6, short green muzzle flash
+  Level 2: scale (0.90, 1.10), scaleVelocity (16, -16),
+           angular kick = -dirX * 14, larger yellow muzzle flash
+  The angular kick tips the cube backward, opposite the firing direction.
+
+
+14. CHARGING AND HEALING
+------------------------
+While charging (target scale is driven by a pulse, ramping with progress):
+    pulse = sin(t * 0.045) * 0.03 * progress
+    scale target = (1 - pulse + shiver, 1 + pulse + shiver)
+    shiver = random +/-0.6% (also scaled by progress)
+    rotation wobble = sin(t * 0.09) * 0.02 * progress
+    So at full charge the box breathes about +/-3% and shakes slightly.
+  Glow core radius 8 + progress * 14, green radial gradient
+  Inward-flying line sparks; at level 2 also outward cyan streaks and
+    camera-shake pulses (2.5)
+  Past 50% charge: random lightning arcs (1 at level 1, up to 3 at level 2)
+  Charge reaches level 2 (CHARGE_MAXED): scale (1.10, 0.90),
+    scaleVelocity (-10, +10), camera shake 4 for 0.12
+  Cancel: green radial spark burst, camera shake 2
+
+While healing (scale is set directly each frame):
+    x = 1 + sin(t * 0.045) * 0.015 * progress
+    y = 1 - sin(t * 0.045) * 0.015 * progress    (about +/-1.5% breathing at the end)
+  Layered purple flame aura behind the box: grows from 1.15x to 1.9x width and
+    1.1x to 1.65x height, with jagged animated edges
+  Random camera shake 0.5 -> 4 amplitude, rising purple sparks, inward streaks
+  Heal complete: scale (0.90, 1.10), scaleVelocity (6, -12), camera shake 10
+    for 0.35, purple + green blasts and spark rings
+  Heal cancel: purple spark burst, camera shake 4 for 0.15
+At full heal charges (3): three small purple squares orbit the body.
+
+
+15. GETTING HIT
+---------------
+Contact damage (minion or boss):
+  - The player code applies NO squash for these hits. The deformation is the
+    knockback motion plus the effects below.
+  - The cube turns pure white for 0.12 (hit flash).
+  - Camera: shake 15 for 0.3, pushed away from the boss, plus 0.08 hit-stop
+    and medium haptic.
+  - 0.15 of control lockout, with knockback friction 800.
+  - Heal and charge are canceled.
+  - There is no blinking or transparency during the 1.5 of invincibility;
+    I found nothing in the draw code for it.
+
+Spikes:
+  - scale (0.5, 1.5) with scaleVelocity (10, -15) - the strongest deformation in
+    the game: half-width and 50% taller, then it springs back with overshoot.
+  - vy = -550, heavy haptic.
+  - Same white flash, camera shake, and hit-stop as above.
+
+
+======================================================================
+16. THINGS WORTH CHECKING IN THE CODE
+======================================================================
+1. Wall-press stretch is overwritten by updateRotation() (see section 11).
+2. pogoEnemies() calls takeDamage() with no source position, so it defaults to
+   (0, 0). The boss's hurt reaction then probably always knocks it away from the
+   left edge of the arena instead of away from you.
+3. Player.jumpBufferTimer is set and decremented but never read for jumping.
+   The working buffer is the 100 ms one in inputProvider.

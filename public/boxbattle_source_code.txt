@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 6/10/2026, 3:40:15 PM
+ [SYSTEM] Generated: 8/22/2026, 9:28:22 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -346,7 +346,7 @@ _Key bindings are fully customizable inside the Options menu._
 1.8  Local Testing
      All verification must be supported by running the local Vite server 
      development commands (`npm run dev`) and verifying build stability 
-     (`npm run build`).
+     (`npm run check`).
 
 1.9  Line Diagnostics for Debugging
      When debugging or analyzing an error/crash stack trace where the exact 
@@ -411,6 +411,37 @@ _Key bindings are fully customizable inside the Options menu._
      tabs will prevent the terminal from recognizing the block boundary, 
      causing terminal lockup or truncation.
 
+2.9  Strict TypeScript Constraints
+     Always comply with strict compiler rules (such as 'noUnusedLocals', 'noUnusedParameters',
+     and '@typescript-eslint/no-explicit-any') by stripping unused variables, constants, or imports,
+     and completely avoiding explicit 'any' type declarations. If a general or dynamically resolved
+     type is required, store references as 'unknown' and perform type assertions, narrow type guards,
+     or implement clean generic abstractions to ensure type-safe interfaces. When modifying or expanding
+     strongly typed configurations, nested structures, or read-only literals (e.g., 'as const'), verify
+     that all symmetrically accessed keys exist across all related record types or union branches to
+     prevent compile-time property errors (TS2339).
+
+
+2.10 Colored Terminal Status Feedback
+     Always append a native shell conditional verification check to the end of any file operation (creation, overwrite, or patch script) using printf to output immediate, color-coded visual status.
+     - Format: Chain the check using '&&' for success and '||' for failure.
+     - Styling: Use Bold High-Contrast Green (\x1b[1;32m) with checkmark (\u2714) for success, highlighting the file path in Bold High-Contrast Gold/Yellow (\x1b[1;33m). Use Bold High-Contrast Red (\x1b[1;31m) with a cross (\u2716) for failure.
+     - Template: && [ -f path/to/file ] && printf "\x1b[1;32m\u2714 SUCCESS: \x1b[1;33mpath/to/file\x1b[1;32m written.\x1b[0m\n" || printf "\x1b[1;31m\u2716 ERROR: Failed to write path/to/file\x1b[0m\n"
+
+
+2.11 Multi-line Markdown & Command Chaining
+     - Markdown Escaping: When outputting markdown (.md) documents containing nested code blocks inside
+       a single terminal command block, the outer chat code block must use three backticks (```) as the
+       standard start and EOF. To prevent nested code blocks (which must use four backticks) from prematurely
+       terminating the chat code block, write them as placeholders (e.g., '____') in the heredoc, and
+       append a node one-liner on the exact same execution line to programmatically replace '____' with
+       four literal backticks using hex:
+       node -e 'import fs from "fs"; const f = "./path/to/file.md"; fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/____/g, "\x60\x60\x60\x60"));'
+     - Syntax-Safe Operator Chaining: Never start a new physical line with logical operators like '&&' or
+       '||' inside shell execution blocks, as this causes shell parsers (like Zsh) to throw immediate syntax
+       errors (e.g., 'zsh: parse error near &&'). Always chain commands continuously on the same physical
+       line using '&&' or escape the newline characters with an explicit backslash (\) at the end of the
+       previous command line.
 
 3. REMOTE INSPECTION & EDITING TECHNIQUES
 -----------------------------------------
@@ -447,8 +478,8 @@ protocol based on scope:
        ENDOFSCRIPT
        node ./patch.js && rm ./patch.js
 
-3.5  Build Verification
-     Validate all TypeScript compilations and bundler configurations after any 
+3.5  Static Analysis & Verification
+     Validate all TypeScript compilations and static analysis rules after any 
      file updates before concluding:
        npm run build
 
@@ -1306,10 +1337,11 @@ export default defineConfig([
     "predev": "node scripts/generate_manifest.js && node scripts/create_source_context.js",
     "dev": "vite",
     "prebuild": "node scripts/generate_manifest.js && node scripts/create_source_context.js",
-    "build": "eslint . && tsc -b && vite build",
+    "build": "npm run check && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{js,ts,html,json,md}\""
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{js,ts,html,json,md}\"",
+    "check": "tsc -b && eslint ."
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.0",
