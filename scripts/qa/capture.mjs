@@ -48,6 +48,7 @@ const SHOTS = [
   { file: "03_telegraph.png", scenario: "telegraph", note: "Boss wind-up: telegraph visible, attack not yet committed" },
   { file: "04_attack_peak.png", scenario: "attackPeak", note: "Boss attack committed: projectiles mid-flight, player dashing" },
   { file: "05_phase_break.png", scenario: "phaseBreak", note: "Phase 1->2 break: projectile wipe and arena mid-morph" },
+  { file: "05b_phase2_combat.png", scenario: "phase2Combat", note: "Phase 2 in play: redoubt layout, phase-2 roster, column attack around the player" },
   { file: "06_climax.png", scenario: "climax", note: "Phase 3 climax: final arena layout, densest pattern at peak" },
   { file: "07_boss_death.png", scenario: "killBoss", prelude: "reachPhase3", preludeWaitMs: 3300, note: "Killing blow in phase 3: boss death cinematic at its peak" },
   { file: "08_victory.png", scenario: "victory", note: "Victory result overlay after the death cinematic" },

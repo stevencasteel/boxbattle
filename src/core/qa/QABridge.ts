@@ -301,11 +301,13 @@ class QABridgeImpl {
     attackPeak: () => {
       this.restoreState();
       this.stepSim(2.2);
-      this.placePlayer(200, PLAYER_FLOOR_Y, 1);
+      // Player holds the centre bridge (top y=640) ~260px from the ring's hover anchor.
+      this.placePlayer(430, 620, 1);
       this.placeBoss(640, 880);
       this.forceBossAttack("APHELION_RING");
       this.stepUntil(() => !this.isBossWindingUp(), 2);
-      this.stepSim(0.3);
+      // Dash the instant the ring closes in.
+      this.stepUntil(() => this.nearestBossShotDistance() < 150, 1.5);
       this.hold("MOVE_RIGHT");
       this.tap("DASH", TICK * 5);
       this.release("MOVE_RIGHT");
@@ -328,15 +330,33 @@ class QABridgeImpl {
     /** Phase 3 climax: final arena, densest bullet pattern at peak. */
     climax: () => {
       this.reachPhase3();
-      this.placePlayer(220, PLAYER_FLOOR_Y, 1);
+      // Player on the left ledge (P3 solid x 190-310, top y=640), ~280px from the phase-3 hover anchor.
+      this.placePlayer(250, 620, 1);
       this.forceBossAttack("GAP_RING");
       this.stepUntil(() => !this.isBossWindingUp(), 2);
-      // The moment of truth: the lead ring is ~80% of the way to the player, who hops in the gap.
-      const bx = this.boss.position.x;
-      const by = this.boss.position.y;
-      const reach = Math.hypot(this.player.position.x - bx, this.player.position.y - by) * 0.8;
-      this.stepUntil(() => this.farthestBossShotFrom(bx, by) >= reach, 2.5);
+      // The moment of truth: the gap ring arrives and the player hops in the gap.
+      this.stepUntil(() => this.nearestBossShotDistance() < 150, 2.5);
       this.tap("JUMP", TICK * 4);
+    },
+
+    /** Phase 2 in actual play: the redoubt layout, phase-2 roster and a column attack falling around the player. */
+    phase2Combat: () => {
+      this.restoreState();
+      this.stepSim(1.5);
+      this.setBossHP(Math.floor(UNITS.BOSS_MAX_HP * UNITS.BOSS_PHASE_2_HP_PCT) + 1);
+      this.hitBoss(1);
+      this.stepSim(3.2);
+      // P2 bastion (solid x 300-450, top y=690).
+      this.placePlayer(375, 670, 1);
+      this.forceBossAttack("GATE_DROP");
+      this.stepUntil(() => !this.isBossWindingUp(), 2);
+      // The column is marked on the player: dash right out of it, then capture as the bar slams down.
+      this.stepSim(0.15);
+      this.hold("MOVE_RIGHT");
+      this.tap("DASH");
+      this.stepUntil(() => this.bossShotCount() > 0, 1.5);
+      this.stepSim(TICK * 4);
+      this.release("MOVE_RIGHT");
     },
 
     /** Prelude for the finale shots: a genuine phase 1 -> 2 -> 3 progression in the final arena. */
@@ -379,12 +399,21 @@ class QABridgeImpl {
     this.stepSim(2.6);
   }
 
-  private farthestBossShotFrom(x: number, y: number): number {
-    let best = 0;
+  private bossShotCount(): number {
+    let n = 0;
+    for (const proj of this.requireEngine().qaState().world.getProjectiles()) {
+      if (proj.isActive && proj.ownerId === "boss") n++;
+    }
+    return n;
+  }
+
+  private nearestBossShotDistance(): number {
+    const p = this.player;
+    let best = Infinity;
     for (const proj of this.requireEngine().qaState().world.getProjectiles()) {
       if (!proj.isActive || proj.ownerId !== "boss") continue;
-      const d = Math.hypot(proj.position.x - x, proj.position.y - y);
-      if (d > best) best = d;
+      const d = Math.hypot(proj.position.x - p.position.x, proj.position.y - p.position.y);
+      if (d < best) best = d;
     }
     return best;
   }
@@ -484,7 +513,8 @@ class QABridgeImpl {
     if (this.frameTimes.length === 0) return null;
     const sorted = [...this.frameTimes].sort((a, b) => a - b);
     const avg = sorted.reduce((s, v) => s + v, 0) / sorted.length;
-    return { avg: round1(avg), p95: round1(sorted[Math.floor(sorted.length * 0.95)]), samples: sorted.length };
+    const pct = (q: number) => round1(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))]);
+    return { avg: round1(avg), p95: pct(0.95), p99: pct(0.99), max: round1(sorted[sorted.length - 1]), samples: sorted.length };
   }
 
   public resetFrameStats(): void {

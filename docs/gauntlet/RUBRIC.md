@@ -87,6 +87,7 @@ reports. Code that exists but did not render, or state that telemetry contradict
 | `03_telegraph.png` | Boss wind-up, attack not yet committed |
 | `04_attack_peak.png` | Attack committed, projectiles mid-flight, player dashing |
 | `05_phase_break.png` | Phase 1→2 break, arena mid-morph |
+| `05b_phase2_combat.png` | Phase 2 in actual play (layout, roster, column attack) |
 | `06_climax.png` | Phase 3 finale, densest pattern |
 | `07_boss_death.png` | Boss death cinematic at peak |
 | `08_victory.png` | Victory result overlay |
