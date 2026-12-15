@@ -627,10 +627,14 @@ export class CinematicDeathRenderer {
       ctx.beginPath();
       ctx.arc(ex, ey, r, 0, Math.PI * 2);
       if (glowA > 0.01) {
-        ctx.globalAlpha = glowA;
+        // Source-over on the dimmed field reads the same as additive here at about half the raster
+        // cost of a wide arena-sized additive stroke.
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = glowA * 0.8;
         ctx.strokeStyle = pal.ringOuter;
-        ctx.lineWidth = 6 + 16 * fade;
+        ctx.lineWidth = 5 + 12 * fade;
         ctx.stroke();
+        ctx.globalCompositeOperation = "lighter";
       }
       ctx.globalAlpha = 0.95 * fade;
       ctx.strokeStyle = pal.ringInner;
