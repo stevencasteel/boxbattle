@@ -15,6 +15,9 @@ export interface ProjectileView {
     /** Where the shot was spawned (bounds the motion trail). */
     readonly originX: number;
     readonly originY: number;
+    /** Ring blades: angular share of the ring (rad) and launch radius; 0 for other shots. */
+    readonly arcSpan: number;
+    readonly arcR0: number;
 }
 
 export interface IProjectileStrategy {
@@ -117,7 +120,7 @@ const MINION_RIM = "hsl(188, 95%, 60%)";
 const TAU = Math.PI * 2;
 
 /** Silhouette ids stored in the batch (plain numbers: no enum emit). */
-const ShapeId = { Needle: 0, Orb: 1, Block: 2, Crescent: 3, Saw: 4, Spine: 5 } as const;
+const ShapeId = { Needle: 0, Orb: 1, Block: 2, Crescent: 3, Saw: 4, Spine: 5, Blade: 6 } as const;
 type ShapeId = (typeof ShapeId)[keyof typeof ShapeId];
 
 /** Unit-size polygons (x = direction of travel), flattened [x0, y0, x1, y1, ...]. */
@@ -130,6 +133,13 @@ const BLOCK_CORE = new Float32Array([0.24, 0, 0, 0.24, -0.24, 0, 0, -0.24]);
 const SPINE_A = new Float32Array([1.25, 0, 0, 0.42, -0.9, 0, 0, -0.42]);
 const SPINE_B = new Float32Array([-1.05, 0, -1.6, 0.3, -2.2, 0, -1.6, -0.3]);
 const SPINE_C = new Float32Array([-2.35, 0, -2.8, 0.22, -3.3, 0, -2.8, -0.22]);
+/**
+ * Ring blade: thin along the direction of travel (x), long across it (y), bowed outward like a slice
+ * of the wave front. Drawn with a separate tangential scale so neighbours join into one ring.
+ */
+const BLADE_OUTER = new Float32Array([0.3, 0, 0.22, 0.5, 0.04, 1.0, -0.12, 0.52, -0.2, 0, -0.12, -0.52, 0.04, -1.0, 0.22, -0.5]);
+const BLADE_MID = new Float32Array([0.18, 0, 0.13, 0.5, 0.02, 0.84, -0.06, 0.48, -0.1, 0, -0.06, -0.48, 0.02, -0.84, 0.13, -0.5]);
+const BLADE_CORE = new Float32Array([0.1, 0, 0.07, 0.5, 0.0, 0.7, -0.02, 0.45, -0.04, 0, -0.02, -0.45, 0.0, -0.7, 0.07, -0.5]);
 
 function starPoly(points: number, rOut: number, rIn: number): Float32Array {
     const out = new Float32Array(points * 4);
@@ -172,6 +182,7 @@ const SHAPE_BOUNDS: ReadonlyArray<readonly [number, number, number, number]> = [
     [-0.82, 0.82, -0.82, 0.82], // crescent
     [-0.8, 0.8, -0.8, 0.8], // saw
     [-3.3, 1.25, -0.42, 0.42], // spine
+    [-0.2, 0.3, -1.0, 1.0], // blade
 ];
 
 function polyPath(ctx: CanvasRenderingContext2D, pts: Float32Array, kx: number, ky: number) {
@@ -206,6 +217,9 @@ function shapePath(ctx: CanvasRenderingContext2D, shape: ShapeId, layer: 0 | 1 |
             polyPath(ctx, SPINE_A, k, k);
             polyPath(ctx, SPINE_B, k, k);
             polyPath(ctx, SPINE_C, k, k);
+            return true;
+        case ShapeId.Blade:
+            polyPath(ctx, layer === 0 ? BLADE_OUTER : layer === 1 ? BLADE_MID : BLADE_CORE, k, k);
             return true;
         case ShapeId.Crescent:
             if (layer === 1) return false;
@@ -290,6 +304,8 @@ const batch = {
     rot: new Float32Array(MAX_BATCH),
     heading: new Float32Array(MAX_BATCH),
     scale: new Float32Array(MAX_BATCH),
+    /** Scale across the direction of travel (equal to `scale` except for ring blades). */
+    scaleY: new Float32Array(MAX_BATCH),
     trail: new Float32Array(MAX_BATCH),
     trailW: new Float32Array(MAX_BATCH),
     shape: new Uint8Array(MAX_BATCH),
@@ -341,9 +357,10 @@ export function flushHostileProjectiles(): void {
             const y = batch.y[i];
             const r = batch.rot[i];
             const f = batch.scale[i] / SPRITE_K;
+            const fy = batch.scaleY[i] / SPRITE_K;
             ctx.translate(x, y);
             ctx.rotate(r);
-            ctx.drawImage(spr.canvas, -spr.ox * f, -spr.oy * f, spr.w * f, spr.h * f);
+            ctx.drawImage(spr.canvas, -spr.ox * f, -spr.oy * fy, spr.w * f, spr.h * fy);
             ctx.rotate(-r);
             ctx.translate(-x, -y);
         }
@@ -387,7 +404,19 @@ export class BossProjectileStrategy implements IProjectileStrategy {
         let shape: ShapeId;
         let spin = 0;
         let scale = size;
+        let scaleY = -1;
         switch (p.kind) {
+            case "arc": {
+                // Tangential length = this blade's share of the ring at its current radius.
+                shape = ShapeId.Blade;
+                scale = size * 2.0;
+                const fdx = drawX - p.originX;
+                const fdy = drawY - p.originY;
+                const radius = p.arcR0 + Math.sqrt(fdx * fdx + fdy * fdy);
+                const half = p.arcSpan > 0 ? (radius * p.arcSpan) / 2 : size;
+                scaleY = Math.max(size * 0.8, Math.min(36, half));
+                break;
+            }
             case "needle":
                 shape = ShapeId.Needle;
                 scale = size * 1.5;
@@ -426,6 +455,7 @@ export class BossProjectileStrategy implements IProjectileStrategy {
         batch.heading[i] = heading;
         batch.rot[i] = heading + spin;
         batch.scale[i] = scale;
+        batch.scaleY[i] = scaleY > 0 ? scaleY : scale;
         batch.shape[i] = shape;
         batch.minion[i] = isMinionShot(p.customColor) ? 1 : 0;
 
@@ -434,10 +464,36 @@ export class BossProjectileStrategy implements IProjectileStrategy {
         const dx = drawX - p.originX;
         const dy = drawY - p.originY;
         const flown = Math.sqrt(dx * dx + dy * dy);
+        if (shape === ShapeId.Blade) {
+            // A short, wide wake: the ring leaves a soft red front behind it, never radial streaks.
+            batch.trail[i] = Math.min(30, flown);
+            batch.trailW[i] = batch.scaleY[i] * 1.5;
+            return;
+        }
         const want = speed > 20 ? Math.min(120, Math.max(40, speed * 0.26)) * (shape === ShapeId.Block ? 1.3 : 1) : 0;
         batch.trail[i] = Math.min(want, flown);
         batch.trailW[i] = Math.max(12, size * (shape === ShapeId.Needle ? 1.5 : 1.7));
     }
+}
+
+let prewarmed = false;
+/**
+ * Builds every lazily-made projectile sprite (hostile bodies for each silhouette, minion rims
+ * included, and the comet tails / glows) up front, so the first climax volley or player shot never
+ * pays for canvas construction mid-frame. Safe to call repeatedly.
+ */
+export function prewarmProjectileSprites(): void {
+    if (prewarmed || typeof document === "undefined") return;
+    prewarmed = true;
+    for (let shape = 0; shape < SHAPE_BOUNDS.length; shape++) {
+        bodySprite(shape as ShapeId, false);
+        bodySprite(shape as ShapeId, true);
+    }
+    tailSprite(LETHAL_TRAIL_ID);
+    tailSprite(PLAYER_GREEN_ID);
+    tailSprite(PLAYER_LVL2_ID);
+    glowSprite(PLAYER_GREEN_ID, false);
+    glowSprite(PLAYER_LVL2_ID, false);
 }
 
 export const playerProjectileStrategy = new PlayerProjectileStrategy();

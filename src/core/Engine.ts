@@ -164,6 +164,7 @@ export class Engine {
     });
 
     this.rebuildPhysics();
+    this.startBossEntrance(this.levelConfig);
 
     // Dev-only console handle for tuning (e.g. __boxbattle.boss.health.currentHealth = 20). Stripped from production builds.
     if (import.meta.env.DEV && typeof window !== "undefined") {
@@ -392,6 +393,7 @@ export class Engine {
     if (!stage) return;
     this.arenaPhase = 1;
     this.fx.reset();
+    this.startBossEntrance(stage);
 
     // Differentiate retries (same stage) from screen transitions/progressions
     const isProgression = !forceInstant && this.levelConfig && this.levelConfig.id !== stage.id;
@@ -460,6 +462,11 @@ export class Engine {
     this.stateProjection.project(this.player, this.boss);
     this.world.events.publish("CLEAR_DIALOGUES", undefined);
     this.world.events.publish("SESSION_RESET", undefined);
+  }
+
+  /** Stage start: the boss's title card and light pillar play on the simulation clock. */
+  private startBossEntrance(stage: StageConfig) {
+    this.fx.startEntrance(stage.midBossDisplayName, stage.midBossEpithet ?? stage.subtitle);
   }
 
   public start() {
@@ -676,6 +683,11 @@ export class Engine {
 
     this.player.update(dt);
     this.boss.update(dt);
+    // The entrance card yields the moment the boss commits to its first attack.
+    if (this.fx.entranceRunning) {
+      const st = this.boss.activeStateName;
+      if (st === "ATTACK" || st === "MELEE" || st === "TELEGRAPH" || st === "LUNGE" || this.boss.isDead) this.fx.dismissEntrance();
+    }
 
     if (this.boss.isDead) {
       this.world.telegraphs.clear();

@@ -37,23 +37,28 @@ const SHAFTS: ReadonlyArray<readonly [number, number, number, number]> = [
 ];
 const SHAFT_SLANT = 150;
 
-function drawShafts(ctx: CanvasRenderingContext2D, strength: number) {
+function drawShafts(ctx: CanvasRenderingContext2D, mood: ArenaMood) {
+  const strength = mood.shafts;
+  const [lr, lg, lb] = mood.lightRGB;
   const top = ARENA_INNER.top;
   const bottom = ARENA_INNER.bottom;
+  // P3 shafts are stark: a hard bright core inside the soft body. Earlier phases stay diffuse.
+  const stark = mood.phase >= 3;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (const [x, wTop, wBottom, k] of SHAFTS) {
     const xb = x + SHAFT_SLANT;
     const grad = ctx.createLinearGradient(0, top, 0, bottom);
     const a = strength * k;
-    grad.addColorStop(0, `rgba(205, 218, 245, ${(a * 1.25).toFixed(3)})`);
-    grad.addColorStop(0.45, `rgba(190, 205, 235, ${(a * 0.7).toFixed(3)})`);
-    grad.addColorStop(1, `rgba(175, 190, 225, ${(a * 0.22).toFixed(3)})`);
+    grad.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, ${(a * 1.25).toFixed(3)})`);
+    grad.addColorStop(0.45, `rgba(${lr}, ${lg}, ${lb}, ${(a * 0.72).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${lr}, ${lg}, ${lb}, ${(a * 0.24).toFixed(3)})`);
     ctx.fillStyle = grad;
     // soft outer body, then a tighter core: the shaft has a falloff, not a hard edge
-    for (let pass = 0; pass < 2; pass++) {
-      const g = pass === 0 ? 1 : 0.45;
-      ctx.globalAlpha = pass === 0 ? 0.55 : 1;
+    const passes = stark ? 3 : 2;
+    for (let pass = 0; pass < passes; pass++) {
+      const g = pass === 0 ? 1 : pass === 1 ? 0.45 : 0.16;
+      ctx.globalAlpha = pass === 0 ? 0.55 : pass === 1 ? 1 : 0.9;
       ctx.beginPath();
       ctx.moveTo(x - (wTop * g) / 2, top);
       ctx.lineTo(x + (wTop * g) / 2, top);
@@ -64,7 +69,12 @@ function drawShafts(ctx: CanvasRenderingContext2D, strength: number) {
     }
     // where the shaft lands: a pale pool just above the floor line
     ctx.globalAlpha = Math.min(1, a * 4.5);
-    ctx.drawImage(glowSprite(190, 205, 235), xb - wBottom * 0.9, bottom - 26, wBottom * 1.8, 52);
+    ctx.drawImage(glowSprite(lr, lg, lb), xb - wBottom * 0.9, bottom - 26, wBottom * 1.8, 52);
+    // where it enters: a bright slit in the vault
+    if (stark) {
+      ctx.globalAlpha = Math.min(1, a * 3.2);
+      ctx.drawImage(glowSprite(lr, lg, lb), x - wTop, top - 20, wTop * 2, 44);
+    }
   }
   ctx.restore();
 }
@@ -95,7 +105,8 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
   // 3. Aphelion orrery: a vast faint astrolabe the boss is named for (neutral cool halo).
   ctx.globalAlpha = mood.orreryHalo;
   ctx.globalCompositeOperation = "lighter";
-  ctx.drawImage(glowSprite(90, 120, 170), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
+  const [gr, gg, gb] = mood.depthGlowRGB;
+  ctx.drawImage(glowSprite(gr, gg, gb), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;
   ctx.strokeStyle = mood.orbitLine;
@@ -208,7 +219,7 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
   }
 
   // 7. Light shafts through the vault (P2 faint, P3 dramatic) and low mist pooling on the floor.
-  if (mood.shafts > 0) drawShafts(ctx, mood.shafts);
+  if (mood.shafts > 0) drawShafts(ctx, mood);
   if (mood.floorHaze) {
     ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(verticalRamp("rgba(0,0,0,0)", mood.floorHaze), 0, 640, S, 280);
@@ -230,8 +241,28 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
     ctx.fillRect(x, y, r, r);
   }
 
-  // 9. Vignette.
+  // 9. Vignette, then (P3) a cold silver light bleeding in at the very edges of the room.
   ctx.drawImage(vignetteSprite(mood.vignette, mood.vignetteInner), 0, 0, S, S);
+  if (mood.edgeGlow) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(vignetteSprite(mood.edgeGlow, 0.86), 0, 0, S, S);
+    // frosted rim hugging the walls and the vault
+    const frost = verticalRamp(mood.edgeGlow, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.55;
+    ctx.drawImage(frost, ARENA_INNER.left, ARENA_INNER.top, ARENA_INNER.right - ARENA_INNER.left, 70);
+    ctx.save();
+    ctx.translate(ARENA_INNER.left, ARENA_INNER.bottom);
+    ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(frost, 0, 0, ARENA_INNER.bottom - ARENA_INNER.top, 54);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(ARENA_INNER.right, ARENA_INNER.top);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(frost, 0, 0, ARENA_INNER.bottom - ARENA_INNER.top, 54);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+  }
 
   return canvas;
 }

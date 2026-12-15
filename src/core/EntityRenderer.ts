@@ -9,22 +9,35 @@ import { BossVisuals } from "./visuals/BossVisuals";
 import { BaseMinion } from "@/entities/BaseMinion";
 import { drawGlow } from "./visuals/GlowSprites";
 import { DamageNumbers } from "./visuals/DamageNumbers";
+import { prewarmVisualCaches } from "./visuals/VisualPrewarm";
 
 /** Total on-screen life of a slash arc (the hitbox itself lives 0.09s). */
 const SLASH_LIFE = 0.2;
 /** Time for the leading edge to complete its sweep (~80% of the arc is out on the very first frame). */
 const SLASH_SWEEP = 0.04;
-const ARC_STEPS = 22;
+const ARC_STEPS = 24;
 
 const DEG = Math.PI / 180;
 
-interface SlashShape { a0: number; a1: number; cx: number; cy: number; rOut: number; thick: number; }
-const SIDE_DOWN: SlashShape = { a0: -84 * DEG, a1: 74 * DEG, cx: -6, cy: 0, rOut: 110, thick: 44 };
-const SIDE_UP: SlashShape = { a0: 74 * DEG, a1: -84 * DEG, cx: -6, cy: 0, rOut: 110, thick: 44 };
-const UP: SlashShape = { a0: -170 * DEG, a1: -10 * DEG, cx: 0, cy: -6, rOut: 100, thick: 40 };
-const DOWN: SlashShape = { a0: 10 * DEG, a1: 170 * DEG, cx: 0, cy: 6, rOut: 100, thick: 40 };
+/** Elliptical crescent (local space, player centre at 0,0, facing +x). */
+interface SlashShape { a0: number; a1: number; cx: number; cy: number; rx: number; ry: number; thick: number; }
+// Airborne side cuts: a tall crescent in front of the square.
+const SIDE_DOWN: SlashShape = { a0: -82 * DEG, a1: 68 * DEG, cx: -8, cy: -2, rx: 114, ry: 80, thick: 44 };
+const SIDE_UP: SlashShape = { a0: 68 * DEG, a1: -82 * DEG, cx: -8, cy: -2, rx: 114, ry: 80, thick: 44 };
+// Grounded side cuts: the same blade, rotated so its lower tip lands just above the floor line (the
+// player's feet are 20px below its centre) instead of burying itself in the stone / spike pit.
+const GROUND_DOWN: SlashShape = { a0: -100 * DEG, a1: 16 * DEG, cx: -8, cy: -10, rx: 114, ry: 82, thick: 44 };
+const GROUND_UP: SlashShape = { a0: 16 * DEG, a1: -100 * DEG, cx: -8, cy: -10, rx: 114, ry: 82, thick: 44 };
+const UP: SlashShape = { a0: -170 * DEG, a1: -10 * DEG, cx: 0, cy: -6, rx: 100, ry: 100, thick: 40 };
+const DOWN: SlashShape = { a0: 10 * DEG, a1: 170 * DEG, cx: 0, cy: 6, rx: 100, ry: 100, thick: 40 };
 
-// Pre-allocated arc buffers: outer edge and inner edge points (x, y interleaved).
+/** Near-black under-band: the slash reads on a white-flashing boss, red bullets and dark stone alike. */
+const SLASH_UNDER = "rgba(2, 12, 6, 0.9)";
+const SLASH_BODY = "hsl(142, 88%, 50%)";
+const SLASH_HOT = "hsl(138, 100%, 80%)";
+const SLASH_LINE = "hsl(142, 100%, 72%)";
+
+// Pre-allocated arc buffers: outer edge, inner edge and hot-band edge points (x, y interleaved).
 const outerPts = new Float32Array((ARC_STEPS + 1) * 2);
 const innerPts = new Float32Array((ARC_STEPS + 1) * 2);
 const bandPts = new Float32Array((ARC_STEPS + 1) * 2);
@@ -38,32 +51,37 @@ export class EntityRenderer {
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
+    // Glow sprites, boss forms, minion prisms and numeral glyphs are baked now (title screen), so the
+    // first hit / dash / phase-3 frame never stalls on a lazy bake.
+    prewarmVisualCaches();
   }
 
-  /** Set once renderForeground has been called: the overlay pass then owns the damage numbers. */
+  /** Set once renderForeground has been called: the overlay pass then owns the slash and damage numbers. */
   private foregroundWired = false;
 
   /**
-   * Draw order (back to front): boss -> minions -> projectiles -> the player's slash arc -> the player
-   * (always above its own effects and above bullets, so the square never disappears) -> damage numbers.
+   * Draw order (back to front): boss -> projectiles -> minions (above the bullet field, each carved out
+   * by its own dark outline) -> the player square. The slash arc and damage numbers live in the
+   * foreground pass, above the boss, minions and hit particles.
    */
   public renderEntities(world: World, projectilePool: ObjectPool<Projectile>, alpha: number): void {
     if (world.boss) {
       BossVisuals.draw(this.ctx, world.boss as Boss, alpha);
     }
 
-    for (const minion of world.minions) {
-      MinionVisuals.draw(this.ctx, minion as BaseMinion, alpha);
-    }
-
+    // The full active list exactly once (hostile shots are batched when the last one is drawn).
     const activeProjectiles = projectilePool.getActive();
     for (const proj of activeProjectiles) {
       proj.draw(this.ctx, alpha);
     }
 
+    for (const minion of world.minions) {
+      MinionVisuals.draw(this.ctx, minion as BaseMinion, alpha);
+    }
+
     if (world.player) {
       const player = world.player as Player;
-      if (!player.isDead && player.slashFxAge < SLASH_LIFE) {
+      if (!this.foregroundWired && !player.isDead && player.slashFxAge < SLASH_LIFE) {
         this.drawPlayerAttackVisual(player, alpha);
       }
       (world.player as BaseEntity).draw(this.ctx, alpha);
@@ -76,13 +94,15 @@ export class EntityRenderer {
   }
 
   /**
-   * Optional overlay pass for the world renderer to call AFTER particles: redraws the player square on
-   * top of hit sparks / impact flashes and draws the damage numbers above everything in the arena.
+   * Overlay pass the world renderer calls AFTER particles: the slash arc (above the boss it is cutting),
+   * then the player square on top of its own blade and the hit sparks, then the damage numbers.
    */
   public renderForeground(world: World, alpha: number): void {
     this.foregroundWired = true;
-    if (world.player && !world.player.isDead) {
-      (world.player as Player).visuals.drawForeground(this.ctx, alpha);
+    const player = world.player as Player | null;
+    if (player && !player.isDead) {
+      if (player.slashFxAge < SLASH_LIFE) this.drawPlayerAttackVisual(player, alpha);
+      player.visuals.drawForeground(this.ctx, alpha);
     }
     if (world.boss && !world.boss.isDead) {
       DamageNumbers.draw(this.ctx, (world.boss as Boss).damagePops, alpha);
@@ -90,8 +110,9 @@ export class EntityRenderer {
   }
 
   /**
-   * Crisp two-layer crescent: an additive green body with a bright inner band, and a 3px white leading
-   * edge that sweeps through the swing in ~4 frames, then the tail chases it and the arc burns out.
+   * Crisp crescent built to read on ANY backdrop, including a boss flashing solid white: a near-black
+   * under-band, an opaque green body, a hot inner band hugging the edge and a 3.5px white leading
+   * edge that sweeps through the swing in ~4 frames; then the tail chases it and the arc burns out.
    */
   private drawPlayerAttackVisual(player: Player, alpha: number): void {
     const ctx = this.ctx;
@@ -99,7 +120,12 @@ export class EntityRenderer {
     if (age >= SLASH_LIFE) return;
 
     const dir = player.slashFxDirection;
-    const shape = dir === "up" ? UP : dir === "down" ? DOWN : player.slashFxCount % 2 === 1 ? SIDE_DOWN : SIDE_UP;
+    const down = player.slashFxCount % 2 === 1;
+    const shape =
+      dir === "up" ? UP
+      : dir === "down" ? DOWN
+      : player.slashFxGrounded ? (down ? GROUND_DOWN : GROUND_UP)
+      : down ? SIDE_DOWN : SIDE_UP;
     const facing = player.slashFxFacing;
 
     const drawX = player.previousPosition.x + (player.position.x - player.previousPosition.x) * alpha;
@@ -113,8 +139,9 @@ export class EntityRenderer {
 
     const fade = 1 - clamp01((age - 0.09) / (SLASH_LIFE - 0.09));
     const thickScale = 0.55 + 0.45 * fade;
+    const ryK = shape.ry / shape.rx;
 
-    // Build outer arc + tapered inner edge (thick near the lead, a point at both ends).
+    // Outer arc + tapered inner edge (thick near the lead, a point at both ends).
     for (let i = 0; i <= ARC_STEPS; i++) {
       const w = i / ARC_STEPS;
       const ang = trail + span * w;
@@ -123,53 +150,60 @@ export class EntityRenderer {
       const shaped = Math.pow(w, 1.6);
       const taper = Math.pow(Math.sin(Math.PI * Math.min(0.999, shaped)), 0.75);
       const th = shape.thick * thickScale * taper;
-      outerPts[i * 2] = shape.cx + c * shape.rOut;
-      outerPts[i * 2 + 1] = shape.cy + s * shape.rOut;
-      innerPts[i * 2] = shape.cx + c * (shape.rOut - th);
-      innerPts[i * 2 + 1] = shape.cy + s * (shape.rOut - th);
-      bandPts[i * 2] = shape.cx + c * (shape.rOut - th * 0.38);
-      bandPts[i * 2 + 1] = shape.cy + s * (shape.rOut - th * 0.38);
+      outerPts[i * 2] = shape.cx + c * shape.rx;
+      outerPts[i * 2 + 1] = shape.cy + s * shape.ry;
+      innerPts[i * 2] = shape.cx + c * (shape.rx - th);
+      innerPts[i * 2 + 1] = shape.cy + s * (shape.ry - th * ryK);
+      bandPts[i * 2] = shape.cx + c * (shape.rx - th * 0.4);
+      bandPts[i * 2 + 1] = shape.cy + s * (shape.ry - th * 0.4 * ryK);
     }
 
     ctx.save();
     ctx.translate(drawX, drawY);
     ctx.scale(facing, 1);
-    ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Layer 1: green crescent body.
-    ctx.globalAlpha = 0.62 * fade + 0.1;
-    ctx.fillStyle = "hsl(142, 90%, 48%)";
+    // Layer 0: dark under-band (fill + 6px stroke = a 3px near-black border all round).
+    ctx.globalAlpha = 0.25 + 0.65 * fade;
+    ctx.fillStyle = SLASH_UNDER;
+    ctx.strokeStyle = SLASH_UNDER;
+    ctx.lineWidth = 6;
+    this.traceBand(outerPts, innerPts);
+    ctx.fill();
+    ctx.stroke();
+
+    // Layer 1: opaque green crescent body (source-over: additive green vanishes on a white boss).
+    ctx.globalAlpha = 0.2 + 0.78 * fade;
+    ctx.fillStyle = SLASH_BODY;
     this.traceBand(outerPts, innerPts);
     ctx.fill();
 
-    // Layer 2: hot inner band hugging the edge.
-    ctx.globalAlpha = 0.85 * fade + 0.1;
-    ctx.fillStyle = "hsl(140, 100%, 74%)";
+    // Layer 2: hot inner band hugging the cutting edge.
+    ctx.globalAlpha = 0.25 + 0.75 * fade;
+    ctx.fillStyle = SLASH_HOT;
     this.traceBand(outerPts, bandPts);
     ctx.fill();
 
-    // Speed lines inside the arc.
-    ctx.globalAlpha = 0.5 * fade;
-    ctx.strokeStyle = "hsl(142, 100%, 70%)";
-    ctx.lineWidth = 1.5;
+    // Speed lines inside and outside the arc.
+    ctx.globalAlpha = 0.6 * fade;
+    ctx.strokeStyle = SLASH_LINE;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(shape.cx, shape.cy, shape.rOut - shape.thick * 0.95, trail + span * 0.25, trail + span * 0.85, span < 0);
+    ctx.ellipse(shape.cx, shape.cy, shape.rx - shape.thick * 0.95, shape.ry - shape.thick * 0.95 * ryK, 0, trail + span * 0.25, trail + span * 0.85, span < 0);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(shape.cx, shape.cy, shape.rOut + 7, trail + span * 0.45, trail + span * 0.92, span < 0);
+    ctx.ellipse(shape.cx, shape.cy, shape.rx + 8, shape.ry + 8 * ryK, 0, trail + span * 0.45, trail + span * 0.92, span < 0);
     ctx.stroke();
 
-    // Layer 3: 3px white leading edge (full length faint, the front 55% crisp).
-    ctx.globalCompositeOperation = "source-over";
+    // Layer 3: white leading edge (full length thin, the front 55% a crisp 3.5px line).
     ctx.strokeStyle = "#ffffff";
-    ctx.globalAlpha = 0.55 * fade;
-    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.6 * fade;
+    ctx.lineWidth = 1.8;
     this.tracePolyline(outerPts, 0, ARC_STEPS);
     ctx.stroke();
     ctx.globalAlpha = Math.min(1, 0.25 + fade);
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     this.tracePolyline(outerPts, Math.floor(ARC_STEPS * 0.45), ARC_STEPS);
     ctx.stroke();
 
@@ -179,27 +213,38 @@ export class EntityRenderer {
     const travelling = 1 - clamp01(age / (SLASH_SWEEP + 0.04));
     const hit = player.slashFxHit || (player.meleeComponent.hasHitEnemyThisSwing && age < 0.12);
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = Math.max(travelling, hit ? fade : 0);
-    drawGlow(ctx, "white", tipX, tipY, hit ? 30 : 16);
-    drawGlow(ctx, "player", tipX, tipY, hit ? 44 : 26);
+    ctx.globalAlpha = Math.max(travelling, hit ? fade : 0) * 0.9;
+    drawGlow(ctx, "white", tipX, tipY, hit ? 26 : 14);
+    drawGlow(ctx, "player", tipX, tipY, hit ? 40 : 24);
     if (hit) {
-      const r = 10 + (1 - fade) * 18;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = fade;
+      const r = 9 + (1 - fade) * 16;
+      ctx.fillStyle = SLASH_UNDER;
+      this.traceStar(tipX, tipY, r + 3, 4.5);
+      ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.moveTo(tipX - r * 1.6, tipY);
-      ctx.lineTo(tipX, tipY - 2.5);
-      ctx.lineTo(tipX + r * 1.6, tipY);
-      ctx.lineTo(tipX, tipY + 2.5);
-      ctx.closePath();
-      ctx.moveTo(tipX, tipY - r);
-      ctx.lineTo(tipX + 2.5, tipY);
-      ctx.lineTo(tipX, tipY + r);
-      ctx.lineTo(tipX - 2.5, tipY);
-      ctx.closePath();
+      this.traceStar(tipX, tipY, r, 2.5);
       ctx.fill();
     }
 
     ctx.restore();
+  }
+
+  /** Four-point glint star (long horizontal arm). */
+  private traceStar(x: number, y: number, r: number, w: number): void {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    ctx.moveTo(x - r * 1.6, y);
+    ctx.lineTo(x, y - w);
+    ctx.lineTo(x + r * 1.6, y);
+    ctx.lineTo(x, y + w);
+    ctx.closePath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - w, y);
+    ctx.closePath();
   }
 
   private traceBand(outer: Float32Array, inner: Float32Array): void {

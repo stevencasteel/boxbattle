@@ -90,7 +90,8 @@ export interface Rectangle {
  */
 export type FxKind = "impact" | "burst" | "pop" | "embers" | "debris" | "shockwave" | "fizzle";
 
-export type ParticleShape = "spark" | "dust" | "ring" | "line" | "streak" | "flash" | "ember" | "shard";
+/** `star`: a crisp four-point contact glint (rotation = tilt, radius = arm length). */
+export type ParticleShape = "spark" | "dust" | "ring" | "line" | "streak" | "flash" | "ember" | "shard" | "star";
 
 /** Pooled render particle. All fields are always populated by the ParticleSystem. */
 export interface Particle {
@@ -165,6 +166,13 @@ export interface IProjectile extends IEntity {
   isActive: boolean;
   ownerId: "player" | "boss";
   damage: number;
+  /**
+   * Ring blades ("arc" kind): the angular share of the ring this shot covers (radians) and the launch
+   * radius it left from, so the renderer can size the tangential blade to the ring's current radius.
+   * 0 for every other shot (reset on activation).
+   */
+  arcSpan: number;
+  arcR0: number;
 }
 
 export interface IDamageable {

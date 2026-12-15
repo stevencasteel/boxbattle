@@ -50,8 +50,10 @@ export class PlayerInputHandler {
         const speedFactor = Math.max(0, (this.player.maxFallSpeed - 120) / 680);
         const factor = Math.min(1.0, 0.3 * speedFactor + 0.7 * speedFactor * speedFactor);
         if (factor > 0.01) {
-          setVec(this.player.visualScale, 1.0 + 0.28 * factor, 1.0 - 0.28 * factor);
-          setVec(this.player.scaleVelocity, 10 * factor, -18 * factor);
+          // Landing squash (render-only): every real landing reads, hard falls hit the full 1.3 x 0.75.
+          const k = Math.max(0.45, factor);
+          setVec(this.player.visualScale, 1.0 + 0.3 * k, 1.0 - 0.25 * k);
+          setVec(this.player.scaleVelocity, 10 * k, -18 * k);
           this.player.velocity.x *= (1.0 - 0.8 * factor);
           this.player.world.events.publishDust(this.player.position.x, this.player.position.y + this.player.size.height / 2);
           this.player.world.events.publish("PLAYER_LANDED", undefined);
@@ -100,7 +102,8 @@ export class PlayerInputHandler {
 
   public updateMovement(moveAxis: number, dt: number) {
     if (this.player.meleeComponent.attackActive) {
-      const friction = 2000.0;
+      // Planted swing; a connecting blow's recoil (recoilTimer) is allowed to carry the body back.
+      const friction = this.player.recoilTimer > 0 ? 1400.0 : 2000.0;
       this.player.velocity.x = Math.sign(this.player.velocity.x) * Math.max(0, Math.abs(this.player.velocity.x) - friction * dt);
     } else {
       const targetSpeed = moveAxis * this.player.moveSpeed;
@@ -148,7 +151,11 @@ export class PlayerInputHandler {
     const normY = dirY / len;
 
     this.player.dashComponent.triggerDash(normX, normY);
-    setVec(this.player.visualScale, 1.25, 0.75);
+    // Launch pose (render-only; collision stays 40x40): an overshoot past the held 1.3 x 0.75 dash
+    // stretch, held through the dash-start freeze frames, then sprung onto the hold.
+    if (Math.abs(normX) >= Math.abs(normY)) setVec(this.player.visualScale, 1.38, 0.7);
+    else setVec(this.player.visualScale, 0.7, 1.38);
+    setVec(this.player.scaleVelocity, 0, 0);
   }
 
   public handleJump(dt: number) {

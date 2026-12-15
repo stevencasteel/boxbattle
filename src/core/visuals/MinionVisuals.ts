@@ -2,6 +2,7 @@ import { Software3DRenderer as R3, Geometry } from "./Software3DRenderer";
 import { BaseMinion, MinionType } from "@/entities/BaseMinion";
 import { ShapeFamily, VisualProfile } from "./ShapeRenderer";
 import { drawGlow, drawGlowEllipse } from "./GlowSprites";
+import type { CompassWaspMinion } from "@/entities/NewGauntletMinions";
 
 /**
  * Minion presentation.
@@ -86,17 +87,23 @@ const STYLES: Record<MinionType, MinionStyle> = {
   HYMN_NAIL: { rim: "hsl(288, 100%, 84%)", accent: "hsl(288, 100%, 92%)", rimWidth: 4 },
   BLISTER_OX: { rim: "hsl(226, 70%, 80%)", accent: "hsl(226, 100%, 88%)", rimWidth: 5 },
   BELL_HAMMER: { rim: "hsl(10, 100%, 74%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4.5 },
-  SHARD_CHOIR: { rim: "hsl(180, 100%, 94%)", accent: "hsl(0, 0%, 100%)", rimWidth: 3 },
+  SHARD_CHOIR: { rim: "hsl(186, 100%, 70%)", accent: "hsl(186, 100%, 88%)", rimWidth: 3 },
 };
 const DEFAULT_STYLE: MinionStyle = { rim: "hsl(192, 100%, 80%)", accent: "hsl(186, 100%, 80%)", rimWidth: 4 };
 
 /** Near-black band outside every minion's rim: figure-ground against stone, red light and bullets. */
 const MINION_OUTLINE = "rgba(2, 6, 12, 0.92)";
 const WING_BLUR = "rgba(210, 250, 255, 0.5)";
-/** Pale ice-cyan crystal (lighter in value than the dark teal wasp). */
-const CHOIR_BODY = "hsl(186, 78%, 72%)";
+/**
+ * Mid-value teal crystal: clearly a minion, never as bright as the white-hot cores of the boss's
+ * orbs (it used to be near-white and read as one more bullet in the climax).
+ */
+const CHOIR_BODY = "hsl(188, 64%, 44%)";
 const WARN_RIM = "hsl(50, 100%, 62%)";
 const WARN_LINE = "hsla(50, 100%, 62%, 0.85)";
+const WARN_SOLID = "hsl(50, 100%, 64%)";
+/** Extra width of the near-black band outside every minion's rim (figure-ground against bullets). */
+const OUTLINE_EXTRA = 6;
 const FLASH = "#ffffff";
 const CAGE = "hsl(188, 100%, 66%)";
 const CAGE_HOLO = "hsl(188, 100%, 70%)";
@@ -104,6 +111,7 @@ const SOCKET = "rgba(4, 8, 14, 0.85)";
 const SHIELD_BACK = "hsl(200, 70%, 16%)";
 const LANCE_BODY = "hsl(356, 92%, 60%)";
 const LINE_DASH: number[] = [6, 5];
+const AIM_DASH: number[] = [10, 6];
 const NO_DASH: number[] = [];
 
 const geometryCache = new WeakMap<VisualProfile, Geometry>();
@@ -144,7 +152,14 @@ export class MinionVisuals {
     ctx.save();
     ctx.translate(drawX, drawY + H / 2);
 
-    if (spawning) this.drawCage(ctx, profile.shapeFamily, W, H, spawnPct, time, true);
+    if (spawning) {
+      this.drawCage(ctx, profile.shapeFamily, W, H, spawnPct, time, true);
+    } else {
+      // Near-black backing: carves the minion out of the bullet field it now draws above.
+      ctx.globalAlpha = minion.isDying ? 0.35 : 0.62;
+      drawGlow(ctx, "shadow", 0, -H / 2, Math.max(W, H) * 0.95 + 8);
+      ctx.globalAlpha = 1;
+    }
 
     ctx.save();
     ctx.rotate(minion.previousRotation + (minion.rotation - minion.previousRotation) * a);
@@ -182,6 +197,65 @@ export class MinionVisuals {
     ctx.restore();
 
     if (spawning) this.drawCage(ctx, profile.shapeFamily, W, H, spawnPct, time, false);
+    else if (minion.minionType === "COMPASS_WASP" && !minion.isDying) {
+      this.drawWaspAim(ctx, minion as unknown as CompassWaspMinion, drawX, drawY + H / 2, H, time);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Compass Wasp pre-dive warning: the ONLY yellow it ever shows. A dashed line from the nose through the
+   * locked target (it tracks, then locks and turns solid), a contracting reticle on the target, both
+   * strobing faster as the dive nears. Gone the instant the dive commits. Local space = the feet.
+   */
+  private static drawWaspAim(ctx: CanvasRenderingContext2D, wasp: CompassWaspMinion, feetX: number, feetY: number, H: number, time: number) {
+    const k = wasp.aimProgress;
+    if (k < 0) return;
+    const ox = 0;
+    const oy = -H / 2;
+    const tx = wasp.aimTarget.x - feetX;
+    const ty = wasp.aimTarget.y - feetY;
+    const dx = tx - ox;
+    const dy = ty - oy;
+    const d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d;
+    const uy = dy / d;
+    const locked = k > 0.55;
+    const strobe = Math.sin(time * TAU * (8 + 10 * k)) > -0.3;
+    const reach = d + 34;
+    ctx.save();
+    ctx.lineCap = "round";
+    // Dark under-stroke so the line reads over stone, the boss and red bullets.
+    ctx.strokeStyle = SOCKET;
+    ctx.lineWidth = locked ? 6 : 4.5;
+    ctx.globalAlpha = 0.7;
+    ctx.setLineDash(locked ? NO_DASH : AIM_DASH);
+    ctx.lineDashOffset = -time * 90;
+    ctx.beginPath();
+    ctx.moveTo(ox + ux * 22, oy + uy * 22);
+    ctx.lineTo(ox + ux * reach, oy + uy * reach);
+    ctx.stroke();
+    ctx.strokeStyle = locked ? WARN_SOLID : WARN_LINE;
+    ctx.lineWidth = locked ? 2.6 : 2;
+    ctx.globalAlpha = strobe ? 1 : 0.45;
+    ctx.stroke();
+    ctx.setLineDash(NO_DASH);
+    ctx.lineDashOffset = 0;
+    // Reticle on the target: a ring that contracts onto it and four ticks.
+    const r = 22 - 10 * k;
+    ctx.beginPath();
+    ctx.arc(tx, ty, r, 0, TAU);
+    ctx.moveTo(tx - r - 6, ty);
+    ctx.lineTo(tx - r + 3, ty);
+    ctx.moveTo(tx + r + 6, ty);
+    ctx.lineTo(tx + r - 3, ty);
+    ctx.moveTo(tx, ty - r - 6);
+    ctx.lineTo(tx, ty - r + 3);
+    ctx.moveTo(tx, ty + r + 6);
+    ctx.lineTo(tx, ty + r - 3);
+    ctx.strokeStyle = WARN_SOLID;
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -238,7 +312,7 @@ export class MinionVisuals {
       }
       const rim = flashing ? FLASH : strobe ? WARN_RIM : style.rim;
       const rimWidth = warning ? style.rimWidth + 2 : style.rimWidth;
-      R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, MINION_OUTLINE, 1, pivotY, rimWidth + 4.5);
+      R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, MINION_OUTLINE, 1, pivotY, rimWidth + OUTLINE_EXTRA);
       R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, rim, 1, pivotY, rimWidth);
       if (flashing) {
         R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, FLASH, 1, pivotY, 1);
@@ -467,13 +541,14 @@ export class MinionVisuals {
         break;
       }
       case "SHARD_CHOIR": {
-        // Singing core floating in the hollow of the ring.
+        // Singing core floating in the hollow of the ring (small and cyan: never a white-hot orb core).
         ctx.globalCompositeOperation = "lighter";
         ctx.fillStyle = style.accent;
         ctx.beginPath();
-        ctx.arc(0, midY, 2.6, 0, TAU);
+        ctx.arc(0, midY, 2.4, 0, TAU);
         ctx.fill();
-        drawGlow(ctx, "minion", 0, midY, 14);
+        ctx.globalAlpha = 0.6;
+        drawGlow(ctx, "minion", 0, midY, 11);
         break;
       }
       case "CLAMPJAW":

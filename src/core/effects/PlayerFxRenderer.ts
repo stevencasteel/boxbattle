@@ -5,6 +5,7 @@ import { drawGlow } from "@/core/visuals/GlowSprites";
 
 const DASH_BURST_LIFE = 0.28;
 const GHOST_FILL = "hsl(142, 95%, 50%)";
+const GHOST_SHADOW = "rgba(2, 12, 6, 0.85)";
 const GHOST_EDGE = "hsl(140, 100%, 82%)";
 const DASH_GREEN = "hsl(142, 100%, 68%)";
 const HEAL_STROKE = "hsl(280, 100%, 75%)";
@@ -276,86 +277,119 @@ export class PlayerFxRenderer {
   }
 
   /**
-   * Dash afterimages: 3–4 DISCRETE fading squares behind the player (pure squares, ~56px apart, newest
-   * brightest). Any afterimage still overlapping the live body is skipped, so the trail never smears
-   * over the square itself. World space, drawn beneath the live body.
+   * Dash afterimages: DISCRETE fading squares along the dash path (pure squares, ~20px of clear air
+   * between them, newest brightest and largest). Any afterimage whose box touches the live body's
+   * (stretched) box is skipped, so the trail never smears over the square itself. World space, drawn
+   * beneath the live body: a dark border, an additive green body, a bright edge and a white top lip.
    */
   public static renderDashGhosts(
     ctx: CanvasRenderingContext2D, ghosts: ReadonlyArray<GhostFrame>, width: number, height: number,
-    playerX: number, playerY: number
+    bodyX: number, bodyCY: number, bodyHalfW: number, bodyHalfH: number
   ): void {
     const n = ghosts.length;
     if (n === 0) return;
-    const clearX = width * 1.08;
-    const clearY = height * 1.08;
+    const half = height / 2;
     ctx.save();
     ctx.lineJoin = "miter";
     for (let i = 0; i < n; i++) {
       const g = ghosts[i];
-      if (Math.abs(g.x - playerX) < clearX && Math.abs(g.y - playerY) < clearY) continue;
-      const rank = (i + 1) / n;
-      const a = Math.max(0, Math.min(1, g.opacity)) * (0.6 + 0.4 * rank);
-      if (a <= 0.02) continue;
-      const w = width * g.scaleX;
-      const h = height * g.scaleY;
-      const x0 = g.x - w / 2;
-      const y0 = g.y - h / 2;
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = a * 0.62;
-      ctx.fillStyle = GHOST_FILL;
-      ctx.fillRect(x0, y0, w, h);
+      const life = Math.max(0, Math.min(1, g.opacity));
+      if (life <= 0.03) continue;
+      // Afterimages shrink a little as they fade (a comet tail, never a block of colour).
+      const size = width * g.scale * (0.84 + 0.16 * life);
+      const hs = size / 2;
+      const cy = g.feet ? g.y + half - hs : g.y;
+      if (Math.abs(g.x - bodyX) < bodyHalfW + hs + 3 && Math.abs(cy - bodyCY) < bodyHalfH + hs + 3) continue;
+      const x0 = g.x - hs;
+      const y0 = cy - hs;
+
       ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = life * 0.7;
+      ctx.fillStyle = GHOST_SHADOW;
+      ctx.fillRect(x0 - 2, y0 - 2, size + 4, size + 4);
+
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = life * 0.75;
+      ctx.fillStyle = GHOST_FILL;
+      ctx.fillRect(x0, y0, size, size);
+
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = Math.min(1, life * 1.1);
       ctx.strokeStyle = GHOST_EDGE;
       ctx.lineWidth = 2;
-      ctx.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
+      ctx.strokeRect(x0 + 1, y0 + 1, size - 2, size - 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.globalAlpha = life * 0.8;
+      ctx.fillRect(x0 + 2, y0 + 2, size - 4, 2);
     }
     ctx.restore();
   }
 
   /**
-   * Dash-start kick, anchored BEHIND the launch point: a green crescent opening backward, a thin
-   * white inner arc and a fan of streaks thrown back. Nothing is drawn ahead of the launch point, so
-   * the burst never sits over the body that is dashing away from it.
+   * Dash-start kick, anchored at the launch point and thrown BEHIND it: a white-hot core flash, a
+   * compact shock ring, a fan of nine radial spokes opening backward and (from the ground) a skid of
+   * floor sparks. Nothing is drawn ahead of the launch point, so it never covers the departing body.
    */
-  public static renderDashBurst(ctx: CanvasRenderingContext2D, age: number, x: number, y: number, dirX: number, dirY: number): void {
+  public static renderDashBurst(ctx: CanvasRenderingContext2D, age: number, x: number, y: number, dirX: number, dirY: number, grounded: boolean): void {
     if (age >= DASH_BURST_LIFE) return;
     const k = age / DASH_BURST_LIFE;
     const e = 1 - Math.pow(1 - k, 3);
     const fade = 1 - k;
     const back = Math.atan2(-dirY, -dirX);
-    const bx = x - dirX * 42;
-    const by = y - dirY * 42;
+    const bx = x - dirX * 18;
+    const by = y - dirY * 18;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
 
-    ctx.globalAlpha = fade * 0.6;
-    drawGlow(ctx, "player", bx, by, 14 + 30 * fade);
+    // White-hot core flash where the square pushed off (brightest on the freeze frames).
+    ctx.globalAlpha = fade * fade;
+    drawGlow(ctx, "white", bx, by, 34 * (1 - 0.5 * k));
+    ctx.globalAlpha = fade * 0.7;
+    drawGlow(ctx, "player", bx, by, 30 + 34 * e);
 
+    // Compact shock ring (back half bright, front half faint so the burst reads as radial).
+    const ringR = 12 + 40 * e;
     ctx.globalAlpha = fade;
     ctx.strokeStyle = DASH_GREEN;
-    ctx.lineWidth = 6 * fade + 1;
+    ctx.lineWidth = 5 * fade + 1.5;
     ctx.beginPath();
-    ctx.arc(bx, by, 14 + 56 * e, back - 1.25, back + 1.25);
+    ctx.arc(bx, by, ringR, back - 1.5, back + 1.5);
     ctx.stroke();
     ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2 * fade + 0.5;
+    ctx.lineWidth = 2 * fade + 0.8;
     ctx.beginPath();
-    ctx.arc(bx, by, 8 + 34 * e, back - 0.95, back + 0.95);
+    ctx.arc(bx, by, ringR - 4, back - 1.1, back + 1.1);
     ctx.stroke();
 
+    // Nine radial spokes fanned backward (long in the middle, short at the flanks).
     ctx.strokeStyle = GHOST_EDGE;
-    ctx.lineWidth = 3 * fade + 1;
+    ctx.lineWidth = 2.6 * fade + 1;
     ctx.beginPath();
-    for (let i = -2; i <= 2; i++) {
-      const ang = back + i * 0.32;
-      const r0 = 18 + 34 * e;
-      const r1 = r0 + 28 * fade + 10;
+    for (let i = -4; i <= 4; i++) {
+      const ang = back + i * 0.34;
+      const reach = 1 - Math.abs(i) * 0.14;
+      const r0 = 10 + 30 * e;
+      const r1 = r0 + (16 + 34 * fade) * reach;
       ctx.moveTo(bx + Math.cos(ang) * r0, by + Math.sin(ang) * r0);
       ctx.lineTo(bx + Math.cos(ang) * r1, by + Math.sin(ang) * r1);
     }
     ctx.stroke();
+
+    if (grounded) {
+      // Skid: two bright streaks along the floor line behind the launch point.
+      const fy = y + 19;
+      const sx = -Math.sign(dirX || 1);
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + sx * (14 + 10 * e), fy);
+      ctx.lineTo(x + sx * (40 + 60 * e), fy);
+      ctx.moveTo(x + sx * (24 + 14 * e), fy - 5);
+      ctx.lineTo(x + sx * (46 + 40 * e), fy - 7);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

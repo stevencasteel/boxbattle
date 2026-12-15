@@ -10,6 +10,7 @@ import {
   playerProjectileStrategy,
   bossProjectileStrategy,
   flushHostileProjectiles,
+  prewarmProjectileSprites,
 } from "./ProjectileStrategy";
 
 export class Projectile extends BaseEntity implements IPoolable, ProjectileView {
@@ -22,6 +23,9 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
   /** Spawn point (bounds the drawn motion trail). */
   public originX = 0;
   public originY = 0;
+  /** Ring blades only (see IProjectile.arcSpan); 0 otherwise. */
+  public arcSpan = 0;
+  public arcR0 = 0;
 
   private strategy!: IProjectileStrategy;
   private lifespan = 0;
@@ -32,6 +36,8 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
   constructor() {
     super("projectile", null as unknown as IWorld);
     this.size = { width: 12, height: 12 };
+    // Build every hostile body sprite and trail once, up front, so the first volley never hitches.
+    prewarmProjectileSprites();
   }
 
   public activate(
@@ -52,6 +58,8 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
     setVec(this.velocity, dirX * speed, dirY * speed);
     this.originX = x;
     this.originY = y;
+    this.arcSpan = 0;
+    this.arcR0 = 0;
 
     this.ownerId = ownerId;
     this.damage = damage;

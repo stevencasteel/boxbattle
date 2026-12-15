@@ -11,6 +11,8 @@ const ARENA_L = 40;
 const ARENA_T = 40;
 const ARENA_R = 960;
 const ARENA_B = 922;
+/** Near-black outline of contact marks (matches the projectile outline family). */
+const CONTACT_OUTLINE = "#0b0306";
 
 /** Reusable sparse bucket table: key -> particle list, cleared without freeing between frames. */
 class BucketSet {
@@ -59,7 +61,10 @@ export class ParticleRenderer {
   private shards = new BucketSet();
   private dust = new BucketSet();
   private rings: Particle[] = [];
+  /** Non-additive rings (contact rings): dark-outlined so they read even on a white hit-flash. */
+  private solidRings: Particle[] = [];
   private flashes: Particle[] = [];
+  private stars: Particle[] = [];
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
@@ -101,10 +106,14 @@ export class ParticleRenderer {
           this.dust.add(p.startColorId * LEVELS + level, p);
           break;
         case "ring":
-          this.rings.push(p);
+          if (p.additive) this.rings.push(p);
+          else this.solidRings.push(p);
           break;
         case "flash":
           this.flashes.push(p);
+          break;
+        case "star":
+          this.stars.push(p);
           break;
       }
     }
@@ -122,10 +131,17 @@ export class ParticleRenderer {
     // ---- Additive: everything hot ------------------------------------------------------------
     ctx.globalCompositeOperation = "lighter";
     this.drawFlashes(ctx, k);
-    this.drawRings(ctx, k);
+    this.drawStarHalos(ctx);
+    this.drawRings(ctx, k, this.rings, false);
     this.drawStreaks(ctx, k);
     this.drawRound(ctx, this.sparks, k, true);
     this.drawRound(ctx, this.embers, k, false);
+
+    // ---- Crisp contact marks on top: dark-outlined, so they read on a dark field AND on a target
+    //      that is flashing white (additive white would vanish there) ----------------------------
+    ctx.globalCompositeOperation = "source-over";
+    this.drawRings(ctx, k, this.solidRings, true);
+    this.drawStars(ctx);
 
     ctx.restore();
 
@@ -135,7 +151,71 @@ export class ParticleRenderer {
     this.shards.reset();
     this.dust.reset();
     this.rings.length = 0;
+    this.solidRings.length = 0;
     this.flashes.length = 0;
+    this.stars.length = 0;
+  }
+
+  /** Four-point star path (long arm along `rotation`, side arms, a short stub backward). */
+  private starPath(ctx: CanvasRenderingContext2D, p: Particle, k: number): boolean {
+    const pct = p.life / p.maxLife;
+    const age = 1 - pct;
+    const grow = age < 0.25 ? 0.75 + age : 1 - (age - 0.25) * 0.9;
+    const L = p.radius * grow * k;
+    if (L < 1) return false;
+    const c = TrigLUT.cos(p.rotation);
+    const s = TrigLUT.sin(p.rotation);
+    const w = 0.13 * L;
+    const fwd = L;
+    const back = L * 0.42;
+    const side = L * 0.7;
+    const x = p.x;
+    const y = p.y;
+    ctx.beginPath();
+    ctx.moveTo(x + c * fwd, y + s * fwd);
+    ctx.lineTo(x + (c - s) * w, y + (s + c) * w);
+    ctx.lineTo(x - s * side, y + c * side);
+    ctx.lineTo(x + (-c - s) * w, y + (-s + c) * w);
+    ctx.lineTo(x - c * back, y - s * back);
+    ctx.lineTo(x + (-c + s) * w, y + (-s - c) * w);
+    ctx.lineTo(x + s * side, y - c * side);
+    ctx.lineTo(x + (c + s) * w, y + (s - c) * w);
+    ctx.closePath();
+    return true;
+  }
+
+  /** Additive coloured halo under each contact star (in the struck/attacker colour). */
+  private drawStarHalos(ctx: CanvasRenderingContext2D) {
+    const list = this.stars;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!this.starPath(ctx, p, 1.5)) continue;
+      ctx.fillStyle = ColorBank.css(p.endColorId);
+      ctx.globalAlpha = Math.min(1, (p.life / p.maxLife) * 1.3) * 0.75;
+      ctx.fill();
+    }
+  }
+
+  /**
+   * Contact glints: a crisp four-point white star with a near-black outline (long arm along the strike,
+   * two side arms, a short stub back toward the attacker). It pops to full size in the first frames and
+   * pinches shut as it dies, so a frozen hit-stop frame shows it at its peak.
+   */
+  private drawStars(ctx: CanvasRenderingContext2D) {
+    const list = this.stars;
+    ctx.lineJoin = "miter";
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (!this.starPath(ctx, p, 1)) continue;
+      const a = Math.min(1, (p.life / p.maxLife) * 1.6);
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = CONTACT_OUTLINE;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = ColorBank.css(p.startColorId);
+      ctx.fill();
+    }
+    ctx.lineJoin = "round";
   }
 
   private drawDust(ctx: CanvasRenderingContext2D, k: number) {
@@ -194,8 +274,7 @@ export class ParticleRenderer {
     }
   }
 
-  private drawRings(ctx: CanvasRenderingContext2D, k: number) {
-    const list = this.rings;
+  private drawRings(ctx: CanvasRenderingContext2D, k: number, list: readonly Particle[], outlined: boolean) {
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       const pct = p.life / p.maxLife;
@@ -213,6 +292,16 @@ export class ParticleRenderer {
       ctx.globalAlpha = Math.min(1, pct * 1.1);
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
+      if (outlined) {
+        // Near-black under-stroke, then the hot ring: readable on any background.
+        ctx.strokeStyle = CONTACT_OUTLINE;
+        ctx.lineWidth = width * 1.4 + 2.6;
+        ctx.stroke();
+        ctx.strokeStyle = ColorBank.css(cid);
+        ctx.lineWidth = width * 1.4;
+        ctx.stroke();
+        continue;
+      }
       // Only big shockwaves get the wide coloured halo; small blasts are a single crisp stroke.
       if (end > 100) {
         ctx.strokeStyle = ColorBank.css(p.endColorId);

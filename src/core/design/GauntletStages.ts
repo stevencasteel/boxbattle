@@ -34,6 +34,8 @@ export interface StageConfig extends LevelConfig {
   subtitle: string;
   midBossId: string;
   midBossDisplayName: string;
+  /** Epithet shown above the boss's name on the entrance title card. */
+  midBossEpithet?: string;
   midBossMaxHp: number;
   dissolvePlatforms?: Rectangle[];
   pogoPosts?: Rectangle[];
@@ -47,6 +49,7 @@ export const GAUNTLET_STAGES: StageConfig[] = [
     subtitle: "THE APHELION CHANCEL",
     midBossId: "prime-aphelion",
     midBossDisplayName: "PRIME APHELION",
+    midBossEpithet: "SOVEREIGN OF THE CRUCIBLE",
     midBossMaxHp: 80,
     solids: [
       { x: 0, y: 920, width: 320, height: 80 },

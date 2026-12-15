@@ -1,6 +1,7 @@
 import { Particle, ParticleShape, IEventBus, FxKind } from "./Interfaces";
 import { TrigLUT } from "./TrigLUT";
 import { ColorBank } from "./effects/ColorBank";
+import { glowSprite } from "./effects/FxSprites";
 
 /** Hard cap on live particles; when saturated the oldest slot is recycled. */
 const MAX_PARTICLES = 720;
@@ -74,6 +75,44 @@ export class ParticleSystem {
       additive: true,
     }));
     this.setupListeners();
+    ParticleSystem.prewarm();
+  }
+
+  private static warmed = false;
+  /**
+   * Interns the role colours, their lerp ramps (8 steps each, as the renderer buckets them) and the
+   * flash glow sprites up front, so the first hit, wall fizzle or death burst never builds canvases or
+   * colour strings mid-frame.
+   */
+  private static prewarm() {
+    if (ParticleSystem.warmed) return;
+    ParticleSystem.warmed = true;
+    const roles = [
+      "hsl(142, 100%, 66%)", // player hit glint
+      "hsl(142, 71%, 58%)",
+      "hsl(142, 100%, 70%)",
+      "hsl(352, 92%, 58%)", // lethal / boss
+      "hsl(352, 92%, 60%)",
+      "hsl(352, 95%, 60%)",
+      "hsl(350, 80%, 60%)",
+      "hsl(190, 95%, 62%)", // minion
+      "hsl(286, 85%, 62%)", // heal / pogo
+      HOT_RED_START, HOT_RED_END, HOT_GREEN_START, HOT_GREEN_END, HOT_VIOLET_START, HOT_VIOLET_END,
+    ];
+    const white = ColorBank.id(WHITE);
+    for (const c of roles) {
+      const id = ColorBank.id(c);
+      for (let step = 1; step < 8; step++) ColorBank.lerp(white, id, step / 8);
+      glowSprite(id, true);
+      glowSprite(id, false);
+    }
+    glowSprite(white, true);
+    const [rs, re] = rampFor("hsl(352, 92%, 58%)");
+    const [gs, ge] = rampFor("hsl(142, 71%, 58%)");
+    for (let step = 1; step < 8; step++) {
+      ColorBank.lerp(ColorBank.id(rs), ColorBank.id(re), step / 8);
+      ColorBank.lerp(ColorBank.id(gs), ColorBank.id(ge), step / 8);
+    }
   }
 
   private setupListeners() {
@@ -159,32 +198,45 @@ export class ParticleSystem {
   }
 
   /**
-   * Melee / contact hit, anchored at the contact point on the target. Deliberately tight so it never
-   * hides the player or the thing being hit: one hot flash no wider than 1.2x the player (48px) that
-   * lives 3 frames, a short cut-glint across the strike, and streaks that only fly *along* the strike
-   * (away from the attacker), plus a few chips in the struck colour. No rings (they read as entities).
+   * Melee / contact hit, anchored at the exact contact point on the target. Reads in a single frozen
+   * hit-stop frame and never covers the attacker:
+   *   - a crisp white four-point star glint on the contact (long arms forward and across the strike,
+   *     a short stub back toward the attacker), with a hot core in the struck colour;
+   *   - one small, fast white ring (<= 26px) centred a few px INTO the target;
+   *   - streaks that only fly along the strike (away from the attacker), born past the contact;
+   *   - a few chips in the struck colour.
    */
   private fxImpact(x: number, y: number, angle: number, color: string, s: number) {
-    const k = Math.min(1.2, Math.max(0.5, s));
-    // Flash: at most 1.2x the 40px player (radius 24); usually ~16 so the struck target stays legible.
-    const flash = this.spawn(x, y, 0, 0, 0, 0.05, "flash", 1, color, color, 0);
-    flash.radius = Math.min(24, 14 * k);
+    const k = Math.min(1.3, Math.max(0.5, s));
+    const ca = TrigLUT.cos(angle);
+    const sa = TrigLUT.sin(angle);
+    // Anchor nudged into the struck body: the glint sits on the contact, never on the attacker.
+    const ax = x + ca * 4;
+    const ay = y + sa * 4;
 
-    // Cut-glint: a short sharp line across the strike plane (3 frames).
-    const glint = this.spawn(x, y, 0, 0, 2.4, 0.05, "streak", 1, WHITE, color, 0);
-    glint.rotation = angle + Math.PI / 2;
-    glint.radius = Math.min(46, 36 * k);
+    const star = this.spawn(ax, ay, 0, 0, 0, 0.13, "star", 1, WHITE, color, 0);
+    star.radius = 25 * k;
+    star.rotation = angle;
 
-    const streaks = 7;
+    const core = this.spawn(ax, ay, 0, 0, 0, 0.06, "flash", 1, WHITE, WHITE, 0);
+    core.radius = Math.min(18, 12 * k);
+
+    // Small ring: start radius in `rotation`, end radius in `radius` (see ParticleRenderer.drawRings).
+    const ring = this.spawn(ax + ca * 4, ay + sa * 4, 0, 0, 2.4, 0.16, "ring", 1, WHITE, color, 0);
+    ring.rotation = 7;
+    ring.radius = Math.min(26, 20 * k);
+    ring.additive = false;
+
+    const streaks = 8;
     for (let i = 0; i < streaks; i++) {
-      const a = angle + (TrigLUT.random() * 2 - 1) * 0.62;
+      const a = angle + (TrigLUT.random() * 2 - 1) * 0.6;
       const speed = (560 + TrigLUT.random() * 380) * k;
-      const len = (20 + TrigLUT.random() * 20) * k;
+      const len = (20 + TrigLUT.random() * 22) * k;
       const cx = TrigLUT.cos(a);
       const sy = TrigLUT.sin(a);
       // Born just past the contact point so even a hit-stop freeze frame shows them leaving it.
-      const off = 8 + len * 0.6;
-      const p = this.spawn(x + cx * off, y + sy * off, cx * speed, sy * speed, 2.2 + TrigLUT.random() * 1.2, 0.09 + TrigLUT.random() * 0.07, "streak", 0.86, WHITE, color, 0);
+      const off = 12 + len * 0.6;
+      const p = this.spawn(ax + cx * off, ay + sy * off, cx * speed, sy * speed, 2.2 + TrigLUT.random() * 1.2, 0.09 + TrigLUT.random() * 0.07, "streak", 0.86, WHITE, color, 0);
       p.radius = len;
     }
 
@@ -192,7 +244,7 @@ export class ParticleSystem {
     for (let i = 0; i < 4; i++) {
       const a = angle + (TrigLUT.random() * 2 - 1) * 0.9;
       const speed = 220 + TrigLUT.random() * 220;
-      const p = this.spawn(x, y, TrigLUT.cos(a) * speed, TrigLUT.sin(a) * speed - 80, 2 + TrigLUT.random() * 1.6, 0.24 + TrigLUT.random() * 0.14, "ember", 0.95, WHITE, color, 0);
+      const p = this.spawn(ax + ca * 8, ay + sa * 8, TrigLUT.cos(a) * speed, TrigLUT.sin(a) * speed - 80, 2 + TrigLUT.random() * 1.6, 0.24 + TrigLUT.random() * 0.14, "ember", 0.95, WHITE, color, 0);
       p.gravity = 900;
     }
   }

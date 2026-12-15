@@ -60,8 +60,7 @@ const profile = (p: Partial<VisualProfile> & Pick<VisualProfile, "shapeFamily" |
   danger: 0.5, weight: 0.5, corruption: 0.2, strokePx: 2, spinRate: 0, wobbleAmp: 0, cornerRadius: 0, phaseOffset: 0, ...p,
 });
 const PIT_LANCER_PROFILE = profile({ shapeFamily: "spiked-kite", hueRole: "boss-lethal", danger: 0.8, weight: 0.5, corruption: 0.3, strokePx: 2.5 });
-const WASP_ORBIT_PROFILE = profile({ shapeFamily: "wasp", hueRole: "minion-logic", danger: 0.9, weight: 0.15, corruption: 0.2 });
-const WASP_DIVE_PROFILE = profile({ shapeFamily: "wasp", hueRole: "boss-lethal", danger: 1, weight: 0.15, corruption: 0.2 });
+const WASP_PROFILE = profile({ shapeFamily: "wasp", hueRole: "minion-logic", danger: 0.9, weight: 0.15, corruption: 0.2 });
 const CLAMPJAW_PROFILE = profile({ shapeFamily: "corrupted-box", hueRole: "minion-organic", danger: 0.3, weight: 0.9, corruption: 0.45, strokePx: 3 });
 const HYMN_CALM_PROFILE = profile({ shapeFamily: "needle", hueRole: "determination", danger: 0.1, weight: 0.3, corruption: 0.1, spinRate: 0 });
 const HYMN_ENRAGED_PROFILE = profile({ shapeFamily: "needle", hueRole: "boss-lethal", danger: 0.9, weight: 0.3, corruption: 0.6, spinRate: 2.5 });
@@ -115,11 +114,20 @@ export class PitLancerMinion extends BaseMinion {
 /** Open mid-air the Compass Wasp patrols (world px): never the corners, never the floor. */
 const WASP_BOUNDS = { minX: 190, maxX: 810, minY: 210, maxY: 600 };
 
+/** Pre-dive wind-up (s): the wasp checks, pulls back and paints a yellow line at its locked target. */
+const WASP_AIM_TIME = 0.42;
+/** The aim tracks the player for this fraction of the wind-up, then locks (the dive is dodgeable). */
+const WASP_AIM_TRACK = 0.55;
+const WASP_DIVE_SPEED = 580;
+
 export class CompassWaspMinion extends BaseMinion {
   private angle = 0;
   private orbitRadius = 84;
   private diveTimer = 0;
-  private state: "orbit" | "diving" = "orbit";
+  private state: "orbit" | "aiming" | "diving" = "orbit";
+  private aimTimer = 0;
+  /** Locked dive target (world px); read by MinionVisuals for the yellow pre-dive line. */
+  public readonly aimTarget = { x: 0, y: 0 };
   /** Patrol clock: the orbit anchor sweeps a slow figure-eight across the arena (the "compass"). */
   private patrolTime = 0;
   private readonly homeX: number;
@@ -146,8 +154,15 @@ export class CompassWaspMinion extends BaseMinion {
     this.pointA = { x: startPos.x, y: startPos.y };
   }
 
-  /** Dark teal hornet with a bright rim while patrolling; red-hot (lethal) once committed to a dive. */
-  get minionColor(): string { return this.state === "diving" ? "hsl(356, 90%, 60%)" : "hsl(192, 70%, 36%)"; }
+  /**
+   * Dark teal hornet with a bright cyan rim in EVERY state (minion logic is cyan; red would read as a
+   * boss bullet). The dive only brightens the teal; the yellow aim line is its one warning colour.
+   */
+  get minionColor(): string { return this.state === "diving" ? "hsl(188, 78%, 46%)" : "hsl(192, 70%, 36%)"; }
+
+  /** 0..1 through the pre-dive wind-up while aiming; -1 otherwise. */
+  get aimProgress(): number { return this.state === "aiming" ? 1 - this.aimTimer / WASP_AIM_TIME : -1; }
+  get isDiving(): boolean { return this.state === "diving"; }
 
   /** The anchor glides along the patrol figure-eight (and drifts back onto it after a dive). */
   private updatePatrolAnchor(dt: number) {
@@ -165,7 +180,7 @@ export class CompassWaspMinion extends BaseMinion {
   }
 
   public getVisualProfile(): VisualProfile {
-    return this.state === "diving" ? WASP_DIVE_PROFILE : WASP_ORBIT_PROFILE;
+    return WASP_PROFILE;
   }
 
   public update(dt: number) {
@@ -188,12 +203,34 @@ export class CompassWaspMinion extends BaseMinion {
         const dy = player.position.y - this.position.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
         if (dist < 260) {
-          this.state = "diving";
-          this.diveTimer = 1.5;
-          this.velocity.x = (dx / dist) * 580;
-          this.velocity.y = (dy / dist) * 580;
-          this.world.events.publish("CAMERA_SHAKE", { amplitude: 3, duration: 0.12 });
+          // Wind-up instead of an instant lunge: hover, pull back, paint the line, then commit.
+          this.state = "aiming";
+          this.aimTimer = WASP_AIM_TIME;
+          this.aimTarget.x = player.position.x;
+          this.aimTarget.y = player.position.y;
+          this.facingDirection = dx >= 0 ? 1 : -1;
         }
+      }
+    } else if (this.state === "aiming") {
+      this.aimTimer -= dt;
+      const player = this.world.player;
+      if (player && !player.isDead && this.aimTimer > WASP_AIM_TIME * (1 - WASP_AIM_TRACK)) {
+        this.aimTarget.x = player.position.x;
+        this.aimTarget.y = player.position.y;
+      }
+      const dx = this.aimTarget.x - this.position.x;
+      const dy = this.aimTarget.y - this.position.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      // Anticipation: drift back off the line of attack while the wind-up charges.
+      this.velocity.x = -(dx / dist) * 70;
+      this.velocity.y = -(dy / dist) * 70;
+      this.facingDirection = dx >= 0 ? 1 : -1;
+      if (this.aimTimer <= 0) {
+        this.state = "diving";
+        this.diveTimer = 1.5;
+        this.velocity.x = (dx / dist) * WASP_DIVE_SPEED;
+        this.velocity.y = (dy / dist) * WASP_DIVE_SPEED;
+        this.world.events.publish("CAMERA_SHAKE", { amplitude: 3, duration: 0.12 });
       }
     } else {
       this.diveTimer -= dt;
@@ -221,7 +258,7 @@ export class CompassWaspMinion extends BaseMinion {
       this.position.x,
       this.position.y,
       Math.PI,
-      this.state === "diving" ? "hsl(356, 90%, 66%)" : "hsl(188, 100%, 72%)",
+      this.state === "diving" ? "hsl(186, 100%, 84%)" : "hsl(188, 100%, 72%)",
       false,
       1
     );

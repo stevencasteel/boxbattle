@@ -56,6 +56,18 @@ export class Player extends BaseEntity {
   public slashFxCount: number = 0;
   /** True once the current swing connected (brighter impact flare). */
   public slashFxHit: boolean = false;
+  /** The swing started on the ground: the side crescent is tilted so it never cuts into the floor. */
+  public slashFxGrounded: boolean = false;
+
+  // --- Hit recoil (Hollow Knight style: the blade connecting shoves the square back off the target) ---
+  /**
+   * Render-only kick (px, world x) applied the instant a melee hit lands. Hit-stop freezes the sim (and
+   * with it the physical recoil) for a few frames; this offset makes the separation visible on those
+   * frozen frames, then eases out as the physical recoil velocity carries the body back.
+   */
+  public hitRecoilX: number = 0;
+  /** Melee hit registered this tick (0 none, 1 minion, 2 boss); resolved after the component update. */
+  private pendingRecoil: 0 | 1 | 2 = 0;
 
   public inputHandler: PlayerInputHandler;
   public combatHandler: PlayerCombatHandler;
@@ -70,6 +82,8 @@ export class Player extends BaseEntity {
   private unsubDamageDealt!: () => void;
   private unsubProjectileFired!: () => void;
   private unsubAttacked!: () => void;
+  private unsubBossHurt!: () => void;
+  private unsubMinionHurt!: () => void;
 
   constructor(id: string, world: IWorld) {
     super(id, world);
@@ -129,7 +143,16 @@ export class Player extends BaseEntity {
       this.slashFxDirection = direction;
       this.slashFxFacing = this.facingDirection >= 0 ? 1 : -1;
       this.slashFxHit = false;
+      this.slashFxGrounded = this.physics.isGrounded;
       this.slashFxCount++;
+    });
+
+    // A melee blow reports the player's own position as its source; anything else (fireballs, QA) is not ours.
+    this.unsubBossHurt = this.world.events.subscribe("BOSS_HURT", ({ sourceX, sourceY }) => {
+      if (this.isOwnMeleeHit(sourceX, sourceY)) this.pendingRecoil = 2;
+    });
+    this.unsubMinionHurt = this.world.events.subscribe("MINION_HURT", ({ sourceX, sourceY }) => {
+      if (this.isOwnMeleeHit(sourceX, sourceY) && this.pendingRecoil === 0) this.pendingRecoil = 1;
     });
 
     this.unsubHurt = this.world.events.subscribe("PLAYER_HURT", () => {
@@ -229,9 +252,42 @@ export class Player extends BaseEntity {
     });
   }
 
+  private isOwnMeleeHit(sourceX: number, sourceY: number): boolean {
+    return (
+      this.meleeComponent.attackActive &&
+      this.meleeComponent.attackDirection === "side" &&
+      Math.abs(sourceX - this.position.x) < 0.5 &&
+      Math.abs(sourceY - this.position.y) < 0.5
+    );
+  }
+
+  /**
+   * Resolve a melee hit registered during this tick's component update: a firm shove away from the
+   * target (heavier off the boss), a horizontal squash, and the render-only kick that shows the
+   * separation on the hit-stop frames. Runs after MeleeComponent so its lighter recoil is superseded.
+   */
+  private applyMeleeRecoil() {
+    const kind = this.pendingRecoil;
+    if (kind === 0) return;
+    this.pendingRecoil = 0;
+    const away = -this.slashFxFacing;
+    const boss = kind === 2;
+    this.velocity.x = away * (boss ? 260 : 200);
+    this.recoilTimer = Math.max(this.recoilTimer, boss ? 0.14 : 0.12);
+    this.hitRecoilX = away * (boss ? 14 : 9);
+    setVec(this.visualScale, 0.8, 1.16);
+    setVec(this.scaleVelocity, 4, -6);
+    this.applyAngularImpulse(away * 2.5);
+  }
+
   public update(dt: number) {
     this.slashFxAge += dt;
     if (this.slashFxAge < 0.25 && this.meleeComponent.hasHitEnemyThisSwing) this.slashFxHit = true;
+    // Ease the visual kick out once the sim runs again (it holds through hit-stop: update is skipped).
+    if (this.hitRecoilX !== 0) {
+      this.hitRecoilX *= Math.exp(-dt * 14);
+      if (Math.abs(this.hitRecoilX) < 0.25) this.hitRecoilX = 0;
+    }
 
     if (this.isDead) {
       super.update(dt);
@@ -263,10 +319,12 @@ export class Player extends BaseEntity {
 
     if (this.hurtTimer > 0) {
       super.update(dt);
+      this.applyMeleeRecoil();
       return;
     }
 
     super.update(dt);
+    this.applyMeleeRecoil();
 
     this.inputHandler.handleWallCling(currentOnWall);
     this.wasOnWall = currentOnWall;
@@ -315,6 +373,8 @@ export class Player extends BaseEntity {
     if (this.unsubAttacked) {
       this.unsubAttacked();
     }
+    this.unsubBossHurt?.();
+    this.unsubMinionHurt?.();
     super.teardown();
   }
 }

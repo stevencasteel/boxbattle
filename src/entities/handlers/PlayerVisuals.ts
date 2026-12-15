@@ -10,8 +10,9 @@ const PLAYER_GREEN = "hsl(142, 71%, 58%)";
 // Per-frame scratch (no allocation in draw).
 const healCounts = { back: 0, front: 0 };
 const chargeCounts = { back: 0, front: 0 };
-const PLAYER_DASH = "hsl(140, 92%, 72%)";
 const FLASH_WHITE = "hsl(0, 0%, 100%)";
+/** Dash: white-hot rim around a body tinted toward white (cools back to green over the dash). */
+const DASH_RIM = "#ffffff";
 /** Figure-ground for the square: a thin near-black band, then a 2px bright rim, then the body. */
 const PLAYER_OUTLINE = "rgba(2, 10, 6, 0.92)";
 const PLAYER_RIM = "hsl(138, 100%, 88%)";
@@ -46,6 +47,8 @@ const chargeGradLvl2Ctx = chargeGradLvl2Canvas.getContext("2d")!;
 chargeGradLvl2Ctx.fillStyle = chargeGradLvl2;
 chargeGradLvl2Ctx.fillRect(0, 0, 64, 64);
 
+const drawPt = { x: 0, y: 0 };
+
 export class PlayerVisuals {
   private player: Player;
 
@@ -61,10 +64,10 @@ export class PlayerVisuals {
       const dash = this.player.dashComponent;
       const horizontal = Math.abs(dash.dashDirectionX) >= Math.abs(dash.dashDirectionY);
       const diagonal = dash.dashDirectionX !== 0 && dash.dashDirectionY !== 0;
-      // Restrained stretch: the square must still read as the square mid-dash.
-      if (diagonal) setVec(this.player.targetVisualScale, 1.08, 0.92);
-      else if (horizontal) setVec(this.player.targetVisualScale, 1.2, 0.84);
-      else setVec(this.player.targetVisualScale, 0.84, 1.2);
+      // Held dash stretch (render-only, collision stays 40x40): ~1.3 along the dash, ~0.75 across.
+      if (diagonal) setVec(this.player.targetVisualScale, 1.14, 0.88);
+      else if (horizontal) setVec(this.player.targetVisualScale, 1.3, 0.75);
+      else setVec(this.player.targetVisualScale, 0.75, 1.3);
       this.player.targetRotation = 0;
       return;
     }
@@ -91,14 +94,22 @@ export class PlayerVisuals {
     const psy = this.player.visualScale.y;
     const hurtFlash = this.player.health.isFlashing();
     const box = Software3DRenderer.BOX_GEOMETRY;
-    Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, PLAYER_OUTLINE, bodyOpacity * 0.9, "feet", 8);
-    Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, hurtFlash ? PLAYER_RIM_HURT : PLAYER_RIM, bodyOpacity, "feet", 4);
-    Software3DRenderer.drawGeometry(
+    // Heat: 1 at launch, cooling to 0 as the dash ends (the body burns white-hot, then greens again).
+    const heat = dashing ? Math.max(0, Math.min(1, this.player.dashComponent.dashTimer / UNITS.DASH_DURATION)) : 0;
+    const body = hurtFlash ? FLASH_WHITE : dashing ? Software3DRenderer.hsl(140, 100, Math.round(74 + 16 * heat)) : PLAYER_GREEN;
+    Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, PLAYER_OUTLINE, bodyOpacity * 0.9, "feet", dashing ? 10 : 8);
+    Software3DRenderer.drawSilhouette(
       ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0,
-      hurtFlash ? FLASH_WHITE : dashing ? PLAYER_DASH : PLAYER_GREEN,
-      bodyOpacity,
-      "feet"
+      hurtFlash ? PLAYER_RIM_HURT : dashing ? DASH_RIM : PLAYER_RIM, bodyOpacity, "feet", dashing ? 5 : 4
     );
+    Software3DRenderer.drawGeometry(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, body, bodyOpacity, "feet");
+  }
+
+  /** Interpolated draw position of the square, including the render-only melee recoil kick. */
+  private drawPos(alpha: number, out: { x: number; y: number }) {
+    const p = this.player;
+    out.x = p.previousPosition.x + (p.position.x - p.previousPosition.x) * alpha + p.hitRecoilX;
+    out.y = p.previousPosition.y + (p.position.y - p.previousPosition.y) * alpha;
   }
 
   private bodyOpacity(nowTime: number): number {
@@ -116,10 +127,9 @@ export class PlayerVisuals {
   public drawForeground(ctx: CanvasRenderingContext2D, alpha?: number) {
     if (this.player.isDead) return;
     const alphaVal = alpha !== undefined ? alpha : 1.0;
-    const drawX = this.player.previousPosition.x + (this.player.position.x - this.player.previousPosition.x) * alphaVal;
-    const drawY = this.player.previousPosition.y + (this.player.position.y - this.player.previousPosition.y) * alphaVal;
+    this.drawPos(alphaVal, drawPt);
     ctx.save();
-    ctx.translate(drawX, drawY + this.player.size.height / 2);
+    ctx.translate(drawPt.x, drawPt.y + this.player.size.height / 2);
     ctx.rotate(this.player.previousRotation + (this.player.rotation - this.player.previousRotation) * alphaVal);
     this.drawSquare(ctx, this.bodyOpacity(performance.now()), this.player.isDashing);
     ctx.restore();
@@ -129,12 +139,19 @@ export class PlayerVisuals {
     if (this.player.isDead) return;
 
     const alphaVal = alpha !== undefined ? alpha : 1.0;
-    const drawX = this.player.previousPosition.x + (this.player.position.x - this.player.previousPosition.x) * alphaVal;
-    const drawY = this.player.previousPosition.y + (this.player.position.y - this.player.previousPosition.y) * alphaVal;
+    this.drawPos(alphaVal, drawPt);
+    const drawX = drawPt.x;
+    const drawY = drawPt.y;
 
     const dash = this.player.dashComponent;
-    PlayerFxRenderer.renderDashBurst(ctx, dash.burstAge + alphaVal / 60, dash.burstX, dash.burstY, dash.burstDirX, dash.burstDirY);
-    PlayerFxRenderer.renderDashGhosts(ctx, dash.ghosts, this.player.size.width, this.player.size.height, drawX, drawY);
+    const halfW = (this.player.size.width * this.player.visualScale.x) / 2;
+    const halfH = (this.player.size.height * this.player.visualScale.y) / 2;
+    PlayerFxRenderer.renderDashBurst(ctx, dash.burstAge + alphaVal / 60, dash.burstX, dash.burstY, dash.burstDirX, dash.burstDirY, dash.burstGrounded);
+    // Afterimages: discrete squares behind the body (the live body's stretched box is kept clear).
+    PlayerFxRenderer.renderDashGhosts(
+      ctx, dash.ghosts, this.player.size.width, this.player.size.height,
+      drawX, drawY + this.player.size.height / 2 - halfH, halfW, halfH
+    );
 
     if (this.player.doubleJumpDiskTimer > 0) {
       const p = 1.0 - this.player.doubleJumpDiskTimer / 0.22;
@@ -179,15 +196,18 @@ export class PlayerVisuals {
 
     const dashing = this.player.isDashing;
     if (dashing) {
+      // Centre of the stretched body (feet-pivoted: it sits on the floor line).
+      const bodyCY = drawY + this.player.size.height / 2 - halfH;
+      const heat = Math.max(0, Math.min(1, dash.dashTimer / UNITS.DASH_DURATION));
       ctx.save();
-      ctx.translate(drawX, drawY);
-      PlayerFxRenderer.renderDashSpeedLines(
-        ctx, dash.dashDirectionX, dash.dashDirectionY,
-        (this.player.size.width * this.player.visualScale.x) / 2, (this.player.size.height * this.player.visualScale.y) / 2, nowTime
-      );
+      ctx.translate(drawX, bodyCY);
+      PlayerFxRenderer.renderDashSpeedLines(ctx, dash.dashDirectionX, dash.dashDirectionY, halfW, halfH, nowTime);
+      // White-hot bloom hugging the body (additive, compact: the square stays the crispest thing here).
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.45;
-      drawGlow(ctx, "player", 0, 0, 40);
+      ctx.globalAlpha = 0.5;
+      drawGlow(ctx, "player", 0, 0, 58);
+      ctx.globalAlpha = 0.35 + 0.4 * heat;
+      drawGlow(ctx, "white", 0, 0, 30 + 8 * heat);
       ctx.restore();
     }
 

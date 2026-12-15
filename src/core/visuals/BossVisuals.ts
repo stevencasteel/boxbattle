@@ -48,13 +48,19 @@ const orbit = { cx: 0, cy: 0, rx: 0, ry: 0 };
 
 /**
  * P1 armour plates per side (right side; the left mirrors): base on the body (x in body widths from the
- * axis, y in body heights above the feet), outward angle and length (body widths).
+ * axis, y in body heights above the feet), outward angle and length (body widths). The two flank plates
+ * hang almost vertically and hug the body, so below head height the P1 silhouette stays within ~8px of
+ * the 88px collision box (an adjacent player never appears to stand inside the boss); the presence comes
+ * from the tall shoulder spikes above the player's head instead.
  */
 const DOCK: ReadonlyArray<{ x: number; y: number; angle: number; len: number }> = [
-  { x: 0.42, y: 1.0, angle: -1.22, len: 0.56 },
-  { x: 0.52, y: 0.66, angle: 1.22, len: 0.66 },
-  { x: 0.43, y: 0.32, angle: 1.42, len: 0.52 },
+  { x: 0.4, y: 1.02, angle: -1.26, len: 0.66 },
+  { x: 0.41, y: 0.68, angle: 1.38, len: 0.58 },
+  { x: 0.36, y: 0.33, angle: 1.5, len: 0.44 },
 ];
+/** Docked plates are slimmer than orbiting blades (half-width as a fraction of length). */
+const DOCK_HALF_WIDTH = 0.17;
+const ORBIT_HALF_WIDTH = 0.2;
 
 /** Phase-3 crack branches (local body units) radiating from the fracture seam. */
 const P3_CRACKS: ReadonlyArray<{ from: number; x: number; y: number }> = [
@@ -185,7 +191,8 @@ export class BossVisuals {
     ctx.restore();
 
     // --- Halo / crown (behind the body) ------------------------------------------------------------
-    this.drawHalo(ctx, cx, cy - 0.2 * Hv, 0.76 * Wv, boss.haloAngle, detach, frenzy, charge, whiteOut, boss.phaseAge, phase);
+    // P1 wears a tighter, higher crown halo (it must not ring the flanks at the player's height).
+    this.drawHalo(ctx, cx, cy - (0.32 - 0.12 * detach) * Hv, (0.62 + 0.14 * detach) * Wv, boss.haloAngle, detach, frenzy, charge, whiteOut, boss.phaseAge, phase);
 
     // --- Shards: P1 clamped armour plates -> P2/P3 orbital blade ring ------------------------------
     this.computeShards(cx, cy, Wv, Hv, boss.orbitAngle, t, detach, frenzy, charge);
@@ -560,7 +567,7 @@ export class BossVisuals {
         const c = Math.cos(p.angle);
         const s = Math.sin(p.angle);
         const hl = p.len / 2;
-        const hw = Math.max(5, p.len * (0.2 + 0.08 * p.docked));
+        const hw = Math.max(5, p.len * (ORBIT_HALF_WIDTH + (DOCK_HALF_WIDTH - ORBIT_HALF_WIDTH) * p.docked));
         const tipX = p.x + c * hl, tipY = p.y + s * hl;
         const tailX = p.x - c * hl, tailY = p.y - s * hl;
         const shoulder = -0.12 * hl;

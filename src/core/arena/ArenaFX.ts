@@ -10,22 +10,42 @@ import { Rectangle } from "@/core/Interfaces";
 import { useGameplayStore } from "@/store/useGameStore";
 import { ArenaPhase, isFrameSolid } from "./ArenaMood";
 
-/** Phase title card life: ~0.8s fully on screen, out by 1.15s (a beat, not a pause). */
-export const TITLE_CARD_DURATION = 1.15;
+/** Phase title card life: fully readable by 0.26s, on screen ~1s, out by 1.25s (a beat, not a pause). */
+export const TITLE_CARD_DURATION = 1.25;
 export const SHOCK_DURATION = 1.5;
-export const POP_LIFE = 0.42;
+/** Wiped bullets: they hang frozen (cracking) briefly after the front passes, then burst. */
+export const POP_LIFE = 0.5;
+const POP_HANG = 0.1;
+const POP_STAGGER = 0.11;
 
+/** Easing exponent of the wipe ring: a strong initial punch that keeps travelling across the room. */
+const SHOCK_POW = 1.3;
 /** Expanding wipe-ring radius over its life (ease-out). Shared with pop timing so bullets pop as it passes. */
 export function shockRadius(age: number, delay: number, reach: number, duration: number): number {
   const u = Math.max(0, Math.min(1, (age - delay) / duration));
-  return reach * (1 - Math.pow(1 - u, 2.2));
+  return reach * (1 - Math.pow(1 - u, SHOCK_POW));
 }
-export const SHOCK_REACH = 1350;
+export const SHOCK_REACH = 1300;
+
+/**
+ * Phase-break flash: 3-4 frames of near-white, then a long exponential tail so a strong remnant
+ * (~0.35) is still on screen a third of a second later.
+ */
+const FLASH_HOLD = 0.06;
+const FLASH_TAU = 0.27;
+const FLASH_END = 1.3;
+
+/** Boss entrance (stage start): title card + light pillar, on the sim clock. */
+export const ENTRANCE_DURATION = 2.95;
+/** Fade used when the entrance is cut short (the boss commits to an attack, a phase break). */
+export const ENTRANCE_DISMISS = 0.24;
 
 const MAX_POPS = 96;
 const MAX_SPARKS = 180;
 const MAX_MORPH = 32;
 const MAX_PREVIEW = 16;
+const MAX_DEBRIS = 64;
+const DEBRIS_GRAVITY = 1500;
 
 export class ArenaFX {
   /** Simulation clock (seconds) driving every arena animation. */
@@ -38,7 +58,9 @@ export class ArenaFX {
   public moodBlend = 1;
 
   // Phase-break spectacle -----------------------------------------------------
+  /** 0..1 flash intensity (derived from flashAge every tick). */
   public flash = 0;
+  public flashAge = -1;
   public chroma = 0;
   public phasePulse = 0;
   public bossPulse = 0;
@@ -55,6 +77,33 @@ export class ArenaFX {
   public readonly popDelay = new Float32Array(MAX_POPS);
   public popCount = 0;
   public popAge = -1;
+
+  // Stone debris knocked loose by the phase break (boss burst + vault fall) ----------
+  public readonly debrisX = new Float32Array(MAX_DEBRIS);
+  public readonly debrisY = new Float32Array(MAX_DEBRIS);
+  public readonly debrisVX = new Float32Array(MAX_DEBRIS);
+  public readonly debrisVY = new Float32Array(MAX_DEBRIS);
+  public readonly debrisRot = new Float32Array(MAX_DEBRIS);
+  public readonly debrisSpin = new Float32Array(MAX_DEBRIS);
+  public readonly debrisSize = new Float32Array(MAX_DEBRIS);
+  public readonly debrisLife = new Float32Array(MAX_DEBRIS);
+  public readonly debrisMax = new Float32Array(MAX_DEBRIS);
+  /** Per-chunk shape seed (0..1): picks the silhouette of the shard. */
+  public readonly debrisShape = new Float32Array(MAX_DEBRIS);
+  public debrisAlive = 0;
+  private debrisCursor = 0;
+  /** Dust puffs where vault stone broke away (x, y, age). */
+  public readonly dustX = new Float32Array(8);
+  public readonly dustAge = new Float32Array(8);
+  public dustCount = 0;
+
+  // Boss entrance (stage start) ------------------------------------------------------
+  /** Seconds since the stage loaded (-1 = no entrance running). */
+  public entranceAge = -1;
+  /** entranceAge at which the entrance was cut short (-1 = running its natural course). */
+  public entranceCutAt = -1;
+  public entranceName = "";
+  public entranceEpithet = "";
 
   // Grinding sparks --------------------------------------------------------------
   public readonly sparkX = new Float32Array(MAX_SPARKS);
@@ -99,6 +148,7 @@ export class ArenaFX {
     this.prevPhase = 1;
     this.moodBlend = 1;
     this.flash = 0;
+    this.flashAge = -1;
     this.chroma = 0;
     this.phasePulse = 0;
     this.bossPulse = 0;
@@ -107,6 +157,11 @@ export class ArenaFX {
     this.popCount = 0;
     this.popAge = -1;
     this.sparkLife.fill(0);
+    this.debrisLife.fill(0);
+    this.debrisAlive = 0;
+    this.dustCount = 0;
+    this.entranceAge = -1;
+    this.entranceCutAt = -1;
     this.morphing = false;
     this.frameMoving = false;
     this.morphHeat = 0;
@@ -130,6 +185,7 @@ export class ArenaFX {
     this.phase = p;
     this.moodBlend = 1;
     this.flash = 1;
+    this.flashAge = 0;
     this.chroma = 1;
     this.phasePulse = 1;
     this.shockAge = 0;
@@ -140,6 +196,48 @@ export class ArenaFX {
     this.titleName = layoutName ?? "";
     this.popCount = 0;
     this.popAge = 0;
+    // The phase card owns the screen now: any boss entrance still running is cut under the flash.
+    if (this.entranceAge >= 0) this.entranceAge = -1;
+    this.spawnBreakDebris(x, y);
+  }
+
+  /**
+   * Stone knocked loose by the break: a burst of shards thrown out of the boss's position and a
+   * fall of chunks (with dust) from the vault. Fixed pool, deterministic from the fx RNG.
+   */
+  private spawnBreakDebris(x: number, y: number): void {
+    for (let k = 0; k < 28; k++) {
+      // Burst: biased upward so shards arc over the room instead of skidding along the floor.
+      const ang = -Math.PI / 2 + (this.rand() - 0.5) * Math.PI * 1.7;
+      const speed = 380 + this.rand() * 520;
+      const r = 26 + this.rand() * 30;
+      this.spawnDebris(x + Math.cos(ang) * r, y + Math.sin(ang) * r, Math.cos(ang) * speed, Math.sin(ang) * speed - 120, 6 + this.rand() * 9, 1.3 + this.rand() * 0.6);
+    }
+    this.dustCount = 0;
+    for (let k = 0; k < 24; k++) {
+      const vx = 60 + this.rand() * 860;
+      if (k % 3 === 0 && this.dustCount < this.dustX.length) {
+        this.dustX[this.dustCount] = vx;
+        this.dustAge[this.dustCount] = -this.rand() * 0.08;
+        this.dustCount++;
+      }
+      this.spawnDebris(vx, 46 + this.rand() * 14, (this.rand() - 0.5) * 90, 80 + this.rand() * 300, 8 + this.rand() * 11, 1.6 + this.rand() * 0.5);
+    }
+  }
+
+  private spawnDebris(x: number, y: number, vx: number, vy: number, size: number, life: number): void {
+    const i = this.debrisCursor;
+    this.debrisCursor = (this.debrisCursor + 1) % MAX_DEBRIS;
+    this.debrisX[i] = x;
+    this.debrisY[i] = y;
+    this.debrisVX[i] = vx;
+    this.debrisVY[i] = vy;
+    this.debrisRot[i] = this.rand() * Math.PI * 2;
+    this.debrisSpin[i] = (this.rand() - 0.5) * 16;
+    this.debrisSize[i] = size;
+    this.debrisLife[i] = life;
+    this.debrisMax[i] = life;
+    this.debrisShape[i] = this.rand();
   }
 
   /** Register a projectile erased by the phase-break wipe; it pops as the ring sweeps over it. */
@@ -147,11 +245,44 @@ export class ArenaFX {
     if (this.popCount >= MAX_POPS) return;
     const d = Math.hypot(x - this.shockX, y - this.shockY);
     // Invert shockRadius: when does the leading ring reach distance d?
-    const u = 1 - Math.pow(Math.max(0, 1 - Math.min(0.999, d / SHOCK_REACH)), 1 / 2.2);
+    const u = 1 - Math.pow(Math.max(0, 1 - Math.min(0.999, d / SHOCK_REACH)), 1 / SHOCK_POW);
     const i = this.popCount++;
     this.popX[i] = x;
     this.popY[i] = y;
-    this.popDelay[i] = u * SHOCK_DURATION;
+    // The front freezes each bullet; it cracks for a beat, then bursts (staggered around the ring).
+    const stagger = ((i * 7) % 11) / 10;
+    this.popDelay[i] = u * SHOCK_DURATION + POP_HANG + stagger * POP_STAGGER;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Boss entrance
+  // ---------------------------------------------------------------------------
+
+  /** Stage start: the boss's title card and light pillar play on the sim clock. */
+  public startEntrance(name: string, epithet: string): void {
+    this.entranceAge = 0;
+    this.entranceCutAt = -1;
+    this.entranceName = name;
+    this.entranceEpithet = epithet;
+  }
+
+  public get entranceRunning(): boolean {
+    return this.entranceAge >= 0 && this.entranceCutAt < 0;
+  }
+
+  /** Cut the entrance short (quick fade): the fight has started. */
+  public dismissEntrance(): void {
+    if (this.entranceAge < 0 || this.entranceCutAt >= 0) return;
+    this.entranceCutAt = this.entranceAge;
+  }
+
+  /** 0..1 global fade of the entrance (handles the natural end and an early cut). */
+  public entranceFade(): number {
+    const a = this.entranceAge;
+    if (a < 0) return 0;
+    let f = 1;
+    if (this.entranceCutAt >= 0) f = Math.max(0, 1 - (a - this.entranceCutAt) / ENTRANCE_DISMISS);
+    return f;
   }
 
   public bossHit(intensity: number): void {
@@ -260,7 +391,25 @@ export class ArenaFX {
 
   public update(dt: number): void {
     this.time += dt;
-    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt / 0.42);
+    if (this.flashAge >= 0) {
+      this.flashAge += dt;
+      const fa = this.flashAge;
+      this.flash = fa < FLASH_HOLD ? 1 : Math.exp(-(fa - FLASH_HOLD) / FLASH_TAU);
+      if (fa > FLASH_END) {
+        this.flash = 0;
+        this.flashAge = -1;
+      }
+    } else if (this.flash > 0) {
+      this.flash = Math.max(0, this.flash - dt / 0.42);
+    }
+    if (this.entranceAge >= 0) {
+      this.entranceAge += dt;
+      const cut = this.entranceCutAt >= 0 && this.entranceAge - this.entranceCutAt > ENTRANCE_DISMISS;
+      if (cut || this.entranceAge > ENTRANCE_DURATION) {
+        this.entranceAge = -1;
+        this.entranceCutAt = -1;
+      }
+    }
     if (this.chroma > 0) this.chroma = Math.max(0, this.chroma - dt / 0.95);
     if (this.phasePulse > 0) this.phasePulse = Math.max(0, this.phasePulse - dt / 1.6);
     if (this.bossPulse > 0) this.bossPulse = Math.max(0, this.bossPulse - dt / 0.5);
@@ -280,6 +429,20 @@ export class ArenaFX {
         this.popCount = 0;
       }
     }
+    let alive = 0;
+    for (let i = 0; i < MAX_DEBRIS; i++) {
+      if (this.debrisLife[i] <= 0) continue;
+      this.debrisLife[i] -= dt;
+      this.debrisVY[i] += DEBRIS_GRAVITY * dt;
+      this.debrisX[i] += this.debrisVX[i] * dt;
+      this.debrisY[i] += this.debrisVY[i] * dt;
+      this.debrisRot[i] += this.debrisSpin[i] * dt;
+      // below the floor line the shard is gone (the renderer clips it at the stone lip anyway)
+      if (this.debrisY[i] > 1010) this.debrisLife[i] = 0;
+      if (this.debrisLife[i] > 0) alive++;
+    }
+    this.debrisAlive = alive;
+    for (let i = 0; i < this.dustCount; i++) this.dustAge[i] += dt;
     for (let i = 0; i < MAX_SPARKS; i++) {
       if (this.sparkLife[i] <= 0) continue;
       this.sparkLife[i] -= dt;
@@ -301,5 +464,9 @@ export class ArenaFX {
 
   public get sparkCapacity(): number {
     return MAX_SPARKS;
+  }
+
+  public get debrisCapacity(): number {
+    return MAX_DEBRIS;
   }
 }

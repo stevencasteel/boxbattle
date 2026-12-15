@@ -27,6 +27,30 @@ const HEAVY = 3;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export class DamageNumbers {
+  /** Rasterise every numeral glyph in both weights once (off-screen), so the first hit never stalls on text. */
+  static prewarm(): void {
+    if (typeof document === "undefined") return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 64;
+    const g = canvas.getContext("2d");
+    if (!g) return;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineJoin = "round";
+    for (const font of [FONT_SMALL, FONT_BIG]) {
+      g.font = font;
+      g.lineWidth = 8;
+      g.strokeStyle = OUTLINE;
+      g.fillStyle = "#ffffff";
+      for (let i = 0; i < 10; i++) {
+        g.strokeText(HEAVY_LABELS[i], 32, 32);
+        g.fillText(HEAVY_LABELS[i], 32, 32);
+      }
+    }
+    drawGlow(g, "bossCore", 32, 32, 30);
+  }
+
   static draw(ctx: CanvasRenderingContext2D, pops: ReadonlyArray<DamagePop>, alpha: number): void {
     let any = false;
     for (let i = 0; i < pops.length; i++) {

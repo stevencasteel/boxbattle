@@ -3,6 +3,7 @@ import { TrigLUT } from "@/core/TrigLUT";
 import { ColorBank } from "./ColorBank";
 import { glowSprite } from "./FxSprites";
 import { Software3DRenderer } from "@/core/visuals/Software3DRenderer";
+import type { Player } from "@/entities/Player";
 
 /**
  * Death cinematic (boss and player).
@@ -11,14 +12,18 @@ import { Software3DRenderer } from "@/core/visuals/Software3DRenderer";
  * paused game always renders the same picture and nothing is allocated per frame.
  *
  * Boss timeline (seconds since the killing blow; the blow itself is held by a 150ms hit-stop):
- *   0.00  killing blow: white flash, explosion #1 at the core, first cracks, pure-white rays burst out
- *   0.13  explosion #2 (upper shoulder)
- *   0.25  CORE BREACH (explosion #3): the peak. A full-arena white flash held for 2 frames, then fading
- *         under the silhouettes (still ~50% at 0.30s), crystal facets with white-hot cores flying out
- *   0.00-1.40  the boss stays at its last position in a dying form: trembling, strobing white/red,
- *              cracks spreading, 8 additive light rays slowly rotating out to ~640px
+ *   0.00  killing blow at the corpse: a short white kick, explosion #1, first cracks. The dying shell
+ *         immediately RISES and drifts to the arena centre (DEATH_CENTRE), arriving at 0.25s, so the
+ *         rays and rings have the whole room instead of clipping into a floor corner
+ *   0.13  explosion #2 (mid-flight)
+ *   0.25  CORE BREACH (explosion #3) at the centre: the peak. A full-arena white flash held for exactly
+ *         2 frames, then it is GONE: by 0.30s the field is dark (the arena dims to near-black) and only
+ *         additive light remains: rays, the breach ring, the core bloom and white-hot facets
+ *   0.25-1.40  the dying form presides at the centre: trembling, strobing white/red, cracks spreading,
+ *              8 additive light rays slowly rotating out to ~640px
  *   1.40  final shatter: full-screen flash, 600px shockwave, the body bursts into shards
  *   1.40-4.0  afterglow and settling debris (RECORD_WIN at 2.0s, VICTORY at 7.2s stay in BattleDirector)
+ * The living player is re-drawn crisp on top of the whole cinematic (never dimmed or washed out).
  */
 
 // Arena interior (walls/ceiling are 40px, floor top at 920).
@@ -29,6 +34,11 @@ const ARENA_B = 920;
 const FLOOR_Y = 918;
 
 const T_SHATTER = 1.4;
+/** Where the dying boss presides: the arena centre, clear of every wall, the floor and the pit. */
+export const DEATH_CENTRE_X = 500;
+export const DEATH_CENTRE_Y = 430;
+/** Seconds for the shell to rise from the corpse to DEATH_CENTRE (lands exactly on the core breach). */
+export const DEATH_RISE = 0.25;
 const EXPLOSION_TIMES: ReadonlyArray<number> = [0.0, 0.13, 0.25];
 /** Explosion centres in body units (x * width, y * height from the body centre). */
 const EXPLOSION_OFFSETS: ReadonlyArray<readonly [number, number]> = [
@@ -36,15 +46,19 @@ const EXPLOSION_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-0.24, -0.26],
   [0.26, 0.18],
 ];
-/** Full-arena flash strength of explosions #1/#2 (explosion #3 is the held peak, see peakFlash). */
-const EXPLOSION_FLASH: ReadonlyArray<number> = [0.7, 0.25, 0];
-/** The core breach: 2 frames of solid white, then a fade from PEAK_TAIL over PEAK_FADE seconds. */
+/** Full-arena flash strength of explosions #1/#2 and how fast each dies (the peak is peakFlash). */
+const EXPLOSION_FLASH: ReadonlyArray<number> = [0.5, 0.18, 0];
+const EXPLOSION_FLASH_LIFE = 0.1;
+/** The core breach: 2 frames of solid white, then a hard drop (PEAK_TAIL -> 0 over PEAK_FADE). */
 const T_PEAK = 0.25;
 const PEAK_HOLD = 2 / 60;
-const PEAK_TAIL = 0.62;
-const PEAK_FADE = 0.42;
-const RING_MAX = 450;
-const RING_LIFE = 0.65;
+const PEAK_TAIL = 0.35;
+const PEAK_FADE = 0.03;
+/** Per explosion: shock-front reach and life. The kill and mid-flight pops stay small; the breach fills the room. */
+const RING_MAX: ReadonlyArray<number> = [170, 210, 450];
+const RING_LIFE: ReadonlyArray<number> = [0.32, 0.36, 0.65];
+/** Field dim during the cinematic: near-black, so additive light is the only thing that reads. */
+const DIM_MAX = 0.6;
 
 const RAY_COUNT = 8;
 const RAY_LENGTH = 640;
@@ -75,6 +89,8 @@ function mulberry32(seed: number) {
 
 interface Shard {
   birth: number;
+  /** Explosion group (0-2 staggered explosions, 3 = final shatter): picks the launch anchor. */
+  group: number;
   ox: number; // spawn offset in body units
   oy: number;
   vx: number;
@@ -108,6 +124,7 @@ for (let i = 0; i < SHARD_COUNT; i++) {
   const speed = (big ? 380 : breach ? 620 : 420) + rng() * (big ? 820 : breach ? 900 : 700);
   SHARDS.push({
     birth,
+    group,
     ox: off[0] + (rng() - 0.5) * (big ? 0.7 : 0.3),
     oy: off[1] + (rng() - 0.5) * (big ? 0.9 : 0.3),
     vx: Math.cos(a) * speed,
@@ -188,7 +205,26 @@ function peakFlash(t: number): number {
   return PEAK_TAIL * (1 - k) * (1 - k);
 }
 
+/**
+ * The dying boss shell's centre at cinematic time t: it lifts off the corpse (vertical leads, an
+ * ease-out launch) and drifts across (smoothstep) to DEATH_CENTRE, arriving exactly on the breach.
+ * Pure function of t, shared with BattleDirector so particle bursts land on the shell.
+ */
+export function bossDeathAnchor(t: number, fromX: number, fromY: number, out: { x: number; y: number }): { x: number; y: number } {
+  const k = clamp01(t / DEATH_RISE);
+  const ex = k * k * (3 - 2 * k);
+  const ey = easeOutCubic(k);
+  out.x = fromX + (DEATH_CENTRE_X - fromX) * ex;
+  out.y = fromY + (DEATH_CENTRE_Y - fromY) * ey;
+  return out;
+}
+
 export class CinematicDeathRenderer {
+  /** Scratch anchors (no per-frame allocation): current shell, and the origin of each explosion. */
+  private static anchor = { x: 0, y: 0 };
+  private static burstX = new Float32Array(EXPLOSION_TIMES.length + 1);
+  private static burstY = new Float32Array(EXPLOSION_TIMES.length + 1);
+
   public static render(
     ctx: CanvasRenderingContext2D,
     world: World,
@@ -203,32 +239,56 @@ export class CinematicDeathRenderer {
     const h = subject ? subject.size.height : 48;
     const pal = isPlayer ? PLAYER_PALETTE : BOSS_PALETTE;
     const outline = isPlayer ? SQUARE_OUTLINE : Software3DRenderer.BOSS_OUTLINE;
-    // Player shapes are centred; the boss monolith pivots on its feet like the live renderer.
-    const cx = bossDeathPos.x;
-    const cy = bossDeathPos.y;
     const scale = isPlayer ? 0.7 : 1;
+
+    // The player dies where it stands; the boss shell rises to the arena centre (see bossDeathAnchor).
+    const fromX = bossDeathPos.x;
+    const fromY = bossDeathPos.y;
+    let cx = fromX;
+    let cy = fromY;
+    const bx = this.burstX;
+    const by = this.burstY;
+    for (let i = 0; i <= EXPLOSION_TIMES.length; i++) {
+      bx[i] = fromX;
+      by[i] = fromY;
+    }
+    if (!isPlayer) {
+      const a = this.anchor;
+      bossDeathAnchor(t, fromX, fromY, a);
+      cx = a.x;
+      cy = a.y;
+      for (let i = 0; i < EXPLOSION_TIMES.length; i++) {
+        bossDeathAnchor(EXPLOSION_TIMES[i], fromX, fromY, a);
+        bx[i] = a.x;
+        by[i] = a.y;
+      }
+      bossDeathAnchor(T_SHATTER, fromX, fromY, a);
+      bx[EXPLOSION_TIMES.length] = a.x;
+      by[EXPLOSION_TIMES.length] = a.y;
+    }
 
     ctx.save();
 
-    // Everything except the full-screen flash stays inside the arena.
+    // Everything stays inside the arena.
     ctx.save();
     ctx.beginPath();
     ctx.rect(ARENA_L, ARENA_T, ARENA_R - ARENA_L, ARENA_B - ARENA_T);
     ctx.clip();
 
-    this.drawDim(ctx, t);
-    // The core-breach peak washes the whole arena white *under* the dying form, its facets and the
-    // beams, so they stay crisp dark-outlined silhouettes against the flash instead of vanishing in it.
+    this.drawDim(ctx, t, isPlayer);
+    // The core-breach peak washes the arena white for exactly two frames *under* the dying form, its
+    // facets and the beams, so they stay crisp silhouettes against it; then the field is dark again.
     if (!isPlayer) this.fillArena(ctx, peakFlash(t));
 
     ctx.globalCompositeOperation = "lighter";
+    if (!isPlayer) this.drawRiseTrail(ctx, t, fromX, fromY, cx, cy);
     this.drawBloom(ctx, t, cx, cy, w, pal, scale);
     this.drawRays(ctx, t, cx, cy - h * 0.06, pal, scale);
-    this.drawRings(ctx, t, cx, cy, w, h, pal, scale);
-    this.drawShatterWave(ctx, t, cx, cy, pal, scale);
+    this.drawRings(ctx, t, w, h, pal, scale);
+    this.drawShatterWave(ctx, t, bx[EXPLOSION_TIMES.length], by[EXPLOSION_TIMES.length], pal, scale);
     ctx.globalCompositeOperation = "source-over";
 
-    this.drawShards(ctx, t, cx, cy, w, h, pal, scale);
+    this.drawShards(ctx, t, w, h, pal, scale);
     if (t < T_SHATTER) {
       this.drawDyingBody(ctx, t, cx, cy, w, h, pal, outline, isPlayer);
     }
@@ -237,16 +297,44 @@ export class CinematicDeathRenderer {
 
     ctx.restore();
 
+    // The living player is never part of the wash: re-draw the square crisp above the whole cinematic.
+    if (!isPlayer && world.player && !world.player.isDead) {
+      (world.player as Player).visuals.drawForeground(ctx, alpha);
+    }
+
     ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // The shell's flight from the corpse to the centre: a hot additive wake that fades once it arrives.
+  // -------------------------------------------------------------------------
+  private static drawRiseTrail(ctx: CanvasRenderingContext2D, t: number, fromX: number, fromY: number, x: number, y: number) {
+    const fade = t < DEATH_RISE ? 1 : 1 - clamp01((t - DEATH_RISE) / 0.22);
+    if (fade <= 0) return;
+    const dx = x - fromX;
+    const dy = y - fromY;
+    if (dx * dx + dy * dy < 64) return;
+    const glow = glowSprite(BOSS_PALETTE.glowId, true);
+    if (!glow) return;
+    // Afterglow of the shell's flight: soft hot blooms strung along the path, swelling toward the head.
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1);
+      const r = 16 + 40 * k;
+      ctx.globalAlpha = (0.12 + 0.4 * k * k) * fade;
+      ctx.drawImage(glow, fromX + dx * k - r, fromY + dy * k - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
   }
 
   // -------------------------------------------------------------------------
   // The world holds its breath: the arena dims so the light from the cracks dominates.
   // -------------------------------------------------------------------------
-  private static drawDim(ctx: CanvasRenderingContext2D, t: number) {
+  private static drawDim(ctx: CanvasRenderingContext2D, t: number, isPlayer: boolean) {
+    const max = isPlayer ? 0.38 : DIM_MAX;
     let a: number;
-    if (t < T_SHATTER) a = 0.38 * easeOutCubic(clamp01(t / 0.18));
-    else a = 0.38 * (1 - clamp01((t - T_SHATTER) / 1.2));
+    if (t < T_SHATTER) a = max * easeOutCubic(clamp01(t / 0.18));
+    else a = max * (1 - clamp01((t - T_SHATTER) / 1.2));
     if (a <= 0.01) return;
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = a;
@@ -326,15 +414,17 @@ export class CinematicDeathRenderer {
   // -------------------------------------------------------------------------
   // Three staggered explosions, each with an expanding additive ring (0 -> 450px).
   // -------------------------------------------------------------------------
-  private static drawRings(ctx: CanvasRenderingContext2D, t: number, cx: number, cy: number, w: number, h: number, pal: Palette, scale: number) {
+  private static drawRings(ctx: CanvasRenderingContext2D, t: number, w: number, h: number, pal: Palette, scale: number) {
     const glow = glowSprite(pal.glowId, true);
     for (let i = 0; i < EXPLOSION_TIMES.length; i++) {
       const tau = t - EXPLOSION_TIMES[i];
-      if (tau < 0 || tau > RING_LIFE) continue;
-      const k = tau / RING_LIFE;
-      const ex = cx + EXPLOSION_OFFSETS[i][0] * w;
-      const ey = cy + EXPLOSION_OFFSETS[i][1] * h;
-      const r = 6 + RING_MAX * scale * easeOutCubic(k);
+      const life = RING_LIFE[i];
+      if (tau < 0 || tau > life) continue;
+      const k = tau / life;
+      // Each explosion rings out from where the shell was when it went off.
+      const ex = this.burstX[i] + EXPLOSION_OFFSETS[i][0] * w;
+      const ey = this.burstY[i] + EXPLOSION_OFFSETS[i][1] * h;
+      const r = 6 + RING_MAX[i] * scale * easeOutCubic(k);
       const fade = 1 - k;
 
       // Fireball bloom at the explosion centre.
@@ -543,7 +633,7 @@ export class CinematicDeathRenderer {
     ctx.closePath();
   }
 
-  private static drawShards(ctx: CanvasRenderingContext2D, t: number, cx: number, cy: number, w: number, h: number, pal: Palette, scale: number) {
+  private static drawShards(ctx: CanvasRenderingContext2D, t: number, w: number, h: number, pal: Palette, scale: number) {
     const g = 980;
     const kDrag = 1.4;
     let any = false;
@@ -552,9 +642,12 @@ export class CinematicDeathRenderer {
       const tau = t - s.birth;
       this.shardLive[i] = 0;
       if (tau <= 0 || tau > 2.6) continue;
+      // Facets fly from where the shell was when their explosion went off.
+      const ox = this.burstX[s.group];
+      const oy = this.burstY[s.group];
       const e = 1 - Math.exp(-kDrag * tau);
-      const x = cx + s.ox * w + (s.vx * scale * e) / kDrag;
-      let y = cy + s.oy * h + ((s.vy * scale + g / kDrag) * e) / kDrag - (g * tau) / kDrag;
+      const x = ox + s.ox * w + (s.vx * scale * e) / kDrag;
+      let y = oy + s.oy * h + ((s.vy * scale + g / kDrag) * e) / kDrag - (g * tau) / kDrag;
       if (y > FLOOR_Y) y = FLOOR_Y;
       const size = s.size * scale * (tau > 1.8 ? clamp01((2.6 - tau) / 0.8) : 1);
       if (size < 0.8) continue;
@@ -632,6 +725,13 @@ export class CinematicDeathRenderer {
     if (t < T_SHATTER) {
       intensity = 0.55 + 0.25 * Math.sin(t * 19) + 0.2 * (t / T_SHATTER);
       radius = (w * 1.2 + 50) * scale * (1 + 0.35 * (t / T_SHATTER));
+      // The breach blooms wide on the dark field, then settles back to the core glow.
+      const breach = t - T_PEAK;
+      if (breach >= 0 && breach < 0.45 && scale >= 1) {
+        const k = breach / 0.45;
+        intensity = Math.max(intensity, 1 - 0.35 * k);
+        radius = Math.max(radius, 330 - 160 * easeOutCubic(k));
+      }
     } else {
       const k = clamp01((t - T_SHATTER) / 2.4);
       intensity = 1 - k;
@@ -650,7 +750,7 @@ export class CinematicDeathRenderer {
     let a = 0;
     for (let i = 0; i < EXPLOSION_TIMES.length; i++) {
       const tau = t - EXPLOSION_TIMES[i];
-      if (tau >= 0 && tau < 0.3) a = Math.max(a, EXPLOSION_FLASH[i] * (1 - tau / 0.3));
+      if (tau >= 0 && tau < EXPLOSION_FLASH_LIFE) a = Math.max(a, EXPLOSION_FLASH[i] * (1 - tau / EXPLOSION_FLASH_LIFE));
     }
     const st = t - T_SHATTER;
     if (st >= 0 && st < 0.4) a = Math.max(a, 1 - st / 0.4);

@@ -32,6 +32,16 @@ export type TelegraphShape =
       /** Per-spoke reach from the centre (where cover stops the shard); 0 hides the lane. */
       laneReach?: Float32Array;
     }
+  /**
+   * Explicit lanes from (x, y) at the given angles (follow-up layers of a designed pattern). Lanes
+   * only: no countdown ring and no safe wedge, so a pre-warning never clutters a wave in flight.
+   */
+  | { kind: "lanes"; x: number; y: number; radius: number; angles: Float32Array; laneWidth?: number; laneReach?: Float32Array }
+  /**
+   * A rotating emitter (spiral arm) about to sweep the arc `from` -> `to` (radians, in sweep order)
+   * around (x, y): a yellow arc band hugging the launch radius with chevrons running along the sweep.
+   */
+  | { kind: "sweep"; x: number; y: number; radius: number; from: number; to: number }
   /** Aimed spread: `count` lanes evenly across `spread` radians centred on `angle`. */
   | { kind: "fan"; x: number; y: number; angle: number; spread: number; count: number; laneWidth?: number }
   | { kind: "floor"; x: number; y: number; halfWidth: number }
@@ -194,6 +204,12 @@ export function renderTelegraphs(ctx: CanvasRenderingContext2D, telegraphs: read
       case "fan":
         drawFan(ctx, shape, progress, elapsed, pulse, lastBeat);
         break;
+      case "lanes":
+        drawLaneSet(ctx, shape, progress, elapsed, pulse, lastBeat);
+        break;
+      case "sweep":
+        drawSweep(ctx, shape, progress, elapsed, pulse, lastBeat);
+        break;
       case "column":
         drawColumn(ctx, shape.x, shape.width, progress, elapsed, pulse, lastBeat);
         break;
@@ -222,31 +238,66 @@ export function renderTelegraphs(ctx: CanvasRenderingContext2D, telegraphs: read
 }
 
 // -------------------------------------------------------------------------------------------------
-// Lanes (shared by ring and fan): every projectile path is a translucent band exactly as wide as the
-// projectile, so the player reads "this strip of air will be lethal" rather than a hairline. Each band
-// charges outward from the launch radius as the wind-up completes; a thin marching dash shows travel.
+// Lanes (shared by ring, lanes and fan): every projectile path is a band exactly as wide as the
+// projectile, so the player reads "this strip of air will be lethal" rather than a hairline.
+//
+// Emphasis order (round 3): the DANGER lanes are the brightest, pulsing yellow element on screen. The
+// band itself is a solid translucent yellow, a hot additive core line throbs on the accelerating pulse
+// and a marching dash shows the direction of travel. The safe gap is drawn in neutral white (never
+// yellow), so yellow always and only means "lethal soon".
 // -------------------------------------------------------------------------------------------------
 const DEFAULT_LANE_WIDTH = 16;
 /** How far the charge fill runs along each lane at commit. */
 const LANE_CHARGE_REACH = 520;
 
-function traceLanes(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  r0: number,
-  r1: number,
-  start: number,
-  step: number,
-  count: number,
-  gapA: number,
-  gapW: number,
-  reach: Float32Array | null
-) {
+// Neutral (non-signal) treatment of the safe corridor: cool white, never yellow.
+const SAFE_EDGE = "hsl(210, 30%, 92%)";
+const SAFE_FILL = "hsl(212, 18%, 78%)";
+const SAFE_CHEVRON = "#ffffff";
+const DASH_SAFE: number[] = [6, 10];
+
+/** Lane geometry source: an evenly spaced ring (start + i * step) or an explicit angle list. */
+interface LaneSet {
+  start: number;
+  step: number;
+  count: number;
+  angles: Float32Array | null;
+  gapA: number;
+  gapW: number;
+  reach: Float32Array | null;
+}
+const laneScratch: LaneSet = { start: 0, step: 0, count: 0, angles: null, gapA: 0, gapW: 0, reach: null };
+
+function setRingLanes(start: number, step: number, count: number, gapA: number, gapW: number, reach: Float32Array | null): LaneSet {
+  const l = laneScratch;
+  l.start = start;
+  l.step = step;
+  l.count = count;
+  l.angles = null;
+  l.gapA = gapA;
+  l.gapW = gapW;
+  l.reach = reach;
+  return l;
+}
+
+function setAngleLanes(angles: Float32Array, reach: Float32Array | null): LaneSet {
+  const l = laneScratch;
+  l.start = 0;
+  l.step = 0;
+  l.count = angles.length;
+  l.angles = angles;
+  l.gapA = 0;
+  l.gapW = 0;
+  l.reach = reach;
+  return l;
+}
+
+function traceLanes(ctx: CanvasRenderingContext2D, x: number, y: number, r0: number, r1: number, lanes: LaneSet) {
   ctx.beginPath();
-  for (let i = 0; i < count; i++) {
-    const a = start + i * step;
-    if (gapW > 0 && angleDiff(a, gapA) < gapW) continue;
+  for (let i = 0; i < lanes.count; i++) {
+    const a = lanes.angles ? lanes.angles[i] : lanes.start + i * lanes.step;
+    if (lanes.gapW > 0 && angleDiff(a, lanes.gapA) < lanes.gapW) continue;
+    const reach = lanes.reach;
     const end = reach && i < reach.length ? Math.min(r1, reach[i]) : r1;
     if (end <= r0 + 1) continue;
     const ca = Math.cos(a);
@@ -261,45 +312,47 @@ function strokeLanes(
   x: number,
   y: number,
   r0: number,
-  start: number,
-  step: number,
-  count: number,
-  gapA: number,
-  gapW: number,
+  lanes: LaneSet,
   laneW: number,
-  reach: Float32Array | null,
   progress: number,
   elapsed: number,
   pulse: number,
   lastBeat: boolean
 ) {
-  // Lanes inside the safe gap (|angle - gapA| < gapW) are cut out; pass gapW = 0 for none.
   // One stroke per layer: overlapping bands near the launch radius never stack their alpha.
   ctx.lineCap = "butt";
-  traceLanes(ctx, x, y, r0, LANE_LENGTH, start, step, count, gapA, gapW, reach);
+
+  // 1. The band: solid translucent yellow, brightening with the wind-up and throbbing on the pulse.
+  traceLanes(ctx, x, y, r0, LANE_LENGTH, lanes);
   ctx.strokeStyle = lastBeat ? Y_HOT : Y_FILL;
   ctx.lineWidth = laneW;
-  ctx.globalAlpha = lastBeat ? 0.4 : 0.13 + 0.1 * progress + 0.04 * pulse;
+  ctx.globalAlpha = lastBeat ? 0.62 : 0.24 + 0.14 * progress + 0.12 * pulse;
   ctx.stroke();
 
-  // Charge fill: the bands brighten outward from the launch radius as commit approaches.
+  // 2. Charge fill: the bands burn brighter outward from the launch radius as commit approaches.
   const chargeR = r0 + LANE_CHARGE_REACH * progress;
   if (chargeR > r0 + 4) {
-    traceLanes(ctx, x, y, r0, chargeR, start, step, count, gapA, gapW, reach);
+    traceLanes(ctx, x, y, r0, chargeR, lanes);
     ctx.strokeStyle = Y_LINE;
-    ctx.globalAlpha = 0.16 + 0.1 * pulse;
+    ctx.globalAlpha = 0.22 + 0.16 * pulse;
     ctx.stroke();
   }
 
-  // Direction of travel: a thin dash marching outward along each lane centre.
-  traceLanes(ctx, x, y, r0 + 6, LANE_LENGTH, start, step, count, gapA, gapW, reach);
+  // 3. Hot additive core: the brightest line on screen, pulsing harder as the commit nears.
+  ctx.globalCompositeOperation = "lighter";
+  traceLanes(ctx, x, y, r0 + 4, LANE_LENGTH, lanes);
+  ctx.strokeStyle = Y_LINE;
+  ctx.lineWidth = Math.max(4, laneW * 0.42);
+  ctx.globalAlpha = 0.18 + 0.32 * pulse;
+  ctx.stroke();
+  ctx.strokeStyle = Y_HOT;
+  ctx.lineWidth = 2.4;
   ctx.setLineDash(DASH_LANE);
   ctx.lineDashOffset = -elapsed * 420;
-  ctx.strokeStyle = Y_HOT;
-  ctx.lineWidth = 2;
-  ctx.globalAlpha = 0.3 + 0.35 * progress;
+  ctx.globalAlpha = 0.55 + 0.4 * pulse;
   ctx.stroke();
   ctx.setLineDash(NO_DASH);
+  ctx.globalCompositeOperation = "source-over";
   ctx.lineCap = "round";
 }
 
@@ -316,8 +369,9 @@ function reachToEdge(x: number, y: number, angle: number): number {
 }
 
 /**
- * The safe gap: a hollow yellow wedge (outline only, never filled) running from the launch radius to
- * the arena edge. It pulses (width and brightness) so it reads as "go here" without any extra glyphs.
+ * The safe gap, in a neutral (non-signal) treatment: a faint desaturated fill, thin dashed cool-white
+ * edges and white chevrons marching outward along the corridor ("go here"). Nothing in it is yellow,
+ * so it can never out-shout the lethal lanes.
  */
 function drawGapWedge(
   ctx: CanvasRenderingContext2D,
@@ -327,39 +381,81 @@ function drawGapWedge(
   gapA: number,
   gapW: number,
   progress: number,
-  elapsed: number,
-  lastBeat: boolean
+  elapsed: number
 ) {
-  const inner = r0 + 4;
+  const inner = r0 + 6;
   const far = Math.max(inner + 40, reachToEdge(x, y, gapA) - 10);
   const a0 = gapA - gapW;
   const a1 = gapA + gapW;
-  const beat = 0.5 + 0.5 * Math.sin(elapsed * 9);
 
-  // Outline: the two edges and the inner arc are bold; the far cap (at the arena edge) is faint.
+  // Desaturated fill.
   ctx.beginPath();
-  ctx.moveTo(x + Math.cos(a0) * far, y + Math.sin(a0) * far);
   ctx.arc(x, y, inner, a0, a1);
-  ctx.lineTo(x + Math.cos(a1) * far, y + Math.sin(a1) * far);
-  ctx.lineJoin = "round";
+  ctx.arc(x, y, far, a1, a0, true);
+  ctx.closePath();
+  ctx.fillStyle = SAFE_FILL;
+  ctx.globalAlpha = 0.07 + 0.04 * progress;
+  ctx.fill();
 
-  ctx.globalCompositeOperation = "lighter";
-  ctx.strokeStyle = Y_FILL;
-  ctx.lineWidth = 12 + 6 * beat;
-  ctx.globalAlpha = 0.1 + 0.12 * beat;
-  ctx.stroke();
-  ctx.globalCompositeOperation = "source-over";
-
-  ctx.strokeStyle = lastBeat ? "#ffffff" : Y_HOT;
-  ctx.lineWidth = 3 + 1.8 * beat;
-  ctx.globalAlpha = Math.min(1, 0.6 + 0.25 * progress + 0.25 * beat);
-  ctx.stroke();
-
+  // Thin dashed edges.
   ctx.beginPath();
-  ctx.arc(x, y, far, a0, a1);
-  ctx.lineWidth = 2;
-  ctx.globalAlpha = 0.3 + 0.2 * beat;
+  ctx.moveTo(x + Math.cos(a0) * inner, y + Math.sin(a0) * inner);
+  ctx.lineTo(x + Math.cos(a0) * far, y + Math.sin(a0) * far);
+  ctx.moveTo(x + Math.cos(a1) * inner, y + Math.sin(a1) * inner);
+  ctx.lineTo(x + Math.cos(a1) * far, y + Math.sin(a1) * far);
+  ctx.strokeStyle = SAFE_EDGE;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash(DASH_SAFE);
+  ctx.lineDashOffset = -elapsed * 60;
+  ctx.globalAlpha = 0.34;
   ctx.stroke();
+  ctx.setLineDash(NO_DASH);
+
+  // White double chevrons (">>") marching outward along the corridor: "go this way".
+  const spacing = 78;
+  const scroll = (elapsed * 150) % spacing;
+  const ca = Math.cos(gapA);
+  const sa = Math.sin(gapA);
+  ctx.beginPath();
+  for (let d = inner + 40 + scroll; d < far - 16; d += spacing) {
+    const size = Math.min(16, 8 + d * gapW * 0.1);
+    arrowhead(ctx, x + ca * d, y + sa * d, gapA, size);
+    arrowhead(ctx, x + ca * (d - size * 0.9), y + sa * (d - size * 0.9), gapA, size);
+  }
+  ctx.strokeStyle = SAFE_CHEVRON;
+  ctx.lineWidth = 3.2;
+  ctx.lineJoin = "miter";
+  ctx.globalAlpha = 0.55 + 0.3 * progress;
+  ctx.stroke();
+  ctx.lineJoin = "round";
+}
+
+/** A sharp arrowhead chevron (narrow ~60deg opening) pointing along `angle`, tip at (x, y). */
+function arrowhead(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number) {
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+  const bx = x - ca * size;
+  const by = y - sa * size;
+  const half = size * 0.6;
+  ctx.moveTo(bx - sa * half, by + ca * half);
+  ctx.lineTo(x, y);
+  ctx.lineTo(bx + sa * half, by - ca * half);
+}
+
+/** Arc (a0 -> a1, increasing) with short radial ticks at both ends, so a cut reads as deliberate. */
+function cutArc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a0: number, a1: number, tick: number) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, a0, a1);
+  if (tick > 0) {
+    const c0 = Math.cos(a0);
+    const s0 = Math.sin(a0);
+    const c1 = Math.cos(a1);
+    const s1 = Math.sin(a1);
+    ctx.moveTo(x + c0 * (r - tick), y + s0 * (r - tick));
+    ctx.lineTo(x + c0 * (r + tick), y + s0 * (r + tick));
+    ctx.moveTo(x + c1 * (r - tick), y + s1 * (r - tick));
+    ctx.lineTo(x + c1 * (r + tick), y + s1 * (r + tick));
+  }
 }
 
 function drawRing(
@@ -379,34 +475,94 @@ function drawRing(
   const offset = s.spokeOffset ?? 0;
   const laneW = s.laneWidth ?? DEFAULT_LANE_WIDTH;
 
-  // 1. Every projectile lane to the arena edge, with the safe gap cut out.
+  // 1. The safe gap sits underneath everything (neutral, never yellow).
+  if (hasGap) drawGapWedge(ctx, x, y, r0, gapA, gapW, progress, elapsed);
+
+  // 2. Every projectile lane to the arena edge, with the safe gap cut out.
   if (spokes > 0) {
     const step = TAU / spokes;
-    strokeLanes(ctx, x, y, r0, offset, step, spokes, gapA, hasGap ? gapW : 0, laneW, s.laneReach ?? null, progress, elapsed, pulse, lastBeat);
+    strokeLanes(ctx, x, y, r0, setRingLanes(offset, step, spokes, gapA, hasGap ? gapW : 0, s.laneReach ?? null), laneW, progress, elapsed, pulse, lastBeat);
   }
 
-  // 2. Time-to-commit: a ring collapses from the arena onto the launch radius (open at the gap).
+  // 3. Time-to-commit: a ring collapses from the arena onto the launch radius. It is visibly CUT at
+  //    the gap (open arc with end ticks), so the hole in the ring is part of the countdown shape too.
   const outerR = r0 + (430 - r0) * (1 - progress) * (1 - progress);
+  const open0 = hasGap ? gapA + gapW : 0;
+  const open1 = hasGap ? gapA - gapW + TAU : TAU;
   ctx.globalCompositeOperation = "lighter";
   ctx.strokeStyle = lastBeat ? Y_HOT : Y_LINE;
-  ctx.lineWidth = 5;
-  ctx.globalAlpha = 0.2 + 0.5 * progress;
-  ctx.beginPath();
-  if (hasGap) ctx.arc(x, y, outerR, gapA + gapW, gapA - gapW + TAU);
-  else ctx.arc(x, y, outerR, 0, TAU);
+  ctx.lineWidth = 4;
+  ctx.globalAlpha = 0.25 + 0.45 * progress;
+  cutArc(ctx, x, y, outerR, open0, open1, hasGap ? 9 : 0);
   ctx.stroke();
 
-  // Charge sweep hugging the launch radius (also open at the gap).
+  // Charge sweep hugging the launch radius: fills the ring (never the gap) as the wind-up completes.
   ctx.strokeStyle = Y_HOT;
   ctx.lineWidth = 5;
-  ctx.globalAlpha = 0.9;
+  ctx.globalAlpha = 0.85;
+  const span = open1 - open0;
   ctx.beginPath();
-  ctx.arc(x, y, r0 + 10, -Math.PI / 2, -Math.PI / 2 + TAU * progress);
+  ctx.arc(x, y, r0 + 10, open0, open0 + span * progress);
   ctx.stroke();
   ctx.globalCompositeOperation = "source-over";
+}
 
-  // 3. The safe gap: a pulsing hollow wedge.
-  if (hasGap) drawGapWedge(ctx, x, y, r0, gapA, gapW, progress, elapsed, lastBeat);
+function drawLaneSet(
+  ctx: CanvasRenderingContext2D,
+  s: Extract<TelegraphShape, { kind: "lanes" }>,
+  progress: number,
+  elapsed: number,
+  pulse: number,
+  lastBeat: boolean
+) {
+  strokeLanes(ctx, s.x, s.y, Math.max(24, s.radius), setAngleLanes(s.angles, s.laneReach ?? null), s.laneWidth ?? DEFAULT_LANE_WIDTH, progress, elapsed, pulse, lastBeat);
+}
+
+/** A rotating emitter's sweep: a yellow arc band at the launch radius with chevrons along the sweep. */
+function drawSweep(
+  ctx: CanvasRenderingContext2D,
+  s: Extract<TelegraphShape, { kind: "sweep" }>,
+  progress: number,
+  elapsed: number,
+  pulse: number,
+  lastBeat: boolean
+) {
+  const r = Math.max(24, s.radius) + 22;
+  const dir = s.to >= s.from ? 1 : -1;
+  const a0 = dir > 0 ? s.from : s.to;
+  const a1 = dir > 0 ? s.to : s.from;
+
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, r, a0, a1);
+  ctx.strokeStyle = lastBeat ? Y_HOT : Y_FILL;
+  ctx.lineWidth = 20;
+  ctx.globalAlpha = lastBeat ? 0.6 : 0.22 + 0.14 * progress + 0.12 * pulse;
+  ctx.stroke();
+
+  ctx.globalCompositeOperation = "lighter";
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, r, a0, a1);
+  ctx.strokeStyle = Y_HOT;
+  ctx.lineWidth = 2.4;
+  ctx.globalAlpha = 0.5 + 0.4 * pulse;
+  ctx.stroke();
+
+  // Chevrons riding the arc in the direction of rotation.
+  const len = (a1 - a0) * r;
+  const spacing = 34;
+  const scroll = (elapsed * 160) % spacing;
+  ctx.beginPath();
+  for (let d = 8 + scroll; d < len - 6; d += spacing) {
+    const a = dir > 0 ? a0 + d / r : a1 - d / r;
+    chevron(ctx, s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, a + (dir * Math.PI) / 2, 7);
+  }
+  ctx.strokeStyle = Y_HOT;
+  ctx.lineWidth = 2.6;
+  ctx.globalAlpha = 0.75;
+  ctx.stroke();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.lineCap = "round";
 }
 
 function drawFan(
@@ -420,7 +576,7 @@ function drawFan(
   const n = Math.max(2, s.count);
   const start = s.angle - s.spread / 2;
   const step = s.spread / (n - 1);
-  strokeLanes(ctx, s.x, s.y, 44, start, step, n, 0, 0, s.laneWidth ?? DEFAULT_LANE_WIDTH, null, progress, elapsed, pulse, lastBeat);
+  strokeLanes(ctx, s.x, s.y, 44, setRingLanes(start, step, n, 0, 0, null), s.laneWidth ?? DEFAULT_LANE_WIDTH, progress, elapsed, pulse, lastBeat);
   // Sweep arc showing time-to-commit.
   const arcR = 60 + 360 * (1 - progress);
   ctx.globalCompositeOperation = "lighter";

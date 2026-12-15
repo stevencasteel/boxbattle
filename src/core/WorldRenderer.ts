@@ -16,9 +16,11 @@ import { ARENA_INNER, ARENA_MOODS } from "@/core/arena/ArenaMood";
 import {
   drawAmbientMotes,
   drawChromaFringe,
+  drawDebris,
   drawFlash,
   drawGrindSparks,
   drawMorphPreview,
+  drawPhaseBloom,
   drawReactiveBackdrop,
   drawShockwave,
   drawVignettePulse,
@@ -28,6 +30,7 @@ import {
 import { drawSpikeHeat } from "@/core/arena/SpikePit";
 import { drawDashGate, drawDissolvePlatform, drawPogoPost } from "@/core/arena/TraversalPropRenderer";
 import { drawTitleCard } from "@/core/arena/TitleCard";
+import { drawBossTitleCard, drawEntranceFlourish } from "@/core/arena/BossEntrance";
 import { bakedLayer, glowSprite, stonePattern } from "@/core/arena/ArenaSprites";
 
 /** Scale degrees of the C Dorian ladder the hit-confirm SFX climbs (see MUSIC_ARCHITECTURE.txt). */
@@ -336,6 +339,19 @@ export class WorldRenderer {
 
     drawChromaFringe(ctx, fx, solids, onewayPlatforms);
 
+    // Light behind the fight: the boss's entrance pillar/seal and the phase-break bloom. Both sit
+    // under the entities so the boss reads as a dark silhouette against the light.
+    const boss = world.boss;
+    const PERFOFF = (globalThis as unknown as { __pc?: number }).__pc ?? 0; // TEMP-PERF
+    if (boss && fx.entranceAge >= 0 && !(PERFOFF & 1)) drawEntranceFlourish(ctx, fx, boss.position.x, ARENA_INNER.bottom, mood);
+    if ((fx.shockAge >= 0 || fx.debrisAlive > 0) && !(PERFOFF & 2)) {
+      ctx.save();
+      this.clipToArena(hazards, true);
+      if (!(PERFOFF & 4)) drawPhaseBloom(ctx, fx, mood);
+      drawDebris(ctx, fx, mood);
+      ctx.restore();
+    }
+
     // ---- Dynamic world: clipped so nothing bleeds into the walls, bezel or below the floor ----
     // Yellow warnings sit beneath entities so the boss and player silhouettes stay readable on top.
     ctx.save();
@@ -368,9 +384,9 @@ export class WorldRenderer {
     // Player square + damage numbers ride above hit sparks so the player never vanishes in its own FX.
     this.entityRenderer.renderForeground(world, alpha);
 
-    drawWipePops(ctx, fx);
+    if (!(PERFOFF & 8)) drawWipePops(ctx, fx);
     drawGrindSparks(ctx, fx);
-    drawShockwave(ctx, fx);
+    if (!(PERFOFF & 16)) drawShockwave(ctx, fx, mood);
 
     if (bossDeathTimer >= 0 && bossDeathPos) {
       CinematicDeathRenderer.render(ctx, world, bossDeathTimer, bossDeathPos, alpha);
@@ -384,10 +400,11 @@ export class WorldRenderer {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     this.drawScreenLip();
-    drawFlash(ctx, fx);
+    if (!(PERFOFF & 32)) drawFlash(ctx, fx);
     // The death cinematic owns the screen: no combo popup over the boss's final moments.
     if (bossDeathTimer < 0) this.renderComboReadout(t);
     drawTitleCard(ctx, fx);
+    if (!(PERFOFF & 64)) drawBossTitleCard(ctx, fx);
 
     if (isPaused) this.renderPauseOverlay();
   }

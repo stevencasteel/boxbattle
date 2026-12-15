@@ -423,8 +423,10 @@ export class Boss extends BaseEntity {
       this.physics.isGrounded = false;
     }
 
-    setVec(this.visualScale, 1.0 + 0.12 * intensity, 1.0 - 0.1 * intensity);
-    setVec(this.scaleVelocity, -6.0 * intensity, 10.0 * intensity);
+    // Compressed by the blow (narrower, taller): the struck flank pulls AWAY from the blade instead of
+    // bulging toward the player standing next to it.
+    setVec(this.visualScale, 1.0 - 0.08 * intensity, 1.0 + 0.08 * intensity);
+    setVec(this.scaleVelocity, 6.0 * intensity, -8.0 * intensity);
 
     const rotImpulse = -this.hitKickX * 9.0 * intensity;
     this.applyAngularImpulse(rotImpulse);

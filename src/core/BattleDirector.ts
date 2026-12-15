@@ -4,6 +4,7 @@ import type { IEventBus, IAudioManager, IEntity } from "@/core/Interfaces";
 import { HealthComponent } from "@/entities/components/HealthComponent";
 import { UNITS } from "@/core/Units";
 import { CinematicSystem } from "@/core/CinematicSystem";
+import { bossDeathAnchor, DEATH_CENTRE_X, DEATH_CENTRE_Y } from "@/core/effects/CinematicDeathRenderer";
 
 interface DialogueLine {
     speaker: "player" | "boss";
@@ -14,11 +15,15 @@ const BOSS_RED = "hsl(352, 95%, 60%)";
 const MINION_CYAN = "hsl(190, 95%, 62%)";
 const PLAYER_GREEN = "hsl(142, 80%, 58%)";
 
-/** Explosion offsets in body units; must match CinematicDeathRenderer's staggered explosions. */
+/**
+ * Explosion offsets in body units; must match CinematicDeathRenderer's staggered explosions. The kill
+ * pop at the corpse and the mid-flight pop stay compact; the core breach at the arena centre is the
+ * big one (its rings have the whole room).
+ */
 const BOSS_EXPLOSIONS: ReadonlyArray<{ t: number; ox: number; oy: number; scale: number; shake: number }> = [
-    { t: 0.0, ox: 0.0, oy: 0.0, scale: 1.5, shake: 30 },
-    { t: 0.13, ox: -0.24, oy: -0.26, scale: 1.15, shake: 34 },
-    { t: 0.25, ox: 0.26, oy: 0.18, scale: 1.2, shake: 38 },
+    { t: 0.0, ox: 0.0, oy: 0.0, scale: 0.6, shake: 30 },
+    { t: 0.13, ox: -0.24, oy: -0.26, scale: 0.8, shake: 34 },
+    { t: 0.25, ox: 0.26, oy: 0.18, scale: 1.6, shake: 38 },
 ];
 /** Must match CinematicDeathRenderer's T_SHATTER. */
 const BOSS_SHATTER_TIME = 1.4;
@@ -38,6 +43,7 @@ export class BattleDirector {
     private lastPlayer: Player | null = null;
     private lastBoss: Boss | null = null;
     private readonly deathVisuals: { timer: number; pos: { x: number; y: number } | null } = { timer: -1, pos: null };
+    private readonly anchorScratch = { x: 0, y: 0 };
 
     constructor(events: IEventBus, audio: IAudioManager, onBattleEnd: () => void) {
         this.events = events; this.audio = audio; this.onBattleEnd = onBattleEnd;
@@ -159,6 +165,11 @@ export class BattleDirector {
         const bw = boss.size.width;
         const bh = boss.size.height;
         const events = this.events;
+        // The dying shell rises from the corpse to the arena centre (see bossDeathAnchor); every burst
+        // lands where the shell is at that moment, and everything after the breach happens at the centre.
+        const at = (time: number) => bossDeathAnchor(time, bx, by, this.anchorScratch);
+        const cx = DEATH_CENTRE_X;
+        const cy = DEATH_CENTRE_Y;
 
         const timeline: { triggerTime: number; action: () => void }[] = [];
 
@@ -168,7 +179,8 @@ export class BattleDirector {
             timeline.push({
                 triggerTime: e.t,
                 action: () => {
-                    events.publishFx("burst", bx + e.ox * bw, by + e.oy * bh, 0, BOSS_RED, e.scale);
+                    const p = at(e.t);
+                    events.publishFx("burst", p.x + e.ox * bw, p.y + e.oy * bh, 0, BOSS_RED, e.scale);
                     events.publish("CAMERA_SHAKE", { amplitude: e.shake, duration: 0.32 });
                 },
             });
@@ -185,8 +197,8 @@ export class BattleDirector {
             timeline.push({
                 triggerTime: tt,
                 action: () => {
-                    events.publishFx("embers", bx, by - bh * 0.1, 0, BOSS_RED, 1.2);
-                    events.publishSpark(bx, by, 0, BOSS_RED, true, 14, "line");
+                    events.publishFx("embers", cx, cy - bh * 0.1, 0, BOSS_RED, 1.2);
+                    events.publishSpark(cx, cy, 0, BOSS_RED, true, 14, "line");
                 },
             });
         }
@@ -195,15 +207,15 @@ export class BattleDirector {
         timeline.push({
             triggerTime: BOSS_SHATTER_TIME,
             action: () => {
-                events.publishFx("burst", bx, by, 0, BOSS_RED, 2.2);
-                events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 1.4);
-                events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 1.0);
+                events.publishFx("burst", cx, cy, 0, BOSS_RED, 2.2);
+                events.publishFx("debris", cx, cy, -Math.PI / 2, BOSS_RED, 1.4);
+                events.publishFx("debris", cx, cy, -Math.PI / 2, BOSS_RED, 1.0);
                 events.publish("CAMERA_SHAKE", { amplitude: 44, duration: 0.45 });
                 events.publish("HIT_STOP", { duration: 0.1 });
                 this.audio.playBossExplosion();
             },
         });
-        timeline.push({ triggerTime: BOSS_SHATTER_TIME + 0.35, action: () => { events.publishFx("embers", bx, by, 0, BOSS_RED, 1.6); } });
+        timeline.push({ triggerTime: BOSS_SHATTER_TIME + 0.35, action: () => { events.publishFx("embers", cx, cy, 0, BOSS_RED, 1.6); } });
 
         timeline.push({ triggerTime: 2.0, action: () => { events.publish("RECORD_WIN", undefined); } });
         timeline.push({ triggerTime: 2.5, action: () => {
@@ -222,7 +234,7 @@ export class BattleDirector {
         this.cinematic.startSequence(boss.position, () => {
             this.audio.playBossExplosion();
             events.publishFx("burst", bx, by, 0, BOSS_RED, first.scale);
-            events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 1.0);
+            events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 0.8);
         }, timeline);
     }
 
@@ -233,7 +245,7 @@ export class BattleDirector {
         const x = m.position.x;
         const y = m.position.y;
         this.events.publishFx("pop", x, y, 0, MINION_CYAN, 0.75);
-        this.events.publishFx("impact", x, y, Math.atan2(y - boss.position.y, x - boss.position.x), MINION_CYAN, 0.8);
+        this.events.publishFx("impact", x, y, Math.atan2(y - DEATH_CENTRE_Y, x - DEATH_CENTRE_X), MINION_CYAN, 0.8);
         m.isDead = true;
         m.teardown();
         list.splice(idx, 1);
