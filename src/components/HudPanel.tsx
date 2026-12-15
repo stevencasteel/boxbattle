@@ -383,9 +383,16 @@ export function HudPanel({ isTouchDevice, isPlayingScreen }: HudPanelProps) {
       setTimeout(() => setIsHurtShaking(false), 180);
     });
 
+    // A stage reload (retry, warp, QA restore) must restart the phase count or the banner drifts.
+    const unsubReset = eventBroker.subscribe("SESSION_RESET", () => {
+      phaseRef.current = 1;
+      setBannerText(null);
+    });
+
     return () => {
       unsubPhase();
       unsubHurt();
+      unsubReset();
     };
   }, []);
 

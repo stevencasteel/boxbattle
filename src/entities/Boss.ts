@@ -36,6 +36,8 @@ export class Boss extends BaseEntity {
 
   public facingDirection: number = -1;
   public currentPhase: number = 1;
+  /** Set by the ?qa=1 harness to force the next attack pattern; consumed on attack entry. */
+  public qaForcedAttackId: string | null = null;
 
   public recentAttackIds: string[] = [];
   public attackTurn: number = 0;
@@ -110,9 +112,8 @@ export class Boss extends BaseEntity {
   }
 
   public get activeStateName(): string {
-    const active = this.stateMachine.getCurrentState();
-    if (!active) return "UNKNOWN";
-    return active.constructor.name.replace("Boss", "").replace("State", "").toUpperCase();
+    const active = this.stateMachine.getCurrentState() as { stateName?: string } | null;
+    return active?.stateName ?? "UNKNOWN";
   }
 
   public fireSingleShotAtPlayer() {

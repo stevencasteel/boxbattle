@@ -6,12 +6,14 @@ import { Player } from "./Player";
 import { PhysicsComponent } from "@/entities/components/PhysicsComponent";
 import { HealthComponent } from "@/entities/components/HealthComponent";
 import { setVec } from "@/core/VecUtils";
-import { selectBestAttack, BossAttackContext, IBossAttackState } from "./BossAttackPatterns";
+import { selectBestAttack, BossAttackContext, IBossAttackState, ALL_PATTERNS } from "./BossAttackPatterns";
 import { useGameplayStore } from "@/store/useGameStore";
 import { MinionFactory } from "./MinionFactory";
 
 export abstract class BossState implements IState {
   protected owner: Boss;
+  /** Stable, minification-safe state identifier (class names are mangled in production builds). */
+  public abstract readonly stateName: string;
 
   constructor(owner: Boss) {
     this.owner = owner;
@@ -23,6 +25,7 @@ export abstract class BossState implements IState {
 }
 
 export class BossCooldownState extends BossState {
+  public readonly stateName = "COOLDOWN";
   private duration: number = 2.0;
   private overrideDuration: number = -1;
 
@@ -57,6 +60,7 @@ export class BossCooldownState extends BossState {
 }
 
 export class BossPatrolState extends BossState {
+  public readonly stateName = "PATROL";
   private duration: number = 2.0;
 
   public enter(): void {
@@ -112,6 +116,7 @@ export class BossPatrolState extends BossState {
  * on top of the boss. Previously this state existed but was never entered.
  */
 export class BossMeleeState extends BossState {
+  public readonly stateName = "MELEE";
   private static readonly RADIUS = 130;
   private windup: number = 0.45;
   private recovery: number = 0.35;
@@ -189,6 +194,7 @@ export class BossMeleeState extends BossState {
 }
 
 export class BossAttackState extends BossState implements IBossAttackState {
+  public readonly stateName = "ATTACK";
   public attackType: string = "SINGLE_SHOT";
   public durationTimer: number = 0;
   public volleyCount: number = 0;
@@ -240,7 +246,10 @@ export class BossAttackState extends BossState implements IBossAttackState {
       lastUsedTurn: this.owner.lastUsedTurn,
     };
 
-    const pattern = selectBestAttack(ctx);
+    // QA harness can pin the next pattern for deterministic captures (null in normal play).
+    const forcedId = this.owner.qaForcedAttackId;
+    this.owner.qaForcedAttackId = null;
+    const pattern = (forcedId && ALL_PATTERNS.find((p) => p.id === forcedId)) || selectBestAttack(ctx);
 
     this.owner.lastUsedTurn[pattern.id] = this.owner.attackTurn;
     this.owner.attackTurn++;
@@ -742,6 +751,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
 }
 
 export class BossTelegraphState extends BossState {
+  public readonly stateName = "TELEGRAPH";
   private duration: number = 0.8;
   private lockedDir: number = 1;
 
@@ -777,6 +787,7 @@ export class BossTelegraphState extends BossState {
 
 
 export class BossLungeState extends BossState {
+  public readonly stateName = "LUNGE";
   private duration: number = 0.5;
 
   public enter(): void {
@@ -823,6 +834,7 @@ export class BossLungeState extends BossState {
 }
 
 export class BossDeadState extends BossState {
+  public readonly stateName = "DEAD";
   public enter(): void {
     this.owner.velocity.x = 0;
     this.owner.velocity.y = 0;

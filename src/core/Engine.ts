@@ -20,6 +20,7 @@ import { GAUNTLET_STAGES, StageConfig, PhaseLayout } from "./design/GauntletStag
 import { UNITS } from "@/core/Units";
 import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
+import { QA_ENABLED, qaBridge } from "./qa/QABridge";
 
 export class Engine {
   private renderer: WorldRenderer;
@@ -156,6 +157,53 @@ export class Engine {
       (dt) => this.update(dt),
       () => this.render()
     );
+
+    if (QA_ENABLED) qaBridge.attach(this);
+  }
+
+  // ---------------------------------------------------------------------------
+  // QA harness hooks (driven only by src/core/qa/QABridge.ts under ?qa=1 / dev)
+  // ---------------------------------------------------------------------------
+
+  /** Stop/resume the real-time rAF loop so the simulation only advances via qaStep. */
+  public qaSetFrozen(frozen: boolean) {
+    if (frozen) this.loop.stop();
+    else this.loop.start();
+  }
+
+  /** Run `ticks` fixed 60Hz simulation steps, then render one frame at alpha 0. */
+  public qaStep(ticks: number) {
+    this.isPaused = false;
+    for (let i = 0; i < ticks; i++) this.fixedUpdate(this.fixedTimeStep);
+    this.accumulator = 0;
+    this.render();
+  }
+
+  public qaRender() {
+    this.render();
+  }
+
+  public qaState() {
+    let bossProjectiles = 0;
+    let playerProjectiles = 0;
+    for (const p of this.pool.getActive()) {
+      if (p.ownerId === "boss") bossProjectiles++;
+      else playerProjectiles++;
+    }
+    return {
+      player: this.player,
+      boss: this.boss,
+      minions: this.world.minions,
+      stageTitle: this.levelConfig.title,
+      arenaPhase: this.arenaPhase,
+      morphActive: this.morphTimer > 0,
+      cinematicActive: this.battleDirector.isCinematicActive(),
+      deathTimer: this.battleDirector.getDeathVisuals().timer,
+      solidCount: this.solids.length,
+      telegraphs: this.world.telegraphs.getActive().length,
+      particles: this.particleSystem.getParticles().length,
+      projectiles: { boss: bossProjectiles, player: playerProjectiles },
+    };
   }
 
   private rebuildPhysics() {
@@ -617,6 +665,7 @@ export class Engine {
   }
 
   public cleanup() {
+    if (QA_ENABLED) qaBridge.detach(this);
     this.battleDirector.cleanup();
     this.stateProjection.reset();
     this.loop.cleanup();
