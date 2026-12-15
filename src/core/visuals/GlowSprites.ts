@@ -5,7 +5,7 @@
  * per-frame gradient allocation. Colour roles follow the chromatic grammar: red = boss, green = player,
  * cyan = minion logic, yellow = telegraph accent only, white = impact.
  */
-export type GlowKind = "boss" | "bossCore" | "telegraph" | "player" | "minion" | "white" | "molten" | "shadow";
+export type GlowKind = "boss" | "bossCore" | "telegraph" | "player" | "minion" | "white" | "molten" | "shadow" | "vignette";
 
 const SIZE = 128;
 const cache = new Map<GlowKind, HTMLCanvasElement>();
@@ -52,6 +52,16 @@ const STOPS: Record<GlowKind, ReadonlyArray<[number, string]>> = {
     [0.45, "rgba(4, 1, 6, 0.78)"],
     [0.75, "rgba(4, 1, 6, 0.32)"],
     [1, "rgba(4, 1, 6, 0)"],
+  ],
+  /**
+   * Flat-topped dimmer (source-over): a plateau that darkens whatever is behind it by ~1/3, then a soft
+   * shoulder over the outer ~40% of the radius. Pools the arena down around the boss's whole form.
+   */
+  vignette: [
+    [0, "rgba(2, 1, 5, 0.42)"],
+    [0.55, "rgba(2, 1, 5, 0.38)"],
+    [0.78, "rgba(2, 1, 5, 0.18)"],
+    [1, "rgba(2, 1, 5, 0)"],
   ],
   molten: [
     [0, "rgba(255, 245, 225, 1)"],

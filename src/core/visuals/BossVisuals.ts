@@ -1,6 +1,7 @@
 import { Boss } from "@/entities/Boss";
-import { Software3DRenderer as R3, FacetMaterial } from "./Software3DRenderer";
+import { Software3DRenderer as R3, FacetMaterial, ProjectedFacePolygon } from "./Software3DRenderer";
 import { drawGlow, drawGlowEllipse } from "./GlowSprites";
+import { drawBossBackplate } from "./BossBackplate";
 
 /**
  * Prime Aphelion — the final boss presentation.
@@ -35,8 +36,14 @@ const HIT_WHITE = 0.055;
 const HIT_FADE = 0.2;
 
 const OUTLINE = "rgba(5, 1, 7, 0.96)";
-const OUTLINE_WIDTH = 10;
+const OUTLINE_WIDTH = 13;
+/** Rim stroke (half of it shows outside the body: a ~3px bright band inside the black outline). */
+const RIM_WIDTH = 6.5;
 const WHITE = "#ffffff";
+const RIM_RED = R3.hsl(355, 100, 60);
+const RIM_RED_P3 = R3.hsl(6, 100, 61);
+const INNER_EDGE = "rgba(255, 244, 246, 1)";
+const KICK_ECHO = R3.hsl(356, 100, 62);
 
 interface ShardPose { x: number; y: number; angle: number; len: number; depth: number; docked: number; theta: number; }
 const shardPoses: ShardPose[] = Array.from({ length: SHARDS }, () => ({ x: 0, y: 0, angle: 0, len: 0, depth: 0, docked: 1, theta: 0 }));
@@ -61,6 +68,15 @@ const DOCK: ReadonlyArray<{ x: number; y: number; angle: number; len: number }> 
 /** Docked plates are slimmer than orbiting blades (half-width as a fraction of length). */
 const DOCK_HALF_WIDTH = 0.17;
 const ORBIT_HALF_WIDTH = 0.2;
+
+/** Recoil streak rows: height above the feet (form heights), flank edge (form widths), relative length. */
+const RECOIL_STREAKS: ReadonlyArray<{ y: number; edge: number; len: number }> = [
+  { y: 0.14, edge: 0.44, len: 0.6 },
+  { y: 0.38, edge: 0.48, len: 1 },
+  { y: 0.62, edge: 0.58, len: 0.75 },
+  { y: 0.88, edge: 0.72, len: 1 },
+  { y: 1.12, edge: 0.38, len: 0.55 },
+];
 
 /** Phase-3 crack branches (local body units) radiating from the fracture seam. */
 const P3_CRACKS: ReadonlyArray<{ from: number; x: number; y: number }> = [
@@ -110,17 +126,152 @@ const wrapAngle = (a: number) => {
   return r;
 };
 
+/** Everything that places the form on screen for one frame (shared by draw and the shatter snapshot). */
+interface BossPose {
+  phase: number;
+  t: number;
+  detach: number;
+  frenzy: number;
+  fs: number;
+  Wv: number;
+  Hv: number;
+  lift: number;
+  /** Feet point (world px) before the hover lift; includes the hit kick and the P3 tremor. */
+  originX: number;
+  originY: number;
+  rot: number;
+  yaw: number;
+  pitch: number;
+  sx: number;
+  sy: number;
+  drawX: number;
+  feetY: number;
+  kx: number;
+  ky: number;
+  kick: number;
+}
+const pose: BossPose = {
+  phase: 1, t: 0, detach: 0, frenzy: 0, fs: 1, Wv: 0, Hv: 0, lift: 0, originX: 0, originY: 0,
+  rot: 0, yaw: 0, pitch: 0, sx: 1, sy: 1, drawX: 0, feetY: 0, kx: 0, ky: 0, kick: 0,
+};
+
+/** Hit-react shove (px) at the instant of the hit; springs back over KICK_TIME. */
+const KICK_PX = 18;
+const KICK_TIME = 0.2;
+
+function computePose(boss: Boss, alpha: number, out: BossPose): BossPose {
+  const a = alpha !== undefined ? alpha : 1.0;
+  out.drawX = boss.previousPosition.x + (boss.position.x - boss.previousPosition.x) * a;
+  const drawY = boss.previousPosition.y + (boss.position.y - boss.previousPosition.y) * a;
+  const W = boss.size.width;
+  const H = boss.size.height;
+  const t = boss.visualTime + a / 60;
+  out.t = t;
+  const phase = boss.currentPhase >= 3 ? 3 : boss.currentPhase === 2 ? 2 : 1;
+  out.phase = phase;
+
+  const settle = smooth(boss.phaseAge / 0.9);
+  const detach = phase >= 2 ? (boss.previousPhase >= 2 ? 1 : settle) : 0;
+  const frenzy = phase >= 3 ? (boss.previousPhase >= 3 ? 1 : settle) : 0;
+  out.detach = detach;
+  out.frenzy = frenzy;
+
+  // Form scale: the split-crown form towers over the arena (~1.3x).
+  const fs = 1.08 + 0.06 * detach + 0.28 * frenzy;
+  out.fs = fs;
+  out.Wv = W * fs;
+  out.Hv = H * fs;
+  // Hover posture once the armour is shed (lighter body floats above its own shadow).
+  out.lift = detach * (1 - frenzy) * (16 + Math.sin(t * 2.2) * 4) + frenzy * (12 + Math.sin(t * 3.1) * 3);
+
+  // Phase 3 agitation: a translation-only tremor (the geometry itself stays solid).
+  const jx = phase === 3 ? Math.sin(t * 61) * 1.2 : 0;
+  const jy = phase === 3 ? Math.cos(t * 47) * 0.8 : 0;
+  // Knockback nudge: shoved away from the blade, springing back.
+  const hitAge = boss.hitAge;
+  const k = hitAge < KICK_TIME ? 1 - hitAge / KICK_TIME : 0;
+  out.kick = k * k;
+  out.kx = boss.hitKickX * out.kick * KICK_PX;
+  out.ky = boss.hitKickY * out.kick * KICK_PX * 0.5;
+
+  out.feetY = drawY + H / 2;
+  out.originX = out.drawX + jx + out.kx;
+  out.originY = out.feetY + jy + out.ky;
+  out.rot = boss.previousRotation + (boss.rotation - boss.previousRotation) * a;
+  out.yaw = 0.15 * boss.facingDirection + (boss.velocity.x / boss.lungeSpeed) * 0.45 + Math.sin(t * 0.9) * 0.1;
+  out.pitch = 0.08 + (boss.velocity.y / 1200) * 0.25;
+  out.sx = boss.visualScale.x;
+  out.sy = boss.visualScale.y;
+  return out;
+}
+
+/**
+ * The boss's current form broken into its visible faces, for effects that shatter it (the death
+ * cinematic). Polygons are in the form's LOCAL space (feet at 0,0 after the hover lift, unrotated);
+ * place them with `ctx.translate(x, y); ctx.rotate(rotation)` (or the same maths) to land exactly on the
+ * last drawn frame. Allocates: call once at the moment of death, not per frame.
+ */
+export interface BossFormSnapshot {
+  phase: number;
+  /** World px of the local origin (the feet, lifted) and the form's roll. */
+  x: number;
+  y: number;
+  rotation: number;
+  /** Drawn form size (px). */
+  width: number;
+  height: number;
+  /** Core / eye position (local px): where the white-hot heart sits. */
+  coreX: number;
+  coreY: number;
+  /** The fracture fissure (local px), crown notch -> foot: crack along this first. */
+  fissure: { x1: number; y1: number; x2: number; y2: number };
+  /** Camera-facing faces, far to near. `part` 0/1 = the halves either side of the fracture (P2/P3). */
+  facets: ProjectedFacePolygon[];
+}
+
+export function snapshotBossForm(boss: Boss, alpha = 1): BossFormSnapshot {
+  const p = computePose(boss, alpha, pose);
+  const geometry = R3.getTransformedBossGeometry(p.phase, p.t);
+  const facets = R3.collectFacePolygons(geometry, 0, 0, p.Wv, p.Hv, p.sx, p.sy, p.yaw, p.pitch, 0, "feet");
+  const core = R3.BOSS_CORE;
+  const c = R3.projectPoint(core.x, core.y, R3.bossCoreZ(p.phase), p.Wv, p.Hv, p.sx, p.sy, p.yaw, p.pitch, 0, "feet", { x: 0, y: 0 });
+  const f = R3.BOSS_FRACTURE;
+  const a0 = R3.projectPoint(f.x1, f.y1, 0, p.Wv, p.Hv, p.sx, p.sy, p.yaw, p.pitch, 0, "feet", { x: 0, y: 0 });
+  const a1 = R3.projectPoint(f.x2, f.y2, 0, p.Wv, p.Hv, p.sx, p.sy, p.yaw, p.pitch, 0, "feet", { x: 0, y: 0 });
+  return {
+    phase: p.phase,
+    x: p.originX,
+    y: p.originY - p.lift,
+    rotation: p.rot,
+    width: p.Wv,
+    height: p.Hv,
+    coreX: c.x,
+    coreY: c.y,
+    fissure: { x1: a0.x, y1: a0.y, x2: a1.x, y2: a1.y },
+    facets,
+  };
+}
+
 export class BossVisuals {
   static draw(ctx: CanvasRenderingContext2D, boss: Boss, alpha: number): void {
     if (boss.isDead) return;
 
-    const a = alpha !== undefined ? alpha : 1.0;
-    const drawX = boss.previousPosition.x + (boss.position.x - boss.previousPosition.x) * a;
-    const drawY = boss.previousPosition.y + (boss.position.y - boss.previousPosition.y) * a;
-    const W = boss.size.width;
-    const H = boss.size.height;
-    const t = boss.visualTime + a / 60;
-    const phase = boss.currentPhase >= 3 ? 3 : boss.currentPhase === 2 ? 2 : 1;
+    const P = computePose(boss, alpha, pose);
+    const t = P.t;
+    const phase = P.phase;
+    const detach = P.detach;
+    const frenzy = P.frenzy;
+    const fs = P.fs;
+    const Wv = P.Wv;
+    const Hv = P.Hv;
+    const lift = P.lift;
+    const rot = P.rot;
+    const yaw = P.yaw;
+    const pitch = P.pitch;
+    const sx = P.sx;
+    const sy = P.sy;
+    const drawX = P.drawX;
+    const feetY = P.feetY;
 
     const hitAge = boss.hitAge;
     const whiteOut = hitAge < HIT_WHITE;
@@ -131,34 +282,8 @@ export class BossVisuals {
     // Strobe accelerates as the commit nears.
     const strobeOn = winding && Math.sin(t * TAU * (6 + charge * 8)) > -0.15;
 
-    const settle = smooth(boss.phaseAge / 0.9);
-    const detach = phase >= 2 ? (boss.previousPhase >= 2 ? 1 : settle) : 0;
-    const frenzy = phase >= 3 ? (boss.previousPhase >= 3 ? 1 : settle) : 0;
-
-    // Form scale: the split-crown form towers over the arena (~1.3x).
-    const fs = 1.08 + 0.06 * detach + 0.28 * frenzy;
-    const Wv = W * fs;
-    const Hv = H * fs;
-    // Hover posture once the armour is shed (lighter body floats above its own shadow).
-    const lift = detach * (1 - frenzy) * (16 + Math.sin(t * 2.2) * 4) + frenzy * (12 + Math.sin(t * 3.1) * 3);
-
-    // Phase 3 agitation: a translation-only tremor (the geometry itself stays solid).
-    const jx = phase === 3 ? Math.sin(t * 61) * 1.2 : 0;
-    const jy = phase === 3 ? Math.cos(t * 47) * 0.8 : 0;
-    // Knockback nudge: shoved away from the blade, springing back over ~0.18s.
-    const kick = hitAge < 0.18 ? (1 - hitAge / 0.18) * (1 - hitAge / 0.18) : 0;
-    const kx = boss.hitKickX * kick * 10;
-    const ky = boss.hitKickY * kick * 6;
-
-    const feetY = drawY + H / 2;
-    const rot = boss.previousRotation + (boss.rotation - boss.previousRotation) * a;
-    const yaw = 0.15 * boss.facingDirection + (boss.velocity.x / boss.lungeSpeed) * 0.45 + Math.sin(t * 0.9) * 0.1;
-    const pitch = 0.08 + (boss.velocity.y / 1200) * 0.25;
-    const sx = boss.visualScale.x;
-    const sy = boss.visualScale.y;
-
     ctx.save();
-    ctx.translate(drawX + jx + kx, feetY + jy + ky);
+    ctx.translate(P.originX, P.originY);
 
     if (boss.physics.isGrounded) this.drawGroundPresence(ctx, sx * fs, charge, lift, t);
 
@@ -171,18 +296,19 @@ export class BossVisuals {
     R3.projectPoint(core.x, core.y, coreZ, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", coreOut);
     const cx = coreOut.x;
     const cy = coreOut.y;
-    const midY = -0.6 * Hv * sy;
 
-    // --- Figure-ground: near-black backing halo (source-over) ----------------------------------------
-    ctx.save();
-    ctx.globalAlpha = winding ? 0.62 : 0.94;
-    drawGlow(ctx, "shadow", cx, midY, (86 + 22 * detach) * fs);
-    ctx.restore();
+    // --- Figure-ground, step 1: pool the arena down ~1/3 around the WHOLE form (crown, halo, orbit) --
+    const poolHalfW = (0.74 + 0.78 * detach + 0.13 * frenzy) * Wv;
+    const poolHalfH = (0.86 + 0.05 * frenzy) * Hv;
+    drawGlowEllipse(ctx, "vignette", 0, -(0.84 + 0.07 * frenzy) * Hv, poolHalfW + 48, poolHalfH + 48);
 
-    // --- Restrained red rim light (no red wash over the arena) --------------------------------------
+    // --- Step 2: a near-black plate in the exact shape of the form, ~40px soft falloff --------------
+    drawBossBackplate(ctx, phase, boss.size.width, Wv, Hv, sx, sy, winding ? 0.8 : 0.94);
+
+    // --- Restrained red rim light (no red wash over the arena or the plate) -------------------------
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = Math.min(1, 0.22 + phase * 0.08 + charge * 0.4);
+    ctx.globalAlpha = Math.min(1, 0.12 + phase * 0.05 + charge * 0.4);
     drawGlow(ctx, "boss", cx, cy, 64 * fs + charge * 30);
     if (winding) {
       ctx.globalAlpha = (0.18 + 0.4 * charge) * (strobeOn ? 1 : 0.45);
@@ -205,21 +331,32 @@ export class BossVisuals {
       R3.drawSilhouette(ctx, geometry, 0, 0, Wv * (1 + 0.24 * k), Hv * (1 + 0.14 * k), sx, sy, yaw, pitch, 0, WHITE, 0.7 * (1 - k), "feet", 3);
     }
 
-    // --- Body: near-black outline -> (P3 blazing core) -> bright rim -> dark faceted armour --------
+    // --- Hit-react shove: red echoes of the form left behind at its rest position (the nudge reads
+    //     even in a frozen hit-stop frame, on the blade's side of the white silhouette) --------------
+    if (P.kick > 0.04) {
+      const ex = -P.kx * Math.cos(rot) - P.ky * Math.sin(rot);
+      const ey = P.kx * Math.sin(rot) - P.ky * Math.cos(rot);
+      R3.drawSilhouette(ctx, geometry, ex, ey, Wv, Hv, sx, sy, yaw, pitch, 0, KICK_ECHO, 0.5 * P.kick, "feet", 2);
+      R3.drawSilhouette(ctx, geometry, ex * 0.5, ey * 0.5, Wv, Hv, sx, sy, yaw, pitch, 0, KICK_ECHO, 0.78 * P.kick, "feet", 2);
+      this.drawRecoilStreaks(ctx, P.kx >= 0 ? -1 : 1, Wv, Hv, P.kick);
+    }
+
+    // --- Body: near-black outline -> (P3 blazing core) -> bright red rim -> mid-red faceted body ----
+    //     -> white inner edge. Value steps: plate (black) < body (mid red) < rim/edge/core (bright).
     R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, OUTLINE, 1, "feet", OUTLINE_WIDTH);
     if (frenzy > 0.02 && !whiteOut) this.drawBlaze(ctx, t, Wv, Hv, sx, sy, yaw, pitch, coreZ, frenzy, charge, cx, cy);
 
     let rimColor: string;
-    let rimWidth = 4.5;
+    let rimWidth = RIM_WIDTH;
     if (whiteOut) {
       rimColor = WHITE;
-      rimWidth = 5;
+      rimWidth = RIM_WIDTH + 1;
     } else if (winding) {
-      rimColor = strobeOn ? R3.hsl(50, 100, 66 + charge * 14) : R3.hsl(356, 100, 72);
-      rimWidth = 4.5 + charge * 2.5;
+      rimColor = strobeOn ? R3.hsl(50, 100, 66 + charge * 14) : RIM_RED;
+      rimWidth = RIM_WIDTH + charge * 2.5;
     } else {
-      // Light rim (high luma even in greyscale) around the dark armour.
-      rimColor = phase === 3 ? R3.hsl(10, 100, 68) : R3.hsl(356, 100, 70);
+      // Bright saturated red rim (high luma even in greyscale) between the black plate and the body.
+      rimColor = phase === 3 ? RIM_RED_P3 : RIM_RED;
     }
     R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, rimColor, 1, "feet", rimWidth);
 
@@ -229,6 +366,8 @@ export class BossVisuals {
       this.setBodyMaterial(phase, charge, strobeOn);
       R3.drawMaterial(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, bodyMat, 1, "feet");
       if (phase >= 2) this.drawSeams(ctx, phase, t, Wv, Hv, sx, sy, yaw, pitch, charge);
+      // White inner edge just inside the rim (and on both lips of the split): the form's crisp contour.
+      R3.strokeFrontRimsInside(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, INNER_EDGE, 1.6, 0.92, "feet");
       if (hitFade > 0) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
@@ -291,14 +430,65 @@ export class BossVisuals {
     ctx.restore();
   }
 
+  /**
+   * Mid-value red body (it used to sit at slate luminance and read as a dark smudge): facets span a
+   * clear dark-to-bright red range, P3 burns hotter scarlet (never muddy maroon), bevels glow bright red.
+   */
   private static setBodyMaterial(phase: number, charge: number, strobeOn: boolean) {
-    const hot = strobeOn ? 4 : 0;
-    bodyMat.h = phase === 3 ? 353 : 350;
-    bodyMat.s = 46 + phase * 5 + charge * 22;
-    bodyMat.lDark = 6 + phase + charge * 6;
-    bodyMat.lLight = 25 + phase * 2 + charge * 16 + hot;
-    bodyMat.edge = phase === 3 ? R3.hsla(14, 100, 66, 0.5 + charge * 0.3) : R3.hsla(354, 100, 62, 0.55 + charge * 0.3);
-    bodyMat.edgeWidth = 1.4;
+    const hot = strobeOn ? 5 : 0;
+    if (phase === 3) {
+      bodyMat.h = 357;
+      bodyMat.s = 88;
+      bodyMat.lDark = 15;
+      bodyMat.lLight = 54;
+    } else if (phase === 2) {
+      bodyMat.h = 353;
+      bodyMat.s = 82;
+      bodyMat.lDark = 13;
+      bodyMat.lLight = 53;
+    } else {
+      bodyMat.h = 352;
+      bodyMat.s = 76;
+      bodyMat.lDark = 11;
+      bodyMat.lLight = 52;
+    }
+    bodyMat.s = Math.min(100, bodyMat.s + charge * 12);
+    bodyMat.lDark += charge * 6;
+    bodyMat.lLight += charge * 12 + hot;
+    bodyMat.edge = phase === 3 ? R3.hsla(12, 100, 74, 0.7 + charge * 0.3) : R3.hsla(356, 100, 72, 0.62 + charge * 0.3);
+    bodyMat.edgeWidth = 1.5;
+  }
+
+  /**
+   * Recoil streaks: short white motion lines trailing off the struck flank (the side the blow came
+   * from), staggered over the body's height so some always clear the blade arc drawn on top.
+   */
+  private static drawRecoilStreaks(ctx: CanvasRenderingContext2D, side: number, Wv: number, Hv: number, kick: number) {
+    if (kick < 0.1) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.beginPath();
+      for (let i = 0; i < RECOIL_STREAKS.length; i++) {
+        const st = RECOIL_STREAKS[i];
+        const y = -st.y * Hv;
+        const x0 = side * (st.edge * Wv + 8);
+        const len = (18 + 26 * st.len) * kick;
+        ctx.moveTo(x0, y);
+        ctx.lineTo(x0 + side * len, y);
+      }
+      if (pass === 0) {
+        ctx.strokeStyle = OUTLINE;
+        ctx.globalAlpha = 0.7 * kick;
+        ctx.lineWidth = 6;
+      } else {
+        ctx.strokeStyle = WHITE;
+        ctx.globalAlpha = Math.min(1, 1.2 * kick);
+        ctx.lineWidth = 2.4;
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   private static drawGroundPresence(ctx: CanvasRenderingContext2D, sw: number, charge: number, lift: number, t: number) {

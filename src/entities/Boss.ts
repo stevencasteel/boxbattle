@@ -63,6 +63,15 @@ export class Boss extends BaseEntity {
 
   /** Collision body (px). Ornaments (halo, orbiting blade shards) extend the silhouette to ~150px but never collide. */
   public static readonly BODY_SIZE = 88;
+  /**
+   * Radius (px) of the drawn form per phase around its visual centre: body + crown + halo, and from
+   * phase 2 the orbital blade ring (BossVisuals scales the forms up 1.08x / 1.14x / 1.42x).
+   */
+  public static readonly FORM_RADIUS: ReadonlyArray<number> = [0, 84, 128, 152];
+  /** Clear air every minion keeps beyond the boss's drawn form (minions never pile onto it). */
+  public static readonly MINION_CLEARANCE = 120;
+  /** Visual centre of the form above the collision centre per phase (the crown towers over the box). */
+  private static readonly FORM_CENTRE_RISE: ReadonlyArray<number> = [0, 10, 30, 42];
 
   // --- Presentation clocks (sim-time, deterministic under the QA stepper; read by BossVisuals) ---
   /** Seconds of simulation since spawn; drives orbit/halo animation. */
@@ -205,6 +214,18 @@ export class Boss extends BaseEntity {
     const haloSpeed = (phase >= 3 ? 1.5 : phase === 2 ? 0.55 : 0.22) + charge * 1.4;
     this.orbitAngle = (this.orbitAngle + orbitSpeed * dt) % (Math.PI * 2);
     this.haloAngle = (this.haloAngle + haloSpeed * dt) % (Math.PI * 2);
+  }
+
+  /**
+   * Minion keep-out disc: the centre of the boss's DRAWN form and its radius plus clearance. Minion AI
+   * steers around this and never parks inside it.
+   */
+  public getMinionExclusion(out: { x: number; y: number; r: number }): { x: number; y: number; r: number } {
+    const p = this.currentPhase >= 3 ? 3 : this.currentPhase === 2 ? 2 : 1;
+    out.x = this.position.x;
+    out.y = this.position.y - Boss.FORM_CENTRE_RISE[p];
+    out.r = Boss.FORM_RADIUS[p] + Boss.MINION_CLEARANCE;
+    return out;
   }
 
   public get activeStateName(): string {

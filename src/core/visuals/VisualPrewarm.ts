@@ -1,8 +1,9 @@
 import { getGlowSprite, type GlowKind } from "./GlowSprites";
 import { Software3DRenderer as R3 } from "./Software3DRenderer";
 import { DamageNumbers } from "./DamageNumbers";
+import { prewarmBossBackplates } from "./BossBackplate";
 
-const GLOW_KINDS: ReadonlyArray<GlowKind> = ["boss", "bossCore", "telegraph", "player", "minion", "white", "molten", "shadow"];
+const GLOW_KINDS: ReadonlyArray<GlowKind> = ["boss", "bossCore", "telegraph", "player", "minion", "white", "molten", "shadow", "vignette"];
 
 let warmed = false;
 
@@ -17,5 +18,6 @@ export function prewarmVisualCaches(): void {
   warmed = true;
   for (const kind of GLOW_KINDS) getGlowSprite(kind);
   for (let phase = 1; phase <= 3; phase++) R3.getTransformedBossGeometry(phase, 0);
+  prewarmBossBackplates(88);
   DamageNumbers.prewarm();
 }

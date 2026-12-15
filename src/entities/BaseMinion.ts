@@ -8,6 +8,12 @@ import { HazardSystem } from "@/core/systems/HazardSystem";
 import { setVec, zeroVec } from "@/core/VecUtils";
 import { TrigLUT } from "@/core/TrigLUT";
 import { VisualProfile } from "@/core/visuals/ShapeRenderer";
+import type { Boss } from "./Boss";
+
+/** Scratch keep-out disc (no allocation per tick). */
+const keepOut = { x: 0, y: 0, r: 0, vx: 0, vy: 0 };
+/** Soft band outside the keep-out disc where inward motion is progressively cancelled (px). */
+const KEEP_OUT_SOFT = 36;
 
 export type MinionType =
   | "TURRET"
@@ -175,6 +181,8 @@ export abstract class BaseMinion extends BaseEntity {
       this.updateNonTelegraphRotation();
     }
 
+    this.applyBossExclusion();
+
     this.exhaustTimer -= dt;
     if (this.exhaustTimer <= 0) {
       this.updateExhaust();
@@ -183,6 +191,90 @@ export abstract class BaseMinion extends BaseEntity {
     this.checkHazardContact();
 
     super.update(dt);
+  }
+
+  /**
+   * Hard keep-out around the boss's drawn form (form radius + ~120px): minions never pile onto the boss,
+   * its halo or its bullet origins. Flyers lose any inward motion as they near the disc (they slide
+   * around it, keeping their tangential drift) and are pushed out if inside; walkers turn and walk away.
+   * Runs after the AI has chosen its velocity and before physics integrates it.
+   */
+  protected applyBossExclusion(): boolean {
+    if (!this.getBossKeepOut(keepOut)) return false;
+    const dx = this.position.x - keepOut.x;
+    const dy = this.position.y - keepOut.y;
+    const r = keepOut.r + Math.max(this.size.width, this.size.height) * 0.5;
+    const outer = r + KEEP_OUT_SOFT;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= outer * outer) return false;
+    const d = Math.sqrt(d2);
+    let nx = d > 0.5 ? dx / d : this.position.x <= keepOut.x ? -1 : 1;
+    const ny = d > 0.5 ? dy / d : 0;
+
+    if (this.physics.gravity === 0) {
+      const vn = this.velocity.x * nx + this.velocity.y * ny;
+      if (d >= r) {
+        // Soft band: cancel inward motion progressively (fully at the disc's edge).
+        if (vn < 0) {
+          const k = 1 - (d - r) / KEEP_OUT_SOFT;
+          this.velocity.x -= vn * k * nx;
+          this.velocity.y -= vn * k * ny;
+        }
+        return true;
+      }
+      // Inside: shove out, harder the deeper it is (tangential drift kept so it orbits away). A boss
+      // charging at the minion sweeps it aside at the boss's own approach speed.
+      const push = 110 + 420 * (1 - d / r) + Math.min(1400, Math.max(0, keepOut.vx * nx + keepOut.vy * ny));
+      if (vn < push) {
+        this.velocity.x += (push - vn) * nx;
+        this.velocity.y += (push - vn) * ny;
+      }
+      return true;
+    }
+
+    // Walkers: only a disc that actually overlaps their footing level matters.
+    if (d >= r) return false;
+    if (Math.abs(nx) < 0.2) nx = this.facingDirection >= 0 ? -1 : 1;
+    const away = nx >= 0 ? 1 : -1;
+    this.facingDirection = away;
+    const speed = Math.max(this.patrolSpeed, 90 + 260 * (1 - d / r), Math.min(900, keepOut.vx * away));
+    if (this.velocity.x * away < speed) this.velocity.x = away * speed;
+    return true;
+  }
+
+  /** The boss's keep-out disc and the boss's velocity (false when there is no live boss). */
+  protected getBossKeepOut(out: { x: number; y: number; r: number; vx: number; vy: number }): boolean {
+    const boss = this.world.boss as unknown as Boss | null;
+    if (!boss || boss.isDead || typeof boss.getMinionExclusion !== "function") return false;
+    boss.getMinionExclusion(out);
+    out.vx = boss.velocity.x;
+    out.vy = boss.velocity.y;
+    return true;
+  }
+
+  /** True when (x, y) lies inside the boss keep-out disc grown by `margin` px. */
+  protected isInBossKeepOut(x: number, y: number, margin = 0): boolean {
+    if (!this.getBossKeepOut(keepOut)) return false;
+    const dx = x - keepOut.x;
+    const dy = y - keepOut.y;
+    const r = keepOut.r + margin;
+    return dx * dx + dy * dy < r * r;
+  }
+
+  /** Pushes a point (e.g. a patrol anchor) out of the keep-out disc grown by `margin` px. */
+  protected projectOutOfBossKeepOut(p: { x: number; y: number }, margin = 0): void {
+    if (!this.getBossKeepOut(keepOut)) return;
+    const dx = p.x - keepOut.x;
+    const dy = p.y - keepOut.y;
+    const r = keepOut.r + margin;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= r * r) return;
+    const d = Math.sqrt(d2);
+    // Straight above/below the centre: slide out sideways toward the arena's middle.
+    const nx = d > 0.5 ? dx / d : keepOut.x > 500 ? -1 : 1;
+    const ny = d > 0.5 ? dy / d : 0;
+    p.x = keepOut.x + nx * r;
+    p.y = keepOut.y + ny * r;
   }
 
   protected updateNonTelegraphRotation(): void {

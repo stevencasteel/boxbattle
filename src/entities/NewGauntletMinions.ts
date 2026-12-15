@@ -175,8 +175,10 @@ export class CompassWaspMinion extends BaseMinion {
     const k = Math.min(1, dt * 1.6);
     this.pointA.x += (targetX - this.pointA.x) * k;
     this.pointA.y += (targetY - this.pointA.y) * k;
-    this.pointA.x = Math.max(b.minX, Math.min(b.maxX, this.pointA.x));
-    this.pointA.y = Math.max(b.minY, Math.min(b.maxY, this.pointA.y));
+    // The patrol never loops through the boss: the whole orbit stays outside its keep-out disc.
+    this.projectOutOfBossKeepOut(this.pointA, this.orbitRadius + 10);
+    this.pointA.x = Math.max(b.minX - 120, Math.min(b.maxX + 120, this.pointA.x));
+    this.pointA.y = Math.max(b.minY - 120, Math.min(b.maxY + 120, this.pointA.y));
   }
 
   public getVisualProfile(): VisualProfile {
@@ -202,7 +204,7 @@ export class CompassWaspMinion extends BaseMinion {
         const dx = player.position.x - this.position.x;
         const dy = player.position.y - this.position.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 260) {
+        if (dist < 260 && !this.isInBossKeepOut(this.position.x, this.position.y, 20)) {
           // Wind-up instead of an instant lunge: hover, pull back, paint the line, then commit.
           this.state = "aiming";
           this.aimTimer = WASP_AIM_TIME;
@@ -237,7 +239,9 @@ export class CompassWaspMinion extends BaseMinion {
       const physics = this.physics;
       const hitWall = physics ? physics.isOnWallLeft || physics.isOnWallRight || physics.isGrounded : false;
       
-      if (this.diveTimer <= 0 || hitWall) {
+      // A dive that would carry it into its master breaks off (it never parks on the boss).
+      const intoBoss = this.isInBossKeepOut(this.position.x, this.position.y, 8);
+      if (this.diveTimer <= 0 || hitWall || intoBoss) {
         this.state = "orbit";
         // Resume from where the dive ended; the anchor then glides back onto the patrol path.
         this.pointA.x = Math.max(WASP_BOUNDS.minX, Math.min(WASP_BOUNDS.maxX, this.position.x));
@@ -366,6 +370,11 @@ export class HymnNailMinion extends BaseMinion {
           this.velocity.y = (dy / dist) * 180;
         }
       }
+    } else {
+      // Calm nails hang still: any shove (hits, the boss keep-out) bleeds off instead of drifting forever.
+      const damp = Math.exp(-5 * dt);
+      this.velocity.x *= damp;
+      this.velocity.y *= damp;
     }
 
     // PhysicsComponent (via super.update) integrates velocity with collision; integrating here too doubled speed and tunnelled walls.

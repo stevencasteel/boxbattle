@@ -28,6 +28,22 @@ export interface FacetMaterial {
     edgeWidth: number;
 }
 
+/** One camera-facing face projected to screen space (see collectFacePolygons). */
+export interface ProjectedFacePolygon {
+    /** x, y pairs (px, in the caller's coordinate space). */
+    points: number[];
+    cx: number;
+    cy: number;
+    /** Mean view depth (larger = farther). */
+    depth: number;
+    /** 0..1 facing to the key light (same curve the armour material uses). */
+    shade: number;
+    /** "FACET" (cut-gem front), "SIDE" (extrusion bevel), "FRONT"/"BACK" caps. */
+    kind: string;
+    /** Merged sub-mesh index (the split boss forms: 0 / 1 = the halves either side of the fracture). */
+    part: number;
+}
+
 interface ParamGeometry { a: number; b: number; c: number; d: number; geom: Geometry; }
 
 /**
@@ -475,6 +491,91 @@ export class Software3DRenderer {
             ctx.stroke();
         }
         ctx.restore();
+    }
+
+    /**
+     * Inner edge highlight: strokes the FRONT cap rings (model z < 0) clipped to the silhouette itself,
+     * so only the inner half of the line shows — a crisp light edge just inside the outline (and on both
+     * lips of a split form), never spilling over the rim drawn outside it.
+     */
+    public static strokeFrontRimsInside(
+        ctx: CanvasRenderingContext2D, geometry: Geometry, posX: number, posY: number,
+        sizeW: number, sizeH: number, scaleX: number, scaleY: number,
+        yaw: number, pitch: number, roll: number, color: string, width: number,
+        alpha: number = 1.0, pivotY: "center" | "feet" = "center"
+    ) {
+        const rims = geometry.rims;
+        if (!rims) return;
+        this.projectVertices(
+            geometry, posX, posY, sizeW, sizeH, scaleX, scaleY,
+            TrigLUT.cos(yaw), TrigLUT.sin(yaw), TrigLUT.cos(pitch), TrigLUT.sin(pitch), TrigLUT.cos(roll), TrigLUT.sin(roll),
+            pivotY
+        );
+        const projected = this.vertexPool;
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 0; i < geometry.faces.length; i++) this.traceFaceOriented(ctx, geometry.faces[i]);
+        ctx.clip();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width * 2;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        for (let r = 0; r < rims.length; r++) {
+            const ring = rims[r];
+            if (geometry.vertices[ring[0]].z >= 0) continue;
+            ctx.moveTo(projected[ring[0]].x, projected[ring[0]].y);
+            for (let j = 1; j < ring.length; j++) ctx.lineTo(projected[ring[j]].x, projected[ring[j]].y);
+            ctx.closePath();
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    /**
+     * Snapshot of a geometry's camera-facing faces as screen polygons (far to near), for effects that
+     * break a form apart (e.g. the boss death shatter). Allocates: call it once per event, not per frame.
+     * `part` is the index of the merged sub-mesh a face belongs to (0 for single meshes; for the split
+     * boss forms 0/1 = the two halves either side of the fracture).
+     */
+    public static collectFacePolygons(
+        geometry: Geometry, posX: number, posY: number,
+        sizeW: number, sizeH: number, scaleX: number, scaleY: number,
+        yaw: number, pitch: number, roll: number, pivotY: "center" | "feet" = "center"
+    ): ProjectedFacePolygon[] {
+        const cosY = TrigLUT.cos(yaw), sinY = TrigLUT.sin(yaw);
+        const cosP = TrigLUT.cos(pitch), sinP = TrigLUT.sin(pitch);
+        const cosR = TrigLUT.cos(roll), sinR = TrigLUT.sin(roll);
+        this.projectVertices(geometry, posX, posY, sizeW, sizeH, scaleX, scaleY, cosY, sinY, cosP, sinP, cosR, sinR, pivotY);
+        const projected = this.vertexPool;
+        // Sub-mesh boundaries: each merged part starts at the first vertex of its front rim.
+        const partStarts: number[] = [];
+        if (geometry.rims) for (let r = 0; r < geometry.rims.length; r += 2) partStarts.push(geometry.rims[r][0]);
+        const out: ProjectedFacePolygon[] = [];
+        for (const face of geometry.faces) {
+            const n = face.baseNormal;
+            const nx1 = n.x * cosY + n.z * sinY;
+            const nz1 = -n.x * sinY + n.z * cosY;
+            const ny2 = n.y * cosP - nz1 * sinP;
+            const nz2 = n.y * sinP + nz1 * cosP;
+            if (nz2 > 0.02) continue;
+            const nx3 = nx1 * cosR - ny2 * sinR;
+            const ny3 = nx1 * sinR + ny2 * cosR;
+            const dot = -nx3 * 0.55 - ny3 * 0.62 - nz2 * 0.56;
+            const pts: number[] = [];
+            let cx = 0, cy = 0, z = 0;
+            for (const idx of face.indices) {
+                const p = projected[idx];
+                pts.push(p.x, p.y);
+                cx += p.x; cy += p.y; z += p.z;
+            }
+            const k = face.indices.length;
+            let part = 0;
+            for (let s = 0; s < partStarts.length; s++) if (face.indices[0] >= partStarts[s]) part = s;
+            out.push({ points: pts, cx: cx / k, cy: cy / k, depth: z / k, shade: dot < -1 ? 0 : dot > 1 ? 1 : (dot + 1) * 0.5, kind: face.color, part });
+        }
+        out.sort((a, b) => b.depth - a.depth);
+        return out;
     }
 
     /** Traces a projected face clockwise on screen whatever its model winding. */
