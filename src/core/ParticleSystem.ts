@@ -103,6 +103,8 @@ export class ParticleSystem {
     for (const c of roles) {
       const id = ColorBank.id(c);
       for (let step = 1; step < 8; step++) ColorBank.lerp(white, id, step / 8);
+      // Debris edges cool in 4 steps (ParticleRenderer.drawShards).
+      for (let step = 1; step < 4; step++) ColorBank.lerp(white, id, step / 4, 4);
       glowSprite(id, true);
       glowSprite(id, false);
     }
@@ -112,6 +114,10 @@ export class ParticleSystem {
     for (let step = 1; step < 8; step++) {
       ColorBank.lerp(ColorBank.id(rs), ColorBank.id(re), step / 8);
       ColorBank.lerp(ColorBank.id(gs), ColorBank.id(ge), step / 8);
+    }
+    for (let step = 1; step < 4; step++) {
+      ColorBank.lerp(ColorBank.id(rs), ColorBank.id(re), step / 4, 4);
+      ColorBank.lerp(ColorBank.id(gs), ColorBank.id(ge), step / 4, 4);
     }
   }
 

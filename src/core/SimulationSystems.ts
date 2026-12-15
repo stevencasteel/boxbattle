@@ -84,8 +84,8 @@ export class SimulationSystems {
     );
 
     this.unsubscribes.push(
-      this.events.subscribe("CAMERA_SHAKE", ({ amplitude, duration }) => {
-        Camera.shake(amplitude, duration);
+      this.events.subscribe("CAMERA_SHAKE", ({ amplitude, duration, dirX, dirY }) => {
+        Camera.shake(amplitude, duration, dirX, dirY);
       })
     );
 

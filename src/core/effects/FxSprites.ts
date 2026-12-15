@@ -13,6 +13,7 @@ export const TAIL_H = 32;
 
 const glowCache = new Map<number, HTMLCanvasElement>();
 const tailCache = new Map<number, HTMLCanvasElement>();
+const haloCache = new Map<number, HTMLCanvasElement>();
 
 function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
   if (typeof document === "undefined") return null;
@@ -96,5 +97,33 @@ export function tailSprite(colorId: number): HTMLCanvasElement | null {
   ctx.closePath();
   ctx.fill();
   tailCache.set(colorId, canvas);
+  return canvas;
+}
+
+/**
+ * Pre-sized additive halo: a soft radial bloom built at its exact on-screen diameter, so it is stamped
+ * 1:1 at integer coordinates (drawImage(sprite, round(x - d/2), round(y - d/2))). An unscaled,
+ * unrotated blit is the cheapest image draw a software canvas has; dozens per frame stay cheap.
+ * The centre carries a faint white-hot tint so stacked halos read as heat, not as flat colour.
+ */
+export function haloSprite(colorId: number, diameter: number): HTMLCanvasElement | null {
+  const d = Math.max(4, Math.round(diameter));
+  const key = colorId * 512 + Math.min(511, d);
+  const hit = haloCache.get(key);
+  if (hit) return hit;
+  const made = makeCanvas(d, d);
+  if (!made) return null;
+  const { canvas, ctx } = made;
+  const c = d / 2;
+  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+  const col = ColorBank.rgb(colorId);
+  g.addColorStop(0, `rgba(${Math.round((col.r + 255) / 2)}, ${Math.round((col.g + 255) / 2)}, ${Math.round((col.b + 255) / 2)}, 1)`);
+  g.addColorStop(0.26, rgba(colorId, 0.9));
+  g.addColorStop(0.52, rgba(colorId, 0.46));
+  g.addColorStop(0.76, rgba(colorId, 0.15));
+  g.addColorStop(1, rgba(colorId, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, d, d);
+  haloCache.set(key, canvas);
   return canvas;
 }

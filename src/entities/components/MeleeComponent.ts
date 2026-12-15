@@ -147,10 +147,16 @@ export class MeleeComponent implements IEntityComponent {
               this.owner.recoilTimer = 0.15;
             }
 
-            if (isCloseRange) {
-              this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 8, duration: 0.15 });
-            }
             const strikeAngle = this.attackDirection === "up" ? -Math.PI / 2 : facing > 0 ? 0 : Math.PI;
+            if (isCloseRange) {
+              // A directional kick along the blow (not a random wobble): the frame lurches with the cut.
+              this.owner.world.events.publish("CAMERA_SHAKE", {
+                amplitude: 8,
+                duration: 0.15,
+                dirX: Math.cos(strikeAngle),
+                dirY: Math.sin(strikeAngle),
+              });
+            }
             this.landImpact(target, strikeAngle, isCloseRange ? 0.07 : 0.055);
           }
         }
@@ -222,7 +228,7 @@ export class MeleeComponent implements IEntityComponent {
           this.owner.world.releaseProjectile(proj);
           this.hasHitEnemyThisSwing = true;
           this.owner.world.events.publish("DETERMINATION_CHANGED", { determination: 1 });
-          this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 3, duration: 0.1 });
+          this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 3, duration: 0.1, dirX: facing, dirY: 0 });
         }
       }
     }

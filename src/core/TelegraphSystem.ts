@@ -36,7 +36,27 @@ export type TelegraphShape =
    * Explicit lanes from (x, y) at the given angles (follow-up layers of a designed pattern). Lanes
    * only: no countdown ring and no safe wedge, so a pre-warning never clutters a wave in flight.
    */
-  | { kind: "lanes"; x: number; y: number; radius: number; angles: Float32Array; laneWidth?: number; laneReach?: Float32Array }
+  | {
+      kind: "lanes";
+      x: number;
+      y: number;
+      radius: number;
+      angles: Float32Array;
+      laneWidth?: number;
+      laneReach?: Float32Array;
+      /**
+       * Short pre-flash of one queued layer of a pattern already in flight (e.g. the next spiral shot):
+       * a thin ghost lane stub from the launch radius plus a ghost marker where the shot will appear.
+       * Deliberately quieter than a full wind-up so a string of them never buries the live wave.
+       */
+      ghost?: boolean;
+    }
+  /**
+   * The safe gap of a ring already in flight: faint yellow brackets on the two blade ends flanking the
+   * gap, riding the wave front outward (radius = r0 + speed * elapsed). It disappears on the tick the
+   * ring reaches the player (its commit), so yellow still only ever means "about to happen".
+   */
+  | { kind: "gapBracket"; x: number; y: number; r0: number; speed: number; from: number; to: number }
   /**
    * A rotating emitter (spiral arm) about to sweep the arc `from` -> `to` (radians, in sweep order)
    * around (x, y): a yellow arc band hugging the launch radius with chevrons running along the sweep.
@@ -210,6 +230,9 @@ export function renderTelegraphs(ctx: CanvasRenderingContext2D, telegraphs: read
       case "sweep":
         drawSweep(ctx, shape, progress, elapsed, pulse, lastBeat);
         break;
+      case "gapBracket":
+        drawGapBracket(ctx, shape, progress, elapsed);
+        break;
       case "column":
         drawColumn(ctx, shape.x, shape.width, progress, elapsed, pulse, lastBeat);
         break;
@@ -338,21 +361,21 @@ function strokeLanes(
     ctx.stroke();
   }
 
-  // 3. Hot additive core: the brightest line on screen, pulsing harder as the commit nears.
-  ctx.globalCompositeOperation = "lighter";
+  // 3. Hot core: the brightest line on screen, pulsing harder as the commit nears. Source-over (not
+  //    additive): yellow on its own translucent band reads identically and rasterises ~2x cheaper
+  //    across a dozen arena-length lanes.
   traceLanes(ctx, x, y, r0 + 4, LANE_LENGTH, lanes);
   ctx.strokeStyle = Y_LINE;
   ctx.lineWidth = Math.max(4, laneW * 0.42);
-  ctx.globalAlpha = 0.18 + 0.32 * pulse;
+  ctx.globalAlpha = 0.42 + 0.4 * pulse;
   ctx.stroke();
   ctx.strokeStyle = Y_HOT;
   ctx.lineWidth = 2.4;
   ctx.setLineDash(DASH_LANE);
   ctx.lineDashOffset = -elapsed * 420;
-  ctx.globalAlpha = 0.55 + 0.4 * pulse;
+  ctx.globalAlpha = 0.75 + 0.25 * pulse;
   ctx.stroke();
   ctx.setLineDash(NO_DASH);
-  ctx.globalCompositeOperation = "source-over";
   ctx.lineCap = "round";
 }
 
@@ -507,6 +530,99 @@ function drawRing(
   ctx.globalCompositeOperation = "source-over";
 }
 
+/** Ghost pre-flash reach beyond the launch radius (a stub, not a full lane). */
+const GHOST_REACH = 170;
+
+/**
+ * Pre-flash of one queued layer: a thin yellow stub along each lane (bright at the launch radius,
+ * fading outward) and a hollow ghost diamond where each shot will appear. Flashes hot on the last beat.
+ */
+function drawGhostLanes(
+  ctx: CanvasRenderingContext2D,
+  s: Extract<TelegraphShape, { kind: "lanes" }>,
+  progress: number,
+  lastBeat: boolean
+) {
+  const r0 = Math.max(24, s.radius);
+  const n = s.angles.length;
+  const reach = s.laneReach;
+  // Two stub segments: a brighter inner half and a fainter outer half (a cheap fade without gradients).
+  for (let seg = 0; seg < 2; seg++) {
+    const a0 = seg === 0 ? r0 + 4 : r0 + GHOST_REACH * 0.5;
+    const a1 = seg === 0 ? r0 + GHOST_REACH * 0.5 : r0 + GHOST_REACH;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const end = reach && i < reach.length ? Math.min(a1, reach[i]) : a1;
+      if (end <= a0 + 2) continue;
+      const ca = Math.cos(s.angles[i]);
+      const sa = Math.sin(s.angles[i]);
+      ctx.moveTo(s.x + ca * a0, s.y + sa * a0);
+      ctx.lineTo(s.x + ca * end, s.y + sa * end);
+    }
+    ctx.strokeStyle = lastBeat ? Y_HOT : Y_LINE;
+    ctx.lineWidth = seg === 0 ? 5 : 3.5;
+    ctx.globalAlpha = (lastBeat ? 0.9 : 0.32 + 0.5 * progress) * (seg === 0 ? 1 : 0.55);
+    ctx.stroke();
+  }
+  // Ghost marker: a hollow diamond at the spawn point, closing in as the shot nears.
+  const g = 9 + 7 * (1 - progress);
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const ca = Math.cos(s.angles[i]);
+    const sa = Math.sin(s.angles[i]);
+    const cx = s.x + ca * (r0 + 6);
+    const cy = s.y + sa * (r0 + 6);
+    ctx.moveTo(cx + ca * g, cy + sa * g);
+    ctx.lineTo(cx - sa * g * 0.6, cy + ca * g * 0.6);
+    ctx.lineTo(cx - ca * g, cy - sa * g);
+    ctx.lineTo(cx + sa * g * 0.6, cy - ca * g * 0.6);
+    ctx.closePath();
+  }
+  ctx.strokeStyle = Y_HOT;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = lastBeat ? 1 : 0.35 + 0.55 * progress;
+  ctx.stroke();
+}
+
+/** Bracket arm length (px) along the wave front and its radial reach either side of it. */
+const BRACKET_UNDER = "#0b0a06";
+const BRACKET_ARC = 26;
+const BRACKET_TICK = 19;
+
+function drawGapBracket(ctx: CanvasRenderingContext2D, s: Extract<TelegraphShape, { kind: "gapBracket" }>, progress: number, elapsed: number) {
+  const r = s.r0 + s.speed * elapsed;
+  if (r < 8) return;
+  const arc = BRACKET_ARC / r;
+  ctx.beginPath();
+  for (let side = 0; side < 2; side++) {
+    // The edge of the gap (`from` -> `to`, increasing angle), and the direction along the front that
+    // points INTO the gap.
+    const a = side === 0 ? s.from : s.to;
+    const inward = side === 0 ? 1 : -1;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const ri = r - BRACKET_TICK;
+    const ro = r + BRACKET_TICK;
+    // "[" shape: serif at the inner radius, the radial upright, serif at the outer radius.
+    ctx.moveTo(s.x + Math.cos(a + inward * arc) * ri, s.y + Math.sin(a + inward * arc) * ri);
+    ctx.lineTo(s.x + ca * ri, s.y + sa * ri);
+    ctx.lineTo(s.x + ca * ro, s.y + sa * ro);
+    ctx.lineTo(s.x + Math.cos(a + inward * arc) * ro, s.y + Math.sin(a + inward * arc) * ro);
+  }
+  ctx.lineJoin = "miter";
+  // Dark under-stroke so the bracket reads over the red blades and their bloom, then the yellow.
+  ctx.strokeStyle = BRACKET_UNDER;
+  ctx.lineWidth = 7;
+  ctx.globalAlpha = 0.5;
+  ctx.stroke();
+  ctx.strokeStyle = Y_LINE;
+  ctx.lineWidth = 3.6;
+  // Steady (a guide, not an alarm); a slow shimmer keeps it alive on a frozen frame.
+  ctx.globalAlpha = 0.72 + 0.12 * Math.sin(elapsed * 14) - 0.12 * progress;
+  ctx.stroke();
+  ctx.lineJoin = "round";
+}
+
 function drawLaneSet(
   ctx: CanvasRenderingContext2D,
   s: Extract<TelegraphShape, { kind: "lanes" }>,
@@ -515,6 +631,10 @@ function drawLaneSet(
   pulse: number,
   lastBeat: boolean
 ) {
+  if (s.ghost) {
+    drawGhostLanes(ctx, s, progress, lastBeat);
+    return;
+  }
   strokeLanes(ctx, s.x, s.y, Math.max(24, s.radius), setAngleLanes(s.angles, s.laneReach ?? null), s.laneWidth ?? DEFAULT_LANE_WIDTH, progress, elapsed, pulse, lastBeat);
 }
 

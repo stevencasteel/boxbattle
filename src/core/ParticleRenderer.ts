@@ -13,6 +13,8 @@ const ARENA_R = 960;
 const ARENA_B = 922;
 /** Near-black outline of contact marks (matches the projectile outline family). */
 const CONTACT_OUTLINE = "#0b0306";
+/** Debris body: charcoal (the role colour lives only on its thin edge). */
+const DEBRIS_FILL = "hsl(348, 10%, 13%)";
 
 /** Reusable sparse bucket table: key -> particle list, cleared without freeing between frames. */
 class BucketSet {
@@ -93,13 +95,16 @@ export class ParticleRenderer {
         }
         case "line":
         case "streak": {
-          const cid = ColorBank.lerp(p.startColorId, p.endColorId, 1 - pct);
-          this.streaks.add(cid * LEVELS + level, p);
+          // Streaks live ~0.1-0.4s: 4 colour steps x 4 alpha steps are indistinguishable from 8 x 8 and
+          // halve the number of strokes in a dense burst.
+          const cid = ColorBank.lerp(p.startColorId, p.endColorId, 1 - pct, 4);
+          this.streaks.add(cid * LEVELS + (level & ~1), p);
           break;
         }
         case "shard": {
-          const cid = ColorBank.lerp(p.startColorId, p.endColorId, 1 - pct);
-          this.shards.add(cid * LEVELS + level, p);
+          // Debris buckets by edge colour and two fade levels only (one charcoal fill covers them all).
+          const cid = ColorBank.lerp(p.startColorId, p.endColorId, 1 - pct, 4);
+          this.shards.add(cid * 2 + (pct < 0.3 ? 0 : 1), p);
           break;
         }
         case "dust":
@@ -237,27 +242,46 @@ export class ParticleRenderer {
     }
   }
 
+  /**
+   * Debris: charcoal fragments with a thin lit edge in their role colour (red for the boss, cyan for
+   * minions, green for the player). Debris is harmless, so it never wears the solid red-body /
+   * white-core look of a lethal shot; only the edge carries the colour, cooling as it falls.
+   */
+  private shardPath(ctx: CanvasRenderingContext2D, list: readonly Particle[], k: number) {
+    for (let j = 0; j < list.length; j++) {
+      const p = list[j];
+      const x = p.x + p.vx * k;
+      const y = p.y + p.vy * k;
+      const r = p.rotation;
+      const s = p.size;
+      ctx.moveTo(x + TrigLUT.cos(r) * s, y + TrigLUT.sin(r) * s);
+      ctx.lineTo(x + TrigLUT.cos(r + 2.35) * s * 0.62, y + TrigLUT.sin(r + 2.35) * s * 0.62);
+      ctx.lineTo(x + TrigLUT.cos(r + 3.9) * s * 0.8, y + TrigLUT.sin(r + 3.9) * s * 0.8);
+      ctx.closePath();
+    }
+  }
+
   private drawShards(ctx: CanvasRenderingContext2D, k: number) {
     const set = this.shards;
+    if (set.active.length === 0) return;
+    ctx.lineJoin = "miter";
+    // 1. Every fragment's charcoal body in one fill.
+    ctx.beginPath();
+    for (let b = 0; b < set.active.length; b++) this.shardPath(ctx, set.lists[set.active[b]], k);
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = DEBRIS_FILL;
+    ctx.fill();
+    // 2. The thin lit edge, one stroke per edge colour / fade level.
+    ctx.lineWidth = 1.3;
     for (let b = 0; b < set.active.length; b++) {
       const key = set.active[b];
-      const list = set.lists[key];
-      ctx.fillStyle = ColorBank.css((key / LEVELS) | 0);
-      ctx.globalAlpha = Math.min(1, alphaOfLevel(key % LEVELS) * 1.4);
       ctx.beginPath();
-      for (let j = 0; j < list.length; j++) {
-        const p = list[j];
-        const x = p.x + p.vx * k;
-        const y = p.y + p.vy * k;
-        const r = p.rotation;
-        const s = p.size;
-        ctx.moveTo(x + TrigLUT.cos(r) * s, y + TrigLUT.sin(r) * s);
-        ctx.lineTo(x + TrigLUT.cos(r + 2.35) * s * 0.62, y + TrigLUT.sin(r + 2.35) * s * 0.62);
-        ctx.lineTo(x + TrigLUT.cos(r + 3.9) * s * 0.8, y + TrigLUT.sin(r + 3.9) * s * 0.8);
-        ctx.closePath();
-      }
-      ctx.fill();
+      this.shardPath(ctx, set.lists[key], k);
+      ctx.globalAlpha = key & 1 ? 1 : 0.5;
+      ctx.strokeStyle = ColorBank.css(key >> 1);
+      ctx.stroke();
     }
+    ctx.lineJoin = "round";
   }
 
   private drawFlashes(ctx: CanvasRenderingContext2D, k: number) {
@@ -303,11 +327,18 @@ export class ParticleRenderer {
         ctx.stroke();
         continue;
       }
-      // Only big shockwaves get the wide coloured halo; small blasts are a single crisp stroke.
+      // Only big shockwaves get the wide coloured halo; small blasts are a single crisp stroke. The
+      // halo is source-over at reduced alpha: a 300px+ ring is a lot of pixels, and additive blending
+      // costs ~2x per pixel on a software canvas for no visible gain on the dark field.
       if (end > 100) {
+        ctx.globalCompositeOperation = "source-over";
+        const a = ctx.globalAlpha;
+        ctx.globalAlpha = a * 0.6;
         ctx.strokeStyle = ColorBank.css(p.endColorId);
-        ctx.lineWidth = width * 2.4;
+        ctx.lineWidth = width * 2.2;
         ctx.stroke();
+        ctx.globalAlpha = a;
+        ctx.globalCompositeOperation = "lighter";
       }
       ctx.strokeStyle = ColorBank.css(cid);
       ctx.lineWidth = end > 100 ? width : width * 1.4;
@@ -322,12 +353,14 @@ export class ParticleRenderer {
       for (let b = 0; b < set.active.length; b++) {
         const key = set.active[b];
         const list = set.lists[key];
-        const level = key % LEVELS;
+        const level = (key % LEVELS) + 0.5;
         const cid = (key / LEVELS) | 0;
-        // Pass 0: wide coloured glow. Pass 1: thin hot core.
+        // Pass 0: wide coloured glow (source-over at low alpha: on the dark field it reads as light,
+        // at about half the raster cost of an additive stroke). Pass 1: thin additive hot core.
+        ctx.globalCompositeOperation = pass === 0 ? "source-over" : "lighter";
         ctx.strokeStyle = ColorBank.css(cid);
-        ctx.globalAlpha = pass === 0 ? alphaOfLevel(level) * 0.55 : alphaOfLevel(level);
-        ctx.lineWidth = pass === 0 ? 5.5 : 2.2;
+        ctx.globalAlpha = pass === 0 ? alphaOfLevel(level) * 0.42 : alphaOfLevel(level);
+        ctx.lineWidth = pass === 0 ? 4.6 : 2.2;
         ctx.beginPath();
         for (let j = 0; j < list.length; j++) {
           const p = list[j];

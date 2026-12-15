@@ -15,7 +15,8 @@ export type GameEventMap = {
   HEALING_CHARGES_CHANGED: { charges: number };
   DETERMINATION_CHANGED: { determination: number };
   DIALOGUE_TRIGGERED: { speaker: "player" | "boss"; text: string };
-  CAMERA_SHAKE: { amplitude: number; duration: number };
+  /** Optional (dirX, dirY): a directional kick along that vector instead of an omni-directional shake. */
+  CAMERA_SHAKE: { amplitude: number; duration: number; dirX?: number; dirY?: number };
   HIT_STOP: { duration: number };
   BOSS_DEFEATED: { x: number; y: number };
   GAME_OVER: void;

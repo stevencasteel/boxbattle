@@ -44,6 +44,9 @@ export class BattleDirector {
     private lastBoss: Boss | null = null;
     private readonly deathVisuals: { timer: number; pos: { x: number; y: number } | null } = { timer: -1, pos: null };
     private readonly anchorScratch = { x: 0, y: 0 };
+    private readonly shellScratch = { x: 0, y: 0 };
+    /** True once the boss death cinematic owns the boss body (its position follows the dying shell). */
+    private bossDeathRunning = false;
 
     constructor(events: IEventBus, audio: IAudioManager, onBattleEnd: () => void) {
         this.events = events; this.audio = audio; this.onBattleEnd = onBattleEnd;
@@ -96,6 +99,7 @@ export class BattleDirector {
         this.lastPlayer = player;
         this.lastBoss = boss;
         this.cinematic.update(dt);
+        if (this.bossDeathRunning) this.followDeathShell(boss);
         if (this.dialogueTimer > 0) {
             this.dialogueTimer -= dt;
             if (this.dialogueTimer <= 0) {
@@ -160,7 +164,26 @@ export class BattleDirector {
         }
     }
 
+    /**
+     * The boss body rides the dying shell: it rises from the corpse to the arena centre on exactly the
+     * path the cinematic draws (bossDeathAnchor), so boss.position (telemetry, audio panning, anything
+     * that reads the entity) is always the rendered shell's centre rather than the floor it fell on.
+     */
+    private followDeathShell(boss: Boss) {
+        const timer = this.cinematic.getDeathTimer();
+        const from = this.cinematic.getDeathPos();
+        if (timer < 0 || !from || !boss.isDead) return;
+        const p = bossDeathAnchor(timer, from.x, from.y, this.shellScratch);
+        boss.position.x = p.x;
+        boss.position.y = p.y;
+        boss.previousPosition.x = p.x;
+        boss.previousPosition.y = p.y;
+        boss.velocity.x = 0;
+        boss.velocity.y = 0;
+    }
+
     private startBossDeath(boss: Boss) {
+        this.bossDeathRunning = true;
         const bx = boss.position.x;
         const by = boss.position.y;
         const bw = boss.size.width;
@@ -247,14 +270,16 @@ export class BattleDirector {
         if (idx === -1 || m.isDead) return;
         const x = m.position.x;
         const y = m.position.y;
+        // Flash, ring, streaks and debris only: no contact glint (its four-point star read as the
+        // wasp's lock-on reticle hanging beside the dying boss).
         this.events.publishFx("pop", x, y, 0, MINION_CYAN, 0.75);
-        this.events.publishFx("impact", x, y, Math.atan2(y - DEATH_CENTRE_Y, x - DEATH_CENTRE_X), MINION_CYAN, 0.8);
         m.isDead = true;
         m.teardown();
         list.splice(idx, 1);
     }
 
     public cleanup() {
+        this.bossDeathRunning = false;
         this.cinematic.cleanup();
         this.dialogueQueue = [];
         this.dialogueTimer = 0;

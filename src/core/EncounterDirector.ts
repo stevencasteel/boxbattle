@@ -6,6 +6,21 @@ import { MinionFactory } from "@/entities/MinionFactory";
 import { TrigLUT } from "./TrigLUT";
 import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
 
+/**
+ * Minions never spawn on top of the boss: no anchor closer than the boss's visual radius (the body
+ * plus its crown / orbiting blades, which grow with the phase) + this clearance, measured from the
+ * boss AND from the hover anchor it is flying to or presiding at (where its rings launch).
+ */
+const BOSS_CLEARANCE = 120;
+/** Visual radius of the boss form per phase, in units of the collision half-size. */
+const BOSS_VISUAL_RADIUS: ReadonlyArray<number> = [1.6, 1.6, 1.75, 1.9];
+
+/** What the director reads from the boss without importing it (structural, no runtime coupling). */
+interface BossSpawnView {
+  currentPhase?: number;
+  attackState?: { isHovering: boolean; hoverAnchorX: number; hoverAnchorY: number };
+}
+
 export class EncounterDirector {
   private world: IWorld;
   private currentPhase = 1;
@@ -190,19 +205,39 @@ export class EncounterDirector {
     }
 
     const player = this.world.player;
-    const boss = this.world.boss;
+    const boss = this.world.boss && !this.world.boss.isDead ? this.world.boss : null;
+
+    // Boss exclusion zone: its body and (during a ring attack) its hover anchor.
+    let exclusion = 0;
+    let hover = false;
+    let hx = 0;
+    let hy = 0;
+    if (boss) {
+      const view = boss as unknown as BossSpawnView;
+      const phase = Math.max(1, Math.min(3, view.currentPhase ?? 1));
+      exclusion = (Math.max(boss.size.width, boss.size.height) / 2) * BOSS_VISUAL_RADIUS[phase] + BOSS_CLEARANCE;
+      const atk = view.attackState;
+      if (atk && atk.isHovering) {
+        hover = true;
+        hx = atk.hoverAnchorX;
+        hy = atk.hoverAnchorY;
+      }
+    }
 
     let bestAnchor: SpawnAnchor | null = null;
     let highestSafetyScore = -Infinity;
 
     for (const anchor of candidates) {
       const dp = player ? distance(player.position, anchor) : 500;
-      const db = boss ? distance(boss.position, anchor) : 500;
+      let db = boss ? distance(boss.position, anchor) : 500;
+      if (hover) db = Math.min(db, Math.hypot(anchor.x - hx, anchor.y - hy));
+      // Never inside the boss's space: a minion spawned there piles onto the boss's silhouette and
+      // its patterns (wasp on the shoulder, choir inside the spiral, turret on the ring).
+      if (boss && db < exclusion) continue;
 
-      let safetyScore = dp * 1.0 + db * 0.45;
-
+      // Prefer anchors far from the boss as strongly as far from the player.
+      let safetyScore = dp * 1.0 + db * 0.9;
       if (dp < 160) safetyScore -= 300;
-      if (db < 80) safetyScore -= 150;
 
       if (safetyScore > highestSafetyScore) {
         highestSafetyScore = safetyScore;
@@ -210,7 +245,8 @@ export class EncounterDirector {
       }
     }
 
-    return bestAnchor || candidates[0] || null;
+    // No clear anchor this time: hold the spawn (the trickle retries shortly) rather than crowd the boss.
+    return bestAnchor;
   }
 
   private spawnMinion(type: MinionType, anchor: SpawnAnchor) {

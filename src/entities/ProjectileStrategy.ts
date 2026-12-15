@@ -2,7 +2,7 @@ import { IWorld, IEntity, IEventPublisher, EntityStatus, Vector2D } from "@/core
 import { TrigLUT } from "@/core/TrigLUT";
 import { Software3DRenderer } from "@/core/visuals/Software3DRenderer";
 import { ColorBank } from "@/core/effects/ColorBank";
-import { glowSprite, tailSprite } from "@/core/effects/FxSprites";
+import { glowSprite, haloSprite, tailSprite } from "@/core/effects/FxSprites";
 
 /** What a strategy needs to draw a projectile (implemented by Projectile; nothing is allocated per frame). */
 export interface ProjectileView {
@@ -101,27 +101,56 @@ export class PlayerProjectileStrategy implements IProjectileStrategy {
 }
 
 // -------------------------------------------------------------------------------------------------
-// Hostile shots: always the red/lethal family. Every shot has a near-black outline (so it separates
-// from a red boss or a warm arena), a white-hot core and an additive motion trail. Each family keeps
-// its own silhouette (needle, orb, block, crescent, saw, spine) so they stay separable.
+// Hostile shots: always the red/lethal family. Every shot reads as a glowing threat in four layers:
+//   halo   — an additive red bloom ~2.5x the bullet, so even a lone diamond glows against the stone;
+//   trail  — an ~8-frame motion trail: an additive tapered comet with a white-hot spine, plus two
+//            after-images of the silhouette 3 and 6 frames back (the "smear" of a fast shot);
+//   body   — near-black outline (separates it from a red boss / warm arena), lethal-red body, hot mid
+//            and a white-hot core. Each family keeps its own silhouette (needle, orb, block, crescent,
+//            saw, spine, ring blade) so they stay separable.
 //
-// Rendering is batched and sprite-based: draw() only records the shot; flushHostileProjectiles()
-// (called by Projectile.draw after the last active projectile) stamps every trail (additive, one
-// cached tail sprite) and then every body (cached, 2x-supersampled outline/body/mid/core sprite per
-// silhouette). Same-source drawImage calls batch into a handful of GPU draws, unlike big multi-path
-// fills whose cost scales with the bounding box. No gradients per frame, no shadowBlur, no allocation.
+// Rendering is batched and vector-first: draw() only records the shot; flushHostileProjectiles()
+// (called by Projectile.draw after the last active projectile) emits ONE path per layer for every shot
+// (a few fills/strokes per frame in total, whatever the bullet count) and stamps the halos from a
+// pre-sized cached sprite at integer coordinates (unscaled, unrotated: the cheapest image blit).
+// Rotated/scaled per-shot sprites cost ~4x more per pixel on a software canvas, so none are used.
+// No gradients per frame, no shadowBlur, no allocation.
 // -------------------------------------------------------------------------------------------------
-const LETHAL_TRAIL_ID = ColorBank.id("hsl(352, 100%, 60%)");
+const LETHAL_GLOW_ID = ColorBank.id("hsl(352, 100%, 58%)");
+const LETHAL_TRAIL = "hsl(352, 100%, 58%)";
+const LETHAL_SPINE = "hsl(356, 100%, 86%)";
 const LETHAL_EDGE = "hsl(352, 92%, 52%)";
-const LETHAL_MID = "hsl(356, 100%, 70%)";
+const LETHAL_HOT = "hsl(356, 100%, 90%)";
 const LETHAL_CORE = "#ffffff";
 const OUTLINE = "#0b0306";
 const MINION_RIM = "hsl(188, 95%, 60%)";
 const TAU = Math.PI * 2;
 
+/** Halo alpha (additive) and the pre-built halo diameters (px) the shots snap to. */
+const HALO_ALPHA = 0.45;
+const HALO_SIZES: ReadonlyArray<number> = [40, 48, 56, 64];
+/** Motion trail: this many frames of travel (at 60Hz), stretched a little so slow shots still show one. */
+const TRAIL_FRAMES = 8;
+const TRAIL_STRETCH = 1.4;
+const TRAIL_MAX = 112;
+/** After-images of the silhouette: frames back and alpha. */
+const ECHO_FRAMES: ReadonlyArray<number> = [4];
+const ECHO_ALPHA: ReadonlyArray<number> = [0.3];
+const ECHO_SCALE: ReadonlyArray<number> = [0.82];
+
 /** Silhouette ids stored in the batch (plain numbers: no enum emit). */
 const ShapeId = { Needle: 0, Orb: 1, Block: 2, Crescent: 3, Saw: 4, Spine: 5, Blade: 6 } as const;
 type ShapeId = (typeof ShapeId)[keyof typeof ShapeId];
+const SHAPE_COUNT = 7;
+/** Shapes with a hot-mid layer (needle, orb, block, saw, blade); the others use their core. */
+const HAS_MID: ReadonlyArray<boolean> = [true, true, true, false, true, false, true];
+/**
+ * Outline growth per silhouette (added to the along-travel / across scale) that puts the outline
+ * ~2px outside every edge; 0 = stroke the outline instead. Order: needle, orb, block, crescent, saw,
+ * spine, blade. (Orbs grow their radius: 0.66 * (k + 3) = r + 2.)
+ */
+const OUTLINE_GROW_X: ReadonlyArray<number> = [2.6, 3.0, 3.8, 0, 2.8, 0, 8.5];
+const OUTLINE_GROW_Y: ReadonlyArray<number> = [4.6, 3.0, 3.8, 0, 2.8, 0, 2.4];
 
 /** Unit-size polygons (x = direction of travel), flattened [x0, y0, x1, y1, ...]. */
 const NEEDLE_OUTER = new Float32Array([1.3, 0, 0, 0.44, -1.0, 0, 0, -0.44]);
@@ -167,128 +196,76 @@ function isMinionShot(color: string | null): boolean {
     return hit;
 }
 
-// ---- Sprite construction (once per silhouette / minion variant) ---------------------------------
-/** Supersampling of body sprites (crisp edges after rotation and bilinear filtering). */
-const SS = 2;
-/** Reference unit scale each sprite is built at; drawn scaled by k / SPRITE_K. */
-const SPRITE_K = 18;
-/** Sprite margin (1x px) for the outline. */
-const SPRITE_PAD = 4;
-/** Local-space bounds [xmin, xmax, ymin, ymax] of each silhouette (unit scale). */
-const SHAPE_BOUNDS: ReadonlyArray<readonly [number, number, number, number]> = [
-    [-1.0, 1.3, -0.44, 0.44], // needle
-    [-0.66, 0.66, -0.66, 0.66], // orb
-    [-0.55, 0.55, -0.55, 0.55], // block
-    [-0.82, 0.82, -0.82, 0.82], // crescent
-    [-0.8, 0.8, -0.8, 0.8], // saw
-    [-3.3, 1.25, -0.42, 0.42], // spine
-    [-0.2, 0.3, -1.0, 1.0], // blade
-];
-
-function polyPath(ctx: CanvasRenderingContext2D, pts: Float32Array, kx: number, ky: number) {
-    ctx.moveTo(pts[0] * kx, pts[1] * ky);
-    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i] * kx, pts[i + 1] * ky);
+// ---- Path emitters (append one transformed subpath to the current path) --------------------------
+/** Polygon `pts` scaled by (kx along travel, ky across), rotated by (c, s), centred at (x, y). */
+function polyAt(ctx: CanvasRenderingContext2D, pts: Float32Array, x: number, y: number, c: number, s: number, kx: number, ky: number) {
+    let px = pts[0] * kx;
+    let py = pts[1] * ky;
+    ctx.moveTo(x + px * c - py * s, y + px * s + py * c);
+    for (let i = 2; i < pts.length; i += 2) {
+        px = pts[i] * kx;
+        py = pts[i + 1] * ky;
+        ctx.lineTo(x + px * c - py * s, y + px * s + py * c);
+    }
     ctx.closePath();
 }
 
-/** Shape layer at the origin, travelling along +x. layer 0 = silhouette, 1 = hot mid, 2 = white core. */
-function shapePath(ctx: CanvasRenderingContext2D, shape: ShapeId, layer: 0 | 1 | 2, k: number): boolean {
-    ctx.beginPath();
+function circleAt(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+    ctx.moveTo(x + r, y);
+    ctx.arc(x, y, r, 0, TAU);
+}
+
+/**
+ * Appends layer `layer` (0 = silhouette, 1 = hot mid, 2 = white core) of a shape. Returns false when
+ * the shape has no such layer. `rot` is the body rotation (heading + spin).
+ */
+function emitShape(ctx: CanvasRenderingContext2D, shape: ShapeId, layer: 0 | 1 | 2, x: number, y: number, rot: number, k: number, ky: number): boolean {
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
     switch (shape) {
         case ShapeId.Needle:
-            polyPath(ctx, layer === 0 ? NEEDLE_OUTER : layer === 1 ? NEEDLE_MID : NEEDLE_CORE, k, k);
+            polyAt(ctx, layer === 0 ? NEEDLE_OUTER : layer === 1 ? NEEDLE_MID : NEEDLE_CORE, x, y, c, s, k, k);
             return true;
         case ShapeId.Orb:
-            ctx.arc(0, 0, (layer === 0 ? 0.66 : layer === 1 ? 0.48 : 0.3) * k, 0, TAU);
+            circleAt(ctx, x, y, (layer === 0 ? 0.66 : layer === 1 ? 0.48 : 0.3) * k);
             return true;
         case ShapeId.Block:
-            polyPath(ctx, layer === 0 ? BLOCK_OUTER : layer === 1 ? BLOCK_MID : BLOCK_CORE, k, k);
+            polyAt(ctx, layer === 0 ? BLOCK_OUTER : layer === 1 ? BLOCK_MID : BLOCK_CORE, x, y, c, s, k, k);
             return true;
         case ShapeId.Saw:
-            if (layer === 2) ctx.arc(0, 0, 0.24 * k, 0, TAU);
-            else polyPath(ctx, layer === 0 ? SAW_OUTER : SAW_MID, k, k);
+            if (layer === 2) circleAt(ctx, x, y, 0.24 * k);
+            else polyAt(ctx, layer === 0 ? SAW_OUTER : SAW_MID, x, y, c, s, k, k);
             return true;
         case ShapeId.Spine:
             if (layer === 1) return false;
             if (layer === 2) {
-                polyPath(ctx, NEEDLE_CORE, k, k);
+                polyAt(ctx, NEEDLE_CORE, x, y, c, s, k, k);
                 return true;
             }
-            polyPath(ctx, SPINE_A, k, k);
-            polyPath(ctx, SPINE_B, k, k);
-            polyPath(ctx, SPINE_C, k, k);
+            polyAt(ctx, SPINE_A, x, y, c, s, k, k);
+            polyAt(ctx, SPINE_B, x, y, c, s, k, k);
+            polyAt(ctx, SPINE_C, x, y, c, s, k, k);
             return true;
         case ShapeId.Blade:
-            polyPath(ctx, layer === 0 ? BLADE_OUTER : layer === 1 ? BLADE_MID : BLADE_CORE, k, k);
+            polyAt(ctx, layer === 0 ? BLADE_OUTER : layer === 1 ? BLADE_MID : BLADE_CORE, x, y, c, s, k, ky);
             return true;
-        case ShapeId.Crescent:
+        case ShapeId.Crescent: {
             if (layer === 1) return false;
             if (layer === 2) {
-                ctx.arc(0, 0, 0.2 * k, 0, TAU);
+                circleAt(ctx, x, y, 0.2 * k);
                 return true;
             }
-            ctx.arc(0, 0, 0.82 * k, -2.25, 2.25, false);
-            ctx.arc(-0.34 * k, 0, 0.62 * k, 1.95, -1.95, true);
+            // Outer arc around the centre, inner (cut) arc around a point behind it.
+            const ix = x - 0.34 * k * c;
+            const iy = y - 0.34 * k * s;
+            ctx.moveTo(x + Math.cos(rot - 2.25) * 0.82 * k, y + Math.sin(rot - 2.25) * 0.82 * k);
+            ctx.arc(x, y, 0.82 * k, rot - 2.25, rot + 2.25, false);
+            ctx.arc(ix, iy, 0.62 * k, rot + 1.95, rot - 1.95, true);
             ctx.closePath();
             return true;
+        }
     }
     return false;
-}
-
-interface BodySprite {
-    canvas: HTMLCanvasElement;
-    /** Origin (projectile centre) inside the sprite, 1x px at SPRITE_K. */
-    ox: number;
-    oy: number;
-    /** Sprite size, 1x px at SPRITE_K. */
-    w: number;
-    h: number;
-}
-
-const bodySprites: (BodySprite | null)[] = [];
-
-function bodySprite(shape: ShapeId, minion: boolean): BodySprite | null {
-    const key = shape * 2 + (minion ? 1 : 0);
-    const hit = bodySprites[key];
-    if (hit) return hit;
-    if (typeof document === "undefined") return null;
-    const b = SHAPE_BOUNDS[shape];
-    const k = SPRITE_K;
-    const w = Math.ceil((b[1] - b[0]) * k + SPRITE_PAD * 2);
-    const h = Math.ceil((b[3] - b[2]) * k + SPRITE_PAD * 2);
-    const ox = -b[0] * k + SPRITE_PAD;
-    const oy = -b[2] * k + SPRITE_PAD;
-    const canvas = document.createElement("canvas");
-    canvas.width = w * SS;
-    canvas.height = h * SS;
-    const g = canvas.getContext("2d");
-    if (!g) return null;
-    g.scale(SS, SS);
-    g.translate(ox, oy);
-    g.lineJoin = "round";
-    // Near-black outline (~2px outside the silhouette), then body, hot mid and white-hot core.
-    shapePath(g, shape, 0, k);
-    g.strokeStyle = OUTLINE;
-    g.lineWidth = 4;
-    g.stroke();
-    g.fillStyle = LETHAL_EDGE;
-    g.fill();
-    if (minion) {
-        g.strokeStyle = MINION_RIM;
-        g.lineWidth = 2.2;
-        g.stroke();
-    }
-    if (shapePath(g, shape, 1, k)) {
-        g.fillStyle = LETHAL_MID;
-        g.fill();
-    }
-    if (shapePath(g, shape, 2, k)) {
-        g.fillStyle = LETHAL_CORE;
-        g.fill();
-    }
-    const sprite: BodySprite = { canvas, ox, oy, w, h };
-    bodySprites[key] = sprite;
-    return sprite;
 }
 
 // ---- Per-frame batch ----------------------------------------------------------------------------
@@ -306,11 +283,42 @@ const batch = {
     scale: new Float32Array(MAX_BATCH),
     /** Scale across the direction of travel (equal to `scale` except for ring blades). */
     scaleY: new Float32Array(MAX_BATCH),
+    /** Trail length (px, never longer than the distance actually flown) and half-width at the head. */
     trail: new Float32Array(MAX_BATCH),
     trailW: new Float32Array(MAX_BATCH),
+    /** Distance travelled per 60Hz frame (px): spacing of the after-images. */
+    step: new Float32Array(MAX_BATCH),
+    halo: new Uint8Array(MAX_BATCH),
     shape: new Uint8Array(MAX_BATCH),
     minion: new Uint8Array(MAX_BATCH),
 };
+
+/** Which shapes are present this frame (bit per shape) and whether any minion shot is. */
+let shapeMask = 0;
+let anyMinion = false;
+
+function haloIndexFor(diameter: number): number {
+    let best = 0;
+    for (let i = 1; i < HALO_SIZES.length; i++) if (Math.abs(HALO_SIZES[i] - diameter) < Math.abs(HALO_SIZES[best] - diameter)) best = i;
+    return best;
+}
+
+/** Comet: from the back of the body (x = 0 at the head) to a point `len` behind, half-width `hw`. */
+function cometAt(ctx: CanvasRenderingContext2D, x: number, y: number, c: number, s: number, len: number, hw: number) {
+    // Local frame: travel along +x; the comet lies along -x.
+    const nx = -s;
+    const ny = c;
+    const tx = x - c * len;
+    const ty = y - s * len;
+    const mx = x - c * len * 0.35;
+    const my = y - s * len * 0.35;
+    ctx.moveTo(x + nx * hw * 0.8, y + ny * hw * 0.8);
+    ctx.lineTo(mx + nx * hw, my + ny * hw);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(mx - nx * hw, my - ny * hw);
+    ctx.lineTo(x - nx * hw * 0.8, y - ny * hw * 0.8);
+    ctx.closePath();
+}
 
 /** Draw every hostile shot recorded this frame. Safe to call when nothing is pending. */
 export function flushHostileProjectiles(): void {
@@ -320,50 +328,146 @@ export function flushHostileProjectiles(): void {
     if (n === 0 || !ctx) return;
     const base = ctx.globalAlpha;
     const prevOp = ctx.globalCompositeOperation;
+    const mask = shapeMask;
+    const minions = anyMinion;
+    shapeMask = 0;
+    anyMinion = false;
 
-    // 1. Motion trails (additive comet tails with a white-hot spine), all from one cached sprite.
-    const tail = tailSprite(LETHAL_TRAIL_ID);
-    if (tail) {
-        ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = base * 0.95;
+    // 1. Halos: additive red bloom, pre-sized sprites stamped 1:1 at integer coordinates.
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = base * HALO_ALPHA;
+    for (let h = 0; h < HALO_SIZES.length; h++) {
+        const d = HALO_SIZES[h];
+        let spr: HTMLCanvasElement | null = null;
         for (let i = 0; i < n; i++) {
-            const len = batch.trail[i];
-            if (len < 6) continue;
-            const x = batch.x[i];
-            const y = batch.y[i];
-            const r = batch.heading[i];
-            const tw = batch.trailW[i];
-            ctx.translate(x, y);
-            ctx.rotate(r);
-            ctx.drawImage(tail, -len, -tw / 2, len, tw);
-            ctx.rotate(-r);
-            ctx.translate(-x, -y);
+            if (batch.halo[i] !== h) continue;
+            if (!spr) spr = haloSprite(LETHAL_GLOW_ID, d);
+            if (!spr) break;
+            ctx.drawImage(spr, Math.round(batch.x[i] - d / 2), Math.round(batch.y[i] - d / 2));
         }
     }
 
-    // 2. Bodies: outline + red body + hot mid + white-hot core, one sprite per silhouette. Grouped by
-    //    sprite so consecutive draws share a texture and batch together.
+    // 2. Motion trails: the comet, then its white-hot spine, then the silhouette echoes.
+    // Source-over at low alpha: on the dark field it reads like additive light, at half the raster cost.
+    ctx.globalCompositeOperation = "source-over";
+    ctx.beginPath();
+    let anyTrail = false;
+    for (let i = 0; i < n; i++) {
+        const len = batch.trail[i];
+        if (len < 6) continue;
+        const r = batch.heading[i];
+        const c = Math.cos(r);
+        const s = Math.sin(r);
+        if (batch.shape[i] === ShapeId.Blade) {
+            // Ring blades leave a wide, short wake: a soft band behind the whole blade (never streaks).
+            const bx = batch.x[i] - c * batch.scale[i] * 0.15;
+            const by = batch.y[i] - s * batch.scale[i] * 0.15;
+            const hw = batch.trailW[i];
+            const nx = -s;
+            const ny = c;
+            ctx.moveTo(bx + nx * hw, by + ny * hw);
+            ctx.lineTo(bx - c * len + nx * hw * 0.72, by - s * len + ny * hw * 0.72);
+            ctx.lineTo(bx - c * len - nx * hw * 0.72, by - s * len - ny * hw * 0.72);
+            ctx.lineTo(bx - nx * hw, by - ny * hw);
+            ctx.closePath();
+        } else {
+            cometAt(ctx, batch.x[i], batch.y[i], c, s, len, batch.trailW[i]);
+        }
+        anyTrail = true;
+    }
+    if (anyTrail) {
+        ctx.globalAlpha = base * 0.42;
+        ctx.fillStyle = LETHAL_TRAIL;
+        ctx.fill();
+
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+            const len = batch.trail[i];
+            if (len < 6 || batch.shape[i] === ShapeId.Blade) continue;
+            const r = batch.heading[i];
+            cometAt(ctx, batch.x[i], batch.y[i], Math.cos(r), Math.sin(r), len * 0.62, batch.trailW[i] * 0.36);
+        }
+        ctx.globalAlpha = base * 0.7;
+        ctx.fillStyle = LETHAL_SPINE;
+        ctx.fill();
+
+        // After-images 3 and 6 frames back (bounded by the distance flown).
+        ctx.fillStyle = LETHAL_EDGE;
+        for (let e = 0; e < ECHO_FRAMES.length; e++) {
+            const frames = ECHO_FRAMES[e];
+            const sc = ECHO_SCALE[e];
+            ctx.beginPath();
+            let anyEcho = false;
+            for (let i = 0; i < n; i++) {
+                const back = batch.step[i] * frames;
+                if (back < 4 || back > batch.trail[i] + 2) continue;
+                const r = batch.heading[i];
+                const x = batch.x[i] - Math.cos(r) * back;
+                const y = batch.y[i] - Math.sin(r) * back;
+                emitShape(ctx, batch.shape[i] as ShapeId, 0, x, y, batch.rot[i], batch.scale[i] * sc, batch.scaleY[i] * sc);
+                anyEcho = true;
+            }
+            if (!anyEcho) continue;
+            ctx.globalAlpha = base * ECHO_ALPHA[e];
+            ctx.fill();
+        }
+    }
+
+    // 3. Bodies: outline + red body + hot mid + white-hot core, one path per layer per silhouette.
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = base;
-    for (let key = 0; key < SHAPE_BOUNDS.length * 2; key++) {
-        const shape = (key >> 1) as ShapeId;
-        const minion = key & 1;
-        let spr: BodySprite | null = null;
+    ctx.lineJoin = "round";
+    for (let shape = 0; shape < SHAPE_COUNT; shape++) {
+        if (!(mask & (1 << shape))) continue;
+        const sh = shape as ShapeId;
+        // Near-black outline ~2px outside the silhouette: the same shape grown by a fixed margin and
+        // filled (a fill is ~3x cheaper than stroking the outline on a software canvas). Shapes whose
+        // growth is not uniform enough (spine, crescent) are stroked instead.
+        const ox = OUTLINE_GROW_X[sh];
+        const oy = OUTLINE_GROW_Y[sh];
+        ctx.beginPath();
         for (let i = 0; i < n; i++) {
-            if (batch.shape[i] !== shape || batch.minion[i] !== minion) continue;
-            if (!spr) spr = bodySprite(shape, minion === 1);
-            if (!spr) break;
-            const x = batch.x[i];
-            const y = batch.y[i];
-            const r = batch.rot[i];
-            const f = batch.scale[i] / SPRITE_K;
-            const fy = batch.scaleY[i] / SPRITE_K;
-            ctx.translate(x, y);
-            ctx.rotate(r);
-            ctx.drawImage(spr.canvas, -spr.ox * f, -spr.oy * fy, spr.w * f, spr.h * fy);
-            ctx.rotate(-r);
-            ctx.translate(-x, -y);
+            if (batch.shape[i] !== sh) continue;
+            const k = batch.scale[i];
+            emitShape(ctx, sh, 0, batch.x[i], batch.y[i], batch.rot[i], k + ox, batch.scaleY[i] + oy);
         }
+        ctx.fillStyle = OUTLINE;
+        if (ox > 0) ctx.fill();
+        else {
+            ctx.strokeStyle = OUTLINE;
+            ctx.lineWidth = 3.6;
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+            if (batch.shape[i] !== sh) continue;
+            emitShape(ctx, sh, 0, batch.x[i], batch.y[i], batch.rot[i], batch.scale[i], batch.scaleY[i]);
+        }
+        ctx.fillStyle = LETHAL_EDGE;
+        ctx.fill();
+
+        // One white-hot inner layer (the hot-mid silhouette where the shape has one, else its core):
+        // a single bright step inside the red body reads hotter than two dim ones, at one fill less.
+        const inner: 1 | 2 = HAS_MID[sh] ? 1 : 2;
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+            if (batch.shape[i] !== sh) continue;
+            emitShape(ctx, sh, inner, batch.x[i], batch.y[i], batch.rot[i], batch.scale[i], batch.scaleY[i]);
+        }
+        ctx.fillStyle = inner === 1 ? LETHAL_HOT : LETHAL_CORE;
+        ctx.fill();
+    }
+
+    // Minion-fired shots: a cyan rim (minion logic) around the same lethal body.
+    if (minions) {
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+            if (!batch.minion[i]) continue;
+            emitShape(ctx, batch.shape[i] as ShapeId, 0, batch.x[i], batch.y[i], batch.rot[i], batch.scale[i], batch.scaleY[i]);
+        }
+        ctx.strokeStyle = MINION_RIM;
+        ctx.lineWidth = 2;
+        ctx.stroke();
     }
 
     ctx.globalCompositeOperation = prevOp;
@@ -457,39 +561,43 @@ export class BossProjectileStrategy implements IProjectileStrategy {
         batch.scale[i] = scale;
         batch.scaleY[i] = scaleY > 0 ? scaleY : scale;
         batch.shape[i] = shape;
-        batch.minion[i] = isMinionShot(p.customColor) ? 1 : 0;
+        const minion = isMinionShot(p.customColor);
+        batch.minion[i] = minion ? 1 : 0;
+        shapeMask |= 1 << shape;
+        if (minion) anyMinion = true;
+        batch.step[i] = speed / 60;
 
-        // Trail: proportional to speed, never longer than the distance actually flown (no streak back
+        // Trail: ~8 frames of travel, never longer than the distance actually flown (no streak back
         // into the emitter on the launch frame).
         const dx = drawX - p.originX;
         const dy = drawY - p.originY;
         const flown = Math.sqrt(dx * dx + dy * dy);
         if (shape === ShapeId.Blade) {
-            // A short, wide wake: the ring leaves a soft red front behind it, never radial streaks.
-            batch.trail[i] = Math.min(30, flown);
-            batch.trailW[i] = batch.scaleY[i] * 1.5;
+            // Bloom ~2.5x the blade's thickness; neighbouring blades' blooms merge into a glowing band.
+            batch.halo[i] = haloIndexFor(Math.min(64, Math.max(40, batch.scaleY[i] * 1.35)));
+            batch.trail[i] = Math.min(34, flown);
+            batch.trailW[i] = batch.scaleY[i] * 0.95;
             return;
         }
-        const want = speed > 20 ? Math.min(120, Math.max(40, speed * 0.26)) * (shape === ShapeId.Block ? 1.3 : 1) : 0;
+        // Bloom ~2.5x the body's breadth (needles: their length).
+        const breadth = shape === ShapeId.Needle || shape === ShapeId.Spine ? scale * 1.15 : scale * 1.3;
+        batch.halo[i] = haloIndexFor(breadth * 2.5);
+        const want = speed > 20 ? Math.min(TRAIL_MAX, Math.max(30, (speed * TRAIL_FRAMES * TRAIL_STRETCH) / 60)) * (shape === ShapeId.Block ? 1.2 : 1) : 0;
         batch.trail[i] = Math.min(want, flown);
-        batch.trailW[i] = Math.max(12, size * (shape === ShapeId.Needle ? 1.5 : 1.7));
+        batch.trailW[i] = Math.max(6, scale * (shape === ShapeId.Needle ? 0.42 : 0.5));
     }
 }
 
 let prewarmed = false;
 /**
- * Builds every lazily-made projectile sprite (hostile bodies for each silhouette, minion rims
- * included, and the comet tails / glows) up front, so the first climax volley or player shot never
- * pays for canvas construction mid-frame. Safe to call repeatedly.
+ * Builds every lazily-made projectile sprite (hostile halos at each pre-sized diameter, the player's
+ * comet tails and glows) up front, so the first climax volley or player shot never pays for canvas
+ * construction mid-frame. Safe to call repeatedly.
  */
 export function prewarmProjectileSprites(): void {
     if (prewarmed || typeof document === "undefined") return;
     prewarmed = true;
-    for (let shape = 0; shape < SHAPE_BOUNDS.length; shape++) {
-        bodySprite(shape as ShapeId, false);
-        bodySprite(shape as ShapeId, true);
-    }
-    tailSprite(LETHAL_TRAIL_ID);
+    for (const d of HALO_SIZES) haloSprite(LETHAL_GLOW_ID, d);
     tailSprite(PLAYER_GREEN_ID);
     tailSprite(PLAYER_LVL2_ID);
     glowSprite(PLAYER_GREEN_ID, false);

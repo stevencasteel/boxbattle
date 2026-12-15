@@ -64,7 +64,7 @@ const RAY_COUNT = 8;
 const RAY_LENGTH = 640;
 const RAY_SPIN = 0.22;
 
-const SHARD_COUNT = 132;
+const SHARD_COUNT = 112;
 const CRACK_COUNT = 10;
 
 type Pt = { readonly x: number; readonly y: number };
@@ -114,8 +114,8 @@ interface Crack {
 const rng = mulberry32(0xb055);
 const SHARDS: Shard[] = [];
 for (let i = 0; i < SHARD_COUNT; i++) {
-  // 26 / 24 / 32 per explosion (the core breach throws the most), the rest in the final shatter.
-  const group = i < 26 ? 0 : i < 50 ? 1 : i < 82 ? 2 : 3;
+  // 18 / 14 / 26 per explosion (the core breach throws the most), the rest in the final shatter.
+  const group = i < 18 ? 0 : i < 32 ? 1 : i < 58 ? 2 : 3;
   const birth = group < 3 ? EXPLOSION_TIMES[group] : T_SHATTER;
   const off: readonly [number, number] = group < 3 ? EXPLOSION_OFFSETS[group] : [0, 0];
   const a = rng() * Math.PI * 2;
@@ -156,6 +156,152 @@ for (let i = 0; i < RAY_COUNT; i++) {
 }
 
 // ---------------------------------------------------------------------------
+// The boss's P3 form, pre-cut into five large facets (built once).
+//
+// The split-crown outline (Software3DRenderer.BOSS_OUTLINE) is cut into angular sectors around the core
+// by five fissure rays: the two halves of the P3 fracture line plus three more rays, so the cuts run
+// exactly along the form's own fissures. Each facet keeps its polygon (local body units), centroid,
+// launch direction (away from the core) and which of its edges are fissure seams (they burn white-hot
+// once the shell breaks). Facet geometry is static; the cinematic only transforms it.
+// ---------------------------------------------------------------------------
+/** The P3 split-crown form scale (BossVisuals: 1.08 + 0.06 + 0.28). */
+const P3_FORM_SCALE = 1.42;
+
+interface Facet {
+  /** Polygon in local body units, flattened [x0, y0, ...]. */
+  pts: Float32Array;
+  /** Seam flag per edge i -> i+1 (1 = runs along a fissure ray). */
+  seam: Uint8Array;
+  /** Inset "plate" polygon (bevel highlight), flattened. */
+  plate: Float32Array;
+  cx: number;
+  cy: number;
+  /** Unit launch direction (core -> centroid). */
+  dx: number;
+  dy: number;
+  /** Signed spin (rad/s) and launch speed multiplier. */
+  spin: number;
+  speed: number;
+}
+
+function clipHalf(poly: number[], nx: number, ny: number, c: number): number[] {
+  const out: number[] = [];
+  const n = poly.length / 2;
+  for (let i = 0; i < n; i++) {
+    const px = poly[i * 2];
+    const py = poly[i * 2 + 1];
+    const qx = poly[((i + 1) % n) * 2];
+    const qy = poly[((i + 1) % n) * 2 + 1];
+    const dp = nx * px + ny * py - c;
+    const dq = nx * qx + ny * qy - c;
+    if (dp >= 0) out.push(px, py);
+    if (dp >= 0 !== dq >= 0) {
+      const k = dp / (dp - dq);
+      out.push(px + (qx - px) * k, py + (qy - py) * k);
+    }
+  }
+  return out;
+}
+
+/** Fissure ray angles (canvas convention, y down) from the core, in increasing order. */
+const FISSURE_ANGLES: number[] = (() => {
+  const core = Software3DRenderer.BOSS_CORE;
+  const f = Software3DRenderer.BOSS_FRACTURE;
+  const up = Math.atan2(f.y1 - core.y, f.x1 - core.x);
+  const down = Math.atan2(f.y2 - core.y, f.x2 - core.x);
+  // Right side: crown/shoulder vs flank. Left side: foot, shoulder blade, crown.
+  return [up, -0.17, down, (165 * Math.PI) / 180, (220 * Math.PI) / 180];
+})();
+
+const FACETS: Facet[] = (() => {
+  const core = Software3DRenderer.BOSS_CORE;
+  const outline: number[] = [];
+  for (const p of Software3DRenderer.BOSS_OUTLINE) outline.push(p.x, p.y);
+  const r = mulberry32(0xfacE7);
+  const out: Facet[] = [];
+  const n = FISSURE_ANGLES.length;
+  for (let i = 0; i < n; i++) {
+    const a0 = FISSURE_ANGLES[i];
+    let a1 = FISSURE_ANGLES[(i + 1) % n];
+    while (a1 <= a0) a1 += Math.PI * 2;
+    const u0x = Math.cos(a0);
+    const u0y = Math.sin(a0);
+    const u1x = Math.cos(a1);
+    const u1y = Math.sin(a1);
+    // Keep cross(u0, p - core) >= 0 and cross(u1, p - core) <= 0 (sector a0 -> a1, < 180deg).
+    let poly = clipHalf(outline, -u0y, u0x, -u0y * core.x + u0x * core.y);
+    poly = clipHalf(poly, u1y, -u1x, u1y * core.x - u1x * core.y);
+    const m = poly.length / 2;
+    if (m < 3) continue;
+    // Area centroid.
+    let A = 0;
+    let gx = 0;
+    let gy = 0;
+    for (let k = 0; k < m; k++) {
+      const x0 = poly[k * 2];
+      const y0 = poly[k * 2 + 1];
+      const x1 = poly[((k + 1) % m) * 2];
+      const y1 = poly[((k + 1) % m) * 2 + 1];
+      const cr = x0 * y1 - x1 * y0;
+      A += cr;
+      gx += (x0 + x1) * cr;
+      gy += (y0 + y1) * cr;
+    }
+    A *= 0.5;
+    gx /= 6 * A;
+    gy /= 6 * A;
+    // An edge is a seam when both ends lie on one fissure ray through the core.
+    const seam = new Uint8Array(m);
+    const onRay = (x: number, y: number, ux: number, uy: number) => Math.abs(ux * (y - core.y) - uy * (x - core.x)) < 1e-4;
+    for (let k = 0; k < m; k++) {
+      const x0 = poly[k * 2];
+      const y0 = poly[k * 2 + 1];
+      const x1 = poly[((k + 1) % m) * 2];
+      const y1 = poly[((k + 1) % m) * 2 + 1];
+      if ((onRay(x0, y0, u0x, u0y) && onRay(x1, y1, u0x, u0y)) || (onRay(x0, y0, u1x, u1y) && onRay(x1, y1, u1x, u1y))) seam[k] = 1;
+    }
+    const plate = new Float32Array(m * 2);
+    for (let k = 0; k < m; k++) {
+      plate[k * 2] = gx + (poly[k * 2] - gx) * 0.62;
+      plate[k * 2 + 1] = gy + (poly[k * 2 + 1] - gy) * 0.62;
+    }
+    const dx = gx - core.x;
+    const dy = gy - core.y;
+    const dl = Math.hypot(dx, dy) || 1;
+    out.push({
+      pts: new Float32Array(poly),
+      seam,
+      plate,
+      cx: gx,
+      cy: gy,
+      dx: dx / dl,
+      dy: dy / dl,
+      spin: (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.7),
+      speed: 0.8 + r() * 0.45,
+    });
+  }
+  return out;
+})();
+
+/** Fissure ray reach (local units) from the core to the outline, per ray (for the pre-break cracks). */
+const FISSURE_REACH: number[] = FISSURE_ANGLES.map((a) => {
+  const core = Software3DRenderer.BOSS_CORE;
+  let best = 0;
+  const ux = Math.cos(a);
+  const uy = Math.sin(a);
+  for (const f of FACETS) {
+    for (let k = 0; k < f.pts.length; k += 2) {
+      const x = f.pts[k] - core.x;
+      const y = f.pts[k + 1] - core.y;
+      if (Math.abs(ux * y - uy * x) < 1e-4 && ux * x + uy * y > best) best = ux * x + uy * y;
+    }
+  }
+  return best;
+});
+/** Crack birth per fissure ray (they race outward from the core during the rise). */
+const FISSURE_BIRTH: ReadonlyArray<number> = [0.0, 0.03, 0.05, 0.09, 0.14];
+
+// ---------------------------------------------------------------------------
 // Palettes (interned once; all strings constant).
 // ---------------------------------------------------------------------------
 interface Palette {
@@ -166,7 +312,14 @@ interface Palette {
   rayId: number;
   ringOuter: string;
   ringInner: string;
+  /** Debris fill by tone (0 hot, 1 bright, 2 dark) and the thin edge drawn around every fragment. */
   shardTones: readonly [string, string, string];
+  shardEdge: string;
+  shardHotEdge: string;
+  /** Motion streak colour behind fast fragments. */
+  streak: string;
+  /** Player fragments are crystal kites with white-hot cores; boss debris is dull, edge-lit armour. */
+  shardCores: boolean;
 }
 
 const BOSS_PALETTE: Palette = {
@@ -178,7 +331,13 @@ const BOSS_PALETTE: Palette = {
   rayId: ColorBank.id("#ffffff"),
   ringOuter: "hsl(352, 95%, 52%)",
   ringInner: "#ffffff",
-  shardTones: ["#ffffff", "hsl(352, 92%, 56%)", "hsl(346, 82%, 36%)"],
+  // Boss debris is spent armour: charcoal plates with thin red edges. It must never echo the lethal
+  // red-diamond / white-core bullet silhouette (debris is harmless).
+  shardTones: ["hsl(350, 14%, 17%)", "hsl(348, 12%, 12%)", "hsl(345, 10%, 8%)"],
+  shardEdge: "hsl(352, 88%, 50%)",
+  shardHotEdge: "hsl(12, 100%, 64%)",
+  streak: "hsl(352, 80%, 46%)",
+  shardCores: false,
 };
 
 const PLAYER_PALETTE: Palette = {
@@ -190,7 +349,20 @@ const PLAYER_PALETTE: Palette = {
   ringOuter: "hsl(276, 80%, 62%)",
   ringInner: "#ffffff",
   shardTones: ["#f2fff6", "hsl(142, 80%, 56%)", "hsl(142, 70%, 28%)"],
+  shardEdge: "#0b0306",
+  shardHotEdge: "#0b0306",
+  streak: "#ffffff",
+  shardCores: true,
 };
+
+// Dying-shell facet colours: dark armour, a lighter bevel plate, a hot red rim; fissures burn white.
+const FACET_DARK = "hsl(348, 42%, 11%)";
+const FACET_PLATE = "hsl(350, 48%, 21%)";
+const FACET_RIM = "hsl(356, 100%, 64%)";
+const FACET_HEAT = "hsl(354, 100%, 46%)";
+const SEAM_GLOW = "hsl(10, 100%, 58%)";
+const SEAM_HOT = "#fff6ec";
+const WHITE_ID = ColorBank.id("#ffffff");
 
 const easeOutCubic = (x: number) => 1 - (1 - x) * (1 - x) * (1 - x);
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -225,6 +397,7 @@ export class CinematicDeathRenderer {
     glowSprite(BOSS_PALETTE.glowId, true);
     glowSprite(PLAYER_PALETTE.glowId, true);
     glowSprite(BOSS_PALETTE.rayId, true);
+    glowSprite(WHITE_ID, true);
   }
 
   /** Scratch anchors (no per-frame allocation): current shell, and the origin of each explosion. */
@@ -290,14 +463,15 @@ export class CinematicDeathRenderer {
     ctx.globalCompositeOperation = "lighter";
     if (!isPlayer) this.drawRiseTrail(ctx, t, fromX, fromY, cx, cy);
     this.drawBloom(ctx, t, cx, cy, w, pal, scale);
-    this.drawRays(ctx, t, cx, cy - h * 0.06, pal, scale);
+    this.drawRays(ctx, t, cx, isPlayer ? cy - h * 0.06 : cy, pal, scale);
     this.drawRings(ctx, t, w, h, pal, scale);
     this.drawShatterWave(ctx, t, bx[EXPLOSION_TIMES.length], by[EXPLOSION_TIMES.length], pal, scale);
     ctx.globalCompositeOperation = "source-over";
 
     this.drawShards(ctx, t, w, h, pal, scale);
     if (t < T_SHATTER) {
-      this.drawDyingBody(ctx, t, cx, cy, w, h, pal, outline, isPlayer);
+      if (isPlayer) this.drawDyingBody(ctx, t, cx, cy, w, h, pal, outline, isPlayer);
+      else this.drawBossShell(ctx, t, cx, cy, w, h);
     }
 
     this.drawFlash(ctx, t);
@@ -482,6 +656,207 @@ export class CinematicDeathRenderer {
       ctx.fillRect(cx - len, cy - thick / 2, len * 2, thick);
       ctx.fillRect(cx - thick / 2, cy - len * 0.6, thick, len * 1.2);
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // The boss's dying shell, built from its P3 split-crown form (core at the anchor).
+  //   rise (0 -> 0.25): the whole form trembles and heats; cracks race out from the core along its
+  //     fissures; the core brightens.
+  //   breach (0.25): the shell splits along the fissures into five LARGE facets that kick apart, the
+  //     seams burning white-hot, a white-hot core blazing between them.
+  //   0.25 -> 1.4: the facets drift apart and turn, then accelerate away and fade; the core shrinks,
+  //     strobing, and implodes into the final shatter.
+  // -------------------------------------------------------------------------
+  private static facetX = new Float32Array(FACETS.length);
+  private static facetY = new Float32Array(FACETS.length);
+  private static facetC = new Float32Array(FACETS.length);
+  private static facetS = new Float32Array(FACETS.length);
+  private static facetA = new Float32Array(FACETS.length);
+  private static facetK = 1;
+
+  /** Screen point of local body point (x, y) on facet j (after facetPose). */
+  private static facetPt(ctx: CanvasRenderingContext2D, f: Facet, j: number, x: number, y: number, move: boolean) {
+    const k = this.facetK;
+    const lx = (x - f.cx) * k;
+    const ly = (y - f.cy) * k;
+    const c = this.facetC[j];
+    const sn = this.facetS[j];
+    const px = this.facetX[j] + lx * c - ly * sn;
+    const py = this.facetY[j] + lx * sn + ly * c;
+    if (move) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+
+  private static facetPath(ctx: CanvasRenderingContext2D, f: Facet, j: number, pts: Float32Array) {
+    for (let k = 0; k < pts.length; k += 2) this.facetPt(ctx, f, j, pts[k], pts[k + 1], k === 0);
+    ctx.closePath();
+  }
+
+  private static drawBossShell(ctx: CanvasRenderingContext2D, t: number, cx: number, cy: number, w: number, h: number) {
+    const core = Software3DRenderer.BOSS_CORE;
+    const life = clamp01(t / T_SHATTER);
+    const tremble = 1.5 + life * 4.5;
+    const ox = cx + Math.sin(t * 71.3) * tremble;
+    const oy = cy + Math.cos(t * 57.1) * tremble * 0.6;
+    const brk = t - T_PEAK;
+    const broken = brk >= 0;
+    // Facets share one scale (the form is ~square: width and height units are the same px).
+    const swell = 1 + 0.1 * easeOutCubic(clamp01(t / T_PEAK));
+    const k = ((w + h) / 2) * P3_FORM_SCALE * swell;
+    this.facetK = k;
+
+    // Pose every facet: kick apart at the breach, drift and turn, then fly off and fade.
+    const kick = broken ? easeOutCubic(clamp01(brk / 0.09)) : 0;
+    const late = broken ? Math.max(0, brk - 0.72) : 0;
+    let anyVisible = false;
+    for (let j = 0; j < FACETS.length; j++) {
+      const f = FACETS[j];
+      const sep = broken ? (30 * kick + 34 * brk + 320 * late * late) * f.speed : 0;
+      const rot = broken ? f.spin * (0.12 * kick + 0.32 * brk + 2.4 * late * late) : 0;
+      this.facetX[j] = ox + (f.cx - core.x) * k + f.dx * sep;
+      this.facetY[j] = oy + (f.cy - core.y) * k + f.dy * sep;
+      this.facetC[j] = Math.cos(rot);
+      this.facetS[j] = Math.sin(rot);
+      const a = broken ? 1 - clamp01((brk - 0.8) / 0.32) : 1;
+      this.facetA[j] = a;
+      if (a > 0.01) anyVisible = true;
+    }
+
+    // The white-hot interior showing through the opening seams (additive, under the facets).
+    const white = glowSprite(WHITE_ID, true);
+    if (broken && white) {
+      const open = clamp01(brk / 0.06);
+      const r = (40 + 22 * kick) * (1 - 0.45 * life);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.9 * open;
+      ctx.drawImage(white, ox - r, oy - r, r * 2, r * 2);
+      ctx.globalCompositeOperation = "source-over";
+    }
+
+    if (anyVisible) {
+      ctx.lineJoin = "round";
+      for (let j = 0; j < FACETS.length; j++) {
+        const f = FACETS[j];
+        const a = this.facetA[j];
+        if (a <= 0.01) continue;
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        this.facetPath(ctx, f, j, f.pts);
+        // Crisp near-black contour first: the facets stay silhouettes against the 2-frame white peak.
+        ctx.strokeStyle = SHARD_OUTLINE;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.fillStyle = FACET_DARK;
+        ctx.fill();
+        ctx.strokeStyle = FACET_RIM;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.beginPath();
+        this.facetPath(ctx, f, j, f.plate);
+        ctx.fillStyle = FACET_PLATE;
+        ctx.fill();
+      }
+      // The armour heats from within before the breach (additive red over the whole shell).
+      const heat = broken ? 0.32 * (1 - clamp01(brk / 0.2)) : 0.12 + 0.3 * clamp01(t / T_PEAK) + ((t * 14) % 1 < 0.4 ? 0.1 : 0);
+      if (heat > 0.01) {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.beginPath();
+        for (let j = 0; j < FACETS.length; j++) if (this.facetA[j] > 0.01) this.facetPath(ctx, FACETS[j], j, FACETS[j].pts);
+        ctx.globalAlpha = heat;
+        ctx.fillStyle = FACET_HEAT;
+        ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
+      }
+    }
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.globalCompositeOperation = "lighter";
+    if (!broken) {
+      // Cracks racing out from the core along the fissure rays.
+      ctx.beginPath();
+      for (let i = 0; i < FISSURE_ANGLES.length; i++) {
+        const grow = clamp01((t - FISSURE_BIRTH[i]) / 0.14);
+        if (grow <= 0) continue;
+        const len = FISSURE_REACH[i] * grow * k;
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + Math.cos(FISSURE_ANGLES[i]) * len, oy + Math.sin(FISSURE_ANGLES[i]) * len);
+      }
+      ctx.strokeStyle = SEAM_GLOW;
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 11;
+      ctx.stroke();
+      ctx.strokeStyle = SEAM_HOT;
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2.5 + 2 * clamp01(t / T_PEAK);
+      ctx.stroke();
+    } else if (anyVisible) {
+      // Broken: every facet's fissure edges burn white-hot.
+      ctx.beginPath();
+      for (let j = 0; j < FACETS.length; j++) {
+        const f = FACETS[j];
+        if (this.facetA[j] <= 0.01) continue;
+        const m = f.pts.length / 2;
+        for (let e = 0; e < m; e++) {
+          if (!f.seam[e]) continue;
+          const n2 = ((e + 1) % m) * 2;
+          this.facetPt(ctx, f, j, f.pts[e * 2], f.pts[e * 2 + 1], true);
+          this.facetPt(ctx, f, j, f.pts[n2], f.pts[n2 + 1], false);
+        }
+      }
+      const fade = 1 - clamp01((brk - 0.8) / 0.32);
+      ctx.strokeStyle = SEAM_GLOW;
+      ctx.globalAlpha = 0.75 * fade;
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.strokeStyle = SEAM_HOT;
+      ctx.globalAlpha = fade;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // The white-hot core: swells through the rise, blazes at the breach, then shrinks and strobes
+    // until it implodes into the final shatter.
+    let R: number;
+    if (!broken) R = 7 + 15 * easeOutCubic(clamp01(t / T_PEAK));
+    else R = 23 * (1 - 0.65 * clamp01(brk / 1.05));
+    const implode = clamp01((T_SHATTER - t) / 0.1);
+    R *= implode;
+    const flash = broken && (t * 8.5) % 1 < 0.24;
+    if (flash) R *= 1.35;
+    if (R > 0.5) {
+      if (white) {
+        const gr = R * (flash ? 3.6 : 2.4);
+        ctx.globalAlpha = flash ? 1 : 0.8;
+        ctx.drawImage(white, ox - gr, oy - gr, gr * 2, gr * 2);
+      }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#ffffff";
+      const spin = t * 1.6;
+      const c = Math.cos(spin);
+      const sn = Math.sin(spin);
+      const arm = R * 1.7;
+      const waist = R * 0.34;
+      ctx.beginPath();
+      for (let q = 0; q < 4; q++) {
+        // Four-point star: arm tips on the rotated axes, waist points between them.
+        const ax = q === 0 ? c : q === 1 ? -sn : q === 2 ? -c : sn;
+        const ay = q === 0 ? sn : q === 1 ? c : q === 2 ? -sn : -c;
+        const bx = q === 0 ? -sn : q === 1 ? -c : q === 2 ? sn : c;
+        const by = q === 0 ? c : q === 1 ? -sn : q === 2 ? -c : sn;
+        if (q === 0) ctx.moveTo(ox + ax * arm, oy + ay * arm);
+        else ctx.lineTo(ox + ax * arm, oy + ay * arm);
+        ctx.lineTo(ox + (ax + bx) * waist, oy + (ay + by) * waist);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ox, oy, R * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
   }
 
   // -------------------------------------------------------------------------
@@ -672,7 +1047,7 @@ export class CinematicDeathRenderer {
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // Motion streaks behind fast facets (additive white).
+    // Motion streaks behind fast fragments (additive; dim red for the boss's spent armour).
     ctx.globalCompositeOperation = "lighter";
     ctx.beginPath();
     for (let i = 0; i < SHARD_COUNT; i++) {
@@ -685,21 +1060,24 @@ export class CinematicDeathRenderer {
       ctx.moveTo(this.shardX[i], this.shardY[i]);
       ctx.lineTo(this.shardX[i] - (vx / sp) * len, this.shardY[i] - (vy / sp) * len);
     }
-    ctx.globalAlpha = 0.55;
-    ctx.strokeStyle = pal.ringInner;
-    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = pal.shardCores ? 0.55 : 0.42;
+    ctx.strokeStyle = pal.streak;
+    ctx.lineWidth = pal.shardCores ? 2.5 : 1.6;
     ctx.stroke();
     ctx.globalCompositeOperation = "source-over";
 
-    // Near-black outline under every facet.
-    ctx.beginPath();
-    for (let i = 0; i < SHARD_COUNT; i++) if (this.shardLive[i]) this.kite(ctx, i, 1);
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = SHARD_OUTLINE;
-    ctx.lineWidth = 3.2;
-    ctx.stroke();
+    if (pal.shardCores) {
+      // Near-black outline under every crystal facet.
+      ctx.beginPath();
+      for (let i = 0; i < SHARD_COUNT; i++) if (this.shardLive[i]) this.kite(ctx, i, 1);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = SHARD_OUTLINE;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+    }
 
-    // Bodies by tone.
+    // Bodies by tone; boss debris then gets a thin lit edge (hot orange on the freshest pieces).
+    ctx.globalAlpha = 1;
     for (let tone = 0; tone < 3; tone++) {
       ctx.beginPath();
       let n = 0;
@@ -711,13 +1089,20 @@ export class CinematicDeathRenderer {
       if (n === 0) continue;
       ctx.fillStyle = pal.shardTones[tone];
       ctx.fill();
+      if (!pal.shardCores) {
+        ctx.strokeStyle = tone === 0 ? pal.shardHotEdge : pal.shardEdge;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
     }
 
-    // White-hot cores.
-    ctx.beginPath();
-    for (let i = 0; i < SHARD_COUNT; i++) if (this.shardLive[i] && SHARDS[i].tone !== 0) this.kite(ctx, i, 0.42);
-    ctx.fillStyle = pal.hot;
-    ctx.fill();
+    if (pal.shardCores) {
+      // White-hot cores.
+      ctx.beginPath();
+      for (let i = 0; i < SHARD_COUNT; i++) if (this.shardLive[i] && SHARDS[i].tone !== 0) this.kite(ctx, i, 0.42);
+      ctx.fillStyle = pal.hot;
+      ctx.fill();
+    }
     ctx.globalCompositeOperation = "source-over";
   }
 
