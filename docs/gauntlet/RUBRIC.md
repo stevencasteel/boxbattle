@@ -68,7 +68,7 @@ reports. Code that exists but did not render, or state that telemetry contradict
 ### 6. Technical Stability & Polish — /15
 - `0` console errors, `0` page errors, `0` failed requests (hard requirement for a pass).
 - Telemetry healthy and consistent with the frame (e.g. boss HP vs HUD, phase vs banner, minions present when shown).
-- Real-time frame pacing healthy (avg frame time ≈16.7ms in headless).
+- Real-time frame pacing healthy (avg frame time ≈16.7ms in headless). Each shot's `frameTimeMs` is sampled while that exact scene runs live for 1.2s after the capture.
 - Clean typography, no visual glitches, no deduplicated-log spam (warnings tolerated but noted).
 - Anchors: 13–15 = clean; ≤7 if any error or desync.
 
@@ -83,6 +83,7 @@ reports. Code that exists but did not render, or state that telemetry contradict
 | `00_title.png` | Title / main menu inside the cabinet |
 | `01_opening.png` | Arena opening, first-wave spawn cages |
 | `02_combat.png` | Minion wave, player mid-slash |
+| `02b_boss_hit.png` | Player slash connecting with the boss (hit feedback) |
 | `03_telegraph.png` | Boss wind-up, attack not yet committed |
 | `04_attack_peak.png` | Attack committed, projectiles mid-flight, player dashing |
 | `05_phase_break.png` | Phase 1→2 break, arena mid-morph |

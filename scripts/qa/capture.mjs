@@ -44,6 +44,7 @@ const SHOTS = [
   { file: "00_title.png", scenario: null, note: "Title screen / main menu (cabinet frame, HUD, dialogue console)" },
   { file: "01_opening.png", scenario: "opening", note: "Arena opening: first wave spawn cages, player and boss at start" },
   { file: "02_combat.png", scenario: "combat", note: "Minion wave with the player mid melee slash" },
+  { file: "02b_boss_hit.png", scenario: "bossHit", note: "Player slash connecting with the boss: hit flash, hit-stop, impact" },
   { file: "03_telegraph.png", scenario: "telegraph", note: "Boss wind-up: telegraph visible, attack not yet committed" },
   { file: "04_attack_peak.png", scenario: "attackPeak", note: "Boss attack committed: projectiles mid-flight, player dashing" },
   { file: "05_phase_break.png", scenario: "phaseBreak", note: "Phase 1->2 break: projectile wipe and arena mid-morph" },
@@ -136,6 +137,21 @@ async function main() {
       telemetry = await page.evaluate(() => window.__QA__.telemetry());
     }
     await page.screenshot({ path: path.join(outDir, shot.file) });
+    let liveFrameTimeMs = null;
+    if (shot.scenario !== null) {
+      // Honest per-scene cost: run this exact scene live in real time for 1.2s and sample frame pacing.
+      await page.evaluate(() => {
+        window.__QA__.resetFrameStats();
+        window.__QA__.unfreeze();
+      });
+      await page.waitForTimeout(1200);
+      liveFrameTimeMs = await page.evaluate(() => {
+        const t = window.__QA__.telemetry().frameTimeMs;
+        window.__QA__.freeze();
+        return t;
+      });
+      telemetry = { ...telemetry, frameTimeMs: liveFrameTimeMs };
+    }
     shots.push({ file: shot.file, scenario: shot.scenario, intent: shot.note, telemetry });
     console.log(`captured ${shot.file}`);
   }

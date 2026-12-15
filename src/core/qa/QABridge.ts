@@ -267,6 +267,23 @@ class QABridgeImpl {
       this.tap("ATTACK", TICK * 4);
     },
 
+    /** Player slash connecting with the boss: hit flash, hit-stop and impact at the contact point. */
+    bossHit: () => {
+      this.restoreState();
+      this.stepSim(3.0);
+      const b = this.boss;
+      b.stateMachine.changeState(b.cooldownState);
+      this.placeBoss(Math.min(Math.max(b.position.x, 380), 820), 870);
+      this.stepSim(0.1);
+      this.placePlayer(this.boss.position.x - 78, 880, 1);
+      this.hold("MOVE_RIGHT");
+      this.stepSim(TICK);
+      this.release("MOVE_RIGHT");
+      this.tap("ATTACK");
+      this.stepUntil(() => this.boss.health.isFlashing(), 0.4);
+      this.stepSim(TICK * 2);
+    },
+
     /** Boss wind-up: telegraph geometry fully visible, attack not yet committed. */
     telegraph: () => {
       this.restoreState();
@@ -285,7 +302,7 @@ class QABridgeImpl {
       this.placeBoss(640, 880);
       this.forceBossAttack("APHELION_RING");
       this.stepUntil(() => !this.isBossWindingUp(), 2);
-      this.stepSim(0.18);
+      this.stepSim(0.3);
       this.hold("MOVE_RIGHT");
       this.tap("DASH", TICK * 5);
       this.release("MOVE_RIGHT");
@@ -367,6 +384,7 @@ class QABridgeImpl {
     const base = {
       screen: session.currentScreen,
       gameResult: session.gameResult,
+      overlay: session.gameResult === "PLAYING" ? null : "RESULTS_CARD",
       frozen: this.frozen,
       simTimeSec: round1(this.simTime),
       ticks: this.ticks,
@@ -448,6 +466,11 @@ class QABridgeImpl {
     return { avg: round1(avg), p95: round1(sorted[Math.floor(sorted.length * 0.95)]), samples: sorted.length };
   }
 
+  public resetFrameStats(): void {
+    this.frameTimes.length = 0;
+    this.lastFrame = 0;
+  }
+
   public errors(): ErrorLog {
     return { ...errorLog };
   }
@@ -473,6 +496,7 @@ class QABridgeImpl {
       scenarios: () => Object.keys(this.scenarios),
       telemetry: () => this.telemetry(),
       errors: () => this.errors(),
+      resetFrameStats: () => this.resetFrameStats(),
     };
   }
 }
