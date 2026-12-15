@@ -107,6 +107,11 @@ class RunStatsTracker {
     this.final = null;
   }
 
+  /** Simulation seconds since the arena reset (frozen on the decisive blow). Cheap: safe to poll from the HUD. */
+  public elapsedSeconds(): number {
+    return this.ticks * TICK_SECONDS;
+  }
+
   /** The finished run once decided, otherwise the run so far. */
   public snapshot(): RunSnapshot {
     return this.final ?? this.compute();

@@ -498,12 +498,11 @@
   gap: 10px;
   box-sizing: border-box;
   overflow: hidden;
+  /* Locked to its column: speaking changes border, glow and opacity only, never the box's size. */
   transition:
     opacity 0.4s cubic-bezier(0.25, 1, 0.5, 1),
     border-color 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-    box-shadow 0.4s cubic-bezier(0.25, 1, 0.5, 1),
-    transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
-  transform: scale(0.97);
+    box-shadow 0.4s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 .dialogue-box-left.is-mobile,
@@ -520,8 +519,7 @@
   box-shadow:
     var(--shadow-inset-light),
     var(--shadow-inset-dark),
-    0 0 12px rgba(34, 197, 94, 0.08);
-  transform: scale(1);
+    inset 0 0 12px rgba(34, 197, 94, 0.08);
 }
 
 .dialogue-active-red {
@@ -530,13 +528,11 @@
   box-shadow:
     var(--shadow-inset-light),
     var(--shadow-inset-dark),
-    0 0 12px rgba(239, 68, 68, 0.08);
-  transform: scale(1);
+    inset 0 0 12px rgba(239, 68, 68, 0.08);
 }
 
 .dialogue-inactive {
   opacity: 0.12;
-  transform: scale(0.97);
 }
 
 .portrait-square {
@@ -605,13 +601,14 @@
   overflow: hidden;
 }
 
+/* A plain block (not a -webkit-box clamp) so the rows can be balanced; the JS fit guarantees the 34px well. */
 .dialogue-live-line {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  display: block;
+  width: 100%;
   max-height: 34px;
   flex-shrink: 0;
+  text-wrap: balance;
+  hyphens: none;
   text-shadow: 0 0 6px rgba(255, 255, 255, 0.1);
 }
 
@@ -641,11 +638,14 @@
   visibility: hidden;
 }
 
+/*
+ * Zero-advance caret: a plain inline box whose padding is cancelled by an equal negative margin. It never adds
+ * width or a break opportunity, so the reserved sentence keeps exactly the rows it will land with.
+ */
 .dialogue-caret {
-  display: inline-block;
-  width: 0.5em;
-  height: 0.9em;
-  margin: 0 1px -0.1em 1px;
+  display: inline;
+  padding-left: 0.5em;
+  margin-right: -0.5em;
   background: currentColor;
   opacity: 0.75;
   animation: dialogue-caret-blink 0.5s steps(2, start) infinite;

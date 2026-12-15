@@ -279,16 +279,16 @@ export function ResultsCard({
       <div className="results-scrim" aria-hidden />
       <div className="results-freeze-tag" aria-hidden>
         <span className="results-freeze-led" />
-        FINAL FRAME · T {formatClock(snap.clearSeconds)}
+        FINAL FRAME
       </div>
       {stage >= 2 && <BurstCanvas victory={victory} />}
       {stage >= 1 && (
         <div className="results-card">
+          {/* The slot is named once, on the record line below; the clock once, in its stat cell. */}
           <div className="results-kicker">
             <span>
               {victory ? "RUN COMPLETE" : "RUN FAILED"} · PHASE {ROMAN[snap.phaseReached]} / III
             </span>
-            <span className="results-kicker-slot">{record.label}</span>
           </div>
 
           <div className={`results-title-block ${stage >= 2 ? "is-in" : ""}`}>

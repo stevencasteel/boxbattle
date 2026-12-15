@@ -6,8 +6,6 @@ import { Software3DRenderer } from "@/core/visuals/Software3DRenderer";
 import { UNITS } from "@/core/Units";
 import {
   BOSS_NAME,
-  ROMAN,
-  bossPercent,
   phaseForBossHP,
   useBattleState,
   type BattleState,
@@ -22,12 +20,12 @@ const PORTRAIT_RES = 96;
 /**
  * Live lines are set in the cabinet's tracked caps. The font steps down until the whole sentence fits the
  * text well; at ~10px and below a third line opens up, so even the longest line lands without clipping.
+ * Lines are balanced (CSS text-wrap: balance), so a sentence never strands one word on its own row.
  */
 const FIT_SIZES = [11.5, 11, 10.5, 10, 9.5, 9, 8.5, 8];
 const LINE_HEIGHT = 1.12;
 /** Text well height inside the 60px console box (46px inner − 10px label − 2px gap). Mirrors .dialogue-live-line. */
 const LINE_BOX_PX = 34;
-const MAX_LINES = 3;
 
 interface PortraitLive {
   typing: boolean;
@@ -285,7 +283,7 @@ function PortraitCanvas({ speaker, typing }: { speaker: "player" | "boss"; typin
 }
 
 // ---------------------------------------------------------------------------
-// Live line: reserves the full sentence so typing never reflows, and shrinks until it fits two lines.
+// Live line: reserves the full sentence so typing never reflows, balances its rows and shrinks until it fits.
 // ---------------------------------------------------------------------------
 
 function DialogueLine({ dialogue, align }: { dialogue: DialogueState; align: "left" | "right" }) {
@@ -295,18 +293,16 @@ function DialogueLine({ dialogue, align }: { dialogue: DialogueState; align: "le
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // Measure unclamped so scrollHeight reports the real wrapped height of the full sentence.
-    const prevDisplay = el.style.display;
-    el.style.display = "block";
+    // The well is a plain block capped at LINE_BOX_PX, so scrollHeight reports the real (balanced) wrapped height
+    // of the full sentence: the hidden remainder is laid out too. Width is checked as well, for any unbreakable run.
     let chosen = FIT_SIZES[FIT_SIZES.length - 1];
     for (const size of FIT_SIZES) {
       el.style.fontSize = `${size}px`;
-      if (el.scrollHeight <= LINE_BOX_PX) {
+      if (el.scrollHeight <= LINE_BOX_PX && el.scrollWidth <= el.clientWidth) {
         chosen = size;
         break;
       }
     }
-    el.style.display = prevDisplay;
     el.style.fontSize = `${chosen}px`;
     setFontSize(chosen);
   }, [dialogue.text]);
@@ -317,7 +313,7 @@ function DialogueLine({ dialogue, align }: { dialogue: DialogueState; align: "le
     <div
       ref={ref}
       className={`dialogue-body-text dialogue-live-line ${dialogue.isTyping ? "is-typing" : "is-landed"}`}
-      style={{ fontSize: `${fontSize}px`, lineHeight: LINE_HEIGHT, textAlign: align, WebkitLineClamp: MAX_LINES }}
+      style={{ fontSize: `${fontSize}px`, lineHeight: LINE_HEIGHT, textAlign: align }}
     >
       {shown}
       {dialogue.isTyping && <span className="dialogue-caret" />}
@@ -330,24 +326,29 @@ function DialogueLine({ dialogue, align }: { dialogue: DialogueState; align: "le
 // Idle status readouts (bound live to the HUD stores)
 // ---------------------------------------------------------------------------
 
-const BOSS_MOOD: Record<BossPhase, string> = { 1: "SOVEREIGN", 2: "FRACTURING", 3: "COLLAPSING" };
+/**
+ * Nameplates are flavour, not instruments: every number (integrity, boss %, phase) lives in the top bar only.
+ * Each side reads one short state line in the fiction's own words.
+ */
+const BOSS_FORM: Record<BossPhase, string> = {
+  1: "ENTHRONED · UNBROKEN",
+  2: "FRACTURED · UNSTABLE",
+  3: "SHATTERED · CORE EXPOSED",
+};
 
-function playerStatus(state: BattleState, hp: number, heals: number): string {
+function playerStatus(state: BattleState, hp: number): string {
   if (state === "attract") return "SQUARE · STANDBY · AWAITING INPUT";
-  if (state === "playerDown" || state === "defeat" || hp <= 0)
-    return `SQUARE · INTEGRITY 0/${UNITS.PLAYER_MAX_HP} · SHAPE LOST`;
-  const base = `SQUARE · INTEGRITY ${hp}/${UNITS.PLAYER_MAX_HP}`;
-  if (state === "victory") return `${base} · CONSTANT`;
-  if (hp === 1) return `${base} · CRITICAL`;
-  if (heals > 0) return `${base} · HEALS ${heals}`;
-  return `${base} · EDGES TRUE`;
+  if (state === "playerDown" || state === "defeat" || hp <= 0) return "SQUARE · SHAPE LOST";
+  if (state === "victory") return "SQUARE · THE CONSTANT";
+  if (hp === 1) return "SQUARE · EDGES FRAYING";
+  if (hp < UNITS.PLAYER_MAX_HP) return "SQUARE · EDGES CHIPPED";
+  return "SQUARE · EDGES TRUE";
 }
 
 function bossStatus(state: BattleState, hp: number): string {
   if (state === "attract") return "DORMANT · AWAITING CHALLENGER";
-  if (hp <= 0 || state === "bossDown" || state === "victory") return "CORE BREACHED · SIGNAL LOST";
-  const phase = phaseForBossHP(hp);
-  return `PHASE ${ROMAN[phase]} · ${bossPercent(hp)}% · ${BOSS_MOOD[phase]}`;
+  if (hp <= 0 || state === "bossDown" || state === "victory") return "FORM UNMADE · SIGNAL LOST";
+  return BOSS_FORM[phaseForBossHP(hp)];
 }
 
 function StatusLine({ text, tone, align }: { text: string; tone: "green" | "red"; align: "left" | "right" }) {
@@ -378,7 +379,6 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
   const isPlaying = useSessionStore((s) => s.currentScreen === "PLAYING");
   const playerHP = useGameplayStore((s) => s.playerHP);
   const bossHP = useGameplayStore((s) => s.bossHP);
-  const heals = useGameplayStore((s) => s.healingCharges);
   const battle = useBattleState();
 
   useEffect(() => {
@@ -389,29 +389,29 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
   const leftState = playerDialogue.active ? "active" : bossDialogue.active ? "inactive" : "idle";
   const rightState = bossDialogue.active ? "active" : playerDialogue.active ? "inactive" : "idle";
 
-  const getVariants = (speaker: "player" | "boss") => ({
-    active: {
-      scale: 1.02,
-      opacity: 1,
-      borderColor: speaker === "player" ? "rgba(34, 197, 94, 0.45)" : "rgba(239, 68, 68, 0.45)",
-      boxShadow:
-        speaker === "player"
-          ? "inset -2px -2px 6px rgba(255, 255, 255, 0.01), inset 3px 3px 10px rgba(0, 0, 0, 0.9), 0 0 16px rgba(34, 197, 94, 0.15)"
-          : "inset -2px -2px 6px rgba(255, 255, 255, 0.01), inset 3px 3px 10px rgba(0, 0, 0, 0.9), 0 0 16px rgba(239, 68, 68, 0.15)",
-    },
-    inactive: {
-      scale: 0.97,
-      opacity: 0.5,
-      borderColor: "rgba(0, 0, 0, 0.3)",
-      boxShadow: "inset -2px -2px 6px rgba(255, 255, 255, 0.01), inset 3px 3px 10px rgba(0, 0, 0, 0.9)",
-    },
-    idle: {
-      scale: 1,
-      opacity: 0.86,
-      borderColor: speaker === "player" ? "rgba(34, 197, 94, 0.12)" : "rgba(239, 68, 68, 0.12)",
-      boxShadow: "inset -2px -2px 6px rgba(255, 255, 255, 0.01), inset 3px 3px 10px rgba(0, 0, 0, 0.9)",
-    },
-  });
+  // Speaking never changes a box's geometry (no scale): the panel stays locked to its column and the turn is
+  // carried by border, inner glow and opacity alone.
+  const getVariants = (speaker: "player" | "boss") => {
+    const rgb = speaker === "player" ? "34, 197, 94" : "239, 68, 68";
+    const base = "inset -2px -2px 6px rgba(255, 255, 255, 0.01), inset 3px 3px 10px rgba(0, 0, 0, 0.9)";
+    return {
+      active: {
+        opacity: 1,
+        borderColor: `rgba(${rgb}, 0.5)`,
+        boxShadow: `${base}, inset 0 0 14px rgba(${rgb}, 0.16)`,
+      },
+      inactive: {
+        opacity: 0.5,
+        borderColor: "rgba(0, 0, 0, 0.3)",
+        boxShadow: `${base}, inset 0 0 14px rgba(${rgb}, 0)`,
+      },
+      idle: {
+        opacity: 0.86,
+        borderColor: `rgba(${rgb}, 0.12)`,
+        boxShadow: `${base}, inset 0 0 14px rgba(${rgb}, 0)`,
+      },
+    };
+  };
 
   return (
     <div className={`dialogue-console ${mobileClass}`}>
@@ -435,7 +435,7 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
           {playerDialogue.active ? (
             <DialogueLine dialogue={playerDialogue} align="left" />
           ) : (
-            <StatusLine text={playerStatus(battle, playerHP, heals)} tone="green" align="left" />
+            <StatusLine text={playerStatus(battle, playerHP)} tone="green" align="left" />
           )}
         </div>
       </motion.div>

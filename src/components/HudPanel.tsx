@@ -18,14 +18,19 @@ import {
   type BattleState,
   type BossPhase,
 } from "@/hooks/useBattleStatus";
-import { formatClock, runStats } from "@/hooks/useRunStats";
+import { runStats } from "@/hooks/useRunStats";
 
 interface HudPanelProps {
   isTouchDevice: boolean;
   isPlayingScreen: boolean;
 }
 
-const PHASE_BREAK_MS = 2800;
+/** The phase-break alarm holds this long in SIMULATION time, so it can never outlive the arena's own title card by much. */
+const PHASE_BREAK_S = 2.8;
+/** The calibration ritual belongs to the first seconds of a run; past this (sim time) the centre slot is the fight's. */
+const TUTORIAL_RETIRE_S = 3;
+/** How often the HUD samples the run clock while a timed state (break alarm / tutorial) is up. */
+const CLOCK_POLL_MS = 120;
 const HEAL_SLOTS = 3;
 
 // ---------------------------------------------------------------------------
@@ -473,36 +478,24 @@ function CentreSlot({ battle, phaseBreak, showTutorial, tutorialStep, calibrated
       />
     );
   } else if (battle === "victory" || battle === "defeat") {
-    const snap = runStats.snapshot();
+    // The results card owns every number (time, rank, integrity); the marquee only says what the cabinet is doing.
     key = battle;
     card =
       battle === "victory" ? (
-        <CentreCard
-          tone="green"
-          top={`RUN COMPLETE · CLEAR ${formatClock(snap.clearSeconds)}`}
-          main={`VICTORY · RANK ${snap.grade}`}
-        />
+        <CentreCard tone="green" top={<span className="hud-blink">FREE PLAY · CABINET 01</span>} main="CRUCIBLE CLEARED" />
       ) : (
-        <CentreCard
-          tone="red"
-          top={`RUN FAILED · PHASE ${ROMAN[snap.phaseReached]}`}
-          main={`DEFEAT · BOSS AT ${snap.bossPct}%`}
-        />
+        <CentreCard tone="red" top={<span className="hud-blink">FREE PLAY · CABINET 01</span>} main="CONTINUE?" />
       );
   } else if (battle === "bossDown") {
     key = "boss-down";
     card = (
-      <CentreCard
-        tone="green"
-        pulse
-        top={<span className="hud-red-text">{BOSS_NAME} · CORE BREACHED</span>}
-        main="SOVEREIGN BROKEN"
-      />
+      <CentreCard tone="green" pulse top={<span className="hud-red-text">CORE BREACHED</span>} main="SOVEREIGN BROKEN" />
     );
   } else if (battle === "playerDown") {
     key = "player-down";
-    card = <CentreCard tone="red" pulse top={`INTEGRITY 0/${UNITS.PLAYER_MAX_HP}`} main="SHAPE COLLAPSED" />;
+    card = <CentreCard tone="red" pulse top="EDGES BROKEN" main="SHAPE COLLAPSED" />;
   } else if (phaseBreak) {
+    // The arena's own title card names the new layout; the marquee carries the alarm, then the name once it clears.
     key = `break-${phase}`;
     card = (
       <CentreCard
@@ -511,10 +504,10 @@ function CentreSlot({ battle, phaseBreak, showTutorial, tutorialStep, calibrated
         top={
           <>
             <PhaseSegments phase={phase} />
-            PHASE {ROMAN[phase]} · BOSS FORM SHIFT
+            PHASE {ROMAN[phase]} / III
           </>
         }
-        main={compact ? `PHASE ${ROMAN[phase]}` : arena}
+        main={compact ? `PHASE ${ROMAN[phase]}` : "BOSS FORM SHIFT"}
       />
     );
   } else if (showTutorial && !compact) {
@@ -549,33 +542,27 @@ function CentreSlot({ battle, phaseBreak, showTutorial, tutorialStep, calibrated
 // ---------------------------------------------------------------------------
 
 export function HudPanel({ isTouchDevice, isPlayingScreen }: HudPanelProps) {
-  const [phaseBreak, setPhaseBreak] = useState(false);
+  /** Run-clock second (sim time) the current phase-break alarm started at; null = no alarm. */
+  const [breakStartedAt, setBreakStartedAt] = useState<number | null>(null);
   const [isHurtShaking, setIsHurtShaking] = useState(false);
   const [engaged, setEngaged] = useState(false);
-  const breakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hurtTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { tutorialStep, calibratedKeys, setTutorialStep, calibrateKey, resetTutorial } = useTutorialStore();
 
   const retryCount = useSessionStore((state) => state.retryCount);
   const currentScreen = useSessionStore((state) => state.currentScreen);
+  const bossHP = useGameplayStore((state) => state.bossHP);
+  const playerHP = useGameplayStore((state) => state.playerHP);
   const battle = useBattleState();
   const attract = !isPlayingScreen;
+  const phaseBreak = breakStartedAt !== null;
 
   useEffect(() => {
-    const clearBreak = () => {
-      if (breakTimerRef.current !== null) clearTimeout(breakTimerRef.current);
-      breakTimerRef.current = null;
-    };
     const unsubs = [
       eventBroker.subscribe("BOSS_PHASE_SHIFT", () => {
         setEngaged(true);
-        setPhaseBreak(true);
-        clearBreak();
-        breakTimerRef.current = setTimeout(() => {
-          breakTimerRef.current = null;
-          setPhaseBreak(false);
-        }, PHASE_BREAK_MS);
+        setBreakStartedAt(runStats.elapsedSeconds());
       }),
       eventBroker.subscribe("PLAYER_HURT", () => {
         setEngaged(true);
@@ -590,17 +577,35 @@ export function HudPanel({ isTouchDevice, isPlayingScreen }: HudPanelProps) {
       eventBroker.subscribe("BOSS_TELEGRAPH", () => setEngaged(true)),
       // A stage reload (retry, warp, QA restore) restarts the run.
       eventBroker.subscribe("SESSION_RESET", () => {
-        clearBreak();
-        setPhaseBreak(false);
+        setBreakStartedAt(null);
         setEngaged(false);
       }),
     ];
     return () => {
       unsubs.forEach((u) => u());
-      clearBreak();
       if (hurtTimerRef.current !== null) clearTimeout(hurtTimerRef.current);
     };
   }, []);
+
+  // State, not just events, retires the calibration ritual: a run that is already under way (any boss or player
+  // damage — which every boss phase past I implies — or a few seconds of simulated play) never shows it, even
+  // when the HUD mounts mid-fight or an event was missed.
+  const fightUnderway = bossHP < UNITS.BOSS_MAX_HP || phaseForBossHP(bossHP) > 1 || playerHP < UNITS.PLAYER_MAX_HP;
+  const tutorialCandidate = isPlayingScreen && !isTouchDevice && tutorialStep < 5 && !engaged && !fightUnderway;
+
+  // Timed HUD states run on the run clock (simulation time): pause, hit-stop and the QA stepper all hold them
+  // exactly as they hold the arena, so the marquee never disagrees with the frame.
+  useEffect(() => {
+    if (!tutorialCandidate && breakStartedAt === null) return;
+    const sample = () => {
+      const t = runStats.elapsedSeconds();
+      if (tutorialCandidate && t >= TUTORIAL_RETIRE_S) setEngaged(true);
+      if (breakStartedAt !== null && (t - breakStartedAt >= PHASE_BREAK_S || t < breakStartedAt)) setBreakStartedAt(null);
+    };
+    sample();
+    const id = setInterval(sample, CLOCK_POLL_MS);
+    return () => clearInterval(id);
+  }, [tutorialCandidate, breakStartedAt]);
 
   useEffect(() => {
     if (currentScreen === "PLAYING" && !isTouchDevice) {
@@ -691,7 +696,7 @@ export function HudPanel({ isTouchDevice, isPlayingScreen }: HudPanelProps) {
     };
   }, [isPlayingScreen, isTouchDevice, tutorialStep, setTutorialStep]);
 
-  const showTutorial = isPlayingScreen && !isTouchDevice && tutorialStep < 5 && !engaged && battle === "live";
+  const showTutorial = tutorialCandidate && battle === "live";
   const centre = (
     <CentreSlot
       battle={battle}

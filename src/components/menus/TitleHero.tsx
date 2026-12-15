@@ -4,7 +4,8 @@ import { Software3DRenderer } from "@/core/visuals/Software3DRenderer";
 /**
  * Title-screen key art, fully procedural (canvas 2D): Prime Aphelion — the red crowned monolith — rises
  * inside an eclipse dial sunk into the arena horizon, while the green square (the only perfect square)
- * stands on the horizon facing it. Static layers are baked once into offscreen canvases; each frame only
+ * stands small on the same horizon just outside the dial's arc, squared up to the sovereign: rim-lit by the
+ * dial on the side facing it, casting its shadow back along the floor line, mirrored in the floor. Static layers are baked once into offscreen canvases; each frame only
  * blits them and draws a handful of small animated strokes (dial rotation, light sweep, eye, embers).
  * No per-frame allocations: colour strings are constants and alpha rides on globalAlpha.
  */
@@ -32,7 +33,8 @@ const C_PUPIL = "hsl(350, 85%, 16%)";
 const C_SQUARE = "hsl(142, 72%, 52%)";
 const C_SQUARE_HI = "hsl(142, 100%, 84%)";
 const C_SQUARE_LO = "hsl(148, 62%, 22%)";
-const C_SQUARE_GLOW = "hsl(142, 90%, 55%)";
+/** Warm-white rim where the dial's light catches the square's boss-facing edge (light, not a boss colour). */
+const C_SQUARE_RIM = "hsl(24, 100%, 88%)";
 
 interface Scene {
   w: number;
@@ -58,6 +60,7 @@ interface Scene {
   footGlow: CanvasGradient;
   sqGlow: CanvasGradient;
   sqReflect: CanvasGradient;
+  sqShadow: CanvasGradient;
 }
 
 interface Embers {
@@ -130,8 +133,12 @@ function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Sce
   const coreX = bx + CORE.x * s;
   const coreY = feetY - 0.5 * s + CORE.y * s;
   const ringR = s * 0.76;
-  const sq = 22;
-  const sqX = Math.round(bx - ringR - 74 - sq);
+  // The challenger stands just outside the dial's lower-left arc (clear of its outer tick ring), between the inner
+  // pillar and the sovereign: inside the hero's own light, well clear of the logotype's leading edge.
+  const sq = 18;
+  const tickR = ringR + 17;
+  const topDy = horizon - sq - coreY;
+  const sqX = Math.round(coreX - Math.sqrt(Math.max(0, tickR * tickR - topDy * topDy)) - sq - 2);
 
   // ---- body + reflection layers ----
   const pad = 6;
@@ -277,8 +284,13 @@ function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Sce
   sqGlow.addColorStop(1, "hsla(142, 90%, 50%, 0)");
 
   const sqReflect = target.createLinearGradient(0, horizon, 0, horizon + sq);
-  sqReflect.addColorStop(0, "hsla(142, 72%, 52%, 0.3)");
+  sqReflect.addColorStop(0, "hsla(142, 72%, 52%, 0.34)");
   sqReflect.addColorStop(1, "hsla(142, 72%, 52%, 0)");
+
+  // Cast shadow: the dial is the light, so the square's shadow runs away from it along the floor line.
+  const sqShadow = target.createLinearGradient(sqX, 0, sqX - 58, 0);
+  sqShadow.addColorStop(0, "hsla(230, 30%, 3%, 0.92)");
+  sqShadow.addColorStop(1, "hsla(230, 30%, 3%, 0)");
 
   return {
     w,
@@ -304,6 +316,7 @@ function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Sce
     footGlow,
     sqGlow,
     sqReflect,
+    sqShadow,
   };
 }
 
@@ -494,33 +507,31 @@ function drawFrame(ctx: CanvasRenderingContext2D, sc: Scene, e: Embers, t: numbe
     ctx.fillRect(x, e.y[i], 1.2, 3.2);
   }
 
-  // ---- the challenger: the only perfect square, steady on the horizon ----
+  // ---- the challenger: the only perfect square, standing before the sovereign ----
   const { sqX, sq } = sc;
   const sy = horizon - sq;
   const scx = sqX + sq / 2;
-  ctx.globalAlpha = 0.55 + breathe * 0.3;
+  // Contact light pooled flat on the floor, plus a tight aura: grounded, not a floating badge.
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.5 + breathe * 0.25;
   ctx.save();
   ctx.translate(scx, horizon);
-  ctx.scale(1, 0.3);
+  ctx.scale(0.7, 0.14);
   ctx.fillStyle = sc.sqGlow;
   ctx.fillRect(-46, -46, 92, 92);
   ctx.restore();
+  ctx.globalAlpha = 0.16 + breathe * 0.1;
   ctx.save();
   ctx.translate(scx, horizon - sq / 2);
-  ctx.globalAlpha = 0.28 + breathe * 0.2;
+  ctx.scale(0.55, 0.55);
   ctx.fillStyle = sc.sqGlow;
   ctx.fillRect(-46, -46, 92, 92);
   ctx.restore();
-  // Square wavefront: one ring per beat, expanding from the body.
-  const ring = (t * 0.55) % 1;
-  const rr = sq / 2 + 3 + ring * 22;
-  ctx.globalAlpha = 0.5 * (1 - ring);
-  ctx.strokeStyle = C_SQUARE_GLOW;
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(scx - rr, horizon - sq / 2 - rr, rr * 2, rr * 2);
 
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;
+  ctx.fillStyle = sc.sqShadow;
+  ctx.fillRect(sqX - 58, horizon - 1, 58 + 2, 3);
   ctx.fillStyle = sc.sqReflect;
   ctx.fillRect(sqX, horizon + 1, sq, sq);
   ctx.fillStyle = C_SQUARE;
@@ -528,10 +539,13 @@ function drawFrame(ctx: CanvasRenderingContext2D, sc: Scene, e: Embers, t: numbe
   ctx.fillStyle = C_SQUARE_HI;
   ctx.globalAlpha = 0.7;
   ctx.fillRect(sqX, sy, sq, 2);
-  ctx.fillRect(sqX, sy, 2, sq);
   ctx.fillStyle = C_SQUARE_LO;
   ctx.globalAlpha = 0.75;
   ctx.fillRect(sqX, sy + sq - 2, sq, 2);
+  ctx.fillRect(sqX, sy, 2, sq);
+  // Boss-facing edge catches the dial's light (and flares with the eye's breathing).
+  ctx.fillStyle = C_SQUARE_RIM;
+  ctx.globalAlpha = 0.5 + breathe * 0.35;
   ctx.fillRect(sqX + sq - 2, sy, 2, sq);
   ctx.globalAlpha = 1;
 }
