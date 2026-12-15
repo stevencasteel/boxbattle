@@ -221,7 +221,8 @@ export class MinionVisuals {
     const ux = dx / d;
     const uy = dy / d;
     const locked = k > 0.55;
-    const strobe = Math.sin(time * TAU * (8 + 10 * k)) > -0.3;
+    // Strobe on the wind-up clock (deterministic): faster pulses as the dive nears.
+    const strobe = Math.sin(k * k * TAU * 7) > -0.4;
     const reach = d + 34;
     ctx.save();
     ctx.lineCap = "round";
@@ -235,9 +236,9 @@ export class MinionVisuals {
     ctx.moveTo(ox + ux * 22, oy + uy * 22);
     ctx.lineTo(ox + ux * reach, oy + uy * reach);
     ctx.stroke();
-    ctx.strokeStyle = locked ? WARN_SOLID : WARN_LINE;
+    ctx.strokeStyle = WARN_SOLID;
     ctx.lineWidth = locked ? 3 : 2.4;
-    ctx.globalAlpha = strobe ? 1 : 0.5;
+    ctx.globalAlpha = strobe ? 1 : 0.7;
     ctx.stroke();
     ctx.setLineDash(NO_DASH);
     ctx.lineDashOffset = 0;
@@ -249,7 +250,7 @@ export class MinionVisuals {
     ctx.beginPath();
     ctx.arc(tx, ty, r, 0, TAU);
     ctx.stroke();
-    ctx.globalAlpha = strobe ? 1 : 0.5;
+    ctx.globalAlpha = strobe ? 1 : 0.7;
     ctx.beginPath();
     ctx.arc(tx, ty, r, 0, TAU);
     ctx.moveTo(tx - r - 6, ty);

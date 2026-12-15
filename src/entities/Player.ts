@@ -278,8 +278,8 @@ export class Player extends BaseEntity {
     this.velocity.x = away * (boss ? 260 : 200);
     this.recoilTimer = Math.max(this.recoilTimer, boss ? 0.14 : 0.12);
     this.hitRecoilX = away * (boss ? 14 : 9);
-    setVec(this.visualScale, 0.8, 1.16);
-    setVec(this.scaleVelocity, 4, -6);
+    setVec(this.visualScale, 0.9, 1.08);
+    setVec(this.scaleVelocity, 3, -4);
     this.applyAngularImpulse(away * 2.5);
   }
 

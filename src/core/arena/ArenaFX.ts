@@ -14,7 +14,7 @@ import { ArenaPhase, isFrameSolid } from "./ArenaMood";
 export const TITLE_CARD_DURATION = 1.25;
 export const SHOCK_DURATION = 1.5;
 /** Wiped bullets: they hang frozen (cracking) briefly after the front passes, then burst. */
-export const POP_LIFE = 0.5;
+export const POP_LIFE = 0.42;
 const POP_HANG = 0.1;
 const POP_STAGGER = 0.11;
 
@@ -206,22 +206,22 @@ export class ArenaFX {
    * fall of chunks (with dust) from the vault. Fixed pool, deterministic from the fx RNG.
    */
   private spawnBreakDebris(x: number, y: number): void {
-    for (let k = 0; k < 20; k++) {
+    for (let k = 0; k < 16; k++) {
       // Burst: biased upward so shards arc over the room instead of skidding along the floor.
       const ang = -Math.PI / 2 + (this.rand() - 0.5) * Math.PI * 1.7;
       const speed = 380 + this.rand() * 520;
       const r = 26 + this.rand() * 30;
-      this.spawnDebris(x + Math.cos(ang) * r, y + Math.sin(ang) * r, Math.cos(ang) * speed, Math.sin(ang) * speed - 120, 6 + this.rand() * 9, 1.3 + this.rand() * 0.6);
+      this.spawnDebris(x + Math.cos(ang) * r, y + Math.sin(ang) * r, Math.cos(ang) * speed, Math.sin(ang) * speed - 120, 8 + this.rand() * 9, 1.3 + this.rand() * 0.6);
     }
     this.dustCount = 0;
-    for (let k = 0; k < 18; k++) {
+    for (let k = 0; k < 15; k++) {
       const vx = 60 + this.rand() * 860;
       if (k % 3 === 0 && this.dustCount < this.dustX.length) {
         this.dustX[this.dustCount] = vx;
         this.dustAge[this.dustCount] = -this.rand() * 0.08;
         this.dustCount++;
       }
-      this.spawnDebris(vx, 46 + this.rand() * 14, (this.rand() - 0.5) * 90, 80 + this.rand() * 300, 8 + this.rand() * 11, 1.6 + this.rand() * 0.5);
+      this.spawnDebris(vx, 46 + this.rand() * 14, (this.rand() - 0.5) * 90, 80 + this.rand() * 300, 10 + this.rand() * 11, 1.6 + this.rand() * 0.5);
     }
   }
 

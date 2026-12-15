@@ -133,7 +133,6 @@ export class DashComponent implements IEntityComponent {
     this.canDash = false;
     this.dashDirectionX = directionX;
     this.dashDirectionY = directionY;
-    this.ghostSpawnTimer = 0;
 
     const ox = this.owner.position.x;
     const oy = this.owner.position.y;
@@ -156,8 +155,13 @@ export class DashComponent implements IEntityComponent {
       const scale = GHOST_SCALE - 0.09 * k;
       const r = halfW * scale;
       if (gx - r < INNER_MIN || gx + r > INNER_MAX || gy - halfH < INNER_MIN || gy + halfH * (grounded ? 1 : scale) > INNER_FLOOR + 1) continue;
-      this.spawnGhost(gx, gy, GHOST_START_OPACITY + 0.04 - 0.17 * k, scale, grounded);
+      this.spawnGhost(gx, gy, GHOST_START_OPACITY + 0.02 - 0.14 * k, scale, grounded);
     }
+    // The first real afterimage marks the launch point itself (hidden behind the body until it moves
+    // off); the next one waits for the first dash tick (which still integrates the pre-dash velocity)
+    // plus the usual interval, so the whole trail keeps one even spacing.
+    this.spawnGhost(ox, oy, GHOST_START_OPACITY, GHOST_SCALE, grounded);
+    this.ghostSpawnTimer = GHOST_INTERVAL + 1 / 60;
 
     // Launch kick: streaks thrown out BEHIND the launch point only (nothing is ever drawn over the body).
     const back = TrigLUT.atan2(-directionY, -directionX);

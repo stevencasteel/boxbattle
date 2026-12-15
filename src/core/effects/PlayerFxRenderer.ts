@@ -4,7 +4,7 @@ import type { GhostFrame } from "@/entities/components/DashComponent";
 import { drawGlow } from "@/core/visuals/GlowSprites";
 
 const DASH_BURST_LIFE = 0.28;
-const GHOST_FILL = "hsl(142, 100%, 56%)";
+const GHOST_FILL = "hsl(142, 100%, 60%)";
 const GHOST_SHADOW = "rgba(2, 12, 6, 0.85)";
 const GHOST_EDGE = "hsl(140, 100%, 82%)";
 const DASH_GREEN = "hsl(142, 100%, 68%)";
@@ -309,7 +309,7 @@ export class PlayerFxRenderer {
       ctx.fillRect(x0 - 2, y0 - 2, size + 4, size + 4);
 
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = Math.min(1, life * 0.95);
+      ctx.globalAlpha = Math.min(1, 0.2 + life * 0.9);
       ctx.fillStyle = GHOST_FILL;
       ctx.fillRect(x0, y0, size, size);
 
@@ -333,7 +333,8 @@ export class PlayerFxRenderer {
   public static renderDashBurst(ctx: CanvasRenderingContext2D, age: number, x: number, y: number, dirX: number, dirY: number, grounded: boolean): void {
     if (age >= DASH_BURST_LIFE) return;
     const k = age / DASH_BURST_LIFE;
-    const e = 1 - Math.pow(1 - k, 3);
+    // Fast-out expansion: most of the burst's reach is there within the first few frames.
+    const e = 1 - Math.pow(1 - k, 4);
     const fade = 1 - k;
     const back = Math.atan2(-dirY, -dirX);
     const bx = x - dirX * 10;
@@ -344,12 +345,18 @@ export class PlayerFxRenderer {
 
     // White-hot core flash where the square pushed off (brightest on the freeze frames).
     ctx.globalAlpha = fade * fade;
-    drawGlow(ctx, "white", bx, by, 34 * (1 - 0.5 * k));
-    ctx.globalAlpha = fade * 0.7;
-    drawGlow(ctx, "player", bx, by, 30 + 34 * e);
+    drawGlow(ctx, "white", bx, by, 40 * (1 - 0.5 * k));
+    ctx.globalAlpha = fade * 0.75;
+    drawGlow(ctx, "player", bx, by, 36 + 40 * e);
 
-    // Compact shock ring (back half bright, front half faint so the burst reads as radial).
-    const ringR = 12 + 40 * e;
+    // Faint full ring (the burst reads as radial) under a bright back-half shock ring.
+    const ringR = 16 + 50 * e;
+    ctx.globalAlpha = fade * 0.4;
+    ctx.strokeStyle = GHOST_EDGE;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(bx, by, ringR + 6, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.globalAlpha = fade;
     ctx.strokeStyle = DASH_GREEN;
     ctx.lineWidth = 5 * fade + 1.5;
@@ -369,8 +376,8 @@ export class PlayerFxRenderer {
     for (let i = -4; i <= 4; i++) {
       const ang = back + i * 0.34;
       const reach = 1 - Math.abs(i) * 0.14;
-      const r0 = 10 + 30 * e;
-      const r1 = r0 + (16 + 34 * fade) * reach;
+      const r0 = 12 + 34 * e;
+      const r1 = r0 + (20 + 40 * fade) * reach;
       ctx.moveTo(bx + Math.cos(ang) * r0, by + Math.sin(ang) * r0);
       ctx.lineTo(bx + Math.cos(ang) * r1, by + Math.sin(ang) * r1);
     }
@@ -415,8 +422,8 @@ export class PlayerFxRenderer {
       const jitter = TrigLUT.sin(time * 0.05 + i * 1.7) * 6;
       const start = along + 2 + jitter;
       const len = (i < 2 ? 80 : 46) + ((i * 37) % 24);
-      ctx.globalAlpha = i < 2 ? 0.7 : 0.45;
-      ctx.lineWidth = i < 2 ? 2 : 1.4;
+      ctx.globalAlpha = i < 2 ? 0.8 : 0.5;
+      ctx.lineWidth = i < 2 ? 2.6 : 1.6;
       ctx.beginPath();
       ctx.moveTo(c * start - s * lane, s * start + c * lane);
       ctx.lineTo(c * (start + len) - s * lane, s * (start + len) + c * lane);

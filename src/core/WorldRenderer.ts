@@ -342,12 +342,11 @@ export class WorldRenderer {
     // Light behind the fight: the boss's entrance pillar/seal and the phase-break bloom. Both sit
     // under the entities so the boss reads as a dark silhouette against the light.
     const boss = world.boss;
-    const PERFOFF = (globalThis as unknown as { __pc?: number }).__pc ?? 0; // TEMP-PERF
-    if (boss && fx.entranceAge >= 0 && !(PERFOFF & 1)) drawEntranceFlourish(ctx, fx, boss.position.x, ARENA_INNER.bottom, mood);
-    if ((fx.shockAge >= 0 || fx.debrisAlive > 0) && !(PERFOFF & 2)) {
+    if (boss && fx.entranceAge >= 0) drawEntranceFlourish(ctx, fx, boss.position.x, ARENA_INNER.bottom, mood);
+    if (fx.shockAge >= 0 || fx.debrisAlive > 0) {
       ctx.save();
       this.clipToArena(hazards, true);
-      if (!(PERFOFF & 4)) drawPhaseBloom(ctx, fx, mood);
+      drawPhaseBloom(ctx, fx, mood);
       drawDebris(ctx, fx, mood);
       ctx.restore();
     }
@@ -384,9 +383,9 @@ export class WorldRenderer {
     // Player square + damage numbers ride above hit sparks so the player never vanishes in its own FX.
     this.entityRenderer.renderForeground(world, alpha);
 
-    if (!(PERFOFF & 8)) drawWipePops(ctx, fx);
+    drawWipePops(ctx, fx);
     drawGrindSparks(ctx, fx);
-    if (!(PERFOFF & 16)) drawShockwave(ctx, fx, mood);
+    drawShockwave(ctx, fx, mood);
 
     if (bossDeathTimer >= 0 && bossDeathPos) {
       CinematicDeathRenderer.render(ctx, world, bossDeathTimer, bossDeathPos, alpha);
@@ -400,11 +399,12 @@ export class WorldRenderer {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     this.drawScreenLip();
-    if (!(PERFOFF & 32)) drawFlash(ctx, fx);
-    // The death cinematic owns the screen: no combo popup over the boss's final moments.
-    if (bossDeathTimer < 0) this.renderComboReadout(t);
+    drawFlash(ctx, fx);
+    // The death cinematic owns the screen: no combo popup over the boss's final moments. The combo
+    // plate shares the upper third with the title cards, so it also yields while a card is up.
+    if (bossDeathTimer < 0 && fx.titleAge < 0 && fx.entranceAge < 0) this.renderComboReadout(t);
     drawTitleCard(ctx, fx);
-    if (!(PERFOFF & 64)) drawBossTitleCard(ctx, fx);
+    drawBossTitleCard(ctx, fx);
 
     if (isPaused) this.renderPauseOverlay();
   }

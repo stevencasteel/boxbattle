@@ -42,7 +42,7 @@ function pillarIntensity(a: number): number {
 // World-space flourish
 // ---------------------------------------------------------------------------
 
-const BEAM_W = 220;
+const BEAM_W = 240;
 const BEAM_H = ARENA_INNER.bottom - ARENA_INNER.top;
 const beamCache = new Map<number, HTMLCanvasElement>();
 
@@ -63,9 +63,10 @@ function beamSprite(r: number, g: number, b: number): HTMLCanvasElement {
   const half = BEAM_W / 2;
   for (let x = 0; x < BEAM_W; x++) {
     const d = (x + 0.5 - half) / half;
-    const body = Math.exp(-Math.pow(d / 0.42, 2)) * 0.42;
-    const core = Math.exp(-Math.pow(d / 0.085, 2)) * 0.75;
-    const a = Math.min(1, body + core);
+    const haze = Math.exp(-Math.pow(d / 0.7, 2)) * 0.14;
+    const body = Math.exp(-Math.pow(d / 0.32, 2)) * 0.5;
+    const core = Math.exp(-Math.pow(d / 0.075, 2)) * 0.8;
+    const a = Math.min(1, haze + body + core);
     // the core burns toward white
     const w = Math.min(1, core * 1.2);
     row.data[x * 4] = Math.round(r + (255 - r) * w);
@@ -133,11 +134,13 @@ export function drawEntranceFlourish(ctx: CanvasRenderingContext2D, fx: ArenaFX,
   ctx.clip();
   ctx.globalCompositeOperation = "lighter";
 
-  // ---- pillar -----------------------------------------------------------------------
+  // ---- pillar (source-over: on the dark field it reads the same as additive at ~half the cost) --
   const beam = beamSprite(lr, lg, lb);
   const srcY = BEAM_H - len;
+  ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = Math.min(1, I * 0.95);
   ctx.drawImage(beam, 0, Math.max(0, srcY), BEAM_W, Math.min(BEAM_H, len), Math.round(bx - BEAM_W / 2), top, BEAM_W, Math.min(BEAM_H, len));
+  ctx.globalCompositeOperation = "lighter";
   // vault aperture where the beam enters
   ctx.globalAlpha = I * 0.8;
   ctx.drawImage(glowSprite(lr, lg, lb), bx - 110, top - 34, 220, 72);

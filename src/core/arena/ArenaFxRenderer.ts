@@ -17,7 +17,7 @@ import { UNITS } from "@/core/Units";
 import { ArenaFX, POP_LIFE, SHOCK_DURATION, SHOCK_REACH, shockRadius } from "./ArenaFX";
 import { ArenaMood, ARENA_INNER, ARENA_MOODS, hash01, isFrameSolid } from "./ArenaMood";
 import { ORBITS, ORRERY } from "./ArenaBackdrop";
-import { glowSprite, glowSpriteSized } from "./ArenaSprites";
+import { glowSpriteSized } from "./ArenaSprites";
 
 const S = UNITS.WORLD_SIZE;
 const TAU = Math.PI * 2;
@@ -77,12 +77,32 @@ function drawEdgeShade(ctx: CanvasRenderingContext2D, alpha: number): void {
 
 /** Size of the orrery light swell (baked 1:1). */
 const SWELL = 440;
-/** Phase-break bloom behind the boss (baked 1:1 per phase key light) and its white-hot core. */
-const BLOOM = 460;
-const BLOOM_CORE = 200;
+/** Phase-break bloom behind the boss: one sprite per phase key light with a white-hot core, baked 1:1. */
+const BLOOM = 420;
+const bloomCache = new Map<ArenaMood, HTMLCanvasElement>();
+function bloomSprite(mood: ArenaMood): HTMLCanvasElement {
+  let c = bloomCache.get(mood);
+  if (c) return c;
+  c = document.createElement("canvas");
+  c.width = BLOOM;
+  c.height = BLOOM;
+  const ctx = c.getContext("2d")!;
+  const [r, g, b] = mood.lightRGB;
+  const h = BLOOM / 2;
+  const grad = ctx.createRadialGradient(h, h, 0, h, h, h);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.12, "rgba(255,255,255,0.92)");
+  grad.addColorStop(0.3, `rgba(${r},${g},${b},0.5)`);
+  grad.addColorStop(0.62, `rgba(${r},${g},${b},0.14)`);
+  grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, BLOOM, BLOOM);
+  bloomCache.set(mood, c);
+  return c;
+}
 
 let warmStep = 0;
-const WARM_STEPS = 7;
+const WARM_STEPS = 6;
 
 /**
  * Bake the next deferred FX asset (phase-break blooms, orrery swells) so the first phase break
@@ -91,12 +111,15 @@ const WARM_STEPS = 7;
 export function prewarmArenaFxStep(): boolean {
   if (warmStep >= WARM_STEPS) return false;
   const step = warmStep++;
-  if (step === 0) glowSpriteSized(255, 255, 255, BLOOM_CORE);
-  else if (step <= 3) {
-    const [r, g, b] = ARENA_MOODS[step as 1 | 2 | 3].lightRGB;
-    glowSpriteSized(r, g, b, BLOOM);
-  } else {
-    const [r, g, b] = ARENA_MOODS[(step - 3) as 1 | 2 | 3].orbitGlowRGB;
+  if (step < 3) {
+    bloomSprite(ARENA_MOODS[(step + 1) as 1 | 2 | 3]);
+    if (step === 0) {
+      glowSpriteSized(255, 50, 70, 34);
+      glowSpriteSized(255, 244, 246, 60);
+    }
+  }
+  else {
+    const [r, g, b] = ARENA_MOODS[(step - 2) as 1 | 2 | 3].orbitGlowRGB;
     glowSpriteSized(r, g, b, SWELL);
   }
   return warmStep < WARM_STEPS;
@@ -208,20 +231,16 @@ export function drawAmbientMotes(ctx: CanvasRenderingContext2D, mood: ArenaMood,
  */
 export function drawPhaseBloom(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood): void {
   // below ~0.1 the wide bloom is invisible on the field but still costs a 540px additive blit
-  if (fx.shockAge < 0 || fx.flash <= 0.1) return;
-  const x = fx.shockX;
-  const y = fx.shockY;
-  const [r, g, b] = mood.lightRGB;
+  if (fx.shockAge < 0 || fx.flash <= 0.15) return;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = Math.min(1, fx.flash * 1.8);
-  ctx.drawImage(glowSpriteSized(r, g, b, BLOOM), x - BLOOM / 2, y - BLOOM / 2);
-  ctx.globalAlpha = Math.min(1, fx.flash * 1.3);
-  ctx.drawImage(glowSpriteSized(255, 255, 255, BLOOM_CORE), x - BLOOM_CORE / 2, y - BLOOM_CORE / 2);
+  ctx.globalAlpha = Math.min(1, fx.flash * 1.9);
+  ctx.drawImage(bloomSprite(mood), fx.shockX - BLOOM / 2, fx.shockY - BLOOM / 2);
   ctx.restore();
 }
 
 const STREAKS = 24;
+const DUST = 120;
 const streakLen = new Float32Array(STREAKS);
 const streakCos = new Float32Array(STREAKS);
 const streakSin = new Float32Array(STREAKS);
@@ -244,10 +263,9 @@ export function drawShockwave(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: 
   const y = fx.shockY;
   const pal = breakPalette(mood);
   ctx.save();
-  // Additive while the front is young and overlaps the bloom (that is where it reads hotter);
-  // once it has left the boss, source-over strokes look the same on the dark field at a third of
-  // the raster cost.
-  ctx.globalCompositeOperation = age < 0.5 ? "lighter" : "source-over";
+  // Wide bodies are source-over (identical on the dark field at ~40% of the raster cost of an
+  // additive stroke); the white-hot core is additive while young, so it burns over the bloom.
+  ctx.globalCompositeOperation = "source-over";
   ctx.lineCap = "round";
 
   // Leading wipe ring.
@@ -258,14 +276,20 @@ export function drawShockwave(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: 
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     // cool edge (wide, in the phase's key light) -> white-hot core
-    ctx.strokeStyle = pal.light;
-    ctx.globalAlpha = 0.5 * Math.pow(fade, 0.6);
-    ctx.lineWidth = 24 * fade + 4;
+    ctx.strokeStyle = pal.lightDim;
+    ctx.globalAlpha = 0.34 * fade;
+    ctx.lineWidth = 30 * fade + 6;
     ctx.stroke();
+    ctx.strokeStyle = pal.light;
+    ctx.globalAlpha = 0.85 * Math.pow(fade, 0.6);
+    ctx.lineWidth = 14 * fade + 3;
+    ctx.stroke();
+    if (age < 0.6) ctx.globalCompositeOperation = "lighter";
     ctx.strokeStyle = "rgb(255, 255, 255)";
     ctx.globalAlpha = Math.pow(fade, 0.4);
-    ctx.lineWidth = 8 * fade + 2;
+    ctx.lineWidth = 6 * fade + 2;
     ctx.stroke();
+    ctx.globalCompositeOperation = "source-over";
     // thin boss-red inner edge trailing the front
     ctx.beginPath();
     ctx.arc(x, y, Math.max(1, r - 26 - 16 * fade), 0, TAU);
@@ -274,7 +298,7 @@ export function drawShockwave(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: 
     ctx.lineWidth = 3;
     ctx.stroke();
     // speed streaks riding the front (outward) and trailing it (inward), while it is still hot
-    if (fade > 0.45) {
+    if (fade > 0.6) {
       ctx.beginPath();
       for (let i = 0; i < STREAKS; i++) {
         const c = streakCos[i];
@@ -295,7 +319,7 @@ export function drawShockwave(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: 
   const delay = 0.12;
   const dur2 = 1.25;
   const u2 = (age - delay) / dur2;
-  if (u2 > 0 && u2 < 1) {
+  if (u2 > 0 && u2 < 0.55) {
     const r2 = Math.max(2, shockRadius(age, delay, 880, dur2));
     const fade = 1 - u2;
     ctx.beginPath();
@@ -318,20 +342,18 @@ export function drawDebris(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: Are
   const pal = breakPalette(mood);
   const n = fx.debrisCapacity;
   ctx.save();
-  // dust bursting from the vault where stone broke away
+  // dust bursting from the vault where stone broke away (1:1 pre-sized puffs, drifting down)
   if (fx.dustCount > 0) {
-    const dust = glowSprite(120, 128, 142);
+    const dust = glowSpriteSized(120, 128, 142, DUST);
     for (let i = 0; i < fx.dustCount; i++) {
       const a = fx.dustAge[i];
       if (a < 0 || a > 1.1) continue;
-      const k = a / 1.1;
-      const size = 70 + 130 * (1 - Math.pow(1 - k, 2));
-      ctx.globalAlpha = 0.34 * (1 - k);
-      ctx.drawImage(dust, fx.dustX[i] - size / 2, 40 + a * 46 - size * 0.3, size, size * 0.7);
+      ctx.globalAlpha = 0.4 * (1 - a / 1.1);
+      ctx.drawImage(dust, Math.round(fx.dustX[i] - DUST / 2), Math.round(30 + a * 50 - DUST * 0.3));
     }
   }
-  if (fx.debrisAlive > 0) {
-    // motion trails
+  if (fx.debrisAlive > 0 && fx.shockAge >= 0 && fx.shockAge < 0.6) {
+    // motion trails while the burst is fresh
     ctx.globalAlpha = 1;
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
@@ -345,6 +367,8 @@ export function drawDebris(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: Are
     ctx.strokeStyle = pal.debrisTrail;
     ctx.lineWidth = 2;
     ctx.stroke();
+  }
+  if (fx.debrisAlive > 0) {
     // slab bodies
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
@@ -403,8 +427,9 @@ export function drawWipePops(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
   if (fx.popAge < 0 || fx.popCount === 0) return;
   const age = fx.popAge;
   const n = fx.popCount;
-  const red = glowSprite(255, 50, 70);
-  const white = glowSprite(255, 244, 246);
+  // pre-sized sprites: 1:1 blits (resampling a 128px sprite per pop costs more than the blend)
+  const red = glowSpriteSized(255, 50, 70, 34);
+  const white = glowSpriteSized(255, 244, 246, 60);
   let frozen = 0;
   let bursting = 0;
   ctx.save();
@@ -417,12 +442,12 @@ export function drawWipePops(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
     if (local < 0) {
       frozen++;
       ctx.globalAlpha = 0.9;
-      ctx.drawImage(red, x - 17, y - 17, 34, 34);
+      ctx.drawImage(red, Math.round(x - 17), Math.round(y - 17));
     } else if (local <= POP_LIFE) {
       bursting++;
       const fade = 1 - local / POP_LIFE;
       ctx.globalAlpha = fade * fade;
-      ctx.drawImage(white, x - 30, y - 30, 60, 60);
+      ctx.drawImage(white, Math.round(x - 30), Math.round(y - 30));
     }
   }
   ctx.globalCompositeOperation = "source-over";
