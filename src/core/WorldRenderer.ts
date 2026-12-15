@@ -18,6 +18,7 @@ import {
   drawChromaFringe,
   drawDebris,
   drawFlash,
+  drawFloorFlicker,
   drawGrindSparks,
   drawMorphPreview,
   drawPhaseBloom,
@@ -327,6 +328,8 @@ export class WorldRenderer {
     this.staticMap.renderInteriorPlatforms(solids, fx);
     drawSpikeHeat(ctx, hazards, t);
     this.staticMap.renderOnewayPlatforms(onewayPlatforms, springPlatforms, fx);
+    // Heavy impacts: the floor light stutters (value only, the phase's own key light).
+    drawFloorFlicker(ctx, fx, mood);
 
     if (dissolvePlatforms) {
       for (const dp of dissolvePlatforms) drawDissolvePlatform(ctx, dp, mood, t);
@@ -340,15 +343,20 @@ export class WorldRenderer {
 
     drawChromaFringe(ctx, fx, solids, onewayPlatforms);
 
-    // Light behind the fight: the boss's entrance pillar/seal and the phase-break bloom. Both sit
-    // under the entities so the boss reads as a dark silhouette against the light.
+    // Light behind the fight: the boss's entrance pillar/seal and the phase-break corona. Both sit
+    // under the entities so the boss reads as a dark silhouette against the light; the corona
+    // follows the boss so its new form always stands in the dark core.
     const boss = world.boss;
     if (boss && fx.entranceAge >= 0) drawEntranceFlourish(ctx, fx, boss.position.x, ARENA_INNER.bottom, mood);
     if (fx.shockAge >= 0 || fx.debrisAlive > 0) {
       ctx.save();
       this.clipToArena(hazards, true);
-      drawPhaseBloom(ctx, fx, mood);
-      drawDebris(ctx, fx, mood);
+      if (boss) {
+        const bx = boss.previousPosition.x + (boss.position.x - boss.previousPosition.x) * alpha;
+        const by = boss.previousPosition.y + (boss.position.y - boss.previousPosition.y) * alpha;
+        drawPhaseBloom(ctx, fx, mood, bx, by);
+      }
+      drawDebris(ctx, fx);
       ctx.restore();
     }
 

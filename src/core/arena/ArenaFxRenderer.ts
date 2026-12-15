@@ -2,10 +2,11 @@
  * Draws the simulation-clocked arena spectacle held in ArenaFX.
  *
  * World-space passes (under the shake translate, clipped to the arena by the caller):
- *   reactive backdrop (orrery flare on boss hits / phase breaks), the dark edge pulse (phase-break
- *   inhale, P3 heartbeat), ghost footholds while the arena morphs, the phase-break bloom and stone
- *   debris (behind the entities), shockwave rings, projectile-wipe pops, grinding sparks, a neutral
- *   echo fringe on the arena geometry.
+ *   reactive orrery (its line art flares and swells on every boss attack commit, boss hit and phase
+ *   break), the floor-light stutter on heavy impacts, the dark edge pulse (phase-break inhale, P3
+ *   heartbeat), ghost footholds while the arena morphs, the phase-break eclipse corona and plain
+ *   stone debris (behind the entities), shockwave rings, projectile-wipe shatters, grinding sparks,
+ *   a neutral echo fringe on the arena geometry.
  * Screen-space passes (identity transform): the white flash.
  *
  * Chromatic grammar: the break's light is the new phase's own key light (P1 moonlight, P2 ice,
@@ -18,8 +19,8 @@ import { Rectangle } from "@/core/Interfaces";
 import { UNITS } from "@/core/Units";
 import { ArenaFX, POP_LIFE, SHOCK_DURATION, SHOCK_REACH, shockRadius } from "./ArenaFX";
 import { ArenaMood, ARENA_INNER, ARENA_MOODS, hash01, isFrameSolid } from "./ArenaMood";
-import { ORBITS, ORRERY } from "./ArenaBackdrop";
-import { glowSpriteSized } from "./ArenaSprites";
+import { archRimPath, ORBITS, ORRERY } from "./ArenaBackdrop";
+import { glowSpriteSized, verticalRamp } from "./ArenaSprites";
 
 const S = UNITS.WORLD_SIZE;
 const TAU = Math.PI * 2;
@@ -79,8 +80,14 @@ function drawEdgeShade(ctx: CanvasRenderingContext2D, alpha: number): void {
 
 /** Size of the orrery light swell (baked 1:1). */
 const SWELL = 440;
-/** Phase-break bloom behind the boss: one sprite per phase key light with a white-hot core, baked 1:1. */
+/**
+ * Phase-break bloom behind the boss: an eclipse corona per phase key light, baked 1:1. The core is
+ * HOLLOW (the boss's new form stands in a dark disc) and the white-hot light starts just outside
+ * the silhouette, so the form reads as a crisp backlit shape instead of dissolving in the flash.
+ */
 const BLOOM = 420;
+/** Radius of the dark core the boss stands in (just outside its silhouette). */
+const BLOOM_HOLE = 0.27;
 const bloomCache = new Map<ArenaMood, HTMLCanvasElement>();
 function bloomSprite(mood: ArenaMood): HTMLCanvasElement {
   let c = bloomCache.get(mood);
@@ -92,16 +99,20 @@ function bloomSprite(mood: ArenaMood): HTMLCanvasElement {
   const [r, g, b] = mood.lightRGB;
   const h = BLOOM / 2;
   const grad = ctx.createRadialGradient(h, h, 0, h, h, h);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.12, "rgba(255,255,255,0.92)");
-  grad.addColorStop(0.3, `rgba(${r},${g},${b},0.5)`);
-  grad.addColorStop(0.62, `rgba(${r},${g},${b},0.14)`);
+  grad.addColorStop(0, `rgba(${r},${g},${b},0)`);
+  grad.addColorStop(BLOOM_HOLE, `rgba(${r},${g},${b},0)`);
+  grad.addColorStop(BLOOM_HOLE + 0.08, `rgba(${r},${g},${b},0.34)`);
+  grad.addColorStop(BLOOM_HOLE + 0.14, "rgba(255,255,255,0.72)");
+  grad.addColorStop(BLOOM_HOLE + 0.24, `rgba(${r},${g},${b},0.4)`);
+  grad.addColorStop(0.72, `rgba(${r},${g},${b},0.11)`);
   grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, BLOOM, BLOOM);
   bloomCache.set(mood, c);
   return c;
 }
+/** Dark backplate under the corona's core: separates the new form from the light by value. */
+const BACKPLATE = 240;
 
 let warmStep = 0;
 const WARM_STEPS = 6;
@@ -118,6 +129,7 @@ export function prewarmArenaFxStep(): boolean {
     if (step === 0) {
       glowSpriteSized(255, 50, 70, 34);
       glowSpriteSized(255, 244, 246, 60);
+      glowSpriteSized(0, 0, 0, BACKPLATE);
     }
   }
   else {
@@ -131,36 +143,82 @@ export function prewarmArenaFxStep(): boolean {
 interface BreakPalette {
   light: string;
   lightDim: string;
-  debrisBody: string;
-  debrisTrail: string;
 }
 const breakPalettes = new Map<ArenaMood, BreakPalette>();
 function breakPalette(mood: ArenaMood): BreakPalette {
   let p = breakPalettes.get(mood);
   if (!p) {
     const [r, g, b] = mood.lightRGB;
-    const [h, sat, l] = mood.stoneBase;
     p = {
       light: `rgb(${r}, ${g}, ${b})`,
       lightDim: `rgb(${(r * 0.62) | 0}, ${(g * 0.62) | 0}, ${(b * 0.62) | 0})`,
-      debrisBody: `hsl(${h}, ${sat + 4}%, ${Math.min(52, l + 24)}%)`,
-      debrisTrail: `rgba(${r}, ${g}, ${b}, 0.32)`,
     };
     breakPalettes.set(mood, p);
   }
   return p;
 }
 
-/** Orrery flare (boss hits, phase breaks, P3 heartbeat) behind the platforms. Caller clips to the arena. */
+/** Debris is plain stone in every phase: neutral grey slabs with a pale lit edge (no phase tint). */
+const DEBRIS_BODY = "hsl(214, 6%, 42%)";
+const DEBRIS_SHADE = "hsl(216, 7%, 24%)";
+const DEBRIS_EDGE = "hsl(210, 10%, 80%)";
+const DEBRIS_TRAIL = "rgba(190, 196, 206, 0.3)";
+
+/** Seconds between successive orbits answering a combat beat (inner ring first: a ripple outward). */
+const RING_LAG = 0.03;
+/** Share of a beat every orbit takes instantly; the ripple carries the rest outward ring by ring. */
+const RING_BASE = 0.62;
+/** How far (world px) the orrery line art swells on a full-strength beat. */
+const ORBIT_GROW = 4.5;
+/** Planet node radius per orbit (matches the baked backdrop). */
+const NODE_R = [5, 7, 9, 5, 7];
+/** Planet node angle on each orbit (unit circle, matches the baked backdrop) and each orbit's tilt. */
+const nodeCos = new Float32Array(ORBITS.length);
+const nodeSin = new Float32Array(ORBITS.length);
+const rotCos = new Float32Array(ORBITS.length);
+const rotSin = new Float32Array(ORBITS.length);
+/** Ripple order of each orbit (by size): inner rings answer a beat first. */
+const ringOrder = new Uint8Array(ORBITS.length);
+for (let i = 0; i < ORBITS.length; i++) {
+  const [rx, ry, rot] = ORBITS[i];
+  const a = 0.7 + i * 1.9;
+  nodeCos[i] = Math.cos(a);
+  nodeSin[i] = Math.sin(a);
+  rotCos[i] = Math.cos(rot);
+  rotSin[i] = Math.sin(rot);
+  let order = 0;
+  for (let k = 0; k < ORBITS.length; k++) if (ORBITS[k][0] + ORBITS[k][1] < rx + ry) order++;
+  ringOrder[i] = order;
+}
+const TICKS = 72;
+const tickCos = new Float32Array(TICKS);
+const tickSin = new Float32Array(TICKS);
+for (let i = 0; i < TICKS; i++) {
+  tickCos[i] = Math.cos((i / TICKS) * TAU);
+  tickSin[i] = Math.sin((i / TICKS) * TAU);
+}
+
+/**
+ * The arena answers the fight (caller clips to the arena; drawn behind the stone):
+ *  - every boss attack commit and every boss hit, the orrery's line art flares and swells ~4px,
+ *    ring by ring from the centre outward (a ripple), its planet nodes and graduation ticks catch
+ *    the light and the near arches' rims brighten;
+ *  - phase breaks and the P3 heartbeat drive the same art plus a soft cool swell at the centre.
+ * Value only, in the phase's own cool line colour (never red). Source-over strokes: additive path
+ * strokes are ~3x slower in software raster and look identical on the dark field.
+ */
 export function drawReactiveBackdrop(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood, t: number): void {
   const beat = mood.heartbeat ? heartbeat(t) : 0;
-  const hit = Math.min(1, fx.bossPulse * 0.55 + fx.phasePulse * 0.9);
-  const flare = Math.min(1, hit + beat * 0.3);
-  if (flare <= 0.02) return;
+  const legacy = Math.min(1, fx.bossPulse * 0.3 + fx.phasePulse * 0.62);
+  const react = fx.reactLevel(0);
+  const flare = Math.min(1, Math.max(react, legacy) + beat * 0.3);
+  // the outermost ring answers last: keep drawing while it is still lit
+  const tail = fx.reactLevel(RING_LAG * (ORBITS.length - 1));
+  if (flare <= 0.02 && tail <= 0.02) return;
   ctx.save();
-  // Cool light swelling from the orrery: boss hits, phase breaks and (P3) every heartbeat.
-  // Baked at final size and blitted 1:1 (a scaled glow costs ~6x more in software raster).
-  const swell = hit * 0.22 + beat * 0.09;
+  // Cool light swelling from the orrery (baked at final size, blitted 1:1): phase breaks and the P3
+  // heartbeat only. Commits and hits are carried by the line art alone (cheaper, and crisper).
+  const swell = legacy * 0.22 + beat * 0.09;
   if (swell > 0.008) {
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = Math.min(1, swell);
@@ -168,19 +226,93 @@ export function drawReactiveBackdrop(ctx: CanvasRenderingContext2D, fx: ArenaFX,
     ctx.drawImage(glowSpriteSized(r, g, b, SWELL), ORRERY.x - SWELL / 2, ORRERY.y - SWELL / 2);
     ctx.globalCompositeOperation = "source-over";
   }
-  // Orbit rings flare outward one after another (source-over strokes: additive path strokes are
-  // ~3x slower in software raster and identical on a near-black field).
-  ctx.strokeStyle = orbitColor(mood);
-  ctx.lineWidth = 2;
+  const col = orbitColor(mood);
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
+  ctx.lineCap = "round";
+  // Orbit rings: each answers a beat a little after the one inside it, swelling outward as it flares.
   for (let i = 0; i < ORBITS.length; i++) {
-    const lag = Math.max(0, Math.min(1, flare * 1.4 - i * 0.12));
-    if (lag * 0.2 < 0.015) continue;
     const [rx, ry, rot] = ORBITS[i];
-    ctx.globalAlpha = lag * 0.2;
+    const order = ringOrder[i];
+    const beatLvl = Math.max(react * RING_BASE, fx.reactLevel(order * RING_LAG));
+    const lvl = Math.min(1, Math.max(beatLvl, legacy - order * 0.08) + beat * 0.3);
+    if (lvl < 0.02) continue;
+    const g = ORBIT_GROW * lvl;
     ctx.beginPath();
-    ctx.ellipse(ORRERY.x, ORRERY.y, rx, ry, rot, 0, TAU);
+    ctx.ellipse(ORRERY.x, ORRERY.y, rx + g, ry + g, rot, 0, TAU);
+    // one stroke per orbit (path tessellation, not fill area, dominates the cost of an ellipse):
+    // it thickens a little as it flares
+    ctx.globalAlpha = Math.min(1, 0.58 * lvl);
+    ctx.lineWidth = 1.5 + 1.1 * lvl;
+    ctx.stroke();
+    // its planet node rides the swollen orbit and lights up
+    const px = nodeCos[i] * (rx + g);
+    const py = nodeSin[i] * (ry + g);
+    const nx = ORRERY.x + px * rotCos[i] - py * rotSin[i];
+    const ny = ORRERY.y + px * rotSin[i] + py * rotCos[i];
+    ctx.globalAlpha = Math.min(1, 0.8 * lvl);
+    ctx.beginPath();
+    ctx.arc(nx, ny, NODE_R[i] + 1.5 * lvl, 0, TAU);
+    ctx.fill();
+  }
+  // Graduation ticks on the great circle (r 292) flare with it in the ripple.
+  const tl = Math.min(1, Math.max(react * RING_BASE, fx.reactLevel(RING_LAG * 3), legacy) + beat * 0.25);
+  if (tl > 0.03) {
+    const g = ORBIT_GROW * tl;
+    ctx.globalAlpha = Math.min(1, 0.55 * tl);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < TICKS; i++) {
+      const r0 = 292 + g;
+      const r1 = (i % 6 === 0 ? 312 : 301) + g * 1.4;
+      ctx.moveTo(ORRERY.x + tickCos[i] * r0, ORRERY.y + tickSin[i] * r0);
+      ctx.lineTo(ORRERY.x + tickCos[i] * r1, ORRERY.y + tickSin[i] * r1);
+    }
     ctx.stroke();
   }
+  // The near arches' inner rims catch the same light, last (they are the outermost line art).
+  const al = Math.min(1, Math.max(react * RING_BASE, tail, legacy) + beat * 0.2);
+  if (al > 0.03) {
+    ctx.strokeStyle = mood.rimLight;
+    ctx.globalAlpha = Math.min(1, 0.42 * al);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    archRimPath(ctx, -1, 2 * al);
+    archRimPath(ctx, 1, 2 * al);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Floor glow ramp per mood (1x64, stretched): transparent above, the phase's key light at the floor. */
+const floorRamps = new Map<ArenaMood, HTMLCanvasElement>();
+function floorRamp(mood: ArenaMood): HTMLCanvasElement {
+  let c = floorRamps.get(mood);
+  if (!c) {
+    const [r, g, b] = mood.lightRGB;
+    c = verticalRamp(`rgba(${r}, ${g}, ${b}, 0)`, `rgba(${r}, ${g}, ${b}, 0.5)`, `rgba(${r}, ${g}, ${b}, 0.08)`);
+    floorRamps.set(mood, c);
+  }
+  return c;
+}
+const FLOOR_GLOW_H = 170;
+
+/**
+ * Heavy impacts (slams, swipes, lunges, the phase break): the floor light stutters like a struck
+ * lamp. A low band of the phase's key light washes up from the floor and the floor's lit lip
+ * flashes, gated by a deterministic 30Hz stutter. Value only. Caller clips to the arena.
+ */
+export function drawFloorFlicker(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood): void {
+  const f = fx.impactLevel();
+  if (f < 0.02) return;
+  ctx.save();
+  // source-over: a stretched additive ramp costs ~20x more in software raster, and pale light over
+  // the near-black field reads the same
+  ctx.globalAlpha = Math.min(1, f * 0.85);
+  ctx.drawImage(floorRamp(mood), IN_L, ARENA_INNER.bottom - FLOOR_GLOW_H, IN_W, FLOOR_GLOW_H);
+  ctx.globalAlpha = Math.min(1, f * 1.2);
+  ctx.fillStyle = mood.rimLight;
+  ctx.fillRect(IN_L, ARENA_INNER.bottom - 3, IN_W, 3);
   ctx.restore();
 }
 
@@ -227,17 +359,21 @@ export function drawAmbientMotes(ctx: CanvasRenderingContext2D, mood: ArenaMood,
 }
 
 /**
- * The break's light source, drawn BEHIND the entities: a white-hot core and a wide bloom in the new
- * phase's key light, centred on the boss. The boss stays a dark silhouette against it (backlit),
- * and the bloom is the flash remnant that still owns the frame a third of a second later.
+ * The break's light source, drawn BEHIND the entities and centred on the boss (it follows the
+ * boss): a dark backplate under an eclipse corona in the new phase's key light. The boss's new form
+ * stands in the dark core, rim-lit by the corona, so it reads as a crisp silhouette at the very
+ * moment the flash remnant still owns the frame.
  */
-export function drawPhaseBloom(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood): void {
-  // below ~0.1 the wide bloom is invisible on the field but still costs a 540px additive blit
-  if (fx.shockAge < 0 || fx.flash <= 0.15) return;
+export function drawPhaseBloom(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood, bossX: number, bossY: number): void {
+  // below ~0.1 the wide bloom is invisible on the field but still costs a 420px additive blit
+  if (fx.shockAge < 0 || fx.flash <= 0.12) return;
+  const k = Math.min(1, fx.flash * 1.9);
   ctx.save();
+  ctx.globalAlpha = Math.min(0.8, k * 0.95);
+  ctx.drawImage(glowSpriteSized(0, 0, 0, BACKPLATE), Math.round(bossX - BACKPLATE / 2), Math.round(bossY - BACKPLATE / 2));
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = Math.min(1, fx.flash * 1.9);
-  ctx.drawImage(bloomSprite(mood), fx.shockX - BLOOM / 2, fx.shockY - BLOOM / 2);
+  ctx.globalAlpha = k;
+  ctx.drawImage(bloomSprite(mood), Math.round(bossX - BLOOM / 2), Math.round(bossY - BLOOM / 2));
   ctx.restore();
 }
 
@@ -339,9 +475,8 @@ export function drawShockwave(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: 
  * the vault, each a small irregular slab with a lit edge and a short motion trail, plus dust where
  * the vault broke. One fill path, one stroke path, one trail path for the whole pool.
  */
-export function drawDebris(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood): void {
+export function drawDebris(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
   if (fx.debrisAlive === 0 && fx.dustCount === 0) return;
-  const pal = breakPalette(mood);
   const n = fx.debrisCapacity;
   ctx.save();
   // dust bursting from the vault where stone broke away (1:1 pre-sized puffs, drifting down)
@@ -366,21 +501,24 @@ export function drawDebris(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: Are
       ctx.moveTo(fx.debrisX[i], fx.debrisY[i]);
       ctx.lineTo(fx.debrisX[i] - fx.debrisVX[i] * 0.035, fx.debrisY[i] - fx.debrisVY[i] * 0.035);
     }
-    ctx.strokeStyle = pal.debrisTrail;
+    ctx.strokeStyle = DEBRIS_TRAIL;
     ctx.lineWidth = 2;
     ctx.stroke();
   }
   if (fx.debrisAlive > 0) {
-    // slab bodies
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const life = fx.debrisLife[i];
-      if (life <= 0) continue;
-      const size = fx.debrisSize[i] * Math.min(1, life / 0.35);
-      shardPath(ctx, fx.debrisX[i], fx.debrisY[i], size, fx.debrisRot[i], fx.debrisShape[i], false);
+    // slab bodies: a dark under-shade offset below each shard, then the stone face
+    for (let pass = 0; pass < 2; pass++) {
+      const off = pass === 0 ? 1.6 : 0;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const life = fx.debrisLife[i];
+        if (life <= 0) continue;
+        const size = fx.debrisSize[i] * Math.min(1, life / 0.35);
+        shardPath(ctx, fx.debrisX[i] + off, fx.debrisY[i] + off, size, fx.debrisRot[i], fx.debrisShape[i], false);
+      }
+      ctx.fillStyle = pass === 0 ? DEBRIS_SHADE : DEBRIS_BODY;
+      ctx.fill();
     }
-    ctx.fillStyle = pal.debrisBody;
-    ctx.fill();
     // lit edge (the face catching the phase's key light)
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
@@ -389,7 +527,7 @@ export function drawDebris(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: Are
       const size = fx.debrisSize[i] * Math.min(1, life / 0.35);
       shardPath(ctx, fx.debrisX[i], fx.debrisY[i], size, fx.debrisRot[i], fx.debrisShape[i], true);
     }
-    ctx.strokeStyle = mood.rimLight;
+    ctx.strokeStyle = DEBRIS_EDGE;
     ctx.lineWidth = 1.6;
     ctx.stroke();
   }
@@ -419,11 +557,23 @@ function shardPath(ctx: CanvasRenderingContext2D, x: number, y: number, size: nu
   ctx.closePath();
 }
 
+/** Shards thrown by each wiped bullet, and the spark flecks that fly further. */
+const POP_SHARDS = 4;
+/** Fraction of a burst's life its shards stay white-hot before cooling to boss red. */
+const POP_HOT = 0.2;
+const POP_FLECKS = 3;
+const SHARD_STEP = TAU / POP_SHARDS;
+const FLECK_STEP = TAU / POP_FLECKS;
+/** Golden-angle spin per pop so neighbouring bursts never line up into a pattern. */
+const POP_SPIN = 2.39996;
+
 /**
- * Every wiped bullet freezes as a hot ember when the front passes, cracks (a shivering white glint)
- * for a beat, then bursts: white core flash, an expanding ring, a star glint and red shards. The
- * bursts are staggered around the ring so the wipe reads as a cascade. Glows are per-pop blits;
- * every stroke family is batched into a single path for the whole pool.
+ * Projectile wipe, read as the boss's ammunition shattering (never as a lock-on reticle: no rings,
+ * no crosshair glints). The front freezes each bullet as a small boss-red ember that shivers while a
+ * single jagged white crack grows across it; then it bursts: a brief soft white flash, four
+ * shards (white-hot for their first frames, then red) flung outward and sinking, and pale flecks.
+ * Staggered around the ring so the wipe reads as a cascade. Glows are per-pop 1:1 blits; every
+ * shape family is one batched path for the whole pool.
  */
 export function drawWipePops(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
   if (fx.popAge < 0 || fx.popCount === 0) return;
@@ -443,85 +593,106 @@ export function drawWipePops(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
     const y = fx.popY[i];
     if (local < 0) {
       frozen++;
-      ctx.globalAlpha = 0.9;
+      ctx.globalAlpha = 0.7;
       ctx.drawImage(red, Math.round(x - 17), Math.round(y - 17));
     } else if (local <= POP_LIFE) {
       bursting++;
-      const fade = 1 - local / POP_LIFE;
-      ctx.globalAlpha = fade * fade;
-      ctx.drawImage(white, Math.round(x - 30), Math.round(y - 30));
+      const flash = 1 - local / (POP_LIFE * 0.4);
+      if (flash > 0) {
+        ctx.globalAlpha = flash * flash * 0.85;
+        ctx.drawImage(white, Math.round(x - 30), Math.round(y - 30));
+      }
     }
   }
   ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
   ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   if (frozen > 0) {
-    // ember cores + crack glints growing (and shivering) as each burst approaches; the glints are
-    // axis-aligned, so they are plain rect fills (no path stroking)
-    ctx.fillStyle = "rgb(255, 240, 244)";
+    // frozen ember: a small red shard (the bullet's own diamond), shivering harder as it cracks
+    ctx.fillStyle = "rgb(255, 96, 116)";
+    ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const local = age - fx.popDelay[i];
       if (local >= 0) continue;
       const crack = Math.max(0, 1 + local / 0.16);
       const x = fx.popX[i] + Math.sin(fx.time * 95 + i * 1.7) * 1.6 * crack;
       const y = fx.popY[i];
-      ctx.globalAlpha = 1;
-      ctx.fillRect(x - 3, y - 3, 6, 6);
-      if (crack <= 0) continue;
-      const len = 4 + 14 * crack;
-      ctx.globalAlpha = 0.55 + 0.45 * crack;
-      ctx.fillRect(x - len, y - 0.8, len * 2, 1.6);
-      ctx.fillRect(x - 0.8, y - len, 1.6, len * 2);
+      ctx.moveTo(x, y - 6.5);
+      ctx.lineTo(x + 3.6, y);
+      ctx.lineTo(x, y + 6.5);
+      ctx.lineTo(x - 3.6, y);
+      ctx.closePath();
     }
-  }
-  if (bursting > 0) {
-    // expanding rings
-    ctx.globalAlpha = 0.95;
-    ctx.strokeStyle = "rgb(255, 240, 244)";
-    ctx.lineWidth = 3;
+    ctx.fill();
+    // one jagged white crack growing across each ember as its burst approaches
+    ctx.strokeStyle = "rgb(255, 246, 240)";
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const local = age - fx.popDelay[i];
-      if (local < 0 || local > POP_LIFE * 0.8) continue;
-      const k = local / POP_LIFE;
-      const r = 6 + 40 * (1 - Math.pow(1 - k, 3));
-      ctx.moveTo(fx.popX[i] + r, fx.popY[i]);
-      ctx.arc(fx.popX[i], fx.popY[i], r, 0, TAU);
+      if (local >= 0) continue;
+      const crack = 1 + local / 0.16;
+      if (crack <= 0) continue;
+      const x = fx.popX[i] + Math.sin(fx.time * 95 + i * 1.7) * 1.6 * crack;
+      const y = fx.popY[i];
+      const len = 2 + 7 * crack;
+      ctx.moveTo(x - len * 0.6, y - len * 0.75);
+      ctx.lineTo(x - 0.8, y - 0.6);
+      ctx.lineTo(x + 1.4, y + 1.2);
+      ctx.lineTo(x + len * 0.55, y + len * 0.8);
     }
     ctx.stroke();
-    // star glints (shrinking; axis-aligned rect fills)
-    ctx.fillStyle = "rgb(255, 255, 255)";
+  }
+  if (bursting > 0) {
+    // shards: thin slivers flung outward (decelerating, then sinking), shrinking to nothing; white-hot
+    // for their first frames, then boss red. Two batched fills (hot, then red).
+    for (let pass = 0; pass < 2; pass++) {
+      const hot = pass === 0;
+      let any = 0;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const local = age - fx.popDelay[i];
+        if (local < 0 || local > POP_LIFE) continue;
+        const k = local / POP_LIFE;
+        if (hot !== k < POP_HOT) continue;
+        any++;
+        const out = 4 + 40 * (1 - Math.pow(1 - k, 2.5));
+        const size = 1.2 + 6.5 * (1 - k);
+        const sink = 46 * k * k;
+        const x = fx.popX[i];
+        const y = fx.popY[i];
+        for (let sh = 0; sh < POP_SHARDS; sh++) {
+          const ang = i * POP_SPIN + sh * SHARD_STEP + (((i * 7 + sh * 13) % 11) / 11 - 0.5) * 0.7;
+          const c = Math.cos(ang);
+          const sn = Math.sin(ang);
+          const bx = x + c * out;
+          const by = y + sn * out + sink;
+          ctx.moveTo(bx + c * size * 1.9, by + sn * size * 1.9);
+          ctx.lineTo(bx - sn * size * 0.42, by + c * size * 0.42);
+          ctx.lineTo(bx + sn * size * 0.42, by - c * size * 0.42);
+          ctx.closePath();
+        }
+      }
+      if (any > 0) {
+        ctx.fillStyle = hot ? "rgb(255, 238, 232)" : "rgb(255, 64, 92)";
+        ctx.fill();
+      }
+    }
+    // pale flecks thrown further than the shards, falling and fading
+    ctx.fillStyle = "rgb(236, 240, 248)";
     for (let i = 0; i < n; i++) {
       const local = age - fx.popDelay[i];
       if (local < 0 || local > POP_LIFE) continue;
       const k = local / POP_LIFE;
-      const g = 6 + 46 * (1 - k) * (1 - k);
-      const x = fx.popX[i];
-      const y = fx.popY[i];
-      ctx.globalAlpha = Math.min(1, (1 - k) * 1.4);
-      ctx.fillRect(x - g, y - 1, g * 2, 2);
-      ctx.fillRect(x - 1, y - g * 0.7, 2, g * 1.4);
-    }
-    // boss-red shards flung outward from each burst
-    ctx.globalAlpha = 0.95;
-    ctx.strokeStyle = "rgb(255, 64, 92)";
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const local = age - fx.popDelay[i];
-      if (local < 0 || local > POP_LIFE * 0.85) continue;
-      const k = local / POP_LIFE;
-      const r = 6 + 40 * (1 - Math.pow(1 - k, 3));
-      const x = fx.popX[i];
-      const y = fx.popY[i];
-      for (let sh = 0; sh < 3; sh++) {
-        const ang = (sh * TAU) / 3 + i * 0.9;
-        const c = Math.cos(ang);
-        const sn = Math.sin(ang);
-        ctx.moveTo(x + c * r * 0.8, y + sn * r * 0.8);
-        ctx.lineTo(x + c * (r * 1.45 + 8), y + sn * (r * 1.45 + 8));
+      const out = 8 + 64 * (1 - Math.pow(1 - k, 2));
+      const sink = 90 * k * k;
+      ctx.globalAlpha = 1 - k;
+      for (let f = 0; f < POP_FLECKS; f++) {
+        const ang = i * POP_SPIN + 0.5 + f * FLECK_STEP;
+        ctx.fillRect(fx.popX[i] + Math.cos(ang) * out - 1, fx.popY[i] + Math.sin(ang) * out + sink - 1, 2, 2);
       }
     }
-    ctx.stroke();
   }
   ctx.restore();
 }

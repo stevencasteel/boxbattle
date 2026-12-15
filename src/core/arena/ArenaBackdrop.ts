@@ -5,7 +5,7 @@
  * colonnade, drifting fog, near gothic arches framing the arena, light shafts (P2+), floor mist,
  * motes and a vignette. One opaque 1000x1000 canvas is baked per phase mood and reused; combat
  * reactivity (orrery flare on boss hits, the P3 dark heartbeat) is layered on top by ArenaFxRenderer.
- * Each phase bakes its own palette (P1 blue-grey moonlight, P2 violet-black under ice light, P3
+ * Each phase bakes its own palette (P1 blue-grey moonlight, P2 storm-steel slate under ice light, P3
  * near-black with stark white shafts and a cold silver rim), always low-saturation and darker per
  * phase, so the field escalates by value and never competes with a signal hue.
  */
@@ -26,6 +26,23 @@ export const ORBITS: ReadonlyArray<readonly [number, number, number]> = [
   [196, 196, 0],
   [96, 96, 0],
 ];
+
+/** Near gothic arches: pier width and the height at which each arch springs from its pier. */
+const PIER_W = 64;
+const ARCH_SPRING = 330;
+
+/**
+ * Inner curve (intrados) of the near arch on one side (-1 left, +1 right): sweeps from the vault
+ * down to the spring point and runs down the pier. Appended to the current path (no beginPath).
+ * Shared with the reactive pass, which flares this line art on combat beats.
+ */
+export function archRimPath(ctx: CanvasRenderingContext2D, side: -1 | 1, grow = 0): void {
+  const edge = side < 0 ? ARENA_INNER.left : ARENA_INNER.right;
+  const pierInner = edge - side * (PIER_W + grow);
+  ctx.moveTo(edge - side * (300 + grow), 0);
+  ctx.quadraticCurveTo(pierInner + side * -24, 50, pierInner, ARCH_SPRING);
+  ctx.lineTo(pierInner, ARENA_INNER.bottom);
+}
 
 /**
  * Light shafts falling through the vault from the upper left: top x, top width, bottom width,
@@ -176,11 +193,11 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
   ctx.globalAlpha = 1;
 
   // 6. Near gothic arches framing the arena (darkest silhouettes, rim-lit on the inner curve).
-  for (const side of [-1, 1]) {
+  for (const side of [-1, 1] as const) {
     const edge = side < 0 ? ARENA_INNER.left : ARENA_INNER.right;
-    const pierW = 64;
+    const pierW = PIER_W;
     const pierInner = edge - side * pierW;
-    const spring = 330;
+    const spring = ARCH_SPRING;
     ctx.fillStyle = mood.archFill;
     ctx.beginPath();
     ctx.moveTo(edge, 0);
@@ -194,9 +211,7 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
     ctx.strokeStyle = mood.archRim;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(edge - side * 300, 0);
-    ctx.quadraticCurveTo(pierInner + side * -24, 50, pierInner, spring);
-    ctx.lineTo(pierInner, ARENA_INNER.bottom);
+    archRimPath(ctx, side);
     ctx.stroke();
     // pier courses
     ctx.fillStyle = "rgba(0,0,0,0.35)";

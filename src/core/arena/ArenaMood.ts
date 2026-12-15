@@ -6,8 +6,9 @@
  * logic all have to stay readable on top of it, including in greyscale). Escalation is still carried
  * by VALUE: every phase is darker and higher-contrast than the last.
  *   P1 composed: cool blue-grey stone under soft moonlight (the lightest, calmest field).
- *   P2 pressure: the room sinks into violet-black; every rim, shaft and orbit is lit by a cold
- *      ice light, and structural fractures (dark, no glow) open in the slabs.
+ *   P2 pressure: the room sinks into a cold storm-steel slate; every rim, shaft and orbit is lit
+ *      by a pale ice light, and structural fractures (dark, no glow) open in the slabs. Never
+ *      violet: that hue belongs to heal / resolve.
  *   P3 eclipse : near-black stone, stark white light shafts through the vault, a cold silver
  *      vignette at the edges of the room and a dark heartbeat that tightens it on every beat.
  * Every colour string is precomputed so render paths never build strings per frame.
@@ -96,34 +97,35 @@ export const ARENA_MOODS: Record<ArenaPhase, ArenaMood> = {
   },
   2: {
     phase: 2,
-    // Violet-black depth, every edge caught by a cold ice light.
-    skyTop: "hsl(272, 36%, 4.2%)",
-    skyMid: "hsl(268, 34%, 9.5%)",
-    skyLow: "hsl(282, 40%, 3.6%)",
-    farCourse: "hsla(268, 34%, 72%, 0.04)",
-    farPillar: "hsl(266, 22%, 10%)",
-    farPillarEdge: "hsla(186, 72%, 82%, 0.17)",
-    fog: "hsla(272, 34%, 17%, 0.36)",
-    archFill: "hsl(272, 32%, 4%)",
-    archRim: "hsla(186, 78%, 80%, 0.36)",
-    orbitLine: "hsla(188, 52%, 78%, 0.13)",
-    orbitGlowRGB: [150, 226, 248],
-    orreryHalo: 0.3,
-    depthGlowRGB: [92, 40, 150],
-    stoneBase: [266, 15, 12.5],
-    rimLight: "hsl(185, 82%, 80%)",
-    rimSoft: "hsla(185, 82%, 76%, 0.3)",
-    undersideLight: "hsla(280, 44%, 62%, 0.15)",
+    // Cold storm-steel: the room sinks into a blue-green slate darkness and every edge is caught by
+    // a pale ice light. Kept off violet entirely (violet is reserved for heal / resolve).
+    skyTop: "hsl(203, 30%, 4.2%)",
+    skyMid: "hsl(197, 24%, 9.6%)",
+    skyLow: "hsl(206, 32%, 3.6%)",
+    farCourse: "hsla(194, 26%, 74%, 0.04)",
+    farPillar: "hsl(199, 17%, 10%)",
+    farPillarEdge: "hsla(188, 56%, 84%, 0.17)",
+    fog: "hsla(198, 28%, 18%, 0.36)",
+    archFill: "hsl(203, 26%, 4%)",
+    archRim: "hsla(188, 60%, 82%, 0.36)",
+    orbitLine: "hsla(190, 44%, 80%, 0.13)",
+    orbitGlowRGB: [168, 228, 244],
+    orreryHalo: 0.26,
+    depthGlowRGB: [44, 92, 112],
+    stoneBase: [201, 11, 12.5],
+    rimLight: "hsl(188, 62%, 82%)",
+    rimSoft: "hsla(188, 62%, 78%, 0.3)",
+    undersideLight: "hsla(196, 34%, 64%, 0.14)",
     fractures: 1,
-    fractureCatch: "hsla(186, 64%, 82%, 0.18)",
-    floorHaze: "hsla(274, 40%, 28%, 0.18)",
+    fractureCatch: "hsla(190, 50%, 84%, 0.18)",
+    floorHaze: "hsla(198, 34%, 30%, 0.16)",
     shafts: 0.05,
-    lightRGB: [168, 232, 252],
-    vignette: "rgba(8, 2, 16, 0.88)",
+    lightRGB: [184, 232, 248],
+    vignette: "rgba(1, 7, 11, 0.88)",
     vignetteInner: 0.42,
     edgeGlow: null,
     heartbeat: false,
-    mote: "hsla(188, 64%, 86%, ",
+    mote: "hsla(190, 50%, 86%, ",
   },
   3: {
     phase: 3,

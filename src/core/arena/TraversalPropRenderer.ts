@@ -1,7 +1,8 @@
 /**
  * Traversal props drawn in the arena layer, obeying the chromatic grammar:
- *  - Dash-reset gate: GREEN (player agency) four-point star with converging chevrons. It never
- *    rotates, so it can never read as a square (the player is the only perfect square).
+ *  - Dash-reset gate: GREEN (player agency) pickup: a bobbing four-point star with a "»" dash
+ *    glyph and a circling refresh arrow (↻): it gives the dash back. It never rotates, so it can
+ *    never read as a square (the player is the only perfect square).
  *  - Pogo post: purely VIOLET (resolve) faceted crystal with a bobbing down-arrow cue: strike down.
  *  - Dissolve platform: brittle segmented stone; cracks in YELLOW only while it warns, then gone,
  *    with a faint ghost outline showing where it will return.
@@ -34,82 +35,125 @@ function starPath(ctx: CanvasRenderingContext2D, R: number, r: number) {
   ctx.closePath();
 }
 
+/** Seconds for the gate's refresh arrow to sweep once around (slow: a pickup idles, it never hunts). */
+const REFRESH_PERIOD = 2.4;
+
+/**
+ * Refresh arrow ("↻"): an open arc with an arrowhead on its leading end, centred on the origin.
+ * `sweep` is the arc's angular length; the arrowhead points along the direction of travel (clockwise).
+ */
+function refreshArrow(ctx: CanvasRenderingContext2D, radius: number, start: number, sweep: number, head: number) {
+  const end = start + sweep;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, start, end);
+  ctx.stroke();
+  // arrowhead at the arc's end, pointing clockwise along the tangent
+  const ex = Math.cos(end) * radius;
+  const ey = Math.sin(end) * radius;
+  const tx = -Math.sin(end);
+  const ty = Math.cos(end);
+  const nx = Math.cos(end);
+  const ny = Math.sin(end);
+  ctx.beginPath();
+  ctx.moveTo(ex + tx * head * 1.2, ey + ty * head * 1.2);
+  ctx.lineTo(ex - tx * head * 0.35 + nx * head * 0.85, ey - ty * head * 0.35 + ny * head * 0.85);
+  ctx.lineTo(ex - tx * head * 0.35 - nx * head * 0.85, ey - ty * head * 0.35 - ny * head * 0.85);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Dash glyph "»": two chevrons pointing forward, centred on the origin. */
+function dashGlyph(ctx: CanvasRenderingContext2D, s: number) {
+  ctx.beginPath();
+  ctx.moveTo(-s * 1.05, -s * 0.8);
+  ctx.lineTo(-s * 0.2, 0);
+  ctx.lineTo(-s * 1.05, s * 0.8);
+  ctx.moveTo(s * 0.05, -s * 0.8);
+  ctx.lineTo(s * 0.9, 0);
+  ctx.lineTo(s * 0.05, s * 0.8);
+  ctx.stroke();
+}
+
+/**
+ * Dash-reset gate, drawn as a PICKUP that gives the player their dash back:
+ *  - a green four-point star (player agency; never a square) that bobs gently like a collectible,
+ *  - a bold white "»" dash glyph at its heart,
+ *  - a slowly circling green refresh arrow (↻) around it: "this restores your dash",
+ *  - on a slow beat the star flashes and a soft green ripple leaves it (an invitation, not a threat).
+ * Once taken it goes hollow grey and the refresh arrow fills back around it as it recharges.
+ */
 export function drawDashGate(ctx: CanvasRenderingContext2D, gate: DashResetGate, t: number): void {
   const cx = gate.rect.x + gate.rect.width / 2;
   const cy = gate.rect.y + gate.rect.height / 2;
   const base = Math.min(gate.rect.width, gate.rect.height) * 0.62;
   ctx.save();
-  ctx.translate(cx, cy);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
   if (gate.active) {
-    const breathe = 1 + Math.sin(t * 4.2) * 0.06;
-    const R = base * breathe;
-    // additive bloom
+    // collectible bob (pickups float; enemies hunt)
+    ctx.translate(cx, cy + Math.sin(t * 2.3) * 3);
+    const beat = (t % REFRESH_PERIOD) / REFRESH_PERIOD;
+    const ping = Math.max(0, 1 - beat / 0.22);
+    const R = base * (0.84 + ping * 0.08);
+    const ring = base + 10;
+
+    // additive bloom (swells on each beat: an invitation, not a threat)
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.42 + Math.sin(t * 4.2) * 0.12;
-    ctx.drawImage(glowSprite(40, 220, 110), -R * 2.1, -R * 2.1, R * 4.2, R * 4.2);
+    ctx.globalAlpha = 0.36 + ping * 0.34;
+    ctx.drawImage(glowSprite(40, 220, 110), -R * 2.2, -R * 2.2, R * 4.4, R * 4.4);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
 
+    // refresh arrow (↻) circling the gate clockwise: an open arc whose gap and arrowhead read as
+    // "restore", over a dark under-stroke so it holds against any backdrop
+    const spin = beat * Math.PI * 2 - Math.PI / 2;
+    const sweep = Math.PI * 1.35;
+    ctx.strokeStyle = GREEN_DARK;
+    ctx.fillStyle = GREEN_DARK;
+    ctx.lineWidth = 6;
+    refreshArrow(ctx, ring, spin, sweep, 7.4);
+    const arrow = ping > 0 ? GREEN_LIGHT : GREEN;
+    ctx.strokeStyle = arrow;
+    ctx.fillStyle = arrow;
+    ctx.lineWidth = 2.8;
+    refreshArrow(ctx, ring, spin, sweep, 5.6);
+
     // star body
-    starPath(ctx, R, R * 0.3);
+    starPath(ctx, R, R * 0.42);
     ctx.fillStyle = GREEN_DARK;
     ctx.fill();
-    ctx.strokeStyle = GREEN;
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = ping > 0 ? GREEN_LIGHT : GREEN;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    // converging chevrons on each arm
-    ctx.strokeStyle = GREEN_LIGHT;
-    ctx.lineWidth = 2;
-    const pulse = (t * 1.8) % 1;
-    for (let a = 0; a < 4; a++) {
-      const ang = (a * Math.PI) / 2;
-      const dx = Math.sin(ang);
-      const dy = -Math.cos(ang);
-      const d = R * (0.78 - pulse * 0.32);
-      const px = dx * d;
-      const py = dy * d;
-      const s = 4.5;
-      ctx.globalAlpha = 0.35 + 0.65 * (1 - pulse);
-      ctx.beginPath();
-      // chevron opening outward, apex toward the core
-      ctx.moveTo(px + dx * s + dy * s, py + dy * s - dx * s);
-      ctx.lineTo(px, py);
-      ctx.lineTo(px + dx * s - dy * s, py + dy * s + dx * s);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-
-    // white-hot core star
-    starPath(ctx, 7, 2.2);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-
-    // orbiting dash motes (round, never square)
-    ctx.fillStyle = GREEN_LIGHT;
-    for (let i = 0; i < 3; i++) {
-      const ang = t * 2.6 + (i * Math.PI * 2) / 3;
-      ctx.beginPath();
-      ctx.arc(Math.cos(ang) * (R + 7), Math.sin(ang) * (R + 7), 1.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // the dash glyph at its heart: white-hot over a green under-stroke
+    ctx.strokeStyle = GREEN;
+    ctx.lineWidth = 4.6;
+    dashGlyph(ctx, 6);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.2;
+    dashGlyph(ctx, 6);
   } else {
-    // spent: hollow grey star + recharge arc
-    starPath(ctx, base * 0.9, base * 0.27);
+    ctx.translate(cx, cy);
+    const ring = base + 10;
+    // spent: hollow grey star with a dim glyph; the refresh arrow fills back around as it recharges
+    starPath(ctx, base * 0.84, base * 0.35);
     ctx.setLineDash([3, 4]);
     ctx.strokeStyle = INERT;
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.strokeStyle = INERT;
+    ctx.lineWidth = 1.6;
+    dashGlyph(ctx, 5);
     const progress = Math.max(0, Math.min(1, 1 - gate.cooldownTimer / 2.0));
-    ctx.strokeStyle = "hsla(142, 30%, 60%, 0.45)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, base + 5, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
-    ctx.stroke();
+    if (progress > 0.02) {
+      ctx.strokeStyle = "hsla(142, 40%, 62%, 0.7)";
+      ctx.fillStyle = "hsla(142, 40%, 62%, 0.7)";
+      ctx.lineWidth = 2;
+      refreshArrow(ctx, ring, -Math.PI / 2, progress * Math.PI * 1.9, 3.6);
+    }
   }
   ctx.restore();
 }

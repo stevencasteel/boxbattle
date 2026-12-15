@@ -40,6 +40,23 @@ export const ENTRANCE_DURATION = 2.95;
 /** Fade used when the entrance is cut short (the boss commits to an attack, a phase break). */
 export const ENTRANCE_DISMISS = 0.24;
 
+/**
+ * Arena reaction to the boss's attack commits and to boss hits: the orrery line art flares and
+ * swells outward. A fast rise, then a slow exponential ebb so the reaction is still on screen half
+ * a second after the commit (while the pattern is in the air).
+ */
+const REACT_RISE = 0.035;
+const REACT_TAU = 0.5;
+const REACT_END = 2.6;
+export function reactEnvelope(age: number): number {
+  if (age < 0) return 0;
+  if (age < REACT_RISE) return age / REACT_RISE;
+  return Math.exp(-(age - REACT_RISE) / REACT_TAU);
+}
+/** Heavy-impact floor flicker: decays fast, stuttering like a struck lamp. */
+const IMPACT_TAU = 0.3;
+const IMPACT_END = 0.9;
+
 const MAX_POPS = 96;
 const MAX_SPARKS = 180;
 const MAX_MORPH = 32;
@@ -130,6 +147,16 @@ export class ArenaFX {
   private readonly prevRect = new Float32Array(MAX_MORPH * 4);
   private morphCount = 0;
 
+  // Combat reaction (boss commits / boss hits / heavy impacts) -------------------------
+  /** Two pulse slots: a re-trigger moves the live pulse to the second slot so the art never dips. */
+  public reactAge = -1;
+  public reactPeak = 0;
+  public reactAgeB = -1;
+  public reactPeakB = 0;
+  /** Seconds since the last heavy impact (-1 = none) and its strength. */
+  public impactAge = -1;
+  public impactPeak = 0;
+
   // Combo readout timing (sim clock) ------------------------------------------------
   public combo = 0;
   public comboPopAt = -10;
@@ -172,6 +199,12 @@ export class ArenaFX {
     this.comboPopAt = -10;
     this.comboFadeAt = -10;
     this.comboFadeFrom = 0;
+    this.reactAge = -1;
+    this.reactPeak = 0;
+    this.reactAgeB = -1;
+    this.reactPeakB = 0;
+    this.impactAge = -1;
+    this.impactPeak = 0;
   }
 
   /**
@@ -285,6 +318,48 @@ export class ArenaFX {
 
   public bossHit(intensity: number): void {
     this.bossPulse = Math.min(1, this.bossPulse + 0.45 + Math.min(0.55, intensity * 0.25));
+    this.arenaReact(0.62 + Math.min(0.3, intensity * 0.12));
+  }
+
+  /**
+   * The arena answers the fight: a boss attack commit (strength ~1) or a boss hit (~0.7) makes the
+   * orrery line art flare and swell. The live pulse moves to the second slot, so a rapid re-trigger
+   * stacks instead of restarting from dark.
+   */
+  public arenaReact(strength: number): void {
+    const live = this.reactLevel(0);
+    this.reactAgeB = this.reactAge;
+    this.reactPeakB = this.reactPeak;
+    this.reactAge = 0;
+    this.reactPeak = Math.min(1, Math.max(strength, live * 0.5 + strength * 0.75));
+  }
+
+  /** Pulse level for an orbit that reacts `lag` seconds after the commit (0..1). */
+  public reactLevel(lag: number): number {
+    const a = this.reactAge >= 0 ? this.reactPeak * reactEnvelope(this.reactAge - lag) : 0;
+    const b = this.reactAgeB >= 0 ? this.reactPeakB * reactEnvelope(this.reactAgeB - lag) : 0;
+    return a > b ? a : b;
+  }
+
+  /** A heavy impact (screen shake of 8px or more): the floor light stutters. */
+  public impact(amplitude: number): void {
+    if (amplitude < 8) return;
+    const s = Math.min(1, 0.6 + (amplitude - 8) * 0.05);
+    if (this.impactAge >= 0 && this.impactLevel() > s) return;
+    this.impactAge = 0;
+    this.impactPeak = s;
+  }
+
+  /** Current floor flicker level: an exponential ebb gated by a deterministic 30Hz stutter. */
+  public impactLevel(): number {
+    if (this.impactAge < 0) return 0;
+    const a = this.impactAge;
+    const ebb = Math.exp(-a / IMPACT_TAU);
+    // lamp stutter: holds full for 2 frames, then drops in and out on a hashed 30Hz cadence
+    const k = (a * 30) | 0;
+    const h = ((Math.imul(k + 17, 0x9e3779b1) >>> 0) % 1000) / 1000;
+    const stutter = a < 0.06 ? 1 : 0.5 + 0.5 * h;
+    return this.impactPeak * ebb * stutter;
   }
 
   // ---------------------------------------------------------------------------
@@ -412,6 +487,18 @@ export class ArenaFX {
     if (this.phasePulse > 0) this.phasePulse = Math.max(0, this.phasePulse - dt / 1.6);
     if (this.bossPulse > 0) this.bossPulse = Math.max(0, this.bossPulse - dt / 0.5);
     if (this.moodBlend < 1) this.moodBlend = Math.min(1, this.moodBlend + dt / 1.3);
+    if (this.reactAge >= 0) {
+      this.reactAge += dt;
+      if (this.reactAge > REACT_END) this.reactAge = -1;
+    }
+    if (this.reactAgeB >= 0) {
+      this.reactAgeB += dt;
+      if (this.reactAgeB > REACT_END) this.reactAgeB = -1;
+    }
+    if (this.impactAge >= 0) {
+      this.impactAge += dt;
+      if (this.impactAge > IMPACT_END) this.impactAge = -1;
+    }
     if (this.shockAge >= 0) {
       this.shockAge += dt;
       if (this.shockAge > SHOCK_DURATION + 0.4) this.shockAge = -1;

@@ -45,6 +45,11 @@ export class Engine {
   private unsubPhaseShift!: () => void;
   private unsubPauseRequest!: () => void;
   private unsubBossHurt!: () => void;
+  private unsubBossSwiped!: () => void;
+  private unsubBossLunged!: () => void;
+  private unsubCameraShake!: () => void;
+  /** Boss was winding up a ranged attack last tick (its commit is the tick this turns false). */
+  private bossWasWindingUp = false;
   /** Simulation-clocked arena spectacle (owned by the renderer, ticked here). */
   private fx: ArenaFX;
   /** Reused scratch list for physics rebuilds (no per-tick allocation while the arena morphs). */
@@ -158,9 +163,20 @@ export class Engine {
       this.isPaused = true;
     });
 
-    // The backdrop orrery flares on every boss hit: the arena reacts to combat.
+    // The arena reacts to combat: the orrery line art flares on every boss hit and every attack
+    // commit (ranged commits are detected in fixedUpdate; melee swipes and lunges have events),
+    // and heavy impacts make the floor light stutter.
     this.unsubBossHurt = this.world.events.subscribe("BOSS_HURT", ({ intensity }) => {
       this.fx.bossHit(intensity);
+    });
+    this.unsubBossSwiped = this.world.events.subscribe("BOSS_SWIPED", () => {
+      this.fx.arenaReact(0.9);
+    });
+    this.unsubBossLunged = this.world.events.subscribe("BOSS_LUNGED", () => {
+      this.fx.arenaReact(0.9);
+    });
+    this.unsubCameraShake = this.world.events.subscribe("CAMERA_SHAKE", ({ amplitude }) => {
+      this.fx.impact(amplitude);
     });
 
     this.rebuildPhysics();
@@ -322,8 +338,9 @@ export class Engine {
     for (const r of layout.onewayPlatforms) footholds.push(r);
     this.fx.setMorphPreview(footholds);
     for (const r of [...(layout.dissolvePlatforms || []), ...(layout.pogoPosts || []), ...(layout.dashResetGates || [])]) {
-      // Neutral materialisation burst (yellow is reserved for attack telegraphs).
-      this.world.events.publishBlast(r.x + r.width / 2, r.y + r.height / 2, "hsl(210, 20%, 92%)");
+      // Neutral materialisation: a puff of stone dust (no ring or spark star: either reads as a
+      // lock-on reticle around the prop, and yellow is reserved for attack telegraphs).
+      this.world.events.publishDust(r.x + r.width / 2, r.y + r.height);
     }
 
     // Only a hazard that actually grows or moves is a new threat worth a (yellow) warning.
@@ -392,6 +409,7 @@ export class Engine {
     const stage = GAUNTLET_STAGES[stageIndex];
     if (!stage) return;
     this.arenaPhase = 1;
+    this.bossWasWindingUp = false;
     this.fx.reset();
     this.startBossEntrance(stage);
 
@@ -558,15 +576,15 @@ export class Engine {
     // Visible projectile wipe: every boss bullet freezes as an ember and pops as the ring passes.
     for (const proj of this.pool.getActive()) {
       if (proj.isActive && proj.ownerId === "boss") {
+        // (the shatter itself is drawn by the arena FX as the ring reaches the bullet)
         this.fx.addWipePop(proj.position.x, proj.position.y);
-        this.world.events.publishSpark(proj.position.x, proj.position.y, 0, "hsl(0, 0%, 100%)", true, 3);
         proj.deactivate();
       }
     }
     this.world.telegraphs.clear();
 
-    this.world.events.publishBlast(bx, by, "hsl(0, 0%, 100%)");
-    this.world.events.publishBlast(bx, by, "hsl(350, 100%, 70%)");
+    // No ring blasts on the boss: its new form must read through the break (the corona behind it
+    // and the wipe ring carry the impact). Boss-red shards still burst off its body.
     this.world.events.publishSpark(bx, by, 0, "hsl(350, 82%, 58%)", true, 36, "line");
     // Screen shake only (no zoom/pan) plus a short freeze-frame on the impact. Kept within the
     // 14px framing budget so the stone frame never reveals the canvas edge.
@@ -683,6 +701,12 @@ export class Engine {
 
     this.player.update(dt);
     this.boss.update(dt);
+    // A ranged attack commits the tick its wind-up ends: the arena answers with a full pulse.
+    const windingUp = this.boss.activeStateName === "ATTACK" && this.boss.attackState.isWindingUp;
+    if (this.bossWasWindingUp && !windingUp && this.boss.activeStateName === "ATTACK" && !this.boss.isDead) {
+      this.fx.arenaReact(1);
+    }
+    this.bossWasWindingUp = windingUp;
     // The entrance card yields the moment the boss commits to its first attack.
     if (this.fx.entranceRunning) {
       const st = this.boss.activeStateName;
@@ -762,6 +786,9 @@ export class Engine {
     if (this.unsubBossHurt) {
       this.unsubBossHurt();
     }
+    if (this.unsubBossSwiped) this.unsubBossSwiped();
+    if (this.unsubBossLunged) this.unsubBossLunged();
+    if (this.unsubCameraShake) this.unsubCameraShake();
 
     this.encounterDirector.teardown();
   }

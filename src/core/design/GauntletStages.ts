@@ -124,8 +124,10 @@ export const GAUNTLET_STAGES: StageConfig[] = [
     pogoPosts: [
       { x: 470, y: 720, width: 60, height: 32 }
     ],
+    // Props stay out of the boss's hover/orbit band (phase 1 hover ~ (570, 390), ring radius ~250):
+    // the dash gate hangs over the left catwalk, a single jump from it (apex clears its lower half).
     dashResetGates: [
-      { x: 480, y: 280, width: 40, height: 40 }
+      { x: 130, y: 272, width: 40, height: 40 }
     ],
     phaseLayouts: {
       // Phase 2 — The Shifting Redoubt: the bridge splits into staggered bastions,
@@ -152,7 +154,8 @@ export const GAUNTLET_STAGES: StageConfig[] = [
           { x: 350, y: 800, width: 52, height: 30 },
           { x: 598, y: 780, width: 52, height: 30 },
         ],
-        dashResetGates: [{ x: 480, y: 260, width: 40, height: 40 }],
+        // Off the phase-2 hover band (~ (500, 380)): over the low left catwalk, one jump up from it.
+        dashResetGates: [{ x: 130, y: 326, width: 40, height: 40 }],
         spawnAnchors: [
           { id: "left-catwalk", x: 150, y: 452, tags: ["high", "left", "perch"] },
           { id: "right-catwalk", x: 850, y: 342, tags: ["high", "right", "perch"] },
@@ -188,14 +191,17 @@ export const GAUNTLET_STAGES: StageConfig[] = [
           { x: 300, y: 330, width: 110, height: 16 },
           { x: 590, y: 330, width: 110, height: 16 },
         ],
+        // Phase-3 hover sits dead centre (~ (500, 490)): the pogo anchors form a low chain across
+        // the widened pit (the centre one dips below the boss's ring band) and the twin dash gates
+        // hang over the outer catwalks, a single jump from each.
         pogoPosts: [
-          { x: 474, y: 560, width: 52, height: 30 },
+          { x: 474, y: 770, width: 52, height: 30 },
           { x: 340, y: 790, width: 52, height: 30 },
           { x: 608, y: 790, width: 52, height: 30 },
         ],
         dashResetGates: [
-          { x: 240, y: 210, width: 40, height: 40 },
-          { x: 720, y: 210, width: 40, height: 40 },
+          { x: 115, y: 244, width: 40, height: 40 },
+          { x: 845, y: 244, width: 40, height: 40 },
         ],
         spawnAnchors: [
           { id: "left-catwalk", x: 115, y: 382, tags: ["high", "left", "perch"] },
