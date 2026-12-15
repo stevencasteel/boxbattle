@@ -11,6 +11,8 @@ import { inputProvider } from "@/core/InputProvider";
 import { TrigLUT } from "@/core/TrigLUT";
 import { UNITS } from "@/core/Units";
 import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
+import { saveManager } from "@/core/SaveManager";
+import { getContext as getToneContext } from "tone";
 import type { Boss } from "@/entities/Boss";
 import type { Player } from "@/entities/Player";
 import type { BaseMinion } from "@/entities/BaseMinion";
@@ -135,6 +137,8 @@ class QABridgeImpl {
 
   /** Enter gameplay instantly (no CRT transition), seeded and frozen. */
   public enterGame(seed = DEFAULT_SEED): void {
+    // Mirror the real flow (title -> save select -> slot 1) so win/loss records land in a slot.
+    saveManager.selectSlot(0);
     useGameplayStore.getState().resetGameSession();
     useSessionStore.setState({ currentScreen: "PLAYING", transitionActive: "NONE", gameResult: "PLAYING", menuIndex: 0 });
     this.freeze();
@@ -312,7 +316,9 @@ class QABridgeImpl {
 
     /** Killing blow from the current state: boss death cinematic at its explosive peak. */
     killBoss: () => {
-      this.placePlayer(this.boss.position.x - 90, this.boss.position.y, 1);
+      // Stand on solid floor on the far side of the arena from the boss (never over the spike pit).
+      const bx = this.boss.position.x;
+      this.placePlayer(bx > 500 ? 200 : 800, 880, bx > 500 ? 1 : -1);
       this.setBossHP(1);
       this.hitBoss(1);
       // The killing blow opens with hit-stop; wait for the cinematic clock to actually run.
@@ -365,6 +371,7 @@ class QABridgeImpl {
       errorSamples: [...errorLog.pageErrors, ...errorLog.consoleErrors].slice(0, 8),
       warningSamples: Array.from(new Set(errorLog.consoleWarnings)).slice(0, 5),
       frameTimeMs: this.frameStats(),
+      audio: this.audioState(),
       hud: {
         playerHP: gameplay.playerHP,
         bossHP: gameplay.bossHP,
@@ -421,6 +428,12 @@ class QABridgeImpl {
       },
       minions: { total: st.minions.length, byType: minionCounts },
     };
+  }
+
+  private audioState() {
+    const ctx = getToneContext();
+    const raw = ctx.rawContext as unknown as { constructor: { name: string }; length?: number };
+    return { state: ctx.state, offlineBootstrap: typeof raw.length === "number" };
   }
 
   private frameStats() {

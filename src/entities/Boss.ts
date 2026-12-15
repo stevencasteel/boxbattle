@@ -112,8 +112,7 @@ export class Boss extends BaseEntity {
   }
 
   public get activeStateName(): string {
-    const active = this.stateMachine.getCurrentState() as { stateName?: string } | null;
-    return active?.stateName ?? "UNKNOWN";
+    return this.stateMachine.getCurrentState()?.stateName ?? "UNKNOWN";
   }
 
   public fireSingleShotAtPlayer() {
@@ -150,8 +149,14 @@ export class Boss extends BaseEntity {
     this.recentAttackIds.length = 0;
     this.attackTurn = 0;
     this.lastUsedTurn = {};
+    this.disarmSlam();
+  }
+
+  /** Cancel a pending WEIGHT_TRANSFER slam (phase breaks, retries) so it can never land unwarned. */
+  public disarmSlam() {
     this.slamArmed = false;
     this.slamAirTime = 0;
+    this.slamWarned = false;
   }
 
   private updateWeightTransferSlam(dt: number) {

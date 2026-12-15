@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { Action } from "@/core/InputProvider";
 import { soundSynth } from "@/core/SoundSynth";
+import { eventBroker } from "@/core/eventBroker";
 import { useSaveSlots } from "@/hooks/useSaveSlots";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
 import { useBootSequence, BootStage } from "@/hooks/useBootSequence";
@@ -107,8 +108,7 @@ export default function App() {
       if (e.data && e.data.type === "boxbattle-pause") {
         soundSynth.suspendContext();
         if (useSessionStore.getState().currentScreen === "PLAYING") {
-          const pauseEvent = new KeyboardEvent("keydown", { code: "KeyP" });
-          window.dispatchEvent(pauseEvent);
+          eventBroker.publish("PAUSE_REQUEST", undefined);
         }
       } else if (e.data && e.data.type === "boxbattle-resume") {
         soundSynth.resumeContext(true);
@@ -118,8 +118,7 @@ export default function App() {
     const handleBlur = () => {
       soundSynth.suspendContext();
       if (useSessionStore.getState().currentScreen === "PLAYING") {
-        const pauseEvent = new KeyboardEvent("keydown", { code: "KeyP" });
-        window.dispatchEvent(pauseEvent);
+        eventBroker.publish("PAUSE_REQUEST", undefined);
         // Important: Stop crowd sounds explicitly on blur to prevent background playback in unfocused tabs
         soundSynth.stopCrowdSounds();
       }
@@ -127,7 +126,7 @@ export default function App() {
 
     const handleFocus = () => {
       if (useSessionStore.getState().currentScreen === "PLAYING") {
-        soundSynth.resumeContext(true);
+        soundSynth.resumeContext();
       }
     };
 

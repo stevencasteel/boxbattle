@@ -153,7 +153,8 @@ export class MusicSequencer {
   }
 
   public startMusic() {
-    this.ctxManager.resumeContext(true);
+    // Never fake a gesture: the gesture listener in AudioContextManager unlocks audio first in real flows.
+    this.ctxManager.resumeContext();
     if (this.isMusicPlaying) return;
     this.isMusicPlaying = true;
 

@@ -45,8 +45,8 @@ export class AudioContextManager {
       this.hasUserGestured = true;
     }
     if (this.hasUserGestured) {
-      Tone.start();
       this.init();
+      Tone.start();
       if (Tone.getContext().state === "suspended") {
         Tone.getContext().resume();
       }
@@ -73,7 +73,8 @@ export class AudioContextManager {
     this.initialized = true;
 
     const isMobile = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-    Tone.getContext().lookAhead = isMobile ? 0.15 : 0.05;
+    // Replace the silent offline bootstrap context (see toneBootstrap.ts) with a real one inside the gesture.
+    Tone.setContext(new Tone.Context({ latencyHint: "interactive", lookAhead: isMobile ? 0.15 : 0.05 }), true);
 
     this.masterVolume = new Tone.Volume(-120).toDestination();
     this.limiter = new Tone.Limiter(-12);

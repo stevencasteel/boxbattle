@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/15/2026, 2:20:29 AM
+ [SYSTEM] Generated: 12/15/2026, 2:30:16 AM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -13,6 +13,19 @@
 ├── dist/ (contents skipped)
 ├── docs/
 │   ├── gauntlet/
+│   │   ├── rounds/
+│   │   │   └── round-0/
+│   │   │       ├── 00_title.webp
+│   │   │       ├── 01_opening.webp
+│   │   │       ├── 02_combat.webp
+│   │   │       ├── 03_telegraph.webp
+│   │   │       ├── 04_attack_peak.webp
+│   │   │       ├── 05_phase_break.webp
+│   │   │       ├── 06_climax.webp
+│   │   │       ├── 07_boss_death.webp
+│   │   │       ├── 08_victory.webp
+│   │   │       ├── CRITIC.md
+│   │   │       └── telemetry.json
 │   │   └── RUBRIC.md
 │   ├── AI_INSTRUCTIONS.txt
 │   ├── boxbattle_source_code.txt
@@ -54,10 +67,6 @@
 │   ├── create_source_context.js
 │   └── generate_manifest.js
 ├── src/
-│   ├── assets/
-│   │   ├── hero.png
-│   │   ├── react.svg
-│   │   └── vite.svg
 │   ├── components/
 │   │   ├── cursor/
 │   │   │   ├── Cursor.tsx
@@ -98,7 +107,8 @@
 │   │   │   ├── DroneManager.ts
 │   │   │   ├── MusicSequencer.ts
 │   │   │   ├── SFXManager.ts
-│   │   │   └── sfxPresetData.ts
+│   │   │   ├── sfxPresetData.ts
+│   │   │   └── toneBootstrap.ts
 │   │   ├── design/
 │   │   │   ├── ColorRoles.ts
 │   │   │   └── GauntletStages.ts
@@ -1695,6 +1705,735 @@ reports. Code that exists but did not render, or state that telemetry contradict
 
 
 
+● ./docs/gauntlet/rounds/round-0/CRITIC.md
+────────────────────────────────────────────────────
+# Round 0 — Blind Critic verdict (baseline)
+
+**TOTAL: 43 / 100 — FAIL** (all six dimensions below 70%; error bar met: 0 console / 0 page errors / 0 failed requests, 2 AudioContext warnings)
+
+| Dimension | Score | Max | % |
+|---|---|---|---|
+| 1. Silhouette & Colour Readability | 11 | 20 | 55% |
+| 2. Telegraph Clarity & Combat Fairness | 7 | 15 | 47% |
+| 3. Juice, VFX & Kinetic Energy | 6 | 20 | 30% |
+| 4. World / UI Cohesion & HUD | 6 | 15 | 40% |
+| 5. Pacing, Escalation & Climax Spectacle | 7 | 15 | 47% |
+| 6. Technical Stability & Polish | 6 | 15 | 40% |
+
+## Top 5 highest-leverage defects
+
+1. **Boss death cinematic is empty (07)** — boss already gone at deathTimer 0.3, 0 particles, ~7 tiny pink cubes; no flash, ring, light rays or time dilation; minions survive.
+2. **Player actions have near-zero feedback (02, 04)** — slash is a blurry ~70px green gradient fan with no leading edge or impact; dash is a stretched box with one grey dot (5 particles).
+3. **Boss has no presence and loses its red identity in wind-up** — ~55–65px rounded gem with dot eyes, same scale as the player; goes flat grey (scenery) while winding up.
+4. **Telegraph illegible and clipping out of the arena (03, 06)** — ~2px amber circle + arrowhead; no lanes, no gap, no timing; ring crosses the spikes and bezel.
+5. **HUD/state desync and stage text overlapped/invisible (05, 06, 08)** — empty pips at victory while hp=5, TOTAL WINS 0 after a win (harness had no save slot selected — fixed in harness), stage title struck through by platforms / ~1.1:1 contrast.
+
+## Other notable defects
+1. Climax does not escalate: phase 3 has fewer projectiles (10) than phase 1 (17); identical palette/background.
+2. Phase break is not a moment: no flash, shockwave, visible projectile-wipe ring or big callout.
+3. Chromatic grammar violated: olive-green BELLY_TIDE projectiles, rotating green hollow squares (dash gate), yellow used for pills/particles/spawn-cage outlines, violet diamond with red core reads as both heal and hazard.
+4. Out-of-bounds rendering: wasp over the arena border, yellow pills in the bezel, telegraph/red rings below the floor.
+5. Spike art contradicts play (player standing on spike tips at full HP — partly a harness placement artifact, fixed).
+6. Nameplates read "[ NO SIGNAL ]" in every shot; dialogue line nearly overflows its box mid-typewriter.
+7. Victory screen generic (save-slot counts only); confetti halves frame rate (33ms avg / 67ms p95).
+8. Telemetry/title rough edges: dead boss state reads PATROL; HUD/boss bar live on title menu; "CALIBRATE CABINET MATRIX" hint panel replaces the phase banner during death/victory.
+
+
+
+● ./docs/gauntlet/rounds/round-0/telemetry.json
+────────────────────────────────────────────────────
+{
+  "generatedAt": "2026-12-15T02:20:56.104Z",
+  "url": "http://localhost:4173/?qa=1",
+  "viewport": {
+    "width": 1600,
+    "height": 1200,
+    "deviceScaleFactor": 1
+  },
+  "summary": {
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "failedRequests": 0,
+    "consoleWarnings": 2,
+    "realtimeFrameTimeMs": {
+      "avg": 17.5,
+      "p95": 33.2,
+      "samples": 240
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "consoleWarnings": [
+    "The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio"
+  ],
+  "inPageErrorLog": {
+    "consoleErrors": 0,
+    "pageErrors": 0
+  },
+  "shots": [
+    {
+      "file": "00_title.png",
+      "scenario": null,
+      "intent": "Title screen / main menu (cabinet frame, HUD, dialogue console)",
+      "telemetry": {
+        "screen": "TITLE",
+        "gameResult": "PLAYING",
+        "frozen": false,
+        "simTimeSec": 0,
+        "ticks": 0,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 18.3,
+          "p95": 33.3,
+          "samples": 147
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 80,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 0,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 120,
+          "y": 800,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": false,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 840,
+          "y": 800,
+          "hp": 80,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "COOLDOWN",
+          "attack": null,
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 0,
+          "byType": {}
+        }
+      }
+    },
+    {
+      "file": "01_opening.png",
+      "scenario": "opening",
+      "intent": "Arena opening: first wave spawn cages, player and boss at start",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "frozen": true,
+        "simTimeSec": 1.6,
+        "ticks": 93,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 17.6,
+          "p95": 33.3,
+          "samples": 240
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 80,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 175,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 120,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 840,
+          "y": 896,
+          "hp": 80,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "COOLDOWN",
+          "attack": null,
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "02_combat.png",
+      "scenario": "combat",
+      "intent": "Minion wave with the player mid melee slash",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "frozen": true,
+        "simTimeSec": 4.1,
+        "ticks": 246,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 17.6,
+          "p95": 33.3,
+          "samples": 240
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 78,
+          "healingCharges": 0,
+          "determination": 1,
+          "combo": 1
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 52,
+          "projectiles": {
+            "boss": 2,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 807.3,
+          "y": 391,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": false,
+          "dashing": false,
+          "attacking": true,
+          "attackDirection": "side",
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 661.7,
+          "y": 828.8,
+          "hp": 78,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "ATTACK",
+          "attack": "BELLY_TIDE",
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "03_telegraph.png",
+      "scenario": "telegraph",
+      "intent": "Boss wind-up: telegraph visible, attack not yet committed",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "frozen": true,
+        "simTimeSec": 2.5,
+        "ticks": 151,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 17.4,
+          "p95": 16.8,
+          "samples": 240
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 79,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 1,
+          "particles": 116,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 200,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 648.6,
+          "y": 857.5,
+          "hp": 79,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "ATTACK",
+          "attack": "APHELION_RING",
+          "windingUp": true,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "04_attack_peak.png",
+      "scenario": "attackPeak",
+      "intent": "Boss attack committed: projectiles mid-flight, player dashing",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "frozen": true,
+        "simTimeSec": 3.1,
+        "ticks": 186,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 17.8,
+          "p95": 16.8,
+          "samples": 240
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 79,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 5,
+          "projectiles": {
+            "boss": 17,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 219.9,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": true,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 656,
+          "y": 793.5,
+          "hp": 79,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "ATTACK",
+          "attack": "APHELION_RING",
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "05_phase_break.png",
+      "scenario": "phaseBreak",
+      "intent": "Phase 1->2 break: projectile wipe and arena mid-morph",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "frozen": true,
+        "simTimeSec": 2.7,
+        "ticks": 162,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 18.3,
+          "p95": 33.3,
+          "samples": 240
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 56,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 1
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 2,
+          "morphActive": true,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 8,
+          "telegraphsActive": 3,
+          "particles": 143,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 120,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 823.9,
+          "y": 896,
+          "hp": 56,
+          "maxHp": 80,
+          "phase": 2,
+          "state": "COOLDOWN",
+          "attack": null,
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 5,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1,
+            "SHARD_CHOIR": 3
+          }
+        }
+      }
+    },
+    {
+      "file": "06_climax.png",
+      "scenario": "climax",
+      "intent": "Phase 3 climax: final arena layout, densest pattern at peak",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "frozen": true,
+        "simTimeSec": 7.2,
+        "ticks": 433,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 20.7,
+          "p95": 33.3,
+          "samples": 240
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 32,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 3,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 8,
+          "telegraphsActive": 0,
+          "particles": 19,
+          "projectiles": {
+            "boss": 10,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 220,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 747.5,
+          "y": 896,
+          "hp": 32,
+          "maxHp": 80,
+          "phase": 3,
+          "state": "ATTACK",
+          "attack": "GAP_RING",
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 5,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1,
+            "SHARD_CHOIR": 3
+          }
+        }
+      }
+    },
+    {
+      "file": "07_boss_death.png",
+      "scenario": "killBoss",
+      "intent": "Killing blow in phase 3: boss death cinematic at its peak",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "frozen": true,
+        "simTimeSec": 7,
+        "ticks": 419,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 20.5,
+          "p95": 33.3,
+          "samples": 240
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 0,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 3
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 3,
+          "morphActive": false,
+          "cinematicActive": true,
+          "deathCinematicTimer": 0.3,
+          "solids": 8,
+          "telegraphsActive": 0,
+          "particles": 0,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 657.5,
+          "y": 896,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 747.5,
+          "y": 896,
+          "hp": 0,
+          "maxHp": 80,
+          "phase": 3,
+          "state": "PATROL",
+          "attack": null,
+          "windingUp": false,
+          "isDead": true
+        },
+        "minions": {
+          "total": 5,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1,
+            "SHARD_CHOIR": 3
+          }
+        }
+      }
+    },
+    {
+      "file": "08_victory.png",
+      "scenario": "victory",
+      "intent": "Victory result overlay after the death cinematic",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "VICTORY",
+        "frozen": true,
+        "simTimeSec": 14.1,
+        "ticks": 846,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 33.3,
+          "p95": 66.7,
+          "samples": 240
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 0,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 3
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 3,
+          "morphActive": false,
+          "cinematicActive": true,
+          "deathCinematicTimer": 7.4,
+          "solids": 8,
+          "telegraphsActive": 0,
+          "particles": 0,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 657.5,
+          "y": 896,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 747.5,
+          "y": 896,
+          "hp": 0,
+          "maxHp": 80,
+          "phase": 3,
+          "state": "PATROL",
+          "attack": null,
+          "windingUp": false,
+          "isDead": true
+        },
+        "minions": {
+          "total": 5,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1,
+            "SHARD_CHOIR": 3
+          }
+        }
+      }
+    }
+  ]
+}
+
+
 ● ./eslint.config.js
 ────────────────────────────────────────────────────
 import js from "@eslint/js";
@@ -2764,6 +3503,7 @@ console.log('Successfully generated public/source_code_manifest.json and src/cor
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { Action } from "@/core/InputProvider";
 import { soundSynth } from "@/core/SoundSynth";
+import { eventBroker } from "@/core/eventBroker";
 import { useSaveSlots } from "@/hooks/useSaveSlots";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
 import { useBootSequence, BootStage } from "@/hooks/useBootSequence";
@@ -2870,8 +3610,7 @@ export default function App() {
       if (e.data && e.data.type === "boxbattle-pause") {
         soundSynth.suspendContext();
         if (useSessionStore.getState().currentScreen === "PLAYING") {
-          const pauseEvent = new KeyboardEvent("keydown", { code: "KeyP" });
-          window.dispatchEvent(pauseEvent);
+          eventBroker.publish("PAUSE_REQUEST", undefined);
         }
       } else if (e.data && e.data.type === "boxbattle-resume") {
         soundSynth.resumeContext(true);
@@ -2881,8 +3620,7 @@ export default function App() {
     const handleBlur = () => {
       soundSynth.suspendContext();
       if (useSessionStore.getState().currentScreen === "PLAYING") {
-        const pauseEvent = new KeyboardEvent("keydown", { code: "KeyP" });
-        window.dispatchEvent(pauseEvent);
+        eventBroker.publish("PAUSE_REQUEST", undefined);
         // Important: Stop crowd sounds explicitly on blur to prevent background playback in unfocused tabs
         soundSynth.stopCrowdSounds();
       }
@@ -2890,7 +3628,7 @@ export default function App() {
 
     const handleFocus = () => {
       if (useSessionStore.getState().currentScreen === "PLAYING") {
-        soundSynth.resumeContext(true);
+        soundSynth.resumeContext();
       }
     };
 
@@ -7945,6 +8683,7 @@ export class Engine {
   private unsubPlatformImpact!: () => void;
   private unsubLoadStage!: () => void;
   private unsubPhaseShift!: () => void;
+  private unsubPauseRequest!: () => void;
 
   public activeDissolvePlatforms: DissolvePlatform[] = [];
   public activePogoPosts: PogoPost[] = [];
@@ -8047,6 +8786,10 @@ export class Engine {
 
     this.unsubPhaseShift = this.world.events.subscribe("BOSS_PHASE_SHIFT", () => {
       this.triggerPhaseBreak();
+    });
+
+    this.unsubPauseRequest = this.world.events.subscribe("PAUSE_REQUEST", () => {
+      this.isPaused = true;
     });
 
     this.rebuildPhysics();
@@ -8308,8 +9051,8 @@ export class Engine {
     this.entityResetService.resetBoss(this.boss, stage.bossStart, -1);
 
     this.boss.currentPhase = 1;
-    this.boss.patrolSpeed = 200;
-    this.boss.lungeSpeed = 1200;
+    this.boss.patrolSpeed = UNITS.BOSS_PATROL_SPEED_BASE;
+    this.boss.lungeSpeed = UNITS.BOSS_LUNGE_SPEED_BASE;
     this.boss.stateMachine.changeState(this.boss.cooldownState);
 
     this.encounterDirector.loadStage(stage);
@@ -8424,6 +9167,7 @@ export class Engine {
       this.morphToPhaseLayout(layout, 1.6);
     }
 
+    this.boss.disarmSlam();
     this.boss.cooldownState.setDuration(2.0);
     this.boss.stateMachine.changeState(this.boss.cooldownState);
     setVec(this.boss.visualScale, 0.6, 1.45);
@@ -8587,6 +9331,9 @@ export class Engine {
     }
     if (this.unsubPhaseShift) {
       this.unsubPhaseShift();
+    }
+    if (this.unsubPauseRequest) {
+      this.unsubPauseRequest();
     }
 
     this.encounterDirector.teardown();
@@ -8978,6 +9725,13 @@ export class KeyboardInputDevice implements IInputDevice {
       window.removeEventListener("keydown", this.handleKeyDown);
       window.removeEventListener("keyup", this.handleKeyUp);
     }
+    this.reset();
+  }
+
+  /** Drop all held keys (keyups are lost while unfocused or deactivated). */
+  public reset() {
+    for (const key in this.pressed) this.pressed[key as Action] = false;
+    this.pauseJustPressed = false;
   }
 
 
@@ -9149,6 +9903,7 @@ class InputProvider {
   }
 
   private handleBlur = () => {
+    this.keyboardDevice.reset();
     this.pauseJustPressed = false;
     for (const key in this.pressed) {
       const action = key as Action;
@@ -9359,6 +10114,8 @@ export type GameEventMap = {
   RECORD_LOSS: void;
   RECORD_WIN: void;
   SESSION_RESET: void;
+  /** Force-pause (window blur / host iframe pause). Unlike the P key this never toggles. */
+  PAUSE_REQUEST: void;
 };
 
 export type EventCallback<T> = (payload: T) => void;
@@ -9638,9 +10395,10 @@ export class ObjectPool<T extends IPoolable> {
     return this.activePool;
   }
 
+  /** Return every active instance to the pool (keeps the preallocated objects instead of discarding them). */
   public clear() {
-    this.inactivePool = [];
-    this.activePool = [];
+    for (const instance of this.activePool) this.inactivePool.push(instance);
+    this.activePool.length = 0;
   }
 }
 
@@ -10899,6 +11657,8 @@ export const soundSynth = new SoundSynth();
 ● ./src/core/StateMachine.ts
 ────────────────────────────────────────────────────
 export interface IState {
+  /** Stable identifier; never derive state identity from constructor.name (mangled in production). */
+  readonly stateName?: string;
   enter(): void;
   update(dt: number): void;
   exit(): void;
@@ -12221,8 +12981,8 @@ export class AudioContextManager {
       this.hasUserGestured = true;
     }
     if (this.hasUserGestured) {
-      Tone.start();
       this.init();
+      Tone.start();
       if (Tone.getContext().state === "suspended") {
         Tone.getContext().resume();
       }
@@ -12249,7 +13009,8 @@ export class AudioContextManager {
     this.initialized = true;
 
     const isMobile = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-    Tone.getContext().lookAhead = isMobile ? 0.15 : 0.05;
+    // Replace the silent offline bootstrap context (see toneBootstrap.ts) with a real one inside the gesture.
+    Tone.setContext(new Tone.Context({ latencyHint: "interactive", lookAhead: isMobile ? 0.15 : 0.05 }), true);
 
     this.masterVolume = new Tone.Volume(-120).toDestination();
     this.limiter = new Tone.Limiter(-12);
@@ -12743,7 +13504,8 @@ export class MusicSequencer {
   }
 
   public startMusic() {
-    this.ctxManager.resumeContext(true);
+    // Never fake a gesture: the gesture listener in AudioContextManager unlocks audio first in real flows.
+    this.ctxManager.resumeContext();
     if (this.isMusicPlaying) return;
     this.isMusicPlaying = true;
 
@@ -13816,6 +14578,22 @@ export const DORIAN_RATIOS = [1.0000, 1.1225, 1.1892, 1.3348, 1.4983, 1.6818, 1.
 
 
 
+● ./src/core/audio/toneBootstrap.ts
+────────────────────────────────────────────────────
+/**
+ * Tone.js builds a live AudioContext as an import side effect (its index evaluates `getContext()`),
+ * which makes browsers log "AudioContext was not allowed to start" on page load. Park Tone on a tiny
+ * silent offline context until the first user gesture; AudioContextManager.init() swaps in the real one.
+ *
+ * Must be imported before anything that imports "tone".
+ */
+import { setContext } from "tone/build/esm/core/Global.js";
+import { OfflineContext } from "tone/build/esm/core/context/OfflineContext.js";
+
+setContext(new OfflineContext(1, 0.1, 44100));
+
+
+
 ● ./src/core/design/ColorRoles.ts
 ────────────────────────────────────────────────────
 export type ColorRole =
@@ -14883,6 +15661,8 @@ import { inputProvider } from "@/core/InputProvider";
 import { TrigLUT } from "@/core/TrigLUT";
 import { UNITS } from "@/core/Units";
 import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
+import { saveManager } from "@/core/SaveManager";
+import { getContext as getToneContext } from "tone";
 import type { Boss } from "@/entities/Boss";
 import type { Player } from "@/entities/Player";
 import type { BaseMinion } from "@/entities/BaseMinion";
@@ -15007,6 +15787,8 @@ class QABridgeImpl {
 
   /** Enter gameplay instantly (no CRT transition), seeded and frozen. */
   public enterGame(seed = DEFAULT_SEED): void {
+    // Mirror the real flow (title -> save select -> slot 1) so win/loss records land in a slot.
+    saveManager.selectSlot(0);
     useGameplayStore.getState().resetGameSession();
     useSessionStore.setState({ currentScreen: "PLAYING", transitionActive: "NONE", gameResult: "PLAYING", menuIndex: 0 });
     this.freeze();
@@ -15184,7 +15966,9 @@ class QABridgeImpl {
 
     /** Killing blow from the current state: boss death cinematic at its explosive peak. */
     killBoss: () => {
-      this.placePlayer(this.boss.position.x - 90, this.boss.position.y, 1);
+      // Stand on solid floor on the far side of the arena from the boss (never over the spike pit).
+      const bx = this.boss.position.x;
+      this.placePlayer(bx > 500 ? 200 : 800, 880, bx > 500 ? 1 : -1);
       this.setBossHP(1);
       this.hitBoss(1);
       // The killing blow opens with hit-stop; wait for the cinematic clock to actually run.
@@ -15237,6 +16021,7 @@ class QABridgeImpl {
       errorSamples: [...errorLog.pageErrors, ...errorLog.consoleErrors].slice(0, 8),
       warningSamples: Array.from(new Set(errorLog.consoleWarnings)).slice(0, 5),
       frameTimeMs: this.frameStats(),
+      audio: this.audioState(),
       hud: {
         playerHP: gameplay.playerHP,
         bossHP: gameplay.bossHP,
@@ -15293,6 +16078,12 @@ class QABridgeImpl {
       },
       minions: { total: st.minions.length, byType: minionCounts },
     };
+  }
+
+  private audioState() {
+    const ctx = getToneContext();
+    const raw = ctx.rawContext as unknown as { constructor: { name: string }; length?: number };
+    return { state: ctx.state, offlineBootstrap: typeof raw.length === "number" };
   }
 
   private frameStats() {
@@ -16841,7 +17632,7 @@ export class BaseEntity implements IEntity, ISpringVisuals {
   public recoilTimer?: number;
   public physics?: { isGrounded: boolean; gravity?: number };
 
-  private components = new Map<string, IEntityComponent>();
+  private components = new Map<unknown, IEntityComponent>();
 
   constructor(id: string, world: IWorld) {
     this.id = id;
@@ -16859,15 +17650,13 @@ export class BaseEntity implements IEntity, ISpringVisuals {
     dependencies?: Record<string, unknown>
   ): T {
     component.setup(this, dependencies);
-    const key = (componentClass as unknown as { componentId?: string }).componentId || componentClass.name;
-    this.components.set(key, component);
+    this.components.set(componentClass, component);
     return component;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   public getComponent<T extends IEntityComponent>(componentClass: new (...args: any[]) => T): T | null {
-    const key = (componentClass as unknown as { componentId?: string }).componentId || componentClass.name;
-    const component = this.components.get(key);
+    const component = this.components.get(componentClass);
     return (component as T) || null;
   }
 
@@ -17333,8 +18122,7 @@ export class Boss extends BaseEntity {
   }
 
   public get activeStateName(): string {
-    const active = this.stateMachine.getCurrentState() as { stateName?: string } | null;
-    return active?.stateName ?? "UNKNOWN";
+    return this.stateMachine.getCurrentState()?.stateName ?? "UNKNOWN";
   }
 
   public fireSingleShotAtPlayer() {
@@ -17371,8 +18159,14 @@ export class Boss extends BaseEntity {
     this.recentAttackIds.length = 0;
     this.attackTurn = 0;
     this.lastUsedTurn = {};
+    this.disarmSlam();
+  }
+
+  /** Cancel a pending WEIGHT_TRANSFER slam (phase breaks, retries) so it can never land unwarned. */
+  public disarmSlam() {
     this.slamArmed = false;
     this.slamAirTime = 0;
+    this.slamWarned = false;
   }
 
   private updateWeightTransferSlam(dt: number) {
@@ -23146,16 +23940,19 @@ export function useFirstGesture(reloadSaveSlots: () => void) {
       soundSynth.startMusic();
       window.removeEventListener("click", triggerOnFirstGesture);
       window.removeEventListener("touchend", triggerOnFirstGesture);
+      window.removeEventListener("keydown", triggerOnFirstGesture);
     };
 
     window.addEventListener("click", triggerOnFirstGesture);
     window.addEventListener("touchend", triggerOnFirstGesture);
+    window.addEventListener("keydown", triggerOnFirstGesture);
 
     reloadSaveSlots();
 
     return () => {
       window.removeEventListener("click", triggerOnFirstGesture);
       window.removeEventListener("touchend", triggerOnFirstGesture);
+      window.removeEventListener("keydown", triggerOnFirstGesture);
       soundSynth.stopMusic();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -23829,6 +24626,7 @@ body {
 
 ● ./src/main.tsx
 ────────────────────────────────────────────────────
+import "./core/audio/toneBootstrap";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
@@ -24765,8 +25563,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // The silent-context bootstrap must run inside the Tone chunk, ahead of Tone's own index.
+          if (id.includes("src/core/audio/toneBootstrap")) {
+            return "vendor-tone";
+          }
           if (id.includes("node_modules")) {
-            if (id.includes("react-dom") || id.includes("react/")) {
+            if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
               return "vendor-react";
             }
             if (id.includes("framer-motion")) {

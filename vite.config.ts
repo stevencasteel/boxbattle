@@ -19,8 +19,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // The silent-context bootstrap must run inside the Tone chunk, ahead of Tone's own index.
+          if (id.includes("src/core/audio/toneBootstrap")) {
+            return "vendor-tone";
+          }
           if (id.includes("node_modules")) {
-            if (id.includes("react-dom") || id.includes("react/")) {
+            if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
               return "vendor-react";
             }
             if (id.includes("framer-motion")) {

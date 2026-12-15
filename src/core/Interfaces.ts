@@ -50,6 +50,8 @@ export type GameEventMap = {
   RECORD_LOSS: void;
   RECORD_WIN: void;
   SESSION_RESET: void;
+  /** Force-pause (window blur / host iframe pause). Unlike the P key this never toggles. */
+  PAUSE_REQUEST: void;
 };
 
 export type EventCallback<T> = (payload: T) => void;

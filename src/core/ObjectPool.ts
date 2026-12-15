@@ -69,8 +69,9 @@ export class ObjectPool<T extends IPoolable> {
     return this.activePool;
   }
 
+  /** Return every active instance to the pool (keeps the preallocated objects instead of discarding them). */
   public clear() {
-    this.inactivePool = [];
-    this.activePool = [];
+    for (const instance of this.activePool) this.inactivePool.push(instance);
+    this.activePool.length = 0;
   }
 }

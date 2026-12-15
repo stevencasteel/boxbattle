@@ -86,15 +86,16 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
 
+  let phase = "boot";
   const consoleErrors = [];
   const consoleWarnings = [];
   const pageErrors = [];
   const failedRequests = [];
   page.on("console", (m) => {
-    if (m.type() === "error") consoleErrors.push(m.text().slice(0, 300));
-    else if (m.type() === "warning") consoleWarnings.push(m.text().slice(0, 300));
+    if (m.type() === "error") consoleErrors.push(`[${phase}] ${m.text().slice(0, 300)}`);
+    else if (m.type() === "warning") consoleWarnings.push(`[${phase}] ${m.text().slice(0, 300)}`);
   });
-  page.on("pageerror", (e) => pageErrors.push(String(e.message).slice(0, 300)));
+  page.on("pageerror", (e) => pageErrors.push(`[${phase}] ${String(e.message).slice(0, 300)}`));
   page.on("requestfailed", (r) => failedRequests.push(`${r.url()} :: ${r.failure()?.errorText}`));
   page.on("response", (r) => {
     if (r.status() >= 400) failedRequests.push(`${r.url()} :: HTTP ${r.status()}`);
@@ -108,6 +109,7 @@ async function main() {
   let realtime = null;
 
   for (const shot of SHOTS) {
+    phase = shot.file;
     let telemetry;
     if (shot.scenario === null) {
       telemetry = await page.evaluate(() => window.__QA__.telemetry());

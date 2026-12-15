@@ -42,6 +42,7 @@ export class Engine {
   private unsubPlatformImpact!: () => void;
   private unsubLoadStage!: () => void;
   private unsubPhaseShift!: () => void;
+  private unsubPauseRequest!: () => void;
 
   public activeDissolvePlatforms: DissolvePlatform[] = [];
   public activePogoPosts: PogoPost[] = [];
@@ -144,6 +145,10 @@ export class Engine {
 
     this.unsubPhaseShift = this.world.events.subscribe("BOSS_PHASE_SHIFT", () => {
       this.triggerPhaseBreak();
+    });
+
+    this.unsubPauseRequest = this.world.events.subscribe("PAUSE_REQUEST", () => {
+      this.isPaused = true;
     });
 
     this.rebuildPhysics();
@@ -405,8 +410,8 @@ export class Engine {
     this.entityResetService.resetBoss(this.boss, stage.bossStart, -1);
 
     this.boss.currentPhase = 1;
-    this.boss.patrolSpeed = 200;
-    this.boss.lungeSpeed = 1200;
+    this.boss.patrolSpeed = UNITS.BOSS_PATROL_SPEED_BASE;
+    this.boss.lungeSpeed = UNITS.BOSS_LUNGE_SPEED_BASE;
     this.boss.stateMachine.changeState(this.boss.cooldownState);
 
     this.encounterDirector.loadStage(stage);
@@ -521,6 +526,7 @@ export class Engine {
       this.morphToPhaseLayout(layout, 1.6);
     }
 
+    this.boss.disarmSlam();
     this.boss.cooldownState.setDuration(2.0);
     this.boss.stateMachine.changeState(this.boss.cooldownState);
     setVec(this.boss.visualScale, 0.6, 1.45);
@@ -684,6 +690,9 @@ export class Engine {
     }
     if (this.unsubPhaseShift) {
       this.unsubPhaseShift();
+    }
+    if (this.unsubPauseRequest) {
+      this.unsubPauseRequest();
     }
 
     this.encounterDirector.teardown();

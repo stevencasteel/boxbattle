@@ -1,4 +1,6 @@
 export interface IState {
+  /** Stable identifier; never derive state identity from constructor.name (mangled in production). */
+  readonly stateName?: string;
   enter(): void;
   update(dt: number): void;
   exit(): void;

@@ -48,6 +48,13 @@ export class KeyboardInputDevice implements IInputDevice {
       window.removeEventListener("keydown", this.handleKeyDown);
       window.removeEventListener("keyup", this.handleKeyUp);
     }
+    this.reset();
+  }
+
+  /** Drop all held keys (keyups are lost while unfocused or deactivated). */
+  public reset() {
+    for (const key in this.pressed) this.pressed[key as Action] = false;
+    this.pauseJustPressed = false;
   }
 
 
@@ -219,6 +226,7 @@ class InputProvider {
   }
 
   private handleBlur = () => {
+    this.keyboardDevice.reset();
     this.pauseJustPressed = false;
     for (const key in this.pressed) {
       const action = key as Action;
