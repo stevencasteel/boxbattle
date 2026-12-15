@@ -148,59 +148,6 @@
 }
 
 /*
- * Victory sheen: a pane of white light crosses the card twice as it settles (2.0-2.8s, 3.75-4.65s), then
- * parks off-card. Transform only, inside a rectangular clip (no rounded mask, so no offscreen pass).
- */
-.results-sheen {
-  position: absolute;
-  inset: 9px 7px;
-  z-index: 1;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.results-sheen span {
-  position: absolute;
-  top: -12%;
-  bottom: -12%;
-  left: 0;
-  width: 36%;
-  background: linear-gradient(
-    90deg,
-    rgba(226, 232, 240, 0) 0%,
-    rgba(226, 232, 240, 0.06) 32%,
-    rgba(248, 250, 252, 0.16) 50%,
-    rgba(226, 232, 240, 0.06) 68%,
-    rgba(226, 232, 240, 0) 100%
-  );
-  transform: translateX(-140%) skewX(-16deg);
-  animation: results-sheen 2.75s linear 2s both;
-}
-
-@keyframes results-sheen {
-  0% {
-    transform: translateX(-140%) skewX(-16deg);
-    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
-  }
-  29% {
-    transform: translateX(300%) skewX(-16deg);
-  }
-  29.1% {
-    transform: translateX(-140%) skewX(-16deg);
-  }
-  63.6% {
-    transform: translateX(-140%) skewX(-16deg);
-    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
-  }
-  96% {
-    transform: translateX(300%) skewX(-16deg);
-  }
-  100% {
-    transform: translateX(300%) skewX(-16deg);
-  }
-}
-
-/*
  * Settled (all entrances done): the reveal animations are retired so their elements stop being separate
  * compositor layers and fold back into the card's single raster. Final states are restated explicitly.
  */

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { RotateCcw, Home } from "lucide-react";
 import { eventBroker } from "@/core/eventBroker";
 import { soundSynth } from "@/core/SoundSynth";
@@ -29,7 +29,7 @@ interface ResultsCardProps {
  * Reveal beats (ms after the result fires). Everything has landed by ~2.3s. The heavy layers never overlap: the
  * burst canvas retires at ~2.95s, the card settles into one raster at 3.0s, and only then does the facet rain begin.
  */
-const BEATS = { overlay: 100, title: 380, stats: 900, grade: 1500, record: 1900, settle: 3000, sheenOff: 4950 };
+const BEATS = { overlay: 100, title: 380, stats: 900, grade: 1500, record: 1900, settle: 3000 };
 const STAT_STAGGER_MS = 85;
 
 interface Shard {
@@ -44,12 +44,18 @@ interface Shard {
 
 const BURST_W = 720;
 const BURST_H = 560;
-/** Burst origin inside the canvas (the title sits here). */
+/** Fallback burst origin inside the canvas; normally measured off the live title (see BurstCanvas). */
 const BURST_OX = BURST_W / 2;
-const BURST_OY = 230;
-/** The rank badge, in burst-canvas px (the card is centred; the badge sits at its right, mid-height). */
-const STAMP_OX = BURST_OX + 178;
-const STAMP_OY = BURST_OY + 172;
+const BURST_OY = 200;
+/** Fallback rank-badge centre in burst-canvas px; normally measured off the live badge when it stamps. */
+const STAMP_OX = BURST_OX + 170;
+const STAMP_OY = BURST_OY + 110;
+/**
+ * The burst redraws at full rate only through its fast beats (the title slam, the stamp kick); the slower tails run
+ * at 30fps. A canvas that does not change produces no damage, so the compositor skips those frames entirely.
+ */
+const BURST_FAST_S = 0.55;
+const BURST_TAIL_FRAME_MS = 30;
 /** Seconds after the title slam at which the rank stamp lands (BEATS.grade - BEATS.title). */
 const STAMP_T = (BEATS.grade - BEATS.title) / 1000;
 
@@ -132,12 +138,35 @@ function makeStampSparks(count: number): Spark[] {
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const GRAVITY = 620;
 
+/** Centre of `el` in the burst canvas's own pixel space (exact under the cabinet's CSS scale). */
+function anchorIn(canvas: HTMLCanvasElement, el: HTMLElement | null): { x: number; y: number } | null {
+  if (!el) return null;
+  const cr = canvas.getBoundingClientRect();
+  const er = el.getBoundingClientRect();
+  if (cr.width <= 0 || cr.height <= 0 || er.width <= 0) return null;
+  return {
+    x: ((er.left + er.width / 2 - cr.left) * BURST_W) / cr.width,
+    y: ((er.top + er.height / 2 - cr.top) * BURST_H) / cr.height,
+  };
+}
+
 /**
  * One canvas layer for the burst (rings + shards) and, on victory, the rank stamp's fountain. A single raster
  * layer composites far cheaper than dozens of animated DOM layers; when the last shard lands it reports `onDone`
- * so the card can unmount it (no idle layer left in the overlay).
+ * so the card can unmount it (no idle layer left in the overlay). Both origins are measured off the live card (the
+ * title when it slams, the badge when it stamps), so the light always leaves the element it belongs to.
  */
-function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void }) {
+function BurstCanvas({
+  victory,
+  onDone,
+  titleRef,
+  gradeRef,
+}: {
+  victory: boolean;
+  onDone: () => void;
+  titleRef: RefObject<HTMLElement | null>;
+  gradeRef: RefObject<HTMLElement | null>;
+}) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const doneRef = useRef(onDone);
   useLayoutEffect(() => {
@@ -156,15 +185,34 @@ function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void
     const total = victory ? STAMP_T + 1.45 : 2.0;
     const start = performance.now();
     let frame = 0;
+    let lastDraw = 0;
+    let wasEmpty = true;
+    const origin = anchorIn(canvas, titleRef.current) ?? { x: BURST_OX, y: BURST_OY };
+    let stamp: { x: number; y: number } | null = null;
 
     const draw = (now: number) => {
       const t = (now - start) / 1000;
+      const fast = t < BURST_FAST_S || (t >= STAMP_T && t < STAMP_T + 0.3);
+      if (!fast && t < total && now - lastDraw < BURST_TAIL_FRAME_MS) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      lastDraw = now;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, BURST_W, BURST_H);
+      // An empty canvas stays untouched (no damage, no upload) until something is drawn on it again.
+      if (!wasEmpty) ctx.clearRect(0, 0, BURST_W, BURST_H);
       if (t >= total) {
         doneRef.current();
         return;
       }
+      let drawn = 0;
+      const OX = origin.x;
+      const OY = origin.y;
+      if (victory && !stamp && t >= STAMP_T - 0.02) {
+        stamp = anchorIn(canvas, gradeRef.current) ?? { x: STAMP_OX, y: STAMP_OY };
+      }
+      const SX = stamp?.x ?? STAMP_OX;
+      const SY = stamp?.y ?? STAMP_OY;
 
       if (victory) {
         for (let r = 0; r < 2; r++) {
@@ -174,8 +222,9 @@ function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void
           ctx.strokeStyle = `rgba(${ringColor}, ${(0.9 * (1 - rt)).toFixed(3)})`;
           ctx.lineWidth = r === 0 ? 3 : 1.5;
           ctx.beginPath();
-          ctx.arc(BURST_OX, BURST_OY, radius, 0, Math.PI * 2);
+          ctx.arc(OX, OY, radius, 0, Math.PI * 2);
           ctx.stroke();
+          drawn++;
         }
         // Stamp impact: one tight ring off the badge.
         const st = (t - STAMP_T) / 0.5;
@@ -183,8 +232,9 @@ function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void
           ctx.strokeStyle = `rgba(${stampRing}, ${(0.9 * (1 - st)).toFixed(3)})`;
           ctx.lineWidth = 2 * (1 - st) + 0.5;
           ctx.beginPath();
-          ctx.arc(STAMP_OX, STAMP_OY, 40 + easeOut(st) * 70, 0, Math.PI * 2);
+          ctx.arc(SX, SY, 40 + easeOut(st) * 70, 0, Math.PI * 2);
           ctx.stroke();
+          drawn++;
         }
       }
 
@@ -192,8 +242,8 @@ function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void
         const st = (t - sh.delay) / sh.dur;
         if (st <= 0 || st >= 1) continue;
         const k = victory ? easeOut(st) : st * st;
-        const x = BURST_OX + sh.dx * k;
-        const y = (victory ? BURST_OY : BURST_OY - 230) + sh.dy * k;
+        const x = OX + sh.dx * k;
+        const y = (victory ? OY : OY - 230) + sh.dy * k;
         const rot = sh.rot * st;
         ctx.globalAlpha = st < 0.7 ? 1 : 1 - (st - 0.7) / 0.3;
         ctx.fillStyle = sh.color;
@@ -201,13 +251,14 @@ function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void
           sn = Math.sin(rot);
         ctx.setTransform(c, sn, -sn, c, x, y);
         ctx.fillRect(-1.5, -sh.len / 2, 3, sh.len * (victory ? 0.4 + 0.6 * st : 1));
+        drawn++;
       }
 
       for (const sp of sparks) {
         const lt = t - STAMP_T - sp.delay;
         if (lt <= 0 || lt >= sp.life) continue;
-        const x = STAMP_OX + sp.vx * lt;
-        const y = STAMP_OY + sp.vy * lt + 0.5 * GRAVITY * lt * lt;
+        const x = SX + sp.vx * lt;
+        const y = SY + sp.vy * lt + 0.5 * GRAVITY * lt * lt;
         const k = lt / sp.life;
         const rot = sp.spin * lt;
         // Facets tumble: the visible width breathes as they turn, flashing when face-on.
@@ -225,13 +276,15 @@ function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void
         ctx.lineTo(-hw, 0);
         ctx.closePath();
         ctx.fill();
+        drawn++;
       }
       ctx.globalAlpha = 1;
+      wasEmpty = drawn === 0;
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [victory]);
+  }, [victory, titleRef, gradeRef]);
 
   return <canvas ref={ref} className="results-burst" width={BURST_W} height={BURST_H} aria-hidden />;
 }
@@ -247,6 +300,7 @@ const RAIN_START = 3.1;
 const RAIN_COUNT = 30;
 /** Cool white halo: the facets read as falling light, not confetti, and never borrow the player's green. */
 const RAIN_HALO = "#cbd5e1";
+const RAIN_STREAK = "#e2e8f0";
 
 interface Facet {
   x: number;
@@ -266,7 +320,7 @@ function makeRain(): Facet[] {
   const palette = ["#f8fafc", "#cbd5e1", "#ffffff", "#94a3b8"];
   const out: Facet[] = [];
   for (let i = 0; i < RAIN_COUNT; i++) {
-    // Even spread across the width (jittered), staggered over ~2s, each falling for ~1.7-2.2s.
+    // Even spread across the width (jittered), staggered over ~1.5s, each falling for ~1.7-2.2s.
     const lane = (i + 0.5) / RAIN_COUNT;
     out.push({
       x: (0.04 + 0.92 * ((lane * 7.31) % 1)) * STAGE_RES + (rand() - 0.5) * 30,
@@ -275,7 +329,7 @@ function makeRain(): Facet[] {
       phase: rand() * Math.PI * 2,
       spin: 2.5 + rand() * 4,
       len: 13 + rand() * 13,
-      delay: (i / RAIN_COUNT) * 2 + rand() * 0.15,
+      delay: (i / RAIN_COUNT) * 1.4 + rand() * 0.15,
       dur: 1.7 + rand() * 0.5,
       color: palette[i % 4],
     });
@@ -421,37 +475,39 @@ function StageCanvas({ source, victory, jolt }: { source?: () => HTMLCanvasEleme
         const c = Math.cos(rot * 0.35),
           sn = Math.sin(rot * 0.35);
         const hw = 1 + 3.6 * face;
-        // Two fading ghosts up the fall path (a cheap motion blur: it moves several px per 30fps step), then a soft
+        // A thin light streak up the fall path (a cheap motion blur: it moves several px per 30fps step), then a soft
         // white additive halo and the crisp facet on top: it reads as falling light, not confetti paper.
+        const trail = vy * 0.075;
+        const tx = x - (f.drift / f.dur) * 0.075;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = fade * 0.22;
+        ctx.strokeStyle = RAIN_STREAK;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tx, y - trail);
+        ctx.lineTo(x, y - f.len * 0.3);
+        ctx.stroke();
+        ctx.setTransform(c, sn, -sn, c, x, y);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = fade * 0.22 * (0.4 + 0.6 * face);
+        ctx.fillStyle = RAIN_HALO;
+        ctx.beginPath();
+        ctx.moveTo(0, -f.len * 0.85);
+        ctx.lineTo(hw * 2.4, -f.len * 0.1);
+        ctx.lineTo(0, f.len * 0.85);
+        ctx.lineTo(-hw * 2.4, -f.len * 0.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
         ctx.fillStyle = f.color;
-        for (let g = 2; g >= 0; g--) {
-          const gy = y - g * vy * 0.03;
-          ctx.setTransform(c, sn, -sn, c, x, gy);
-          if (g === 0) {
-            ctx.globalCompositeOperation = "lighter";
-            ctx.globalAlpha = fade * 0.22 * (0.4 + 0.6 * face);
-            ctx.fillStyle = RAIN_HALO;
-            ctx.beginPath();
-            ctx.moveTo(0, -f.len * 0.85);
-            ctx.lineTo(hw * 2.4, -f.len * 0.1);
-            ctx.lineTo(0, f.len * 0.85);
-            ctx.lineTo(-hw * 2.4, -f.len * 0.1);
-            ctx.closePath();
-            ctx.fill();
-            ctx.globalCompositeOperation = "source-over";
-            ctx.fillStyle = f.color;
-            ctx.globalAlpha = fade * (0.65 + 0.35 * face);
-          } else {
-            ctx.globalAlpha = fade * (g === 1 ? 0.3 : 0.14);
-          }
-          ctx.beginPath();
-          ctx.moveTo(0, -f.len / 2);
-          ctx.lineTo(hw, -f.len * 0.1);
-          ctx.lineTo(0, f.len / 2);
-          ctx.lineTo(-hw, -f.len * 0.1);
-          ctx.closePath();
-          ctx.fill();
-        }
+        ctx.globalAlpha = fade * (0.65 + 0.35 * face);
+        ctx.beginPath();
+        ctx.moveTo(0, -f.len / 2);
+        ctx.lineTo(hw, -f.len * 0.1);
+        ctx.lineTo(0, f.len / 2);
+        ctx.lineTo(-hw, -f.len * 0.1);
+        ctx.closePath();
+        ctx.fill();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
       }
       ctx.restore();
@@ -573,8 +629,9 @@ export function ResultsCard({
   onMenu,
 }: ResultsCardProps) {
   const [stage, setStage] = useState(0);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const gradeRef = useRef<HTMLDivElement | null>(null);
   const [burstDone, setBurstDone] = useState(false);
-  const [sheenDone, setSheenDone] = useState(false);
   // The run is frozen the moment the result fires; the record is read when its row is revealed.
   const [snap] = useState<RunSnapshot>(() => runStats.snapshot());
   const [record, setRecord] = useState<RunRecord>(() => runStats.record());
@@ -612,8 +669,6 @@ export function ResultsCard({
     // Every entrance has finished: retire the reveal animations so their layers fold back into the card's own
     // raster (a settled card is one layer, not ten), and drop the spent shutter layer.
     at(BEATS.settle, () => setStage(6));
-    // The sheen's second pass has parked off-card by now: drop its layer too.
-    at(BEATS.sheenOff, () => setSheenDone(true));
 
     return () => timers.forEach(clearTimeout);
   }, [victory]);
@@ -649,15 +704,16 @@ export function ResultsCard({
     <div className={`results-overlay ${tone}`}>
       <StageCanvas source={arenaSource} victory={victory} jolt={stage >= 2 && stage < 6} />
       {stage < 6 && <div className="results-scrim" aria-hidden />}
-      {stage >= 2 && !burstDone && <BurstCanvas victory={victory} onDone={() => setBurstDone(true)} />}
+      {stage >= 2 && !burstDone && (
+        <BurstCanvas
+          victory={victory}
+          onDone={() => setBurstDone(true)}
+          titleRef={titleRef}
+          gradeRef={gradeRef}
+        />
+      )}
       {stage >= 1 && (
         <div className={`results-card ${stage >= 6 ? "is-settled" : ""}`}>
-          {/* A pane of light crosses the card twice as it settles (transform only, clipped to the card's box). */}
-          {victory && !sheenDone && (
-            <div className="results-sheen" aria-hidden>
-              <span />
-            </div>
-          )}
           {/* The slot is named once, on the record line below; the clock once, in its stat cell. */}
           <div className="results-kicker">
             <span>
@@ -672,7 +728,7 @@ export function ResultsCard({
 
           <div className={`results-title-block ${stage >= 2 ? "is-in" : ""}`}>
             {/* Two registered layers (outline + glow beneath, gradient face on top): crisp, no offset ghost. */}
-            <h1 className="results-title">
+            <h1 className="results-title" ref={titleRef}>
               <span className="results-title-under" aria-hidden>
                 {victory ? "VICTORY" : "DEFEAT"}
               </span>
@@ -707,7 +763,7 @@ export function ResultsCard({
               )}
             </div>
 
-            <div className={`results-grade ${stage >= 4 ? "is-stamped" : ""}`}>
+            <div className={`results-grade ${stage >= 4 ? "is-stamped" : ""}`} ref={gradeRef}>
               <span className="results-grade-ring" />
               {victory && stage >= 4 && <span className="results-grade-orbit" aria-hidden />}
               <span className={`results-grade-letter ${victory ? "" : "is-roman"}`}>
