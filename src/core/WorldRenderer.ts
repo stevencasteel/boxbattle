@@ -23,7 +23,7 @@ import {
   drawShockwave,
   drawVignettePulse,
   drawWipePops,
-  prewarmArenaFx,
+  prewarmArenaFxStep,
 } from "@/core/arena/ArenaFxRenderer";
 import { drawSpikeHeat } from "@/core/arena/SpikePit";
 import { drawDashGate, drawDissolvePlatform, drawPogoPost } from "@/core/arena/TraversalPropRenderer";
@@ -71,7 +71,7 @@ export class WorldRenderer {
   private particleRenderer: ParticleRenderer;
   /** Simulation-clocked arena spectacle, ticked by the Engine and read here. */
   public readonly fx = new ArenaFX();
-  /** Rendered frame count (drives idle-time pre-warming of phase assets). */
+  /** Rendered frame count (paces the render-time pre-warm fallback). */
   private frame = 0;
   private warming = true;
 
@@ -80,6 +80,27 @@ export class WorldRenderer {
     this.staticMap = new StaticMapRenderer(ctx);
     this.entityRenderer = new EntityRenderer(ctx);
     this.particleRenderer = new ParticleRenderer(ctx);
+    this.scheduleIdleWarm();
+  }
+
+  /** Bake one deferred phase asset; returns true while work remains. */
+  private warmStep(): boolean {
+    if (!this.warming) return false;
+    this.warming = this.staticMap.prewarmStep() || prewarmArenaFxStep();
+    return this.warming;
+  }
+
+  /**
+   * Phase 2/3 backdrops, textures and FX glows are baked in browser idle time (the renderer is built
+   * while the title screen is up), one asset per idle slice, so neither the first frames of play nor
+   * a phase break ever stall on a full-canvas bake.
+   */
+  private scheduleIdleWarm() {
+    if (typeof window === "undefined" || typeof window.requestIdleCallback !== "function") return;
+    const tick = () => {
+      if (this.warmStep()) window.requestIdleCallback(tick, { timeout: 4000 });
+    };
+    window.requestIdleCallback(tick, { timeout: 4000 });
   }
 
   public getCanvas(): HTMLCanvasElement {
@@ -268,13 +289,9 @@ export class WorldRenderer {
     const nowTime = performance.now();
     const mood = this.staticMap.activeMood(fx);
 
-    // Idle-time pre-warming: phase backdrops, textures and FX layers bake long before a phase break.
+    // Fallback pre-warm (if idle time never came): one asset every few calm frames.
     this.frame++;
-    if (this.warming) {
-      const a = this.staticMap.prewarm(this.frame);
-      const b = prewarmArenaFx(this.frame);
-      this.warming = a || b;
-    }
+    if (this.warming && this.frame > 30 && this.frame % 6 === 0 && fx.titleAge < 0) this.warmStep();
 
     // Frame: the opaque arena map covers the whole canvas every frame; under screen shake the
     // uncovered edge is filled with the same frame stone in world space (no full-canvas clear).

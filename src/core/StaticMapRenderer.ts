@@ -43,11 +43,12 @@ export class StaticMapRenderer {
   private warmStep = 0;
 
   /**
-   * Bake one deferred asset per call (phase 2/3 backdrops, stone textures) during calm frames, so
-   * no phase break ever stalls on a full-canvas bake. Returns true while work remains.
+   * Bake the next deferred asset (phase 2/3 backdrops, stone textures) so no phase break ever
+   * stalls on a full-canvas bake. Called from idle time (and as a render-time fallback).
+   * Returns true while work remains.
    */
-  public prewarm(frame: number): boolean {
-    if (this.warmStep >= 4 || frame < 20 || frame % 4 !== 0) return this.warmStep < 4;
+  public prewarmStep(): boolean {
+    if (this.warmStep >= 4) return false;
     const step = this.warmStep++;
     if (step === 0) this.backdrop(2);
     else if (step === 1) this.backdrop(3);

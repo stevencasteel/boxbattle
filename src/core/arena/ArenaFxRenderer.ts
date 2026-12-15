@@ -17,7 +17,7 @@ import { UNITS } from "@/core/Units";
 import { ArenaFX, POP_LIFE, SHOCK_DURATION, SHOCK_REACH, shockRadius } from "./ArenaFX";
 import { ArenaMood, ARENA_INNER, ARENA_MOODS, hash01, isFrameSolid } from "./ArenaMood";
 import { ORBITS, ORRERY } from "./ArenaBackdrop";
-import { bakedLayer, glowSprite, glowSpriteSized } from "./ArenaSprites";
+import { glowSprite, glowSpriteSized } from "./ArenaSprites";
 
 const S = UNITS.WORLD_SIZE;
 const TAU = Math.PI * 2;
@@ -43,62 +43,56 @@ export function heartbeat(t: number): number {
 
 /** Depth of the dark edge band (world px) and the arena interior it frames. */
 const EDGE = 168;
+const EDGE_STEPS = 12;
 const IN_L = ARENA_INNER.left;
 const IN_T = ARENA_INNER.top;
 const IN_W = ARENA_INNER.right - ARENA_INNER.left;
 const IN_H = ARENA_INNER.bottom - ARENA_INNER.top;
+const EDGE_FILL = "rgb(0, 1, 6)";
+/** Opacity of each concentric ring of the box vignette: ease-out from the wall (k = 0) inward. */
+const EDGE_ALPHA = new Float32Array(EDGE_STEPS);
+for (let k = 0; k < EDGE_STEPS; k++) EDGE_ALPHA[k] = 0.9 * Math.pow(1 - (k + 0.5) / EDGE_STEPS, 1.7);
 
 /**
- * Cool near-black box vignette, fully transparent inside the central field, so the per-frame pulse
- * only ever blits the four border bands (1:1, ~45% of the arena) instead of a full-canvas blend.
+ * Cool near-black box vignette built from concentric rings of solid fills (solid rgba fills are an
+ * order of magnitude cheaper than image blits in software raster, and rings never overdraw). The
+ * corners mitre like a picture frame; the central field is untouched.
  */
-function edgeShadeLayer(): HTMLCanvasElement {
-  return bakedLayer("edge-shade", (ctx) => {
-    const band = (x0: number, y0: number, x1: number, y1: number, x: number, y: number, w: number, h: number) => {
-      const g = ctx.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(0, "rgba(0, 1, 6, 0.9)");
-      g.addColorStop(0.45, "rgba(0, 1, 6, 0.42)");
-      g.addColorStop(1, "rgba(0, 1, 6, 0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, w, h);
-    };
-    band(0, IN_T, 0, IN_T + EDGE, IN_L, IN_T, IN_W, EDGE);
-    band(0, IN_T + IN_H, 0, IN_T + IN_H - EDGE, IN_L, IN_T + IN_H - EDGE, IN_W, EDGE);
-    band(IN_L, 0, IN_L + EDGE, 0, IN_L, IN_T, EDGE, IN_H);
-    band(IN_L + IN_W, 0, IN_L + IN_W - EDGE, 0, IN_L + IN_W - EDGE, IN_T, EDGE, IN_H);
-  });
+function drawEdgeShade(ctx: CanvasRenderingContext2D, alpha: number): void {
+  const s = EDGE / EDGE_STEPS;
+  ctx.save();
+  ctx.fillStyle = EDGE_FILL;
+  for (let k = 0; k < EDGE_STEPS; k++) {
+    const a = alpha * EDGE_ALPHA[k];
+    if (a < 0.01) break;
+    const o = k * s;
+    ctx.globalAlpha = a;
+    ctx.fillRect(IN_L + o, IN_T + o, IN_W - o * 2, s);
+    ctx.fillRect(IN_L + o, IN_T + IN_H - o - s, IN_W - o * 2, s);
+    ctx.fillRect(IN_L + o, IN_T + o + s, s, IN_H - o * 2 - s * 2);
+    ctx.fillRect(IN_L + IN_W - o - s, IN_T + o + s, s, IN_H - o * 2 - s * 2);
+  }
+  ctx.restore();
 }
+
+/** Size of the orrery light swell (baked 1:1). */
+const SWELL = 440;
 
 let warmStep = 0;
 
 /**
- * Bake one deferred FX asset per call during calm frames (edge shade, phase-break bloom, orrery
- * flares) so the first phase break never pays for them. Returns true while work remains.
+ * Bake the next deferred FX asset (phase-break bloom, orrery swells) so the first phase break
+ * never pays for it. Returns true while work remains.
  */
-export function prewarmArenaFx(frame: number): boolean {
-  if (warmStep >= 5) return false;
-  if (frame < 40 || frame % 4 !== 2) return true;
+export function prewarmArenaFxStep(): boolean {
+  if (warmStep >= 4) return false;
   const step = warmStep++;
-  if (step === 0) edgeShadeLayer();
-  else if (step === 1) glowSpriteSized(255, 240, 244, 560);
+  if (step === 0) glowSpriteSized(255, 240, 244, 560);
   else {
-    const [r, g, b] = ARENA_MOODS[(step - 1) as 1 | 2 | 3].orbitGlowRGB;
-    glowSpriteSized(r, g, b, 520);
+    const [r, g, b] = ARENA_MOODS[step as 1 | 2 | 3].orbitGlowRGB;
+    glowSpriteSized(r, g, b, SWELL);
   }
-  return warmStep < 5;
-}
-
-/** Blit only the four border bands of the edge-shade layer (the centre is transparent by design). */
-function drawEdgeShade(ctx: CanvasRenderingContext2D, alpha: number): void {
-  const layer = edgeShadeLayer();
-  const midH = IN_H - EDGE * 2;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(layer, IN_L, IN_T, IN_W, EDGE, IN_L, IN_T, IN_W, EDGE);
-  ctx.drawImage(layer, IN_L, IN_T + IN_H - EDGE, IN_W, EDGE, IN_L, IN_T + IN_H - EDGE, IN_W, EDGE);
-  ctx.drawImage(layer, IN_L, IN_T + EDGE, EDGE, midH, IN_L, IN_T + EDGE, EDGE, midH);
-  ctx.drawImage(layer, IN_L + IN_W - EDGE, IN_T + EDGE, EDGE, midH, IN_L + IN_W - EDGE, IN_T + EDGE, EDGE, midH);
-  ctx.restore();
+  return warmStep < 4;
 }
 
 /** Orrery flare (boss hits, phase breaks, P3 heartbeat) behind the platforms. Caller clips to the arena. */
@@ -108,21 +102,23 @@ export function drawReactiveBackdrop(ctx: CanvasRenderingContext2D, fx: ArenaFX,
   const flare = Math.min(1, hit + beat * 0.3);
   if (flare <= 0.02) return;
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
   // Cool light swelling from the orrery: boss hits, phase breaks and (P3) every heartbeat.
-  const swell = hit * 0.2 + beat * 0.08;
+  // Baked at final size and blitted 1:1 (a scaled glow costs ~6x more in software raster).
+  const swell = hit * 0.22 + beat * 0.09;
   if (swell > 0.008) {
+    ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = Math.min(1, swell);
     const [r, g, b] = mood.orbitGlowRGB;
-    ctx.drawImage(glowSpriteSized(r, g, b, 520), ORRERY.x - 260, ORRERY.y - 260);
+    ctx.drawImage(glowSpriteSized(r, g, b, SWELL), ORRERY.x - SWELL / 2, ORRERY.y - SWELL / 2);
+    ctx.globalCompositeOperation = "source-over";
   }
+  // Orbit rings flare outward one after another (source-over strokes: additive path strokes are
+  // ~3x slower in software raster and identical on a near-black field).
   ctx.strokeStyle = orbitColor(mood);
   ctx.lineWidth = 2;
-  ctx.beginPath();
   for (let i = 0; i < ORBITS.length; i++) {
-    // Each orbit flares a beat after the inner one: the pulse travels outward.
     const lag = Math.max(0, Math.min(1, flare * 1.4 - i * 0.12));
-    if (lag <= 0) continue;
+    if (lag * 0.2 < 0.015) continue;
     const [rx, ry, rot] = ORBITS[i];
     ctx.globalAlpha = lag * 0.2;
     ctx.beginPath();
@@ -184,13 +180,16 @@ export function drawShockwave(ctx: CanvasRenderingContext2D, fx: ArenaFX): void 
   const x = fx.shockX;
   const y = fx.shockY;
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
 
   // Boss-centred white bloom while the flash is hot (baked at final size: blitted 1:1).
   if (fx.flash > 0) {
+    ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = fx.flash;
     ctx.drawImage(glowSpriteSized(255, 240, 244, 560), x - 280, y - 280);
+    ctx.globalCompositeOperation = "source-over";
   }
+  // Rings are source-over: pale strokes over a near-black field read the same as additive ones
+  // and cost a third as much to rasterise.
 
   // Leading wipe ring.
   const u1 = Math.min(1, age / SHOCK_DURATION);
@@ -280,6 +279,7 @@ export function drawWipePops(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
     const r = 5 + 30 * ease;
     ctx.globalAlpha = fade * fade;
     ctx.drawImage(white, x - 26, y - 26, 52, 52);
+    ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = fade;
     ctx.strokeStyle = "rgb(255, 235, 240)";
     ctx.lineWidth = 3.5 * fade + 0.8;
@@ -298,6 +298,7 @@ export function drawWipePops(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
       ctx.lineTo(x + c * (r * 1.35 + 6), y + sn * (r * 1.35 + 6));
     }
     ctx.stroke();
+    ctx.globalCompositeOperation = "lighter";
   }
   ctx.restore();
 }
@@ -314,7 +315,6 @@ export function drawGrindSparks(ctx: CanvasRenderingContext2D, fx: ArenaFX): voi
   }
   if (!any) return;
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round";
   // two passes: hot orange body, white core (single path each)
   for (let pass = 0; pass < 2; pass++) {
@@ -341,7 +341,6 @@ export function drawChromaFringe(ctx: CanvasRenderingContext2D, fx: ArenaFX, sol
   const c = fx.chroma;
   const d = 3 + 9 * c;
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
   ctx.lineJoin = "miter";
   ctx.lineWidth = 2.5;
   for (let pass = 0; pass < 2; pass++) {

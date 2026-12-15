@@ -274,7 +274,6 @@ function drawFractures(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
  */
 export function drawHotFrameEdges(ctx: CanvasRenderingContext2D, rect: Rectangle, all: readonly Rectangle[], heat: number): void {
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round";
   for (let pass = 0; pass < 3; pass++) {
     ctx.beginPath();
@@ -303,10 +302,12 @@ export function drawHotFrameEdges(ctx: CanvasRenderingContext2D, rect: Rectangle
   ctx.restore();
 }
 
-/** Additive white-hot outline for masses grinding into a new layout (neutral: no signal hue). */
+/**
+ * White-hot outline for masses grinding into a new layout (neutral: no signal hue). Source-over
+ * strokes: additive path strokes are ~3x slower in software raster and look the same on dark stone.
+ */
 export function drawHotOutline(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, heat: number): void {
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
   ctx.lineJoin = "round";
   ctx.globalAlpha = Math.min(1, heat) * 0.14;
   ctx.strokeStyle = HOT_OUTER;
