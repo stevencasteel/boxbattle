@@ -344,15 +344,13 @@ export class CinematicDeathRenderer {
         ctx.drawImage(glow, ex - br, ey - br, br * 2, br * 2);
       }
 
-      ctx.globalAlpha = 0.55 * fade;
-      ctx.strokeStyle = pal.ringOuter;
-      ctx.lineWidth = 4 + 18 * fade;
-      ctx.beginPath();
-      ctx.arc(ex, ey, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 0.95 * fade;
+      // A single crisp white shock front (the particle bursts already carry the coloured rings; a
+      // wide additive red halo here turned pink under the peak flash and stacked into a target).
+      ctx.globalAlpha = 0.9 * fade;
       ctx.strokeStyle = pal.ringInner;
       ctx.lineWidth = 1.5 + 4 * fade;
+      ctx.beginPath();
+      ctx.arc(ex, ey, r, 0, Math.PI * 2);
       ctx.stroke();
     }
   }

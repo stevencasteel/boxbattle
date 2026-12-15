@@ -26,9 +26,11 @@ const RING_LANE_WIDTH = 17;
 /**
  * Ring attacks no longer fire from the floor next to a wall (half the ring was eaten by the floor and
  * the gap was invisible). The boss rises to a hover anchor in open air, holds there for the commit,
- * then glides back to the ground. Anchors per phase layout sit between platforms (see GauntletStages):
- *   P1/P2 y = 520: below the dissolving step (bottom 446-456), above the bridge / right bastion (600+).
- *   P3    y = 440: below the dissolving steps (bottom 346), above the centre pogo anchor (560).
+ * then glides back to the ground. Anchors per phase layout (see GauntletStages) sit in open air with
+ * the launch radius clearing the nearest platforms, so the ring is only ever cut by real cover:
+ *   P1 y = 390: just above the dissolving step (top 440); the bridge (640) shadows a narrow cone below.
+ *   P2 y = 380: just above the dissolving step (top 430), left of the high right catwalk (x >= 740).
+ *   P3 y = 440: below the dissolving steps (bottom 346), above the centre pogo anchor (560), centred.
  */
 const HOVER_ATTACKS: ReadonlySet<string> = new Set(["OMNI_BURST", "APHELION_RING", "GAP_RING"]);
 const HOVER_RISE = 0.3;
@@ -41,10 +43,10 @@ const P3_RING_COUNT = 30;
 const P3_RING_SPEED = 360;
 const P3_RING_INTERVAL = 0.24;
 const P3_SPIRAL_ARMS = 2;
-const P3_SPIRAL_SHOTS = 12;
+const P3_SPIRAL_SHOTS = 14;
 const P3_SPIRAL_INTERVAL = 0.07;
 const P3_SPIRAL_SPEED = 215;
-const P3_SPIRAL_SPIN = 2.3;
+const P3_SPIRAL_SPIN = 1.9;
 const P3_WALL_SPEEDS: ReadonlyArray<number> = [165, 215, 265, 315];
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -70,6 +72,8 @@ export class BossCooldownState extends BossState {
   public readonly stateName = "COOLDOWN";
   private duration: number = 2.0;
   private overrideDuration: number = -1;
+  /** Set when a ring-attack hover is interrupted mid-air: steer the fall onto this floor x. */
+  private landingX: number | null = null;
 
   constructor(owner: Boss) {
     super(owner);
@@ -79,8 +83,12 @@ export class BossCooldownState extends BossState {
     this.overrideDuration = customDuration;
   }
 
+  public setLandingTarget(x: number | null) {
+    this.landingX = x;
+  }
+
   public enter(): void {
-    this.owner.velocity.x = 0;
+    if (this.landingX === null) this.owner.velocity.x = 0;
     if (this.overrideDuration > 0) {
       this.duration = this.overrideDuration;
       this.overrideDuration = -1;
@@ -92,13 +100,23 @@ export class BossCooldownState extends BossState {
 
   public update(dt: number): void {
     this.duration -= dt;
-    this.owner.velocity.x += (0 - this.owner.velocity.x) * UNITS.BOSS_DECEL * dt;
+    if (this.landingX !== null) {
+      if (this.owner.physics.isGrounded) {
+        this.landingX = null;
+      } else {
+        this.owner.velocity.x = clamp((this.landingX - this.owner.position.x) * 2.6, -460, 460);
+      }
+    } else {
+      this.owner.velocity.x += (0 - this.owner.velocity.x) * UNITS.BOSS_DECEL * dt;
+    }
     if (this.duration <= 0) {
       this.owner.stateMachine.changeState(this.owner.patrolState);
     }
   }
 
-  public exit(): void {}
+  public exit(): void {
+    this.landingX = null;
+  }
 }
 
 export class BossPatrolState extends BossState {
@@ -261,6 +279,9 @@ export class BossAttackState extends BossState implements IBossAttackState {
   private hoverFromY = 0;
   private hoverHomeX = 0;
   private hoverHomeY = 0;
+  /** Last position the hover steered to (detects teleports such as a stage reset). */
+  private hoverLastX = 0;
+  private hoverLastY = 0;
 
   constructor(owner: Boss) {
     super(owner);
@@ -290,6 +311,40 @@ export class BossAttackState extends BossState implements IBossAttackState {
     return this.owner.currentPhase >= 3 ? RING_LAUNCH_P3 : RING_LAUNCH;
   }
 
+  /**
+   * How far each ring lane really reaches: marched against the same solids (and, going down, the
+   * one-way platforms) that will stop the shard, so the telegraph never paints lethal lanes through
+   * cover. A lane whose shard would be skipped at launch (see spawnRadial) reaches 0.
+   */
+  private laneReach(ox: number, oy: number, spokes: number, offset: number): Float32Array {
+    const out = new Float32Array(spokes);
+    const pw = this.owner.world.physicsWorld;
+    const launch = this.ringLaunch();
+    const step = TAU / spokes;
+    for (let i = 0; i < spokes; i++) {
+      const a = offset + i * step;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      const lx = ox + dx * launch;
+      const ly = oy + dy * launch;
+      if (pw.isOverlapping(lx + dx * 10, ly + dy * 10, 10, 10, pw.solids) || pw.isOverlapping(lx + dx * 34, ly + dy * 34, 10, 10, pw.solids)) {
+        out[i] = 0;
+        continue;
+      }
+      let r = launch;
+      while (r < 1400) {
+        const x = ox + dx * r;
+        const y = oy + dy * r;
+        if (x < 40 || x > 960 || y < 40 || y > 920) break;
+        if (pw.isOverlapping(x, y, 10, 10, pw.solids)) break;
+        if (dy > 0.05 && pw.isOverlapping(x, y, 10, 4, pw.onewayPlatforms)) break;
+        r += 8;
+      }
+      out[i] = r;
+    }
+    return out;
+  }
+
   // ---------------------------------------------------------------------------
   // Hover anchor: rise -> hold (commit) -> glide home.
   // ---------------------------------------------------------------------------
@@ -298,10 +353,10 @@ export class BossAttackState extends BossState implements IBossAttackState {
     const phase = boss.currentPhase;
     const bx = boss.position.x;
     const by = boss.position.y;
-    // Drift toward the arena centre (more strongly in phase 3, where the crown presides top-centre).
-    const pull = phase >= 3 ? 0.3 : 0.5;
+    // Drift toward the arena centre (phase 3, the climax, presides almost dead centre).
+    const pull = phase >= 3 ? 0.15 : 0.5;
     let ax = clamp(500 + (bx - 500) * pull, HOVER_X_MIN, HOVER_X_MAX);
-    const ay = phase >= 3 ? 440 : 520;
+    const ay = phase >= 3 ? 440 : phase === 2 ? 380 : 390;
     // Never arrive on top of the player.
     const player = boss.world.player;
     if (player && !player.isDead) {
@@ -313,6 +368,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
     this.originX = ax;
     this.originY = ay;
+    this.hoverLastX = bx;
+    this.hoverLastY = by;
     this.hoverFromX = bx;
     this.hoverFromY = by;
     this.hoverT = 0;
@@ -376,6 +433,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
     }
     boss.velocity.x = (tx - boss.position.x) / dt;
     boss.velocity.y = (ty - boss.position.y) / dt;
+    this.hoverLastX = tx;
+    this.hoverLastY = ty;
   }
 
   private startHoverReturn() {
@@ -392,6 +451,13 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.hoverStage = "none";
     const boss = this.owner;
     boss.physics.kinematic = false;
+    // Interrupted in the air (phase break): fall back toward solid floor, never into the pit. Skipped
+    // when the body was teleported meanwhile (stage reset), which must stay deterministic.
+    if (!landed) {
+      const dx = boss.position.x - this.hoverLastX;
+      const dy = boss.position.y - this.hoverLastY;
+      boss.cooldownState.setLandingTarget(dx * dx + dy * dy < 40 * 40 ? this.hoverHomeX : null);
+    }
     if (landed) {
       boss.velocity.x = 0;
       boss.velocity.y = 240;
@@ -449,6 +515,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.originX = this.owner.position.x;
     this.originY = this.owner.position.y;
     this.endHover(false);
+    this.owner.cooldownState.setLandingTarget(null);
     if (HOVER_ATTACKS.has(pattern.id)) this.beginHover();
     this.beginWindup();
   }
@@ -491,7 +558,19 @@ export class BossAttackState extends BossState implements IBossAttackState {
       case "OMNI_BURST": {
         const count = this.omniCount();
         this.lockedRotation = TrigLUT.randomGameplay() * (TAU / count);
-        tg.warn({ kind: "ring", x: bx, y: by, radius: launch, spokes: count, spokeOffset: this.lockedRotation, laneWidth: RING_LANE_WIDTH }, t);
+        tg.warn(
+          {
+            kind: "ring",
+            x: bx,
+            y: by,
+            radius: launch,
+            spokes: count,
+            spokeOffset: this.lockedRotation,
+            laneWidth: RING_LANE_WIDTH,
+            laneReach: this.laneReach(bx, by, count, this.lockedRotation),
+          },
+          t
+        );
         break;
       }
       case "SATELLITE_TAX":
@@ -514,6 +593,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
             spokes: this.gapRingCount(),
             spokeOffset: 0,
             laneWidth: RING_LANE_WIDTH,
+            laneReach: this.laneReach(bx, by, this.gapRingCount(), 0),
           },
           t
         );
@@ -521,7 +601,18 @@ export class BossAttackState extends BossState implements IBossAttackState {
       }
       case "APHELION_RING":
         tg.warn(
-          { kind: "ring", x: bx, y: by, radius: launch, gapAngle: this.lockedAngle, gapWidth: 0.45, spokes: 20, spokeOffset: 0, laneWidth: RING_LANE_WIDTH },
+          {
+            kind: "ring",
+            x: bx,
+            y: by,
+            radius: launch,
+            gapAngle: this.lockedAngle,
+            gapWidth: 0.45,
+            spokes: 20,
+            spokeOffset: 0,
+            laneWidth: RING_LANE_WIDTH,
+            laneReach: this.laneReach(bx, by, 20, 0),
+          },
           t
         );
         break;
@@ -584,7 +675,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
         this.fireGapRing();
         break;
       case "APHELION_RING":
-        this.fireRingWithGap(20, 0.45, 220, 5.0, BOSS_CRIMSON, 0);
+        this.fireRingWithGap(20, 0.45, 240, 5.0, BOSS_CRIMSON, 0);
         this.launchShockwave(1.0);
         this.owner.world.audio.playBossTelegraph();
         break;
@@ -916,8 +1007,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
       for (const speed of P3_WALL_SPEEDS) this.spawnRadial(dx, dy, speed, 4.0, BOSS_CRIMSON, "needle", ox, oy);
     }
 
-    // Layer 3: two-arm spiral. Arms start 0.68 rad past the gap and sweep ~1.8 rad, so arm A stays in
-    // (gap + 0.68, gap + 2.45) and arm B in (gap + 3.82, gap + 5.59): neither ever crosses the corridor.
+    // Layer 3: two-arm spiral. Arms start 0.68 rad past the gap and sweep ~1.73 rad, so arm A stays in
+    // (gap + 0.68, gap + 2.41) and arm B in (gap + 3.82, gap + 5.55): neither ever crosses the corridor.
     for (let i = 0; i < P3_SPIRAL_SHOTS; i++) {
       const t = 0.05 + i * P3_SPIRAL_INTERVAL;
       tg.schedule(t, () => {
@@ -1176,6 +1267,7 @@ export class BossLungeState extends BossState {
 export class BossDeadState extends BossState {
   public readonly stateName = "DEAD";
   public enter(): void {
+    this.owner.cooldownState.setLandingTarget(null);
     this.owner.velocity.x = 0;
     this.owner.velocity.y = 0;
   }

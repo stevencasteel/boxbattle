@@ -29,6 +29,8 @@ export type TelegraphShape =
       spokes?: number;
       spokeOffset?: number;
       laneWidth?: number;
+      /** Per-spoke reach from the centre (where cover stops the shard); 0 hides the lane. */
+      laneReach?: Float32Array;
     }
   /** Aimed spread: `count` lanes evenly across `spread` radians centred on `angle`. */
   | { kind: "fan"; x: number; y: number; angle: number; spread: number; count: number; laneWidth?: number }
@@ -238,16 +240,19 @@ function traceLanes(
   step: number,
   count: number,
   gapA: number,
-  gapW: number
+  gapW: number,
+  reach: Float32Array | null
 ) {
   ctx.beginPath();
   for (let i = 0; i < count; i++) {
     const a = start + i * step;
     if (gapW > 0 && angleDiff(a, gapA) < gapW) continue;
+    const end = reach && i < reach.length ? Math.min(r1, reach[i]) : r1;
+    if (end <= r0 + 1) continue;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
     ctx.moveTo(x + ca * r0, y + sa * r0);
-    ctx.lineTo(x + ca * r1, y + sa * r1);
+    ctx.lineTo(x + ca * end, y + sa * end);
   }
 }
 
@@ -262,6 +267,7 @@ function strokeLanes(
   gapA: number,
   gapW: number,
   laneW: number,
+  reach: Float32Array | null,
   progress: number,
   elapsed: number,
   pulse: number,
@@ -270,23 +276,23 @@ function strokeLanes(
   // Lanes inside the safe gap (|angle - gapA| < gapW) are cut out; pass gapW = 0 for none.
   // One stroke per layer: overlapping bands near the launch radius never stack their alpha.
   ctx.lineCap = "butt";
-  traceLanes(ctx, x, y, r0, LANE_LENGTH, start, step, count, gapA, gapW);
+  traceLanes(ctx, x, y, r0, LANE_LENGTH, start, step, count, gapA, gapW, reach);
   ctx.strokeStyle = lastBeat ? Y_HOT : Y_FILL;
   ctx.lineWidth = laneW;
   ctx.globalAlpha = lastBeat ? 0.4 : 0.13 + 0.1 * progress + 0.04 * pulse;
   ctx.stroke();
 
   // Charge fill: the bands brighten outward from the launch radius as commit approaches.
-  const reach = r0 + LANE_CHARGE_REACH * progress;
-  if (reach > r0 + 4) {
-    traceLanes(ctx, x, y, r0, reach, start, step, count, gapA, gapW);
+  const chargeR = r0 + LANE_CHARGE_REACH * progress;
+  if (chargeR > r0 + 4) {
+    traceLanes(ctx, x, y, r0, chargeR, start, step, count, gapA, gapW, reach);
     ctx.strokeStyle = Y_LINE;
     ctx.globalAlpha = 0.16 + 0.1 * pulse;
     ctx.stroke();
   }
 
   // Direction of travel: a thin dash marching outward along each lane centre.
-  traceLanes(ctx, x, y, r0 + 6, LANE_LENGTH, start, step, count, gapA, gapW);
+  traceLanes(ctx, x, y, r0 + 6, LANE_LENGTH, start, step, count, gapA, gapW, reach);
   ctx.setLineDash(DASH_LANE);
   ctx.lineDashOffset = -elapsed * 420;
   ctx.strokeStyle = Y_HOT;
@@ -330,10 +336,11 @@ function drawGapWedge(
   const a1 = gapA + gapW;
   const beat = 0.5 + 0.5 * Math.sin(elapsed * 9);
 
+  // Outline: the two edges and the inner arc are bold; the far cap (at the arena edge) is faint.
   ctx.beginPath();
+  ctx.moveTo(x + Math.cos(a0) * far, y + Math.sin(a0) * far);
   ctx.arc(x, y, inner, a0, a1);
-  ctx.arc(x, y, far, a1, a0, true);
-  ctx.closePath();
+  ctx.lineTo(x + Math.cos(a1) * far, y + Math.sin(a1) * far);
   ctx.lineJoin = "round";
 
   ctx.globalCompositeOperation = "lighter";
@@ -346,6 +353,12 @@ function drawGapWedge(
   ctx.strokeStyle = lastBeat ? "#ffffff" : Y_HOT;
   ctx.lineWidth = 3 + 1.8 * beat;
   ctx.globalAlpha = Math.min(1, 0.6 + 0.25 * progress + 0.25 * beat);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(x, y, far, a0, a1);
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.3 + 0.2 * beat;
   ctx.stroke();
 }
 
@@ -369,7 +382,7 @@ function drawRing(
   // 1. Every projectile lane to the arena edge, with the safe gap cut out.
   if (spokes > 0) {
     const step = TAU / spokes;
-    strokeLanes(ctx, x, y, r0, offset, step, spokes, gapA, hasGap ? gapW : 0, laneW, progress, elapsed, pulse, lastBeat);
+    strokeLanes(ctx, x, y, r0, offset, step, spokes, gapA, hasGap ? gapW : 0, laneW, s.laneReach ?? null, progress, elapsed, pulse, lastBeat);
   }
 
   // 2. Time-to-commit: a ring collapses from the arena onto the launch radius (open at the gap).
@@ -407,7 +420,7 @@ function drawFan(
   const n = Math.max(2, s.count);
   const start = s.angle - s.spread / 2;
   const step = s.spread / (n - 1);
-  strokeLanes(ctx, s.x, s.y, 44, start, step, n, 0, 0, s.laneWidth ?? DEFAULT_LANE_WIDTH, progress, elapsed, pulse, lastBeat);
+  strokeLanes(ctx, s.x, s.y, 44, start, step, n, 0, 0, s.laneWidth ?? DEFAULT_LANE_WIDTH, null, progress, elapsed, pulse, lastBeat);
   // Sweep arc showing time-to-commit.
   const arcR = 60 + 360 * (1 - progress);
   ctx.globalCompositeOperation = "lighter";

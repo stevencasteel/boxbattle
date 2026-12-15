@@ -239,12 +239,13 @@ export class ParticleSystem {
 
   /** Minion chain-pop on boss defeat: tight white shell, ring, streaks and shards in the minion colour. */
   private fxPop(x: number, y: number, color: string, s: number) {
-    const core = this.spawn(x, y, 0, 0, 0, 0.18, "flash", 1, WHITE, WHITE, 0);
-    core.radius = 60 * s;
-    const bloom = this.spawn(x, y, 0, 0, 0, 0.32, "flash", 1, color, color, 0);
-    bloom.radius = 110 * s;
-    const ring = this.spawn(x, y, 0, 0, 6 * s, 0.4, "ring", 1, WHITE, color, 0);
-    ring.radius = 150 * s;
+    const core = this.spawn(x, y, 0, 0, 0, 0.14, "flash", 1, WHITE, WHITE, 0);
+    core.radius = 44 * s;
+    const bloom = this.spawn(x, y, 0, 0, 0, 0.26, "flash", 1, color, color, 0);
+    bloom.radius = 70 * s;
+    // Tight, fast ring: a big slow bubble read as a new entity.
+    const ring = this.spawn(x, y, 0, 0, 4 * s, 0.22, "ring", 1, WHITE, color, 0);
+    ring.radius = 80 * s;
     ring.rotation = 10 * s;
     const streaks = 14;
     for (let i = 0; i < streaks; i++) {

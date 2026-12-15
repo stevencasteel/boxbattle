@@ -99,14 +99,16 @@ export class PlayerProjectileStrategy implements IProjectileStrategy {
 
 // -------------------------------------------------------------------------------------------------
 // Hostile shots: always the red/lethal family. Every shot has a near-black outline (so it separates
-// from a red boss or a warm arena), a white-hot core and an additive two-tone motion trail. Each
-// family keeps its own silhouette (needle, orb, block, crescent, saw, spine) so they stay separable.
+// from a red boss or a warm arena), a white-hot core and an additive motion trail. Each family keeps
+// its own silhouette (needle, orb, block, crescent, saw, spine) so they stay separable.
 //
-// Rendering is batched: draw() only records the shot, and the whole frame's hostile shots are drawn
-// in ~7 path fills/strokes by flushHostileProjectiles() (called by Projectile.draw after the last
-// active projectile). No gradients, no shadowBlur, no per-shot save/restore, nothing allocated.
+// Rendering is batched and sprite-based: draw() only records the shot; flushHostileProjectiles()
+// (called by Projectile.draw after the last active projectile) stamps every trail (additive, one
+// cached tail sprite) and then every body (cached, 2x-supersampled outline/body/mid/core sprite per
+// silhouette). Same-source drawImage calls batch into a handful of GPU draws, unlike big multi-path
+// fills whose cost scales with the bounding box. No gradients per frame, no shadowBlur, no allocation.
 // -------------------------------------------------------------------------------------------------
-const LETHAL_TRAIL = "hsl(352, 100%, 60%)";
+const LETHAL_TRAIL_ID = ColorBank.id("hsl(352, 100%, 60%)");
 const LETHAL_EDGE = "hsl(352, 92%, 52%)";
 const LETHAL_MID = "hsl(356, 100%, 70%)";
 const LETHAL_CORE = "#ffffff";
@@ -155,6 +157,127 @@ function isMinionShot(color: string | null): boolean {
     return hit;
 }
 
+// ---- Sprite construction (once per silhouette / minion variant) ---------------------------------
+/** Supersampling of body sprites (crisp edges after rotation and bilinear filtering). */
+const SS = 2;
+/** Reference unit scale each sprite is built at; drawn scaled by k / SPRITE_K. */
+const SPRITE_K = 18;
+/** Sprite margin (1x px) for the outline. */
+const SPRITE_PAD = 4;
+/** Local-space bounds [xmin, xmax, ymin, ymax] of each silhouette (unit scale). */
+const SHAPE_BOUNDS: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-1.0, 1.3, -0.44, 0.44], // needle
+    [-0.66, 0.66, -0.66, 0.66], // orb
+    [-0.55, 0.55, -0.55, 0.55], // block
+    [-0.82, 0.82, -0.82, 0.82], // crescent
+    [-0.8, 0.8, -0.8, 0.8], // saw
+    [-3.3, 1.25, -0.42, 0.42], // spine
+];
+
+function polyPath(ctx: CanvasRenderingContext2D, pts: Float32Array, kx: number, ky: number) {
+    ctx.moveTo(pts[0] * kx, pts[1] * ky);
+    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i] * kx, pts[i + 1] * ky);
+    ctx.closePath();
+}
+
+/** Shape layer at the origin, travelling along +x. layer 0 = silhouette, 1 = hot mid, 2 = white core. */
+function shapePath(ctx: CanvasRenderingContext2D, shape: ShapeId, layer: 0 | 1 | 2, k: number): boolean {
+    ctx.beginPath();
+    switch (shape) {
+        case ShapeId.Needle:
+            polyPath(ctx, layer === 0 ? NEEDLE_OUTER : layer === 1 ? NEEDLE_MID : NEEDLE_CORE, k, k);
+            return true;
+        case ShapeId.Orb:
+            ctx.arc(0, 0, (layer === 0 ? 0.66 : layer === 1 ? 0.48 : 0.3) * k, 0, TAU);
+            return true;
+        case ShapeId.Block:
+            polyPath(ctx, layer === 0 ? BLOCK_OUTER : layer === 1 ? BLOCK_MID : BLOCK_CORE, k, k);
+            return true;
+        case ShapeId.Saw:
+            if (layer === 2) ctx.arc(0, 0, 0.24 * k, 0, TAU);
+            else polyPath(ctx, layer === 0 ? SAW_OUTER : SAW_MID, k, k);
+            return true;
+        case ShapeId.Spine:
+            if (layer === 1) return false;
+            if (layer === 2) {
+                polyPath(ctx, NEEDLE_CORE, k, k);
+                return true;
+            }
+            polyPath(ctx, SPINE_A, k, k);
+            polyPath(ctx, SPINE_B, k, k);
+            polyPath(ctx, SPINE_C, k, k);
+            return true;
+        case ShapeId.Crescent:
+            if (layer === 1) return false;
+            if (layer === 2) {
+                ctx.arc(0, 0, 0.2 * k, 0, TAU);
+                return true;
+            }
+            ctx.arc(0, 0, 0.82 * k, -2.25, 2.25, false);
+            ctx.arc(-0.34 * k, 0, 0.62 * k, 1.95, -1.95, true);
+            ctx.closePath();
+            return true;
+    }
+    return false;
+}
+
+interface BodySprite {
+    canvas: HTMLCanvasElement;
+    /** Origin (projectile centre) inside the sprite, 1x px at SPRITE_K. */
+    ox: number;
+    oy: number;
+    /** Sprite size, 1x px at SPRITE_K. */
+    w: number;
+    h: number;
+}
+
+const bodySprites: (BodySprite | null)[] = [];
+
+function bodySprite(shape: ShapeId, minion: boolean): BodySprite | null {
+    const key = shape * 2 + (minion ? 1 : 0);
+    const hit = bodySprites[key];
+    if (hit) return hit;
+    if (typeof document === "undefined") return null;
+    const b = SHAPE_BOUNDS[shape];
+    const k = SPRITE_K;
+    const w = Math.ceil((b[1] - b[0]) * k + SPRITE_PAD * 2);
+    const h = Math.ceil((b[3] - b[2]) * k + SPRITE_PAD * 2);
+    const ox = -b[0] * k + SPRITE_PAD;
+    const oy = -b[2] * k + SPRITE_PAD;
+    const canvas = document.createElement("canvas");
+    canvas.width = w * SS;
+    canvas.height = h * SS;
+    const g = canvas.getContext("2d");
+    if (!g) return null;
+    g.scale(SS, SS);
+    g.translate(ox, oy);
+    g.lineJoin = "round";
+    // Near-black outline (~2px outside the silhouette), then body, hot mid and white-hot core.
+    shapePath(g, shape, 0, k);
+    g.strokeStyle = OUTLINE;
+    g.lineWidth = 4;
+    g.stroke();
+    g.fillStyle = LETHAL_EDGE;
+    g.fill();
+    if (minion) {
+        g.strokeStyle = MINION_RIM;
+        g.lineWidth = 2.2;
+        g.stroke();
+    }
+    if (shapePath(g, shape, 1, k)) {
+        g.fillStyle = LETHAL_MID;
+        g.fill();
+    }
+    if (shapePath(g, shape, 2, k)) {
+        g.fillStyle = LETHAL_CORE;
+        g.fill();
+    }
+    const sprite: BodySprite = { canvas, ox, oy, w, h };
+    bodySprites[key] = sprite;
+    return sprite;
+}
+
+// ---- Per-frame batch ----------------------------------------------------------------------------
 const MAX_BATCH = 512;
 
 /** One frame's hostile shots, stored as parallel typed arrays (no per-shot objects). */
@@ -163,136 +286,15 @@ const batch = {
     ctx: null as CanvasRenderingContext2D | null,
     x: new Float32Array(MAX_BATCH),
     y: new Float32Array(MAX_BATCH),
-    /** cos/sin of the body rotation (heading + spin). */
-    rc: new Float32Array(MAX_BATCH),
-    rs: new Float32Array(MAX_BATCH),
-    /** Unit heading of travel (trail direction). */
-    hc: new Float32Array(MAX_BATCH),
-    hs: new Float32Array(MAX_BATCH),
+    /** Body rotation (heading + spin) and heading of travel (trail direction). */
     rot: new Float32Array(MAX_BATCH),
+    heading: new Float32Array(MAX_BATCH),
     scale: new Float32Array(MAX_BATCH),
     trail: new Float32Array(MAX_BATCH),
     trailW: new Float32Array(MAX_BATCH),
     shape: new Uint8Array(MAX_BATCH),
     minion: new Uint8Array(MAX_BATCH),
 };
-
-function polyPath(ctx: CanvasRenderingContext2D, pts: Float32Array, x: number, y: number, c: number, s: number, k: number) {
-    ctx.moveTo(x + (pts[0] * c - pts[1] * s) * k, y + (pts[0] * s + pts[1] * c) * k);
-    for (let i = 2; i < pts.length; i += 2) {
-        const ux = pts[i];
-        const uy = pts[i + 1];
-        ctx.lineTo(x + (ux * c - uy * s) * k, y + (ux * s + uy * c) * k);
-    }
-    ctx.closePath();
-}
-
-/** Polygon with separate local x/y scale (used for the outline silhouette). */
-function polyPathXY(ctx: CanvasRenderingContext2D, pts: Float32Array, x: number, y: number, c: number, s: number, kx: number, ky: number) {
-    ctx.moveTo(x + pts[0] * kx * c - pts[1] * ky * s, y + pts[0] * kx * s + pts[1] * ky * c);
-    for (let i = 2; i < pts.length; i += 2) {
-        const ux = pts[i] * kx;
-        const uy = pts[i + 1] * ky;
-        ctx.lineTo(x + ux * c - uy * s, y + ux * s + uy * c);
-    }
-    ctx.closePath();
-}
-
-/**
- * Dark outline silhouette: the outer shape grown by ~2px, filled (a fill is far cheaper than a stroke
- * in the software rasteriser). Returns false for kinds that need a stroked outline instead.
- */
-function outlinePath(ctx: CanvasRenderingContext2D, i: number): boolean {
-    const x = batch.x[i];
-    const y = batch.y[i];
-    const c = batch.rc[i];
-    const s = batch.rs[i];
-    const k = batch.scale[i];
-    switch (batch.shape[i]) {
-        case ShapeId.Needle:
-            polyPathXY(ctx, NEEDLE_OUTER, x, y, c, s, k + 2.4, k + 4.6);
-            return true;
-        case ShapeId.Orb:
-            circlePath(ctx, x, y, 0.66 * k + 2);
-            return true;
-        case ShapeId.Block:
-            polyPathXY(ctx, BLOCK_OUTER, x, y, c, s, k + 3.6, k + 3.6);
-            return true;
-        case ShapeId.Saw:
-            polyPathXY(ctx, SAW_OUTER, x, y, c, s, k + 3, k + 3);
-            return true;
-        default:
-            return false;
-    }
-}
-
-function circlePath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-    ctx.moveTo(x + r, y);
-    ctx.arc(x, y, r, 0, TAU);
-}
-
-/** layer 0 = outer silhouette, 1 = hot mid, 2 = white core. */
-function shapePath(ctx: CanvasRenderingContext2D, i: number, layer: 0 | 1 | 2) {
-    const x = batch.x[i];
-    const y = batch.y[i];
-    const c = batch.rc[i];
-    const s = batch.rs[i];
-    const k = batch.scale[i];
-    switch (batch.shape[i]) {
-        case ShapeId.Needle:
-            polyPath(ctx, layer === 0 ? NEEDLE_OUTER : layer === 1 ? NEEDLE_MID : NEEDLE_CORE, x, y, c, s, k);
-            break;
-        case ShapeId.Orb:
-            circlePath(ctx, x, y, (layer === 0 ? 0.66 : layer === 1 ? 0.48 : 0.3) * k);
-            break;
-        case ShapeId.Block:
-            polyPath(ctx, layer === 0 ? BLOCK_OUTER : layer === 1 ? BLOCK_MID : BLOCK_CORE, x, y, c, s, k);
-            break;
-        case ShapeId.Saw:
-            if (layer === 2) circlePath(ctx, x, y, 0.24 * k);
-            else polyPath(ctx, layer === 0 ? SAW_OUTER : SAW_MID, x, y, c, s, k);
-            break;
-        case ShapeId.Spine:
-            if (layer === 0) {
-                polyPath(ctx, SPINE_A, x, y, c, s, k);
-                polyPath(ctx, SPINE_B, x, y, c, s, k);
-                polyPath(ctx, SPINE_C, x, y, c, s, k);
-            } else if (layer === 2) {
-                polyPath(ctx, NEEDLE_CORE, x, y, c, s, k);
-            }
-            break;
-        case ShapeId.Crescent: {
-            if (layer === 1) break;
-            if (layer === 2) {
-                circlePath(ctx, x, y, 0.2 * k);
-                break;
-            }
-            const r = batch.rot[i];
-            const R = 0.82 * k;
-            ctx.moveTo(x + Math.cos(r - 2.25) * R, y + Math.sin(r - 2.25) * R);
-            ctx.arc(x, y, R, r - 2.25, r + 2.25, false);
-            ctx.arc(x - c * 0.34 * k, y - s * 0.34 * k, 0.62 * k, r + 1.95, r - 1.95, true);
-            ctx.closePath();
-            break;
-        }
-    }
-}
-
-/** Tapered trail wedge: tail point behind the shot, base `w` wide at `headOffset` behind the centre. */
-function trailPath(ctx: CanvasRenderingContext2D, i: number, lenScale: number, widthScale: number) {
-    const len = batch.trail[i] * lenScale;
-    if (len < 4) return;
-    const x = batch.x[i];
-    const y = batch.y[i];
-    const hc = batch.hc[i];
-    const hs = batch.hs[i];
-    const hw = batch.trailW[i] * widthScale * 0.5;
-    ctx.moveTo(x - hc * len, y - hs * len);
-    ctx.lineTo(x - hs * hw, y + hc * hw);
-    ctx.lineTo(x + hc * hw * 0.6, y + hs * hw * 0.6);
-    ctx.lineTo(x + hs * hw, y - hc * hw);
-    ctx.closePath();
-}
 
 /** Draw every hostile shot recorded this frame. Safe to call when nothing is pending. */
 export function flushHostileProjectiles(): void {
@@ -301,71 +303,47 @@ export function flushHostileProjectiles(): void {
     batch.count = 0;
     if (n === 0 || !ctx) return;
     const base = ctx.globalAlpha;
-    ctx.save();
-    ctx.lineJoin = "round";
+    const prevOp = ctx.globalCompositeOperation;
 
-    // 1. Motion trails (additive): a wide red wedge and a hot white spine.
-    ctx.globalCompositeOperation = "lighter";
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) trailPath(ctx, i, 1, 1);
-    ctx.fillStyle = LETHAL_TRAIL;
-    ctx.globalAlpha = base * 0.62;
-    ctx.fill();
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) trailPath(ctx, i, 0.72, 0.34);
-    ctx.fillStyle = LETHAL_CORE;
-    ctx.globalAlpha = base * 0.7;
-    ctx.fill();
-    ctx.globalCompositeOperation = "source-over";
-
-    // 2. Near-black outline (~2px), then the red body.
-    ctx.globalAlpha = base;
-    ctx.beginPath();
-    let stroked = false;
-    for (let i = 0; i < n; i++) if (!outlinePath(ctx, i)) stroked = true;
-    ctx.fillStyle = OUTLINE;
-    ctx.fill();
-    if (stroked) {
-        // Spines and crescents (rare) get a stroked outline instead.
-        ctx.beginPath();
+    // 1. Motion trails (additive comet tails with a white-hot spine), all from one cached sprite.
+    const tail = tailSprite(LETHAL_TRAIL_ID);
+    if (tail) {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = base * 0.95;
         for (let i = 0; i < n; i++) {
-            const sh = batch.shape[i];
-            if (sh === ShapeId.Spine || sh === ShapeId.Crescent) shapePath(ctx, i, 0);
+            const len = batch.trail[i];
+            if (len < 6) continue;
+            const x = batch.x[i];
+            const y = batch.y[i];
+            const r = batch.heading[i];
+            const tw = batch.trailW[i];
+            ctx.translate(x, y);
+            ctx.rotate(r);
+            ctx.drawImage(tail, -len, -tw / 2, len, tw);
+            ctx.rotate(-r);
+            ctx.translate(-x, -y);
         }
-        ctx.strokeStyle = OUTLINE;
-        ctx.lineWidth = 4;
-        ctx.stroke();
     }
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) shapePath(ctx, i, 0);
-    ctx.fillStyle = LETHAL_EDGE;
-    ctx.fill();
 
-    // 3. Minion shots: cyan rim (minion logic) over the outline.
-    let anyMinion = false;
-    ctx.beginPath();
+    // 2. Bodies: outline + red body + hot mid + white-hot core, one sprite per silhouette.
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = base;
     for (let i = 0; i < n; i++) {
-        if (batch.minion[i] === 0) continue;
-        shapePath(ctx, i, 0);
-        anyMinion = true;
-    }
-    if (anyMinion) {
-        ctx.strokeStyle = MINION_RIM;
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
+        const spr = bodySprite(batch.shape[i] as ShapeId, batch.minion[i] === 1);
+        if (!spr) continue;
+        const x = batch.x[i];
+        const y = batch.y[i];
+        const r = batch.rot[i];
+        const f = batch.scale[i] / SPRITE_K;
+        ctx.translate(x, y);
+        ctx.rotate(r);
+        ctx.drawImage(spr.canvas, -spr.ox * f, -spr.oy * f, spr.w * f, spr.h * f);
+        ctx.rotate(-r);
+        ctx.translate(-x, -y);
     }
 
-    // 4. Hot mid and white-hot core.
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) shapePath(ctx, i, 1);
-    ctx.fillStyle = LETHAL_MID;
-    ctx.fill();
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) shapePath(ctx, i, 2);
-    ctx.fillStyle = LETHAL_CORE;
-    ctx.fill();
-
-    ctx.restore();
+    ctx.globalCompositeOperation = prevOp;
+    ctx.globalAlpha = base;
 }
 
 export class BossProjectileStrategy implements IProjectileStrategy {
@@ -397,8 +375,6 @@ export class BossProjectileStrategy implements IProjectileStrategy {
         const vx = p.velocity.x;
         const vy = p.velocity.y;
         const speed = Math.sqrt(vx * vx + vy * vy);
-        const hc = speed > 0.01 ? vx / speed : 1;
-        const hs = speed > 0.01 ? vy / speed : 0;
         const size = Math.max(p.size.width, p.size.height);
 
         let shape: ShapeId;
@@ -437,14 +413,11 @@ export class BossProjectileStrategy implements IProjectileStrategy {
                 break;
         }
 
-        const rot = Math.atan2(hs, hc) + spin;
+        const heading = speed > 0.01 ? Math.atan2(vy, vx) : 0;
         batch.x[i] = drawX;
         batch.y[i] = drawY;
-        batch.hc[i] = hc;
-        batch.hs[i] = hs;
-        batch.rot[i] = rot;
-        batch.rc[i] = spin === 0 ? hc : Math.cos(rot);
-        batch.rs[i] = spin === 0 ? hs : Math.sin(rot);
+        batch.heading[i] = heading;
+        batch.rot[i] = heading + spin;
         batch.scale[i] = scale;
         batch.shape[i] = shape;
         batch.minion[i] = isMinionShot(p.customColor) ? 1 : 0;
@@ -454,9 +427,9 @@ export class BossProjectileStrategy implements IProjectileStrategy {
         const dx = drawX - p.originX;
         const dy = drawY - p.originY;
         const flown = Math.sqrt(dx * dx + dy * dy);
-        const want = speed > 20 ? Math.min(110, Math.max(36, speed * 0.24)) * (shape === ShapeId.Block ? 1.3 : 1) : 0;
+        const want = speed > 20 ? Math.min(120, Math.max(40, speed * 0.26)) * (shape === ShapeId.Block ? 1.3 : 1) : 0;
         batch.trail[i] = Math.min(want, flown);
-        batch.trailW[i] = Math.max(8, size * (shape === ShapeId.Needle ? 1.05 : 1.2));
+        batch.trailW[i] = Math.max(12, size * (shape === ShapeId.Needle ? 1.5 : 1.7));
     }
 }
 
