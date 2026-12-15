@@ -276,9 +276,10 @@ const LANE_CHARGE_REACH = 520;
 // The safe corridor: white chevrons (neutral "go"), its edges framed by bright bracket caps.
 const SAFE_CHEVRON = "#ffffff";
 const BRACKET_UNDER = "#0b0a06";
+const BRACKET_CORE = "#fffbe6";
 /** In-flight gap caps: serif length (px) along the wave front and radial reach either side of it. */
-const BRACKET_ARC = 30;
-const BRACKET_TICK = 24;
+const BRACKET_ARC = 34;
+const BRACKET_TICK = 28;
 
 /** Lane geometry source: an evenly spaced ring (start + i * step) or an explicit angle list. */
 interface LaneSet {
@@ -455,19 +456,24 @@ function bracketCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
 function strokeBrackets(ctx: CanvasRenderingContext2D, intensity: number) {
   ctx.lineJoin = "miter";
   ctx.lineCap = "square";
+  // Thin dark separation (reads over red blades and their bloom).
   ctx.strokeStyle = BRACKET_UNDER;
-  ctx.lineWidth = 10;
-  ctx.globalAlpha = 0.6 * intensity;
+  ctx.lineWidth = 15;
+  ctx.globalAlpha = 0.4 * intensity;
   ctx.stroke();
+  // Wide additive yellow glow, then a solid yellow body and a white-hot core: the brightest mark on screen.
   ctx.globalCompositeOperation = "lighter";
   ctx.strokeStyle = Y_FILL;
-  ctx.lineWidth = 12;
-  ctx.globalAlpha = 0.42 * intensity;
+  ctx.lineWidth = 15;
+  ctx.globalAlpha = 0.6 * intensity;
   ctx.stroke();
   ctx.globalCompositeOperation = "source-over";
-  ctx.strokeStyle = Y_HOT;
-  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = Y_LINE;
+  ctx.lineWidth = 7;
   ctx.globalAlpha = intensity;
+  ctx.stroke();
+  ctx.strokeStyle = BRACKET_CORE;
+  ctx.lineWidth = 3;
   ctx.stroke();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
@@ -537,42 +543,49 @@ function drawRing(
   cutArc(ctx, x, y, outerR, open0, open1, 0);
   ctx.stroke();
 
-  // 3. Time-to-commit, part two: the CLOSING COUNTDOWN ARC hugging the launch radius. A dim track over
-  //    the whole ring (gap excluded) and a bright band for the time remaining, which closes from both
-  //    gap edges toward the far side; the two ends meet on the commit tick.
-  const rc = r0 + 24;
+  // 3. Time-to-commit, part two: the CLOSING COUNTDOWN ARC just outside the launch radius (clear of the
+  //    boss body and its dark backplate). A dark track over the whole ring (gap excluded) and a bright
+  //    band for the time remaining, which closes from both gap edges toward the far side; the two
+  //    ends meet on the commit tick.
+  const rc = r0 + 58;
   const rem = 1 - progress;
   const mid = open0 + span / 2;
+  ctx.globalCompositeOperation = "source-over";
   ctx.lineCap = "butt";
+  // The spent track: dark, so the countdown band reads on top of the yellow lanes it crosses.
   ctx.beginPath();
   ctx.arc(x, y, rc, open0, open1);
+  ctx.strokeStyle = BRACKET_UNDER;
+  ctx.lineWidth = 16;
+  ctx.globalAlpha = 0.62;
+  ctx.stroke();
   ctx.strokeStyle = Y_FILL;
-  ctx.lineWidth = 12;
-  ctx.globalAlpha = 0.16;
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.4;
   ctx.stroke();
   if (rem > 0.004) {
     const half = (span / 2) * rem;
     ctx.beginPath();
     ctx.arc(x, y, rc, mid - half, mid + half);
-    ctx.strokeStyle = Y_FILL;
-    ctx.lineWidth = 14;
-    ctx.globalAlpha = 0.34 + 0.2 * pulse;
+    ctx.strokeStyle = lastBeat ? Y_HOT : Y_LINE;
+    ctx.lineWidth = 11;
+    ctx.globalAlpha = 0.9 + 0.1 * pulse;
     ctx.stroke();
-    ctx.strokeStyle = Y_HOT;
-    ctx.lineWidth = 5;
-    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = BRACKET_CORE;
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = 1;
     ctx.stroke();
     // End ticks on the two closing fronts.
     ctx.beginPath();
     for (let e = 0; e < 2; e++) {
       const a = e === 0 ? mid - half : mid + half;
-      ctx.moveTo(x + Math.cos(a) * (rc - 11), y + Math.sin(a) * (rc - 11));
-      ctx.lineTo(x + Math.cos(a) * (rc + 11), y + Math.sin(a) * (rc + 11));
+      ctx.moveTo(x + Math.cos(a) * (rc - 13), y + Math.sin(a) * (rc - 13));
+      ctx.lineTo(x + Math.cos(a) * (rc + 13), y + Math.sin(a) * (rc + 13));
     }
+    ctx.strokeStyle = BRACKET_CORE;
     ctx.lineWidth = 4;
     ctx.stroke();
   }
-  ctx.globalCompositeOperation = "source-over";
   ctx.lineCap = "round";
 
   if (!hasGap) return;

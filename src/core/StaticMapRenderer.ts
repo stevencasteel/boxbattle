@@ -6,6 +6,7 @@ import { buildBackdrop } from "@/core/arena/ArenaBackdrop";
 import { drawFrameStone, drawHotFrameEdges, drawHotOutline, drawPlatformShadow, drawPlatformStone } from "@/core/arena/StoneMasonry";
 import { drawSpikePit } from "@/core/arena/SpikePit";
 import { stonePattern, verticalRamp } from "@/core/arena/ArenaSprites";
+import { bakeCollapseMarks, CollapseMarks } from "@/core/arena/ArenaCollapse";
 
 /**
  * Arena map renderer.
@@ -22,6 +23,10 @@ import { stonePattern, verticalRamp } from "@/core/arena/ArenaSprites";
  *
  * Every phase backdrop and stone texture is pre-warmed in idle frames long before a phase break, so
  * the break itself never pays for a 1000x1000 bake.
+ *
+ * Phase 3 collapse: the cracks, breaches and chipped pit rim are marked straight onto the cached
+ * map as they happen (each mark drawn once, incrementally), so the crumbling masonry costs nothing
+ * per frame. While the frame is moving they are drawn live over the directly-drawn frame.
  */
 export class StaticMapRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -31,6 +36,9 @@ export class StaticMapRenderer {
   private stagePhase: ArenaPhase = 1;
   private backdrops: Partial<Record<ArenaPhase, HTMLCanvasElement>> = {};
   private frameScratch: Rectangle[] = [];
+  /** Collapse marks already drawn onto the cached map (and a scratch set for the live path). */
+  private stageMarks = new CollapseMarks();
+  private liveMarks = new CollapseMarks();
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
@@ -80,6 +88,7 @@ export class StaticMapRenderer {
     sctx.drawImage(this.backdrop(phase), 0, 0);
     drawSpikePit(sctx, hazards);
     drawFrameStone(sctx, solids, mood, this.frameScratch);
+    this.stageMarks.reset();
     this.stageBuilt = true;
     this.stagePhase = phase;
   }
@@ -87,8 +96,10 @@ export class StaticMapRenderer {
   /** Backdrop + frame + pit: cached unless the frame itself is moving (then drawn live). */
   public renderArena(solids: readonly Rectangle[], hazards: readonly Rectangle[], fx: ArenaFX): void {
     const ctx = this.ctx;
+    const collapsing = fx.phase === 3 && fx.collapseAge >= 0;
     if ((!fx.morphing || !fx.frameMoving) && fx.moodBlend >= 1) {
       this.buildStaticCache(solids, hazards, fx.phase);
+      if (collapsing) bakeCollapseMarks(this.stageCtx, fx.collapseAge, hazards, ARENA_MOODS[3].edgeEmber, this.stageMarks);
       ctx.drawImage(this.stageCanvas, 0, 0);
       return;
     }
@@ -103,6 +114,10 @@ export class StaticMapRenderer {
     drawSpikePit(ctx, hazards);
     const mood = this.activeMood(fx);
     drawFrameStone(ctx, solids, mood, this.frameScratch);
+    if (collapsing) {
+      this.liveMarks.reset();
+      bakeCollapseMarks(ctx, fx.collapseAge, hazards, ARENA_MOODS[3].edgeEmber, this.liveMarks);
+    }
     if (fx.morphing && fx.morphHeat > 0.01) {
       for (let i = 0; i < solids.length; i++) {
         const r = solids[i];

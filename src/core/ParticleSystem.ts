@@ -244,19 +244,19 @@ export class ParticleSystem {
 
   /**
    * A hostile shot dying on cover: a hot contact flash and a small spark burst thrown back off the
-   * wall (white -> lethal red), a couple of them dropping as embers. Bounded: 7 particles per shot.
+   * wall (white -> lethal red), a couple of them dropping as embers. Bounded: 8 particles per shot.
    */
   private fxWallHit(x: number, y: number, angle: number, color: string, s: number) {
     const k = Math.min(1.2, Math.max(0.5, s));
-    const flash = this.spawn(x, y, 0, 0, 0, 0.1, "flash", 1, WHITE, color, 0);
-    flash.radius = 24 * k;
-    for (let i = 0; i < 4; i++) {
+    const flash = this.spawn(x, y, 0, 0, 0, 0.12, "flash", 1, WHITE, color, 0);
+    flash.radius = 30 * k;
+    for (let i = 0; i < 5; i++) {
       const a = angle + (TrigLUT.random() * 2 - 1) * 1.05;
-      const speed = (300 + TrigLUT.random() * 260) * k;
+      const speed = (320 + TrigLUT.random() * 280) * k;
       const cx = TrigLUT.cos(a);
       const sy = TrigLUT.sin(a);
-      const p = this.spawn(x + cx * 3, y + sy * 3, cx * speed, sy * speed, 2, 0.11 + TrigLUT.random() * 0.07, "streak", 0.86, WHITE, color, 0);
-      p.radius = (12 + TrigLUT.random() * 12) * k;
+      const p = this.spawn(x + cx * 3, y + sy * 3, cx * speed, sy * speed, 2.2, 0.13 + TrigLUT.random() * 0.08, "streak", 0.86, WHITE, color, 0);
+      p.radius = (16 + TrigLUT.random() * 14) * k;
     }
     for (let i = 0; i < 2; i++) {
       const a = angle + (TrigLUT.random() * 2 - 1) * 0.9;
@@ -380,11 +380,15 @@ export class ParticleSystem {
 
   /**
    * Launch ring for radial patterns: it rides out with the shards so the burst reads as one shape.
-   * The ring is lethal red from birth (a white circle read as a separate entity / reticle).
+   * It is white-hot only at birth and cools to the lethal red within a few frames (a ring that stayed
+   * white read as a separate entity / reticle).
    */
   private fxShockwave(x: number, y: number, color: string, s: number) {
-    const core = this.spawn(x, y, 0, 0, 0, 0.12, "flash", 1, WHITE, WHITE, 0);
-    core.radius = 46 * s;
+    // The launch is also the attack's commit punch: a 2-frame white core flash and a red-hot afterglow.
+    const core = this.spawn(x, y, 0, 0, 0, 0.1, "flash", 1, WHITE, WHITE, 0);
+    core.radius = 64 * s;
+    const after = this.spawn(x, y, 0, 0, 0, 0.5, "flash", 1, color, color, 0);
+    after.radius = 84 * s;
     // White-hot at birth, cooling to the lethal red as it rides out with the shards.
     const ring = this.spawn(x, y, 0, 0, 8 * s, 0.6, "ring", 1, WHITE, color, 0);
     ring.radius = 190 * s;

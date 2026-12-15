@@ -322,9 +322,10 @@ export class WorldRenderer {
 
     // ---- Arena layers ------------------------------------------------------------
     this.staticMap.renderArena(solids, hazards, fx);
-    // Phase 3: the crucible gives way (cracks and breaches marked on the outer masonry itself).
+    // Phase 3: the crucible gives way (cracks and breaches are marked onto the cached map; a slab
+    // about to break shudders here).
     const collapsing = fx.collapseAge >= 0 && fx.phase === 3;
-    if (collapsing) drawCollapseStone(ctx, fx, mood, hazards, t, alpha);
+    if (collapsing) drawCollapseStone(ctx, fx, t, alpha);
 
     ctx.save();
     ctx.beginPath();

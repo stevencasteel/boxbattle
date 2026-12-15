@@ -169,7 +169,7 @@ export const ARENA_MOODS: Record<ArenaPhase, ArenaMood> = {
     vignette: "rgba(0, 0, 1, 0.97)",
     vignetteInner: 0.3,
     edgeDeep: 0.62,
-    edgeEmber: "rgb(84, 26, 32)",
+    edgeEmber: "rgb(76, 30, 35)",
     heartbeat: true,
     mote: "hsla(210, 16%, 95%, ",
   },

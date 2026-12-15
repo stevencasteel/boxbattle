@@ -14,6 +14,12 @@ import { GAUNTLET_STAGES, StageConfig } from "./design/GauntletStages";
 const BOSS_CLEARANCE = 120;
 /** Visual radius of the boss form per phase, in units of the collision half-size. */
 const BOSS_VISUAL_RADIUS: ReadonlyArray<number> = [1.6, 1.6, 1.75, 1.9];
+/** Phase 1 threat budget while the boss is up: room for 3-4 light minions (turret/lancer/flyer = 2). */
+const PHASE1_THREAT_BUDGET = 9;
+/** A spawn anchor with a living minion closer than this (px) is taken. */
+const ANCHOR_CROWD = 90;
+/** Threat the old roster may carry into a new phase (the rest dissolves in the phase break). */
+const PHASE_CARRYOVER_THREAT = 5;
 
 /** What the director reads from the boss without importing it (structural, no runtime coupling). */
 interface BossSpawnView {
@@ -47,6 +53,7 @@ export class EncounterDirector {
     this.unsubs.push(
       this.world.events.subscribe("BOSS_PHASE_SHIFT", () => {
         this.currentPhase = Math.min(3, this.currentPhase + 1);
+        this.cullCarryover();
         // A phase break shortens the lull so the new roster arrives with the boss's new form.
         if (this.isBetweenWaves) this.waveClearTimer = Math.min(this.waveClearTimer, 1.5);
       })
@@ -57,6 +64,24 @@ export class EncounterDirector {
         this.despawnAllMinions();
       })
     );
+  }
+
+  /**
+   * The phase break dissolves the newest surplus minions of the old roster (phase 1 fields 3-4 light
+   * ones), so the carry-over fits the tighter later-phase budget with room for the new roster.
+   */
+  private cullCarryover() {
+    let threat = 0;
+    for (const m of this.world.minions) {
+      const bm = m as BaseMinion;
+      if (!bm.isDead && !bm.isDying) threat += this.getMinionThreatValue(bm.minionType);
+    }
+    for (let i = this.world.minions.length - 1; i >= 0 && threat > PHASE_CARRYOVER_THREAT; i--) {
+      const bm = this.world.minions[i] as BaseMinion;
+      if (bm.isDead || bm.isDying) continue;
+      threat -= this.getMinionThreatValue(bm.minionType);
+      bm.startDeathSequence();
+    }
   }
 
   public setSpawnAnchors(anchors: SpawnAnchor[] | null) {
@@ -157,7 +182,9 @@ export class EncounterDirector {
     if (this.spawnsLeftInWave <= 0) return;
 
     const bossActive = this.world.boss && !this.world.boss.isDead;
-    const maxThreatBudget = bossActive ? 6 : 12;
+    // Phase 1 opens with a fuller roster of LIGHT minions (3-4 on screen: the boss's own phase-1
+    // patterns are sparse); later phases keep the tighter budget because the boss's patterns are denser.
+    const maxThreatBudget = bossActive ? (this.currentPhase === 1 ? PHASE1_THREAT_BUDGET : 6) : 12;
 
     let activeThreat = 0;
     for (const m of this.world.minions) {
@@ -180,7 +207,18 @@ export class EncounterDirector {
 
     const candidateThreat = this.getMinionThreatValue(selectedEntry.type);
     if (activeThreat + candidateThreat > maxThreatBudget) {
-      return;
+      // Over budget: fall back to the lightest roster entry that still fits rather than waste the slot.
+      let fallback: (typeof wave.entries)[number] | null = null;
+      let fallbackThreat = Infinity;
+      for (const entry of wave.entries) {
+        const v = this.getMinionThreatValue(entry.type);
+        if (activeThreat + v <= maxThreatBudget && v < fallbackThreat) {
+          fallback = entry;
+          fallbackThreat = v;
+        }
+      }
+      if (!fallback) return;
+      selectedEntry = fallback;
     }
 
     const anchor = this.findSafeAnchor(selectedEntry.anchorIds, selectedEntry.anchorTags);
@@ -234,6 +272,9 @@ export class EncounterDirector {
       // Never inside the boss's space: a minion spawned there piles onto the boss's silhouette and
       // its patterns (wasp on the shoulder, choir inside the spiral, turret on the ring).
       if (boss && db < exclusion) continue;
+      // Never on top of another minion: a fuller wave spreads across the free anchors (stacked spawn
+      // cages read as one enemy).
+      if (this.anchorCrowded(anchor)) continue;
 
       // Prefer anchors far from the boss as strongly as far from the player.
       let safetyScore = dp * 1.0 + db * 0.9;
@@ -247,6 +288,16 @@ export class EncounterDirector {
 
     // No clear anchor this time: hold the spawn (the trickle retries shortly) rather than crowd the boss.
     return bestAnchor;
+  }
+
+  private anchorCrowded(anchor: SpawnAnchor): boolean {
+    for (const m of this.world.minions) {
+      if (m.isDead) continue;
+      const dx = m.position.x - anchor.x;
+      const dy = m.position.y - anchor.y;
+      if (dx * dx + dy * dy < ANCHOR_CROWD * ANCHOR_CROWD) return true;
+    }
+    return false;
   }
 
   private spawnMinion(type: MinionType, anchor: SpawnAnchor) {

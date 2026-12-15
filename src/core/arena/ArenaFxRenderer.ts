@@ -172,9 +172,9 @@ const RING_BASE = 0.62;
 /** How far (world px) the orrery line art swells on a full-strength beat. */
 const ORBIT_GROW = 3.5;
 /** Peak opacity of a flaring orbit / node tick / graduation tick (from a ~0.06 baked baseline). */
-const RING_PEAK = 0.34;
-const NODE_PEAK = 0.5;
-const GRAD_PEAK = 0.3;
+const RING_PEAK = 0.27;
+const NODE_PEAK = 0.42;
+const GRAD_PEAK = 0.24;
 /** Node marker (hollow tick) position and unit normal on each orbit (matches the baked backdrop). */
 const nodeX = new Float32Array(ORBITS.length);
 const nodeY = new Float32Array(ORBITS.length);
@@ -786,7 +786,7 @@ export function drawFlash(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
 /** Depth (world px) of the P3 slow edge pulse and of the ember the walls smoulder with. */
 const PULSE_DEPTH_MIN = 70;
 const PULSE_DEPTH_MAX = 150;
-const EMBER_DEPTH = 34;
+const EMBER_DEPTH = 60;
 
 /**
  * Dark edge pulse behind the stone (caller clips to the arena): the phase-break "inhale" (the room
@@ -799,12 +799,11 @@ const EMBER_DEPTH = 34;
 export function drawVignettePulse(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood, t: number): void {
   const beat = mood.heartbeat ? heartbeat(t) : 0;
   const inhale = fx.phasePulse * 0.85;
-  if ((globalThis as unknown as { __dbgMask?: number }).__dbgMask! & 1) return; // TEMP-PROFILE
   if (mood.edgeEmber) {
     const breath = edgeBreath(t);
     const depth = PULSE_DEPTH_MIN + (PULSE_DEPTH_MAX - PULSE_DEPTH_MIN) * breath;
-    drawEdgeShade(ctx, Math.min(1, 0.4 + 0.5 * breath + beat * 0.35 + inhale), depth, EDGE_FILL, 8);
-    drawEdgeShade(ctx, 0.16 + 0.3 * breath + beat * 0.1, EMBER_DEPTH, mood.edgeEmber, 4);
+    drawEdgeShade(ctx, Math.min(1, 0.4 + 0.5 * breath + beat * 0.35 + inhale), depth, EDGE_FILL, 6);
+    drawEdgeShade(ctx, 0.1 + 0.2 * breath + beat * 0.06, EMBER_DEPTH, mood.edgeEmber, 6);
     return;
   }
   const a = Math.min(1, beat * 0.7 + inhale);

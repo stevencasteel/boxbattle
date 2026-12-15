@@ -51,10 +51,10 @@ const HOVER_X_MAX = 680;
  * (filtered when the layer is scheduled, never at render time):
  *   wind-up  the lead ring's lanes with the corridor cut out (bright bracket caps on its edges, a
  *            closing countdown arc) and one sweep arc per spiral arm;
- *   t = 0    SPIRAL (the commit): four arms in two counter-rotating pairs stream orbs from the hover
- *            anchor. The pair flanking the corridor turns AWAY from it, the back pair turns toward the
- *            flanks, so each side weaves an X; no shot is ever launched within P3_SPIRAL_CLEAR of the
- *            corridor axis, so the corridor is one clean empty wedge from the boss to the wall.
+ *   t = 0    SPIRAL (the commit): a four-arm pinwheel of orbs streaming from the hover anchor, the
+ *            arms 90deg apart and turning together (~100deg of twist), so each arm is a clearly curved
+ *            stream reaching the walls. Any arm shot that would launch within P3_SPIRAL_CLEAR of the
+ *            corridor axis is dropped, so the corridor is one clean empty wedge from boss to wall.
  *   t = P3_RING_DELAY  LEAD RING: 36 tangential blades with the corridor cut out, launched inside the
  *            spiral band and chasing it to the walls; bright yellow caps ride its gap edges.
  */
@@ -65,15 +65,16 @@ const P3_RING_ARC = 0.84;
 /** The lead ring launches this long after the commit (its telegraph runs until then). */
 const P3_RING_DELAY = 0.6;
 const P3_SPIRAL_ARMS = 4;
-const P3_SPIRAL_INTERVAL = 0.055;
-const P3_SPIRAL_VOLLEYS = 11;
+const P3_SPIRAL_INTERVAL = 0.045;
+const P3_SPIRAL_VOLLEYS = 13;
 const P3_SPIRAL_SPEED = 440;
-const P3_SPIRAL_SPIN = 1.9;
+/** Arm turn rate (rad/s): ~100deg of twist over the stream, a clearly curved pinwheel. */
+const P3_SPIRAL_SPIN = 3.2;
 /** Spiral shots keep at least this far (rad) from the corridor axis: wider than the ring's gap. */
 const P3_SPIRAL_CLEAR = GAP_P3 + 0.24;
-/** Arm start angle relative to the corridor axis, and its spin direction (two counter-rotating pairs). */
-const P3_ARM_START: ReadonlyArray<number> = [Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
-const P3_ARM_DIR: ReadonlyArray<number> = [1, -1, -1, 1];
+/** Arm start angles relative to the corridor axis (just outside its clear wedge) and spin direction. */
+const P3_ARM_START: ReadonlyArray<number> = [0.72, 0.72 + Math.PI / 2, 0.72 + Math.PI, 0.72 + (3 * Math.PI) / 2];
+const P3_ARM_DIR: ReadonlyArray<number> = [1, 1, 1, 1];
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const clamp01 = (v: number) => clamp(v, 0, 1);
@@ -659,11 +660,24 @@ export class BossAttackState extends BossState implements IBossAttackState {
           if (boss.isDead) return;
           this.fireLeadRing(bx, by, gapA);
         });
-        // One sweep arc per spiral arm, over exactly the arc the arm will stream (corridor excluded).
-        const sweepLen = (P3_SPIRAL_VOLLEYS - 1) * P3_SPIRAL_INTERVAL * P3_SPIRAL_SPIN;
+        // One sweep arc per run of shots each spiral arm will actually fire: an arm's sweep is split
+        // where it would cross the corridor, so no yellow ever lies inside it.
         for (let arm = 0; arm < P3_SPIRAL_ARMS; arm++) {
-          const from = gapA + P3_ARM_START[arm];
-          tg.warn({ kind: "sweep", x: bx, y: by, radius: launch, from, to: from + P3_ARM_DIR[arm] * sweepLen }, t);
+          let runFrom = 0;
+          let runTo = 0;
+          let inRun = false;
+          for (let v = 0; v <= P3_SPIRAL_VOLLEYS; v++) {
+            const rel = v < P3_SPIRAL_VOLLEYS ? this.spiralArmAngle(arm, v) : 0;
+            const ok = v < P3_SPIRAL_VOLLEYS && this.spiralClear(rel);
+            if (ok) {
+              if (!inRun) runFrom = rel;
+              runTo = rel;
+              inRun = true;
+            } else if (inRun) {
+              inRun = false;
+              if (Math.abs(runTo - runFrom) > 0.05) tg.warn({ kind: "sweep", x: bx, y: by, radius: launch, from: gapA + runFrom, to: gapA + runTo }, t);
+            }
+          }
         }
         break;
       }
@@ -795,8 +809,11 @@ export class BossAttackState extends BossState implements IBossAttackState {
         this.committed = true;
         setVec(this.owner.visualScale, 0.86, 1.16);
         setVec(this.owner.targetVisualScale, 1.0, 1.0);
-        // Commit punch: the core flashes white for two frames and a white -> red ring bursts out.
-        this.owner.world.events.publishFx("commit", this.owner.position.x, this.owner.position.y, 0, BOSS_SHARD, 1);
+        // Commit punch: the core flashes white for two frames and a white -> red ring bursts out (radial
+        // launches carry the same punch in their launch shockwave, so they do not stack a second ring).
+        if (!this.commitHasLaunchRing()) {
+          this.owner.world.events.publishFx("commit", this.owner.position.x, this.owner.position.y, 0, BOSS_SHARD, 1);
+        }
         if (player && !player.isDead) this.executeImmediateFire();
       }
       return;
@@ -828,6 +845,12 @@ export class BossAttackState extends BossState implements IBossAttackState {
       this.owner.cooldownState.setDuration(cooldown);
       this.owner.stateMachine.changeState(this.owner.cooldownState);
     }
+  }
+
+  /** Radial patterns whose launch shockwave (fired on the commit tick) is already the commit punch. */
+  private commitHasLaunchRing(): boolean {
+    const t = this.attackType;
+    return t === "OMNI_BURST" || t === "APHELION_RING" || (t === "GAP_RING" && this.owner.currentPhase < 3);
   }
 
   private getVolleyInterval(): number {
@@ -1076,10 +1099,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
       const angles = new Float32Array(P3_SPIRAL_ARMS);
       let count = 0;
       for (let arm = 0; arm < P3_SPIRAL_ARMS; arm++) {
-        const rel = P3_ARM_START[arm] + P3_ARM_DIR[arm] * P3_SPIRAL_SPIN * t;
-        let d = Math.abs(rel) % TAU;
-        if (d > Math.PI) d = TAU - d;
-        if (d < P3_SPIRAL_CLEAR) continue;
+        const rel = this.spiralArmAngle(arm, v);
+        if (!this.spiralClear(rel)) continue;
         angles[count++] = gapA + rel;
       }
       if (count === 0) continue;
@@ -1093,6 +1114,18 @@ export class BossAttackState extends BossState implements IBossAttackState {
       if (v === 0) fire();
       else tg.schedule(t, fire);
     }
+  }
+
+  /** Angle (relative to the corridor axis) of spiral arm `arm` on volley `v`. */
+  private spiralArmAngle(arm: number, v: number): number {
+    return P3_ARM_START[arm] + P3_ARM_DIR[arm] * P3_SPIRAL_SPIN * v * P3_SPIRAL_INTERVAL;
+  }
+
+  /** True when a spiral shot at `rel` (relative to the corridor axis) stays clear of the corridor. */
+  private spiralClear(rel: number): boolean {
+    let d = Math.abs(rel) % TAU;
+    if (d > Math.PI) d = TAU - d;
+    return d >= P3_SPIRAL_CLEAR;
   }
 
   /** The climax's lead ring (fired by its telegraph, P3_RING_DELAY after the commit). */

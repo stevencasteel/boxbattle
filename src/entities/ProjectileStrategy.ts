@@ -147,7 +147,7 @@ const TRAIL_MAX = 112;
 const ECHO_ALPHA: ReadonlyArray<number> = [0.55, 0.38, 0.24, 0.13];
 const ECHO_SCALE: ReadonlyArray<number> = [0.92, 0.82, 0.72, 0.62];
 /** Ring-blade wake alpha (the "petal" behind each blade). */
-const BLADE_WAKE_ALPHA = 0.28;
+const BLADE_WAKE_ALPHA = 0.24;
 /** Birth flash: a white bloom over a shot for this far of its first flight (px). */
 const BIRTH_REACH = 34;
 
@@ -629,8 +629,8 @@ export class BossProjectileStrategy implements IProjectileStrategy {
         if (shape === ShapeId.Blade) {
             // Bloom ~1.7x the blade's half-length: neighbouring blooms merge into one glowing band.
             batch.halo[i] = haloIndexFor(Math.min(88, Math.max(40, batch.scaleY[i] * 1.7)));
-            batch.trail[i] = Math.min(26, flown);
-            batch.trailW[i] = batch.scaleY[i] * 0.9;
+            batch.trail[i] = Math.min(17, flown);
+            batch.trailW[i] = batch.scaleY[i] * 0.85;
             batch.echoGap[i] = 0;
             return;
         }

@@ -19,7 +19,7 @@
  */
 import { Rectangle } from "@/core/Interfaces";
 import { ArenaFX, COLLAPSE_QUAKE_AT } from "./ArenaFX";
-import { ArenaMood, ARENA_INNER, edgeBreath, hash01 } from "./ArenaMood";
+import { ARENA_INNER, hash01 } from "./ArenaMood";
 import { glowSpriteSized, verticalRamp } from "./ArenaSprites";
 
 const TAU = Math.PI * 2;
@@ -123,7 +123,7 @@ function fallTime(y0: number, vy: number, y1: number, g: number): number {
 /** Add a jagged crack running along the face from (u0, d0) by `len` in direction su, wandering in depth. */
 function addCrack(site: Site, si: number, k: number, u0: number, d0: number, su: number, len: number, t0: number, t1: number): void {
   if (cracks >= CRACK_MAX) return;
-  const segs = Math.max(3, Math.round(len / 11));
+  const segs = Math.max(3, Math.round(len / 15));
   if (crackPts + segs + 1 > CRACK_PTS) return;
   const tmp = new Float32Array(2);
   crackFrom[cracks] = crackPts;
@@ -211,7 +211,7 @@ function addCrack(site: Site, si: number, k: number, u0: number, d0: number, su:
     addCrack(s, i, 0, -s.w * 0.3, midD, -1, 70 + hash01(i, 1) * 80, t0, t1);
     addCrack(s, i, 1, s.w * 0.3, midD, 1, 60 + hash01(i, 2) * 80, t0 + 0.1, t1 + 0.2);
     // later spidering out of the open breach (keeps growing after it gives)
-    addCrack(s, i, 2, s.w * 0.45, s.d * 0.3, 1, 30 + hash01(i, 4) * 30, s.at, s.at + 0.9);
+    addCrack(s, i, 2, s.w * 0.54, s.d * 0.3, 1, 30 + hash01(i, 4) * 30, s.at, s.at + 0.9);
   }
 }
 
@@ -257,12 +257,13 @@ const HOLE_FILL = "rgb(2, 2, 4)";
 const HOLE_EDGE = "rgba(206, 212, 226, 0.5)";
 const CRACK_DARK = "rgba(0, 0, 0, 0.88)";
 const CRACK_CATCH = "rgba(200, 208, 224, 0.28)";
-const STONE_BODY = "hsl(220, 5%, 29%)";
-const STONE_SHADE = "hsl(222, 8%, 7%)";
-const STONE_EDGE = "rgba(206, 212, 224, 0.5)";
-const GRIT = "rgb(150, 152, 160)";
-const DUST_RGB: readonly [number, number, number] = [104, 106, 114];
-const DUST_SIZE = 96;
+const STONE_BODY = "hsl(220, 5%, 35%)";
+const STONE_SHADE = "hsl(222, 8%, 6%)";
+const STONE_EDGE = "rgba(206, 212, 224, 0.42)";
+const GRIT = "rgb(158, 160, 168)";
+const DUST_RGB: readonly [number, number, number] = [122, 124, 132];
+/** Dust puffs are pre-sized sprites blitted 1:1 (a puff "grows" by stepping up a size). */
+const DUST_SIZES = [36, 56, 84, 116, 148] as const;
 const VEIL_TOP = "rgba(132, 134, 142, 0.55)";
 const VEIL_END = "rgba(132, 134, 142, 0)";
 
@@ -271,53 +272,30 @@ function collapseClock(fx: ArenaFX, alpha: number): number {
   return fx.collapseAge < 0 ? -1 : fx.collapseAge + alpha / 60;
 }
 
-/** Pre-bake the dust sprite and grit veil (called from the renderer's idle warm-up). */
+/** Pre-bake the dust sprites and grit veil (called from the renderer's idle warm-up). */
 export function prewarmCollapse(): void {
-  glowSpriteSized(DUST_RGB[0], DUST_RGB[1], DUST_RGB[2], DUST_SIZE);
+  for (const size of DUST_SIZES) glowSpriteSized(DUST_RGB[0], DUST_RGB[1], DUST_RGB[2], size);
   verticalRamp(VEIL_TOP, VEIL_END);
 }
+
+/** A dust puff of roughly `size` centred on (x, y): the nearest pre-sized sprite, blitted 1:1. */
+function puff(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, alpha: number): void {
+  if (alpha < 0.015) return;
+  let k = 0;
+  while (k < DUST_SIZES.length - 1 && DUST_SIZES[k] < size) k++;
+  const d = DUST_SIZES[k];
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(glowSpriteSized(DUST_RGB[0], DUST_RGB[1], DUST_RGB[2], d), Math.round(x - d / 2), Math.round(y - d / 2));
+}
+
+/** Dust sheet shaken from the whole vault by the quake: solid bands (cheaper than a stretched ramp). */
+const SHEET_BANDS = 6;
+const SHEET_FILL = "rgb(120, 122, 130)";
 
 function polygon(ctx: CanvasRenderingContext2D, xy: Float32Array, o: number, n: number): void {
   ctx.moveTo(xy[o], xy[o + 1]);
   for (let v = 1; v < n; v++) ctx.lineTo(xy[o + v * 2], xy[o + v * 2 + 1]);
   ctx.closePath();
-}
-
-/** Batched partial cracks (each grows from its first point between t0 and t1). */
-function crackPath(ctx: CanvasRenderingContext2D, a: number, dx: number, dy: number): void {
-  for (let c = 0; c < cracks; c++) {
-    const t0 = crackT0[c];
-    if (a <= t0) continue;
-    const k = Math.min(1, (a - t0) / (crackT1[c] - t0));
-    const n = crackCount[c];
-    const reach = k * (n - 1);
-    const whole = Math.floor(reach);
-    const from = crackFrom[c];
-    ctx.moveTo(crackXY[from * 2] + dx, crackXY[from * 2 + 1] + dy);
-    for (let j = 1; j <= whole; j++) ctx.lineTo(crackXY[(from + j) * 2] + dx, crackXY[(from + j) * 2 + 1] + dy);
-    const frac = reach - whole;
-    if (frac > 0 && whole + 1 < n) {
-      const p = (from + whole) * 2;
-      const q = (from + whole + 1) * 2;
-      ctx.lineTo(crackXY[p] + (crackXY[q] - crackXY[p]) * frac + dx, crackXY[p + 1] + (crackXY[q + 1] - crackXY[p + 1]) * frac + dy);
-    }
-  }
-}
-
-function rimCrackPath(ctx: CanvasRenderingContext2D, rx: number, ry: number, dir: number, k: number, dy: number): void {
-  for (const line of RIM_CRACK) {
-    const n = line.length / 2;
-    const reach = k * (n - 1);
-    const whole = Math.floor(reach);
-    ctx.moveTo(rx + dir * line[0], ry + line[1] + dy);
-    for (let j = 1; j <= whole && j < n; j++) ctx.lineTo(rx + dir * line[j * 2], ry + line[j * 2 + 1] + dy);
-    const frac = reach - whole;
-    if (frac > 0 && whole + 1 < n) {
-      const px = line[whole * 2];
-      const py = line[whole * 2 + 1];
-      ctx.lineTo(rx + dir * (px + (line[whole * 2 + 2] - px) * frac), ry + py + (line[whole * 2 + 3] - py) * frac + dy);
-    }
-  }
 }
 
 /** The widened pit (the widest hazard), or null. */
@@ -327,30 +305,148 @@ function pitOf(hazards: readonly Rectangle[]): Rectangle | null {
   return best;
 }
 
+/** Whole segments of a crack that has been growing since t0 (it reaches its full length at t1). */
+function segsDone(a: number, t0: number, t1: number, n: number): number {
+  if (a <= t0) return 0;
+  return Math.floor(Math.min(1, (a - t0) / (t1 - t0)) * (n - 1) + 1e-6);
+}
+
 /**
- * Cracks, breaches and the crumbling pit rim, drawn ON the outer masonry (after the cached map,
- * inside the shake translate, unclipped so it can mark the frame stone itself).
+ * What of the collapse is already marked onto a cached arena map. Marks are only ever added (a
+ * crack only grows, a breach never closes), so each one is drawn exactly once.
  */
-export function drawCollapseStone(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood, hazards: readonly Rectangle[], t: number, alpha: number): void {
-  const a = collapseClock(fx, alpha);
-  if (a < 0.4 || DBG() & 2) return; // TEMP-PROFILE
+export class CollapseMarks {
+  public readonly crackSegs = new Uint16Array(CRACK_MAX);
+  public readonly rimSegs = new Uint8Array(RIM_CRACK.length * 2);
+  public readonly holes = new Uint8Array(N);
+  public rimChipped = false;
+
+  public reset(): void {
+    this.crackSegs.fill(0);
+    this.rimSegs.fill(0);
+    this.holes.fill(0);
+    this.rimChipped = false;
+  }
+}
+
+/**
+ * Mark the masonry (cracks, breaches, the chipped pit rim) onto `ctx`: every mark that has completed
+ * by collapse time `a` and is not yet in `marks` is drawn, once. The arena map is cached, so the
+ * collapse costs nothing per frame once marked; cracks advance a whole segment at a time (stone
+ * cracks in ticks), which is what lets them be drawn incrementally without ever overdrawing.
+ */
+export function bakeCollapseMarks(ctx: CanvasRenderingContext2D, a: number, hazards: readonly Rectangle[], ember: string | null, marks: CollapseMarks): void {
+  if (a < 0.4) return;
   ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "bevel";
 
   // ---- hairline cracks spidering through the masonry (dark cut + a pale catch-light below it) ----
-  ctx.beginPath();
-  crackPath(ctx, a, 0, 0);
-  ctx.strokeStyle = CRACK_DARK;
-  ctx.lineWidth = 2.6;
-  ctx.stroke();
-  ctx.beginPath();
-  crackPath(ctx, a, 0.8, 1.4);
-  ctx.strokeStyle = CRACK_CATCH;
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  let fresh = false;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.beginPath();
+    const dx = pass === 0 ? 0 : 0.8;
+    const dy = pass === 0 ? 0 : 1.4;
+    for (let c = 0; c < cracks; c++) {
+      const done = segsDone(a, crackT0[c], crackT1[c], crackCount[c]);
+      const from = crackFrom[c];
+      for (let j = marks.crackSegs[c]; j < done; j++) {
+        fresh = true;
+        const p = (from + j) * 2;
+        ctx.moveTo(crackXY[p] + dx, crackXY[p + 1] + dy);
+        ctx.lineTo(crackXY[p + 2] + dx, crackXY[p + 3] + dy);
+      }
+      if (pass === 1) marks.crackSegs[c] = Math.max(marks.crackSegs[c], done);
+    }
+    if (!fresh) break;
+    ctx.strokeStyle = pass === 0 ? CRACK_DARK : CRACK_CATCH;
+    ctx.lineWidth = pass === 0 ? 2.6 : 1;
+    ctx.stroke();
+  }
 
-  // ---- slabs about to give: the outline cracks open and shudders just before the break ----
+  // ---- open breaches: a ragged black bite, smouldering deep inside, its broken lip catching light ----
+  fresh = false;
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) {
+    if (a < SITES[i].at || marks.holes[i]) continue;
+    fresh = true;
+    polygon(ctx, holeXY, i * HOLE_V * 2, HOLE_V);
+  }
+  if (fresh) {
+    ctx.fillStyle = HOLE_FILL;
+    ctx.fill();
+    ctx.strokeStyle = HOLE_EDGE;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    if (ember) {
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) if (a >= SITES[i].at && !marks.holes[i]) polygon(ctx, emberXY, i * HOLE_V * 2, HOLE_V);
+      ctx.fillStyle = ember;
+      ctx.globalAlpha = 0.5;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    for (let i = 0; i < N; i++) if (a >= SITES[i].at) marks.holes[i] = 1;
+  }
+
+  // ---- the pit rim: a chipped bite out of each pit-facing face and cracks running back into the slab ----
+  const pit = pitOf(hazards);
+  if (pit && a > RIM_START) {
+    const ry = pit.y;
+    if (!marks.rimChipped) {
+      marks.rimChipped = true;
+      ctx.beginPath();
+      for (let side = 0; side < 2; side++) {
+        const dir = side === 0 ? 1 : -1;
+        const rx = side === 0 ? pit.x : pit.x + pit.width;
+        ctx.moveTo(rx, ry + RIM_NOTCH[1]);
+        for (let v = 1; v < RIM_NOTCH.length / 2; v++) ctx.lineTo(rx + dir * RIM_NOTCH[v * 2], ry + RIM_NOTCH[v * 2 + 1]);
+        ctx.closePath();
+      }
+      ctx.fillStyle = HOLE_FILL;
+      ctx.fill();
+      ctx.strokeStyle = HOLE_EDGE;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    fresh = false;
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.beginPath();
+      const ox = pass === 0 ? 0 : 0.8;
+      const oy = pass === 0 ? 0 : 1.3;
+      for (let side = 0; side < 2; side++) {
+        const dir = side === 0 ? 1 : -1;
+        const rx = side === 0 ? pit.x : pit.x + pit.width;
+        for (let l = 0; l < RIM_CRACK.length; l++) {
+          const line = RIM_CRACK[l];
+          const n = line.length / 2;
+          const slot = side * RIM_CRACK.length + l;
+          const start = RIM_START + l * 0.18;
+          const done = segsDone(a, start, start + 0.9, n);
+          for (let j = marks.rimSegs[slot]; j < done; j++) {
+            fresh = true;
+            ctx.moveTo(rx + dir * (line[j * 2] + ox), ry + line[j * 2 + 1] + oy);
+            ctx.lineTo(rx + dir * (line[j * 2 + 2] + ox), ry + line[j * 2 + 3] + oy);
+          }
+          if (pass === 1) marks.rimSegs[slot] = Math.max(marks.rimSegs[slot], done);
+        }
+      }
+      if (!fresh) break;
+      ctx.strokeStyle = pass === 0 ? CRACK_DARK : CRACK_CATCH;
+      ctx.lineWidth = pass === 0 ? 2.4 : 1;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Per-frame stone motion on the outer masonry (inside the shake translate, unclipped): a slab about
+ * to give cracks open around its outline and shudders for the last ~0.35s before it breaks away.
+ */
+export function drawCollapseStone(ctx: CanvasRenderingContext2D, fx: ArenaFX, t: number, alpha: number): void {
+  const a = collapseClock(fx, alpha);
+  if (a < COLLAPSE_QUAKE_AT - 0.4 || a > SITES[N - 1].at) return;
   let any = false;
   ctx.beginPath();
   for (let i = 0; i < N; i++) {
@@ -362,66 +458,12 @@ export function drawCollapseStone(ctx: CanvasRenderingContext2D, fx: ArenaFX, mo
     ctx.moveTo(holeXY[o] + sh, holeXY[o + 1]);
     for (let v = 1; v < HOLE_V; v++) ctx.lineTo(holeXY[o + v * 2] + sh, holeXY[o + v * 2 + 1]);
   }
-  if (any) {
-    ctx.strokeStyle = CRACK_DARK;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  }
-
-  // ---- open breaches: a ragged black bite, smouldering deep inside, its broken lip catching light ----
-  any = false;
-  ctx.beginPath();
-  for (let i = 0; i < N; i++) {
-    if (a < SITES[i].at) continue;
-    any = true;
-    polygon(ctx, holeXY, i * HOLE_V * 2, HOLE_V);
-  }
-  if (any) {
-    ctx.fillStyle = HOLE_FILL;
-    ctx.fill();
-    ctx.strokeStyle = HOLE_EDGE;
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
-    if (mood.edgeEmber) {
-      const breath = edgeBreath(t);
-      ctx.beginPath();
-      for (let i = 0; i < N; i++) if (a >= SITES[i].at) polygon(ctx, emberXY, i * HOLE_V * 2, HOLE_V);
-      ctx.fillStyle = mood.edgeEmber;
-      ctx.globalAlpha = 0.3 + 0.32 * breath;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  // ---- the pit rim: a chipped bite out of each pit-facing face and cracks running back into the slab ----
-  const pit = pitOf(hazards);
-  if (pit && a > RIM_START) {
-    const k = Math.min(1, (a - RIM_START) / 0.9);
-    const ry = pit.y;
-    for (let side = 0; side < 2; side++) {
-      const dir = side === 0 ? 1 : -1;
-      const rx = side === 0 ? pit.x : pit.x + pit.width;
-      ctx.beginPath();
-      ctx.moveTo(rx, ry + RIM_NOTCH[1] * k);
-      for (let v = 1; v < RIM_NOTCH.length / 2; v++) ctx.lineTo(rx + dir * RIM_NOTCH[v * 2] * k, ry + RIM_NOTCH[v * 2 + 1]);
-      ctx.closePath();
-      ctx.fillStyle = HOLE_FILL;
-      ctx.fill();
-      ctx.strokeStyle = HOLE_EDGE;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.beginPath();
-      rimCrackPath(ctx, rx, ry, dir, k, 0);
-      ctx.strokeStyle = CRACK_DARK;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      ctx.beginPath();
-      rimCrackPath(ctx, rx + dir * 0.8, ry, dir, k, 1.3);
-      ctx.strokeStyle = CRACK_CATCH;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-  }
+  if (!any) return;
+  ctx.save();
+  ctx.lineJoin = "bevel";
+  ctx.strokeStyle = CRACK_DARK;
+  ctx.lineWidth = 3;
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -479,11 +521,10 @@ function rubbleOf(i: number, n: number, out: Float32Array): void {
     out[1] = s.c + u;
     out[3] = (s.kind === 1 ? 1 : -1) * (30 + h2 * 60);
   }
-  out[2] = 4.5 + hash01(i * 131 + n, 23) * 6;
+  out[2] = 5 + hash01(i * 131 + n, 23) * 6.5;
 }
 
 const scratch = new Float32Array(4);
-const DBG = () => (globalThis as unknown as { __dbgMask?: number }).__dbgMask ?? 0; // TEMP-PROFILE
 
 /**
  * Falling masonry, pouring grit, dust and the crumbling pit rim (drawn behind the entities, after
@@ -493,14 +534,18 @@ const DBG = () => (globalThis as unknown as { __dbgMask?: number }).__dbgMask ??
 export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, hazards: readonly Rectangle[], t: number, alpha: number): void {
   const a = collapseClock(fx, alpha);
   if (a < COLLAPSE_QUAKE_AT - 0.05) return;
-  const dust = glowSpriteSized(DUST_RGB[0], DUST_RGB[1], DUST_RGB[2], DUST_SIZE);
   ctx.save();
 
-  // ---- the quake: a sheet of dust shaken loose from the whole vault ----
+  // ---- the quake: a sheet of dust shaken loose from the whole vault, settling as it sinks ----
   const q = a - COLLAPSE_QUAKE_AT;
-  if (q >= 0 && q < 1.8) {
-    ctx.globalAlpha = 0.34 * (1 - q / 1.8) * Math.min(1, q / 0.12);
-    ctx.drawImage(verticalRamp(VEIL_TOP, VEIL_END), ARENA_INNER.left, ARENA_INNER.top, ARENA_INNER.right - ARENA_INNER.left, 90 + q * 120);
+  if (q >= 0 && q < 1.4) {
+    const strength = 0.2 * (1 - q / 1.4) * Math.min(1, q / 0.1);
+    const bandH = 14 + q * 22;
+    ctx.fillStyle = SHEET_FILL;
+    for (let b = 0; b < SHEET_BANDS; b++) {
+      ctx.globalAlpha = strength * (1 - b / SHEET_BANDS);
+      ctx.fillRect(ARENA_INNER.left, ARENA_INNER.top + b * bandH, ARENA_INNER.right - ARENA_INNER.left, bandH);
+    }
   }
 
   // ---- grit pouring from every open vault breach (a thin veil and falling grains) ----
@@ -508,12 +553,12 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
   ctx.fillStyle = GRIT;
   for (let i = 0; i < N; i++) {
     const s = SITES[i];
-    if (s.kind !== 0 || a < s.at || DBG() & 32) continue; // TEMP-PROFILE
+    if (s.kind !== 0 || a < s.at) continue;
     const since = a - s.at;
     const flow = Math.max(0.42, 1 - since / 6) * Math.min(1, since / 0.15);
     const len = Math.min(s.land - ARENA_INNER.top - 4, 60 + since * 420);
-    ctx.globalAlpha = 0.26 * flow;
-    ctx.drawImage(veil, s.c - 6, ARENA_INNER.top, 12, len);
+    ctx.globalAlpha = 0.46 * flow;
+    ctx.drawImage(veil, s.c - 7, ARENA_INNER.top, 14, len);
     for (let g = 0; g < GRAINS; g++) {
       const ph = (since / GRAIN_PERIOD + g / GRAINS) % 1;
       const tau = ph * GRAIN_PERIOD;
@@ -521,8 +566,8 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
       const y = ARENA_INNER.top + 1 + 0.5 * GRIT_GRAVITY * tau * tau;
       if (y > s.land - 2) continue;
       const x = s.c + (hash01(i * 17 + g, 5) - 0.5) * s.w * 0.36 + Math.sin(t * 3 + g) * 1.5;
-      ctx.globalAlpha = 0.75 * flow * (1 - ph * 0.6);
-      ctx.fillRect(x, y, 1.6, 3.2);
+      ctx.globalAlpha = 0.9 * flow * (1 - ph * 0.55);
+      ctx.fillRect(x, y, 2, 3.6);
     }
   }
 
@@ -531,21 +576,19 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
   for (let i = 0; i < N; i++) {
     const s = SITES[i];
     const age = a - s.at;
-    if (age < 0 || DBG() & 4) continue; // TEMP-PROFILE
+    if (age < 0) continue;
     if (age < 1.1) {
       const k = age / 1.1;
-      const size = 50 + 110 * (1 - Math.pow(1 - k, 2));
-      ctx.globalAlpha = 0.5 * Math.pow(1 - k, 1.4);
-      const drift = s.kind === 0 ? 18 * k : 0;
-      const push = s.kind === 1 ? 22 * k : s.kind === 2 ? -22 * k : 0;
-      ctx.drawImage(dust, siteFX[i] + push - size / 2, siteFY[i] + drift - size / 2, size, size);
+      const size = 50 + 100 * (1 - Math.pow(1 - k, 2));
+      const drift = s.kind === 0 ? 10 + 24 * k : 0;
+      const push = s.kind === 1 ? 12 + 26 * k : s.kind === 2 ? -12 - 26 * k : 0;
+      puff(ctx, siteFX[i] + push, siteFY[i] + drift, size, 0.62 * Math.pow(1 - k, 1.3));
     }
     const land = age - slabFall[i];
     if (land >= 0 && land < 0.8) {
       const k = land / 0.8;
-      const w = 70 + 120 * (1 - Math.pow(1 - k, 2));
-      ctx.globalAlpha = 0.46 * Math.pow(1 - k, 1.3);
-      ctx.drawImage(dust, slabLandX[i] - w / 2, s.land - w * 0.42, w, w * 0.55);
+      const w = 60 + 90 * (1 - Math.pow(1 - k, 2));
+      puff(ctx, slabLandX[i], s.land - w * 0.22, w, 0.55 * Math.pow(1 - k, 1.3));
     }
   }
 
@@ -571,9 +614,7 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
         // landing puff (small)
         if (pass === 0 && tau - tl < 0.45) {
           const k = (tau - tl) / 0.45;
-          const w = 26 + 40 * k;
-          ctx.globalAlpha = 0.4 * (1 - k);
-          ctx.drawImage(dust, x0 + vx * tl - w / 2, s.land - w * 0.45, w, w * 0.6);
+          puff(ctx, x0 + vx * tl, s.land - 10, 30 + 30 * k, 0.4 * (1 - k));
           ctx.globalAlpha = 1;
         }
         continue;
@@ -627,7 +668,7 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
 
   // ---- the pit rim crumbling: pebbles teeter on the edge, then tumble onto the spikes ----
   const pit = pitOf(hazards);
-  if (pit && a > RIM_START && !(DBG() & 16)) { // TEMP-PROFILE
+  if (pit && a > RIM_START) {
     const since = a - RIM_START;
     const ry = pit.y;
     const floorY = Math.min(pit.y + pit.height, pit.y + 40) - 4;
@@ -660,8 +701,7 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
               if (pass === 0) {
                 // a puff of grit where it hits the spikes
                 const k = Math.min(1, (y - floorY) / 60);
-                ctx.globalAlpha = 0.3 * (1 - k);
-                ctx.drawImage(dust, x - 18, floorY - 16, 36, 22);
+                puff(ctx, x, floorY - 6, 36, 0.3 * (1 - k));
                 ctx.globalAlpha = 1;
               }
               continue;
@@ -683,9 +723,9 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
       }
     }
     // a low haze of grit hanging over each crumbling rim
-    ctx.globalAlpha = 0.22 * Math.min(1, since / 0.4);
-    ctx.drawImage(dust, pit.x - 34, ry - 30, 68, 44);
-    ctx.drawImage(dust, pit.x + pit.width - 34, ry - 30, 68, 44);
+    const haze = 0.2 * Math.min(1, since / 0.4);
+    puff(ctx, pit.x, ry - 10, 56, haze);
+    puff(ctx, pit.x + pit.width, ry - 10, 56, haze);
   }
   ctx.restore();
 }

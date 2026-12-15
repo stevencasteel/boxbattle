@@ -359,7 +359,7 @@ const PLAYER_PALETTE: Palette = {
 
 // Dying-shell facet colours: dark armour, a lighter bevel plate, a hot red rim; fissures burn white.
 const FACET_DARK = "hsl(348, 42%, 11%)";
-const FACET_PLATE = "hsl(350, 48%, 21%)";
+const FACET_PLATE = "hsl(352, 64%, 27%)";
 const FACET_RIM = "hsl(356, 100%, 64%)";
 /** The white-hot line riding every plate edge (over its additive red bloom). */
 const FACET_EDGE_HOT = "#ffe4e8";
@@ -786,7 +786,16 @@ export class CinematicDeathRenderer {
       ctx.globalAlpha = 0.9 * rimA;
       ctx.lineWidth = 4.5;
       ctx.stroke();
+      // The inner bevel plates catch the glow too: a thin hot line round each (a lit crystal, not felt).
+      ctx.beginPath();
+      for (let j = 0; j < FACETS.length; j++) if (this.facetA[j] > 0.01) this.facetPath(ctx, FACETS[j], j, FACETS[j].plate);
+      ctx.strokeStyle = FACET_HEAT;
+      ctx.globalAlpha = 0.65 * rimA;
+      ctx.lineWidth = 3;
+      ctx.stroke();
       ctx.globalCompositeOperation = "source-over";
+      ctx.beginPath();
+      for (let j = 0; j < FACETS.length; j++) if (this.facetA[j] > 0.01) this.facetPath(ctx, FACETS[j], j, FACETS[j].pts);
       ctx.strokeStyle = FACET_EDGE_HOT;
       ctx.globalAlpha = rimA;
       ctx.lineWidth = 1.8;
