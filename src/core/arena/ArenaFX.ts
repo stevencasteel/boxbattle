@@ -206,7 +206,7 @@ export class ArenaFX {
    * fall of chunks (with dust) from the vault. Fixed pool, deterministic from the fx RNG.
    */
   private spawnBreakDebris(x: number, y: number): void {
-    for (let k = 0; k < 28; k++) {
+    for (let k = 0; k < 20; k++) {
       // Burst: biased upward so shards arc over the room instead of skidding along the floor.
       const ang = -Math.PI / 2 + (this.rand() - 0.5) * Math.PI * 1.7;
       const speed = 380 + this.rand() * 520;
@@ -214,7 +214,7 @@ export class ArenaFX {
       this.spawnDebris(x + Math.cos(ang) * r, y + Math.sin(ang) * r, Math.cos(ang) * speed, Math.sin(ang) * speed - 120, 6 + this.rand() * 9, 1.3 + this.rand() * 0.6);
     }
     this.dustCount = 0;
-    for (let k = 0; k < 24; k++) {
+    for (let k = 0; k < 18; k++) {
       const vx = 60 + this.rand() * 860;
       if (k % 3 === 0 && this.dustCount < this.dustX.length) {
         this.dustX[this.dustCount] = vx;

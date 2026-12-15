@@ -160,7 +160,8 @@ export class ParticleRenderer {
   private starPath(ctx: CanvasRenderingContext2D, p: Particle, k: number): boolean {
     const pct = p.life / p.maxLife;
     const age = 1 - pct;
-    const grow = age < 0.25 ? 0.75 + age : 1 - (age - 0.25) * 0.9;
+    // Full size from the first frame (a hit-stop freeze shows the peak), then it pinches shut.
+    const grow = age < 0.3 ? 1 : 1 - (age - 0.3) * 1.1;
     const L = p.radius * grow * k;
     if (L < 1) return false;
     const c = TrigLUT.cos(p.rotation);

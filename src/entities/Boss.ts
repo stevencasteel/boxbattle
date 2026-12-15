@@ -169,15 +169,16 @@ export class Boss extends BaseEntity {
     const side = known ? (sourceX >= this.position.x ? 1 : -1) : -this.facingDirection || 1;
     pop.active = true;
     pop.amount = amount;
-    pop.side = side;
+    // Knocked off the boss AWAY from the blow: the number never sits on the slash or its contact point.
+    pop.side = -side;
     pop.age = 0;
     // Successive pops fan out slightly so a combo never stacks into one unreadable glyph.
     const fan = (this.nextDamagePop % 3) - 1;
-    // Pops just above the struck face, clear of the impact flash at the contact point itself.
-    pop.x = this.position.x + side * halfW * 0.75 + fan * 12;
-    pop.y = known
-      ? Math.max(this.position.y - halfH * 1.3, Math.min(this.position.y - halfH * 0.4, sourceY - halfH * 0.9)) - 34 + fan * 6
-      : this.position.y - halfH * 1.5;
+    // Pops above the crown on the far side from the attacker, clear of the blade arc and impact flash.
+    pop.x = this.position.x - side * halfW * 0.45 + fan * 12;
+    // The later forms are taller (BossVisuals scales them up): clear their crowns too.
+    const crown = this.currentPhase >= 3 ? 3.2 : this.currentPhase === 2 ? 2.6 : 2.3;
+    pop.y = this.position.y - halfH * crown + fan * 6;
   }
 
   private updatePresentationClocks(dt: number) {

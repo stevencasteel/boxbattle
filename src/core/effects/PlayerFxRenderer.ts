@@ -4,7 +4,7 @@ import type { GhostFrame } from "@/entities/components/DashComponent";
 import { drawGlow } from "@/core/visuals/GlowSprites";
 
 const DASH_BURST_LIFE = 0.28;
-const GHOST_FILL = "hsl(142, 95%, 50%)";
+const GHOST_FILL = "hsl(142, 100%, 56%)";
 const GHOST_SHADOW = "rgba(2, 12, 6, 0.85)";
 const GHOST_EDGE = "hsl(140, 100%, 82%)";
 const DASH_GREEN = "hsl(142, 100%, 68%)";
@@ -309,7 +309,7 @@ export class PlayerFxRenderer {
       ctx.fillRect(x0 - 2, y0 - 2, size + 4, size + 4);
 
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = life * 0.75;
+      ctx.globalAlpha = Math.min(1, life * 0.95);
       ctx.fillStyle = GHOST_FILL;
       ctx.fillRect(x0, y0, size, size);
 
@@ -336,8 +336,8 @@ export class PlayerFxRenderer {
     const e = 1 - Math.pow(1 - k, 3);
     const fade = 1 - k;
     const back = Math.atan2(-dirY, -dirX);
-    const bx = x - dirX * 18;
-    const by = y - dirY * 18;
+    const bx = x - dirX * 10;
+    const by = y - dirY * 10;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";

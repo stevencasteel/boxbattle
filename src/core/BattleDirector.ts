@@ -4,7 +4,7 @@ import type { IEventBus, IAudioManager, IEntity } from "@/core/Interfaces";
 import { HealthComponent } from "@/entities/components/HealthComponent";
 import { UNITS } from "@/core/Units";
 import { CinematicSystem } from "@/core/CinematicSystem";
-import { bossDeathAnchor, DEATH_CENTRE_X, DEATH_CENTRE_Y } from "@/core/effects/CinematicDeathRenderer";
+import { bossDeathAnchor, CinematicDeathRenderer, DEATH_CENTRE_X, DEATH_CENTRE_Y } from "@/core/effects/CinematicDeathRenderer";
 
 interface DialogueLine {
     speaker: "player" | "boss";
@@ -48,6 +48,7 @@ export class BattleDirector {
     constructor(events: IEventBus, audio: IAudioManager, onBattleEnd: () => void) {
         this.events = events; this.audio = audio; this.onBattleEnd = onBattleEnd;
         this.cinematic = new CinematicSystem(events, audio);
+        CinematicDeathRenderer.prewarm();
     }
     public isCinematicActive(): boolean { return this.cinematic.isActive(); }
 
@@ -233,7 +234,9 @@ export class BattleDirector {
         const first = BOSS_EXPLOSIONS[0];
         this.cinematic.startSequence(boss.position, () => {
             this.audio.playBossExplosion();
-            events.publishFx("burst", bx, by, 0, BOSS_RED, first.scale);
+            // A tight pop at the corpse (its ring is gone before the breach): the big rings belong to
+            // the centre, where they have room.
+            events.publishFx("pop", bx, by, 0, BOSS_RED, first.scale * 1.6);
             events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 0.8);
         }, timeline);
     }

@@ -275,9 +275,10 @@ class QABridgeImpl {
       this.stepSim(3.0);
       const b = this.boss;
       b.stateMachine.changeState(b.cooldownState);
-      this.placeBoss(Math.min(Math.max(b.position.x, 380), 820), 870);
+      // Right floor slab (x 680-960): both fighters on solid ground, well clear of the spike pit (x 320-680).
+      this.placeBoss(800, 876);
       this.stepSim(0.1);
-      this.placePlayer(this.boss.position.x - 78, PLAYER_FLOOR_Y, 1);
+      this.placePlayer(Math.max(706, this.boss.position.x - 78), PLAYER_FLOOR_Y, 1);
       this.hold("MOVE_RIGHT");
       this.stepSim(TICK);
       this.release("MOVE_RIGHT");

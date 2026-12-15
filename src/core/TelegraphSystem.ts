@@ -491,9 +491,9 @@ function drawRing(
   const open1 = hasGap ? gapA - gapW + TAU : TAU;
   ctx.globalCompositeOperation = "lighter";
   ctx.strokeStyle = lastBeat ? Y_HOT : Y_LINE;
-  ctx.lineWidth = 4;
-  ctx.globalAlpha = 0.25 + 0.45 * progress;
-  cutArc(ctx, x, y, outerR, open0, open1, hasGap ? 9 : 0);
+  ctx.lineWidth = 5;
+  ctx.globalAlpha = 0.32 + 0.5 * progress;
+  cutArc(ctx, x, y, outerR, open0, open1, hasGap ? 13 : 0);
   ctx.stroke();
 
   // Charge sweep hugging the launch radius: fills the ring (never the gap) as the wind-up completes.

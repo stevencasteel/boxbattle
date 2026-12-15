@@ -202,7 +202,7 @@ export class ParticleSystem {
    * hit-stop frame and never covers the attacker:
    *   - a crisp white four-point star glint on the contact (long arms forward and across the strike,
    *     a short stub back toward the attacker), with a hot core in the struck colour;
-   *   - one small, fast white ring (<= 26px) centred a few px INTO the target;
+   *   - one small, fast dark-outlined white ring (13 -> <= 32px) centred a few px INTO the target;
    *   - streaks that only fly along the strike (away from the attacker), born past the contact;
    *   - a few chips in the struck colour.
    */
@@ -214,17 +214,17 @@ export class ParticleSystem {
     const ax = x + ca * 4;
     const ay = y + sa * 4;
 
-    const star = this.spawn(ax, ay, 0, 0, 0, 0.13, "star", 1, WHITE, color, 0);
-    star.radius = 25 * k;
+    const star = this.spawn(ax, ay, 0, 0, 0, 0.14, "star", 1, WHITE, color, 0);
+    star.radius = 30 * k;
     star.rotation = angle;
 
     const core = this.spawn(ax, ay, 0, 0, 0, 0.06, "flash", 1, WHITE, WHITE, 0);
     core.radius = Math.min(18, 12 * k);
 
     // Small ring: start radius in `rotation`, end radius in `radius` (see ParticleRenderer.drawRings).
-    const ring = this.spawn(ax + ca * 4, ay + sa * 4, 0, 0, 2.4, 0.16, "ring", 1, WHITE, color, 0);
-    ring.rotation = 7;
-    ring.radius = Math.min(26, 20 * k);
+    const ring = this.spawn(ax + ca * 6, ay + sa * 6, 0, 0, 2.4, 0.16, "ring", 1, WHITE, color, 0);
+    ring.rotation = 13;
+    ring.radius = Math.min(32, 26 * k);
     ring.additive = false;
 
     const streaks = 8;

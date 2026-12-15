@@ -86,7 +86,9 @@ export class PlayerVisuals {
    * then the lit body. Always drawn above the player's own effects.
    */
   private drawSquare(ctx: CanvasRenderingContext2D, bodyOpacity: number, dashing: boolean) {
-    const bodyYaw = 0.15 * this.player.facingDirection + (this.player.velocity.x / 1120) * 0.35;
+    // Mid-dash the yaw is capped: a flat, stretched silhouette reads as speed (a tumbling box does not).
+    const yawV = (this.player.velocity.x / 1120) * 0.35;
+    const bodyYaw = 0.15 * this.player.facingDirection + (dashing ? Math.max(-0.12, Math.min(0.12, yawV)) : yawV);
     const bodyPitch = 0.08 + (this.player.velocity.y / 1200) * 0.22;
     const pw = this.player.size.width;
     const ph = this.player.size.height;
@@ -96,13 +98,20 @@ export class PlayerVisuals {
     const box = Software3DRenderer.BOX_GEOMETRY;
     // Heat: 1 at launch, cooling to 0 as the dash ends (the body burns white-hot, then greens again).
     const heat = dashing ? Math.max(0, Math.min(1, this.player.dashComponent.dashTimer / UNITS.DASH_DURATION)) : 0;
-    const body = hurtFlash ? FLASH_WHITE : dashing ? Software3DRenderer.hsl(140, 100, Math.round(74 + 16 * heat)) : PLAYER_GREEN;
+    const body = hurtFlash ? FLASH_WHITE : dashing ? Software3DRenderer.hsl(140, 100, Math.round(70 + 12 * heat)) : PLAYER_GREEN;
     Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, PLAYER_OUTLINE, bodyOpacity * 0.9, "feet", dashing ? 10 : 8);
     Software3DRenderer.drawSilhouette(
       ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0,
       hurtFlash ? PLAYER_RIM_HURT : dashing ? DASH_RIM : PLAYER_RIM, bodyOpacity, "feet", dashing ? 5 : 4
     );
     Software3DRenderer.drawGeometry(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, body, bodyOpacity, "feet");
+    if (dashing && !hurtFlash) {
+      // White-hot: an additive white pass over the lit body (mint-white at launch, cooling to green).
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, DASH_RIM, bodyOpacity * (0.18 + 0.42 * heat), "feet", 0);
+      ctx.restore();
+    }
   }
 
   /** Interpolated draw position of the square, including the render-only melee recoil kick. */

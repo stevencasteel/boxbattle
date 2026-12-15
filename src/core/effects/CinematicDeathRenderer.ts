@@ -56,7 +56,7 @@ const PEAK_TAIL = 0.35;
 const PEAK_FADE = 0.03;
 /** Per explosion: shock-front reach and life. The kill and mid-flight pops stay small; the breach fills the room. */
 const RING_MAX: ReadonlyArray<number> = [170, 210, 450];
-const RING_LIFE: ReadonlyArray<number> = [0.32, 0.36, 0.65];
+const RING_LIFE: ReadonlyArray<number> = [0.24, 0.32, 0.65];
 /** Field dim during the cinematic: near-black, so additive light is the only thing that reads. */
 const DIM_MAX = 0.6;
 
@@ -220,6 +220,13 @@ export function bossDeathAnchor(t: number, fromX: number, fromY: number, out: { 
 }
 
 export class CinematicDeathRenderer {
+  /** Builds the cinematic's glow sprites up front so the killing-blow frame never builds canvases. */
+  public static prewarm(): void {
+    glowSprite(BOSS_PALETTE.glowId, true);
+    glowSprite(PLAYER_PALETTE.glowId, true);
+    glowSprite(BOSS_PALETTE.rayId, true);
+  }
+
   /** Scratch anchors (no per-frame allocation): current shell, and the origin of each explosion. */
   private static anchor = { x: 0, y: 0 };
   private static burstX = new Float32Array(EXPLOSION_TIMES.length + 1);

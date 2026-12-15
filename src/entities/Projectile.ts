@@ -13,6 +13,13 @@ import {
   prewarmProjectileSprites,
 } from "./ProjectileStrategy";
 
+// Arena interior bounds: a solid lying entirely inside them is interior cover, which ring blades
+// pass through (walls, ceiling, floors and the pit floor all reach these bounds or beyond).
+const ARENA_SHELL_L = 40;
+const ARENA_SHELL_R = 960;
+const ARENA_SHELL_T = 40;
+const ARENA_SHELL_B = 960;
+
 export class Projectile extends BaseEntity implements IPoolable, ProjectileView {
   public isActive = false;
   public ownerId: "player" | "boss" = "player";
@@ -133,7 +140,11 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
       this.position.x += substepX;
       this.position.y += substepY;
 
-      if (this.checkSolidCollisions() || this.checkOnewayCollisions()) {
+      // Ring blades are wave fronts: interior cover does not cut them, only the arena shell (walls,
+      // ceiling, floor, pit floor) does, so a ring stays one whole designed shape (its wind-up lanes
+      // run to the arena edge to match).
+      const blocked = this.kind === "arc" ? this.checkSolidCollisions(true) : this.checkSolidCollisions(false) || this.checkOnewayCollisions();
+      if (blocked) {
         this.releaseEffects();
         this.isActive = false;
         this.isDead = true;
@@ -155,7 +166,8 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
     return false;
   }
 
-  private checkSolidCollisions(): boolean {
+  /** `shellOnly`: ignore interior cover (solids that do not touch the arena's outer shell). */
+  private checkSolidCollisions(shellOnly: boolean): boolean {
     const halfW = this.size.width / 2;
     const halfH = this.size.height / 2;
     const physicsWorld = this.world.physicsWorld;
@@ -170,6 +182,15 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
     );
 
     for (const solid of solidCandidates) {
+      if (
+        shellOnly &&
+        solid.x > ARENA_SHELL_L - 1 &&
+        solid.x + solid.width < ARENA_SHELL_R + 1 &&
+        solid.y > ARENA_SHELL_T - 1 &&
+        solid.y + solid.height < ARENA_SHELL_B
+      ) {
+        continue;
+      }
       const isHit =
         this.position.x + halfW > solid.x &&
         this.position.x - halfW < solid.x + solid.width &&

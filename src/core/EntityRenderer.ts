@@ -34,7 +34,7 @@ const DOWN: SlashShape = { a0: 10 * DEG, a1: 170 * DEG, cx: 0, cy: 6, rx: 100, r
 /** Near-black under-band: the slash reads on a white-flashing boss, red bullets and dark stone alike. */
 const SLASH_UNDER = "rgba(2, 12, 6, 0.9)";
 const SLASH_BODY = "hsl(142, 88%, 50%)";
-const SLASH_HOT = "hsl(138, 100%, 80%)";
+const SLASH_HOT = "hsl(136, 100%, 74%)";
 const SLASH_LINE = "hsl(142, 100%, 72%)";
 
 // Pre-allocated arc buffers: outer edge, inner edge and hot-band edge points (x, y interleaved).
@@ -154,8 +154,8 @@ export class EntityRenderer {
       outerPts[i * 2 + 1] = shape.cy + s * shape.ry;
       innerPts[i * 2] = shape.cx + c * (shape.rx - th);
       innerPts[i * 2 + 1] = shape.cy + s * (shape.ry - th * ryK);
-      bandPts[i * 2] = shape.cx + c * (shape.rx - th * 0.4);
-      bandPts[i * 2 + 1] = shape.cy + s * (shape.ry - th * 0.4 * ryK);
+      bandPts[i * 2] = shape.cx + c * (shape.rx - th * 0.3);
+      bandPts[i * 2 + 1] = shape.cy + s * (shape.ry - th * 0.3 * ryK);
     }
 
     ctx.save();
@@ -164,11 +164,11 @@ export class EntityRenderer {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Layer 0: dark under-band (fill + 6px stroke = a 3px near-black border all round).
-    ctx.globalAlpha = 0.25 + 0.65 * fade;
+    // Layer 0: dark under-band (fill + 9px stroke = a ~4.5px near-black border all round).
+    ctx.globalAlpha = 0.25 + 0.7 * fade;
     ctx.fillStyle = SLASH_UNDER;
     ctx.strokeStyle = SLASH_UNDER;
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 9;
     this.traceBand(outerPts, innerPts);
     ctx.fill();
     ctx.stroke();

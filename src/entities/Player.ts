@@ -139,11 +139,14 @@ export class Player extends BaseEntity {
 
   private setupSubscribers() {
     this.unsubAttacked = this.world.events.subscribe("PLAYER_ATTACKED", ({ direction }) => {
+      // A fresh swing (not part of a combo) always opens with the down-cut; combos then alternate.
+      if (this.slashFxAge > 0.6) this.slashFxCount = 0;
       this.slashFxAge = 0;
       this.slashFxDirection = direction;
       this.slashFxFacing = this.facingDirection >= 0 ? 1 : -1;
       this.slashFxHit = false;
-      this.slashFxGrounded = this.physics.isGrounded;
+      // Standing, or skimming the arena floor / spike pit: the side cut must stay above the floor line.
+      this.slashFxGrounded = this.physics.isGrounded || this.position.y + this.size.height / 2 > 870;
       this.slashFxCount++;
     });
 

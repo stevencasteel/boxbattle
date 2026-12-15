@@ -28,8 +28,7 @@ const GHOST_SCALE = 0.86;
  * Launch afterimages seeded behind the launch point (centre spacing, px): the dash reads as a burst of
  * speed from its first (freeze-)frame. Each is smaller and fainter than the one ahead of it.
  */
-const SEED_SPACING = 46;
-const SEEDS = 3;
+const SEED_OFFSETS: ReadonlyArray<number> = [56, 104, 148];
 /** Arena interior (world px): seeds never land inside the walls, floor or ceiling. */
 const INNER_MIN = 40;
 const INNER_MAX = 960;
@@ -151,9 +150,9 @@ export class DashComponent implements IEntityComponent {
     // replace these oldest-first.
     const halfW = this.owner.size.width / 2;
     const halfH = this.owner.size.height / 2;
-    for (let k = SEEDS; k >= 1; k--) {
-      const gx = ox - directionX * SEED_SPACING * k;
-      const gy = oy - directionY * SEED_SPACING * k;
+    for (let k = SEED_OFFSETS.length; k >= 1; k--) {
+      const gx = ox - directionX * SEED_OFFSETS[k - 1];
+      const gy = oy - directionY * SEED_OFFSETS[k - 1];
       const scale = GHOST_SCALE - 0.09 * k;
       const r = halfW * scale;
       if (gx - r < INNER_MIN || gx + r > INNER_MAX || gy - halfH < INNER_MIN || gy + halfH * (grounded ? 1 : scale) > INNER_FLOOR + 1) continue;

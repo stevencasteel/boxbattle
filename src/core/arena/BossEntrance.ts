@@ -34,8 +34,8 @@ const easeInCubic = (t: number) => t * t * t;
 function pillarIntensity(a: number): number {
   if (a < 0) return 0;
   if (a < 0.1) return a / 0.1;
-  if (a < 0.6) return 1;
-  return Math.pow(Math.max(0, 1 - (a - 0.6) / (ENTRANCE_DURATION - 0.75)), 0.8);
+  if (a < 0.95) return 1;
+  return Math.pow(Math.max(0, 1 - (a - 0.95) / (ENTRANCE_DURATION - 1.1)), 0.75);
 }
 
 // ---------------------------------------------------------------------------

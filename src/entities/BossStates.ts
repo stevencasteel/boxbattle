@@ -620,6 +620,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
         const predY = player.position.y + player.velocity.y * leadTime;
         this.lockedAngle = Math.atan2(predY - by, predX - bx);
         // Lanes match the lead ring exactly (phase 3 blades are offset half a step; see fireGapRing).
+        // Ring blades are wave fronts that pass through interior cover, so every lane runs to the
+        // arena edge (no laneReach).
         const count = this.gapRingCount();
         const offset = boss.currentPhase >= 3 ? Math.PI / count : 0;
         tg.warn(
@@ -633,7 +635,6 @@ export class BossAttackState extends BossState implements IBossAttackState {
             spokes: count,
             spokeOffset: offset,
             laneWidth: RING_LANE_WIDTH,
-            laneReach: this.laneReach(bx, by, count, offset),
           },
           t
         );
@@ -1041,7 +1042,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
     // 1. Lead ring, alone in the air (half-step offset: no blade sits dead on the vertical).
     this.fireRingWithGap(n, GAP_P3, P3_RING_SPEED, 4.0, BOSS_SHARD, step / 2, ox, oy, P3_RING_ARC);
-    this.launchShockwave(1.5);
+    // Launch shock sized to trail just behind the blades (a bigger one outran them: a second, fake ring).
+    this.launchShockwave(1.0);
     boss.world.events.publish("CAMERA_SHAKE", { amplitude: 9, duration: 0.2 });
 
     // 2. Spoke burst + lane walls: one pre-warned lane set, fired together 0.4s behind the ring.
