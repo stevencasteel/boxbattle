@@ -407,6 +407,36 @@ export class Software3DRenderer {
         return out;
     }
 
+    /**
+     * Screen-space bounds of a geometry's projected vertices (same transform as drawGeometry, origin at
+     * 0,0) — for sizing an offscreen bake. Writes minX/minY/maxX/maxY into `out`.
+     */
+    public static projectedBounds(
+        geometry: Geometry, sizeW: number, sizeH: number, scaleX: number, scaleY: number,
+        yaw: number, pitch: number, roll: number, pivotY: "center" | "feet",
+        out: { minX: number; minY: number; maxX: number; maxY: number }
+    ): void {
+        this.projectVertices(
+            geometry, 0, 0, sizeW, sizeH, scaleX, scaleY,
+            TrigLUT.cos(yaw), TrigLUT.sin(yaw), TrigLUT.cos(pitch), TrigLUT.sin(pitch), TrigLUT.cos(roll), TrigLUT.sin(roll),
+            pivotY
+        );
+        const projected = this.vertexPool;
+        const count = Math.min(geometry.vertices.length, projected.length);
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i < count; i++) {
+            const p = projected[i];
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+        }
+        out.minX = minX;
+        out.minY = minY;
+        out.maxX = maxX;
+        out.maxY = maxY;
+    }
+
     private static projectVertices(
         geometry: Geometry, posX: number, posY: number,
         sizeW: number, sizeH: number, scaleX: number, scaleY: number,

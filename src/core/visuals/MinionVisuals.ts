@@ -1,7 +1,8 @@
 import { Software3DRenderer as R3, Geometry } from "./Software3DRenderer";
 import { BaseMinion, MinionType } from "@/entities/BaseMinion";
 import { ShapeFamily, VisualProfile } from "./ShapeRenderer";
-import { drawGlow, drawGlowEllipse } from "./GlowSprites";
+import { drawGlow, drawGlowEllipse, drawGlowPx } from "./GlowSprites";
+import { SpriteCache, type Sprite } from "./SpriteCache";
 import type { CompassWaspMinion } from "@/entities/NewGauntletMinions";
 
 /**
@@ -14,6 +15,11 @@ import type { CompassWaspMinion } from "@/entities/NewGauntletMinions";
  *
  * Hot path is allocation-free: shape outlines are module constants, profiles are static per type,
  * geometry is cached per profile, colours are constant strings.
+ *
+ * Performance: each body (outline + rim + lit prism, or the Shard Choir's ring) is baked into a small
+ * offscreen sprite per quantised pose — roll in 2 degree steps (the Choir's ring in 1 degree steps; the
+ * stamp is never rotated, so it copies 1:1), yaw / pitch 0.04 rad, squash 0.02 — and stamped with one
+ * drawImage at a whole-pixel origin. Hologram (spawn-cage) passes still draw directly.
  */
 
 type Pt = { x: number; y: number };
@@ -116,6 +122,41 @@ const NO_DASH: number[] = [];
 
 const geometryCache = new WeakMap<VisualProfile, Geometry>();
 
+/** Pose quantisation for the baked bodies (sub-pixel at minion size). */
+const ROLL_STEPS = 180;
+const ROLL_STEP = TAU / ROLL_STEPS;
+/** The Shard Choir ring is 3-fold symmetric: 120 one-degree sprites cover every spin angle. */
+const CHOIR_STEP = TAU / 360;
+const CHOIR_STEPS = 120;
+const YAW_STEP = 0.04;
+const PITCH_STEP = 0.04;
+const SCALE_STEP = 0.02;
+/** Below this tilt the minion is drawn upright on whole pixels (stamps copy 1:1). */
+const ROT_SNAP = 0.002;
+
+const TYPE_IDS: Record<MinionType, number> = {
+  TURRET: 1, LANCER: 2, FLYER: 3, SHIELDER: 4, PIT_LANCER: 5, COMPASS_WASP: 6,
+  CLAMPJAW: 7, HYMN_NAIL: 8, BLISTER_OX: 9, BELL_HAMMER: 10, SHARD_CHOIR: 11,
+};
+/** Interned body colours (sprite keys are numeric). */
+const colorIds = new Map<string, number>();
+function colorId(color: string): number {
+  let id = colorIds.get(color);
+  if (id === undefined) {
+    id = colorIds.size + 1;
+    colorIds.set(color, id);
+  }
+  return id;
+}
+
+/** Baked body sprites, one LRU per geometry. */
+const bodyCaches = new WeakMap<Geometry, SpriteCache>();
+const choirCache = new SpriteCache(CHOIR_STEPS * 2 + 8, 5);
+const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+
+/** Wraps a quantised angle index into [0, steps). */
+const wrapIndex = (i: number, steps: number) => ((i % steps) + steps) % steps;
+
 function geometryFor(profile: VisualProfile): Geometry {
   let geom = geometryCache.get(profile);
   if (geom) return geom;
@@ -149,20 +190,24 @@ export class MinionVisuals {
     const spawning = minion.isSpawning;
     const spawnPct = spawning ? clamp01((SPAWN_TIME - minion.spawnTimer) / SPAWN_TIME) : 1;
 
+    // Feet origin on whole pixels: the baked body stamps land 1:1 (no resampling blur).
+    const feetX = Math.round(drawX);
+    const feetY = Math.round(drawY + H / 2);
     ctx.save();
-    ctx.translate(drawX, drawY + H / 2);
+    ctx.translate(feetX, feetY);
 
     if (spawning) {
       this.drawCage(ctx, profile.shapeFamily, W, H, spawnPct, time, true);
     } else {
       // Near-black backing: carves the minion out of the bullet field it now draws above.
       ctx.globalAlpha = minion.isDying ? 0.35 : 0.62;
-      drawGlow(ctx, "shadow", 0, -H / 2, Math.max(W, H) * 0.95 + 8);
+      drawGlowPx(ctx, "shadow", 0, -H / 2, Math.max(W, H) * 0.95 + 8);
       ctx.globalAlpha = 1;
     }
 
     ctx.save();
-    ctx.rotate(minion.previousRotation + (minion.rotation - minion.previousRotation) * a);
+    const tilt = minion.previousRotation + (minion.rotation - minion.previousRotation) * a;
+    if (Math.abs(tilt) >= ROT_SNAP) ctx.rotate(tilt);
 
     if (minion.isDying) {
       const pct = clamp01(minion.dissolveTimer / 0.5);
@@ -198,7 +243,7 @@ export class MinionVisuals {
 
     if (spawning) this.drawCage(ctx, profile.shapeFamily, W, H, spawnPct, time, false);
     else if (minion.minionType === "COMPASS_WASP" && !minion.isDying) {
-      this.drawWaspAim(ctx, minion as unknown as CompassWaspMinion, drawX, drawY + H / 2, H, time);
+      this.drawWaspAim(ctx, minion as unknown as CompassWaspMinion, feetX, feetY, H, time);
     }
     ctx.restore();
   }
@@ -294,6 +339,18 @@ export class MinionVisuals {
       yaw = 0;
       pitch = 0.1;
     }
+    // Quantised pose (sprite keys); the direct paths use the same values so nothing pops between them.
+    const choirI = Math.round(roll / CHOIR_STEP);
+    const rollI = Math.round(roll / ROLL_STEP);
+    const yawI = Math.round(yaw / YAW_STEP);
+    const pitchI = Math.round(pitch / PITCH_STEP);
+    const sxI = Math.round(sx / SCALE_STEP);
+    const syI = Math.round(sy / SCALE_STEP);
+    roll = rollI * ROLL_STEP;
+    yaw = yawI * YAW_STEP;
+    pitch = pitchI * PITCH_STEP;
+    const qsx = sxI * SCALE_STEP;
+    const qsy = syI * SCALE_STEP;
 
     const flashing = minion.health.isFlashing();
     const warning = minion.attackState === "TELEGRAPH" && !minion.isDying;
@@ -302,7 +359,14 @@ export class MinionVisuals {
     if (family === "tri-star") {
       // Shard Choir: a spinning halo ring with three thorns (drawn in 2D so the hollow ring survives
       // the outline; a filled star collapsed into a triangle at this size and read as the wasp's arrow).
-      this.drawChoirRing(ctx, style, roll, W, posY + (feet ? -H / 2 : 0), sx, flatColor, flashing, warning, strobe);
+      const cy = posY + (feet ? -H / 2 : 0);
+      if (flatColor || ctx.globalAlpha < 1) {
+        // Hologram / fading passes: layer by layer (each stroke takes the pass's own alpha).
+        this.drawChoirRing(ctx, style, choirI * CHOIR_STEP, W, cy, qsx, flatColor, flashing, warning, strobe);
+      } else {
+        const ring = this.choirSprite(minion, style, choirI, W, qsx, sxI, flashing, warning, strobe);
+        ctx.drawImage(ring.canvas, 0, 0, ring.w, ring.h, -ring.ox, Math.round(cy) - ring.oy, ring.w, ring.h);
+      }
       if (!holoOnly && !flashing) this.drawGlyph(ctx, minion, style, time, W, H, warning, strobe);
       return;
     }
@@ -315,21 +379,87 @@ export class MinionVisuals {
       const ox = twin ? (k === 0 ? -W * 0.22 : W * 0.22) : 0;
       const oy = twin ? (k === 0 ? 3 : -3) : 0;
       if (flatColor) {
-        R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, flatColor, 1, pivotY, 2);
+        R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, qsx, qsy, yaw, pitch, roll, flatColor, 1, pivotY, 2);
         continue;
       }
-      const rim = flashing ? FLASH : strobe ? WARN_RIM : style.rim;
-      const rimWidth = warning ? style.rimWidth + 2 : style.rimWidth;
-      R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, MINION_OUTLINE, 1, pivotY, rimWidth + OUTLINE_EXTRA);
-      R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, rim, 1, pivotY, rimWidth);
-      if (flashing) {
-        R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, FLASH, 1, pivotY, 1);
-      } else {
-        R3.drawGeometry(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, minion.minionColor, 1.0, pivotY);
-      }
+      // Outline + rim + lit body, baked for this pose and stamped 1:1. Drawn at full opacity like the
+      // layered passes it replaces (they set an absolute globalAlpha of 1).
+      const body = this.bodySprite(geom, minion, style, partW, H, qsx, qsy, yaw, pitch, roll, pivotY, rollI, yawI, pitchI, sxI, syI, flashing, warning, strobe);
+      const passAlpha = ctx.globalAlpha;
+      ctx.globalAlpha = 1;
+      ctx.drawImage(body.canvas, 0, 0, body.w, body.h, Math.round(ox) - body.ox, Math.round(posY + oy) - body.oy, body.w, body.h);
+      ctx.globalAlpha = passAlpha;
     }
 
     if (!holoOnly && !flashing) this.drawGlyph(ctx, minion, style, time, W, H, warning, strobe);
+  }
+
+  /** Baked outline + rim + lit prism for one quantised pose (local origin = the part's pivot). */
+  private static bodySprite(
+    geom: Geometry, minion: BaseMinion, style: MinionStyle, partW: number, H: number, sx: number, sy: number,
+    yaw: number, pitch: number, roll: number, pivotY: "center" | "feet",
+    rollI: number, yawI: number, pitchI: number, sxI: number, syI: number,
+    flashing: boolean, warning: boolean, strobe: boolean
+  ): Sprite {
+    let cache = bodyCaches.get(geom);
+    if (!cache) {
+      cache = new SpriteCache(64, 11);
+      bodyCaches.set(geom, cache);
+    }
+    const k = cache.params;
+    k[0] = wrapIndex(rollI, ROLL_STEPS);
+    k[1] = yawI;
+    k[2] = pitchI;
+    k[3] = sxI;
+    k[4] = syI;
+    k[5] = (flashing ? 4 : 0) + (warning ? (strobe ? 2 : 1) : 0);
+    k[6] = colorId(minion.minionColor);
+    k[7] = partW;
+    k[8] = H;
+    k[9] = pivotY === "feet" ? 1 : 0;
+    k[10] = TYPE_IDS[minion.minionType] ?? 0;
+    const hit = cache.find();
+    if (hit) return hit;
+
+    const rim = flashing ? FLASH : strobe ? WARN_RIM : style.rim;
+    const rimWidth = warning ? style.rimWidth + 2 : style.rimWidth;
+    R3.projectedBounds(geom, partW, H, sx, sy, yaw, pitch, roll, pivotY, bounds);
+    const pad = Math.ceil((rimWidth + OUTLINE_EXTRA) / 2) + 2;
+    const ox = Math.ceil(-bounds.minX) + pad;
+    const oy = Math.ceil(-bounds.minY) + pad;
+    const s = cache.claim(ox + Math.ceil(bounds.maxX) + pad, oy + Math.ceil(bounds.maxY) + pad, ox, oy);
+    const g = s.ctx;
+    g.setTransform(1, 0, 0, 1, ox, oy);
+    R3.drawSilhouette(g, geom, 0, 0, partW, H, sx, sy, yaw, pitch, roll, MINION_OUTLINE, 1, pivotY, rimWidth + OUTLINE_EXTRA);
+    R3.drawSilhouette(g, geom, 0, 0, partW, H, sx, sy, yaw, pitch, roll, rim, 1, pivotY, rimWidth);
+    if (flashing) {
+      R3.drawSilhouette(g, geom, 0, 0, partW, H, sx, sy, yaw, pitch, roll, FLASH, 1, pivotY, 1);
+    } else {
+      R3.drawGeometry(g, geom, 0, 0, partW, H, sx, sy, yaw, pitch, roll, minion.minionColor, 1.0, pivotY);
+    }
+    return s;
+  }
+
+  /** Baked Shard Choir ring at a quantised spin (centre of the sprite = ring centre). */
+  private static choirSprite(
+    minion: BaseMinion, style: MinionStyle, choirI: number, W: number, scale: number, scaleI: number,
+    flashing: boolean, warning: boolean, strobe: boolean
+  ): Sprite {
+    const idx = wrapIndex(choirI, CHOIR_STEPS);
+    const c = choirCache;
+    const k = c.params;
+    k[0] = idx;
+    k[1] = W;
+    k[2] = scaleI;
+    k[3] = (flashing ? 4 : 0) + (warning ? (strobe ? 2 : 1) : 0);
+    k[4] = TYPE_IDS[minion.minionType] ?? 0;
+    const hit = c.find();
+    if (hit) return hit;
+    const o = Math.ceil(W * 0.66 * scale + 8);
+    const s = c.claim(o * 2, o * 2, o, o);
+    s.ctx.setTransform(1, 0, 0, 1, o, o);
+    this.drawChoirRing(s.ctx, style, idx * CHOIR_STEP, W, 0, scale, null, flashing, warning, strobe);
+    return s;
   }
 
   /** Shard Choir body: dark band, pale ring, three raked thorns and a hollow hub (centre at 0, cy). */
@@ -430,7 +560,7 @@ export class MinionVisuals {
         ctx.beginPath();
         ctx.arc(lx + ax * 1.5, ly + ay * 1.5, 4, 0, TAU);
         ctx.fill();
-        drawGlow(ctx, warning ? "telegraph" : "minion", lx, ly, 16);
+        drawGlowPx(ctx, warning ? "telegraph" : "minion", lx, ly, 16);
         if (warning && strobe) {
           ctx.strokeStyle = WARN_LINE;
           ctx.lineWidth = 1.5;
@@ -500,7 +630,7 @@ export class MinionVisuals {
         ctx.globalCompositeOperation = "lighter";
         ctx.fillStyle = style.accent;
         ctx.fillRect(px - 2, midY - ph * 0.4, 4, ph * 0.8);
-        drawGlow(ctx, "minion", px, midY, 26);
+        drawGlowPx(ctx, "minion", px, midY, 26);
         break;
       }
       case "COMPASS_WASP": {
@@ -545,7 +675,7 @@ export class MinionVisuals {
         ctx.beginPath();
         ctx.arc(0, midY, 3.5, 0, TAU);
         ctx.fill();
-        drawGlow(ctx, warning ? "telegraph" : "minion", 0, midY, 18);
+        drawGlowPx(ctx, warning ? "telegraph" : "minion", 0, midY, 18);
         break;
       }
       case "SHARD_CHOIR": {
@@ -556,7 +686,7 @@ export class MinionVisuals {
         ctx.arc(0, midY, 2.4, 0, TAU);
         ctx.fill();
         ctx.globalAlpha = 0.6;
-        drawGlow(ctx, "minion", 0, midY, 11);
+        drawGlowPx(ctx, "minion", 0, midY, 11);
         break;
       }
       case "CLAMPJAW":

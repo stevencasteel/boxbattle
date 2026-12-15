@@ -99,3 +99,32 @@ export function drawGlowEllipse(ctx: CanvasRenderingContext2D, kind: GlowKind, x
   if (rx <= 0.5 || ry <= 0.5) return;
   ctx.drawImage(getGlowSprite(kind), x - rx, y - ry, rx * 2, ry * 2);
 }
+
+const KIND_INDEX: Record<GlowKind, number> = {
+  boss: 1, bossCore: 2, telegraph: 3, player: 4, minion: 5, white: 6, molten: 7, shadow: 8, vignette: 9,
+};
+/** Glow sprites pre-scaled to a whole-pixel diameter (key = kind * 100000 + diameter). */
+const sized = new Map<number, HTMLCanvasElement>();
+const SIZED_MAX = 96;
+
+/**
+ * drawGlow for a FIXED radius under an upright, whole-pixel transform: the glow is pre-scaled once to
+ * its diameter and stamped 1:1 on the nearest pixel (a straight copy instead of a filtered upscale per
+ * frame). Use drawGlow for radii that animate every frame.
+ */
+export function drawGlowPx(ctx: CanvasRenderingContext2D, kind: GlowKind, x: number, y: number, radius: number): void {
+  if (radius <= 0.5) return;
+  const d = Math.max(1, Math.round(radius * 2));
+  const key = KIND_INDEX[kind] * 100000 + d;
+  let canvas = sized.get(key);
+  if (!canvas) {
+    if (sized.size >= SIZED_MAX) sized.clear();
+    canvas = document.createElement("canvas");
+    canvas.width = d;
+    canvas.height = d;
+    const g = canvas.getContext("2d");
+    if (g) g.drawImage(getGlowSprite(kind), 0, 0, d, d);
+    sized.set(key, canvas);
+  }
+  ctx.drawImage(canvas, Math.round(x - d / 2), Math.round(y - d / 2));
+}

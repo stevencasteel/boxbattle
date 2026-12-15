@@ -1,7 +1,6 @@
 import { Player } from "@/entities/Player";
 import { Projectile } from "@/entities/Projectile";
 import { Boss } from "@/entities/Boss";
-import { BaseEntity } from "@/entities/BaseEntity";
 import { ObjectPool } from "./ObjectPool";
 import { World } from "./World";
 import { MinionVisuals } from "./visuals/MinionVisuals";
@@ -68,8 +67,8 @@ export class EntityRenderer {
 
   /**
    * Draw order (back to front): boss -> projectiles -> minions (above the bullet field, each carved out
-   * by its own dark outline) -> the player square. The slash arc and damage numbers live in the
-   * foreground pass, above the boss, minions and hit particles.
+   * by its own dark outline) -> the player's effects. The slash arc, the player square and damage
+   * numbers live in the foreground pass, above the boss, minions and hit particles.
    */
   public renderEntities(world: World, projectilePool: ObjectPool<Projectile>, alpha: number): void {
     if (world.boss) {
@@ -91,7 +90,9 @@ export class EntityRenderer {
       if (!this.foregroundWired && !player.isDead && player.slashFxAge < SLASH_LIFE) {
         this.drawPlayerAttackVisual(player, alpha);
       }
-      (world.player as BaseEntity).draw(this.ctx, alpha);
+      // Once the overlay pass is wired it paints the square (above particles and the player's own
+      // effects), so this pass draws only the effects; translucent glitch ghost passes keep a full copy.
+      player.visuals.draw(this.ctx, alpha, !this.foregroundWired || this.ctx.globalAlpha < 1);
     }
 
     // Damage numbers stop with the killing blow: the death cinematic owns the screen.

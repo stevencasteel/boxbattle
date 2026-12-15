@@ -15,6 +15,10 @@ const FLASH_WHITE = "hsl(0, 0%, 100%)";
 const DASH_RIM = "#ffffff";
 /** Figure-ground for the square: a thin near-black band, then a 2px bright rim, then the body. */
 const PLAYER_OUTLINE = "rgba(2, 10, 6, 0.92)";
+/** Opaque outline ink for the overlay pass (its opacity is set through globalAlpha). */
+const PLAYER_OUTLINE_INK = "rgb(2, 10, 6)";
+/** Opacity of a layer drawn twice at `a` (the square used to be painted in both passes). */
+const twice = (a: number) => 1 - (1 - a) * (1 - a);
 const PLAYER_RIM = "hsl(138, 100%, 88%)";
 const PLAYER_RIM_HURT = "hsl(0, 0%, 100%)";
 
@@ -84,8 +88,12 @@ export class PlayerVisuals {
   /**
    * The square itself (local space: feet at 0,0, already rotated): near-black band, 2px bright rim,
    * then the lit body. Always drawn above the player's own effects.
+   *
+   * `overlay`: the single copy drawn by the foreground pass. The square used to be painted twice (once
+   * with its effects, once above the particles), so its translucent layers (the outline band, the
+   * i-frame blink) take the opacity of two stacked copies: the look is unchanged at half the cost.
    */
-  private drawSquare(ctx: CanvasRenderingContext2D, bodyOpacity: number, dashing: boolean) {
+  private drawSquare(ctx: CanvasRenderingContext2D, bodyOpacity: number, dashing: boolean, overlay: boolean) {
     // Mid-dash the yaw is capped: a flat, stretched silhouette reads as speed (a tumbling box does not).
     const yawV = (this.player.velocity.x / 1120) * 0.35;
     const bodyYaw = 0.15 * this.player.facingDirection + (dashing ? Math.max(-0.12, Math.min(0.12, yawV)) : yawV);
@@ -99,12 +107,17 @@ export class PlayerVisuals {
     // Heat: 1 at launch, cooling to 0 as the dash ends (the body burns white-hot, then greens again).
     const heat = dashing ? Math.max(0, Math.min(1, this.player.dashComponent.dashTimer / UNITS.DASH_DURATION)) : 0;
     const body = hurtFlash ? FLASH_WHITE : dashing ? Software3DRenderer.hsl(140, 100, Math.round(70 + 12 * heat)) : PLAYER_GREEN;
-    Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, PLAYER_OUTLINE, bodyOpacity * 0.9, "feet", dashing ? 10 : 8);
+    const layerOpacity = overlay ? twice(bodyOpacity) : bodyOpacity;
+    if (overlay) {
+      Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, PLAYER_OUTLINE_INK, twice(bodyOpacity * 0.9 * 0.92), "feet", dashing ? 10 : 8);
+    } else {
+      Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, PLAYER_OUTLINE, bodyOpacity * 0.9, "feet", dashing ? 10 : 8);
+    }
     Software3DRenderer.drawSilhouette(
       ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0,
-      hurtFlash ? PLAYER_RIM_HURT : dashing ? DASH_RIM : PLAYER_RIM, bodyOpacity, "feet", dashing ? 5 : 4
+      hurtFlash ? PLAYER_RIM_HURT : dashing ? DASH_RIM : PLAYER_RIM, layerOpacity, "feet", dashing ? 5 : 4
     );
-    Software3DRenderer.drawGeometry(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, body, bodyOpacity, "feet");
+    Software3DRenderer.drawGeometry(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, body, layerOpacity, "feet");
     if (dashing && !hurtFlash) {
       // White-hot: an additive white pass over the lit body (mint-white at launch, cooling to green).
       ctx.save();
@@ -132,7 +145,10 @@ export class PlayerVisuals {
     return 1.0;
   }
 
-  /** Foreground re-draw of just the square (for an overlay pass above particles). */
+  /**
+   * The square alone, for the overlay pass above particles (the entity pass then draws only the
+   * player's effects: see `draw(..., withSquare = false)`).
+   */
   public drawForeground(ctx: CanvasRenderingContext2D, alpha?: number) {
     if (this.player.isDead) return;
     const alphaVal = alpha !== undefined ? alpha : 1.0;
@@ -140,11 +156,16 @@ export class PlayerVisuals {
     ctx.save();
     ctx.translate(drawPt.x, drawPt.y + this.player.size.height / 2);
     ctx.rotate(this.player.previousRotation + (this.player.rotation - this.player.previousRotation) * alphaVal);
-    this.drawSquare(ctx, this.bodyOpacity(performance.now()), this.player.isDashing);
+    this.drawSquare(ctx, this.bodyOpacity(performance.now()), this.player.isDashing, true);
     ctx.restore();
   }
 
-  public draw(ctx: CanvasRenderingContext2D, alpha?: number) {
+  /**
+   * The player's effects and (with `withSquare`) the square between its back and front effects. The
+   * world renderer passes `withSquare = false` once its foreground pass draws the square on top, so the
+   * square is painted exactly once per frame.
+   */
+  public draw(ctx: CanvasRenderingContext2D, alpha?: number, withSquare = true) {
     if (this.player.isDead) return;
 
     const alphaVal = alpha !== undefined ? alpha : 1.0;
@@ -240,7 +261,7 @@ export class PlayerVisuals {
       ctx.restore();
     }
 
-    this.drawSquare(ctx, bodyOpacity, dashing);
+    if (withSquare) this.drawSquare(ctx, bodyOpacity, dashing, false);
 
     if (dashing) {
       // White-hot leading face: the dash reads as a charge of pure energy in its travel direction.

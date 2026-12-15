@@ -1,7 +1,8 @@
 import { Boss } from "@/entities/Boss";
-import { Software3DRenderer as R3, FacetMaterial, ProjectedFacePolygon } from "./Software3DRenderer";
-import { drawGlow, drawGlowEllipse } from "./GlowSprites";
-import { drawBossBackplate } from "./BossBackplate";
+import { Software3DRenderer as R3, FacetMaterial, Geometry, ProjectedFacePolygon } from "./Software3DRenderer";
+import { drawGlow, drawGlowEllipse, drawGlowPx } from "./GlowSprites";
+import { drawBossBackplate, getBossBackplate } from "./BossBackplate";
+import { SpriteCache, type Sprite } from "./SpriteCache";
 
 /**
  * Prime Aphelion — the final boss presentation.
@@ -26,6 +27,15 @@ import { drawBossBackplate } from "./BossBackplate";
  * blade (Boss.hitKickX/Y). Damage numbers are drawn by DamageNumbers (from Boss.damagePops).
  *
  * Allocation-free: poses live in static pools, every colour is a constant or a cached R3.hsl string.
+ *
+ * Performance (software canvas): the expensive, slow-changing layers are baked into offscreen sprites
+ * (SpriteCache) and stamped 1:1 with drawImage — the arena pool + backplate, the body's outline and its
+ * rim + faceted armour + inner edge (keyed by the quantised pose), the P1 halo ring and the P3 halo + saw
+ * (at the halo angle quantised to 1 degree). The pose is quantised (yaw 0.01 rad, pitch 0.004, squash
+ * 0.005) and the origin snapped to whole pixels while the form is upright, so a stamp lands pixel for
+ * pixel where the direct draw would. Stamps are never rotated or scaled (a filtered blit costs as much
+ * as the paths it replaces). Transient looks (hit flash, wind-up strobe, phase settles, poses that change
+ * every frame) draw directly, exactly as before.
  */
 
 const TAU = Math.PI * 2;
@@ -52,6 +62,8 @@ const scratch = { x: 0, y: 0 };
 const coreOut = { x: 0, y: 0 };
 const eyeOut = { x: 0, y: 0 };
 const orbit = { cx: 0, cy: 0, rx: 0, ry: 0 };
+const pool = { cy: 0, rx: 0, ry: 0 };
+const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
 
 /**
  * P1 armour plates per side (right side; the left mirrors): base on the body (x in body widths from the
@@ -149,15 +161,42 @@ interface BossPose {
   kx: number;
   ky: number;
   kick: number;
+  /** Quantisation indices of yaw / pitch / sx / sy / fs (sprite keys). */
+  yawI: number;
+  pitchI: number;
+  sxI: number;
+  syI: number;
+  fsI: number;
 }
 const pose: BossPose = {
   phase: 1, t: 0, detach: 0, frenzy: 0, fs: 1, Wv: 0, Hv: 0, lift: 0, originX: 0, originY: 0,
   rot: 0, yaw: 0, pitch: 0, sx: 1, sy: 1, drawX: 0, feetY: 0, kx: 0, ky: 0, kick: 0,
+  yawI: 0, pitchI: 0, sxI: 0, syI: 0, fsI: 0,
 };
+/** Scratch pose for the idle-time prewarm (only the fields the backdrop bake reads). */
+const prewarmPose: BossPose = { ...pose };
 
 /** Hit-react shove (px) at the instant of the hit; springs back over KICK_TIME. */
 const KICK_PX = 18;
 const KICK_TIME = 0.2;
+
+/** Pose quantisation (sprite keys): sub-pixel at the form's size, invisible in motion. */
+const YAW_STEP = 0.01;
+const PITCH_STEP = 0.004;
+const SCALE_STEP = 0.005;
+const BACKDROP_SCALE_STEP = 0.02;
+/** Below this roll the form is drawn upright with its origin on whole pixels (stamps copy 1:1). */
+const ROT_SNAP = 0.002;
+/** P3 saw blade reach beyond the halo ring (settled, no charge). */
+const SAW_LEN = 26;
+/** Baked P3 halo angles: 1 degree steps over the saw's 1/12-turn symmetry period. */
+const SAW_STEPS = 30;
+const SAW_STEP = TAU / 12 / SAW_STEPS;
+
+/** Form scale: the split-crown form towers over the arena (~1.3x). */
+const formScale = (detach: number, frenzy: number) => 1.08 + 0.06 * detach + 0.28 * frenzy;
+/** Halo radius before the phase-break reform (P1 tight crown, wider once shed). */
+const haloRadius = (detach: number, Wv: number) => (0.62 + 0.14 * detach) * Wv;
 
 function computePose(boss: Boss, alpha: number, out: BossPose): BossPose {
   const a = alpha !== undefined ? alpha : 1.0;
@@ -177,8 +216,9 @@ function computePose(boss: Boss, alpha: number, out: BossPose): BossPose {
   out.frenzy = frenzy;
 
   // Form scale: the split-crown form towers over the arena (~1.3x).
-  const fs = 1.08 + 0.06 * detach + 0.28 * frenzy;
+  const fs = formScale(detach, frenzy);
   out.fs = fs;
+  out.fsI = Math.round(fs * 2000);
   out.Wv = W * fs;
   out.Hv = H * fs;
   // Hover posture once the armour is shed (lighter body floats above its own shadow).
@@ -198,10 +238,22 @@ function computePose(boss: Boss, alpha: number, out: BossPose): BossPose {
   out.originX = out.drawX + jx + out.kx;
   out.originY = out.feetY + jy + out.ky;
   out.rot = boss.previousRotation + (boss.rotation - boss.previousRotation) * a;
-  out.yaw = 0.15 * boss.facingDirection + (boss.velocity.x / boss.lungeSpeed) * 0.45 + Math.sin(t * 0.9) * 0.1;
-  out.pitch = 0.08 + (boss.velocity.y / 1200) * 0.25;
-  out.sx = boss.visualScale.x;
-  out.sy = boss.visualScale.y;
+  if (Math.abs(out.rot) < ROT_SNAP) {
+    // Upright: feet and lifted origin on whole pixels, so baked layers stamp 1:1 (no resampling blur).
+    out.rot = 0;
+    const liftedY = Math.round(out.originY - out.lift);
+    out.originX = Math.round(out.originX);
+    out.originY = Math.round(out.originY);
+    out.lift = out.originY - liftedY;
+  }
+  out.yawI = Math.round((0.15 * boss.facingDirection + (boss.velocity.x / boss.lungeSpeed) * 0.45 + Math.sin(t * 0.9) * 0.1) / YAW_STEP);
+  out.pitchI = Math.round((0.08 + (boss.velocity.y / 1200) * 0.25) / PITCH_STEP);
+  out.sxI = Math.round(boss.visualScale.x / SCALE_STEP);
+  out.syI = Math.round(boss.visualScale.y / SCALE_STEP);
+  out.yaw = out.yawI * YAW_STEP;
+  out.pitch = out.pitchI * PITCH_STEP;
+  out.sx = out.sxI * SCALE_STEP;
+  out.sy = out.syI * SCALE_STEP;
   return out;
 }
 
@@ -288,7 +340,7 @@ export class BossVisuals {
     if (boss.physics.isGrounded) this.drawGroundPresence(ctx, sx * fs, charge, lift, t);
 
     ctx.translate(0, -lift);
-    ctx.rotate(rot);
+    if (rot !== 0) ctx.rotate(rot);
 
     const geometry = R3.getTransformedBossGeometry(phase, t);
     const core = R3.BOSS_CORE;
@@ -298,18 +350,16 @@ export class BossVisuals {
     const cy = coreOut.y;
 
     // --- Figure-ground, step 1: pool the arena down ~1/3 around the WHOLE form (crown, halo, orbit) --
-    const poolHalfW = (0.74 + 0.78 * detach + 0.13 * frenzy) * Wv;
-    const poolHalfH = (0.86 + 0.05 * frenzy) * Hv;
-    drawGlowEllipse(ctx, "vignette", 0, -(0.84 + 0.07 * frenzy) * Hv, poolHalfW + 48, poolHalfH + 48);
-
     // --- Step 2: a near-black plate in the exact shape of the form, ~40px soft falloff --------------
-    drawBossBackplate(ctx, phase, boss.size.width, Wv, Hv, sx, sy, winding ? 0.8 : 0.94);
+    // (Both baked into one stamp per settled form.)
+    if (!this.stampBackdrop(ctx, P, boss.size.width, winding)) this.drawBackdrop(ctx, P, boss.size.width, winding);
 
     // --- Restrained red rim light (no red wash over the arena or the plate) -------------------------
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = Math.min(1, 0.12 + phase * 0.05 + charge * 0.4);
-    drawGlow(ctx, "boss", cx, cy, 64 * fs + charge * 30);
+    if (winding) drawGlow(ctx, "boss", cx, cy, 64 * fs + charge * 30);
+    else drawGlowPx(ctx, "boss", cx, cy, 64 * fs);
     if (winding) {
       ctx.globalAlpha = (0.18 + 0.4 * charge) * (strobeOn ? 1 : 0.45);
       drawGlow(ctx, "telegraph", cx, cy, 46 + charge * 46);
@@ -318,7 +368,7 @@ export class BossVisuals {
 
     // --- Halo / crown (behind the body) ------------------------------------------------------------
     // P1 wears a tighter, higher crown halo (it must not ring the flanks at the player's height).
-    this.drawHalo(ctx, cx, cy - (0.32 - 0.12 * detach) * Hv, (0.62 + 0.14 * detach) * Wv, boss.haloAngle, detach, frenzy, charge, whiteOut, boss.phaseAge, phase);
+    this.drawHalo(ctx, cx, cy - (0.32 - 0.12 * detach) * Hv, haloRadius(detach, Wv), boss.haloAngle, detach, frenzy, charge, whiteOut, boss.phaseAge, phase);
 
     // --- Shards: P1 clamped armour plates -> P2/P3 orbital blade ring ------------------------------
     this.computeShards(cx, cy, Wv, Hv, boss.orbitAngle, t, detach, frenzy, charge);
@@ -343,37 +393,17 @@ export class BossVisuals {
 
     // --- Body: near-black outline -> (P3 blazing core) -> bright red rim -> mid-red faceted body ----
     //     -> white inner edge. Value steps: plate (black) < body (mid red) < rim/edge/core (bright).
-    R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, OUTLINE, 1, "feet", OUTLINE_WIDTH);
-    if (frenzy > 0.02 && !whiteOut) this.drawBlaze(ctx, t, Wv, Hv, sx, sy, yaw, pitch, coreZ, frenzy, charge, cx, cy);
-
-    let rimColor: string;
-    let rimWidth = RIM_WIDTH;
-    if (whiteOut) {
-      rimColor = WHITE;
-      rimWidth = RIM_WIDTH + 1;
-    } else if (winding) {
-      rimColor = strobeOn ? R3.hsl(50, 100, 66 + charge * 14) : RIM_RED;
-      rimWidth = RIM_WIDTH + charge * 2.5;
-    } else {
-      // Bright saturated red rim (high luma even in greyscale) between the black plate and the body.
-      rimColor = phase === 3 ? RIM_RED_P3 : RIM_RED;
-    }
-    R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, rimColor, 1, "feet", rimWidth);
-
-    if (whiteOut) {
-      R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, WHITE, 1, "feet", 1.5);
-    } else {
-      this.setBodyMaterial(phase, charge, strobeOn);
-      R3.drawMaterial(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, bodyMat, 1, "feet");
+    // Settled look: outline and rim + armour + inner edge are two stamps of one baked sprite pair.
+    const body = !whiteOut && !winding ? this.bodySprite(geometry, P, boss.size.width) : null;
+    if (body) {
+      const hh = body.h / 2;
+      ctx.drawImage(body.canvas, 0, 0, body.w, hh, -body.ox, -body.oy, body.w, hh);
+      if (frenzy > 0.02) this.drawBlaze(ctx, t, Wv, Hv, sx, sy, yaw, pitch, coreZ, frenzy, charge, cx, cy);
+      ctx.drawImage(body.canvas, 0, hh, body.w, hh, -body.ox, -body.oy, body.w, hh);
       if (phase >= 2) this.drawSeams(ctx, phase, t, Wv, Hv, sx, sy, yaw, pitch, charge);
-      // White inner edge just inside the rim (and on both lips of the split): the form's crisp contour.
-      R3.strokeFrontRimsInside(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, INNER_EDGE, 1.6, 0.92, "feet");
-      if (hitFade > 0) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, WHITE, hitFade * 0.75, "feet", 1);
-        ctx.restore();
-      }
+      if (hitFade > 0) this.drawHitFade(ctx, geometry, P, hitFade);
+    } else {
+      this.drawBodyDirect(ctx, geometry, P, coreZ, charge, whiteOut, winding, strobeOn, hitFade, cx, cy);
     }
 
     // --- Eye(s) ------------------------------------------------------------------------------------
@@ -428,6 +458,183 @@ export class BossVisuals {
     }
 
     ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Baked layers
+  // ---------------------------------------------------------------------------------------------
+
+  /** Arena pool + backplate (one stamp per settled form / squash / wind-up alpha). */
+  private static backdropCache = new SpriteCache(4, 7);
+  /** Body sprite pairs: outline (top half) and rim + armour + inner edge (bottom half). */
+  private static bodyCache = new SpriteCache(24, 7);
+  /** Halo ring (+ hairline) and the P3 saw of blades. */
+  private static ringCache = new SpriteCache(2, 2);
+  private static sawCache = new SpriteCache(SAW_STEPS + 2, 2);
+
+  private static backdropPool(P: BossPose, out: { cy: number; rx: number; ry: number }) {
+    out.cy = -(0.84 + 0.07 * P.frenzy) * P.Hv;
+    out.rx = (0.74 + 0.78 * P.detach + 0.13 * P.frenzy) * P.Wv + 48;
+    out.ry = (0.86 + 0.05 * P.frenzy) * P.Hv + 48;
+  }
+
+  private static drawBackdrop(ctx: CanvasRenderingContext2D, P: BossPose, bodySize: number, winding: boolean) {
+    this.backdropPool(P, pool);
+    drawGlowEllipse(ctx, "vignette", 0, pool.cy, pool.rx, pool.ry);
+    // The plate's squash is quantised coarser than the body's: its near-opaque core sits under the
+    // 13px outline, so a pixel of scale error never shows (and squash springs don't force re-bakes).
+    const bsx = Math.round(P.sx / BACKDROP_SCALE_STEP) * BACKDROP_SCALE_STEP;
+    const bsy = Math.round(P.sy / BACKDROP_SCALE_STEP) * BACKDROP_SCALE_STEP;
+    drawBossBackplate(ctx, P.phase, bodySize, P.Wv, P.Hv, bsx, bsy, winding ? 0.8 : 0.94);
+  }
+
+  private static stampBackdrop(ctx: CanvasRenderingContext2D, P: BossPose, bodySize: number, winding: boolean): boolean {
+    const s = this.backdropSprite(P, bodySize, winding, true);
+    if (!s) return false;
+    ctx.drawImage(s.canvas, 0, 0, s.w, s.h, -s.ox, -s.oy, s.w, s.h);
+    return true;
+  }
+
+  /** Baked pool + backplate for the pose's settled form (null until stable enough to bake when `gated`). */
+  private static backdropSprite(P: BossPose, bodySize: number, winding: boolean, gated: boolean): Sprite | null {
+    const c = this.backdropCache;
+    const k = c.params;
+    k[0] = P.phase;
+    k[1] = P.fsI;
+    k[2] = Math.round(P.sx / BACKDROP_SCALE_STEP);
+    k[3] = Math.round(P.sy / BACKDROP_SCALE_STEP);
+    k[4] = winding ? 1 : 0;
+    k[5] = Math.round(P.detach * 1000);
+    k[6] = Math.round(P.frenzy * 1000);
+    const hit = c.find();
+    if (hit) return hit;
+    const plate = getBossBackplate(P.phase, bodySize);
+    if (!plate || (gated && !c.wantBake())) return null;
+    this.backdropPool(P, pool);
+    const kx = (P.Wv / plate.refW) * k[2] * BACKDROP_SCALE_STEP;
+    const ky = (P.Hv / plate.refH) * k[3] * BACKDROP_SCALE_STEP;
+    const minX = Math.min(-pool.rx, -plate.ox * kx);
+    const maxX = Math.max(pool.rx, (plate.canvas.width - plate.ox) * kx);
+    const minY = Math.min(pool.cy - pool.ry, -plate.oy * ky);
+    const maxY = Math.max(pool.cy + pool.ry, (plate.canvas.height - plate.oy) * ky);
+    const ox = Math.ceil(-minX) + 1;
+    const oy = Math.ceil(-minY) + 1;
+    const s = c.claim(ox + Math.ceil(maxX) + 1, oy + Math.ceil(maxY) + 1, ox, oy);
+    s.ctx.setTransform(1, 0, 0, 1, ox, oy);
+    this.drawBackdrop(s.ctx, P, bodySize, winding);
+    return s;
+  }
+
+  private static prewarmIndex = 0;
+
+  /**
+   * Bakes one settled-form sprite per call — the three backdrops, the P1 ring and the 30 P3 halo
+   * angles — so neither a phase break nor the first P3 seconds pay for bakes. Returns false when done.
+   */
+  static prewarmStep(bodySize: number): boolean {
+    const i = this.prewarmIndex++;
+    if (i < 3) {
+      const phase = i + 1;
+      const P = prewarmPose;
+      P.phase = phase;
+      P.detach = phase >= 2 ? 1 : 0;
+      P.frenzy = phase >= 3 ? 1 : 0;
+      P.fs = formScale(P.detach, P.frenzy);
+      P.fsI = Math.round(P.fs * 2000);
+      P.Wv = bodySize * P.fs;
+      P.Hv = bodySize * P.fs;
+      P.sx = 1;
+      P.sy = 1;
+      this.backdropSprite(P, bodySize, false, false);
+      return true;
+    }
+    if (i === 3) {
+      this.ringSprite(haloRadius(0, bodySize * formScale(0, 0)), 1);
+      return true;
+    }
+    if (i < 4 + SAW_STEPS) {
+      this.sawSprite(haloRadius(1, bodySize * formScale(1, 1)), (i - 4) * SAW_STEP);
+      return true;
+    }
+    return false;
+  }
+
+  /** The settled body as a baked sprite pair (null while the pose is still changing every frame). */
+  private static bodySprite(geometry: Geometry, P: BossPose, bodySize: number): Sprite | null {
+    const c = this.bodyCache;
+    const k = c.params;
+    k[0] = P.phase;
+    k[1] = P.yawI;
+    k[2] = P.pitchI;
+    k[3] = P.sxI;
+    k[4] = P.syI;
+    k[5] = P.fsI;
+    k[6] = bodySize;
+    const hit = c.find();
+    if (hit || !c.wantBake()) return hit;
+
+    const { Wv, Hv, sx, sy, yaw, pitch, phase } = P;
+    R3.projectedBounds(geometry, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", bounds);
+    const pad = OUTLINE_WIDTH / 2 + 3;
+    const ox = Math.ceil(-bounds.minX + pad);
+    const oy = Math.ceil(-bounds.minY + pad);
+    const w = ox + Math.ceil(bounds.maxX + pad);
+    const h = oy + Math.ceil(bounds.maxY + pad);
+    const s = c.claim(w, h * 2, ox, oy);
+    const g = s.ctx;
+    g.setTransform(1, 0, 0, 1, ox, oy);
+    R3.drawSilhouette(g, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, OUTLINE, 1, "feet", OUTLINE_WIDTH);
+    g.setTransform(1, 0, 0, 1, ox, oy + h);
+    // Bright saturated red rim (high luma even in greyscale) between the black plate and the body.
+    R3.drawSilhouette(g, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, phase === 3 ? RIM_RED_P3 : RIM_RED, 1, "feet", RIM_WIDTH);
+    this.setBodyMaterial(phase, 0, false);
+    R3.drawMaterial(g, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, bodyMat, 1, "feet");
+    // White inner edge just inside the rim (and on both lips of the split): the form's crisp contour.
+    R3.strokeFrontRimsInside(g, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, INNER_EDGE, 1.6, 0.92, "feet");
+    return s;
+  }
+
+  /** Fading white overlay after the solid hit flash (additive). */
+  private static drawHitFade(ctx: CanvasRenderingContext2D, geometry: Geometry, P: BossPose, hitFade: number) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    R3.drawSilhouette(ctx, geometry, 0, 0, P.Wv, P.Hv, P.sx, P.sy, P.yaw, P.pitch, 0, WHITE, hitFade * 0.75, "feet", 1);
+    ctx.restore();
+  }
+
+  /** The body drawn layer by layer (hit flash, wind-up strobe, or a pose not yet baked). */
+  private static drawBodyDirect(
+    ctx: CanvasRenderingContext2D, geometry: Geometry, P: BossPose, coreZ: number, charge: number,
+    whiteOut: boolean, winding: boolean, strobeOn: boolean, hitFade: number, cx: number, cy: number
+  ) {
+    const { Wv, Hv, sx, sy, yaw, pitch, phase, t, frenzy } = P;
+    R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, OUTLINE, 1, "feet", OUTLINE_WIDTH);
+    if (frenzy > 0.02 && !whiteOut) this.drawBlaze(ctx, t, Wv, Hv, sx, sy, yaw, pitch, coreZ, frenzy, charge, cx, cy);
+
+    let rimColor: string;
+    let rimWidth = RIM_WIDTH;
+    if (whiteOut) {
+      rimColor = WHITE;
+      rimWidth = RIM_WIDTH + 1;
+    } else if (winding) {
+      rimColor = strobeOn ? R3.hsl(50, 100, 66 + charge * 14) : RIM_RED;
+      rimWidth = RIM_WIDTH + charge * 2.5;
+    } else {
+      // Bright saturated red rim (high luma even in greyscale) between the black plate and the body.
+      rimColor = phase === 3 ? RIM_RED_P3 : RIM_RED;
+    }
+    R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, rimColor, 1, "feet", rimWidth);
+
+    if (whiteOut) {
+      R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, WHITE, 1, "feet", 1.5);
+    } else {
+      this.setBodyMaterial(phase, charge, strobeOn);
+      R3.drawMaterial(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, bodyMat, 1, "feet");
+      if (phase >= 2) this.drawSeams(ctx, phase, t, Wv, Hv, sx, sy, yaw, pitch, charge);
+      // White inner edge just inside the rim (and on both lips of the split): the form's crisp contour.
+      R3.strokeFrontRimsInside(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, INNER_EDGE, 1.6, 0.92, "feet");
+      if (hitFade > 0) this.drawHitFade(ctx, geometry, P, hitFade);
+    }
   }
 
   /**
@@ -522,15 +729,39 @@ export class BossVisuals {
   ) {
     const reform = phase >= 2 && phaseAge < 0.6 ? smooth(phaseAge / 0.6) : 1;
     const R = R0 * (0.75 + 0.25 * reform);
+    // Main ring: whole in P1 (sealed), six rotating arcs in P2, closed again under the P3 saw.
+    const gap = detach * (1 - frenzy) * 0.34;
+
+    // Settled whole ring (P1 / P3): one baked 1:1 stamp centred on a whole pixel — the P3 saw is baked
+    // with it at the halo angle quantised to 1 degree (12-fold symmetric: 30 sprites cover every angle).
+    // The P1 studs counter-rotate, so they stay live. P2's six arcs are cheap enough to draw directly.
+    const settled = !white && charge === 0 && reform === 1 && (detach === 0 || detach === 1) && (frenzy === 0 || frenzy === 1);
+    if (settled && gap < 0.02) {
+      const s = frenzy === 1 ? this.sawSprite(R, angle) : this.ringSprite(R, phase);
+      const rx = Math.round(hx);
+      const ry = Math.round(hy);
+      ctx.drawImage(s.canvas, 0, 0, s.w, s.h, rx - s.ox, ry - s.oy, s.w, s.h);
+      if (frenzy < 0.98) {
+        ctx.save();
+        ctx.translate(rx, ry);
+        this.drawStuds(ctx, R, angle, detach, frenzy, charge, white);
+        ctx.restore();
+      }
+      return;
+    }
 
     ctx.save();
     ctx.translate(hx, hy);
+    this.drawRing(ctx, R, angle, gap, white ? WHITE : R3.hsl(354, 100, 60 + charge * 14 + frenzy * 6));
+    if (frenzy < 0.98) this.drawStuds(ctx, R, angle, detach, frenzy, charge, white);
+    // P3: the halo becomes a saw of raked blades.
+    if (frenzy > 0.02) this.drawSaw(ctx, R, angle, SAW_LEN * frenzy + charge * 6, white);
+    ctx.restore();
+  }
+
+  /** Ring (dark under-stroke + colour) and the inner hairline, centred on 0,0. */
+  private static drawRing(ctx: CanvasRenderingContext2D, R: number, angle: number, gap: number, ringColor: string) {
     ctx.lineCap = "round";
-
-    const ringColor = white ? WHITE : R3.hsl(354, 100, 60 + charge * 14 + frenzy * 6);
-
-    // Main ring: whole in P1 (sealed), six rotating arcs in P2, closed again under the P3 saw.
-    const gap = detach * (1 - frenzy) * 0.34;
     ctx.beginPath();
     if (gap < 0.02) {
       ctx.arc(0, 0, R, 0, TAU);
@@ -554,88 +785,119 @@ export class BossVisuals {
     ctx.beginPath();
     ctx.arc(0, 0, R - 7, 0, TAU);
     ctx.stroke();
+  }
 
-    if (frenzy < 0.98) {
-      // P1/P2: crown studs — four diamonds in P1, six inward-pointing teeth in P2.
-      const studs = detach > 0.5 ? 6 : 4;
-      ctx.globalAlpha = 1 - frenzy;
-      ctx.fillStyle = white ? WHITE : R3.hsl(356, 100, 68 + charge * 12);
-      ctx.strokeStyle = HALO_UNDER;
-      ctx.lineWidth = 2.5;
-      for (let i = 0; i < studs; i++) {
-        const sa = -angle * 0.6 + (i * TAU) / studs - Math.PI / 2;
-        const ux = Math.cos(sa);
-        const uy = Math.sin(sa);
-        const outer = R + 8;
-        const inner = R - 9 - detach * 6;
-        const w = 5;
-        ctx.beginPath();
-        ctx.moveTo(ux * outer, uy * outer);
-        ctx.lineTo(ux * R - uy * w, uy * R + ux * w);
-        ctx.lineTo(ux * inner, uy * inner);
-        ctx.lineTo(ux * R + uy * w, uy * R - ux * w);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
+  /** P1/P2 crown studs (counter-rotating): four diamonds in P1, six inward-pointing teeth in P2. */
+  private static drawStuds(ctx: CanvasRenderingContext2D, R: number, angle: number, detach: number, frenzy: number, charge: number, white: boolean) {
+    const studs = detach > 0.5 ? 6 : 4;
+    ctx.globalAlpha = 1 - frenzy;
+    ctx.fillStyle = white ? WHITE : R3.hsl(356, 100, 68 + charge * 12);
+    ctx.strokeStyle = HALO_UNDER;
+    ctx.lineWidth = 2.5;
+    // Batched (the studs never overlap): one outline stroke, then one fill.
+    ctx.beginPath();
+    for (let i = 0; i < studs; i++) {
+      const sa = -angle * 0.6 + (i * TAU) / studs - Math.PI / 2;
+      const ux = Math.cos(sa);
+      const uy = Math.sin(sa);
+      const outer = R + 8;
+      const inner = R - 9 - detach * 6;
+      const w = 5;
+      ctx.moveTo(ux * outer, uy * outer);
+      ctx.lineTo(ux * R - uy * w, uy * R + ux * w);
+      ctx.lineTo(ux * inner, uy * inner);
+      ctx.lineTo(ux * R + uy * w, uy * R - ux * w);
+      ctx.closePath();
     }
+    ctx.stroke();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
 
-    if (frenzy > 0.02) {
-      // P3: the halo becomes a saw of raked blades.
-      const blades = 12;
-      const len = 26 * frenzy + charge * 6;
-      const half = 0.13;
-      const lightFill = white ? WHITE : PLATE_LIGHT;
-      const darkFill = white ? WHITE : PLATE_DARK;
-      // Batched: one path per layer (outline / light facet / dark facet / hot edge) for all 12 blades.
-      for (let layer = 0; layer < 4; layer++) {
-        ctx.beginPath();
-        for (let i = 0; i < blades; i++) {
-          const ba = angle + (i * TAU) / blades;
-          const c0x = Math.cos(ba - half) * R, c0y = Math.sin(ba - half) * R;
-          const c1x = Math.cos(ba + half) * R, c1y = Math.sin(ba + half) * R;
-          const midx = Math.cos(ba) * R, midy = Math.sin(ba) * R;
-          const tx = Math.cos(ba + 0.16) * (R + len), ty = Math.sin(ba + 0.16) * (R + len);
-          if (layer === 0) {
-            ctx.moveTo(c0x, c0y);
-            ctx.lineTo(tx, ty);
-            ctx.lineTo(c1x, c1y);
-            ctx.closePath();
-          } else if (layer === 1) {
-            ctx.moveTo(c0x, c0y);
-            ctx.lineTo(tx, ty);
-            ctx.lineTo(midx, midy);
-            ctx.closePath();
-          } else if (layer === 2) {
-            ctx.moveTo(midx, midy);
-            ctx.lineTo(tx, ty);
-            ctx.lineTo(c1x, c1y);
-            ctx.closePath();
-          } else {
-            ctx.moveTo(c0x, c0y);
-            ctx.lineTo(tx, ty);
-          }
-        }
+  /** P3 saw of twelve raked blades around the ring (centred on 0,0). */
+  private static drawSaw(ctx: CanvasRenderingContext2D, R: number, angle: number, len: number, white: boolean) {
+    const blades = 12;
+    const half = 0.13;
+    const lightFill = white ? WHITE : PLATE_LIGHT;
+    const darkFill = white ? WHITE : PLATE_DARK;
+    ctx.lineCap = "round";
+    // Batched: one path per layer (outline / light facet / dark facet / hot edge) for all 12 blades.
+    for (let layer = 0; layer < 4; layer++) {
+      ctx.beginPath();
+      for (let i = 0; i < blades; i++) {
+        const ba = angle + (i * TAU) / blades;
+        const c0x = Math.cos(ba - half) * R, c0y = Math.sin(ba - half) * R;
+        const c1x = Math.cos(ba + half) * R, c1y = Math.sin(ba + half) * R;
+        const midx = Math.cos(ba) * R, midy = Math.sin(ba) * R;
+        const tx = Math.cos(ba + 0.16) * (R + len), ty = Math.sin(ba + 0.16) * (R + len);
         if (layer === 0) {
-          ctx.strokeStyle = HALO_UNDER;
-          ctx.lineWidth = 4;
-          ctx.stroke();
+          ctx.moveTo(c0x, c0y);
+          ctx.lineTo(tx, ty);
+          ctx.lineTo(c1x, c1y);
+          ctx.closePath();
         } else if (layer === 1) {
-          ctx.fillStyle = lightFill;
-          ctx.fill();
+          ctx.moveTo(c0x, c0y);
+          ctx.lineTo(tx, ty);
+          ctx.lineTo(midx, midy);
+          ctx.closePath();
         } else if (layer === 2) {
-          ctx.fillStyle = darkFill;
-          ctx.fill();
+          ctx.moveTo(midx, midy);
+          ctx.lineTo(tx, ty);
+          ctx.lineTo(c1x, c1y);
+          ctx.closePath();
         } else {
-          ctx.strokeStyle = BLADE_HOT;
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
+          ctx.moveTo(c0x, c0y);
+          ctx.lineTo(tx, ty);
         }
       }
+      if (layer === 0) {
+        ctx.strokeStyle = HALO_UNDER;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      } else if (layer === 1) {
+        ctx.fillStyle = lightFill;
+        ctx.fill();
+      } else if (layer === 2) {
+        ctx.fillStyle = darkFill;
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = BLADE_HOT;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
     }
+  }
 
-    ctx.restore();
+  /** Baked settled ring + hairline (P1), centred in its sprite. */
+  private static ringSprite(R: number, phase: number): Sprite {
+    const c = this.ringCache;
+    const k = c.params;
+    k[0] = phase;
+    k[1] = Math.round(R * 64);
+    const hit = c.find();
+    if (hit) return hit;
+    const o = Math.ceil(R + 7);
+    const s = c.claim(o * 2, o * 2, o, o);
+    s.ctx.setTransform(1, 0, 0, 1, o, o);
+    this.drawRing(s.ctx, R, 0, 0, R3.hsl(354, 100, 60));
+    return s;
+  }
+
+  /** Baked settled P3 halo: ring + hairline + the saw at the halo angle quantised to SAW_STEP. */
+  private static sawSprite(R: number, angle: number): Sprite {
+    const idx = ((Math.round(angle / SAW_STEP) % SAW_STEPS) + SAW_STEPS) % SAW_STEPS;
+    const c = this.sawCache;
+    const k = c.params;
+    k[0] = Math.round(R * 64);
+    k[1] = idx;
+    const hit = c.find();
+    if (hit) return hit;
+    const o = Math.ceil(R + SAW_LEN + 5);
+    const s = c.claim(o * 2, o * 2, o, o);
+    s.ctx.setTransform(1, 0, 0, 1, o, o);
+    this.drawRing(s.ctx, R, 0, 0, R3.hsl(354, 100, 66));
+    this.drawSaw(s.ctx, R, idx * SAW_STEP, SAW_LEN, false);
+    return s;
   }
 
   private static computeShards(
@@ -834,7 +1096,8 @@ export class BossVisuals {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = frenzy * flicker;
-    drawGlow(ctx, "bossCore", cx, cy, (44 + charge * 30) * scale);
+    if (charge > 0) drawGlow(ctx, "bossCore", cx, cy, (44 + charge * 30) * scale);
+    else drawGlowPx(ctx, "bossCore", cx, cy, 44 * scale);
     for (let layer = 0; layer < 3; layer++) {
       const w = (layer === 0 ? 17 : layer === 1 ? 9 : 3.5) * scale * (1 + charge * 0.4);
       ctx.fillStyle = layer === 0 ? R3.hsla(6, 100, 55, 0.75) : layer === 1 ? R3.hsla(28, 100, 70, 0.95) : WHITE;
@@ -912,34 +1175,44 @@ export class BossVisuals {
     lookX: number, lookY: number, winding: boolean, white: boolean, charge: number, open: number, tilt: number
   ) {
     if (open <= 0.01) return;
+    // Radial glows are drawn upright (pre-scaled 1:1 stamps while the eye is not charging); only the
+    // socket and pupil take the eye's tilt.
+    const fixed = charge === 0;
     ctx.save();
-    ctx.translate(x, y);
-    if (tilt !== 0) ctx.rotate(tilt);
-    x = 0;
-    y = 0;
     ctx.globalAlpha = open;
     ctx.globalCompositeOperation = "lighter";
     // A tight hot point (no red wash over the dark armour).
-    drawGlow(ctx, "bossCore", x, y, (12 + ew * 0.7 + charge * 26));
+    const coreR = 12 + ew * 0.7 + charge * 26;
+    if (fixed) drawGlowPx(ctx, "bossCore", x, y, coreR);
+    else drawGlow(ctx, "bossCore", x, y, coreR);
     ctx.globalCompositeOperation = "source-over";
 
+    const tilted = tilt !== 0;
+    let ex = x;
+    let ey = y;
+    if (tilted) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ex = 0;
+      ey = 0;
+    }
     ctx.fillStyle = EYE_SOCKET;
     ctx.beginPath();
-    ctx.moveTo(x - ew - 2, y);
-    ctx.lineTo(x, y - eh - 3);
-    ctx.lineTo(x + ew + 2, y);
-    ctx.lineTo(x, y + eh + 3);
+    ctx.moveTo(ex - ew - 2, ey);
+    ctx.lineTo(ex, ey - eh - 3);
+    ctx.lineTo(ex + ew + 2, ey);
+    ctx.lineTo(ex, ey + eh + 3);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = white ? WHITE : EYE_RIM;
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    const blazing = tilt !== 0;
-    const px = x + lookX;
-    const py = y + lookY;
-    const pw = ew * (blazing ? 0.86 : 0.46);
-    const ph = Math.max(1.4, eh * (blazing ? 0.9 : 0.78));
+    const px = ex + lookX;
+    const py = ey + lookY;
+    const pw = ew * (tilted ? 0.86 : 0.46);
+    const ph = Math.max(1.4, eh * (tilted ? 0.9 : 0.78));
     ctx.fillStyle = winding ? EYE_HOT : WHITE;
     ctx.beginPath();
     ctx.moveTo(px - pw, py);
@@ -948,9 +1221,17 @@ export class BossVisuals {
     ctx.lineTo(px, py + ph);
     ctx.closePath();
     ctx.fill();
+    if (tilted) ctx.restore();
+
+    // Pupil bloom at the pupil's (tilted) position.
+    const c = tilted ? Math.cos(tilt) : 1;
+    const sn = tilted ? Math.sin(tilt) : 0;
+    const gx = x + lookX * c - lookY * sn;
+    const gy = y + lookX * sn + lookY * c;
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 0.6 * open;
-    drawGlow(ctx, "white", px, py, 8 + charge * 8);
+    if (fixed) drawGlowPx(ctx, "white", gx, gy, 8);
+    else drawGlow(ctx, "white", gx, gy, 8 + charge * 8);
     ctx.restore();
   }
 
