@@ -12,21 +12,8 @@
   justify-content: center;
   border-radius: 16px;
   overflow: hidden;
-  /*
-   * Opaque debrief screen: the arena canvas is hidden underneath (GameArena), so every reveal frame
-   * composites only this static backdrop. Scanlines + a faint crucible grid are baked into the background.
-   */
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.26) 2px 4px),
-    radial-gradient(
-      ellipse at 50% 34%,
-      rgba(var(--accent-rgb), 0.16),
-      rgba(var(--accent-rgb), 0.03) 42%,
-      rgba(0, 0, 0, 0) 70%
-    ),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(180deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 32px 32px,
-    #06070a;
+  /* Base only shows if the arena could not be captured; normally the frozen final frame covers it. */
+  background: #06070a;
 }
 
 .results-overlay.is-defeat {
@@ -35,27 +22,116 @@
   --accent-soft: #fca5a5;
 }
 
-/* Victory: static light rays fanning from the title (painted once; never animated). */
-.results-overlay.is-victory {
+/*
+ * The fight's final frame, frozen once (see FrozenArena): the result sits over the arena where it ended.
+ * Static raster + static scrim = the same compositing cost as the old opaque debrief screen.
+ */
+.results-frozen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  display: block;
+}
+
+/* Title slam: the frozen arena takes the same jolt the live camera would. */
+.results-frozen.is-jolt {
+  animation: results-frozen-jolt 0.24s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+@keyframes results-frozen-jolt {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6px, 4px);
+  }
+  45% {
+    transform: translate(5px, -3px);
+  }
+  70% {
+    transform: translate(-2px, 1px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+.results-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
   background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.26) 2px 4px),
-    radial-gradient(ellipse at 50% 34%, rgba(6, 7, 10, 0) 18%, rgba(6, 7, 10, 0.7) 52%, #06070a 78%),
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.22) 2px 4px),
+    radial-gradient(ellipse at 50% 50%, rgba(6, 7, 10, 0.5) 0%, rgba(6, 7, 10, 0.12) 46%, rgba(6, 7, 10, 0.6) 100%),
+    radial-gradient(ellipse at 50% 34%, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.03) 42%, rgba(0, 0, 0, 0) 70%);
+}
+
+/* Victory: faint light rays fanning from the title over the frozen arena (painted once; never animated). */
+.results-overlay.is-victory .results-scrim {
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.22) 2px 4px),
+    radial-gradient(ellipse at 50% 50%, rgba(6, 7, 10, 0.45) 0%, rgba(6, 7, 10, 0.06) 46%, rgba(6, 7, 10, 0.42) 100%),
     radial-gradient(ellipse at 50% 34%, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.04) 40%, rgba(0, 0, 0, 0) 66%),
-    repeating-conic-gradient(from 0deg at 50% 34%, rgba(var(--accent-rgb), 0.11) 0deg 3deg, rgba(0, 0, 0, 0) 3deg 15deg),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(180deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 32px 32px,
-    #06070a;
+    repeating-conic-gradient(from 0deg at 50% 34%, rgba(var(--accent-rgb), 0.06) 0deg 3deg, rgba(0, 0, 0, 0) 3deg 15deg);
 }
 
 /* Defeat: the light drains downward. */
-.results-overlay.is-defeat {
+.results-overlay.is-defeat .results-scrim {
   background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.26) 2px 4px),
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.22) 2px 4px),
+    radial-gradient(ellipse at 50% 50%, rgba(6, 7, 10, 0.55) 0%, rgba(6, 7, 10, 0.15) 46%, rgba(6, 7, 10, 0.65) 100%),
     radial-gradient(ellipse at 50% 34%, rgba(var(--accent-rgb), 0.14), rgba(var(--accent-rgb), 0.03) 42%, rgba(0, 0, 0, 0) 70%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(var(--accent-rgb), 0.08) 100%),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(180deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px) 0 0 / 32px 32px,
-    #06070a;
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(var(--accent-rgb), 0.1) 100%);
+}
+
+/* Freeze-frame shutter: one bright beat as the arena locks (opacity only, compositor-cheap). */
+.results-scrim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--accent-rgb), 0.22);
+  opacity: 0;
+  animation: results-shutter 0.42s ease-out both;
+}
+
+@keyframes results-shutter {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.results-freeze-tag {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(6, 7, 10, 0.72);
+  font-size: 8.5px;
+  font-weight: bold;
+  letter-spacing: 0.24em;
+  color: #94a3b8;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.results-freeze-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.8);
 }
 
 .results-card {
@@ -66,7 +142,7 @@
   box-sizing: border-box;
   padding: 18px 24px 18px;
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(16, 19, 25, 0.97), rgba(10, 12, 16, 0.97));
+  background: linear-gradient(180deg, rgba(16, 19, 25, 0.95), rgba(10, 12, 16, 0.96));
   border: 1.5px solid rgba(var(--accent-rgb), 0.38);
   box-shadow:
     0 0 34px rgba(var(--accent-rgb), 0.16),

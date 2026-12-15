@@ -1,5 +1,5 @@
 import "./GameArena.css";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Engine } from "@/core/Engine";
 import { World } from "@/core/World";
 import { WorldRenderer } from "@/core/WorldRenderer";
@@ -30,6 +30,8 @@ export function GameArena({ playHoverTick }: GameArenaProps) {
   const setMenuIndex = useSessionStore((state) => state.setMenuIndex);
   const retryCount = useSessionStore((state) => state.retryCount);
   const resetGameSession = useGameplayStore((state) => state.resetGameSession);
+  /** Stable accessor so the results card can freeze the arena's final frame behind itself. */
+  const getArenaCanvas = useCallback(() => canvasRef.current, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -189,7 +191,8 @@ export function GameArena({ playHoverTick }: GameArenaProps) {
             height={1000}
             className="crt-scanlines"
             style={{
-              // The results debrief is opaque; hiding the arena under it keeps every reveal frame cheap to composite.
+              // Under the results card the arena is shown as a frozen snapshot (ResultsCard captures this canvas once),
+              // so the live canvas is hidden and every reveal frame stays cheap to composite.
               visibility: gameResult === "PLAYING" ? "visible" : "hidden",
               background: "#07080b",
               display: "block",
@@ -207,6 +210,7 @@ export function GameArena({ playHoverTick }: GameArenaProps) {
             <ResultsCard
               key={`${gameResult}-${retryCount}`}
               victory={gameResult === "VICTORY"}
+              arenaSource={getArenaCanvas}
               menuIndex={menuIndex}
               playHoverTick={playHoverTick}
               setMenuIndex={setMenuIndex}

@@ -19,12 +19,15 @@ interface DialogueConsoleProps {
 }
 
 const PORTRAIT_RES = 96;
-/** Live lines are clamped to two lines; the font steps down until the whole line fits. */
-const FIT_SIZES = [12, 11.5, 11, 10.5, 10, 9.5, 9];
-const LINE_HEIGHT = 1.15;
-const MAX_LINES = 2;
-/** Text well height inside the 60px console box (42px inner − 11px label − 3px gap). Mirrors .dialogue-live-line. */
-const LINE_BOX_PX = 28;
+/**
+ * Live lines are set in the cabinet's tracked caps. The font steps down until the whole sentence fits the
+ * text well; at ~10px and below a third line opens up, so even the longest line lands without clipping.
+ */
+const FIT_SIZES = [11.5, 11, 10.5, 10, 9.5, 9, 8.5, 8];
+const LINE_HEIGHT = 1.12;
+/** Text well height inside the 60px console box (46px inner − 10px label − 2px gap). Mirrors .dialogue-live-line. */
+const LINE_BOX_PX = 34;
+const MAX_LINES = 3;
 
 interface PortraitLive {
   typing: boolean;
@@ -313,7 +316,7 @@ function DialogueLine({ dialogue, align }: { dialogue: DialogueState; align: "le
   return (
     <div
       ref={ref}
-      className="dialogue-body-text dialogue-live-line"
+      className={`dialogue-body-text dialogue-live-line ${dialogue.isTyping ? "is-typing" : "is-landed"}`}
       style={{ fontSize: `${fontSize}px`, lineHeight: LINE_HEIGHT, textAlign: align, WebkitLineClamp: MAX_LINES }}
     >
       {shown}
@@ -422,12 +425,12 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
           className={`portrait-square led-green ${playerDialogue.isTyping ? "portrait-rumble" : ""} ${mobileClass}`}
           style={{ overflow: "hidden", display: "flex", padding: 0 }}
         >
-          <PortraitCanvas speaker="player" typing={playerDialogue.isTyping} />
+          <PortraitCanvas speaker="player" typing={playerDialogue.isSpeaking} />
         </div>
         <div className="dialogue-text-container">
           <div className={`dialogue-speaker-label ${mobileClass}`}>
             <span>PLAYER</span>
-            <VoiceMeter on={playerDialogue.isTyping} />
+            <VoiceMeter on={playerDialogue.isSpeaking} />
           </div>
           {playerDialogue.active ? (
             <DialogueLine dialogue={playerDialogue} align="left" />
@@ -444,7 +447,7 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
       >
         <div className="dialogue-text-container" style={{ textAlign: "right" }}>
           <div className={`dialogue-speaker-label is-boss ${mobileClass}`}>
-            <VoiceMeter on={bossDialogue.isTyping} />
+            <VoiceMeter on={bossDialogue.isSpeaking} />
             <span>{BOSS_NAME}</span>
           </div>
           {bossDialogue.active ? (
@@ -457,7 +460,7 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
           className={`portrait-square led-red ${bossDialogue.isTyping ? "portrait-rumble" : ""} ${mobileClass}`}
           style={{ overflow: "hidden", display: "flex", padding: 0 }}
         >
-          <PortraitCanvas speaker="boss" typing={bossDialogue.isTyping} />
+          <PortraitCanvas speaker="boss" typing={bossDialogue.isSpeaking} />
         </div>
       </motion.div>
     </div>

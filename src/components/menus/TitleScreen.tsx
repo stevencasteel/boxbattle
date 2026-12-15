@@ -1,5 +1,7 @@
-import { Gamepad2, Sliders, Award, Code2 } from "lucide-react";
+import { Gamepad2, Sliders, Award, Cpu } from "lucide-react";
 import { MenuContainer, MenuHeader, MenuButton } from "./MenuPrimitives";
+import { TitleHero } from "./TitleHero";
+import "./TitleScreen.css";
 
 interface TitleScreenProps {
   menuIndex: number;
@@ -21,7 +23,8 @@ export function TitleScreen({
   setMenuIndex,
 }: TitleScreenProps) {
   return (
-    <MenuContainer hasGridOverlay>
+    <MenuContainer hasGridOverlay className="title-hero-screen">
+      <TitleHero />
       <div className="system-tag">
         <span className="system-tag-led" />
         THE SOVEREIGN CRUCIBLE · CABINET 01
@@ -74,9 +77,9 @@ export function TitleScreen({
             onFocused={() => setMenuIndex(3)}
             playHoverTick={playHoverTick}
             onClick={onSource}
-            leftIcon={<Code2 size={18} strokeWidth={2} />}
-            mainLabel="SOURCE CODE"
-            subLabel="BROWSE CABINET ENGINE FILE TREE"
+            leftIcon={<Cpu size={18} strokeWidth={2} />}
+            mainLabel="ENGINE ARCHIVE"
+            subLabel="BROWSE THE SOURCE · EVERY LINE OF THE CABINET"
           />
         </div>
       </div>

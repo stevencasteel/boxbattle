@@ -74,17 +74,18 @@ function PlayerHpDisplay({ isTouchDevice, attract }: { isTouchDevice: boolean; a
     return () => clearTimeout(timer);
   }, [activeHP, attract]);
 
+  // Attract mode shows the integrity a fresh run starts with (store playerHP = max): every pip lit, one shared
+  // breathing glow. No per-pip chase, so no frame can ever read as a partial (wrong) HP count.
   const pips = [...Array(UNITS.PLAYER_MAX_HP)].map((_, i) => {
-    const isLit = !attract && i < activeHP;
+    const isLit = i < activeHP;
     return (
       <div
         key={i}
         id={`hud-${isTouchDevice ? "m" : "d"}-php-${i}`}
-        className={`led-dot ${isLit ? "led-green" : "led-off"} ${attract ? "led-attract-chase" : ""} ${animationClasses[i]}`}
+        className={`led-dot ${isLit ? "led-green" : "led-off"} ${attract ? "led-standby" : ""} ${animationClasses[i]}`}
         style={{
           width: isTouchDevice ? "8px" : "100%",
           height: isTouchDevice ? "8px" : "10px",
-          animationDelay: attract ? `${i * 0.18}s` : undefined,
         }}
       />
     );
@@ -235,7 +236,8 @@ function BossHpBar({ isTouchDevice, attract }: { isTouchDevice: boolean; attract
   const bossHP = useGameplayStore((state) => state.bossHP);
   const activeBHP = Math.max(0, bossHP);
   const pct = bossPercent(activeBHP);
-  const bossWidth = `${attract ? 0 : (activeBHP / UNITS.BOSS_MAX_HP) * 100}%`;
+  // Dormant boss = full health, drawn dim: an empty bar on the title screen would read as "boss already down".
+  const bossWidth = `${attract ? 100 : (activeBHP / UNITS.BOSS_MAX_HP) * 100}%`;
   const phase = phaseForBossHP(activeBHP);
 
   const notches = [UNITS.BOSS_PHASE_2_HP_PCT, UNITS.BOSS_PHASE_3_HP_PCT].map((p) => (
@@ -255,7 +257,7 @@ function BossHpBar({ isTouchDevice, attract }: { isTouchDevice: boolean; attract
         >
           <div
             id="hud-m-boss-bar"
-            className={`hud-boss-fill ${activeBHP > 0 ? "led-red" : ""}`}
+            className={`hud-boss-fill ${activeBHP > 0 || attract ? "led-red" : ""} ${attract ? "is-dormant" : ""}`}
             style={{ width: bossWidth }}
           />
           {notches}
@@ -277,11 +279,11 @@ function BossHpBar({ isTouchDevice, attract }: { isTouchDevice: boolean; attract
         <div
           id="hud-d-boss-container"
           className={`neo-pressed hud-boss-track ${attract ? "is-attract" : ""}`}
-          style={{ width: "128px", height: "10px" }}
+          style={{ width: "116px", height: "10px" }}
         >
           <div
             id="hud-d-boss-bar"
-            className={`hud-boss-fill ${activeBHP > 0 ? "led-red" : ""} ${!attract && phase === 3 && activeBHP > 0 ? "is-critical" : ""}`}
+            className={`hud-boss-fill ${activeBHP > 0 || attract ? "led-red" : ""} ${attract ? "is-dormant" : ""} ${!attract && phase === 3 && activeBHP > 0 ? "is-critical" : ""}`}
             style={{ width: bossWidth }}
           />
           {notches}

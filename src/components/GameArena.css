@@ -19,8 +19,9 @@
   gap: 6px;
 }
 
+/* 172 + 320 + 172 inside the ~680px panel: every block keeps an ~8px gutter, so the boss % chip never kisses the centre card. */
 .hud-side-block {
-  width: 170px;
+  width: 172px;
   flex-shrink: 0;
 }
 
@@ -79,23 +80,17 @@
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-.led-attract-chase {
-  animation: led-attract-chase 1.6s ease-in-out infinite;
+/* Attract / standby: all pips lit (a fresh run's full integrity), one shared slow breath on the glow only. */
+.led-standby {
+  animation: led-standby-breathe 2.4s ease-in-out infinite alternate;
 }
 
-@keyframes led-attract-chase {
-  0%,
-  100% {
-    background: #10141b;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+@keyframes led-standby-breathe {
+  from {
+    box-shadow: 0 0 3px rgba(34, 197, 94, 0.35);
   }
-  12% {
-    background: rgba(34, 197, 94, 0.55);
-    box-shadow: 0 0 8px rgba(34, 197, 94, 0.45);
-  }
-  30% {
-    background: #10141b;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+  to {
+    box-shadow: 0 0 9px rgba(34, 197, 94, 0.7);
   }
 }
 
@@ -168,6 +163,13 @@
   transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.2);
 }
 
+/* Dormant boss: full bar, drained of signal until a challenger enters. */
+.hud-boss-fill.is-dormant {
+  opacity: 0.38;
+  filter: saturate(0.55);
+  box-shadow: none;
+}
+
 .hud-boss-fill.is-critical {
   animation: boss-bar-critical 0.9s ease-in-out infinite alternate;
 }
@@ -217,7 +219,7 @@
 /* ---- centre slot ---- */
 
 .hud-centre-slot {
-  width: 340px;
+  width: 320px;
   height: 44px;
   flex-shrink: 0;
   display: flex;
@@ -488,8 +490,9 @@
 .dialogue-box-left,
 .dialogue-box-right {
   flex: 1;
+  min-width: 0;
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 6px 12px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -505,7 +508,7 @@
 
 .dialogue-box-left.is-mobile,
 .dialogue-box-right.is-mobile {
-  padding: 8px 12px !important;
+  padding: 6px 12px !important;
   gap: 10px !important;
   border-radius: 12px !important;
   height: 100% !important;
@@ -537,27 +540,27 @@
 }
 
 .portrait-square {
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  max-width: 48px;
-  max-height: 48px;
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  min-height: 46px;
+  max-width: 46px;
+  max-height: 46px;
   border-radius: 6px;
   flex-shrink: 0;
   border: 1px solid rgba(0, 0, 0, 0.4);
 }
 
 .portrait-square.is-mobile {
-  width: 48px !important;
-  height: 48px !important;
+  width: 46px !important;
+  height: 46px !important;
 }
 
 .dialogue-text-container {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   flex-grow: 1;
   min-width: 0;
   height: 100%;
@@ -568,8 +571,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
   font-size: 10px;
-  line-height: 11px;
+  line-height: 10px;
   font-weight: bold;
   letter-spacing: 0.18em;
   color: var(--signal-green);
@@ -586,12 +590,17 @@
   font-size: 10px !important;
 }
 
+/* Spoken lines use the cabinet's own voice: the UI face in bold tracked caps, like every HUD label. */
 .dialogue-body-text {
-  font-size: 12px;
-  line-height: 1.2;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
   color: #eef2f7;
   word-wrap: break-word;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: normal;
   overflow: hidden;
 }
@@ -599,11 +608,33 @@
 .dialogue-live-line {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  max-height: 28px;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  max-height: 34px;
   flex-shrink: 0;
-  text-shadow: 0 0 6px rgba(255, 255, 255, 0.08);
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.1);
+}
+
+.dialogue-box-left .dialogue-live-line {
+  color: #e6fbee;
+}
+
+.dialogue-box-right .dialogue-live-line {
+  color: #fdecec;
+}
+
+/* The landed line flashes once (a bright beat as the burst completes), then settles. */
+.dialogue-live-line.is-landed {
+  animation: dialogue-line-land 0.32s ease-out;
+}
+
+@keyframes dialogue-line-land {
+  from {
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+  }
+  to {
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.1);
+  }
 }
 
 .dialogue-reserved {

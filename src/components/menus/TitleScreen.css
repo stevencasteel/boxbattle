@@ -1,1 +1,92 @@
-/* TitleScreen styles inherited globally from neumorphism.css to maintain DRY chancel configuration */
+/*
+ * Title screen: key-art hero (TitleHero canvas) above the logotype, compact menu rows below.
+ * Everything is scoped to .title-hero-screen so the other menus keep the shared neumorphism layout.
+ */
+
+.title-screen-container.title-hero-screen {
+  justify-content: flex-start;
+  padding: 0 28px 18px;
+}
+
+/* The hero spans the full screen width behind the header; the logotype sits on its floor. */
+.title-hero-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 340px;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+
+/* Static scanlines over the hero only (a cheap DOM layer; the canvas itself never draws them). */
+.title-hero-screen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 340px;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.18) 2px 3px);
+}
+
+.title-hero-screen .system-tag {
+  top: 12px;
+  padding: 5px 13px;
+  font-size: 9.5px;
+  background: rgba(7, 8, 11, 0.82);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.title-hero-screen .title-screen-header {
+  padding-top: 0;
+  margin-top: 244px;
+}
+
+.title-hero-screen .title-banner-overhauled h1 {
+  font-size: 46px;
+  line-height: 52px;
+  text-shadow:
+    0 2px 0 rgba(7, 8, 11, 0.9),
+    0 6px 22px rgba(0, 0, 0, 0.95),
+    0 0 18px rgba(239, 68, 68, 0.12);
+}
+
+.title-hero-screen .title-subtitle-container {
+  margin-top: 6px;
+}
+
+.title-hero-screen .title-tagline {
+  margin-bottom: 0;
+  font-size: 10.5px;
+}
+
+.title-hero-screen .title-screen-center {
+  align-items: center;
+  padding-top: 12px;
+}
+
+.title-hero-screen .btn-container-overhauled {
+  gap: 10px;
+}
+
+.title-hero-screen .neo-btn-large {
+  padding: 11px 28px;
+  border-radius: 12px;
+}
+
+.title-hero-screen .neo-btn-large .btn-indicator-light {
+  margin-right: 16px;
+}
+
+.title-hero-screen .btn-main-label {
+  font-size: 15px;
+}
+
+.title-hero-screen .btn-sub-label {
+  font-size: 10.5px;
+  line-height: 1.3;
+}

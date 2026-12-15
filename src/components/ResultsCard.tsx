@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { RotateCcw, Home } from "lucide-react";
 import { eventBroker } from "@/core/eventBroker";
 import { soundSynth } from "@/core/SoundSynth";
@@ -9,6 +9,8 @@ import "./ResultsCard.css";
 
 interface ResultsCardProps {
   victory: boolean;
+  /** The live arena canvas; its last frame is frozen (once) behind the card so the result sits over the fight. */
+  arenaSource?: () => HTMLCanvasElement | null;
   menuIndex: number;
   playHoverTick: () => void;
   setMenuIndex: (index: number) => void;
@@ -136,6 +138,47 @@ function BurstCanvas({ victory }: { victory: boolean }) {
   return <canvas ref={ref} className="results-burst" width={BURST_W} height={BURST_H} aria-hidden />;
 }
 
+/** Frozen backdrop resolution: matches the ~705px viewport, so one blit + one filter pass, never per frame. */
+const FROZEN_RES = 720;
+
+/**
+ * The fight's final frame, captured once at the moment the result fires: desaturated, dimmed and softly
+ * blurred so the arena reads as "where it ended" while the card stays fully legible. Static raster, so
+ * compositing the overlay costs the same as the old opaque backdrop.
+ */
+function FrozenArena({ source, victory, jolt }: { source?: () => HTMLCanvasElement | null; victory: boolean; jolt: boolean }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const doneRef = useRef(false);
+
+  // Captured exactly once per result (the card remounts per run), even if the parent re-renders.
+  // Layout effect: the capture lands before the first paint of the overlay (no flash of an empty backdrop).
+  // If there is no source the canvas simply stays transparent over the overlay's own dark base.
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    const src = source?.();
+    const ctx = canvas?.getContext("2d");
+    if (doneRef.current || !canvas || !ctx || !src || src.width === 0 || src.height === 0) return;
+    doneRef.current = true;
+    ctx.fillStyle = "#07080b";
+    ctx.fillRect(0, 0, FROZEN_RES, FROZEN_RES);
+    ctx.filter = victory
+      ? "blur(1px) saturate(0.6) brightness(0.78)"
+      : "blur(1px) saturate(0.35) brightness(0.62)";
+    ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, FROZEN_RES, FROZEN_RES);
+    ctx.filter = "none";
+  }, [source, victory]);
+
+  return (
+    <canvas
+      ref={ref}
+      className={`results-frozen ${jolt ? "is-jolt" : ""}`}
+      width={FROZEN_RES}
+      height={FROZEN_RES}
+      aria-hidden
+    />
+  );
+}
+
 function StatCell({
   label,
   value,
@@ -155,7 +198,15 @@ function StatCell({
   );
 }
 
-export function ResultsCard({ victory, menuIndex, playHoverTick, setMenuIndex, onRetry, onMenu }: ResultsCardProps) {
+export function ResultsCard({
+  victory,
+  arenaSource,
+  menuIndex,
+  playHoverTick,
+  setMenuIndex,
+  onRetry,
+  onMenu,
+}: ResultsCardProps) {
   const [stage, setStage] = useState(0);
   // The run is frozen the moment the result fires; the record is read when its row is revealed.
   const [snap] = useState<RunSnapshot>(() => runStats.snapshot());
@@ -224,6 +275,12 @@ export function ResultsCard({ victory, menuIndex, playHoverTick, setMenuIndex, o
 
   return (
     <div className={`results-overlay ${tone}`}>
+      <FrozenArena source={arenaSource} victory={victory} jolt={stage >= 2} />
+      <div className="results-scrim" aria-hidden />
+      <div className="results-freeze-tag" aria-hidden>
+        <span className="results-freeze-led" />
+        FINAL FRAME · T {formatClock(snap.clearSeconds)}
+      </div>
       {stage >= 2 && <BurstCanvas victory={victory} />}
       {stage >= 1 && (
         <div className="results-card">
