@@ -208,6 +208,7 @@ export class Engine {
       else playerProjectiles++;
     }
     return {
+      world: this.world,
       player: this.player,
       boss: this.boss,
       minions: this.world.minions,
@@ -217,7 +218,9 @@ export class Engine {
       cinematicActive: this.battleDirector.isCinematicActive(),
       deathTimer: this.battleDirector.getDeathVisuals().timer,
       solidCount: this.solids.length,
-      telegraphs: this.world.telegraphs.getActive().length,
+      // Visible warnings only; delayed pattern layers (schedule()) carry no shape and are reported apart.
+      telegraphs: this.world.telegraphs.getActive().filter((t) => t.shape !== null).length,
+      scheduledActions: this.world.telegraphs.getActive().filter((t) => t.shape === null).length,
       particles: this.particleSystem.getParticles().length,
       projectiles: { boss: bossProjectiles, player: playerProjectiles },
     };

@@ -23,6 +23,8 @@ export const QA_ENABLED = typeof window !== "undefined" && (import.meta.env.DEV 
 
 const DEFAULT_SEED = 1337;
 const TICK = 1 / 60;
+/** Floor top is y=920 and the player is 40px tall: a grounded player is centred at y=900. */
+const PLAYER_FLOOR_Y = 900;
 
 interface ErrorLog {
   consoleErrors: string[];
@@ -275,7 +277,7 @@ class QABridgeImpl {
       b.stateMachine.changeState(b.cooldownState);
       this.placeBoss(Math.min(Math.max(b.position.x, 380), 820), 870);
       this.stepSim(0.1);
-      this.placePlayer(this.boss.position.x - 78, 880, 1);
+      this.placePlayer(this.boss.position.x - 78, PLAYER_FLOOR_Y, 1);
       this.hold("MOVE_RIGHT");
       this.stepSim(TICK);
       this.release("MOVE_RIGHT");
@@ -288,7 +290,7 @@ class QABridgeImpl {
     telegraph: () => {
       this.restoreState();
       this.stepSim(2.2);
-      this.placePlayer(200, 880, 1);
+      this.placePlayer(200, PLAYER_FLOOR_Y, 1);
       this.placeBoss(640, 880);
       this.forceBossAttack("APHELION_RING");
       this.stepSim(0.32);
@@ -298,7 +300,7 @@ class QABridgeImpl {
     attackPeak: () => {
       this.restoreState();
       this.stepSim(2.2);
-      this.placePlayer(200, 880, 1);
+      this.placePlayer(200, PLAYER_FLOOR_Y, 1);
       this.placeBoss(640, 880);
       this.forceBossAttack("APHELION_RING");
       this.stepUntil(() => !this.isBossWindingUp(), 2);
@@ -313,23 +315,27 @@ class QABridgeImpl {
       this.restoreState();
       this.stepSim(2.0);
       // Break mid-combat: a committed ring is in flight so the projectile wipe has something to wipe.
-      this.placePlayer(200, 880, 1);
+      this.placePlayer(200, PLAYER_FLOOR_Y, 1);
       this.forceBossAttack("APHELION_RING");
       this.stepUntil(() => !this.isBossWindingUp(), 2);
       this.stepSim(0.15);
       this.setBossHP(Math.floor(UNITS.BOSS_MAX_HP * UNITS.BOSS_PHASE_2_HP_PCT) + 1);
       this.hitBoss(1);
-      this.stepSim(0.7);
+      this.stepSim(0.35);
     },
 
     /** Phase 3 climax: final arena, densest bullet pattern at peak. */
     climax: () => {
       this.reachPhase3();
-      this.placePlayer(220, 860, 1);
+      this.placePlayer(220, PLAYER_FLOOR_Y, 1);
       this.forceBossAttack("GAP_RING");
       this.stepUntil(() => !this.isBossWindingUp(), 2);
-      // Lead ring ~400px out with all three layers (rings, gap walls, spiral) on screen.
-      this.stepSim(0.85);
+      // The moment of truth: the lead ring is ~80% of the way to the player, who hops in the gap.
+      const bx = this.boss.position.x;
+      const by = this.boss.position.y;
+      const reach = Math.hypot(this.player.position.x - bx, this.player.position.y - by) * 0.8;
+      this.stepUntil(() => this.farthestBossShotFrom(bx, by) >= reach, 2.5);
+      this.tap("JUMP", TICK * 4);
     },
 
     /** Prelude for the finale shots: a genuine phase 1 -> 2 -> 3 progression in the final arena. */
@@ -341,7 +347,9 @@ class QABridgeImpl {
     killBoss: () => {
       // Stand on solid floor on the far side of the arena from the boss (never over the spike pit).
       const bx = this.boss.position.x;
-      this.placePlayer(bx > 500 ? 200 : 800, 880, bx > 500 ? 1 : -1);
+      this.placePlayer(bx > 500 ? 200 : 800, PLAYER_FLOOR_Y, bx > 500 ? 1 : -1);
+      // Let physics settle the player on the floor before the cinematic freezes movement.
+      this.stepSim(TICK * 3);
       this.setBossHP(1);
       this.hitBoss(1);
       // The killing blow opens with hit-stop; wait for the cinematic clock to actually run.
@@ -368,6 +376,16 @@ class QABridgeImpl {
     this.setBossHP(Math.floor(UNITS.BOSS_MAX_HP * UNITS.BOSS_PHASE_3_HP_PCT) + 1);
     this.hitBoss(1);
     this.stepSim(2.6);
+  }
+
+  private farthestBossShotFrom(x: number, y: number): number {
+    let best = 0;
+    for (const proj of this.requireEngine().qaState().world.getProjectiles()) {
+      if (!proj.isActive || proj.ownerId !== "boss") continue;
+      const d = Math.hypot(proj.position.x - x, proj.position.y - y);
+      if (d > best) best = d;
+    }
+    return best;
   }
 
   private isBossWindingUp(): boolean {
@@ -424,6 +442,7 @@ class QABridgeImpl {
         deathCinematicTimer: round1(st.deathTimer),
         solids: st.solidCount,
         telegraphsActive: st.telegraphs,
+        scheduledPatternLayers: st.scheduledActions,
         particles: st.particles,
         projectiles: st.projectiles,
       },
