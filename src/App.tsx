@@ -229,8 +229,8 @@ export default function App() {
               <GameArena playHoverTick={playHoverTick} />
 
               {!isPlayingScreen && (
-                <div 
-                  className="screen-inner" 
+                <div
+                  className={`screen-inner ${currentScreen === "TITLE" ? "is-title" : ""}`}
                   style={{ 
                     position: "absolute", 
                     inset: 0, 

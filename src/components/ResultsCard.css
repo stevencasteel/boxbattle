@@ -11,8 +11,11 @@
   align-items: center;
   justify-content: center;
   border-radius: 16px;
-  overflow: hidden;
-  /* Base only shows if the arena could not be captured; normally the frozen final frame covers it. */
+  /*
+   * No overflow clip: the stage canvas rounds its own corners and everything else sits well inside them, so the
+   * compositor never renders the overlay offscreen just to mask four 16px corners.
+   */
+  /* Base only shows if the arena could not be captured; normally the stage covers it. */
   background: #06070a;
 }
 
@@ -23,10 +26,10 @@
 }
 
 /*
- * The fight's final frame, frozen once (see FrozenArena): the result sits over the arena where it ended.
- * Static raster + static scrim = the same compositing cost as the old opaque debrief screen.
+ * The stage (see StageCanvas): the fight's final frame frozen once with the scrim baked in, one canvas that rounds
+ * its own corners. Static except while the victory facet rain falls across it.
  */
-.results-frozen {
+.results-stage {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -36,55 +39,36 @@
 }
 
 /* Title slam: the frozen arena takes the same jolt the live camera would. */
-.results-frozen.is-jolt {
+.results-stage.is-jolt {
   animation: results-frozen-jolt 0.24s cubic-bezier(0.3, 0.7, 0.4, 1) both;
 }
 
+/* A hair of scale-down rides the jolt so the stage never shakes past the screen's edge (nothing clips it). */
 @keyframes results-frozen-jolt {
   0% {
-    transform: translate(0, 0);
+    transform: none;
   }
   20% {
-    transform: translate(-6px, 4px);
+    transform: translate(-5px, 4px) scale(0.982);
   }
   45% {
-    transform: translate(5px, -3px);
+    transform: translate(4px, -3px) scale(0.986);
   }
   70% {
-    transform: translate(-2px, 1px);
+    transform: translate(-2px, 1px) scale(0.994);
   }
   100% {
-    transform: translate(0, 0);
+    transform: none;
   }
 }
 
+/* The scrim itself is baked into the stage; this layer only carries the freeze-frame shutter flash. */
 .results-scrim {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.22) 2px 4px),
-    radial-gradient(ellipse at 50% 50%, rgba(6, 7, 10, 0.5) 0%, rgba(6, 7, 10, 0.12) 46%, rgba(6, 7, 10, 0.6) 100%),
-    radial-gradient(ellipse at 50% 34%, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.03) 42%, rgba(0, 0, 0, 0) 70%);
-}
-
-/* Victory: faint light rays fanning from the title over the frozen arena (painted once; never animated). */
-.results-overlay.is-victory .results-scrim {
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.22) 2px 4px),
-    radial-gradient(ellipse at 50% 50%, rgba(6, 7, 10, 0.45) 0%, rgba(6, 7, 10, 0.06) 46%, rgba(6, 7, 10, 0.42) 100%),
-    radial-gradient(ellipse at 50% 34%, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.04) 40%, rgba(0, 0, 0, 0) 66%),
-    repeating-conic-gradient(from 0deg at 50% 34%, rgba(var(--accent-rgb), 0.06) 0deg 3deg, rgba(0, 0, 0, 0) 3deg 15deg);
-}
-
-/* Defeat: the light drains downward. */
-.results-overlay.is-defeat .results-scrim {
-  background:
-    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.22) 2px 4px),
-    radial-gradient(ellipse at 50% 50%, rgba(6, 7, 10, 0.55) 0%, rgba(6, 7, 10, 0.15) 46%, rgba(6, 7, 10, 0.65) 100%),
-    radial-gradient(ellipse at 50% 34%, rgba(var(--accent-rgb), 0.14), rgba(var(--accent-rgb), 0.03) 42%, rgba(0, 0, 0, 0) 70%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(var(--accent-rgb), 0.1) 100%);
+  border-radius: 16px;
 }
 
 /* Freeze-frame shutter: one bright beat as the arena locks (opacity only, compositor-cheap). */
@@ -92,6 +76,7 @@
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: 16px;
   background: rgba(var(--accent-rgb), 0.22);
   opacity: 0;
   animation: results-shutter 0.42s ease-out both;
@@ -164,6 +149,77 @@
     transform: none;
     opacity: 1;
   }
+}
+
+/*
+ * Victory sheen: a pane of green-white light crosses the card twice as it settles (2.0-2.8s, 3.75-4.65s), then
+ * parks off-card. Transform only, inside a rectangular clip (no rounded mask, so no offscreen pass).
+ */
+.results-sheen {
+  position: absolute;
+  inset: 9px 7px;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.results-sheen span {
+  position: absolute;
+  top: -12%;
+  bottom: -12%;
+  left: 0;
+  width: 36%;
+  background: linear-gradient(
+    90deg,
+    rgba(134, 239, 172, 0) 0%,
+    rgba(134, 239, 172, 0.08) 32%,
+    rgba(226, 255, 236, 0.2) 50%,
+    rgba(134, 239, 172, 0.08) 68%,
+    rgba(134, 239, 172, 0) 100%
+  );
+  transform: translateX(-140%) skewX(-16deg);
+  animation: results-sheen 2.75s linear 2s both;
+}
+
+@keyframes results-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-16deg);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  }
+  29% {
+    transform: translateX(300%) skewX(-16deg);
+  }
+  29.1% {
+    transform: translateX(-140%) skewX(-16deg);
+  }
+  63.6% {
+    transform: translateX(-140%) skewX(-16deg);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  }
+  96% {
+    transform: translateX(300%) skewX(-16deg);
+  }
+  100% {
+    transform: translateX(300%) skewX(-16deg);
+  }
+}
+
+/*
+ * Settled (all entrances done): the reveal animations are retired so their elements stop being separate
+ * compositor layers and fold back into the card's single raster. Final states are restated explicitly.
+ */
+.results-card.is-settled {
+  animation: none;
+  will-change: auto;
+}
+
+.results-card.is-settled .results-title-block.is-in,
+.results-card.is-settled .results-body.is-in .results-stat,
+.results-card.is-settled .results-grade.is-stamped,
+.results-card.is-settled .results-footer.is-in {
+  animation: none;
+  opacity: 1;
+  transform: none;
 }
 
 /* Corner brackets: cabinet-bezel framing. */
@@ -389,6 +445,43 @@
   border: 1px dashed rgba(var(--accent-rgb), 0.45);
 }
 
+/* Idle shimmer: one bright arc orbits the stamped rank (a ~90px layer; the only thing that moves once settled). */
+.results-grade-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 92px;
+  height: 92px;
+  margin: -53px 0 0 -46px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: rgba(220, 255, 232, 0.95);
+  border-right-color: rgba(134, 239, 172, 0.4);
+  pointer-events: none;
+  animation:
+    results-orbit-in 0.5s ease-out both,
+    results-orbit 2.6s linear infinite;
+}
+
+@keyframes results-orbit-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes results-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .results-grade-letter {
   position: relative;
   margin-top: -10px;
@@ -513,7 +606,10 @@
 
 /* ---- celebration burst: one bounded canvas layer (see BurstCanvas) ---- */
 
-/* Flies over the card from the title; its own layer so the card's raster is never invalidated by it. */
+/*
+ * Flies over the card from the title (and, on victory, the rank stamp's fountain); its own layer so the card's
+ * raster is never invalidated by it. Unmounted as soon as the last shard lands.
+ */
 .results-burst {
   position: absolute;
   left: 50%;

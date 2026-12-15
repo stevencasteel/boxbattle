@@ -23,7 +23,7 @@ export function TitleScreen({
   setMenuIndex,
 }: TitleScreenProps) {
   return (
-    <MenuContainer hasGridOverlay className="title-hero-screen">
+    <MenuContainer className="title-hero-screen">
       <TitleHero />
       <div className="system-tag">
         <span className="system-tag-led" />

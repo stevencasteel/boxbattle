@@ -5,13 +5,23 @@ import { Software3DRenderer } from "@/core/visuals/Software3DRenderer";
  * Title-screen key art, fully procedural (canvas 2D): Prime Aphelion — the red crowned monolith — rises
  * inside an eclipse dial sunk into the arena horizon, while the green square (the only perfect square)
  * stands small on the same horizon just outside the dial's arc, squared up to the sovereign: rim-lit by the
- * dial on the side facing it, casting its shadow back along the floor line, mirrored in the floor. Static layers are baked once into offscreen canvases; each frame only
- * blits them and draws a handful of small animated strokes (dial rotation, light sweep, eye, embers).
+ * dial on the side facing it, casting its shadow back along the floor line, mirrored in the floor.
+ *
+ * Two layers, so a static menu costs almost nothing to composite:
+ *  - the PLATE (opaque, painted once per layout): backdrop, colonnade, floor grid, horizon, reflection, shadows;
+ *  - the LIVE layer: a small canvas over the dial + monolith only (dial rotation, light sweep, eye, embers, the
+ *    square's rim light), redrawn at 30fps. Everything outside it never repaints.
  * No per-frame allocations: colour strings are constants and alpha rides on globalAlpha.
  */
 
-/** Backing-store scale: the cabinet is CSS-scaled ~1.35x on desktop, so 2x keeps every edge crisp. */
-const RES = 2;
+/** The cabinet is CSS-scaled; backing stores match the on-screen pixel density (1:1 blits, no resampling). */
+const RES_MIN = 1;
+const RES_MAX = 2.5;
+/** Live-layer cadence: every other 60Hz frame. Embers and the dial move < 1px per step, so 30fps reads as smooth. */
+const LIVE_FRAME_MS = 30;
+const VOID_BG = "#07080b";
+const GRID_LINE = "rgba(255, 255, 255, 0.015)";
+const GRID = 24;
 const EMBER_COUNT = 34;
 const TICKS = 72;
 
@@ -37,8 +47,14 @@ const C_SQUARE_LO = "hsl(148, 62%, 22%)";
 const C_SQUARE_RIM = "hsl(24, 100%, 88%)";
 
 interface Scene {
+  res: number;
   w: number;
   h: number;
+  /** Live-layer rectangle in plate CSS px. */
+  lx: number;
+  ly: number;
+  lw: number;
+  lh: number;
   horizon: number;
   bx: number;
   s: number;
@@ -47,20 +63,15 @@ interface Scene {
   ringR: number;
   sqX: number;
   sq: number;
-  bg: HTMLCanvasElement;
   body: HTMLCanvasElement;
-  reflection: HTMLCanvasElement;
   bodyX: number;
   bodyY: number;
-  reflY: number;
   bodyPath: Path2D;
   skyClip: Path2D;
   sweep: CanvasGradient;
   eyeGlow: CanvasGradient;
   footGlow: CanvasGradient;
   sqGlow: CanvasGradient;
-  sqReflect: CanvasGradient;
-  sqShadow: CanvasGradient;
 }
 
 interface Embers {
@@ -72,14 +83,23 @@ interface Embers {
   max: Float32Array;
 }
 
-function makeLayer(w: number, h: number): { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
+function makeLayer(w: number, h: number, res: number): { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
   const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.ceil(w * RES));
-  c.height = Math.max(1, Math.ceil(h * RES));
+  c.width = Math.max(1, Math.ceil(w * res));
+  c.height = Math.max(1, Math.ceil(h * res));
   const ctx = c.getContext("2d");
   if (!ctx) return null;
-  ctx.scale(RES, RES);
+  ctx.scale(res, res);
   return { c, ctx };
+}
+
+/** On-screen device pixels per CSS px of the element (cabinet scale x devicePixelRatio), clamped. */
+function measureRes(el: HTMLElement): number {
+  const cw = el.clientWidth;
+  const rw = el.getBoundingClientRect().width;
+  const dpr = typeof window.devicePixelRatio === "number" ? window.devicePixelRatio : 1;
+  const r = cw > 0 && rw > 0 ? (rw / cw) * dpr : dpr;
+  return Math.max(RES_MIN, Math.min(RES_MAX, Math.round(r * 20) / 20));
 }
 
 /** Faceted crystal monolith: one triangle per outline edge fanned from the core, lit from the upper left. */
@@ -125,7 +145,11 @@ function paintBody(ctx: CanvasRenderingContext2D, ox: number, oy: number, s: num
   ctx.stroke();
 }
 
-function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Scene | null {
+/**
+ * Paints the static plate (opaque) into `plate` and returns everything the live layer needs. The plate's
+ * backing store must already be sized to w x h at `res`.
+ */
+function buildScene(plate: CanvasRenderingContext2D, live: CanvasRenderingContext2D, w: number, h: number, res: number): Scene | null {
   const horizon = Math.round(h * 0.715);
   const s = Math.min(134, h * 0.4, w * 0.2);
   const bx = Math.round(w / 2);
@@ -140,16 +164,22 @@ function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Sce
   const topDy = horizon - sq - coreY;
   const sqX = Math.round(coreX - Math.sqrt(Math.max(0, tickR * tickR - topDy * topDy)) - sq - 2);
 
+  // ---- live rectangle: dial + ticks, ember column, the square and its glow (whole CSS px) ----
+  const emberSpread = ringR * 1.35;
+  const lx = Math.max(0, Math.floor(Math.min(bx - emberSpread - 8, coreX - ringR - 22, sqX - 36)));
+  const rx = Math.min(w, Math.ceil(Math.max(bx + emberSpread + 8, coreX + ringR + 22)));
+  const ly = Math.max(0, Math.floor(coreY - ringR - 22));
+  const by = Math.min(h, Math.ceil(horizon + sq + 10));
+
   // ---- body + reflection layers ----
   const pad = 6;
   const bw = 1.24 * s + pad * 2;
   const bh = 1.34 * s + pad * 2;
   const originX = pad + 0.62 * s;
   const originY = pad + 0.84 * s;
-  const body = makeLayer(bw, bh);
-  const refl = makeLayer(bw, bh);
-  const bg = makeLayer(w, h);
-  if (!body || !refl || !bg) return null;
+  const body = makeLayer(bw, bh, res);
+  const refl = makeLayer(bw, bh, res);
+  if (!body || !refl) return null;
   paintBody(body.ctx, originX, originY, s);
 
   const rc = refl.ctx;
@@ -168,8 +198,18 @@ function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Sce
   rc.fillRect(0, 0, bw, bh);
   rc.globalCompositeOperation = "source-over";
 
-  // ---- static backdrop: aura, horizon band, floor grid, horizon line, foot glow ----
-  const g = bg.ctx;
+  // ---- the plate: opaque, so nothing beneath it is ever composited ----
+  const g = plate;
+  g.setTransform(res, 0, 0, res, 0, 0);
+  g.globalCompositeOperation = "source-over";
+  g.globalAlpha = 1;
+  g.fillStyle = VOID_BG;
+  g.fillRect(0, 0, w, h);
+  // The menu's faint cabinet grid continues under the art (same 24px pitch as the container background).
+  g.fillStyle = GRID_LINE;
+  for (let x = 0; x < w; x += GRID) g.fillRect(x, 0, 1, h);
+  for (let y = 0; y < h; y += GRID) g.fillRect(0, y, w, 1);
+
   const aura = g.createRadialGradient(coreX, coreY, 0, coreX, coreY, ringR * 1.9);
   aura.addColorStop(0, "hsla(352, 85%, 45%, 0.3)");
   aura.addColorStop(0.45, "hsla(352, 80%, 32%, 0.1)");
@@ -253,7 +293,37 @@ function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Sce
   g.fill();
   g.restore();
 
-  // ---- paths and gradients reused every frame ----
+  // The monolith's floor reflection and the hot pool at its feet (held at their mid-breath strength).
+  g.globalAlpha = 0.82;
+  g.drawImage(refl.c, bx - originX, feetY - pad, refl.c.width / res, refl.c.height / res);
+  const footGlow = g.createRadialGradient(0, 0, 0, 0, 0, s * 0.9);
+  footGlow.addColorStop(0, "hsla(352, 100%, 58%, 0.5)");
+  footGlow.addColorStop(1, "hsla(352, 100%, 50%, 0)");
+  g.globalCompositeOperation = "lighter";
+  g.globalAlpha = 0.35;
+  g.save();
+  g.translate(bx, horizon);
+  g.scale(1, 0.14);
+  g.fillStyle = footGlow;
+  g.fillRect(-s, -s, s * 2, s * 2);
+  g.restore();
+  g.globalCompositeOperation = "source-over";
+  g.globalAlpha = 1;
+
+  // Cast shadow: the dial is the light, so the square's shadow runs away from it along the floor line.
+  const sqShadow = g.createLinearGradient(sqX, 0, sqX - 58, 0);
+  sqShadow.addColorStop(0, "hsla(230, 30%, 3%, 0.92)");
+  sqShadow.addColorStop(1, "hsla(230, 30%, 3%, 0)");
+  g.fillStyle = sqShadow;
+  g.fillRect(sqX - 58, horizon - 1, 58 + 2, 3);
+  // ... and its reflection in the floor.
+  const sqReflect = g.createLinearGradient(0, horizon, 0, horizon + sq);
+  sqReflect.addColorStop(0, "hsla(142, 72%, 52%, 0.34)");
+  sqReflect.addColorStop(1, "hsla(142, 72%, 52%, 0)");
+  g.fillStyle = sqReflect;
+  g.fillRect(sqX, horizon + 1, sq, sq);
+
+  // ---- paths and gradients reused every live frame ----
   const bodyPath = new Path2D();
   OUTLINE.forEach((p, i) => {
     const x = bx + p.x * s;
@@ -265,36 +335,32 @@ function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Sce
   const skyClip = new Path2D();
   skyClip.rect(0, 0, w, horizon);
 
-  const sweep = target.createLinearGradient(-28, 0, 28, 0);
+  const sweep = live.createLinearGradient(-28, 0, 28, 0);
   sweep.addColorStop(0, "hsla(0, 0%, 100%, 0)");
   sweep.addColorStop(0.5, "hsla(10, 100%, 92%, 0.42)");
   sweep.addColorStop(1, "hsla(0, 0%, 100%, 0)");
 
-  const eyeGlow = target.createRadialGradient(0, 0, 0, 0, 0, 40);
+  const eyeGlow = live.createRadialGradient(0, 0, 0, 0, 0, 40);
   eyeGlow.addColorStop(0, "hsla(36, 100%, 70%, 1)");
   eyeGlow.addColorStop(0.3, "hsla(16, 100%, 56%, 0.42)");
   eyeGlow.addColorStop(1, "hsla(352, 100%, 50%, 0)");
 
-  const footGlow = target.createRadialGradient(0, 0, 0, 0, 0, s * 0.9);
-  footGlow.addColorStop(0, "hsla(352, 100%, 58%, 0.5)");
-  footGlow.addColorStop(1, "hsla(352, 100%, 50%, 0)");
+  const liveFoot = live.createRadialGradient(0, 0, 0, 0, 0, s * 0.9);
+  liveFoot.addColorStop(0, "hsla(352, 100%, 58%, 0.5)");
+  liveFoot.addColorStop(1, "hsla(352, 100%, 50%, 0)");
 
-  const sqGlow = target.createRadialGradient(0, 0, 0, 0, 0, 46);
+  const sqGlow = live.createRadialGradient(0, 0, 0, 0, 0, 46);
   sqGlow.addColorStop(0, "hsla(142, 90%, 55%, 0.55)");
   sqGlow.addColorStop(1, "hsla(142, 90%, 50%, 0)");
 
-  const sqReflect = target.createLinearGradient(0, horizon, 0, horizon + sq);
-  sqReflect.addColorStop(0, "hsla(142, 72%, 52%, 0.34)");
-  sqReflect.addColorStop(1, "hsla(142, 72%, 52%, 0)");
-
-  // Cast shadow: the dial is the light, so the square's shadow runs away from it along the floor line.
-  const sqShadow = target.createLinearGradient(sqX, 0, sqX - 58, 0);
-  sqShadow.addColorStop(0, "hsla(230, 30%, 3%, 0.92)");
-  sqShadow.addColorStop(1, "hsla(230, 30%, 3%, 0)");
-
   return {
+    res,
     w,
     h,
+    lx,
+    ly,
+    lw: Math.max(1, rx - lx),
+    lh: Math.max(1, by - ly),
     horizon,
     bx,
     s,
@@ -303,20 +369,15 @@ function buildScene(target: CanvasRenderingContext2D, w: number, h: number): Sce
     ringR,
     sqX,
     sq,
-    bg: bg.c,
     body: body.c,
-    reflection: refl.c,
     bodyX: bx - originX,
     bodyY: feetY - 0.5 * s - originY,
-    reflY: feetY - pad,
     bodyPath,
     skyClip,
     sweep,
     eyeGlow,
-    footGlow,
+    footGlow: liveFoot,
     sqGlow,
-    sqReflect,
-    sqShadow,
   };
 }
 
@@ -340,12 +401,12 @@ function spawnEmber(e: Embers, i: number, sc: Scene, rand: () => number, scatter
 }
 
 function drawFrame(ctx: CanvasRenderingContext2D, sc: Scene, e: Embers, t: number, dt: number, rand: () => number) {
-  const { w, h, horizon, bx, s, coreX, coreY, ringR } = sc;
-  ctx.setTransform(RES, 0, 0, RES, 0, 0);
+  const { res, horizon, bx, s, coreX, coreY, ringR, lx, ly, lw, lh } = sc;
+  // Plate coordinates throughout; the live canvas is just a window onto them.
+  ctx.setTransform(res, 0, 0, res, -lx * res, -ly * res);
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;
-  ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(sc.bg, 0, 0, w, h);
+  ctx.clearRect(lx, ly, lw, lh);
 
   const breathe = 0.5 + 0.5 * Math.sin(t * 1.3);
 
@@ -413,14 +474,9 @@ function drawFrame(ctx: CanvasRenderingContext2D, sc: Scene, e: Embers, t: numbe
   }
   ctx.restore();
 
-  // ---- reflection + monolith ----
-  ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = 0.75 + breathe * 0.15;
-  ctx.drawImage(sc.reflection, sc.bodyX, sc.reflY, sc.reflection.width / RES, sc.reflection.height / RES);
-  ctx.globalAlpha = 1;
-
+  // ---- the monolith (the plate holds its reflection; the feet pool breathes on top of the plate's base glow) ----
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.35 + breathe * 0.25;
+  ctx.globalAlpha = breathe * 0.25;
   ctx.save();
   ctx.translate(bx, horizon);
   ctx.scale(1, 0.14);
@@ -429,7 +485,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, sc: Scene, e: Embers, t: numbe
   ctx.restore();
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;
-  ctx.drawImage(sc.body, sc.bodyX, sc.bodyY, sc.body.width / RES, sc.body.height / RES);
+  ctx.drawImage(sc.body, sc.bodyX, sc.bodyY, sc.body.width / res, sc.body.height / res);
 
   // Light sweep across the facets every few seconds.
   const period = 5.2;
@@ -530,10 +586,6 @@ function drawFrame(ctx: CanvasRenderingContext2D, sc: Scene, e: Embers, t: numbe
 
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = 1;
-  ctx.fillStyle = sc.sqShadow;
-  ctx.fillRect(sqX - 58, horizon - 1, 58 + 2, 3);
-  ctx.fillStyle = sc.sqReflect;
-  ctx.fillRect(sqX, horizon + 1, sq, sq);
   ctx.fillStyle = C_SQUARE;
   ctx.fillRect(sqX, sy, sq, sq);
   ctx.fillStyle = C_SQUARE_HI;
@@ -551,12 +603,15 @@ function drawFrame(ctx: CanvasRenderingContext2D, sc: Scene, e: Embers, t: numbe
 }
 
 export function TitleHero() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const plateRef = useRef<HTMLCanvasElement | null>(null);
+  const liveRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
+    const plate = plateRef.current;
+    const liveCanvas = liveRef.current;
+    const plateCtx = plate?.getContext("2d", { alpha: false });
+    const ctx = liveCanvas?.getContext("2d");
+    if (!plate || !liveCanvas || !plateCtx || !ctx) return;
 
     const embers: Embers = {
       x: new Float32Array(EMBER_COUNT),
@@ -571,42 +626,73 @@ export function TitleHero() {
     // Reduced motion: one still frame (redrawn only if the layout changes).
     const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const t0 = performance.now();
-    let last = t0;
+    let lastDraw = 0;
     let frame = 0;
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    let layoutKey = "";
+
+    const paint = (now: number) => {
+      if (!scene) return;
+      const dt = lastDraw === 0 ? 0 : Math.min(0.1, (now - lastDraw) / 1000);
+      lastDraw = now;
+      drawFrame(ctx, scene, embers, (now - t0) / 1000 + 1.2, dt, rand);
+    };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      if (scene) drawFrame(ctx, scene, embers, (now - t0) / 1000 + 1.2, dt, rand);
-      if (!reduced) frame = requestAnimationFrame(tick);
+      frame = requestAnimationFrame(tick);
+      // 30fps: on the frames in between nothing on the title changes, so the compositor has nothing to redraw.
+      if (now - lastDraw < LIVE_FRAME_MS) return;
+      paint(now);
     };
 
     const rebuild = () => {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
+      const w = plate.clientWidth;
+      const h = plate.clientHeight;
       if (w < 2 || h < 2) return;
-      canvas.width = Math.ceil(w * RES);
-      canvas.height = Math.ceil(h * RES);
-      scene = buildScene(ctx, w, h);
+      const res = measureRes(plate);
+      const key = `${w}x${h}@${res}`;
+      if (key === layoutKey && scene) return;
+      layoutKey = key;
+      plate.width = Math.ceil(w * res);
+      plate.height = Math.ceil(h * res);
+      scene = buildScene(plateCtx, ctx, w, h, res);
       if (!scene) return;
+      liveCanvas.width = Math.ceil(scene.lw * res);
+      liveCanvas.height = Math.ceil(scene.lh * res);
+      const st = liveCanvas.style;
+      st.left = `${scene.lx}px`;
+      st.top = `${scene.ly}px`;
+      st.width = `${scene.lw}px`;
+      st.height = `${scene.lh}px`;
       rand = makeRand(90210);
       for (let i = 0; i < EMBER_COUNT; i++) spawnEmber(embers, i, scene, rand, true);
-      if (reduced) {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(tick);
-      }
+      lastDraw = 0;
+      paint(performance.now());
     };
     rebuild();
     if (!reduced) frame = requestAnimationFrame(tick);
 
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => rebuild()) : null;
-    ro?.observe(canvas);
+    ro?.observe(plate);
+    // The cabinet's CSS scale changes with the window (not the element's own box): re-measure once it settles.
+    const onResize = () => {
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(rebuild, 260);
+    };
+    window.addEventListener("resize", onResize);
 
     return () => {
       cancelAnimationFrame(frame);
       ro?.disconnect();
+      window.removeEventListener("resize", onResize);
+      if (resizeTimer !== null) clearTimeout(resizeTimer);
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="title-hero-canvas" aria-hidden />;
+  return (
+    <>
+      <canvas ref={plateRef} className="title-hero-canvas" aria-hidden />
+      <canvas ref={liveRef} className="title-hero-live" aria-hidden />
+    </>
+  );
 }

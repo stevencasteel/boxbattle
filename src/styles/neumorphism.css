@@ -99,13 +99,13 @@
   z-index: 10;
 }
 
+/* Static "on air" LED: menus hold still so the compositor only redraws what actually moves (the hero). */
 .system-tag-led {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--signal-red);
   box-shadow: 0 0 6px var(--signal-red-glow);
-  animation: crt-pulse 1.1s infinite alternate;
 }
 
 .title-banner-overhauled {
@@ -294,7 +294,7 @@
   color: var(--signal-green);
   font-size: 14px;
   font-weight: bold;
-  animation: arrow-blink 0.4s infinite alternate;
+  animation: arrow-blink 0.9s step-end infinite;
   top: 50%;
   transform: translateY(-50%);
   line-height: 1;
@@ -308,7 +308,7 @@
   width: 10px;
   height: 10px;
   color: var(--signal-green);
-  animation: arrow-blink 0.4s infinite alternate;
+  animation: arrow-blink 0.9s step-end infinite;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -316,14 +316,16 @@
   justify-content: center;
 }
 
+/*
+ * Arcade cursor blink: two discrete states per cycle (step-end), opacity only, so the base translateY(-50%)
+ * centring is never overridden and the compositor redraws only on the flip, not every frame.
+ */
 @keyframes arrow-blink {
   0% {
-    opacity: 0.3;
-    transform: scale(0.9);
-  }
-  100% {
     opacity: 1;
-    transform: scale(1.15);
+  }
+  55% {
+    opacity: 0.35;
   }
 }
 
@@ -550,7 +552,7 @@
   width: 14px !important;
   height: 14px !important;
   color: var(--signal-green) !important;
-  animation: arrow-blink 0.4s infinite alternate !important;
+  animation: arrow-blink 0.9s step-end infinite !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
   display: flex !important;
@@ -566,7 +568,7 @@
   width: 10px !important;
   height: 10px !important;
   color: var(--signal-green) !important;
-  animation: arrow-blink 0.4s infinite alternate !important;
+  animation: arrow-blink 0.9s step-end infinite !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
   display: flex !important;

@@ -348,6 +348,28 @@ function getActionKeyDisplay(action: Action): string {
   return named[rawKey] ?? rawKey.replace(/^Key/, "").toUpperCase();
 }
 
+/** One labelled control: the bound key (lit once pressed) and the plain verb it performs. */
+function ControlKey({
+  actions,
+  label,
+  calibratedKeys,
+}: {
+  actions: Action[];
+  label: string;
+  calibratedKeys: Record<Action, boolean>;
+}) {
+  return (
+    <span className="hud-ctl">
+      {actions.map((act) => (
+        <span key={act} className={`keycap-box hud-ctl-key ${calibratedKeys[act] ? "keycap-used" : ""}`}>
+          {getActionKeyDisplay(act)}
+        </span>
+      ))}
+      <span className="hud-ctl-label">{label}</span>
+    </span>
+  );
+}
+
 function TutorialCard({
   step,
   calibratedKeys,
@@ -363,31 +385,26 @@ function TutorialCard({
       {title}
     </span>
   );
-  const row = (children: ReactNode) => <div className="hud-tutorial-row">{children}</div>;
+  const row = (children: ReactNode, extra = "") => <div className={`hud-tutorial-row ${extra}`}>{children}</div>;
 
   return (
     <div className="hud-centre-card tone-neutral hud-tutorial-card">
       {step === 0 && (
         <>
-          {header("CALIBRATE CABINET MATRIX")}
+          {header("CONTROLS · TRY EACH KEY")}
           {row(
             <>
-              <div style={{ display: "flex", gap: "4px" }}>
-                {(["DASH", "JUMP", "ATTACK"] as Action[]).map((act) => (
-                  <div key={act} className={`keycap-box ${calibratedKeys[act] ? "keycap-used" : ""}`}>
-                    {getActionKeyDisplay(act)}
-                  </div>
-                ))}
-              </div>
-              <div style={{ width: "1px", height: "14px", background: "rgba(255,255,255,0.15)" }} />
-              <div style={{ display: "flex", gap: "4px" }}>
-                {(["MOVE_LEFT", "MOVE_UP", "MOVE_DOWN", "MOVE_RIGHT"] as Action[]).map((act) => (
-                  <div key={act} className={`keycap-box ${calibratedKeys[act] ? "keycap-used" : ""}`}>
-                    {getActionKeyDisplay(act)}
-                  </div>
-                ))}
-              </div>
-            </>
+              <ControlKey actions={["DASH"]} label="DASH" calibratedKeys={calibratedKeys} />
+              <ControlKey actions={["JUMP"]} label="JUMP" calibratedKeys={calibratedKeys} />
+              <ControlKey actions={["ATTACK"]} label="SLASH" calibratedKeys={calibratedKeys} />
+              <span className="hud-ctl-divider" aria-hidden />
+              <ControlKey
+                actions={["MOVE_LEFT", "MOVE_UP", "MOVE_DOWN", "MOVE_RIGHT"]}
+                label="MOVE"
+                calibratedKeys={calibratedKeys}
+              />
+            </>,
+            "is-controls"
           )}
         </>
       )}
@@ -464,27 +481,33 @@ function CentreSlot({ battle, phaseBreak, showTutorial, tutorialStep, calibrated
   let card: ReactNode;
   let key: string;
   if (battle === "attract") {
+    // Attract marquee: what the cabinet wants from you, not a gauge. Only the PRESS cue blinks (stepped, so the
+    // compositor repaints it twice a second instead of every frame).
     key = "attract";
     card = (
       <CentreCard
         tone="neutral"
-        top={<span className="hud-blink">FREE PLAY · CABINET 01</span>}
+        top="FREE PLAY · CABINET 01"
         main={
           <>
-            AWAITING CHALLENGER
-            <span className="hud-caret" />
+            <span className="hud-press">PRESS ENTER</span>
+            <span className="hud-marquee-sep" aria-hidden>
+              ◆
+            </span>
+            <span className="hud-red-text">{compact ? "BOSS AWAITS" : "APHELION AWAITS"}</span>
           </>
         }
       />
     );
   } else if (battle === "victory" || battle === "defeat") {
     // The results card owns every number (time, rank, integrity); the marquee only says what the cabinet is doing.
+    // Static: the result overlay is a still frame, so nothing up here repaints while it is on screen.
     key = battle;
     card =
       battle === "victory" ? (
-        <CentreCard tone="green" top={<span className="hud-blink">FREE PLAY · CABINET 01</span>} main="CRUCIBLE CLEARED" />
+        <CentreCard tone="green" top="FREE PLAY · CABINET 01" main="CRUCIBLE CLEARED" />
       ) : (
-        <CentreCard tone="red" top={<span className="hud-blink">FREE PLAY · CABINET 01</span>} main="CONTINUE?" />
+        <CentreCard tone="red" top="FREE PLAY · CABINET 01" main="CONTINUE?" />
       );
   } else if (battle === "bossDown") {
     key = "boss-down";
@@ -734,19 +757,49 @@ export function HudPanel({ isTouchDevice, isPlayingScreen }: HudPanelProps) {
     );
   }
 
+  if (attract) {
+    // Menus: the top bar is an attract marquee. No combat gauges until a run exists, and every statement is true of
+    // the fight a challenger is about to start (full integrity, a dormant three-form boss).
+    return (
+      <div className="cabinet-status-panel neo-pressed hud-attract">
+        <div className="hud-panel-block hud-side-block hud-attract-side">
+          <span className="hud-panel-title hud-title-row">
+            <Heart size={12} fill="var(--signal-green)" style={{ color: "var(--signal-green)", flexShrink: 0 }} />
+            PLAYER 1<span className="hud-num is-green">READY</span>
+          </span>
+          <span className="hud-attract-line">
+            <i className="hud-attract-square" aria-hidden />
+            {UNITS.PLAYER_MAX_HP} EDGES · FULL INTEGRITY
+          </span>
+        </div>
+
+        <div className="hud-centre-slot">{centre}</div>
+
+        <div className="hud-panel-block hud-side-block hud-attract-side is-right">
+          <span className="hud-panel-title hud-panel-title-red hud-title-row">
+            {BOSS_NAME}
+            <Skull size={12} style={{ color: "var(--signal-red)", flexShrink: 0 }} />
+          </span>
+          <span className="hud-attract-line">
+            III FORMS
+            <span className="hud-num is-dim">DORMANT</span>
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={`cabinet-status-panel neo-pressed ${attract ? "hud-attract" : ""} ${isHurtShaking ? "hud-shaking" : ""}`}
-    >
+    <div className={`cabinet-status-panel neo-pressed ${isHurtShaking ? "hud-shaking" : ""}`}>
       <div className="hud-panel-block hud-side-block" style={{ gap: "6px" }}>
-        <PlayerHpDisplay isTouchDevice={false} attract={attract} />
-        <HealingAndDetermination isTouchDevice={false} attract={attract} showTip={showTutorial && tutorialStep === 4} />
+        <PlayerHpDisplay isTouchDevice={false} attract={false} />
+        <HealingAndDetermination isTouchDevice={false} attract={false} showTip={showTutorial && tutorialStep === 4} />
       </div>
 
       <div className="hud-centre-slot">{centre}</div>
 
       <div className="hud-side-block hud-side-right">
-        <BossHpBar isTouchDevice={false} attract={attract} />
+        <BossHpBar isTouchDevice={false} attract={false} />
       </div>
     </div>
   );

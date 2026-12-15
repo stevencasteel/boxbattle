@@ -235,12 +235,27 @@ function drawPlayerPortrait(ctx: CanvasRenderingContext2D, w: number, h: number,
   for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
 }
 
-function PortraitCanvas({ speaker, typing }: { speaker: "player" | "boss"; typing: boolean }) {
+function PortraitCanvas({ speaker, typing, animate }: { speaker: "player" | "boss"; typing: boolean; animate: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const liveRef = useRef<PortraitLive>({ typing, phase: 1, hpRatio: 1, down: false });
   const playerHP = useGameplayStore((s) => s.playerHP);
   const bossHP = useGameplayStore((s) => s.bossHP);
   const isPlaying = useSessionStore((s) => s.currentScreen === "PLAYING");
+  /** Idle breathing only while a fight is on screen or the speaker talks; menus and results get one still frame. */
+  const running = animate || typing;
+
+  const draw = (now: number) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const t = now / 1000;
+    if (speaker === "player") drawPlayerPortrait(ctx, canvas.width, canvas.height, t, liveRef.current);
+    else drawBossPortrait(ctx, canvas.width, canvas.height, t, liveRef.current);
+  };
+  const drawRef = useRef(draw);
+  useLayoutEffect(() => {
+    drawRef.current = draw;
+  });
 
   useEffect(() => {
     const live = liveRef.current;
@@ -248,13 +263,12 @@ function PortraitCanvas({ speaker, typing }: { speaker: "player" | "boss"; typin
     live.phase = isPlaying ? phaseForBossHP(bossHP) : 1;
     live.hpRatio = isPlaying ? playerHP / UNITS.PLAYER_MAX_HP : 1;
     live.down = isPlaying && (speaker === "boss" ? bossHP <= 0 : playerHP <= 0);
-  }, [typing, bossHP, playerHP, isPlaying, speaker]);
+    // A still portrait repaints once whenever what it depicts changes (phase, damage, defeat).
+    if (!running) drawRef.current(performance.now());
+  }, [typing, bossHP, playerHP, isPlaying, speaker, running]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!running) return;
     let frameId = 0;
     let last = 0;
     const render = (now: number) => {
@@ -262,15 +276,11 @@ function PortraitCanvas({ speaker, typing }: { speaker: "player" | "boss"; typin
       // Idle portraits only need ~30fps; speaking ones run every frame.
       if (!liveRef.current.typing && now - last < 32) return;
       last = now;
-      const w = canvas.width,
-        h = canvas.height,
-        t = now / 1000;
-      if (speaker === "player") drawPlayerPortrait(ctx, w, h, t, liveRef.current);
-      else drawBossPortrait(ctx, w, h, t, liveRef.current);
+      drawRef.current(now);
     };
     frameId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(frameId);
-  }, [speaker]);
+  }, [running]);
 
   return (
     <canvas
@@ -380,6 +390,9 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
   const playerHP = useGameplayStore((s) => s.playerHP);
   const bossHP = useGameplayStore((s) => s.bossHP);
   const battle = useBattleState();
+  // The console breathes with the fight; on menus and over the results card it holds still (a static screen
+  // should not repaint the whole cabinet every frame just to animate two 44px portraits).
+  const portraitsLive = battle === "live" || battle === "bossDown" || battle === "playerDown";
 
   useEffect(() => {
     if (!isPlaying) resetDialogues();
@@ -425,7 +438,7 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
           className={`portrait-square led-green ${playerDialogue.isTyping ? "portrait-rumble" : ""} ${mobileClass}`}
           style={{ overflow: "hidden", display: "flex", padding: 0 }}
         >
-          <PortraitCanvas speaker="player" typing={playerDialogue.isSpeaking} />
+          <PortraitCanvas speaker="player" typing={playerDialogue.isSpeaking} animate={portraitsLive} />
         </div>
         <div className="dialogue-text-container">
           <div className={`dialogue-speaker-label ${mobileClass}`}>
@@ -460,7 +473,7 @@ export function DialogueConsole({ isTouchDevice }: DialogueConsoleProps) {
           className={`portrait-square led-red ${bossDialogue.isTyping ? "portrait-rumble" : ""} ${mobileClass}`}
           style={{ overflow: "hidden", display: "flex", padding: 0 }}
         >
-          <PortraitCanvas speaker="boss" typing={bossDialogue.isSpeaking} />
+          <PortraitCanvas speaker="boss" typing={bossDialogue.isSpeaking} animate={portraitsLive} />
         </div>
       </motion.div>
     </div>

@@ -12,7 +12,11 @@
   border: 1px solid rgba(255, 255, 255, 0.01);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /*
+   * No overflow clip: nothing inside leaves the bezel, and a rounded clip around composited children (canvases,
+   * animated HUD bits) would force the whole cabinet through an offscreen render pass on every frame.
+   */
+  overflow: visible;
   box-sizing: border-box;
   transition: all 0.2s ease-in-out;
 }
@@ -42,6 +46,11 @@
   box-sizing: border-box;
   position: relative;
   overflow: hidden;
+}
+
+/* The title keeps all of its art inside the 16px padding, so it needs no (render-pass forcing) rounded clip. */
+.screen-inner.is-title {
+  overflow: visible;
 }
 
 .crt-scanlines {
@@ -172,14 +181,18 @@
   }
 }
 
+/*
+ * The screen clips nothing itself: every child rounds its own corners (arena canvas, menu screen, results card),
+ * so the compositor never has to render the screen offscreen to apply a rounded mask.
+ */
 .game-viewport-container {
   width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 16px;
-  overflow: hidden;
+  overflow: visible;
   background: var(--void-bg);
   position: relative;
-  contain: layout style paint;
+  contain: layout style;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;

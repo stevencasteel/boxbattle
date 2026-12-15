@@ -80,18 +80,64 @@
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-/* Attract / standby: all pips lit (a fresh run's full integrity), one shared slow breath on the glow only. */
+/* Attract / standby (touch layout only): all pips lit, steady glow. Static on purpose: a menu should not repaint. */
 .led-standby {
-  animation: led-standby-breathe 2.4s ease-in-out infinite alternate;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.55);
 }
 
-@keyframes led-standby-breathe {
-  from {
-    box-shadow: 0 0 3px rgba(34, 197, 94, 0.35);
+/* ---- attract marquee (menus, desktop): plain statements instead of gauges ---- */
+
+.hud-attract-side {
+  gap: 7px;
+}
+
+.hud-attract-side.is-right {
+  align-items: flex-end;
+}
+
+.hud-attract-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 8.5px;
+  line-height: 12px;
+  font-weight: bold;
+  letter-spacing: 0.16em;
+  color: #7c8798;
+  white-space: nowrap;
+}
+
+/* The challenger, drawn as what it is: the only perfect square. */
+.hud-attract-square {
+  display: block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  background: var(--signal-green);
+  box-shadow: 0 0 5px var(--signal-green-glow);
+}
+
+.hud-press {
+  color: #ffffff;
+  animation: hud-press-blink 1.2s step-end infinite;
+}
+
+/* Stepped: two discrete states a cycle, so the compositor only redraws on the flip. */
+@keyframes hud-press-blink {
+  0% {
+    opacity: 1;
   }
-  to {
-    box-shadow: 0 0 9px rgba(34, 197, 94, 0.7);
+  62% {
+    opacity: 0.28;
   }
+}
+
+.hud-marquee-sep {
+  display: inline-block;
+  margin: 0 0.55em;
+  font-size: 0.7em;
+  color: #4a5568;
+  vertical-align: 1px;
 }
 
 /* Healing charges are resolve: violet, never yellow. Diamond so they never read as squares. */
@@ -133,7 +179,6 @@
   font-weight: bold;
   letter-spacing: 0.2em;
   color: #64748b;
-  animation: crt-pulse 1.4s infinite alternate;
 }
 
 .hud-det-tip {
@@ -195,27 +240,6 @@
   pointer-events: none;
 }
 
-.hud-boss-track.is-attract::after {
-  content: "";
-  position: absolute;
-  top: 1px;
-  bottom: 1px;
-  width: 34%;
-  left: -34%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.35), transparent);
-  animation: boss-bar-scan 2.4s ease-in-out infinite;
-}
-
-@keyframes boss-bar-scan {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(400%);
-  }
-}
-
 /* ---- centre slot ---- */
 
 .hud-centre-slot {
@@ -266,7 +290,6 @@
   border: 1px solid rgba(255, 255, 255, 0.05);
   background: rgba(7, 8, 11, 0.92);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.015), 0 4px 10px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
 }
 
 .hud-centre-slot.is-compact .hud-centre-card {
@@ -452,14 +475,48 @@
   min-width: 16px;
 }
 
+/* Calibration strip: every key carries the verb it performs. */
+.hud-tutorial-row .hud-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.hud-tutorial-row.is-controls {
+  gap: 5px;
+}
+
+.hud-tutorial-row .keycap-box.hud-ctl-key {
+  padding: 1px 3px;
+  min-width: 10px;
+  font-size: 9.5px;
+  line-height: 12px;
+  border-radius: 3px;
+}
+
+.hud-ctl-label {
+  margin-left: 3px;
+  font-size: 8px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+}
+
+.hud-ctl-divider {
+  width: 1px;
+  height: 13px;
+  margin: 0 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
 .game-viewport-container {
   width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 16px;
-  overflow: hidden;
+  overflow: visible;
   background: var(--void-bg);
   position: relative;
-  contain: layout style paint;
+  contain: layout style;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;

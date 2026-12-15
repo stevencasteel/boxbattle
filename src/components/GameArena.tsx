@@ -192,8 +192,9 @@ export function GameArena({ playHoverTick }: GameArenaProps) {
             className="crt-scanlines"
             style={{
               // Under the results card the arena is shown as a frozen snapshot (ResultsCard captures this canvas once),
-              // so the live canvas is hidden and every reveal frame stays cheap to composite.
-              visibility: gameResult === "PLAYING" ? "visible" : "hidden",
+              // so the live canvas is hidden and every reveal frame stays cheap to composite. On menus the engine does
+              // not paint at all and the opaque menu covers it: hidden too, so the compositor never draws it there.
+              visibility: gameResult === "PLAYING" && currentScreen === "PLAYING" ? "visible" : "hidden",
               background: "#07080b",
               display: "block",
               width: "100%",
