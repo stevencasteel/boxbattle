@@ -278,11 +278,9 @@ export class ArenaFX {
 
   /** 0..1 global fade of the entrance (handles the natural end and an early cut). */
   public entranceFade(): number {
-    const a = this.entranceAge;
-    if (a < 0) return 0;
-    let f = 1;
-    if (this.entranceCutAt >= 0) f = Math.max(0, 1 - (a - this.entranceCutAt) / ENTRANCE_DISMISS);
-    return f;
+    if (this.entranceAge < 0) return 0;
+    if (this.entranceCutAt < 0) return 1;
+    return Math.max(0, 1 - (this.entranceAge - this.entranceCutAt) / ENTRANCE_DISMISS);
   }
 
   public bossHit(intensity: number): void {

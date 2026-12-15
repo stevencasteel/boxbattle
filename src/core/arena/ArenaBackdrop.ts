@@ -5,7 +5,9 @@
  * colonnade, drifting fog, near gothic arches framing the arena, light shafts (P2+), floor mist,
  * motes and a vignette. One opaque 1000x1000 canvas is baked per phase mood and reused; combat
  * reactivity (orrery flare on boss hits, the P3 dark heartbeat) is layered on top by ArenaFxRenderer.
- * Every layer is neutral/cool: the field escalates by value, never by a signal hue.
+ * Each phase bakes its own palette (P1 blue-grey moonlight, P2 violet-black under ice light, P3
+ * near-black with stark white shafts and a cold silver rim), always low-saturation and darker per
+ * phase, so the field escalates by value and never competes with a signal hue.
  */
 import { UNITS } from "@/core/Units";
 import { ArenaMood, ARENA_INNER } from "./ArenaMood";

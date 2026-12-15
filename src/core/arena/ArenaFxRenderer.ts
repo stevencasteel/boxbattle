@@ -3,14 +3,16 @@
  *
  * World-space passes (under the shake translate, clipped to the arena by the caller):
  *   reactive backdrop (orrery flare on boss hits / phase breaks), the dark edge pulse (phase-break
- *   inhale, P3 heartbeat), ghost footholds while the arena morphs, shockwave rings, projectile-wipe
- *   pops, grinding sparks, a neutral echo fringe on the arena geometry.
+ *   inhale, P3 heartbeat), ghost footholds while the arena morphs, the phase-break bloom and stone
+ *   debris (behind the entities), shockwave rings, projectile-wipe pops, grinding sparks, a neutral
+ *   echo fringe on the arena geometry.
  * Screen-space passes (identity transform): the white flash.
  *
- * Chromatic grammar: nothing here tints the FIELD. Arena light is neutral/cool and escalates by
- * value (darker edges, brighter rims); only boss-owned things (the wipe ring's inner edge, wiped
- * bullets) carry red. Everything glowing uses additive ("lighter") compositing with pre-baked
- * sprites; no shadowBlur, no per-frame gradients, no full-canvas blends per frame.
+ * Chromatic grammar: the break's light is the new phase's own key light (P1 moonlight, P2 ice,
+ * P3 white), never a signal hue; only boss-owned things (the wipe ring's inner edge, wiped bullets)
+ * carry red. Glows use pre-baked sprites blitted 1:1 (additive where light overlaps light); wide
+ * strokes are source-over because additive path strokes cost ~2.5x in software raster. No
+ * shadowBlur, no per-frame gradients, no per-frame allocation.
  */
 import { Rectangle } from "@/core/Interfaces";
 import { UNITS } from "@/core/Units";

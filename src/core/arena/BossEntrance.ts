@@ -18,7 +18,7 @@
  * (no per-frame gradients, no shadowBlur at draw time, zero allocation per frame).
  */
 import { ArenaFX, ENTRANCE_DURATION } from "./ArenaFX";
-import { ArenaMood, ARENA_INNER } from "./ArenaMood";
+import { ArenaMood, ARENA_INNER, ARENA_MOODS } from "./ArenaMood";
 import { glowSprite } from "./ArenaSprites";
 
 const TAU = Math.PI * 2;
@@ -132,14 +132,13 @@ export function drawEntranceFlourish(ctx: CanvasRenderingContext2D, fx: ArenaFX,
   ctx.beginPath();
   ctx.rect(ARENA_INNER.left, ARENA_INNER.top, ARENA_INNER.right - ARENA_INNER.left, floorY + 40 - ARENA_INNER.top);
   ctx.clip();
-  ctx.globalCompositeOperation = "lighter";
 
   // ---- pillar (source-over: on the dark field it reads the same as additive at ~half the cost) --
   const beam = beamSprite(lr, lg, lb);
   const srcY = BEAM_H - len;
-  ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = Math.min(1, I * 0.95);
   ctx.drawImage(beam, 0, Math.max(0, srcY), BEAM_W, Math.min(BEAM_H, len), Math.round(bx - BEAM_W / 2), top, BEAM_W, Math.min(BEAM_H, len));
+  // everything else is additive light
   ctx.globalCompositeOperation = "lighter";
   // vault aperture where the beam enters
   ctx.globalAlpha = I * 0.8;
@@ -414,6 +413,27 @@ function diamond(ctx: CanvasRenderingContext2D, x: number, y: number, r: number)
   ctx.lineTo(x - r, y);
   ctx.closePath();
   ctx.fill();
+}
+
+let entranceWarm = 0;
+
+/**
+ * Bake the entrance's offscreen assets ahead of time (beam, backing band, glint, the title text) so
+ * the first frames of a stage never pay for them. One asset per call; returns true while work remains.
+ */
+export function prewarmEntranceStep(name: string, epithet: string): boolean {
+  if (entranceWarm >= 3) return false;
+  const step = entranceWarm++;
+  if (step === 0) {
+    const [r, g, b] = ARENA_MOODS[1].lightRGB;
+    beamSprite(r, g, b);
+  } else if (step === 1) {
+    band();
+    glintSprite();
+  } else if (name) {
+    bakeTitle(name, epithet);
+  }
+  return entranceWarm < 3;
 }
 
 /** Hollow-Knight-style boss title card (screen space, top layer). */

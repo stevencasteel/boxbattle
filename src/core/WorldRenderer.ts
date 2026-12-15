@@ -30,7 +30,7 @@ import {
 import { drawSpikeHeat } from "@/core/arena/SpikePit";
 import { drawDashGate, drawDissolvePlatform, drawPogoPost } from "@/core/arena/TraversalPropRenderer";
 import { drawTitleCard } from "@/core/arena/TitleCard";
-import { drawBossTitleCard, drawEntranceFlourish } from "@/core/arena/BossEntrance";
+import { drawBossTitleCard, drawEntranceFlourish, prewarmEntranceStep } from "@/core/arena/BossEntrance";
 import { bakedLayer, glowSprite, stonePattern } from "@/core/arena/ArenaSprites";
 
 /** Scale degrees of the C Dorian ladder the hit-confirm SFX climbs (see MUSIC_ARCHITECTURE.txt). */
@@ -89,7 +89,8 @@ export class WorldRenderer {
   /** Bake one deferred phase asset; returns true while work remains. */
   private warmStep(): boolean {
     if (!this.warming) return false;
-    this.warming = this.staticMap.prewarmStep() || prewarmArenaFxStep();
+    const fx = this.fx;
+    this.warming = this.staticMap.prewarmStep() || prewarmArenaFxStep() || prewarmEntranceStep(fx.entranceName, fx.entranceEpithet);
     return this.warming;
   }
 
