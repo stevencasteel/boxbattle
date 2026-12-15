@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { eventBroker } from "@/core/eventBroker";
-import { motion, AnimatePresence } from "framer-motion";
-import { Heart, Skull, AlertTriangle } from "lucide-react";
+import { Heart, Skull } from "lucide-react";
 import { useTutorialStore } from "@/store/useTutorialStore";
 import { settingsManager } from "@/core/SettingsManager";
 import { useGameplayStore, useSessionStore } from "@/store/useGameStore";
@@ -9,390 +8,595 @@ import { Action } from "@/core/InputProvider";
 import { soundSynth } from "@/core/SoundSynth";
 import { inputProvider } from "@/core/InputProvider";
 import { UNITS } from "@/core/Units";
+import {
+  BOSS_NAME,
+  ROMAN,
+  bossPercent,
+  phaseArenaName,
+  phaseForBossHP,
+  useBattleState,
+  type BattleState,
+  type BossPhase,
+} from "@/hooks/useBattleStatus";
+import { formatClock, runStats } from "@/hooks/useRunStats";
 
 interface HudPanelProps {
   isTouchDevice: boolean;
   isPlayingScreen: boolean;
 }
 
-// Subcomponent: Player HP Display (LED Dots)
-function PlayerHpDisplay({ isTouchDevice }: { isTouchDevice: boolean }) {
+const PHASE_BREAK_MS = 2800;
+const HEAL_SLOTS = 3;
+
+// ---------------------------------------------------------------------------
+// Player integrity (LED pips) — always bound to the store's playerHP while a run exists.
+// ---------------------------------------------------------------------------
+
+function PlayerHpDisplay({ isTouchDevice, attract }: { isTouchDevice: boolean; attract: boolean }) {
   const playerHP = useGameplayStore((state) => state.playerHP);
   const gameResult = useSessionStore((state) => state.gameResult);
-  const isGameOver = gameResult !== "PLAYING";
-  const activeHP = isGameOver ? 0 : playerHP;
+  const activeHP = attract ? UNITS.PLAYER_MAX_HP : Math.max(0, playerHP);
+  // Low-HP stress (heartbeat audio + shiver) only while the fight is live; pips themselves always show the truth.
+  const lowHpStress = !attract && gameResult === "PLAYING" && activeHP === 1;
+
+  useEffect(() => {
+    if (soundSynth.initialized) soundSynth.setLowHPStatus(lowHpStress);
+  }, [lowHpStress]);
 
   const prevHpRef = useRef(activeHP);
   const [animationClasses, setAnimationClasses] = useState<string[]>(Array(UNITS.PLAYER_MAX_HP).fill(""));
 
   useEffect(() => {
     const prevHP = prevHpRef.current;
-    if (activeHP !== prevHP) {
-      const tookDamage = activeHP < prevHP && prevHP !== -1 && !isGameOver;
-      const healed = activeHP > prevHP && prevHP !== -1 && !isGameOver;
-
-      if (soundSynth.initialized) {
-        soundSynth.setLowHPStatus(activeHP === 1 && !isGameOver);
-      }
-
-      const nextCls = Array<string>(UNITS.PLAYER_MAX_HP).fill("");
-      for (let i = 0; i < UNITS.PLAYER_MAX_HP; i++) {
-        if (tookDamage && i === activeHP) {
-          nextCls[i] = "led-shaking-die";
-        } else if (healed && i === activeHP - 1) {
-          nextCls[i] = "led-elastic-spring";
-        } else if (tookDamage && i < activeHP) {
-          nextCls[i] = "led-spring-impact";
-        }
-      }
-      setAnimationClasses(nextCls);
+    if (activeHP === prevHP || attract) {
       prevHpRef.current = activeHP;
-
-      const timer = setTimeout(() => {
-        setAnimationClasses(Array(UNITS.PLAYER_MAX_HP).fill(""));
-      }, 500);
-      return () => clearTimeout(timer);
+      return;
     }
-  }, [activeHP, isGameOver]);
+    const tookDamage = activeHP < prevHP;
+    const healed = activeHP > prevHP;
 
-  const lowHpStress = activeHP === 1 && !isGameOver;
+    const nextCls = Array<string>(UNITS.PLAYER_MAX_HP).fill("");
+    for (let i = 0; i < UNITS.PLAYER_MAX_HP; i++) {
+      if (tookDamage && i === activeHP) {
+        nextCls[i] = "led-shaking-die";
+      } else if (healed && i === activeHP - 1) {
+        nextCls[i] = "led-elastic-spring";
+      } else if (tookDamage && i < activeHP) {
+        nextCls[i] = "led-spring-impact";
+      }
+    }
+    setAnimationClasses(nextCls);
+    prevHpRef.current = activeHP;
+
+    const timer = setTimeout(() => {
+      setAnimationClasses(Array(UNITS.PLAYER_MAX_HP).fill(""));
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [activeHP, attract]);
+
+  const pips = [...Array(UNITS.PLAYER_MAX_HP)].map((_, i) => {
+    const isLit = !attract && i < activeHP;
+    return (
+      <div
+        key={i}
+        id={`hud-${isTouchDevice ? "m" : "d"}-php-${i}`}
+        className={`led-dot ${isLit ? "led-green" : "led-off"} ${attract ? "led-attract-chase" : ""} ${animationClasses[i]}`}
+        style={{
+          width: isTouchDevice ? "8px" : "100%",
+          height: isTouchDevice ? "8px" : "10px",
+          animationDelay: attract ? `${i * 0.18}s` : undefined,
+        }}
+      />
+    );
+  });
 
   if (isTouchDevice) {
     return (
-      <div id="hud-m-hp-group" className={lowHpStress ? "hud-stress-shiver" : ""} style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-        <span style={{ fontSize: "9px", color: "var(--signal-green)", fontWeight: "bold", display: "flex", alignItems: "center", gap: "4px" }}>
+      <div
+        id="hud-m-hp-group"
+        className={lowHpStress ? "hud-stress-shiver" : ""}
+        style={{ display: "flex", alignItems: "center", gap: "4px" }}
+      >
+        <span
+          style={{
+            fontSize: "9px",
+            color: "var(--signal-green)",
+            fontWeight: "bold",
+            display: "flex",
+            alignItems: "center",
+            gap: "4px",
+          }}
+        >
           <Heart size={10} fill="var(--signal-green)" style={{ flexShrink: 0 }} /> HP
         </span>
         <div className="flex-row" style={{ gap: "3px" }}>
-          {[...Array(UNITS.PLAYER_MAX_HP)].map((_, i) => {
-            const isLit = i < activeHP;
-            return (
-              <div
-                key={i}
-                id={`hud-m-php-${i}`}
-                className={`led-dot ${isLit ? "led-green" : ""} ${animationClasses[i]}`}
-                style={{
-                  width: "8px",
-                  height: "8px",
-                  border: "1px solid rgba(0,0,0,0.5)",
-                }}
-              />
-            );
-          })}
+          {pips}
         </div>
       </div>
     );
   }
 
   return (
-    <div id="hud-d-hp-group" className={`hud-panel-block ${lowHpStress ? "hud-stress-shiver" : ""}`} style={{ gap: "4px", position: "relative" }}>
-      <span className="hud-panel-title" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-        <Heart size={14} fill="var(--signal-green)" style={{ color: "var(--signal-green)", flexShrink: 0 }} />
-        PLAYER HP
+    <div
+      id="hud-d-hp-group"
+      className={`hud-panel-block ${lowHpStress ? "hud-stress-shiver" : ""}`}
+      style={{ gap: "5px", position: "relative" }}
+    >
+      <span className="hud-panel-title hud-title-row">
+        <Heart size={12} fill="var(--signal-green)" style={{ color: "var(--signal-green)", flexShrink: 0 }} />
+        {attract ? "PLAYER 1" : "PLAYER"}
+        <span className={`hud-num ${attract ? "is-dim" : activeHP <= 1 ? "is-red" : "is-green"}`}>
+          {attract ? "READY" : `${activeHP}/${UNITS.PLAYER_MAX_HP}`}
+        </span>
       </span>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${UNITS.PLAYER_MAX_HP}, 10px)`, gap: "6px", alignItems: "center" }}>
-        {[...Array(UNITS.PLAYER_MAX_HP)].map((_, i) => {
-          const isLit = i < activeHP;
-          return (
-            <div
-              key={i}
-              id={`hud-d-php-${i}`}
-              className={`led-dot ${isLit ? "led-green" : ""} ${animationClasses[i]}`}
-              style={{
-                border: "1px solid rgba(0,0,0,0.5)",
-                width: "100%",
-                height: "10px",
-              }}
-            />
-          );
-        })}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${UNITS.PLAYER_MAX_HP}, 12px)`,
+          gap: "6px",
+          alignItems: "center",
+        }}
+      >
+        {pips}
       </div>
     </div>
   );
 }
 
-// Subcomponent: Healing charges & Determination bar
+// ---------------------------------------------------------------------------
+// Healing charges (violet = resolve) & determination bar
+// ---------------------------------------------------------------------------
+
 interface HealingAndDeterminationProps {
   isTouchDevice: boolean;
-  isPlayingScreen: boolean;
-  tutorialStep: number;
+  attract: boolean;
+  showTip: boolean;
 }
 
-function HealingAndDetermination({
-  isTouchDevice,
-  isPlayingScreen,
-  tutorialStep,
-}: HealingAndDeterminationProps) {
+function HealingAndDetermination({ isTouchDevice, attract, showTip }: HealingAndDeterminationProps) {
   const healingCharges = useGameplayStore((state) => state.healingCharges);
   const determination = useGameplayStore((state) => state.determination);
-  const gameResult = useSessionStore((state) => state.gameResult);
-  const isGameOver = gameResult !== "PLAYING";
 
-  const activeHealCharges = isGameOver ? 0 : healingCharges;
-  const activeDet = isGameOver ? 0 : determination;
+  const activeHealCharges = attract ? 0 : healingCharges;
+  const activeDet = attract ? 0 : determination;
 
   const prevChargesRef = useRef(activeHealCharges);
-  const [chargeAnims, setChargeAnims] = useState<string[]>(Array(3).fill(""));
+  const [chargeAnims, setChargeAnims] = useState<string[]>(Array(HEAL_SLOTS).fill(""));
 
   useEffect(() => {
     const prev = prevChargesRef.current;
-    if (activeHealCharges !== prev) {
-      const gained = activeHealCharges > prev && prev !== -1;
-      const nextCls = Array<string>(3).fill("");
-      for (let i = 0; i < 3; i++) {
-        if (gained && i === activeHealCharges - 1) {
-          nextCls[i] = "led-elastic-spring";
-        }
-      }
-      setChargeAnims(nextCls);
-      prevChargesRef.current = activeHealCharges;
-      const timer = setTimeout(() => {
-        setChargeAnims(Array(3).fill(""));
-      }, 500);
-      return () => clearTimeout(timer);
+    if (activeHealCharges === prev) return;
+    const gained = activeHealCharges > prev;
+    const nextCls = Array<string>(HEAL_SLOTS).fill("");
+    for (let i = 0; i < HEAL_SLOTS; i++) {
+      if (gained && i === activeHealCharges - 1) nextCls[i] = "led-elastic-spring";
     }
+    setChargeAnims(nextCls);
+    prevChargesRef.current = activeHealCharges;
+    const timer = setTimeout(() => setChargeAnims(Array(HEAL_SLOTS).fill("")), 500);
+    return () => clearTimeout(timer);
   }, [activeHealCharges]);
 
-  const isOverflow = activeHealCharges === 3;
-  const detWidth = (activeDet / 5) * 100 + "%";
+  const isOverflow = activeHealCharges === HEAL_SLOTS;
+  const detWidth = `${Math.max(0, Math.min(1, activeDet / 5)) * 100}%`;
+
+  const charges = [...Array(HEAL_SLOTS)].map((_, i) => {
+    const isLit = i < activeHealCharges;
+    return (
+      <div
+        key={i}
+        id={`hud-${isTouchDevice ? "m" : "d"}-heal-${i}`}
+        className={`hud-heal-gem ${isLit ? "is-lit" : ""} ${isOverflow ? "led-overflow-wobble" : ""} ${chargeAnims[i]}`}
+        style={isTouchDevice ? { width: "5px", height: "5px" } : undefined}
+      />
+    );
+  });
 
   if (isTouchDevice) {
     return (
       <>
-        <div style={{ display: "flex", gap: "2px", marginLeft: "2px" }}>
-          {[...Array(3)].map((_, i) => {
-            const isLit = i < activeHealCharges;
-            return (
-              <div
-                key={i}
-                id={`hud-m-heal-${i}`}
-                className={`led-dot ${isLit ? "led-yellow" : ""} ${isOverflow ? "led-overflow-wobble" : ""} ${chargeAnims[i]}`}
-                style={{
-                  width: "4px",
-                  height: "4px",
-                  background: isLit ? undefined : "#07080b",
-                }}
-              />
-            );
-          })}
-        </div>
+        <div style={{ display: "flex", gap: "3px", marginLeft: "3px", alignItems: "center" }}>{charges}</div>
         <div
           id="hud-m-det-container"
-          className="neo-pressed"
-          style={{
-            width: "36px",
-            height: "6px",
-            borderRadius: "3px",
-            padding: "1px",
-            boxSizing: "border-box",
-            overflow: "hidden",
-            background: "#07080b",
-            marginLeft: "4px",
-            display: "flex",
-            alignItems: "center",
-          }}
+          className="neo-pressed hud-det-track"
+          style={{ width: "36px", height: "6px", marginLeft: "4px" }}
         >
-          <div
-            id="hud-m-det-bar"
-            style={{
-              height: "100%",
-              borderRadius: "1.5px",
-              width: detWidth,
-              transition: "width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.2)",
-              background: "hsl(280, 80%, 65%)",
-              boxShadow: "0 0 4px rgba(168, 85, 24, 0.8)",
-            }}
-          />
+          <div id="hud-m-det-bar" className="hud-det-fill" style={{ width: detWidth }} />
         </div>
       </>
     );
   }
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 10px)", gap: "6px", alignItems: "center", marginTop: "1px", position: "relative" }}>
-      <div style={{ gridColumn: "span 2", display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }}>
-        {[...Array(3)].map((_, i) => {
-          const isLit = i < activeHealCharges;
-          return (
-            <div
-              key={i}
-              id={`hud-d-heal-${i}`}
-              className={`led-dot ${isLit ? "led-yellow" : ""} ${isOverflow ? "led-overflow-wobble" : ""} ${chargeAnims[i]}`}
-              style={{
-                border: "1px solid rgba(0,0,0,0.5)",
-                width: "10px",
-                height: "10px",
-                borderRadius: "25%",
-              }}
-            />
-          );
-        })}
-      </div>
+    <div style={{ display: "flex", gap: "8px", alignItems: "center", position: "relative", height: "10px" }}>
+      <div style={{ display: "flex", gap: "5px", alignItems: "center" }}>{charges}</div>
       <div
         id="hud-d-det-container"
-        className={`neo-pressed ${isPlayingScreen && tutorialStep === 4 ? "det-pulse-highlight" : ""}`}
-        style={{
-          gridColumn: "span 3",
-          width: "100%",
-          height: "10px",
-          borderRadius: "2.5px",
-          padding: "1px",
-          boxSizing: "border-box",
-          overflow: "hidden",
-          background: "#07080b",
-          transition: "border-color 0.3s ease, box-shadow 0.3s ease"
-        }}
+        className={`neo-pressed hud-det-track ${showTip ? "det-pulse-highlight" : ""}`}
+        style={{ width: "58px", height: "8px" }}
       >
-        <div
-          id="hud-d-det-bar"
-          style={{
-            height: "100%",
-            borderRadius: "1.5px",
-            width: detWidth,
-            transition: "width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.2)",
-            background: "hsl(280, 80%, 65%)",
-            boxShadow: "0 0 4px rgba(168, 85, 247, 0.8)",
-          }}
-        />
+        <div id="hud-d-det-bar" className="hud-det-fill" style={{ width: detWidth }} />
       </div>
-      {isPlayingScreen && tutorialStep === 4 && (
-        <div
-          style={{
-            position: "absolute",
-            left: "calc(50px + 36px)",
-            display: "flex",
-            alignItems: "center",
-            pointerEvents: "none",
-            animation: "crt-pulse 1.2s infinite alternate",
-            whiteSpace: "nowrap"
-          }}
-        >
-          <span
-            style={{
-              fontSize: "8px",
-              color: "hsl(280, 100%, 75%)",
-              fontWeight: "bold",
-              letterSpacing: "0.05em"
-            }}
-          >
-            ◄ STRIKE ENEMIES TO CHARGE
-          </span>
+      {attract && <span className="hud-micro-label">STANDBY</span>}
+      {showTip && (
+        <div className="hud-det-tip">
+          <span>◄ STRIKE ENEMIES TO CHARGE</span>
         </div>
       )}
     </div>
   );
 }
 
-// Subcomponent: Boss HP Bar
-function BossHpBar({ isTouchDevice }: { isTouchDevice: boolean }) {
-  const bossHP = useGameplayStore((state) => state.bossHP);
-  const gameResult = useSessionStore((state) => state.gameResult);
-  const isGameOver = gameResult !== "PLAYING";
-  const activeBHP = isGameOver ? 0 : bossHP;
+// ---------------------------------------------------------------------------
+// Boss bar — bound to bossHP, with phase-break notches at the real thresholds.
+// ---------------------------------------------------------------------------
 
-  const bossWidth = Math.max(0, Math.min(100, (activeBHP / UNITS.BOSS_MAX_HP) * 100)) + "%";
+function BossHpBar({ isTouchDevice, attract }: { isTouchDevice: boolean; attract: boolean }) {
+  const bossHP = useGameplayStore((state) => state.bossHP);
+  const activeBHP = Math.max(0, bossHP);
+  const pct = bossPercent(activeBHP);
+  const bossWidth = `${attract ? 0 : (activeBHP / UNITS.BOSS_MAX_HP) * 100}%`;
+  const phase = phaseForBossHP(activeBHP);
+
+  const notches = [UNITS.BOSS_PHASE_2_HP_PCT, UNITS.BOSS_PHASE_3_HP_PCT].map((p) => (
+    <span key={p} className="hud-boss-notch" style={{ left: `${p * 100}%` }} />
+  ));
 
   if (isTouchDevice) {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-        <span style={{ fontSize: "10px", color: "var(--signal-red)", fontWeight: "bold", display: "flex", alignItems: "center", gap: "4px" }}>
-          BOSS
+        <span style={{ fontSize: "10px", color: "var(--signal-red)", fontWeight: "bold" }}>
+          {attract ? "BOSS" : `${pct}%`}
         </span>
         <div
           id="hud-m-boss-container"
-          className="neo-pressed"
-          style={{
-            width: "80px",
-            height: "8px",
-            borderRadius: "3px",
-            padding: "1px",
-            boxSizing: "border-box",
-            overflow: "hidden",
-          }}
+          className={`neo-pressed hud-boss-track ${attract ? "is-attract" : ""}`}
+          style={{ width: "80px", height: "8px" }}
         >
           <div
             id="hud-m-boss-bar"
-            className={activeBHP > 0 ? "led-red" : ""}
-            style={{
-              height: "100%",
-              borderRadius: "1.5px",
-              width: bossWidth,
-              transition: "width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.2)",
-            }}
+            className={`hud-boss-fill ${activeBHP > 0 ? "led-red" : ""}`}
+            style={{ width: bossWidth }}
           />
+          {notches}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="hud-panel-block" style={{ alignItems: "flex-end" }}>
-      <span className="hud-panel-title hud-panel-title-red" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-        <Skull size={14} style={{ color: "var(--signal-red)", flexShrink: 0 }} />
-        
-        BOSS HP
+    <div className="hud-panel-block" style={{ alignItems: "flex-end", gap: "6px" }}>
+      <span className="hud-panel-title hud-panel-title-red hud-title-row">
+        {BOSS_NAME}
+        <Skull size={12} style={{ color: "var(--signal-red)", flexShrink: 0 }} />
       </span>
-      <div
-        id="hud-d-boss-container"
-        className="neo-pressed"
-        style={{
-          width: "160px",
-          height: "10px",
-          borderRadius: "4px",
-          padding: "1px",
-          boxSizing: "border-box",
-          overflow: "hidden",
-        }}
-      >
+      <div className="hud-title-row">
+        <span className={`hud-num ${attract ? "is-dim" : "is-red"}`}>
+          {attract ? "IDLE" : activeBHP > 0 ? `${pct}%` : "DOWN"}
+        </span>
         <div
-          id="hud-d-boss-bar"
-          className={activeBHP > 0 ? "led-red" : ""}
-          style={{
-            height: "100%",
-            borderRadius: "2px",
-            width: bossWidth,
-            transition: "width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.2)",
-          }}
-        />
+          id="hud-d-boss-container"
+          className={`neo-pressed hud-boss-track ${attract ? "is-attract" : ""}`}
+          style={{ width: "128px", height: "10px" }}
+        >
+          <div
+            id="hud-d-boss-bar"
+            className={`hud-boss-fill ${activeBHP > 0 ? "led-red" : ""} ${!attract && phase === 3 && activeBHP > 0 ? "is-critical" : ""}`}
+            style={{ width: bossWidth }}
+          />
+          {notches}
+        </div>
       </div>
     </div>
   );
 }
 
+// ---------------------------------------------------------------------------
+// Centre slot
+// ---------------------------------------------------------------------------
+
+/** Each state is keyed, so a state change remounts the card and replays its short CSS entrance (no exit wait: the HUD never lags the game). */
+function CentreCard({
+  tone,
+  top,
+  main,
+  pulse,
+}: {
+  tone: "neutral" | "red" | "green" | "break";
+  top: ReactNode;
+  main: ReactNode;
+  pulse?: boolean;
+}) {
+  return (
+    <div className={`hud-centre-card tone-${tone} ${pulse ? "is-pulse" : ""}`}>
+      <span className="hud-centre-top">{top}</span>
+      <span className="hud-centre-main">{main}</span>
+    </div>
+  );
+}
+
+function PhaseSegments({ phase }: { phase: BossPhase }) {
+  return (
+    <span className="hud-phase-segs" aria-hidden>
+      {([1, 2, 3] as BossPhase[]).map((p) => (
+        <i key={p} className={`${p <= phase ? "is-on" : ""} ${p === phase ? "is-current" : ""}`} />
+      ))}
+    </span>
+  );
+}
+
+function getActionKeyDisplay(action: Action): string {
+  const keys = settingsManager.getKeyMap()[action] || [];
+  const rawKey = keys[0] || "";
+  const named: Record<string, string> = {
+    Space: "X",
+    ArrowLeft: "◄",
+    ArrowRight: "►",
+    ArrowUp: "▲",
+    ArrowDown: "▼",
+    Period: ".",
+    Comma: ",",
+    Slash: "/",
+  };
+  return named[rawKey] ?? rawKey.replace(/^Key/, "").toUpperCase();
+}
+
+function TutorialCard({
+  step,
+  calibratedKeys,
+  phase,
+}: {
+  step: number;
+  calibratedKeys: Record<Action, boolean>;
+  phase: BossPhase;
+}) {
+  const header = (title: string) => (
+    <span className="hud-centre-top hud-tutorial-top">
+      <span className="hud-phase-chip">PHASE {ROMAN[phase]}</span>
+      {title}
+    </span>
+  );
+  const row = (children: ReactNode) => <div className="hud-tutorial-row">{children}</div>;
+
+  return (
+    <div className="hud-centre-card tone-neutral hud-tutorial-card">
+      {step === 0 && (
+        <>
+          {header("CALIBRATE CABINET MATRIX")}
+          {row(
+            <>
+              <div style={{ display: "flex", gap: "4px" }}>
+                {(["DASH", "JUMP", "ATTACK"] as Action[]).map((act) => (
+                  <div key={act} className={`keycap-box ${calibratedKeys[act] ? "keycap-used" : ""}`}>
+                    {getActionKeyDisplay(act)}
+                  </div>
+                ))}
+              </div>
+              <div style={{ width: "1px", height: "14px", background: "rgba(255,255,255,0.15)" }} />
+              <div style={{ display: "flex", gap: "4px" }}>
+                {(["MOVE_LEFT", "MOVE_UP", "MOVE_DOWN", "MOVE_RIGHT"] as Action[]).map((act) => (
+                  <div key={act} className={`keycap-box ${calibratedKeys[act] ? "keycap-used" : ""}`}>
+                    {getActionKeyDisplay(act)}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      {step === 1 && (
+        <>
+          {header("COMBO 1/4 · UP DASH")}
+          {row(
+            <>
+              <span>HOLD</span>
+              <div className="keycap-box keycap-used">{getActionKeyDisplay("MOVE_UP")}</div>
+              <span>+ PRESS</span>
+              <div className="keycap-box keycap-used">{getActionKeyDisplay("DASH")}</div>
+            </>
+          )}
+        </>
+      )}
+      {step === 2 && (
+        <>
+          {header("COMBO 2/4 · CHARGE SHOT")}
+          {row(
+            <>
+              <span>HOLD</span>
+              <div className="keycap-box keycap-used">{getActionKeyDisplay("ATTACK")}</div>
+              <span>TO CHARGE, THEN RELEASE</span>
+            </>
+          )}
+        </>
+      )}
+      {step === 3 && (
+        <>
+          {header("COMBO 3/4 · PLATFORM DROP")}
+          {row(
+            <>
+              <span>ON ONE-WAY, HOLD</span>
+              <div className="keycap-box keycap-used">{getActionKeyDisplay("MOVE_DOWN")}</div>
+              <span>+ PRESS</span>
+              <div className="keycap-box keycap-used">{getActionKeyDisplay("JUMP")}</div>
+            </>
+          )}
+        </>
+      )}
+      {step === 4 && (
+        <>
+          {header("COMBO 4/4 · RESOLVE HEAL")}
+          {row(
+            <>
+              <span>ON SOLID GROUND, HOLD</span>
+              <div className="keycap-box keycap-used">{getActionKeyDisplay("MOVE_DOWN")}</div>
+              <span>+ PRESS</span>
+              <div className="keycap-box keycap-used">{getActionKeyDisplay("JUMP")}</div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+interface CentreSlotProps {
+  battle: BattleState;
+  phaseBreak: boolean;
+  showTutorial: boolean;
+  tutorialStep: number;
+  calibratedKeys: Record<Action, boolean>;
+  compact: boolean;
+}
+
+function CentreSlot({ battle, phaseBreak, showTutorial, tutorialStep, calibratedKeys, compact }: CentreSlotProps) {
+  const bossHP = useGameplayStore((s) => s.bossHP);
+  const stageIndex = useSessionStore((s) => s.currentStageIndex);
+  const phase = phaseForBossHP(Math.max(0, bossHP));
+  const arena = phaseArenaName(stageIndex, phase);
+
+  let card: ReactNode;
+  let key: string;
+  if (battle === "attract") {
+    key = "attract";
+    card = (
+      <CentreCard
+        tone="neutral"
+        top={<span className="hud-blink">FREE PLAY · CABINET 01</span>}
+        main={
+          <>
+            AWAITING CHALLENGER
+            <span className="hud-caret" />
+          </>
+        }
+      />
+    );
+  } else if (battle === "victory" || battle === "defeat") {
+    const snap = runStats.snapshot();
+    key = battle;
+    card =
+      battle === "victory" ? (
+        <CentreCard
+          tone="green"
+          top={`RUN COMPLETE · CLEAR ${formatClock(snap.clearSeconds)}`}
+          main={`VICTORY · RANK ${snap.grade}`}
+        />
+      ) : (
+        <CentreCard
+          tone="red"
+          top={`RUN FAILED · PHASE ${ROMAN[snap.phaseReached]}`}
+          main={`DEFEAT · BOSS AT ${snap.bossPct}%`}
+        />
+      );
+  } else if (battle === "bossDown") {
+    key = "boss-down";
+    card = (
+      <CentreCard
+        tone="green"
+        pulse
+        top={<span className="hud-red-text">{BOSS_NAME} · CORE BREACHED</span>}
+        main="SOVEREIGN BROKEN"
+      />
+    );
+  } else if (battle === "playerDown") {
+    key = "player-down";
+    card = <CentreCard tone="red" pulse top={`INTEGRITY 0/${UNITS.PLAYER_MAX_HP}`} main="SHAPE COLLAPSED" />;
+  } else if (phaseBreak) {
+    key = `break-${phase}`;
+    card = (
+      <CentreCard
+        tone="break"
+        pulse
+        top={
+          <>
+            <PhaseSegments phase={phase} />
+            PHASE {ROMAN[phase]} · BOSS FORM SHIFT
+          </>
+        }
+        main={compact ? `PHASE ${ROMAN[phase]}` : arena}
+      />
+    );
+  } else if (showTutorial && !compact) {
+    key = `tutorial-${tutorialStep}`;
+    card = <TutorialCard step={tutorialStep} calibratedKeys={calibratedKeys} phase={phase} />;
+  } else {
+    key = `phase-${phase}`;
+    card = (
+      <CentreCard
+        tone="neutral"
+        top={
+          <>
+            <PhaseSegments phase={phase} />
+            <span className="hud-red-text">PHASE {ROMAN[phase]}</span>
+            <span className="hud-dim-text">/ III</span>
+          </>
+        }
+        main={compact ? arena.replace(/^THE /, "") : arena}
+      />
+    );
+  }
+
+  return (
+    <div key={key} className="hud-centre-enter">
+      {card}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Panel
+// ---------------------------------------------------------------------------
+
 export function HudPanel({ isTouchDevice, isPlayingScreen }: HudPanelProps) {
-  const [bannerText, setBannerText] = useState<string | null>(null);
-  const phaseRef = useRef(1);
+  const [phaseBreak, setPhaseBreak] = useState(false);
   const [isHurtShaking, setIsHurtShaking] = useState(false);
+  const [engaged, setEngaged] = useState(false);
+  const breakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hurtTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { tutorialStep, calibratedKeys, setTutorialStep, calibrateKey, resetTutorial } = useTutorialStore();
 
   const retryCount = useSessionStore((state) => state.retryCount);
   const currentScreen = useSessionStore((state) => state.currentScreen);
+  const battle = useBattleState();
+  const attract = !isPlayingScreen;
 
   useEffect(() => {
-    const unsubPhase = eventBroker.subscribe("BOSS_PHASE_SHIFT", () => {
-      phaseRef.current += 1;
-      setBannerText(`PHASE ${phaseRef.current}`);
-      setTimeout(() => {
-        setBannerText(null);
-      }, 2800);
-    });
-
-    const unsubHurt = eventBroker.subscribe("PLAYER_HURT", () => {
-      setIsHurtShaking(true);
-      setTimeout(() => setIsHurtShaking(false), 180);
-    });
-
-    // A stage reload (retry, warp, QA restore) must restart the phase count or the banner drifts.
-    const unsubReset = eventBroker.subscribe("SESSION_RESET", () => {
-      phaseRef.current = 1;
-      setBannerText(null);
-    });
-
+    const clearBreak = () => {
+      if (breakTimerRef.current !== null) clearTimeout(breakTimerRef.current);
+      breakTimerRef.current = null;
+    };
+    const unsubs = [
+      eventBroker.subscribe("BOSS_PHASE_SHIFT", () => {
+        setEngaged(true);
+        setPhaseBreak(true);
+        clearBreak();
+        breakTimerRef.current = setTimeout(() => {
+          breakTimerRef.current = null;
+          setPhaseBreak(false);
+        }, PHASE_BREAK_MS);
+      }),
+      eventBroker.subscribe("PLAYER_HURT", () => {
+        setEngaged(true);
+        setIsHurtShaking(true);
+        if (hurtTimerRef.current !== null) clearTimeout(hurtTimerRef.current);
+        hurtTimerRef.current = setTimeout(() => setIsHurtShaking(false), 180);
+      }),
+      // The calibration tutorial is a pre-fight ritual: once blows are traded or the boss commits to its
+      // first attack, the centre slot belongs to the fight and the tutorial never returns this run.
+      eventBroker.subscribe("BOSS_HURT", () => setEngaged(true)),
+      eventBroker.subscribe("MINION_HURT", () => setEngaged(true)),
+      eventBroker.subscribe("BOSS_TELEGRAPH", () => setEngaged(true)),
+      // A stage reload (retry, warp, QA restore) restarts the run.
+      eventBroker.subscribe("SESSION_RESET", () => {
+        clearBreak();
+        setPhaseBreak(false);
+        setEngaged(false);
+      }),
+    ];
     return () => {
-      unsubPhase();
-      unsubHurt();
-      unsubReset();
+      unsubs.forEach((u) => u());
+      clearBreak();
+      if (hurtTimerRef.current !== null) clearTimeout(hurtTimerRef.current);
     };
   }, []);
 
@@ -485,42 +689,22 @@ export function HudPanel({ isTouchDevice, isPlayingScreen }: HudPanelProps) {
     };
   }, [isPlayingScreen, isTouchDevice, tutorialStep, setTutorialStep]);
 
-  useEffect(() => {
-    if (isPlayingScreen && !isTouchDevice && tutorialStep === 4) {
-      const state = useGameplayStore.getState();
-      if (state.healingCharges === 0) {
-        state.setHealingCharges(3);
-      }
-    }
-  }, [isPlayingScreen, isTouchDevice, tutorialStep]);
-
-  const getActionKeyDisplay = (action: Action): string => {
-    const keys = settingsManager.getKeyMap()[action] || [];
-    const rawKey = keys[0] || "";
-    
-    if (rawKey === "Space") return "X";
-    if (rawKey === "ArrowLeft") return "◄";
-    if (rawKey === "ArrowRight") return "►";
-    if (rawKey === "ArrowUp") return "▲";
-    if (rawKey === "ArrowDown") return "▼";
-    if (rawKey === "Period") return ".";
-    if (rawKey === "Comma") return ",";
-    if (rawKey === "Slash") return "/";
-    if (rawKey === "KeyA") return "A";
-    if (rawKey === "KeyW") return "W";
-    if (rawKey === "KeyS") return "S";
-    if (rawKey === "KeyD") return "D";
-    if (rawKey === "KeyZ") return "Z";
-    if (rawKey === "KeyX") return "X";
-    if (rawKey === "KeyC") return "C";
-    
-    return rawKey.replace(/^Key/, "").toUpperCase();
-  };
+  const showTutorial = isPlayingScreen && !isTouchDevice && tutorialStep < 5 && !engaged && battle === "live";
+  const centre = (
+    <CentreSlot
+      battle={battle}
+      phaseBreak={phaseBreak && battle === "live"}
+      showTutorial={showTutorial}
+      tutorialStep={tutorialStep}
+      calibratedKeys={calibratedKeys}
+      compact={isTouchDevice}
+    />
+  );
 
   if (isTouchDevice) {
     return (
       <div
-        className={`cabinet-status-panel neo-pressed ${isHurtShaking ? "hud-shaking" : ""}`}
+        className={`cabinet-status-panel neo-pressed ${attract ? "hud-attract" : ""} ${isHurtShaking ? "hud-shaking" : ""}`}
         style={{
           display: "flex",
           justifyContent: "space-between",
@@ -534,255 +718,29 @@ export function HudPanel({ isTouchDevice, isPlayingScreen }: HudPanelProps) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-          <PlayerHpDisplay isTouchDevice={isTouchDevice} />
-          <HealingAndDetermination
-            isTouchDevice={isTouchDevice}
-            isPlayingScreen={isPlayingScreen}
-            tutorialStep={tutorialStep}
-          />
+          <PlayerHpDisplay isTouchDevice attract={attract} />
+          <HealingAndDetermination isTouchDevice attract={attract} showTip={false} />
         </div>
-
-        <AnimatePresence mode="wait">
-          {bannerText ? (
-            <motion.span
-              key="phase-warning-touch"
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 1.1, opacity: 0 }}
-              style={{
-                fontSize: "11px",
-                color: "var(--signal-yellow)",
-                fontWeight: "bold",
-                letterSpacing: "0.12em",
-                textShadow: "0 0 6px var(--signal-yellow-glow)",
-                textTransform: "uppercase",
-                background: "rgba(234, 179, 8, 0.15)",
-                border: "1px solid rgba(234, 179, 8, 0.3)",
-                padding: "4px 10px",
-                borderRadius: "6px",
-                display: "inline-flex",
-                alignItems: "center"
-              }}
-            >
-              <AlertTriangle size={11} style={{ marginRight: "4px", flexShrink: 0 }} /> {bannerText}
-            </motion.span>
-          ) : (
-            <motion.span
-              key="box-battle-touch"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              style={{ fontSize: "9px", color: "#718096", fontWeight: "bold", letterSpacing: "0.1em" }}
-            >
-              BOX BATTLE
-            </motion.span>
-          )}
-        </AnimatePresence>
-
-        <BossHpBar isTouchDevice={isTouchDevice} />
+        <div className="hud-centre-slot is-compact">{centre}</div>
+        <BossHpBar isTouchDevice attract={attract} />
       </div>
     );
   }
 
   return (
-    <div className={`cabinet-status-panel neo-pressed ${isHurtShaking ? "hud-shaking" : ""}`}>
-      <div className="hud-panel-block" style={{ gap: "4px" }}>
-        <PlayerHpDisplay isTouchDevice={isTouchDevice} />
-        <HealingAndDetermination
-          isTouchDevice={isTouchDevice}
-          isPlayingScreen={isPlayingScreen}
-          tutorialStep={tutorialStep}
-        />
+    <div
+      className={`cabinet-status-panel neo-pressed ${attract ? "hud-attract" : ""} ${isHurtShaking ? "hud-shaking" : ""}`}
+    >
+      <div className="hud-panel-block hud-side-block" style={{ gap: "6px" }}>
+        <PlayerHpDisplay isTouchDevice={false} attract={attract} />
+        <HealingAndDetermination isTouchDevice={false} attract={attract} showTip={showTutorial && tutorialStep === 4} />
       </div>
 
-      <div className="hud-panel-block" style={{ alignItems: "center", justifyContent: "center", minWidth: "350px", position: "relative" }}>
-        <AnimatePresence mode="wait">
-          {isPlayingScreen && bannerText ? (
-            <motion.div
-              key="phase-warning"
-              initial={{ scale: 0.8, opacity: 0, y: -5 }}
-              animate={{ scale: 1, opacity: 1, y: 0, transition: { type: "spring", stiffness: 350, damping: 15 } }}
-              exit={{ scale: 1.15, opacity: 0, transition: { duration: 0.15 } }}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                border: "1.5px solid var(--signal-yellow)",
-                background: "rgba(12, 13, 17, 0.95)",
-                padding: "0 16px",
-                borderRadius: "6px",
-                boxShadow: "0 0 12px rgba(234, 179, 8, 0.2), inset 0 0 6px rgba(234, 179, 8, 0.1)",
-                color: "var(--signal-yellow)",
-                fontWeight: "bold",
-                textShadow: "0 0 8px var(--signal-yellow-glow)",
-                letterSpacing: "0.12em",
-                fontSize: "12px",
-                textTransform: "uppercase",
-                height: "44px",
-                boxSizing: "border-box"
-              }}
-            >
-              <AlertTriangle size={18} style={{ color: "var(--signal-yellow)", flexShrink: 0, animation: "crt-pulse 1s infinite alternate" }} />
-              <span>WARNING: {bannerText}</span>
-            </motion.div>
-          ) : isPlayingScreen && tutorialStep < 5 ? (
-            <motion.div
-              key={`tutorial-step-${tutorialStep}`}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2, ease: "easeInOut" }}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "2px",
-                border: "1px solid rgba(255, 255, 255, 0.04)",
-                background: "rgba(7, 8, 11, 0.9)",
-                padding: "2px 16px",
-                borderRadius: "6px",
-                boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.01), 0 4px 10px rgba(0, 0, 0, 0.6)",
-                minWidth: "320px",
-                height: "44px",
-                boxSizing: "border-box"
-              }}
-            >
-              {tutorialStep === 0 && (
-                <>
-                  <span style={{ fontSize: "9px", color: "var(--signal-yellow)", fontWeight: "bold", letterSpacing: "0.15em", textTransform: "uppercase" }}>
-                    CALIBRATE CABINET MATRIX
-                  </span>
-                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                    <div style={{ display: "flex", gap: "4px" }}>
-                      {(["DASH", "JUMP", "ATTACK"] as Action[]).map((act) => (
-                        <div key={act} className={`keycap-box ${calibratedKeys[act] ? "keycap-used" : ""}`}>
-                          {getActionKeyDisplay(act)}
-                        </div>
-                      ))}
-                    </div>
-                    <div style={{ width: "1px", height: "14px", background: "rgba(255,255,255,0.15)" }} />
-                    <div style={{ display: "flex", gap: "4px" }}>
-                      {(["MOVE_LEFT", "MOVE_UP", "MOVE_DOWN", "MOVE_RIGHT"] as Action[]).map((act) => (
-                        <div key={act} className={`keycap-box ${calibratedKeys[act] ? "keycap-used" : ""}`}>
-                          {getActionKeyDisplay(act)}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
+      <div className="hud-centre-slot">{centre}</div>
 
-              {tutorialStep === 1 && (
-                <>
-                  <span style={{ fontSize: "10px", color: "var(--signal-green)", fontWeight: "bold", letterSpacing: "0.15em", textTransform: "uppercase" }}>
-                    COMBO 1/4: UP DASH
-                  </span>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", color: "#e2e8f0" }}>
-                    <span>HOLD</span>
-                    <div className="keycap-box keycap-used">{getActionKeyDisplay("MOVE_UP")}</div>
-                    <span>+ PRESS</span>
-                    <div className="keycap-box keycap-used">{getActionKeyDisplay("DASH")}</div>
-                  </div>
-                </>
-              )}
-
-              {tutorialStep === 2 && (
-                <>
-                  <span style={{ fontSize: "10px", color: "var(--signal-green)", fontWeight: "bold", letterSpacing: "0.15em", textTransform: "uppercase" }}>
-                    COMBO 2/4: CHARGE SHOT
-                  </span>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", color: "#e2e8f0" }}>
-                    <span>HOLD</span>
-                    <div className="keycap-box keycap-used">{getActionKeyDisplay("ATTACK")}</div>
-                    <span>TO CHARGE, THEN RELEASE</span>
-                  </div>
-                </>
-              )}
-
-              {tutorialStep === 3 && (
-                <>
-                  <span style={{ fontSize: "10px", color: "var(--signal-green)", fontWeight: "bold", letterSpacing: "0.15em", textTransform: "uppercase" }}>
-                    COMBO 3/4: ONE-WAY PLATFORM DROP
-                  </span>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", color: "#e2e8f0" }}>
-                    <span>ON ONE-WAY PLATFORM, HOLD</span>
-                    <div className="keycap-box keycap-used">{getActionKeyDisplay("MOVE_DOWN")}</div>
-                    <span>+ PRESS</span>
-                    <div className="keycap-box keycap-used">{getActionKeyDisplay("JUMP")}</div>
-                  </div>
-                </>
-              )}
-
-              {tutorialStep === 4 && (
-                <>
-                  <span style={{ fontSize: "10px", color: "var(--signal-green)", fontWeight: "bold", letterSpacing: "0.15em", textTransform: "uppercase" }}>
-                    COMBO 4/4: DETERMINATION HEAL
-                  </span>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", color: "#e2e8f0" }}>
-                    <span>ON SOLID PLATFORM, HOLD</span>
-                    <div className="keycap-box keycap-used">{getActionKeyDisplay("MOVE_DOWN")}</div>
-                    <span>+ PRESS</span>
-                    <div className="keycap-box keycap-used">{getActionKeyDisplay("JUMP")}</div>
-                  </div>
-                </>
-              )}
-            </motion.div>
-          ) : isPlayingScreen ? (
-            <motion.div
-              key="box-battle-default"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "10px",
-                border: "1px solid rgba(255, 255, 255, 0.04)",
-                background: "rgba(7, 8, 11, 0.9)",
-                padding: "2px 16px",
-                borderRadius: "6px",
-                boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.01), 0 4px 10px rgba(0, 0, 0, 0.6)",
-                height: "44px",
-                boxSizing: "border-box"
-              }}
-            >
-              <div
-                style={{
-                  width: "6px",
-                  height: "6px",
-                  background: "rgba(34, 197, 94, 0.45)",
-                  boxShadow: "0 0 6px rgba(34, 197, 94, 0.35)",
-                }}
-              />
-              <span
-                style={{
-                  fontSize: "16px",
-                  color: "rgba(34, 197, 94, 0.8)",
-                  fontWeight: 900,
-                  letterSpacing: "0.3em",
-                  textShadow: "0 0 8px rgba(34, 197, 94, 0.35)",
-                  textTransform: "uppercase",
-                  lineHeight: "1",
-                }}
-              >
-                BOX BATTLE
-              </span>
-              <div
-                style={{
-                  width: "6px",
-                  height: "6px",
-                  background: "rgba(34, 197, 94, 0.45)",
-                  boxShadow: "0 0 6px rgba(34, 197, 94, 0.35)",
-                }}
-              />
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+      <div className="hud-side-block hud-side-right">
+        <BossHpBar isTouchDevice={false} attract={attract} />
       </div>
-
-      <BossHpBar isTouchDevice={isTouchDevice} />
     </div>
   );
 }

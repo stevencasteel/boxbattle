@@ -1,28 +1,15 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { eventBroker } from "@/core/eventBroker";
 import { useGameplayStore } from "@/store/useGameStore";
 import { HazardSystem } from "@/core/systems/HazardSystem";
 
-export function useEngineSubscriptions(
-  triggerDialogue: (speaker: "player" | "boss", text: string) => void,
-  resetDialogues: () => void
-) {
-  const triggerRef = useRef(triggerDialogue);
-  const resetRef = useRef(resetDialogues);
-
-  useEffect(() => {
-    triggerRef.current = triggerDialogue;
-    resetRef.current = resetDialogues;
-  });
-
+/**
+ * App-level engine bridges that feed gameplay stores. Dialogue is subscribed by the dialogue
+ * console itself (useGameDialogue) so typewriter ticks never re-render the whole cabinet.
+ */
+export function useEngineSubscriptions() {
   useEffect(() => {
     const unsubs = [
-      eventBroker.subscribe("DIALOGUE_TRIGGERED", ({ speaker, text }) => {
-        triggerRef.current(speaker, text);
-      }),
-      eventBroker.subscribe("CLEAR_DIALOGUES", () => {
-        resetRef.current();
-      }),
       eventBroker.subscribe("PLAYER_LANDED", () => {
         useGameplayStore.getState().resetCombo();
       }),

@@ -22,8 +22,20 @@ export function TitleScreen({
 }: TitleScreenProps) {
   return (
     <MenuContainer hasGridOverlay>
-      <div className="system-tag">WELCOME TO THE GAUNTLET</div>
-      <MenuHeader title="BOX BATTLE" subtitle="RETRO ACTION GAME" />
+      <div className="system-tag">
+        <span className="system-tag-led" />
+        THE SOVEREIGN CRUCIBLE · CABINET 01
+      </div>
+      <MenuHeader
+        title="BOX BATTLE"
+        subtitle="A PRECISION BOSS GAUNTLET"
+        tagline={
+          <>
+            <span className="title-tagline-square" aria-hidden />
+            YOU ARE THE ONLY PERFECT SQUARE. KEEP YOUR EDGES TRUE.
+          </>
+        }
+      />
 
       <div className="title-screen-center">
         <div className="btn-container-overhauled">
@@ -34,7 +46,7 @@ export function TitleScreen({
             onClick={onPlay}
             leftIcon={<Gamepad2 size={18} strokeWidth={2} />}
             mainLabel="PLAY GAME"
-            subLabel="CHOOSE A SAVE SLOT TO BEGIN"
+            subLabel="CHOOSE A SAVE SLOT · ENTER THE CRUCIBLE"
           />
 
           <MenuButton
@@ -44,7 +56,7 @@ export function TitleScreen({
             onClick={onSettings}
             leftIcon={<Sliders size={18} strokeWidth={2} />}
             mainLabel="SETTINGS"
-            subLabel="ADJUST SOUNDS AND CONTROLS"
+            subLabel="TUNE AUDIO MIX AND REBIND CONTROLS"
           />
 
           <MenuButton
@@ -54,7 +66,7 @@ export function TitleScreen({
             onClick={onCredits}
             leftIcon={<Award size={18} strokeWidth={2} />}
             mainLabel="CREDITS"
-            subLabel="GAME CREATOR AND DETAILS"
+            subLabel="THE MAKERS BEHIND THE CABINET"
           />
 
           <MenuButton

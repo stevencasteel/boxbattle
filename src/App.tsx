@@ -6,7 +6,6 @@ import { useSaveSlots } from "@/hooks/useSaveSlots";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
 import { useBootSequence, BootStage } from "@/hooks/useBootSequence";
 import { useGameplayStore, useSessionStore, SCREEN_DEPTHS } from "@/store/useGameStore";
-import { useGameDialogue } from "@/hooks/useGameDialogue";
 import { useMenuKeyboardNavigation } from "@/hooks/useMenuKeyboardNavigation";
 
 import { TitleScreen } from "@/components/menus/TitleScreen";
@@ -92,8 +91,6 @@ export default function App() {
   } = useSaveSlots();
 
   const { audio, handleVolumeChange, resetSettings } = useAudioSettings();
-  const { playerDialogue, bossDialogue, triggerDialogue, resetDialogues } = useGameDialogue();
-
   const [rebindTarget, setRebindTarget] = useState<{ action: Action; index: number } | null>(null);
 
   const [isTouchDevice] = useState<boolean>(() => {
@@ -145,7 +142,7 @@ export default function App() {
 
   useMusicLifecycle(isPlayingScreen);
   useFirstGesture(reloadSaveSlots);
-  useEngineSubscriptions(triggerDialogue, resetDialogues);
+  useEngineSubscriptions();
   useRebindCapture(rebindTarget, setRebindTarget, reloadSaveSlots);
 
   const playHoverTick = () => {
@@ -182,12 +179,6 @@ export default function App() {
       prevScreenRef.current = currentScreen;
     }
   }, [currentScreen]);
-
-  useEffect(() => {
-    if (!isPlayingScreen) {
-      resetDialogues();
-    }
-  }, [isPlayingScreen, resetDialogues]);
 
   useMenuKeyboardNavigation(menuCtxRef, setRebindTarget, currentScreen, gameResult, rebindTarget);
 
@@ -381,7 +372,7 @@ export default function App() {
           </div>
 
           {currentScreen !== "SOURCE_VIEW" && (
-            <DialogueConsole playerDialogue={playerDialogue} bossDialogue={bossDialogue} isTouchDevice={isTouchDevice} />
+            <DialogueConsole isTouchDevice={isTouchDevice} />
           )}
 
           {isPlayingScreen && isTouchDevice && <TouchOverlay />}

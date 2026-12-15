@@ -15,7 +15,8 @@ const TAU = Math.PI * 2;
 const BOSS_SHARD = "hsl(352, 92%, 58%)";
 const BOSS_CRIMSON = "hsl(346, 88%, 52%)";
 /** Launch radius of radial patterns; the telegraph lanes start here. */
-const RING_LAUNCH = 58;
+/** Ring attacks launch (and telegraph) just outside the 88px boss body and its blade ornaments. */
+const RING_LAUNCH = 92;
 /** Phase 3 widens the GAP_RING gap a touch: three rings must share one readable lane. */
 const GAP_P3 = 0.3;
 
@@ -317,7 +318,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
         break;
       }
       case "SATELLITE_TAX":
-        tg.warn({ kind: "ring", x: bx, y: by, radius: 50, spokes: 6, spokeOffset: 0 }, t);
+        tg.warn({ kind: "ring", x: bx, y: by, radius: RING_LAUNCH, spokes: 6, spokeOffset: 0 }, t);
         break;
       case "GAP_RING": {
         const leadTime = 0.3;

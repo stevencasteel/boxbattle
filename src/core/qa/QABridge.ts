@@ -295,6 +295,11 @@ class QABridgeImpl {
     phaseBreak: () => {
       this.restoreState();
       this.stepSim(2.0);
+      // Break mid-combat: a committed ring is in flight so the projectile wipe has something to wipe.
+      this.placePlayer(200, 880, 1);
+      this.forceBossAttack("APHELION_RING");
+      this.stepUntil(() => !this.isBossWindingUp(), 2);
+      this.stepSim(0.15);
       this.setBossHP(Math.floor(UNITS.BOSS_MAX_HP * UNITS.BOSS_PHASE_2_HP_PCT) + 1);
       this.hitBoss(1);
       this.stepSim(0.7);

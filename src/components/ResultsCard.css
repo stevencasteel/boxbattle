@@ -1,0 +1,451 @@
+/* Results card: on-brand victory / defeat debrief inside the cabinet screen. */
+
+.results-overlay {
+  --accent: var(--signal-green);
+  --accent-rgb: 34, 197, 94;
+  --accent-soft: #86efac;
+  position: absolute;
+  inset: 0;
+  z-index: 99;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  overflow: hidden;
+  /*
+   * Opaque debrief screen: the arena canvas is hidden underneath (GameArena), so every reveal frame
+   * composites only this static backdrop. Scanlines + a faint crucible grid are baked into the background.
+   */
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.26) 2px 4px),
+    radial-gradient(
+      ellipse at 50% 34%,
+      rgba(var(--accent-rgb), 0.16),
+      rgba(var(--accent-rgb), 0.03) 42%,
+      rgba(0, 0, 0, 0) 70%
+    ),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 32px 32px,
+    #06070a;
+}
+
+.results-overlay.is-defeat {
+  --accent: var(--signal-red);
+  --accent-rgb: 239, 68, 68;
+  --accent-soft: #fca5a5;
+}
+
+/* Victory: static light rays fanning from the title (painted once; never animated). */
+.results-overlay.is-victory {
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.26) 2px 4px),
+    radial-gradient(ellipse at 50% 34%, rgba(6, 7, 10, 0) 18%, rgba(6, 7, 10, 0.7) 52%, #06070a 78%),
+    radial-gradient(ellipse at 50% 34%, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.04) 40%, rgba(0, 0, 0, 0) 66%),
+    repeating-conic-gradient(from 0deg at 50% 34%, rgba(var(--accent-rgb), 0.11) 0deg 3deg, rgba(0, 0, 0, 0) 3deg 15deg),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 32px 32px,
+    #06070a;
+}
+
+/* Defeat: the light drains downward. */
+.results-overlay.is-defeat {
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.26) 2px 4px),
+    radial-gradient(ellipse at 50% 34%, rgba(var(--accent-rgb), 0.14), rgba(var(--accent-rgb), 0.03) 42%, rgba(0, 0, 0, 0) 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(var(--accent-rgb), 0.08) 100%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px) 0 0 / 32px 32px,
+    #06070a;
+}
+
+.results-card {
+  position: relative;
+  z-index: 2;
+  width: 500px;
+  max-width: 92%;
+  box-sizing: border-box;
+  padding: 18px 24px 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(16, 19, 25, 0.97), rgba(10, 12, 16, 0.97));
+  border: 1.5px solid rgba(var(--accent-rgb), 0.38);
+  box-shadow:
+    0 0 34px rgba(var(--accent-rgb), 0.16),
+    inset 0 0 22px rgba(var(--accent-rgb), 0.07),
+    0 18px 40px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  will-change: transform;
+  animation: results-card-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+@keyframes results-card-in {
+  from {
+    transform: translateY(14px) scale(0.94);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Corner brackets: cabinet-bezel framing. */
+.results-card::before,
+.results-card::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(var(--accent-rgb), 0.7);
+  pointer-events: none;
+}
+
+.results-card::before {
+  top: 8px;
+  left: 8px;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 6px 0 0 0;
+}
+
+.results-card::after {
+  bottom: 8px;
+  right: 8px;
+  border-left: none;
+  border-top: none;
+  border-radius: 0 0 6px 0;
+}
+
+.results-kicker {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 14px;
+  font-size: 9px;
+  font-weight: bold;
+  letter-spacing: 0.24em;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.results-kicker-slot {
+  color: var(--accent-soft);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+
+/* ---- title ---- */
+
+.results-title-block {
+  text-align: center;
+  opacity: 0;
+}
+
+.results-title-block.is-in {
+  animation: results-title-slam 0.5s cubic-bezier(0.2, 1.4, 0.35, 1) both;
+}
+
+@keyframes results-title-slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Static chromatic split + glow: no infinite animation inside the overlay (each one forces a full recomposite). */
+.results-title {
+  margin: 0;
+  padding-left: 0.26em;
+  font-size: 58px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0.26em;
+  color: var(--accent);
+  text-shadow:
+    -2px 0 rgba(255, 255, 255, 0.35),
+    2px 0 rgba(37, 99, 235, 0.55),
+    0 0 18px rgba(var(--accent-rgb), 0.55);
+}
+
+.results-sub {
+  margin: 8px 0 0;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.32em;
+  color: #e2e8f0;
+}
+
+/* ---- stats + grade ---- */
+
+.results-body {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  opacity: 0;
+}
+
+.results-body.is-in {
+  opacity: 1;
+}
+
+.results-stats {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.results-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: inset 2px 2px 8px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+}
+
+.results-body.is-in .results-stat {
+  animation: results-stat-in 0.32s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+@keyframes results-stat-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.results-stat-label {
+  font-size: 8.5px;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+  color: #94a3b8;
+}
+
+.results-stat-value {
+  font-family: "SF Mono", Monaco, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 19px;
+  line-height: 22px;
+  font-weight: bold;
+  color: #f1f5f9;
+  letter-spacing: 0.04em;
+}
+
+.results-stat-value.is-green {
+  color: #86efac;
+  text-shadow: 0 0 8px var(--signal-green-glow);
+}
+
+.results-stat-value.is-red {
+  color: #fca5a5;
+  text-shadow: 0 0 8px var(--signal-red-glow);
+}
+
+.results-grade {
+  position: relative;
+  width: 112px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 45%, rgba(var(--accent-rgb), 0.16), rgba(0, 0, 0, 0.35) 70%);
+  border: 1px solid rgba(var(--accent-rgb), 0.25);
+  opacity: 0;
+}
+
+.results-grade.is-stamped {
+  animation: results-grade-stamp 0.42s cubic-bezier(0.2, 1.5, 0.35, 1) both;
+}
+
+@keyframes results-grade-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-12deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.results-grade-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 82px;
+  height: 82px;
+  margin: -48px 0 0 -41px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--accent-rgb), 0.75);
+  box-shadow:
+    0 0 14px rgba(var(--accent-rgb), 0.35),
+    inset 0 0 10px rgba(var(--accent-rgb), 0.25);
+}
+
+.results-grade-ring::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1px dashed rgba(var(--accent-rgb), 0.45);
+}
+
+.results-grade-letter {
+  position: relative;
+  margin-top: -10px;
+  font-size: 52px;
+  line-height: 1;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow:
+    0 0 12px rgba(var(--accent-rgb), 0.95),
+    0 0 28px rgba(var(--accent-rgb), 0.55);
+}
+
+/* Roman numerals in a serif so "II" can never read as a pause glyph. */
+.results-grade-letter.is-roman {
+  font-family: Georgia, "Times New Roman", "DejaVu Serif", serif;
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.results-grade-label {
+  position: absolute;
+  bottom: 7px;
+  font-size: 8.5px;
+  font-weight: bold;
+  letter-spacing: 0.3em;
+  color: var(--accent-soft);
+}
+
+/* ---- footer ---- */
+
+.results-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.results-footer.is-in {
+  pointer-events: auto;
+  animation: results-stat-in 0.4s ease-out both;
+}
+
+.results-epitaph {
+  position: relative;
+  padding: 10px 12px 9px;
+  border-radius: 8px;
+  border: 1px dashed rgba(239, 68, 68, 0.28);
+  background: rgba(239, 68, 68, 0.04);
+}
+
+.results-epitaph-label {
+  position: absolute;
+  top: -6px;
+  left: 12px;
+  padding: 0 6px;
+  font-size: 8px;
+  font-weight: bold;
+  letter-spacing: 0.3em;
+  color: #f87171;
+  background: #0e1015;
+}
+
+.results-epitaph p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: #d5dbe5;
+}
+
+.results-record {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 4px;
+  font-size: 9.5px;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+  color: #94a3b8;
+}
+
+.results-record-nums {
+  display: flex;
+  gap: 14px;
+  font-family: "SF Mono", Monaco, Consolas, "DejaVu Sans Mono", monospace;
+}
+
+.results-record-nums b.is-green {
+  color: #4ade80;
+}
+
+.results-record-nums b.is-red {
+  color: #f87171;
+}
+
+.results-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.neo-btn.results-btn {
+  flex: 1;
+  padding: 12px 10px;
+  font-size: 12px;
+  gap: 8px;
+  letter-spacing: 0.2em;
+}
+
+.results-overlay.is-defeat .neo-btn.results-btn.is-focused {
+  color: var(--signal-red);
+  border-color: rgba(239, 68, 68, 0.3);
+  text-shadow: 0 0 8px var(--signal-red-glow);
+}
+
+.results-btn-arrow {
+  font-family: monospace;
+  font-size: 11px;
+}
+
+/* ---- celebration burst: one bounded canvas layer (see BurstCanvas) ---- */
+
+/* Flies over the card from the title; its own layer so the card's raster is never invalidated by it. */
+.results-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 720px;
+  height: 560px;
+  margin: -405px 0 0 -360px;
+  pointer-events: none;
+  z-index: 3;
+  will-change: transform;
+}

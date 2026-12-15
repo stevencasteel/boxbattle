@@ -19,16 +19,435 @@
   gap: 6px;
 }
 
+.hud-side-block {
+  width: 170px;
+  flex-shrink: 0;
+}
+
+.hud-side-right {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .hud-panel-title {
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 12px;
   font-weight: bold;
-  color: #718096;
+  color: #8a94a6;
   text-transform: uppercase;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
 }
 
 .hud-panel-title-red {
   color: var(--signal-red);
+}
+
+.hud-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-num {
+  font-family: "SF Mono", Monaco, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.hud-num.is-green {
+  color: #86efac;
+  text-shadow: 0 0 6px var(--signal-green-glow);
+}
+
+.hud-num.is-red {
+  color: #fca5a5;
+  text-shadow: 0 0 6px var(--signal-red-glow);
+}
+
+.hud-num.is-dim {
+  color: #64748b;
+}
+
+.led-off {
+  background: #10141b;
+  border: 1px solid rgba(34, 197, 94, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.led-attract-chase {
+  animation: led-attract-chase 1.6s ease-in-out infinite;
+}
+
+@keyframes led-attract-chase {
+  0%,
+  100% {
+    background: #10141b;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+  }
+  12% {
+    background: rgba(34, 197, 94, 0.55);
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.45);
+  }
+  30% {
+    background: #10141b;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+  }
+}
+
+/* Healing charges are resolve: violet, never yellow. Diamond so they never read as squares. */
+.hud-heal-gem {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border-radius: 1.5px;
+  background: #120d18;
+  border: 1px solid rgba(192, 132, 252, 0.22);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hud-heal-gem.is-lit {
+  background: hsl(286, 85%, 66%);
+  border-color: hsl(286, 100%, 82%);
+  box-shadow: 0 0 6px hsla(286, 85%, 62%, 0.85), 0 0 14px hsla(286, 85%, 62%, 0.4);
+}
+
+.hud-det-track {
+  border-radius: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #07080b;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.hud-det-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.2);
+  background: linear-gradient(90deg, hsl(280, 70%, 52%), hsl(290, 90%, 72%));
+  box-shadow: 0 0 6px rgba(168, 85, 247, 0.8);
+}
+
+.hud-micro-label {
+  font-size: 8px;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+  color: #64748b;
+  animation: crt-pulse 1.4s infinite alternate;
+}
+
+.hud-det-tip {
+  position: absolute;
+  left: 100%;
+  margin-left: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 8px;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  color: hsl(280, 100%, 78%);
+  animation: crt-pulse 1.2s infinite alternate;
+}
+
+.hud-boss-track {
+  position: relative;
+  border-radius: 4px;
+  padding: 1px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.hud-boss-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.2);
+}
+
+.hud-boss-fill.is-critical {
+  animation: boss-bar-critical 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes boss-bar-critical {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.45);
+  }
+}
+
+/* Phase-break thresholds marked on the bar itself (70% / 40%). */
+.hud-boss-notch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(7, 8, 11, 0.95);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+.hud-boss-track.is-attract::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 34%;
+  left: -34%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.35), transparent);
+  animation: boss-bar-scan 2.4s ease-in-out infinite;
+}
+
+@keyframes boss-bar-scan {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+/* ---- centre slot ---- */
+
+.hud-centre-slot {
+  width: 340px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.hud-centre-slot.is-compact {
+  width: auto;
+  min-width: 120px;
+  max-width: 200px;
+  height: 26px;
+}
+
+.hud-centre-enter {
+  width: 100%;
+  height: 100%;
+  animation: hud-centre-in 0.16s ease-out both;
+}
+
+/* Transform-only entrance: the new state is fully legible from its very first frame. */
+@keyframes hud-centre-in {
+  from {
+    transform: translateY(3px) scale(0.97);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.hud-centre-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(7, 8, 11, 0.92);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.015), 0 4px 10px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.hud-centre-slot.is-compact .hud-centre-card {
+  padding: 0 8px;
+  gap: 0;
+}
+
+.hud-centre-slot.is-compact .hud-centre-top {
+  display: none;
+}
+
+.hud-centre-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: bold;
+  letter-spacing: 0.22em;
+  color: #8a94a6;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hud-centre-main {
+  max-width: 100%;
+  font-size: 12.5px;
+  line-height: 15px;
+  font-weight: 900;
+  letter-spacing: 0.17em;
+  color: #e2e8f0;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 8px rgba(226, 232, 240, 0.12);
+}
+
+.hud-centre-slot.is-compact .hud-centre-main {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.hud-centre-card.tone-break {
+  border: 1.5px solid rgba(239, 68, 68, 0.85);
+  background: linear-gradient(180deg, rgba(60, 8, 14, 0.95), rgba(12, 6, 9, 0.95));
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.3), inset 0 0 10px rgba(239, 68, 68, 0.18);
+}
+
+.hud-centre-card.tone-break .hud-centre-top {
+  color: #fca5a5;
+}
+
+.hud-centre-card.tone-break .hud-centre-main {
+  color: #ffffff;
+  text-shadow: 0 0 10px rgba(239, 68, 68, 0.9), 0 0 2px rgba(255, 255, 255, 0.6);
+}
+
+.hud-centre-card.tone-green {
+  border-color: rgba(34, 197, 94, 0.4);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.14), inset 0 0 8px rgba(34, 197, 94, 0.08);
+}
+
+.hud-centre-card.tone-green .hud-centre-main {
+  color: #86efac;
+  text-shadow: 0 0 10px var(--signal-green-glow);
+}
+
+.hud-centre-card.tone-red {
+  border-color: rgba(239, 68, 68, 0.4);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.14), inset 0 0 8px rgba(239, 68, 68, 0.08);
+}
+
+.hud-centre-card.tone-red .hud-centre-main {
+  color: #fca5a5;
+  text-shadow: 0 0 10px var(--signal-red-glow);
+}
+
+/* Pulse: an inner glow layer breathes (opacity only); the text itself stays at full strength. */
+.hud-centre-card.is-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 14px rgba(255, 255, 255, 0.1);
+  animation: hud-card-pulse 0.7s ease-in-out infinite alternate;
+}
+
+.hud-centre-card.tone-break.is-pulse::after,
+.hud-centre-card.tone-red.is-pulse::after {
+  box-shadow: inset 0 0 16px rgba(239, 68, 68, 0.45);
+}
+
+.hud-centre-card.tone-green.is-pulse::after {
+  box-shadow: inset 0 0 16px rgba(34, 197, 94, 0.4);
+}
+
+@keyframes hud-card-pulse {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hud-red-text {
+  color: #f87171;
+}
+
+.hud-dim-text {
+  color: #4a5568;
+}
+
+.hud-blink {
+  animation: crt-pulse 1.1s infinite alternate;
+}
+
+.hud-caret {
+  display: inline-block;
+  width: 7px;
+  height: 11px;
+  margin-left: 6px;
+  vertical-align: -1px;
+  background: #e2e8f0;
+  animation: dialogue-caret-blink 0.9s steps(2, start) infinite;
+}
+
+.hud-phase-segs {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.hud-phase-segs i {
+  display: block;
+  width: 14px;
+  height: 3px;
+  border-radius: 1px;
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.hud-phase-segs i.is-on {
+  background: var(--signal-red);
+  box-shadow: 0 0 5px var(--signal-red-glow);
+}
+
+.hud-phase-segs i.is-current {
+  animation: crt-pulse 0.8s infinite alternate;
+}
+
+.hud-tutorial-card {
+  gap: 4px;
+}
+
+.hud-tutorial-top {
+  letter-spacing: 0.16em;
+  color: #cbd5e1;
+}
+
+.hud-phase-chip {
+  color: #f87171;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.08);
+  letter-spacing: 0.14em;
+}
+
+.hud-tutorial-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.hud-tutorial-row .keycap-box {
+  padding: 2px 7px;
+  font-size: 10px;
+  min-width: 16px;
 }
 
 .game-viewport-container {
@@ -137,16 +556,30 @@
 .dialogue-text-container {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 3px;
   flex-grow: 1;
+  min-width: 0;
+  height: 100%;
   overflow: hidden;
 }
 
 .dialogue-speaker-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 10px;
+  line-height: 11px;
   font-weight: bold;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.18em;
   color: var(--signal-green);
+  text-shadow: 0 0 6px rgba(34, 197, 94, 0.25);
+}
+
+.dialogue-speaker-label.is-boss {
+  justify-content: flex-end;
+  color: var(--signal-red);
+  text-shadow: 0 0 6px rgba(239, 68, 68, 0.25);
 }
 
 .dialogue-speaker-label.is-mobile {
@@ -155,16 +588,121 @@
 
 .dialogue-body-text {
   font-size: 12px;
-  line-height: 1.35;
-  color: #eaeaea;
+  line-height: 1.2;
+  color: #eef2f7;
   word-wrap: break-word;
-  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
   overflow: hidden;
 }
 
-.dialogue-body-text.is-mobile {
-  font-size: 12px !important;
-  line-height: 1.35 !important;
+.dialogue-live-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  max-height: 28px;
+  flex-shrink: 0;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.08);
+}
+
+.dialogue-reserved {
+  visibility: hidden;
+}
+
+.dialogue-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.9em;
+  margin: 0 1px -0.1em 1px;
+  background: currentColor;
+  opacity: 0.75;
+  animation: dialogue-caret-blink 0.5s steps(2, start) infinite;
+}
+
+@keyframes dialogue-caret-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.dialogue-status-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-family: "SF Mono", Monaco, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: #b4bfcf;
+  white-space: nowrap;
+}
+
+.dialogue-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Static: an always-on LED. (An infinite animation here would force a fresh frame every vsync.) */
+.dialogue-status-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dialogue-status-line.tone-green .dialogue-status-led {
+  background: var(--signal-green);
+  box-shadow: 0 0 6px var(--signal-green-glow);
+}
+
+.dialogue-status-line.tone-red .dialogue-status-led {
+  background: var(--signal-red);
+  box-shadow: 0 0 6px var(--signal-red-glow);
+}
+
+.dialogue-voice-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 9px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.dialogue-voice-meter i {
+  display: block;
+  width: 2px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 1px;
+}
+
+.dialogue-voice-meter.is-on {
+  opacity: 1;
+}
+
+.dialogue-voice-meter.is-on i {
+  animation: voice-meter-bounce 0.28s ease-in-out infinite alternate;
+}
+
+.dialogue-voice-meter.is-on i:nth-child(2) {
+  animation-delay: 0.09s;
+}
+
+.dialogue-voice-meter.is-on i:nth-child(3) {
+  animation-delay: 0.18s;
+}
+
+@keyframes voice-meter-bounce {
+  from {
+    height: 2px;
+  }
+  to {
+    height: 9px;
+  }
 }
 
 .portrait-rumble {

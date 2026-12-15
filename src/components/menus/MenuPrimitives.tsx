@@ -23,18 +23,21 @@ export function MenuContainer({ children, className = "", hasGridOverlay = false
 interface MenuHeaderProps {
   title: string;
   subtitle: string;
+  /** Optional flavour line under the subtitle (title screen). */
+  tagline?: React.ReactNode;
 }
 
-export function MenuHeader({ title, subtitle }: MenuHeaderProps) {
+export function MenuHeader({ title, subtitle, tagline }: MenuHeaderProps) {
   return (
     <div className="title-screen-header">
       <div className="title-banner-overhauled">
         <h1 style={{ textTransform: "uppercase" }}>{title}</h1>
-        <div className="title-subtitle-container">
+        <div className={`title-subtitle-container ${tagline ? "has-tagline" : ""}`}>
           <span className="subtitle-line"></span>
           <p className="subtitle-text">{subtitle}</p>
           <span className="subtitle-line"></span>
         </div>
+        {tagline && <p className="title-tagline">{tagline}</p>}
       </div>
     </div>
   );

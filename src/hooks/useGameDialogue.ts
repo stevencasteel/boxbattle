@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { soundSynth } from "@/core/SoundSynth";
+import { eventBroker } from "@/core/eventBroker";
 
 export interface DialogueState {
   text: string;
@@ -8,84 +9,83 @@ export interface DialogueState {
   isTyping: boolean;
 }
 
+type Speaker = "player" | "boss";
+
+const EMPTY: DialogueState = { text: "", displayed: "", active: false, isTyping: false };
+const CHAR_MS: Record<Speaker, number> = { player: 45, boss: 55 };
+/** How long a finished line stays on the console before it hands back to the status readout. */
+const HOLD_MS = 3000;
+
+type Timer = ReturnType<typeof setTimeout>;
+
+/**
+ * Typewriter dialogue for both speakers. Each speaker owns exactly one typing interval and one
+ * hide timeout, both held in refs so a new line, a reset or an unmount always cancels the old ones
+ * (a stale hide timer can never blank the next line).
+ */
 export function useGameDialogue() {
-  const [playerDialogue, setPlayerDialogue] = useState<DialogueState>({
-    text: "",
-    displayed: "",
-    active: false,
-    isTyping: false,
-  });
-  const [bossDialogue, setBossDialogue] = useState<DialogueState>({
-    text: "",
-    displayed: "",
-    active: false,
-    isTyping: false,
-  });
+  const [playerDialogue, setPlayerDialogue] = useState<DialogueState>(EMPTY);
+  const [bossDialogue, setBossDialogue] = useState<DialogueState>(EMPTY);
 
-  useEffect(() => {
-    if (!playerDialogue.text || !playerDialogue.active) return;
+  const typingRef = useRef<Record<Speaker, ReturnType<typeof setInterval> | null>>({ player: null, boss: null });
+  const hideRef = useRef<Record<Speaker, Timer | null>>({ player: null, boss: null });
 
-    let idx = 0;
-    const interval = setInterval(() => {
-      if (idx < playerDialogue.text.length) {
-        const char = playerDialogue.text[idx];
-        setPlayerDialogue((prev) => ({
-          ...prev,
-          displayed: playerDialogue.text.substring(0, idx + 1),
-        }));
-        soundSynth.playDialogueTick("player", char);
-        idx++;
-      } else {
-        setPlayerDialogue((prev) => ({ ...prev, isTyping: false }));
-        clearInterval(interval);
-
-        setTimeout(() => {
-          setPlayerDialogue((prev) => ({ ...prev, active: false }));
-        }, 3000);
-      }
-    }, 45);
-
-    return () => clearInterval(interval);
-  }, [playerDialogue.text, playerDialogue.active]);
-
-  useEffect(() => {
-    if (!bossDialogue.text || !bossDialogue.active) return;
-
-    let idx = 0;
-    const interval = setInterval(() => {
-      if (idx < bossDialogue.text.length) {
-        const char = bossDialogue.text[idx];
-        setBossDialogue((prev) => ({
-          ...prev,
-          displayed: bossDialogue.text.substring(0, idx + 1),
-        }));
-        soundSynth.playDialogueTick("boss", char);
-        idx++;
-      } else {
-        setBossDialogue((prev) => ({ ...prev, isTyping: false }));
-        clearInterval(interval);
-
-        setTimeout(() => {
-          setBossDialogue((prev) => ({ ...prev, active: false }));
-        }, 3000);
-      }
-    }, 55);
-
-    return () => clearInterval(interval);
-  }, [bossDialogue.text, bossDialogue.active]);
-
-  const triggerDialogue = useCallback((speaker: "player" | "boss", text: string) => {
-    if (speaker === "player") {
-      setPlayerDialogue({ text, displayed: "", active: true, isTyping: true });
-    } else {
-      setBossDialogue({ text, displayed: "", active: true, isTyping: true });
-    }
+  const clearTimers = useCallback((speaker: Speaker) => {
+    const typing = typingRef.current[speaker];
+    if (typing !== null) clearInterval(typing);
+    typingRef.current[speaker] = null;
+    const hide = hideRef.current[speaker];
+    if (hide !== null) clearTimeout(hide);
+    hideRef.current[speaker] = null;
   }, []);
+
+  const triggerDialogue = useCallback(
+    (speaker: Speaker, text: string) => {
+      clearTimers(speaker);
+      const set = speaker === "player" ? setPlayerDialogue : setBossDialogue;
+      set({ text, displayed: "", active: true, isTyping: true });
+
+      let idx = 0;
+      typingRef.current[speaker] = setInterval(() => {
+        if (idx < text.length) {
+          const char = text[idx];
+          idx++;
+          const shown = text.substring(0, idx);
+          set((prev) => (prev.text === text ? { ...prev, displayed: shown } : prev));
+          soundSynth.playDialogueTick(speaker, char);
+          return;
+        }
+        const typing = typingRef.current[speaker];
+        if (typing !== null) clearInterval(typing);
+        typingRef.current[speaker] = null;
+        set((prev) => (prev.text === text ? { ...prev, isTyping: false } : prev));
+        hideRef.current[speaker] = setTimeout(() => {
+          hideRef.current[speaker] = null;
+          set((prev) => (prev.text === text ? { ...prev, active: false } : prev));
+        }, HOLD_MS);
+      }, CHAR_MS[speaker]);
+    },
+    [clearTimers]
+  );
 
   const resetDialogues = useCallback(() => {
-    setPlayerDialogue({ text: "", displayed: "", active: false, isTyping: false });
-    setBossDialogue({ text: "", displayed: "", active: false, isTyping: false });
-  }, []);
+    clearTimers("player");
+    clearTimers("boss");
+    setPlayerDialogue(EMPTY);
+    setBossDialogue(EMPTY);
+  }, [clearTimers]);
+
+  useEffect(() => {
+    const unsubs = [
+      eventBroker.subscribe("DIALOGUE_TRIGGERED", ({ speaker, text }) => triggerDialogue(speaker, text)),
+      eventBroker.subscribe("CLEAR_DIALOGUES", () => resetDialogues()),
+    ];
+    return () => {
+      unsubs.forEach((u) => u());
+      clearTimers("player");
+      clearTimers("boss");
+    };
+  }, [triggerDialogue, resetDialogues, clearTimers]);
 
   return {
     playerDialogue,
