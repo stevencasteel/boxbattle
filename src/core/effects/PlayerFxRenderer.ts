@@ -324,8 +324,8 @@ export class PlayerFxRenderer {
     const e = 1 - Math.pow(1 - k, 3);
     const fade = 1 - k;
     const back = Math.atan2(-dirY, -dirX);
-    const bx = x - dirX * 24;
-    const by = y - dirY * 24;
+    const bx = x - dirX * 42;
+    const by = y - dirY * 42;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";

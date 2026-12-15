@@ -2,7 +2,15 @@ import { TrigLUT } from "../TrigLUT";
 
 export interface Vector3D { x: number; y: number; z: number; }
 export interface Face { indices: number[]; color: string; baseNormal: Vector3D; }
-export interface Geometry { vertices: Vector3D[]; faces: Face[]; }
+export interface Geometry {
+    vertices: Vector3D[];
+    faces: Face[];
+    /**
+     * Optional outline rings (vertex index loops of the front and back caps). When present, silhouette
+     * strokes trace only these instead of every face edge (same outline, a fraction of the cost).
+     */
+    rims?: number[][];
+}
 
 type Pt = { x: number; y: number };
 
@@ -55,7 +63,8 @@ export class Software3DRenderer {
             { indices: [4, 0, 3, 7], color: "LEFT", baseNormal: { x: -1, y: 0, z: 0 } },
             { indices: [4, 5, 1, 0], color: "TOP", baseNormal: { x: 0, y: -1, z: 0 } },
             { indices: [3, 2, 6, 7], color: "BOTTOM", baseNormal: { x: 0, y: 1, z: 0 } },
-        ]
+        ],
+        rims: [[0, 1, 2, 3], [4, 5, 6, 7]],
     };
 
     // ---------------------------------------------------------------------------------------------
@@ -104,9 +113,9 @@ export class Software3DRenderer {
         const backIndices = Array.from({length: n}, (_, i) => i + n);
 
         faces.push({ indices: frontIndices, color: "FRONT", baseNormal: { x: 0, y: 0, z: -1 } });
-        faces.push({ indices: backIndices.reverse(), color: "BACK", baseNormal: { x: 0, y: 0, z: 1 } });
+        faces.push({ indices: [...backIndices].reverse(), color: "BACK", baseNormal: { x: 0, y: 0, z: 1 } });
         this.pushSideFaces(points, faces, 0, n);
-        return { vertices, faces };
+        return { vertices, faces, rims: [frontIndices, backIndices] };
     }
 
     /**
@@ -144,7 +153,7 @@ export class Software3DRenderer {
         const backIndices = Array.from({length: n}, (_, i) => i + n).reverse();
         faces.push({ indices: backIndices, color: "BACK", baseNormal: { x: 0, y: 0, z: 1 } });
         this.pushSideFaces(points, faces, 0, n);
-        return { vertices, faces };
+        return { vertices, faces, rims: [Array.from({length: n}, (_, i) => i), backIndices] };
     }
 
     public static getPrismGeometry(id: string, points: {x: number, y: number}[], depth: number): Geometry {
@@ -256,12 +265,14 @@ export class Software3DRenderer {
     private static mergeGeometries(parts: Geometry[]): Geometry {
         const vertices: Vector3D[] = [];
         const faces: Face[] = [];
+        const rims: number[][] = [];
         for (const g of parts) {
             const offset = vertices.length;
             for (const v of g.vertices) vertices.push({ x: v.x, y: v.y, z: v.z });
             for (const f of g.faces) faces.push({ indices: f.indices.map((i) => i + offset), color: f.color, baseNormal: f.baseNormal });
+            if (g.rims) for (const r of g.rims) rims.push(r.map((i) => i + offset));
         }
-        return { vertices, faces };
+        return { vertices, faces, rims };
     }
 
     private static bossGeometryByPhase: (Geometry | undefined)[] = [];
@@ -440,13 +451,51 @@ export class Software3DRenderer {
         ctx.strokeStyle = fillStyle;
         ctx.lineWidth = edgeWidth;
         ctx.lineJoin = "round";
+        // One path for the whole silhouette: every face traced with the same screen-space winding, so
+        // the nonzero fill is the exact union of the faces. One fill + one stroke instead of one per
+        // face (much cheaper on software canvas, and translucent silhouettes no longer double up).
+        ctx.beginPath();
         for (let i = 0; i < geometry.faces.length; i++) {
-            ctx.beginPath();
-            this.traceFace(ctx, geometry.faces[i]);
-            ctx.fill();
-            if (edgeWidth > 0) ctx.stroke();
+            this.traceFaceOriented(ctx, geometry.faces[i]);
+        }
+        ctx.fill();
+        if (edgeWidth > 0) {
+            const rims = geometry.rims;
+            if (rims) {
+                // The outline lives on the cap rings; interior face edges would be stroked for nothing.
+                const projected = this.vertexPool;
+                ctx.beginPath();
+                for (let r = 0; r < rims.length; r++) {
+                    const ring = rims[r];
+                    ctx.moveTo(projected[ring[0]].x, projected[ring[0]].y);
+                    for (let j = 1; j < ring.length; j++) ctx.lineTo(projected[ring[j]].x, projected[ring[j]].y);
+                    ctx.closePath();
+                }
+            }
+            ctx.stroke();
         }
         ctx.restore();
+    }
+
+    /** Traces a projected face clockwise on screen whatever its model winding. */
+    private static traceFaceOriented(ctx: CanvasRenderingContext2D, face: Face) {
+        const projected = this.vertexPool;
+        const idx = face.indices;
+        const n = idx.length;
+        let area = 0;
+        for (let j = 0; j < n; j++) {
+            const p = projected[idx[j]];
+            const q = projected[idx[(j + 1) % n]];
+            area += p.x * q.y - q.x * p.y;
+        }
+        if (area >= 0) {
+            ctx.moveTo(projected[idx[0]].x, projected[idx[0]].y);
+            for (let j = 1; j < n; j++) ctx.lineTo(projected[idx[j]].x, projected[idx[j]].y);
+        } else {
+            ctx.moveTo(projected[idx[n - 1]].x, projected[idx[n - 1]].y);
+            for (let j = n - 2; j >= 0; j--) ctx.lineTo(projected[idx[j]].x, projected[idx[j]].y);
+        }
+        ctx.closePath();
     }
 
     /**
@@ -499,18 +548,26 @@ export class Software3DRenderer {
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.lineJoin = "round";
-        ctx.strokeStyle = mat.edge;
-        ctx.lineWidth = mat.edgeWidth;
         const span = mat.lLight - mat.lDark;
         for (let i = 0; i < faceCount; i++) {
             const item = recs[i];
+            // Back-face culling (closed meshes: a face turned away is always hidden).
+            if (item.nz3 > 0.02) continue;
             const k = item.shadeFactor;
             ctx.fillStyle = this.hsl(mat.h, mat.s, mat.lDark + span * k * k);
             ctx.beginPath();
             this.traceFace(ctx, item.face);
             ctx.fill();
-            if (item.nz3 < 0.2) ctx.stroke();
         }
+        // Bevel highlights on the camera-facing facets, batched into a single stroke.
+        ctx.strokeStyle = mat.edge;
+        ctx.lineWidth = mat.edgeWidth;
+        ctx.beginPath();
+        for (let i = 0; i < faceCount; i++) {
+            const item = recs[i];
+            if (item.nz3 < -0.05) this.traceFace(ctx, item.face);
+        }
+        ctx.stroke();
         ctx.restore();
     }
 

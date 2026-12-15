@@ -35,11 +35,11 @@ const HIT_WHITE = 0.055;
 const HIT_FADE = 0.2;
 
 const OUTLINE = "rgba(5, 1, 7, 0.96)";
-const OUTLINE_WIDTH = 12;
+const OUTLINE_WIDTH = 10;
 const WHITE = "#ffffff";
 
-interface ShardPose { x: number; y: number; angle: number; len: number; depth: number; docked: number; }
-const shardPoses: ShardPose[] = Array.from({ length: SHARDS }, () => ({ x: 0, y: 0, angle: 0, len: 0, depth: 0, docked: 1 }));
+interface ShardPose { x: number; y: number; angle: number; len: number; depth: number; docked: number; theta: number; }
+const shardPoses: ShardPose[] = Array.from({ length: SHARDS }, () => ({ x: 0, y: 0, angle: 0, len: 0, depth: 0, docked: 1, theta: 0 }));
 const shardOrder: number[] = Array.from({ length: SHARDS }, (_, i) => i);
 const scratch = { x: 0, y: 0 };
 const coreOut = { x: 0, y: 0 };
@@ -84,6 +84,7 @@ const BLADE_HOT = R3.hsla(14, 100, 78, 0.95);
 const BLADE_GLINT = R3.hsla(52, 100, 82, 0.95);
 const TRACK_COLOR = R3.hsla(354, 100, 70, 0.55);
 const TRAIL_COLOR = R3.hsla(6, 100, 60, 0.32);
+const BLADE_WARM = R3.hsla(0, 100, 86, 0.7);
 const EYE_SOCKET = "rgba(10, 1, 6, 0.96)";
 const EYE_RIM = R3.hsla(8, 100, 66, 0.95);
 const EYE_HOT = R3.hsl(48, 100, 90);
@@ -129,7 +130,7 @@ export class BossVisuals {
     const frenzy = phase >= 3 ? (boss.previousPhase >= 3 ? 1 : settle) : 0;
 
     // Form scale: the split-crown form towers over the arena (~1.3x).
-    const fs = 1 + 0.06 * detach + 0.24 * frenzy;
+    const fs = 1.08 + 0.06 * detach + 0.28 * frenzy;
     const Wv = W * fs;
     const Hv = H * fs;
     // Hover posture once the armour is shed (lighter body floats above its own shadow).
@@ -169,7 +170,7 @@ export class BossVisuals {
     // --- Figure-ground: near-black backing halo (source-over) ----------------------------------------
     ctx.save();
     ctx.globalAlpha = winding ? 0.62 : 0.94;
-    drawGlow(ctx, "shadow", cx, midY, (112 + 34 * detach) * fs);
+    drawGlow(ctx, "shadow", cx, midY, (86 + 22 * detach) * fs);
     ctx.restore();
 
     // --- Restrained red rim light (no red wash over the arena) --------------------------------------
@@ -210,7 +211,8 @@ export class BossVisuals {
       rimColor = strobeOn ? R3.hsl(50, 100, 66 + charge * 14) : R3.hsl(356, 100, 72);
       rimWidth = 4.5 + charge * 2.5;
     } else {
-      rimColor = phase === 3 ? R3.hsl(8, 100, 64) : R3.hsl(354, 100, 63);
+      // Light rim (high luma even in greyscale) around the dark armour.
+      rimColor = phase === 3 ? R3.hsl(10, 100, 68) : R3.hsl(356, 100, 70);
     }
     R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, rimColor, 1, "feet", rimWidth);
 
@@ -243,11 +245,11 @@ export class BossVisuals {
       // Split crown: one eye per half, the blazing core between them.
       const ez = coreZ * 0.82;
       R3.projectPoint(EYE_A.x, EYE_A.y, ez, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", eyeOut);
-      this.drawEye(ctx, eyeOut.x, eyeOut.y, 13 * fs, 4.5 + charge * 3, lookX, lookY, winding, whiteOut, charge, 1, EYE_TILT);
+      this.drawEye(ctx, eyeOut.x, eyeOut.y, 11 * fs, 3.6 + charge * 2.5, lookX * 0.4, 0, winding, whiteOut, charge, 1, EYE_TILT);
       R3.projectPoint(EYE_B.x, EYE_B.y, ez, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", eyeOut);
       // The second eye opens as the form settles.
       const open = clamp01((frenzy - 0.5) / 0.5);
-      this.drawEye(ctx, eyeOut.x, eyeOut.y, 13 * fs, (1.2 + 3.3 * open) + charge * 3, lookX, lookY, winding, whiteOut, charge, open, -EYE_TILT);
+      this.drawEye(ctx, eyeOut.x, eyeOut.y, 11 * fs, (1 + 2.6 * open) + charge * 2.5, lookX * 0.4, 0, winding, whiteOut, charge, open, -EYE_TILT);
     } else {
       const ew = 14 + detach * 3 + charge * 3;
       const eh = (phase === 1 ? 2.4 : 2.4 + 4.5 * detach) + charge * 3.5;
@@ -288,7 +290,7 @@ export class BossVisuals {
     bodyMat.s = 46 + phase * 5 + charge * 22;
     bodyMat.lDark = 6 + phase + charge * 6;
     bodyMat.lLight = 25 + phase * 2 + charge * 16 + hot;
-    bodyMat.edge = phase === 3 ? R3.hsla(14, 100, 68, 0.75) : R3.hsla(354, 100, 62, 0.6 + charge * 0.3);
+    bodyMat.edge = phase === 3 ? R3.hsla(14, 100, 66, 0.5 + charge * 0.3) : R3.hsla(354, 100, 62, 0.55 + charge * 0.3);
     bodyMat.edgeWidth = 1.4;
   }
 
@@ -389,40 +391,50 @@ export class BossVisuals {
       const half = 0.13;
       const lightFill = white ? WHITE : PLATE_LIGHT;
       const darkFill = white ? WHITE : PLATE_DARK;
-      for (let i = 0; i < blades; i++) {
-        const ba = angle + (i * TAU) / blades;
-        const c0x = Math.cos(ba - half) * R, c0y = Math.sin(ba - half) * R;
-        const c1x = Math.cos(ba + half) * R, c1y = Math.sin(ba + half) * R;
-        const midx = Math.cos(ba) * R, midy = Math.sin(ba) * R;
-        const tx = Math.cos(ba + 0.16) * (R + len), ty = Math.sin(ba + 0.16) * (R + len);
+      // Batched: one path per layer (outline / light facet / dark facet / hot edge) for all 12 blades.
+      for (let layer = 0; layer < 4; layer++) {
         ctx.beginPath();
-        ctx.moveTo(c0x, c0y);
-        ctx.lineTo(tx, ty);
-        ctx.lineTo(c1x, c1y);
-        ctx.closePath();
-        ctx.strokeStyle = HALO_UNDER;
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.fillStyle = lightFill;
-        ctx.beginPath();
-        ctx.moveTo(c0x, c0y);
-        ctx.lineTo(tx, ty);
-        ctx.lineTo(midx, midy);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = darkFill;
-        ctx.beginPath();
-        ctx.moveTo(midx, midy);
-        ctx.lineTo(tx, ty);
-        ctx.lineTo(c1x, c1y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = BLADE_HOT;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(c0x, c0y);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
+        for (let i = 0; i < blades; i++) {
+          const ba = angle + (i * TAU) / blades;
+          const c0x = Math.cos(ba - half) * R, c0y = Math.sin(ba - half) * R;
+          const c1x = Math.cos(ba + half) * R, c1y = Math.sin(ba + half) * R;
+          const midx = Math.cos(ba) * R, midy = Math.sin(ba) * R;
+          const tx = Math.cos(ba + 0.16) * (R + len), ty = Math.sin(ba + 0.16) * (R + len);
+          if (layer === 0) {
+            ctx.moveTo(c0x, c0y);
+            ctx.lineTo(tx, ty);
+            ctx.lineTo(c1x, c1y);
+            ctx.closePath();
+          } else if (layer === 1) {
+            ctx.moveTo(c0x, c0y);
+            ctx.lineTo(tx, ty);
+            ctx.lineTo(midx, midy);
+            ctx.closePath();
+          } else if (layer === 2) {
+            ctx.moveTo(midx, midy);
+            ctx.lineTo(tx, ty);
+            ctx.lineTo(c1x, c1y);
+            ctx.closePath();
+          } else {
+            ctx.moveTo(c0x, c0y);
+            ctx.lineTo(tx, ty);
+          }
+        }
+        if (layer === 0) {
+          ctx.strokeStyle = HALO_UNDER;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        } else if (layer === 1) {
+          ctx.fillStyle = lightFill;
+          ctx.fill();
+        } else if (layer === 2) {
+          ctx.fillStyle = darkFill;
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = BLADE_HOT;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
       }
     }
 
@@ -436,8 +448,8 @@ export class BossVisuals {
     // Orbital blade ring: a wide tilted disc around the waist (front half lower on screen, nearer).
     orbit.cx = cx;
     orbit.cy = cy + 0.1 * Hv;
-    orbit.rx = (1.12 + 0.12 * frenzy) * Wv * (1 - 0.14 * charge);
-    orbit.ry = (0.38 + 0.04 * frenzy) * Wv;
+    orbit.rx = (1.24 + 0.1 * frenzy) * Wv * (1 - 0.14 * charge);
+    orbit.ry = (0.48 + 0.02 * frenzy) * Wv * (1 - 0.14 * charge);
 
     for (let i = 0; i < SHARDS; i++) {
       const side = i < SHARDS / 2 ? -1 : 1;
@@ -467,9 +479,10 @@ export class BossVisuals {
       p.y = dockY + (oy - dockY) * detach;
       p.angle = dockAngle + wrapAngle(tangent - dockAngle) * detach;
       p.depth = -0.4 + (orbitDepth + 0.4) * detach;
-      const orbitLen = (0.5 + 0.08 * frenzy) * Wv * (1 - 0.12 * orbitDepth);
+      const orbitLen = (0.56 + 0.06 * frenzy) * Wv * (1 - 0.12 * orbitDepth);
       p.len = dockLen + (orbitLen - dockLen) * detach;
       p.docked = 1 - detach;
+      p.theta = th;
     }
     // Painter's order for the shards themselves (far first).
     for (let i = 1; i < SHARDS; i++) {
@@ -496,88 +509,106 @@ export class BossVisuals {
     ctx.restore();
   }
 
+  /**
+   * Blade shards of one depth layer (back = behind the body, front = in front of it). Batched: one
+   * path per pass (trail / outline / light facet / dark facet / rim / hot edge) for all shards of the
+   * layer — 6 draw calls instead of ~6 per shard.
+   */
   private static drawShards(ctx: CanvasRenderingContext2D, back: boolean, phase: number, frenzy: number, white: boolean, glint: boolean) {
+    let count = 0;
+    let docked = 1;
+    for (let n = 0; n < SHARDS; n++) {
+      const p = shardPoses[n];
+      if ((p.depth > 0) === back) {
+        count++;
+        docked = p.docked;
+      }
+    }
+    if (count === 0) return;
+
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    for (let n = 0; n < SHARDS; n++) {
-      const p = shardPoses[shardOrder[n]];
-      const isBack = p.depth > 0;
-      if (isBack !== back) continue;
 
-      const c = Math.cos(p.angle);
-      const s = Math.sin(p.angle);
-      const hl = p.len / 2;
-      const hw = Math.max(5, p.len * (0.2 + 0.08 * p.docked));
-      const tipX = p.x + c * hl, tipY = p.y + s * hl;
-      const tailX = p.x - c * hl, tailY = p.y - s * hl;
-      const shoulder = -0.12 * hl;
-      const lx = p.x + c * shoulder - s * hw, ly = p.y + s * shoulder + c * hw;
-      const rx = p.x + c * shoulder + s * hw, ry = p.y + s * shoulder - c * hw;
-
-      // Motion trail along the ring (orbiting blades only).
-      if (p.docked < 0.5 && !isBack) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = TRAIL_COLOR;
-        ctx.globalAlpha = 0.6 + 0.4 * frenzy;
-        ctx.lineWidth = hw * 1.3;
-        ctx.beginPath();
-        ctx.moveTo(tailX, tailY);
-        ctx.lineTo(tailX - c * p.len * (0.6 + frenzy * 0.5), tailY - s * p.len * (0.6 + frenzy * 0.5));
-        ctx.stroke();
-        ctx.restore();
+    // Motion trails riding the ring behind each orbiting blade (the ring reads as spinning).
+    if (docked < 0.3) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = TRAIL_COLOR;
+      ctx.globalAlpha = (back ? 0.45 : 0.85) * (1 - docked / 0.3) * (0.75 + 0.25 * frenzy);
+      ctx.beginPath();
+      let hwMax = 5;
+      for (let n = 0; n < SHARDS; n++) {
+        const p = shardPoses[n];
+        if ((p.depth > 0) !== back) continue;
+        const a0 = p.theta - 0.62 - frenzy * 0.3;
+        ctx.moveTo(orbit.cx + Math.cos(a0) * orbit.rx, orbit.cy + Math.sin(a0) * orbit.ry);
+        ctx.ellipse(orbit.cx, orbit.cy, orbit.rx, orbit.ry, 0, a0, p.theta - 0.12);
+        hwMax = Math.max(hwMax, p.len * 0.2);
       }
-
-      // Near-black outline so a blade never merges with red bullets or the spike pit.
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.lineTo(rx, ry);
-      ctx.lineTo(tailX, tailY);
-      ctx.lineTo(lx, ly);
-      ctx.closePath();
-      ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = isBack ? 4 : 5.5;
+      ctx.lineWidth = hwMax * 1.1;
       ctx.stroke();
+      ctx.restore();
+    }
 
-      // Armour-plate material: light facet / dark facet.
-      ctx.fillStyle = white ? WHITE : isBack ? PLATE_LIGHT_BACK : PLATE_LIGHT;
+    for (let pass = 0; pass < 5; pass++) {
+      if (pass === 4 && back) break;
       ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.lineTo(rx, ry);
-      ctx.lineTo(tailX, tailY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = white ? WHITE : isBack ? PLATE_DARK_BACK : PLATE_DARK;
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.lineTo(lx, ly);
-      ctx.lineTo(tailX, tailY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Red rim on the whole plate.
-      ctx.strokeStyle = isBack ? PLATE_EDGE_BACK : PLATE_EDGE;
-      ctx.lineWidth = isBack ? 1.4 : 2;
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.lineTo(rx, ry);
-      ctx.lineTo(tailX, tailY);
-      ctx.lineTo(lx, ly);
-      ctx.closePath();
-      ctx.stroke();
-
-      if (!isBack) {
-        // Hot cutting edge (white-hot in P3, yellow glint while winding up).
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = glint ? BLADE_GLINT : phase === 3 ? BLADE_HOT : R3.hsla(0, 100, 86, 0.7);
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(tipX, tipY);
+      for (let n = 0; n < SHARDS; n++) {
+        const p = shardPoses[shardOrder[n]];
+        if ((p.depth > 0) !== back) continue;
+        const c = Math.cos(p.angle);
+        const s = Math.sin(p.angle);
+        const hl = p.len / 2;
+        const hw = Math.max(5, p.len * (0.2 + 0.08 * p.docked));
+        const tipX = p.x + c * hl, tipY = p.y + s * hl;
+        const tailX = p.x - c * hl, tailY = p.y - s * hl;
+        const shoulder = -0.12 * hl;
+        const lx = p.x + c * shoulder - s * hw, ly = p.y + s * shoulder + c * hw;
+        const rx = p.x + c * shoulder + s * hw, ry = p.y + s * shoulder - c * hw;
+        if (pass === 0 || pass === 3) {
+          // Whole kite: outline (pass 0) and rim (pass 3).
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(rx, ry);
+          ctx.lineTo(tailX, tailY);
+          ctx.lineTo(lx, ly);
+          ctx.closePath();
+        } else if (pass === 1) {
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(rx, ry);
+          ctx.lineTo(tailX, tailY);
+          ctx.closePath();
+        } else if (pass === 2) {
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(lx, ly);
+          ctx.lineTo(tailX, tailY);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(tipX, tipY);
+        }
+      }
+      if (pass === 0) {
+        // Near-black outline so a blade never merges with red bullets or the spike pit.
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = back ? 4 : 5.5;
         ctx.stroke();
-        ctx.restore();
+      } else if (pass === 1) {
+        ctx.fillStyle = white ? WHITE : back ? PLATE_LIGHT_BACK : PLATE_LIGHT;
+        ctx.fill();
+      } else if (pass === 2) {
+        ctx.fillStyle = white ? WHITE : back ? PLATE_DARK_BACK : PLATE_DARK;
+        ctx.fill();
+      } else if (pass === 3) {
+        ctx.strokeStyle = back ? PLATE_EDGE_BACK : PLATE_EDGE;
+        ctx.lineWidth = back ? 1.4 : 2;
+        ctx.stroke();
+      } else {
+        // Hot cutting edge (white-hot in P3, yellow glint while winding up).
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = glint ? BLADE_GLINT : phase === 3 ? BLADE_HOT : BLADE_WARM;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
       }
     }
     ctx.restore();
@@ -707,10 +738,11 @@ export class BossVisuals {
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
+    const blazing = tilt !== 0;
     const px = x + lookX;
     const py = y + lookY;
-    const pw = ew * 0.46;
-    const ph = Math.max(1.4, eh * 0.78);
+    const pw = ew * (blazing ? 0.86 : 0.46);
+    const ph = Math.max(1.4, eh * (blazing ? 0.9 : 0.78));
     ctx.fillStyle = winding ? EYE_HOT : WHITE;
     ctx.beginPath();
     ctx.moveTo(px - pw, py);

@@ -90,17 +90,6 @@ export class DashComponent implements IEntityComponent {
         this.spawnGhost();
         this.ghostSpawnTimer += GHOST_INTERVAL;
         if (this.ghostSpawnTimer < 0) this.ghostSpawnTimer = GHOST_INTERVAL;
-
-        // Green exhaust streaks peeling off the trailing edge.
-        this.owner.world.events.publishSpark(
-          this.owner.position.x - this.dashDirectionX * (this.owner.size.width / 2 + 24),
-          this.owner.position.y - this.dashDirectionY * (this.owner.size.height / 2 + 24) + (TrigLUT.random() * 16 - 8),
-          TrigLUT.atan2(this.dashDirectionY, this.dashDirectionX) + Math.PI + (TrigLUT.random() * 0.3 - 0.15),
-          "hsl(142, 100%, 74%)",
-          false,
-          1,
-          "line"
-        );
       }
 
       if (this.dashTimer <= 0) {
@@ -145,8 +134,7 @@ export class DashComponent implements IEntityComponent {
     // Launch kick: streaks thrown out BEHIND the launch point only (nothing ever drawn over the body;
     // no white ring — the crescent burst itself is drawn by PlayerFxRenderer behind the player).
     const back = TrigLUT.atan2(-directionY, -directionX);
-    this.owner.world.events.publishSpark(ox - directionX * 44, oy - directionY * 44, back, "hsl(142, 100%, 72%)", false, 8, "line");
-    this.owner.world.events.publishSpark(ox - directionX * 48, oy - directionY * 48, back, "hsl(140, 100%, 86%)", false, 5, "spark");
+    this.owner.world.events.publishSpark(ox - directionX * 58, oy - directionY * 58, back, "hsl(142, 100%, 66%)", false, 5, "line");
 
     this.owner.world.events.publish("PLAYER_DASHED", { direction: directionX });
   }

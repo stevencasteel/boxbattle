@@ -365,6 +365,8 @@ export class WorldRenderer {
 
     this.entityRenderer.renderEntities(world, projectilePool, alpha);
     this.particleRenderer.renderParticles(particles, alpha);
+    // Player square + damage numbers ride above hit sparks so the player never vanishes in its own FX.
+    this.entityRenderer.renderForeground(world, alpha);
 
     drawWipePops(ctx, fx);
     drawGrindSparks(ctx, fx);

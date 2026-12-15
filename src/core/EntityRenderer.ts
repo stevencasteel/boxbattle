@@ -69,7 +69,8 @@ export class EntityRenderer {
       (world.player as BaseEntity).draw(this.ctx, alpha);
     }
 
-    if (!this.foregroundWired && world.boss) {
+    // Damage numbers stop with the killing blow: the death cinematic owns the screen.
+    if (!this.foregroundWired && world.boss && !world.boss.isDead) {
       DamageNumbers.draw(this.ctx, (world.boss as Boss).damagePops, alpha);
     }
   }
@@ -83,7 +84,7 @@ export class EntityRenderer {
     if (world.player && !world.player.isDead) {
       (world.player as Player).visuals.drawForeground(this.ctx, alpha);
     }
-    if (world.boss) {
+    if (world.boss && !world.boss.isDead) {
       DamageNumbers.draw(this.ctx, (world.boss as Boss).damagePops, alpha);
     }
   }
