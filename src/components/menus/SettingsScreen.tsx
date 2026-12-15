@@ -20,7 +20,7 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   return (
     <MenuContainer>
-      <MenuHeader title="SETTINGS" subtitle="Configure sound decibels and keyboard matrices" />
+      <MenuHeader title="SETTINGS" subtitle="Tune the sound mix and rebind your controls" />
 
       <div className="btn-container-overhauled" style={{ zIndex: 2 }}>
         <MenuButton

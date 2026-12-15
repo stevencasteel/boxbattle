@@ -738,8 +738,10 @@ export class Engine {
   }
 
   private render() {
-    // The arena is hidden behind opaque menus on every other screen: don't paint it.
-    if (useSessionStore.getState().currentScreen !== "PLAYING") return;
+    // The arena is hidden behind opaque menus on every other screen, and behind the results card
+    // (which bakes the last painted frame) once the run is decided: don't paint it.
+    const session = useSessionStore.getState();
+    if (session.currentScreen !== "PLAYING" || session.gameResult !== "PLAYING") return;
     const alpha = this.accumulator / this.fixedTimeStep;
     this.renderer.render(
       this.world,

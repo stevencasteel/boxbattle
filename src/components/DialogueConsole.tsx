@@ -38,6 +38,45 @@ interface PortraitLive {
 // Portrait renderers (96px offscreen-sized canvases; gradients cached per context)
 // ---------------------------------------------------------------------------
 
+/**
+ * Static portrait layers, painted once per size/variant and blitted each frame (one drawImage instead of the
+ * ~30-row scanline and grid loops): the animated parts (body, seam, eyes, halo) are all that is drawn live.
+ */
+const layerCache = new Map<string, HTMLCanvasElement>();
+
+function cachedLayer(key: string, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement | null {
+  let c = layerCache.get(key);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    if (!g) return null;
+    paint(g);
+    layerCache.set(key, c);
+  }
+  return c;
+}
+
+/** CRT scanlines: a 1px dark row every 3px. */
+function scanlines(w: number, h: number, alpha: number): HTMLCanvasElement | null {
+  return cachedLayer(`scan:${w}x${h}:${alpha}`, w, h, (g) => {
+    g.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+    for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1);
+  });
+}
+
+/** The player's signal: backdrop fill plus the faint calibration grid. */
+function playerBackdrop(w: number, h: number, down: boolean): HTMLCanvasElement | null {
+  return cachedLayer(`pbg:${w}x${h}:${down ? 1 : 0}`, w, h, (g) => {
+    g.fillStyle = down ? "hsl(150, 10%, 6%)" : "hsl(148, 40%, 8%)";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "hsla(142, 70%, 50%, 0.07)";
+    for (let x = 8; x < w; x += 16) g.fillRect(x, 0, 1, h);
+    for (let y = 8; y < h; y += 16) g.fillRect(0, y, w, 1);
+  });
+}
+
 interface BossPaint {
   bg: CanvasGradient;
   body: CanvasGradient;
@@ -167,8 +206,8 @@ function drawBossPortrait(ctx: CanvasRenderingContext2D, w: number, h: number, t
     }
   }
 
-  ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
-  for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+  const bossScan = scanlines(w, h, 0.22);
+  if (bossScan) ctx.drawImage(bossScan, 0, 0);
   const roll = ((t * 40) % (h + 20)) - 10;
   ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
   ctx.fillRect(0, roll, w, 8);
@@ -177,13 +216,13 @@ function drawBossPortrait(ctx: CanvasRenderingContext2D, w: number, h: number, t
 /** The player: the only perfect square, centred in its own signal. Pulses with speech, flickers when integrity is low. */
 function drawPlayerPortrait(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, live: PortraitLive) {
   const { typing, hpRatio, down } = live;
-  ctx.fillStyle = down ? "hsl(150, 10%, 6%)" : "hsl(148, 40%, 8%)";
-  ctx.fillRect(0, 0, w, h);
-
-  // Faint backdrop grid: the calibration matrix the square lives in.
-  ctx.fillStyle = "hsla(142, 70%, 50%, 0.07)";
-  for (let x = 8; x < w; x += 16) ctx.fillRect(x, 0, 1, h);
-  for (let y = 8; y < h; y += 16) ctx.fillRect(0, y, w, 1);
+  // Backdrop + the faint calibration matrix the square lives in (cached).
+  const backdrop = playerBackdrop(w, h, down);
+  if (backdrop) ctx.drawImage(backdrop, 0, 0);
+  else {
+    ctx.fillStyle = "hsl(148, 40%, 8%)";
+    ctx.fillRect(0, 0, w, h);
+  }
 
   const voice = typing ? Math.abs(Math.sin(t * 22)) : 0;
   const breathe = Math.sin(t * 2.1);
@@ -231,8 +270,8 @@ function drawPlayerPortrait(ctx: CanvasRenderingContext2D, w: number, h: number,
     ctx.stroke();
   }
 
-  ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
-  for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+  const playerScan = scanlines(w, h, 0.16);
+  if (playerScan) ctx.drawImage(playerScan, 0, 0);
 }
 
 function PortraitCanvas({ speaker, typing, animate }: { speaker: "player" | "boss"; typing: boolean; animate: boolean }) {
@@ -273,8 +312,8 @@ function PortraitCanvas({ speaker, typing, animate }: { speaker: "player" | "bos
     let last = 0;
     const render = (now: number) => {
       frameId = requestAnimationFrame(render);
-      // Idle portraits only need ~30fps; speaking ones run every frame.
-      if (!liveRef.current.typing && now - last < 32) return;
+      // Speaking portraits run at ~30fps (mouth, rings, seam flare); idle breathing only needs ~15fps.
+      if (now - last < (liveRef.current.typing ? 30 : 62)) return;
       last = now;
       drawRef.current(now);
     };
