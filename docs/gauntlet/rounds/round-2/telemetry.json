@@ -1,0 +1,802 @@
+{
+  "generatedAt": "2026-12-15T03:56:05.958Z",
+  "url": "http://localhost:4173/?qa=1",
+  "viewport": {
+    "width": 1600,
+    "height": 1200,
+    "deviceScaleFactor": 1
+  },
+  "summary": {
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "failedRequests": 0,
+    "consoleWarnings": 0,
+    "realtimeFrameTimeMs": {
+      "avg": 16.9,
+      "p95": 16.8,
+      "samples": 240
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "consoleWarnings": [],
+  "inPageErrorLog": {
+    "consoleErrors": 0,
+    "pageErrors": 0
+  },
+  "shots": [
+    {
+      "file": "00_title.png",
+      "scenario": null,
+      "intent": "Title screen / main menu (cabinet frame, HUD, dialogue console)",
+      "telemetry": {
+        "screen": "TITLE",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": false,
+        "simTimeSec": 0,
+        "ticks": 0,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 17,
+          "p95": 16.8,
+          "samples": 145
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 80,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 0,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 120,
+          "y": 800,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": false,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 840,
+          "y": 800,
+          "hp": 80,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "COOLDOWN",
+          "attack": null,
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 0,
+          "byType": {}
+        }
+      }
+    },
+    {
+      "file": "01_opening.png",
+      "scenario": "opening",
+      "intent": "Arena opening: first wave spawn cages, player and boss at start",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": true,
+        "simTimeSec": 1.6,
+        "ticks": 93,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 16.7,
+          "p95": 16.7,
+          "samples": 71
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 80,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 10,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 120,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 840,
+          "y": 876,
+          "hp": 80,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "COOLDOWN",
+          "attack": null,
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "02_combat.png",
+      "scenario": "combat",
+      "intent": "Minion wave with the player mid melee slash",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": true,
+        "simTimeSec": 4.1,
+        "ticks": 246,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 16.7,
+          "p95": 16.7,
+          "samples": 71
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 80,
+          "healingCharges": 0,
+          "determination": 1,
+          "combo": 1
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 59,
+          "projectiles": {
+            "boss": 2,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 810.1,
+          "y": 392.6,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": false,
+          "dashing": false,
+          "attacking": true,
+          "attackDirection": "side",
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 681,
+          "y": 876,
+          "hp": 80,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "ATTACK",
+          "attack": "BELLY_TIDE",
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "02b_boss_hit.png",
+      "scenario": "bossHit",
+      "intent": "Player slash connecting with the boss: hit flash, hit-stop, impact",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": true,
+        "simTimeSec": 3.2,
+        "ticks": 191,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 17.4,
+          "p95": 16.8,
+          "samples": 68
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 75,
+          "healingCharges": 0,
+          "determination": 1,
+          "combo": 1
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 22,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 605.1,
+          "y": 880.6,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": false,
+          "dashing": false,
+          "attacking": true,
+          "attackDirection": "side",
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 683.2,
+          "y": 874.8,
+          "hp": 75,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "COOLDOWN",
+          "attack": null,
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "03_telegraph.png",
+      "scenario": "telegraph",
+      "intent": "Boss wind-up: telegraph visible, attack not yet committed",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": true,
+        "simTimeSec": 2.5,
+        "ticks": 151,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 16.9,
+          "p95": 16.8,
+          "samples": 71
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 80,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 1,
+          "particles": 34,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 200,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 570,
+          "y": 390.3,
+          "hp": 80,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "ATTACK",
+          "attack": "APHELION_RING",
+          "windingUp": true,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "04_attack_peak.png",
+      "scenario": "attackPeak",
+      "intent": "Boss attack committed: projectiles mid-flight, player dashing",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": true,
+        "simTimeSec": 3.3,
+        "ticks": 201,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 16.9,
+          "p95": 16.8,
+          "samples": 71
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 80,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 1,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 7,
+          "telegraphsActive": 0,
+          "particles": 10,
+          "projectiles": {
+            "boss": 15,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 219.9,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": true,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 570,
+          "y": 387.1,
+          "hp": 80,
+          "maxHp": 80,
+          "phase": 1,
+          "state": "ATTACK",
+          "attack": "APHELION_RING",
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "05_phase_break.png",
+      "scenario": "phaseBreak",
+      "intent": "Phase 1->2 break: projectile wipe and arena mid-morph",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": true,
+        "simTimeSec": 3.6,
+        "ticks": 216,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 16.7,
+          "p95": 16.7,
+          "samples": 72
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 56,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 1
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 2,
+          "morphActive": true,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 8,
+          "telegraphsActive": 0,
+          "particles": 4,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 200,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 785.7,
+          "y": 546.4,
+          "hp": 56,
+          "maxHp": 80,
+          "phase": 2,
+          "state": "COOLDOWN",
+          "attack": null,
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 2,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1
+          }
+        }
+      }
+    },
+    {
+      "file": "06_climax.png",
+      "scenario": "climax",
+      "intent": "Phase 3 climax: final arena layout, densest pattern at peak",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": true,
+        "simTimeSec": 8,
+        "ticks": 481,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 17.4,
+          "p95": 16.8,
+          "samples": 69
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 32,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 0
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 3,
+          "morphActive": false,
+          "cinematicActive": false,
+          "deathCinematicTimer": -1,
+          "solids": 8,
+          "telegraphsActive": 2,
+          "particles": 32,
+          "projectiles": {
+            "boss": 86,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 220,
+          "y": 900,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 537.1,
+          "y": 441.2,
+          "hp": 32,
+          "maxHp": 80,
+          "phase": 3,
+          "state": "ATTACK",
+          "attack": "GAP_RING",
+          "windingUp": false,
+          "isDead": false
+        },
+        "minions": {
+          "total": 5,
+          "byType": {
+            "TURRET": 1,
+            "COMPASS_WASP": 1,
+            "SHARD_CHOIR": 3
+          }
+        }
+      }
+    },
+    {
+      "file": "07_boss_death.png",
+      "scenario": "killBoss",
+      "intent": "Killing blow in phase 3: boss death cinematic at its peak",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "PLAYING",
+        "overlay": null,
+        "frozen": true,
+        "simTimeSec": 7,
+        "ticks": 419,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 16.9,
+          "p95": 16.8,
+          "samples": 71
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 0,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 3
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 3,
+          "morphActive": false,
+          "cinematicActive": true,
+          "deathCinematicTimer": 0.3,
+          "solids": 8,
+          "telegraphsActive": 0,
+          "particles": 292,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 200,
+          "y": 880,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 747.5,
+          "y": 876,
+          "hp": 0,
+          "maxHp": 80,
+          "phase": 3,
+          "state": "DEAD",
+          "attack": null,
+          "windingUp": false,
+          "isDead": true
+        },
+        "minions": {
+          "total": 0,
+          "byType": {}
+        }
+      }
+    },
+    {
+      "file": "08_victory.png",
+      "scenario": "victory",
+      "intent": "Victory result overlay after the death cinematic",
+      "telemetry": {
+        "screen": "PLAYING",
+        "gameResult": "VICTORY",
+        "overlay": "RESULTS_CARD",
+        "frozen": true,
+        "simTimeSec": 13,
+        "ticks": 781,
+        "consoleErrors": 0,
+        "consoleWarnings": 0,
+        "pageErrors": 0,
+        "errorSamples": [],
+        "warningSamples": [],
+        "frameTimeMs": {
+          "avg": 16.7,
+          "p95": 16.7,
+          "samples": 71
+        },
+        "audio": {
+          "state": "suspended",
+          "offlineBootstrap": true
+        },
+        "hud": {
+          "playerHP": 5,
+          "bossHP": 0,
+          "healingCharges": 0,
+          "determination": 0,
+          "combo": 3
+        },
+        "arena": {
+          "stage": "THE SOVEREIGN CRUCIBLE",
+          "arenaPhase": 3,
+          "morphActive": false,
+          "cinematicActive": true,
+          "deathCinematicTimer": 7.4,
+          "solids": 8,
+          "telegraphsActive": 0,
+          "particles": 0,
+          "projectiles": {
+            "boss": 0,
+            "player": 0
+          }
+        },
+        "player": {
+          "x": 200,
+          "y": 880,
+          "hp": 5,
+          "maxHp": 5,
+          "grounded": true,
+          "dashing": false,
+          "attacking": false,
+          "attackDirection": null,
+          "healingCharges": 0,
+          "isDead": false
+        },
+        "boss": {
+          "x": 747.5,
+          "y": 876,
+          "hp": 0,
+          "maxHp": 80,
+          "phase": 3,
+          "state": "DEAD",
+          "attack": null,
+          "windingUp": false,
+          "isDead": true
+        },
+        "minions": {
+          "total": 0,
+          "byType": {}
+        }
+      }
+    }
+  ]
+}

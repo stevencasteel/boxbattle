@@ -64,6 +64,13 @@ export class BattleDirector {
         return out;
     }
 
+    /** Phase announcements outrank pending banter (e.g. a first-hit line queued on the same tick). */
+    private interruptDialogues(lines: DialogueLine[]) {
+        this.dialogueQueue = [];
+        this.dialogueTimer = 0;
+        this.queueDialogues(lines);
+    }
+
     private queueDialogues(lines: DialogueLine[]) {
         this.dialogueQueue.push(...lines);
         if (this.dialogueTimer <= 0) {
@@ -105,7 +112,7 @@ export class BattleDirector {
             }
             if (bHealth.currentHealth <= phase2Threshold && !this.hasTriggeredPhase2) {
                 this.hasTriggeredPhase2 = true;
-                this.queueDialogues([
+                this.interruptDialogues([
                     { speaker: "boss", text: "You cling to your rigid symmetry, but the Aphelion demands fluidity! Bend or break!" },
                     { speaker: "player", text: "Fluidity is just another word for lacking a foundation." }
                 ]);
@@ -113,7 +120,7 @@ export class BattleDirector {
             }
             if (bHealth.currentHealth <= phase3Threshold && !this.hasTriggeredPhase3) {
                 this.hasTriggeredPhase3 = true;
-                this.queueDialogues([
+                this.interruptDialogues([
                     { speaker: "boss", text: "My geometry... fractures! The purity of the constant... burns!" },
                     { speaker: "player", text: "Your variables are collapsing. I am the absolute value." }
                 ]);

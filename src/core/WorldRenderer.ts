@@ -385,7 +385,8 @@ export class WorldRenderer {
     ctx.globalCompositeOperation = "source-over";
     this.drawScreenLip();
     drawFlash(ctx, fx);
-    this.renderComboReadout(t);
+    // The death cinematic owns the screen: no combo popup over the boss's final moments.
+    if (bossDeathTimer < 0) this.renderComboReadout(t);
     drawTitleCard(ctx, fx);
 
     if (isPaused) this.renderPauseOverlay();

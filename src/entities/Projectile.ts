@@ -3,7 +3,6 @@ import { IPoolable } from "@/core/ObjectPool";
 import { HealthComponent } from "@/entities/components/HealthComponent";
 import { IWorld, Rectangle } from "@/core/Interfaces";
 import { UNITS } from "@/core/Units";
-import { TrigLUT } from "@/core/TrigLUT";
 import { setVec, zeroVec } from "@/core/VecUtils";
 import {
   IProjectileStrategy,
@@ -269,7 +268,7 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
           this.hitTargetIds.add(target.id);
           if (landed) {
             // Contact starburst: green for the player's shots, red when the player is struck.
-            const heading = TrigLUT.atan2(this.velocity.y, this.velocity.x);
+            const heading = Math.atan2(this.velocity.y, this.velocity.x);
             const isPlayerShot = this.ownerId === "player";
             this.world.events.publishFx(
               "impact",
@@ -299,7 +298,7 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
 
   public releaseEffects() {
     const blastColor = this.strategy.getBlastColor(this.damage, this.customColor);
-    const angle = TrigLUT.atan2(this.velocity.y, this.velocity.x) + Math.PI;
+    const angle = Math.atan2(this.velocity.y, this.velocity.x) + Math.PI;
 
     if (this.ownerId === "boss") {
       // Dozens of ring shards die on the walls in a climax: each gets a tight fizzle at the contact

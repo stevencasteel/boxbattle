@@ -4,8 +4,6 @@ export class TrigLUT {
   private static readonly sinTable: Float64Array = new Float64Array(TrigLUT.TABLE_SIZE);
   private static readonly cosTable: Float64Array = new Float64Array(TrigLUT.TABLE_SIZE);
 
-  public static readonly ATAN_TABLE_SIZE = 1024;
-  private static readonly atanTable: Float64Array = new Float64Array(TrigLUT.ATAN_TABLE_SIZE);
 
 
   static {
@@ -13,11 +11,6 @@ export class TrigLUT {
       const angle = (i / TrigLUT.TABLE_SIZE) * Math.PI * 2;
       TrigLUT.sinTable[i] = Math.sin(angle);
       TrigLUT.cosTable[i] = Math.cos(angle);
-    }
-
-    for (let i = 0; i < TrigLUT.ATAN_TABLE_SIZE; i++) {
-      const t = i / TrigLUT.ATAN_TABLE_SIZE;
-      TrigLUT.atanTable[i] = Math.atan(t);
     }
   }
 
@@ -31,21 +24,13 @@ export class TrigLUT {
     return TrigLUT.cosTable[idx];
   }
 
+  /**
+   * Exact atan2. The former table version indexed atan(|y|/(|x|+|y|)) instead of atan(|y|/|x|)
+   * (45 deg came out as 26.6 deg) and wrapped straight up/down to 0, skewing every aim built on it.
+   */
   public static atan2(y: number, x: number): number {
-    if (x === 0 && y === 0) return 0;
-    const absY = Math.abs(y);
-    const absX = Math.abs(x);
-    const t = absY / (absX + absY);
-    const idx = Math.round(t * TrigLUT.ATAN_TABLE_SIZE) & (TrigLUT.ATAN_TABLE_SIZE - 1);
-    const angle = TrigLUT.atanTable[idx];
-    if (x >= 0) {
-      return y >= 0 ? angle : -angle;
-    } else {
-      return y >= 0 ? Math.PI - angle : angle - Math.PI;
-    }
+    return Math.atan2(y, x);
   }
-
-
 
   private static gpPrngState: number = Date.now();
   private static visPrngState: number = Date.now() + 1;

@@ -41,7 +41,7 @@ export class PlayerProjectileStrategy implements IProjectileStrategy {
     updateSparks(world: IEventPublisher, posX: number, posY: number, velX: number, velY: number, damage: number): void {
         const isLvl2 = damage >= 3;
         if (TrigLUT.random() < (isLvl2 ? 0.35 : 0.08)) {
-            const angle = TrigLUT.atan2(velY, velX) + Math.PI + (TrigLUT.random() * 0.4 - 0.2);
+            const angle = Math.atan2(velY, velX) + Math.PI + (TrigLUT.random() * 0.4 - 0.2);
             world.publishSpark(posX, posY, angle, isLvl2 ? "hsl(142, 100%, 70%)" : "hsl(142, 71%, 58%)", false, 1, "line");
         }
     }
@@ -325,21 +325,28 @@ export function flushHostileProjectiles(): void {
         }
     }
 
-    // 2. Bodies: outline + red body + hot mid + white-hot core, one sprite per silhouette.
+    // 2. Bodies: outline + red body + hot mid + white-hot core, one sprite per silhouette. Grouped by
+    //    sprite so consecutive draws share a texture and batch together.
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = base;
-    for (let i = 0; i < n; i++) {
-        const spr = bodySprite(batch.shape[i] as ShapeId, batch.minion[i] === 1);
-        if (!spr) continue;
-        const x = batch.x[i];
-        const y = batch.y[i];
-        const r = batch.rot[i];
-        const f = batch.scale[i] / SPRITE_K;
-        ctx.translate(x, y);
-        ctx.rotate(r);
-        ctx.drawImage(spr.canvas, -spr.ox * f, -spr.oy * f, spr.w * f, spr.h * f);
-        ctx.rotate(-r);
-        ctx.translate(-x, -y);
+    for (let key = 0; key < SHAPE_BOUNDS.length * 2; key++) {
+        const shape = (key >> 1) as ShapeId;
+        const minion = key & 1;
+        let spr: BodySprite | null = null;
+        for (let i = 0; i < n; i++) {
+            if (batch.shape[i] !== shape || batch.minion[i] !== minion) continue;
+            if (!spr) spr = bodySprite(shape, minion === 1);
+            if (!spr) break;
+            const x = batch.x[i];
+            const y = batch.y[i];
+            const r = batch.rot[i];
+            const f = batch.scale[i] / SPRITE_K;
+            ctx.translate(x, y);
+            ctx.rotate(r);
+            ctx.drawImage(spr.canvas, -spr.ox * f, -spr.oy * f, spr.w * f, spr.h * f);
+            ctx.rotate(-r);
+            ctx.translate(-x, -y);
+        }
     }
 
     ctx.globalCompositeOperation = prevOp;

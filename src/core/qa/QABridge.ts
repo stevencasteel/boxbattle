@@ -328,7 +328,8 @@ class QABridgeImpl {
       this.placePlayer(220, 860, 1);
       this.forceBossAttack("GAP_RING");
       this.stepUntil(() => !this.isBossWindingUp(), 2);
-      this.stepSim(0.3);
+      // Lead ring ~400px out with all three layers (rings, gap walls, spiral) on screen.
+      this.stepSim(0.85);
     },
 
     /** Prelude for the finale shots: a genuine phase 1 -> 2 -> 3 progression in the final arena. */

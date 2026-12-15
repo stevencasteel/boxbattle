@@ -407,8 +407,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
     let ty: number;
     if (this.hoverStage === "rise") {
       const k = clamp01(this.hoverT / HOVER_RISE);
-      // easeOutBack: a decisive launch that settles onto the anchor.
-      const c = 1.4;
+      // easeOutBack: a decisive launch that settles onto the anchor (~10px overshoot).
+      const c = 0.5;
       const e = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);
       tx = this.hoverFromX + (this.originX - this.hoverFromX) * e;
       ty = this.hoverFromY + (this.originY - this.hoverFromY) * e;
@@ -456,7 +456,10 @@ export class BossAttackState extends BossState implements IBossAttackState {
     if (!landed) {
       const dx = boss.position.x - this.hoverLastX;
       const dy = boss.position.y - this.hoverLastY;
-      boss.cooldownState.setLandingTarget(dx * dx + dy * dy < 40 * 40 ? this.hoverHomeX : null);
+      const inFlight = dx * dx + dy * dy < 40 * 40;
+      boss.cooldownState.setLandingTarget(inFlight ? this.hoverHomeX : null);
+      // Drop through one-way catwalks on the way down: the ground is where it fights.
+      if (inFlight) boss.physics.disablePlatformCollisionTimer = 1.0;
     }
     if (landed) {
       boss.velocity.x = 0;
@@ -536,7 +539,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
     this.lockedX = player.position.x;
     this.lockedY = player.position.y;
-    this.lockedAngle = TrigLUT.atan2(player.position.y - by, player.position.x - bx);
+    // Exact atan2 (TrigLUT.atan2 is off by up to ~20deg): a telegraphed gap must point at the player.
+    this.lockedAngle = Math.atan2(player.position.y - by, player.position.x - bx);
 
     if (!this.isHovering) setVec(boss.targetVisualScale, 1.18, 0.82);
     boss.world.events.publish("BOSS_TELEGRAPH", undefined);
@@ -581,7 +585,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
         const leadTime = 0.3;
         const predX = player.position.x + player.velocity.x * leadTime;
         const predY = player.position.y + player.velocity.y * leadTime;
-        this.lockedAngle = TrigLUT.atan2(predY - by, predX - bx);
+        this.lockedAngle = Math.atan2(predY - by, predX - bx);
         tg.warn(
           {
             kind: "ring",
@@ -995,7 +999,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
       tg.schedule(k * P3_RING_INTERVAL, () => {
         if (boss.isDead) return;
         this.fireRingWithGap(n, GAP_P3, P3_RING_SPEED, 4.0, k === 1 ? BOSS_CRIMSON : BOSS_SHARD, k === 1 ? step / 2 : step / 4, ox, oy);
-        boss.world.events.publishFx("shockwave", ox, oy, 0, BOSS_SHARD, 0.9);
+        boss.world.events.publish("CAMERA_SHAKE", { amplitude: 4, duration: 0.1 });
       });
     }
 
@@ -1050,7 +1054,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
     if (dir) {
       this.owner.world.events.publishSpark(
         this.owner.position.x, this.owner.position.y,
-        TrigLUT.atan2(dir.dirY, dir.dirX), "hsl(356, 94%, 62%)", false, 20, "line"
+        Math.atan2(dir.dirY, dir.dirX), "hsl(356, 94%, 62%)", false, 20, "line"
       );
       this.owner.world.audio.playBossLunge();
     }

@@ -166,8 +166,9 @@ export class ParticleSystem {
    */
   private fxImpact(x: number, y: number, angle: number, color: string, s: number) {
     const k = Math.min(1.2, Math.max(0.5, s));
+    // Flash: at most 1.2x the 40px player (radius 24); usually ~16 so the struck target stays legible.
     const flash = this.spawn(x, y, 0, 0, 0, 0.05, "flash", 1, color, color, 0);
-    flash.radius = Math.min(24, 17 * k);
+    flash.radius = Math.min(24, 14 * k);
 
     // Cut-glint: a short sharp line across the strike plane (3 frames).
     const glint = this.spawn(x, y, 0, 0, 2.4, 0.05, "streak", 1, WHITE, color, 0);
@@ -220,9 +221,6 @@ export class ParticleSystem {
     const r1 = this.spawn(x, y, 0, 0, 9 * s, 0.5, "ring", 1, WHITE, color, 0);
     r1.radius = 230 * s;
     r1.rotation = 18 * s;
-    const r2 = this.spawn(x, y, 0, 0, 5 * s, 0.34, "ring", 1, color, color, 0);
-    r2.radius = 140 * s;
-    r2.rotation = 8 * s;
 
     const streaks = 22;
     for (let i = 0; i < streaks; i++) {
@@ -259,11 +257,14 @@ export class ParticleSystem {
     this.fxDebris(x, y, -Math.PI / 2, color, s, 10);
   }
 
-  /** Launch ring for radial patterns: it rides out with the shards so the burst reads as one shape. */
+  /**
+   * Launch ring for radial patterns: it rides out with the shards so the burst reads as one shape.
+   * The ring is lethal red from birth (a white circle read as a separate entity / reticle).
+   */
   private fxShockwave(x: number, y: number, color: string, s: number) {
-    const core = this.spawn(x, y, 0, 0, 0, 0.14, "flash", 1, WHITE, WHITE, 0);
+    const core = this.spawn(x, y, 0, 0, 0, 0.12, "flash", 1, WHITE, WHITE, 0);
     core.radius = 46 * s;
-    const ring = this.spawn(x, y, 0, 0, 7 * s, 0.5, "ring", 1, WHITE, color, 0);
+    const ring = this.spawn(x, y, 0, 0, 6 * s, 0.5, "ring", 1, color, color, 0);
     ring.radius = 190 * s;
     ring.rotation = 30 * s;
     const streaks = 12;
