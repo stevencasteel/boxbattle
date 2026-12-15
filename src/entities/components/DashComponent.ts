@@ -7,28 +7,29 @@ export interface GhostFrame {
   /** Body centre at spawn (world px). */
   x: number;
   y: number;
-  opacity: number;
-  /** Relative size of the afterimage square (1 = the 40px body). */
-  scale: number;
+  /** Seconds since spawn (sim time). Launch seeds start pre-aged. */
+  age: number;
   /** Grounded afterimages sit on the floor line (bottom-anchored); airborne ones are centred. */
   feet: boolean;
 }
 
 /**
- * Afterimages kept on screen at once (newest last). One every 3 ticks ≈ 56px apart at dash speed, so
- * each one is a DISCRETE square with ~20px of clear air to the next (never a smear).
+ * Dash afterimages are hollow mint echoes, never solid squares (the player is the only perfect square):
+ * each shrinks 100% -> 60% and fades 0.5 -> 0 over GHOST_LIFE, and the whole trail is killed on the
+ * tick the dash ends (nothing lingers once `isDashing` is false).
  */
-const MAX_GHOSTS = 5;
-const GHOST_INTERVAL = 3 / 60;
-const GHOST_START_OPACITY = 0.9;
-const GHOST_FADE_PER_SEC = 2.1;
-/** Afterimages are the player's pure square (slightly smaller), not the stretched dash pose. */
-const GHOST_SCALE = 0.86;
+export const GHOST_LIFE = 0.12;
+export const GHOST_ALPHA0 = 0.5;
+export const GHOST_SCALE_END = 0.6;
+/** One echo every 2 ticks (~37px apart at dash speed): 3-4 tapering outlines on screen mid-dash. */
+const GHOST_INTERVAL = 2 / 60;
+const MAX_GHOSTS = 8;
 /**
- * Launch afterimages seeded behind the launch point (centre spacing, px): the dash reads as a burst of
- * speed from its first (freeze-)frame. Each is smaller and fainter than the one ahead of it.
+ * Launch echoes seeded behind the launch point (centre spacing px, pre-age s): the dash reads as a burst
+ * of speed from its first (freeze-)frame. Pre-aged, so each is already smaller and fainter.
  */
-const SEED_OFFSETS: ReadonlyArray<number> = [56, 104, 148];
+const SEED_OFFSETS: ReadonlyArray<number> = [38, 76, 112];
+const SEED_AGES: ReadonlyArray<number> = [0.0, 0.02, 0.04];
 /** Arena interior (world px): seeds never land inside the walls, floor or ceiling. */
 const INNER_MIN = 40;
 const INNER_MAX = 960;
@@ -61,7 +62,7 @@ export class DashComponent implements IEntityComponent {
   public setup(owner: BaseEntity): void {
     this.owner = owner;
     // Pool pre-filled at construction: the first dash allocates nothing.
-    for (let i = 0; i < MAX_GHOSTS * 2; i++) this.ghostPool.push({ x: 0, y: 0, opacity: 0, scale: 1, feet: false });
+    for (let i = 0; i < MAX_GHOSTS * 2; i++) this.ghostPool.push({ x: 0, y: 0, age: 0, feet: false });
   }
 
   private recycleGhost(index: number) {
@@ -76,15 +77,19 @@ export class DashComponent implements IEntityComponent {
     return !!this.owner.physics?.isGrounded;
   }
 
-  private spawnGhost(x: number, y: number, opacity: number, scale: number, feet: boolean) {
+  private spawnGhost(x: number, y: number, age: number, feet: boolean) {
     if (this.ghosts.length >= MAX_GHOSTS) this.recycleGhost(0);
-    const g = this.ghostPool.pop() ?? { x: 0, y: 0, opacity: 0, scale: 1, feet: false };
+    const g = this.ghostPool.pop() ?? { x: 0, y: 0, age: 0, feet: false };
     g.x = x;
     g.y = y;
-    g.opacity = opacity;
-    g.scale = scale;
+    g.age = age;
     g.feet = feet;
     this.ghosts.push(g);
+  }
+
+  /** Kills the whole trail at once (dash ended or was interrupted). */
+  private clearGhosts() {
+    for (let i = this.ghosts.length - 1; i >= 0; i--) this.recycleGhost(i);
   }
 
   public update(dt: number): void {
@@ -93,10 +98,12 @@ export class DashComponent implements IEntityComponent {
     }
     this.burstAge += dt;
 
+    // The trail only exists while dashing: an interrupted dash (hit, wall, cancel) takes it with it.
+    if (!this.isDashing && this.ghosts.length > 0) this.clearGhosts();
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i];
-      g.opacity -= dt * GHOST_FADE_PER_SEC;
-      if (g.opacity <= 0) this.recycleGhost(i);
+      g.age += dt;
+      if (g.age >= GHOST_LIFE) this.recycleGhost(i);
     }
 
     if (this.isDashing) {
@@ -106,13 +113,15 @@ export class DashComponent implements IEntityComponent {
 
       this.ghostSpawnTimer -= dt;
       if (this.ghostSpawnTimer <= 1e-6) {
-        this.spawnGhost(this.owner.position.x, this.owner.position.y, GHOST_START_OPACITY, GHOST_SCALE, this.isGrounded());
+        this.spawnGhost(this.owner.position.x, this.owner.position.y, 0, this.isGrounded());
         this.ghostSpawnTimer += GHOST_INTERVAL;
         if (this.ghostSpawnTimer < 0) this.ghostSpawnTimer = GHOST_INTERVAL;
       }
 
       if (this.dashTimer <= 0) {
         this.isDashing = false;
+        // Kill the trail the moment the dash ends.
+        this.clearGhosts();
         if (this.dashDirectionX !== 0) {
           this.owner.velocity.x = this.dashDirectionX * this.dashSpeed * 0.65;
           if (this.owner.recoilTimer !== undefined) {
@@ -149,18 +158,18 @@ export class DashComponent implements IEntityComponent {
     // replace these oldest-first.
     const halfW = this.owner.size.width / 2;
     const halfH = this.owner.size.height / 2;
+    this.clearGhosts();
     for (let k = SEED_OFFSETS.length; k >= 1; k--) {
       const gx = ox - directionX * SEED_OFFSETS[k - 1];
       const gy = oy - directionY * SEED_OFFSETS[k - 1];
-      const scale = GHOST_SCALE - 0.09 * k;
-      const r = halfW * scale;
-      if (gx - r < INNER_MIN || gx + r > INNER_MAX || gy - halfH < INNER_MIN || gy + halfH * (grounded ? 1 : scale) > INNER_FLOOR + 1) continue;
-      this.spawnGhost(gx, gy, GHOST_START_OPACITY + 0.02 - 0.14 * k, scale, grounded);
+      const r = halfW;
+      if (gx - r < INNER_MIN || gx + r > INNER_MAX || gy - halfH < INNER_MIN || gy + halfH > INNER_FLOOR + 1) continue;
+      this.spawnGhost(gx, gy, SEED_AGES[k - 1], grounded);
     }
     // The first real afterimage marks the launch point itself (hidden behind the body until it moves
     // off); the next one waits for the first dash tick (which still integrates the pre-dash velocity)
     // plus the usual interval, so the whole trail keeps one even spacing.
-    this.spawnGhost(ox, oy, GHOST_START_OPACITY, GHOST_SCALE, grounded);
+    this.spawnGhost(ox, oy, 0, grounded);
     this.ghostSpawnTimer = GHOST_INTERVAL + 1 / 60;
 
     // Launch kick: streaks thrown out BEHIND the launch point only (nothing is ever drawn over the body).

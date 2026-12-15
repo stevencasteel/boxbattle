@@ -1,12 +1,16 @@
 import { UNITS } from "@/core/Units";
 import { TrigLUT } from "@/core/TrigLUT";
-import type { GhostFrame } from "@/entities/components/DashComponent";
+import { GHOST_ALPHA0, GHOST_LIFE, GHOST_SCALE_END, type GhostFrame } from "@/entities/components/DashComponent";
 import { drawGlow } from "@/core/visuals/GlowSprites";
 
-const DASH_BURST_LIFE = 0.28;
-const GHOST_FILL = "hsl(142, 100%, 60%)";
-const GHOST_SHADOW = "rgba(2, 12, 6, 0.85)";
+const DASH_BURST_LIFE = 0.24;
 const GHOST_EDGE = "hsl(140, 100%, 82%)";
+/** Hollow dash echoes: a soft mint halo stroke under a crisp mint-white contour (additive). */
+const GHOST_HALO = "hsl(158, 100%, 62%)";
+const GHOST_LINE = "hsl(150, 100%, 88%)";
+const GHOST_TINT = "hsl(160, 100%, 56%)";
+const GHOST_KEY = "rgb(2, 12, 8)";
+const GHOST_RIBBON = "hsl(156, 100%, 66%)";
 const DASH_GREEN = "hsl(142, 100%, 68%)";
 const HEAL_STROKE = "hsl(280, 100%, 75%)";
 
@@ -277,52 +281,111 @@ export class PlayerFxRenderer {
   }
 
   /**
-   * Dash afterimages: DISCRETE fading squares along the dash path (pure squares, ~20px of clear air
-   * between them, newest brightest and largest). Any afterimage whose box touches the live body's
-   * (stretched) box is skipped, so the trail never smears over the square itself. World space, drawn
-   * beneath the live body: a dark border, an additive green body, a bright edge and a white top lip.
+   * Dash afterimages: HOLLOW mint echoes along the dash path (never a filled square: the player is the
+   * only solid square on screen). Each one shrinks 100% -> 60% and fades 0.5 -> 0 over GHOST_LIFE
+   * (120ms), additive, with a corner-notched contour so even a fresh echo never reads as a second body.
+   * A faint tapered speed ribbon ties the echoes to the trailing edge of the body. The trail only exists
+   * while dashing (DashComponent kills it on the tick the dash ends). World space, beneath the body.
+   * `subAge`: render interpolation (s) added to every echo's sim age so the fade is smooth per frame.
    */
   public static renderDashGhosts(
     ctx: CanvasRenderingContext2D, ghosts: ReadonlyArray<GhostFrame>, width: number, height: number,
-    bodyX: number, bodyCY: number, bodyHalfW: number, bodyHalfH: number
+    bodyX: number, bodyCY: number, bodyHalfW: number, bodyHalfH: number,
+    dirX: number, dirY: number, subAge: number
   ): void {
     const n = ghosts.length;
     if (n === 0) return;
     const half = height / 2;
     ctx.save();
+    ctx.globalCompositeOperation = "lighter";
     ctx.lineJoin = "miter";
+    ctx.lineCap = "butt";
+
+    // Speed ribbon: body trailing edge -> the oldest live echo, tapering to a point.
+    const tail = ghosts[0];
+    const tailAge = tail.age + subAge;
+    if (tailAge < GHOST_LIFE) {
+      const tcy = tail.feet ? tail.y + half - (width * (1 - (1 - GHOST_SCALE_END) * (tailAge / GHOST_LIFE))) / 2 : tail.y;
+      const len = Math.hypot(dirX, dirY) || 1;
+      const ux = dirX / len;
+      const uy = dirY / len;
+      // Body trailing edge along the dash axis; ribbon half-width ~ the body's thickness across it.
+      const along = Math.abs(ux) * bodyHalfW + Math.abs(uy) * bodyHalfH;
+      const across = (Math.abs(uy) * bodyHalfW + Math.abs(ux) * bodyHalfH) * 0.8;
+      const sx = bodyX - ux * along;
+      const sy = bodyCY - uy * along;
+      const reach = (tail.x - sx) * -ux + (tcy - sy) * -uy;
+      if (reach > 12) {
+        const ex = sx - ux * reach;
+        const ey = sy - uy * reach;
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = GHOST_RIBBON;
+        ctx.beginPath();
+        ctx.moveTo(sx - uy * across, sy + ux * across);
+        ctx.lineTo(ex, ey);
+        ctx.lineTo(sx + uy * across, sy - ux * across);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 0.4;
+        ctx.strokeStyle = GHOST_LINE;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      }
+    }
+
     for (let i = 0; i < n; i++) {
       const g = ghosts[i];
-      const life = Math.max(0, Math.min(1, g.opacity));
-      if (life <= 0.03) continue;
-      // Afterimages shrink a little as they fade (a comet tail, never a block of colour).
-      const size = width * g.scale * (0.84 + 0.16 * life);
+      const k = (g.age + subAge) / GHOST_LIFE;
+      if (k >= 1) continue;
+      const a = GHOST_ALPHA0 * (1 - k);
+      const size = width * (1 - (1 - GHOST_SCALE_END) * k);
       const hs = size / 2;
       const cy = g.feet ? g.y + half - hs : g.y;
-      if (Math.abs(g.x - bodyX) < bodyHalfW + hs + 3 && Math.abs(cy - bodyCY) < bodyHalfH + hs + 3) continue;
+      // An echo centred inside the live body is hidden by it anyway.
+      if (Math.abs(g.x - bodyX) < bodyHalfW && Math.abs(cy - bodyCY) < bodyHalfH) continue;
       const x0 = g.x - hs;
       const y0 = cy - hs;
-
+      this.notchedSquare(ctx, x0, y0, size, size * 0.2);
+      // Dark keyline: the echo reads over the launch burst and bright stone alike.
       ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = life * 0.7;
-      ctx.fillStyle = GHOST_SHADOW;
-      ctx.fillRect(x0 - 2, y0 - 2, size + 4, size + 4);
-
+      ctx.globalAlpha = a * 0.9;
+      ctx.strokeStyle = GHOST_KEY;
+      ctx.lineWidth = 5;
+      ctx.stroke();
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = Math.min(1, 0.2 + life * 0.9);
-      ctx.fillStyle = GHOST_FILL;
-      ctx.fillRect(x0, y0, size, size);
-
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = Math.min(1, life * 1.1);
-      ctx.strokeStyle = GHOST_EDGE;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x0 + 1, y0 + 1, size - 2, size - 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.globalAlpha = life * 0.8;
-      ctx.fillRect(x0 + 2, y0 + 2, size - 4, 2);
+      // Faint mint tint inside (hollow: the edge carries the read), a soft halo, then the crisp contour.
+      ctx.globalAlpha = a * 0.22;
+      ctx.fillStyle = GHOST_TINT;
+      ctx.fill();
+      ctx.globalAlpha = a * 0.6;
+      ctx.strokeStyle = GHOST_HALO;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = GHOST_LINE;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
     }
     ctx.restore();
+  }
+
+  /** Square contour with chamfered corners (an echo, never a second perfect square). */
+  private static notchedSquare(ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number, notch: number): void {
+    const x1 = x0 + size;
+    const y1 = y0 + size;
+    ctx.beginPath();
+    ctx.moveTo(x0 + notch, y0);
+    ctx.lineTo(x1 - notch, y0);
+    ctx.lineTo(x1, y0 + notch);
+    ctx.lineTo(x1, y1 - notch);
+    ctx.lineTo(x1 - notch, y1);
+    ctx.lineTo(x0 + notch, y1);
+    ctx.lineTo(x0, y1 - notch);
+    ctx.lineTo(x0, y0 + notch);
+    ctx.closePath();
   }
 
   /**

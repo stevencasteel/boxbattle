@@ -14,6 +14,12 @@ import type { Boss } from "./Boss";
 const keepOut = { x: 0, y: 0, r: 0, vx: 0, vy: 0 };
 /** Soft band outside the keep-out disc where inward motion is progressively cancelled (px). */
 const KEEP_OUT_SOFT = 36;
+/**
+ * Minion discipline: while the boss is winding up, any boss telegraph is live, or hostile shots are
+ * within this radius of the player, minions hold their aimed wind-ups (the boss's safe answer — a ring
+ * gap, a lane — stays free of minion warnings).
+ */
+const PRESSURE_RADIUS = 250;
 
 export type MinionType =
   | "TURRET"
@@ -240,6 +246,35 @@ export abstract class BaseMinion extends BaseEntity {
     const speed = Math.max(this.patrolSpeed, 90 + 260 * (1 - d / r), Math.min(900, keepOut.vx * away));
     if (this.velocity.x * away < speed) this.velocity.x = away * speed;
     return true;
+  }
+
+  /**
+   * True while the boss owns the moment around the player: a boss wind-up is charging, a boss telegraph
+   * is on screen, or a hostile shot is within PRESSURE_RADIUS of the player. Aimed minion wind-ups wait
+   * (or abort) until it clears, so their yellow never lands inside the boss's safe gap.
+   */
+  public isBossPressureOnPlayer(): boolean {
+    const world = this.world;
+    const boss = world.boss as unknown as Boss | null;
+    if (boss && !boss.isDead && boss.isWindingUpVisual) return true;
+    const warnings = world.telegraphs ? world.telegraphs.getActive() : null;
+    if (warnings) {
+      for (let i = 0; i < warnings.length; i++) if (warnings[i].shape) return true;
+    }
+    const player = world.player;
+    if (!player || player.isDead) return false;
+    const px = player.position.x;
+    const py = player.position.y;
+    const r2 = PRESSURE_RADIUS * PRESSURE_RADIUS;
+    const shots = world.getProjectiles();
+    for (let i = 0; i < shots.length; i++) {
+      const p = shots[i];
+      if (!p.isActive || p.ownerId !== "boss") continue;
+      const dx = p.position.x - px;
+      const dy = p.position.y - py;
+      if (dx * dx + dy * dy < r2) return true;
+    }
+    return false;
   }
 
   /** The boss's keep-out disc and the boss's velocity (false when there is no live boss). */

@@ -30,6 +30,9 @@ export interface DamagePop {
 }
 
 const MAX_DAMAGE_POPS = 6;
+/** A ring is "in flight" while at least this many hostile shots are within RING_DIM_RADIUS of the boss. */
+const RING_DIM_SHOTS = 8;
+const RING_DIM_RADIUS = 520;
 export const DAMAGE_POP_LIFE = 0.9;
 
 export class Boss extends BaseEntity {
@@ -65,9 +68,10 @@ export class Boss extends BaseEntity {
   public static readonly BODY_SIZE = 88;
   /**
    * Radius (px) of the drawn form per phase around its visual centre: body + crown + halo, and from
-   * phase 2 the orbital blade ring (BossVisuals scales the forms up 1.08x / 1.14x / 1.42x).
+   * phase 2 the orbital blade ring (BossVisuals scales the forms up 1.16x / 1.2x / 1.42x). The dark
+   * backplate aura behind the form is scenery, not form: minions may cross it.
    */
-  public static readonly FORM_RADIUS: ReadonlyArray<number> = [0, 84, 128, 152];
+  public static readonly FORM_RADIUS: ReadonlyArray<number> = [0, 90, 132, 152];
   /** Clear air every minion keeps beyond the boss's drawn form (minions never pile onto it). */
   public static readonly MINION_CLEARANCE = 120;
   /** Visual centre of the form above the collision centre per phase (the crown towers over the box). */
@@ -90,6 +94,12 @@ export class Boss extends BaseEntity {
   public orbitAngle = 0;
   /** Integrated halo rotation (rad). */
   public haloAngle = 0;
+  /**
+   * 0..1, eased: a bullet ring (or any dense volley) is in flight around the boss. BossVisuals dims the
+   * orbiting blades / plates and the halo under it, so the form sits BEHIND its own bullets instead of
+   * merging with them into one red mass.
+   */
+  public ringDim = 0;
   /** Unit direction of the last hit's knockback nudge (away from the blade); BossVisuals eases it out. */
   public hitKickX = 0;
   public hitKickY = 0;
@@ -214,6 +224,24 @@ export class Boss extends BaseEntity {
     const haloSpeed = (phase >= 3 ? 1.5 : phase === 2 ? 0.55 : 0.22) + charge * 1.4;
     this.orbitAngle = (this.orbitAngle + orbitSpeed * dt) % (Math.PI * 2);
     this.haloAngle = (this.haloAngle + haloSpeed * dt) % (Math.PI * 2);
+
+    const ringTarget = !this.isDead && this.countShotsAround(RING_DIM_RADIUS) >= RING_DIM_SHOTS ? 1 : 0;
+    this.ringDim += (ringTarget - this.ringDim) * Math.min(1, dt * (ringTarget > this.ringDim ? 14 : 5));
+  }
+
+  /** Hostile shots in flight within `radius` px of the boss (stops counting at RING_DIM_SHOTS). */
+  private countShotsAround(radius: number): number {
+    const shots = this.world.getProjectiles();
+    const r2 = radius * radius;
+    let n = 0;
+    for (let i = 0; i < shots.length; i++) {
+      const p = shots[i];
+      if (!p.isActive || p.ownerId !== "boss") continue;
+      const dx = p.position.x - this.position.x;
+      const dy = p.position.y - this.position.y;
+      if (dx * dx + dy * dy < r2 && ++n >= RING_DIM_SHOTS) break;
+    }
+    return n;
   }
 
   /**

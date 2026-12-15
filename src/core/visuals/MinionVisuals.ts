@@ -121,6 +121,22 @@ const AIM_DASH: number[] = [10, 6];
 const NO_DASH: number[] = [];
 
 const geometryCache = new WeakMap<VisualProfile, Geometry>();
+/** Per-frame scratch: the minion's (clamped) render centre. */
+const drawPos = { x: 0, y: 0 };
+/** Arena interior faces (world px): left / right walls and the ceiling. */
+const ARENA_INNER_L = 40;
+const ARENA_INNER_R = 960;
+const ARENA_INNER_T = 40;
+
+/** Clamps a render centre inside the arena interior by `radius` (walls and ceiling). */
+function clampToArenaInterior(out: { x: number; y: number }, radius: number): void {
+  const minX = ARENA_INNER_L + radius;
+  const maxX = ARENA_INNER_R - radius;
+  if (out.x < minX) out.x = minX;
+  else if (out.x > maxX) out.x = maxX;
+  const minY = ARENA_INNER_T + radius;
+  if (out.y < minY) out.y = minY;
+}
 
 /** Pose quantisation for the baked bodies (sub-pixel at minion size). */
 const ROLL_STEPS = 180;
@@ -179,14 +195,20 @@ export class MinionVisuals {
   static draw(ctx: CanvasRenderingContext2D, minion: BaseMinion, alpha: number): void {
     if (minion.isDead) return;
     const a = alpha !== undefined ? alpha : 1.0;
-    const drawX = minion.previousPosition.x + (minion.position.x - minion.previousPosition.x) * a;
-    const drawY = minion.previousPosition.y + (minion.position.y - minion.previousPosition.y) * a;
+    const W = minion.size.width;
+    const H = minion.size.height;
+    drawPos.x = minion.previousPosition.x + (minion.position.x - minion.previousPosition.x) * a;
+    drawPos.y = minion.previousPosition.y + (minion.position.y - minion.previousPosition.y) * a;
+    // Never drawn half inside a wall (a minion shoved against the stone by the boss's keep-out, a hurt
+    // knockback or the arena morph, whose frame lines sit ~8px inside the walls): the body's own
+    // radius, a hurt squash, its rim and outline all stay in the interior.
+    clampToArenaInterior(drawPos, Math.max(W, H) * 0.75 + 8);
+    const drawX = drawPos.x;
+    const drawY = drawPos.y;
     const time = performance.now() * 0.001;
 
     const profile = minion.getVisualProfile();
     const style = STYLES[minion.minionType] ?? DEFAULT_STYLE;
-    const W = minion.size.width;
-    const H = minion.size.height;
     const spawning = minion.isSpawning;
     const spawnPct = spawning ? clamp01((SPAWN_TIME - minion.spawnTimer) / SPAWN_TIME) : 1;
 

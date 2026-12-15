@@ -119,6 +119,8 @@ const WASP_AIM_TIME = 0.42;
 /** The aim tracks the player for this fraction of the wind-up, then locks (the dive is dodgeable). */
 const WASP_AIM_TRACK = 0.55;
 const WASP_DIVE_SPEED = 580;
+/** After the boss's pressure cancels a wind-up, the wasp keeps orbiting at least this long (s). */
+const WASP_HOLD_TIME = 0.6;
 
 export class CompassWaspMinion extends BaseMinion {
   private angle = 0;
@@ -126,6 +128,8 @@ export class CompassWaspMinion extends BaseMinion {
   private diveTimer = 0;
   private state: "orbit" | "aiming" | "diving" = "orbit";
   private aimTimer = 0;
+  /** Held off by the boss's pressure (s): no new wind-up until it runs out. */
+  private holdTimer = 0;
   /** Locked dive target (world px); read by MinionVisuals for the yellow pre-dive line. */
   public readonly aimTarget = { x: 0, y: 0 };
   /** Patrol clock: the orbit anchor sweeps a slow figure-eight across the arena (the "compass"). */
@@ -199,12 +203,14 @@ export class CompassWaspMinion extends BaseMinion {
       this.velocity.x = (targetX - this.position.x) * 4.0;
       this.velocity.y = (targetY - this.position.y) * 4.0;
 
+      if (this.holdTimer > 0) this.holdTimer -= dt;
       const player = this.world.player;
-      if (player && !player.isDead) {
+      if (player && !player.isDead && this.holdTimer <= 0) {
         const dx = player.position.x - this.position.x;
         const dy = player.position.y - this.position.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 260 && !this.isInBossKeepOut(this.position.x, this.position.y, 20)) {
+        // Discipline: never paint the aim line while the boss owns the moment (its ring / gap / lanes).
+        if (dist < 260 && !this.isInBossKeepOut(this.position.x, this.position.y, 20) && !this.isBossPressureOnPlayer()) {
           // Wind-up instead of an instant lunge: hover, pull back, paint the line, then commit.
           this.state = "aiming";
           this.aimTimer = WASP_AIM_TIME;
@@ -213,6 +219,13 @@ export class CompassWaspMinion extends BaseMinion {
           this.facingDirection = dx >= 0 ? 1 : -1;
         }
       }
+    } else if (this.state === "aiming" && this.isBossPressureOnPlayer()) {
+      // The boss committed something around the player mid-wind-up: stand down (the line vanishes) and
+      // resume the patrol; the wasp re-aims once the boss's attack has passed.
+      this.state = "orbit";
+      this.holdTimer = WASP_HOLD_TIME;
+      this.pointA.x = Math.max(WASP_BOUNDS.minX, Math.min(WASP_BOUNDS.maxX, this.position.x));
+      this.pointA.y = Math.max(WASP_BOUNDS.minY, Math.min(WASP_BOUNDS.maxY, this.position.y));
     } else if (this.state === "aiming") {
       this.aimTimer -= dt;
       const player = this.world.player;

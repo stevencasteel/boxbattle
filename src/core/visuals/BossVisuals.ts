@@ -73,7 +73,8 @@ const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
  * from the tall shoulder spikes above the player's head instead.
  */
 const DOCK: ReadonlyArray<{ x: number; y: number; angle: number; len: number }> = [
-  { x: 0.4, y: 1.02, angle: -1.26, len: 0.66 },
+  // Shoulder spires: long and raked out a little (the P1 crown towers; it never widens at player height).
+  { x: 0.4, y: 1.02, angle: -1.2, len: 0.8 },
   { x: 0.41, y: 0.68, angle: 1.38, len: 0.58 },
   { x: 0.36, y: 0.33, angle: 1.5, len: 0.44 },
 ];
@@ -193,8 +194,14 @@ const SAW_LEN = 26;
 const SAW_STEPS = 30;
 const SAW_STEP = TAU / 12 / SAW_STEPS;
 
-/** Form scale: the split-crown form towers over the arena (~1.3x). */
-const formScale = (detach: number, frenzy: number) => 1.08 + 0.06 * detach + 0.28 * frenzy;
+/**
+ * Form scale: 1.16x sealed (the lower body then spans ~90px: it matches the 88px collision box), 1.2x
+ * shed, 1.42x split crown (towers over the arena).
+ */
+const formScale = (detach: number, frenzy: number) => 1.16 + 0.04 * detach + 0.22 * frenzy;
+/** How far a ring in flight dims the orbiting blades (docked plates dim a quarter as much) and halo. */
+const RING_DIM_BLADES = 0.4;
+const RING_DIM_HALO = 0.25;
 /** Halo radius before the phase-break reform (P1 tight crown, wider once shed). */
 const haloRadius = (detach: number, Wv: number) => (0.62 + 0.14 * detach) * Wv;
 
@@ -366,14 +373,25 @@ export class BossVisuals {
     }
     ctx.restore();
 
+    // A bullet ring in flight pushes the ornaments back: orbiting blades / plates and the halo dim, so
+    // the form sits BEHIND its own bullets (drawn after it) instead of merging into one red mass.
+    const ringDim = whiteOut ? 0 : boss.ringDim;
+    const bladeFade = 1 - RING_DIM_BLADES * ringDim * (0.25 + 0.75 * detach);
+    const haloFade = 1 - RING_DIM_HALO * ringDim;
+    const baseAlpha = ctx.globalAlpha;
+
     // --- Halo / crown (behind the body) ------------------------------------------------------------
     // P1 wears a tighter, higher crown halo (it must not ring the flanks at the player's height).
+    ctx.globalAlpha = baseAlpha * haloFade;
     this.drawHalo(ctx, cx, cy - (0.32 - 0.12 * detach) * Hv, haloRadius(detach, Wv), boss.haloAngle, detach, frenzy, charge, whiteOut, boss.phaseAge, phase);
+    ctx.globalAlpha = baseAlpha;
 
     // --- Shards: P1 clamped armour plates -> P2/P3 orbital blade ring ------------------------------
     this.computeShards(cx, cy, Wv, Hv, boss.orbitAngle, t, detach, frenzy, charge);
+    ctx.globalAlpha = baseAlpha * bladeFade;
     if (detach > 0.05) this.drawOrbitTrack(ctx, true, detach);
     this.drawShards(ctx, true, phase, frenzy, whiteOut, winding && strobeOn);
+    ctx.globalAlpha = baseAlpha;
 
     // --- Hit shell: an expanding white copy of the silhouette (reads as the body's own flash) -------
     if (hitAge < HIT_FADE) {
@@ -433,8 +451,10 @@ export class BossVisuals {
     }
 
     // --- Front shards ------------------------------------------------------------------------------
+    ctx.globalAlpha = baseAlpha * bladeFade;
     this.drawShards(ctx, false, phase, frenzy, whiteOut, winding && strobeOn);
     if (detach > 0.05) this.drawOrbitTrack(ctx, false, detach);
+    ctx.globalAlpha = baseAlpha;
 
     if (winding) this.drawCharge(ctx, cx, cy, t, charge, strobeOn, boss.haloAngle);
 
@@ -790,7 +810,8 @@ export class BossVisuals {
   /** P1/P2 crown studs (counter-rotating): four diamonds in P1, six inward-pointing teeth in P2. */
   private static drawStuds(ctx: CanvasRenderingContext2D, R: number, angle: number, detach: number, frenzy: number, charge: number, white: boolean) {
     const studs = detach > 0.5 ? 6 : 4;
-    ctx.globalAlpha = 1 - frenzy;
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * (1 - frenzy);
     ctx.fillStyle = white ? WHITE : R3.hsl(356, 100, 68 + charge * 12);
     ctx.strokeStyle = HALO_UNDER;
     ctx.lineWidth = 2.5;
@@ -811,7 +832,7 @@ export class BossVisuals {
     }
     ctx.stroke();
     ctx.fill();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = a0;
   }
 
   /** P3 saw of twelve raked blades around the ring (centred on 0,0). */
@@ -958,7 +979,7 @@ export class BossVisuals {
   /** The orbit track: back half before the body, front half after it, so the ring reads as a disc. */
   private static drawOrbitTrack(ctx: CanvasRenderingContext2D, back: boolean, detach: number) {
     ctx.save();
-    ctx.globalAlpha = detach;
+    ctx.globalAlpha *= detach;
     ctx.strokeStyle = TRACK_COLOR;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -994,7 +1015,7 @@ export class BossVisuals {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.strokeStyle = TRAIL_COLOR;
-      ctx.globalAlpha = (back ? 0.45 : 0.85) * (1 - docked / 0.3) * (0.75 + 0.25 * frenzy);
+      ctx.globalAlpha *= (back ? 0.45 : 0.85) * (1 - docked / 0.3) * (0.75 + 0.25 * frenzy);
       ctx.beginPath();
       let hwMax = 5;
       for (let n = 0; n < SHARDS; n++) {

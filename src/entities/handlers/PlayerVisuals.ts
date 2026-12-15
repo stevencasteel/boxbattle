@@ -177,11 +177,14 @@ export class PlayerVisuals {
     const halfW = (this.player.size.width * this.player.visualScale.x) / 2;
     const halfH = (this.player.size.height * this.player.visualScale.y) / 2;
     PlayerFxRenderer.renderDashBurst(ctx, dash.burstAge + alphaVal / 60, dash.burstX, dash.burstY, dash.burstDirX, dash.burstDirY, dash.burstGrounded);
-    // Afterimages: discrete squares behind the body (the live body's stretched box is kept clear).
-    PlayerFxRenderer.renderDashGhosts(
-      ctx, dash.ghosts, this.player.size.width, this.player.size.height,
-      drawX, drawY + this.player.size.height / 2 - halfH, halfW, halfH
-    );
+    // Afterimages: hollow mint echoes behind the body, only while dashing (killed on dash end).
+    if (dash.isDashing) {
+      PlayerFxRenderer.renderDashGhosts(
+        ctx, dash.ghosts, this.player.size.width, this.player.size.height,
+        drawX, drawY + this.player.size.height / 2 - halfH, halfW, halfH,
+        dash.dashDirectionX, dash.dashDirectionY, alphaVal / 60
+      );
+    }
 
     if (this.player.doubleJumpDiskTimer > 0) {
       const p = 1.0 - this.player.doubleJumpDiskTimer / 0.22;
