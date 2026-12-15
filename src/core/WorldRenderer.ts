@@ -321,8 +321,7 @@ export class WorldRenderer {
     this.fillShakeStrips(shakeX, shakeY, stonePattern(ctx, mood));
 
     // ---- Arena layers ------------------------------------------------------------
-    const DM0 = (globalThis as unknown as { __dm?: number }).__dm ?? 0; // TEMP-PROFILE
-    if (!(DM0 & 128)) this.staticMap.renderArena(solids, hazards, fx);
+    this.staticMap.renderArena(solids, hazards, fx);
     // Phase 3: the crucible gives way (cracks and breaches are marked onto the cached map; a slab
     // about to break shudders here).
     const collapsing = fx.collapseAge >= 0 && fx.phase === 3;
@@ -333,27 +332,26 @@ export class WorldRenderer {
     ctx.rect(ARENA_INNER.left, ARENA_INNER.top, ARENA_INNER.right - ARENA_INNER.left, ARENA_INNER.bottom - ARENA_INNER.top);
     ctx.clip();
     // Combat-reactive light behind the stone: orrery flare, P3 slow edge pulse + heartbeat, break inhale.
-    const DM = (globalThis as unknown as { __dm?: number }).__dm ?? 0; // TEMP-PROFILE
-    if (!(DM & 1)) drawReactiveBackdrop(ctx, fx, ARENA_MOODS[fx.phase], t);
-    if (!(DM & 2)) drawVignettePulse(ctx, fx, ARENA_MOODS[fx.phase], t);
-    if (!(DM & 4)) drawAmbientMotes(ctx, mood, t);
+    drawReactiveBackdrop(ctx, fx, ARENA_MOODS[fx.phase], t);
+    drawVignettePulse(ctx, fx, ARENA_MOODS[fx.phase], t);
+    drawAmbientMotes(ctx, mood, t);
     this.staticMap.renderPlatformShadows(solids, onewayPlatforms);
     drawMorphPreview(ctx, fx);
     ctx.restore();
 
-    if (!(DM0 & 256)) this.staticMap.renderInteriorPlatforms(solids, fx);
-    if (!(DM0 & 256)) drawSpikeHeat(ctx, hazards, t);
-    if (!(DM0 & 256)) this.staticMap.renderOnewayPlatforms(onewayPlatforms, springPlatforms, fx);
+    this.staticMap.renderInteriorPlatforms(solids, fx);
+    drawSpikeHeat(ctx, hazards, t);
+    this.staticMap.renderOnewayPlatforms(onewayPlatforms, springPlatforms, fx);
     // Heavy impacts: the floor light stutters (value only, the phase's own key light).
     drawFloorFlicker(ctx, fx, mood);
 
-    if (dissolvePlatforms && !(DM0 & 512)) {
+    if (dissolvePlatforms) {
       for (const dp of dissolvePlatforms) drawDissolvePlatform(ctx, dp, mood, t);
     }
-    if (pogoPosts && !(DM0 & 512)) {
+    if (pogoPosts) {
       for (const post of pogoPosts) drawPogoPost(ctx, post, t);
     }
-    if (dashResetGates && !(DM0 & 512)) {
+    if (dashResetGates) {
       for (const gate of dashResetGates) drawDashGate(ctx, gate, t);
     }
 
@@ -382,37 +380,33 @@ export class WorldRenderer {
     // Yellow warnings sit beneath entities so the boss and player silhouettes stay readable on top.
     ctx.save();
     this.clipToArena(hazards, false);
-    if (!(DM & 64)) renderTelegraphs(ctx, world.telegraphs.getActive(), nowTime);
+    renderTelegraphs(ctx, world.telegraphs.getActive(), nowTime);
     ctx.restore();
 
     ctx.save();
     this.clipToArena(hazards, true);
 
+    // Damage glitch (150-250ms): two offset ghost copies of the entities. Particles are left out of
+    // the ghosts (they triple the cost of the busiest frames and add nothing to the split read).
     const isGlitching = useGameplayStore.getState().isGlitching;
     if (isGlitching) {
       ctx.save();
       ctx.globalAlpha = 0.35;
       ctx.translate(-6, 0);
       this.entityRenderer.renderEntities(world, projectilePool, alpha);
-      this.particleRenderer.renderParticles(particles, alpha);
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalAlpha = 0.35;
-      ctx.translate(6, 0);
+      ctx.translate(12, 0);
       this.entityRenderer.renderEntities(world, projectilePool, alpha);
-      this.particleRenderer.renderParticles(particles, alpha);
       ctx.restore();
     }
 
-    if (!(DM & 16)) this.entityRenderer.renderEntities(world, projectilePool, alpha);
-    if (!(DM & 32)) this.particleRenderer.renderParticles(particles, alpha);
+    this.entityRenderer.renderEntities(world, projectilePool, alpha);
+    this.particleRenderer.renderParticles(particles, alpha);
     // Player square + damage numbers ride above hit sparks so the player never vanishes in its own FX.
-    if (!(DM0 & 1024)) this.entityRenderer.renderForeground(world, alpha);
+    this.entityRenderer.renderForeground(world, alpha);
 
-    if (!(DM0 & 2048)) drawWipePops(ctx, fx);
-    if (!(DM0 & 2048)) drawGrindSparks(ctx, fx);
-    if (!(DM0 & 2048)) drawShockwave(ctx, fx, mood);
+    drawWipePops(ctx, fx);
+    drawGrindSparks(ctx, fx);
+    drawShockwave(ctx, fx, mood);
 
     if (bossDeathTimer >= 0 && bossDeathPos) {
       CinematicDeathRenderer.render(ctx, world, bossDeathTimer, bossDeathPos, alpha);
@@ -425,8 +419,8 @@ export class WorldRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
-    if (!(DM0 & 4096)) this.drawScreenLip();
-    if (!(DM0 & 4096)) drawFlash(ctx, fx);
+    this.drawScreenLip();
+    drawFlash(ctx, fx);
     // The death cinematic owns the screen: no combo popup over the boss's final moments. The combo
     // plate shares the upper third with the title cards, so it also yields while a card is up.
     if (bossDeathTimer < 0 && fx.titleAge < 0 && fx.entranceAge < 0) this.renderComboReadout(t);
