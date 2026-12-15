@@ -117,10 +117,15 @@ export function haloSprite(colorId: number, diameter: number): HTMLCanvasElement
   const c = d / 2;
   const g = ctx.createRadialGradient(c, c, 0, c, c, c);
   const col = ColorBank.rgb(colorId);
-  g.addColorStop(0, `rgba(${Math.round((col.r + 255) / 2)}, ${Math.round((col.g + 255) / 2)}, ${Math.round((col.b + 255) / 2)}, 1)`);
-  g.addColorStop(0.26, rgba(colorId, 0.9));
-  g.addColorStop(0.52, rgba(colorId, 0.46));
-  g.addColorStop(0.76, rgba(colorId, 0.15));
+  const mix = (w: number, a: number) =>
+    `rgba(${Math.round(col.r + (255 - col.r) * w)}, ${Math.round(col.g + (255 - col.g) * w)}, ${Math.round(col.b + (255 - col.b) * w)}, ${a})`;
+  // White-hot centre, then a broad, slowly falling shoulder: the bloom reads well past the body.
+  g.addColorStop(0, mix(0.7, 1));
+  g.addColorStop(0.14, mix(0.35, 1));
+  g.addColorStop(0.3, rgba(colorId, 0.82));
+  g.addColorStop(0.5, rgba(colorId, 0.48));
+  g.addColorStop(0.72, rgba(colorId, 0.2));
+  g.addColorStop(0.88, rgba(colorId, 0.06));
   g.addColorStop(1, rgba(colorId, 0));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, d, d);

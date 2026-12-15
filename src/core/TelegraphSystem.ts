@@ -273,11 +273,12 @@ const DEFAULT_LANE_WIDTH = 16;
 /** How far the charge fill runs along each lane at commit. */
 const LANE_CHARGE_REACH = 520;
 
-// Neutral (non-signal) treatment of the safe corridor: cool white, never yellow.
-const SAFE_EDGE = "hsl(210, 30%, 92%)";
-const SAFE_FILL = "hsl(212, 18%, 78%)";
+// The safe corridor: white chevrons (neutral "go"), its edges framed by bright bracket caps.
 const SAFE_CHEVRON = "#ffffff";
-const DASH_SAFE: number[] = [6, 10];
+const BRACKET_UNDER = "#0b0a06";
+/** In-flight gap caps: serif length (px) along the wave front and radial reach either side of it. */
+const BRACKET_ARC = 30;
+const BRACKET_TICK = 24;
 
 /** Lane geometry source: an evenly spaced ring (start + i * step) or an explicit angle list. */
 interface LaneSet {
@@ -392,11 +393,11 @@ function reachToEdge(x: number, y: number, angle: number): number {
 }
 
 /**
- * The safe gap, in a neutral (non-signal) treatment: a faint desaturated fill, thin dashed cool-white
- * edges and white chevrons marching outward along the corridor ("go here"). Nothing in it is yellow,
- * so it can never out-shout the lethal lanes.
+ * The safe corridor's guide: crisp white double chevrons (">>") marching outward along it ("go this
+ * way"), dark-outlined so they read on any background. No fill and no cone: the corridor's edges are
+ * marked by the bright bracket caps (bracketCaps), so nothing faint competes with the lanes.
  */
-function drawGapWedge(
+function drawCorridorChevrons(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -408,33 +409,6 @@ function drawGapWedge(
 ) {
   const inner = r0 + 6;
   const far = Math.max(inner + 40, reachToEdge(x, y, gapA) - 10);
-  const a0 = gapA - gapW;
-  const a1 = gapA + gapW;
-
-  // Desaturated fill.
-  ctx.beginPath();
-  ctx.arc(x, y, inner, a0, a1);
-  ctx.arc(x, y, far, a1, a0, true);
-  ctx.closePath();
-  ctx.fillStyle = SAFE_FILL;
-  ctx.globalAlpha = 0.07 + 0.04 * progress;
-  ctx.fill();
-
-  // Thin dashed edges.
-  ctx.beginPath();
-  ctx.moveTo(x + Math.cos(a0) * inner, y + Math.sin(a0) * inner);
-  ctx.lineTo(x + Math.cos(a0) * far, y + Math.sin(a0) * far);
-  ctx.moveTo(x + Math.cos(a1) * inner, y + Math.sin(a1) * inner);
-  ctx.lineTo(x + Math.cos(a1) * far, y + Math.sin(a1) * far);
-  ctx.strokeStyle = SAFE_EDGE;
-  ctx.lineWidth = 1.6;
-  ctx.setLineDash(DASH_SAFE);
-  ctx.lineDashOffset = -elapsed * 60;
-  ctx.globalAlpha = 0.34;
-  ctx.stroke();
-  ctx.setLineDash(NO_DASH);
-
-  // White double chevrons (">>") marching outward along the corridor: "go this way".
   const spacing = 78;
   const scroll = (elapsed * 150) % spacing;
   const ca = Math.cos(gapA);
@@ -445,12 +419,58 @@ function drawGapWedge(
     arrowhead(ctx, x + ca * d, y + sa * d, gapA, size);
     arrowhead(ctx, x + ca * (d - size * 0.9), y + sa * (d - size * 0.9), gapA, size);
   }
+  ctx.lineJoin = "miter";
+  ctx.strokeStyle = BRACKET_UNDER;
+  ctx.lineWidth = 6;
+  ctx.globalAlpha = 0.45;
+  ctx.stroke();
   ctx.strokeStyle = SAFE_CHEVRON;
   ctx.lineWidth = 3.2;
-  ctx.lineJoin = "miter";
-  ctx.globalAlpha = 0.55 + 0.3 * progress;
+  ctx.globalAlpha = 0.8 + 0.2 * progress;
   ctx.stroke();
   ctx.lineJoin = "round";
+}
+
+/**
+ * Appends one bracket cap ("[" / "]") at radius r on the gap edge `a`: a radial upright 2 * tick long
+ * with serifs `arcPx` long pointing INTO the gap (`inward` = +1 / -1 in angle), so the two caps frame
+ * the corridor like [ ... ].
+ */
+function bracketCap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a: number, inward: number, tick: number, arcPx: number) {
+  const arc = arcPx / Math.max(8, r);
+  const ri = Math.max(4, r - tick);
+  const ro = r + tick;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  ctx.moveTo(x + Math.cos(a + inward * arc) * ri, y + Math.sin(a + inward * arc) * ri);
+  ctx.lineTo(x + ca * ri, y + sa * ri);
+  ctx.lineTo(x + ca * ro, y + sa * ro);
+  ctx.lineTo(x + Math.cos(a + inward * arc) * ro, y + Math.sin(a + inward * arc) * ro);
+}
+
+/**
+ * Strokes the current bracket path BRIGHT: a dark under-stroke (reads over red blades and their bloom),
+ * an additive yellow glow and a white-hot core.
+ */
+function strokeBrackets(ctx: CanvasRenderingContext2D, intensity: number) {
+  ctx.lineJoin = "miter";
+  ctx.lineCap = "square";
+  ctx.strokeStyle = BRACKET_UNDER;
+  ctx.lineWidth = 10;
+  ctx.globalAlpha = 0.6 * intensity;
+  ctx.stroke();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.strokeStyle = Y_FILL;
+  ctx.lineWidth = 12;
+  ctx.globalAlpha = 0.42 * intensity;
+  ctx.stroke();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.strokeStyle = Y_HOT;
+  ctx.lineWidth = 4.5;
+  ctx.globalAlpha = intensity;
+  ctx.stroke();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
 }
 
 /** A sharp arrowhead chevron (narrow ~60deg opening) pointing along `angle`, tip at (x, y). */
@@ -498,36 +518,75 @@ function drawRing(
   const offset = s.spokeOffset ?? 0;
   const laneW = s.laneWidth ?? DEFAULT_LANE_WIDTH;
 
-  // 1. The safe gap sits underneath everything (neutral, never yellow).
-  if (hasGap) drawGapWedge(ctx, x, y, r0, gapA, gapW, progress, elapsed);
-
-  // 2. Every projectile lane to the arena edge, with the safe gap cut out.
+  // 1. Every projectile lane to the arena edge, with the safe gap cut out.
   if (spokes > 0) {
     const step = TAU / spokes;
     strokeLanes(ctx, x, y, r0, setRingLanes(offset, step, spokes, gapA, hasGap ? gapW : 0, s.laneReach ?? null), laneW, progress, elapsed, pulse, lastBeat);
   }
 
-  // 3. Time-to-commit: a ring collapses from the arena onto the launch radius. It is visibly CUT at
-  //    the gap (open arc with end ticks), so the hole in the ring is part of the countdown shape too.
+  // 2. Time-to-commit, part one: a ring collapses from the arena onto the launch radius. It is visibly
+  //    CUT at the gap, so the hole in the ring is part of the countdown shape too.
   const outerR = r0 + (430 - r0) * (1 - progress) * (1 - progress);
   const open0 = hasGap ? gapA + gapW : 0;
   const open1 = hasGap ? gapA - gapW + TAU : TAU;
+  const span = open1 - open0;
   ctx.globalCompositeOperation = "lighter";
   ctx.strokeStyle = lastBeat ? Y_HOT : Y_LINE;
   ctx.lineWidth = 5;
   ctx.globalAlpha = 0.32 + 0.5 * progress;
-  cutArc(ctx, x, y, outerR, open0, open1, hasGap ? 13 : 0);
+  cutArc(ctx, x, y, outerR, open0, open1, 0);
   ctx.stroke();
 
-  // Charge sweep hugging the launch radius: fills the ring (never the gap) as the wind-up completes.
-  ctx.strokeStyle = Y_HOT;
-  ctx.lineWidth = 5;
-  ctx.globalAlpha = 0.85;
-  const span = open1 - open0;
+  // 3. Time-to-commit, part two: the CLOSING COUNTDOWN ARC hugging the launch radius. A dim track over
+  //    the whole ring (gap excluded) and a bright band for the time remaining, which closes from both
+  //    gap edges toward the far side; the two ends meet on the commit tick.
+  const rc = r0 + 24;
+  const rem = 1 - progress;
+  const mid = open0 + span / 2;
+  ctx.lineCap = "butt";
   ctx.beginPath();
-  ctx.arc(x, y, r0 + 10, open0, open0 + span * progress);
+  ctx.arc(x, y, rc, open0, open1);
+  ctx.strokeStyle = Y_FILL;
+  ctx.lineWidth = 12;
+  ctx.globalAlpha = 0.16;
   ctx.stroke();
+  if (rem > 0.004) {
+    const half = (span / 2) * rem;
+    ctx.beginPath();
+    ctx.arc(x, y, rc, mid - half, mid + half);
+    ctx.strokeStyle = Y_FILL;
+    ctx.lineWidth = 14;
+    ctx.globalAlpha = 0.34 + 0.2 * pulse;
+    ctx.stroke();
+    ctx.strokeStyle = Y_HOT;
+    ctx.lineWidth = 5;
+    ctx.globalAlpha = 0.95;
+    ctx.stroke();
+    // End ticks on the two closing fronts.
+    ctx.beginPath();
+    for (let e = 0; e < 2; e++) {
+      const a = e === 0 ? mid - half : mid + half;
+      ctx.moveTo(x + Math.cos(a) * (rc - 11), y + Math.sin(a) * (rc - 11));
+      ctx.lineTo(x + Math.cos(a) * (rc + 11), y + Math.sin(a) * (rc + 11));
+    }
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
   ctx.globalCompositeOperation = "source-over";
+  ctx.lineCap = "round";
+
+  if (!hasGap) return;
+  // 4. The corridor: white chevrons along it, and BRIGHT bracket caps framing its two edges at the
+  //    launch radius and on the collapsing countdown ring.
+  drawCorridorChevrons(ctx, x, y, r0, gapA, gapW, progress, elapsed);
+  ctx.beginPath();
+  bracketCap(ctx, x, y, r0 + 6, gapA - gapW, 1, 16, 22);
+  bracketCap(ctx, x, y, r0 + 6, gapA + gapW, -1, 16, 22);
+  if (outerR > r0 + 60) {
+    bracketCap(ctx, x, y, outerR, gapA - gapW, 1, 20, 28);
+    bracketCap(ctx, x, y, outerR, gapA + gapW, -1, 20, 28);
+  }
+  strokeBrackets(ctx, lastBeat ? 1 : 0.85 + 0.15 * pulse);
 }
 
 /** Ghost pre-flash reach beyond the launch radius (a stub, not a full lane). */
@@ -584,43 +643,15 @@ function drawGhostLanes(
   ctx.stroke();
 }
 
-/** Bracket arm length (px) along the wave front and its radial reach either side of it. */
-const BRACKET_UNDER = "#0b0a06";
-const BRACKET_ARC = 26;
-const BRACKET_TICK = 19;
-
-function drawGapBracket(ctx: CanvasRenderingContext2D, s: Extract<TelegraphShape, { kind: "gapBracket" }>, progress: number, elapsed: number) {
+function drawGapBracket(ctx: CanvasRenderingContext2D, s: Extract<TelegraphShape, { kind: "gapBracket" }>, _progress: number, elapsed: number) {
   const r = s.r0 + s.speed * elapsed;
   if (r < 8) return;
-  const arc = BRACKET_ARC / r;
   ctx.beginPath();
-  for (let side = 0; side < 2; side++) {
-    // The edge of the gap (`from` -> `to`, increasing angle), and the direction along the front that
-    // points INTO the gap.
-    const a = side === 0 ? s.from : s.to;
-    const inward = side === 0 ? 1 : -1;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    const ri = r - BRACKET_TICK;
-    const ro = r + BRACKET_TICK;
-    // "[" shape: serif at the inner radius, the radial upright, serif at the outer radius.
-    ctx.moveTo(s.x + Math.cos(a + inward * arc) * ri, s.y + Math.sin(a + inward * arc) * ri);
-    ctx.lineTo(s.x + ca * ri, s.y + sa * ri);
-    ctx.lineTo(s.x + ca * ro, s.y + sa * ro);
-    ctx.lineTo(s.x + Math.cos(a + inward * arc) * ro, s.y + Math.sin(a + inward * arc) * ro);
-  }
-  ctx.lineJoin = "miter";
-  // Dark under-stroke so the bracket reads over the red blades and their bloom, then the yellow.
-  ctx.strokeStyle = BRACKET_UNDER;
-  ctx.lineWidth = 7;
-  ctx.globalAlpha = 0.5;
-  ctx.stroke();
-  ctx.strokeStyle = Y_LINE;
-  ctx.lineWidth = 3.6;
-  // Steady (a guide, not an alarm); a slow shimmer keeps it alive on a frozen frame.
-  ctx.globalAlpha = 0.72 + 0.12 * Math.sin(elapsed * 14) - 0.12 * progress;
-  ctx.stroke();
-  ctx.lineJoin = "round";
+  // "[" on the low edge, "]" on the high edge: serifs point into the gap, framing the corridor.
+  bracketCap(ctx, s.x, s.y, r, s.from, 1, BRACKET_TICK, BRACKET_ARC);
+  bracketCap(ctx, s.x, s.y, r, s.to, -1, BRACKET_TICK, BRACKET_ARC);
+  // Steady and bright (a guide, not an alarm); a slow shimmer keeps it alive on a frozen frame.
+  strokeBrackets(ctx, 0.9 + 0.1 * Math.sin(elapsed * 14));
 }
 
 function drawLaneSet(

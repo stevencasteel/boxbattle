@@ -91,32 +91,28 @@
   }
 }
 
+/* "FINAL FRAME": a chip on the card's kicker row, labelling the held backdrop (never floating on the arena wall). */
 .results-freeze-tag {
-  position: absolute;
-  top: 14px;
-  left: 16px;
-  z-index: 2;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 9px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(6, 7, 10, 0.72);
-  font-size: 8.5px;
-  font-weight: bold;
+  gap: 6px;
+  padding: 2px 7px 2px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(203, 213, 225, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 7.5px;
   letter-spacing: 0.24em;
-  color: #94a3b8;
-  white-space: nowrap;
+  color: #8b97a8;
   pointer-events: none;
 }
 
+/* A held-frame LED: neutral silver (the frame is a record, not a player signal). */
 .results-freeze-led {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.8);
+  background: #e2e8f0;
+  box-shadow: 0 0 5px rgba(226, 232, 240, 0.7);
 }
 
 .results-card {
@@ -125,7 +121,7 @@
   width: 500px;
   max-width: 92%;
   box-sizing: border-box;
-  padding: 18px 24px 18px;
+  padding: 18px 24px 22px;
   border-radius: 18px;
   background: linear-gradient(180deg, rgba(16, 19, 25, 0.95), rgba(10, 12, 16, 0.96));
   border: 1.5px solid rgba(var(--accent-rgb), 0.38);
@@ -135,7 +131,7 @@
     0 18px 40px rgba(0, 0, 0, 0.7);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   will-change: transform;
   animation: results-card-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both;
 }
@@ -152,7 +148,7 @@
 }
 
 /*
- * Victory sheen: a pane of green-white light crosses the card twice as it settles (2.0-2.8s, 3.75-4.65s), then
+ * Victory sheen: a pane of white light crosses the card twice as it settles (2.0-2.8s, 3.75-4.65s), then
  * parks off-card. Transform only, inside a rectangular clip (no rounded mask, so no offscreen pass).
  */
 .results-sheen {
@@ -171,11 +167,11 @@
   width: 36%;
   background: linear-gradient(
     90deg,
-    rgba(134, 239, 172, 0) 0%,
-    rgba(134, 239, 172, 0.08) 32%,
-    rgba(226, 255, 236, 0.2) 50%,
-    rgba(134, 239, 172, 0.08) 68%,
-    rgba(134, 239, 172, 0) 100%
+    rgba(226, 232, 240, 0) 0%,
+    rgba(226, 232, 240, 0.06) 32%,
+    rgba(248, 250, 252, 0.16) 50%,
+    rgba(226, 232, 240, 0.06) 68%,
+    rgba(226, 232, 240, 0) 100%
   );
   transform: translateX(-140%) skewX(-16deg);
   animation: results-sheen 2.75s linear 2s both;
@@ -216,34 +212,36 @@
 .results-card.is-settled .results-title-block.is-in,
 .results-card.is-settled .results-body.is-in .results-stat,
 .results-card.is-settled .results-grade.is-stamped,
+.results-card.is-settled .results-report.is-in,
+.results-card.is-settled .results-report.is-in .results-split-bar i,
 .results-card.is-settled .results-footer.is-in {
   animation: none;
   opacity: 1;
   transform: none;
 }
 
-/* Corner brackets: cabinet-bezel framing. */
+/* Corner brackets: cabinet-bezel framing, tucked into the card's padding (clear of the kicker and the buttons). */
 .results-card::before,
 .results-card::after {
   content: "";
   position: absolute;
-  width: 22px;
-  height: 22px;
+  width: 16px;
+  height: 16px;
   border: 2px solid rgba(var(--accent-rgb), 0.7);
   pointer-events: none;
 }
 
 .results-card::before {
-  top: 8px;
-  left: 8px;
+  top: 6px;
+  left: 6px;
   border-right: none;
   border-bottom: none;
   border-radius: 6px 0 0 0;
 }
 
 .results-card::after {
-  bottom: 8px;
-  right: 8px;
+  bottom: 5px;
+  right: 6px;
   border-left: none;
   border-top: none;
   border-radius: 0 0 6px 0;
@@ -294,19 +292,46 @@
   }
 }
 
-/* Static chromatic split + glow: no infinite animation inside the overlay (each one forces a full recomposite). */
+/*
+ * The wordmark: two layers in perfect register (no chromatic offset). Beneath, a dark keyline + one tight glow;
+ * on top, a light-to-signal gradient face. Static: no infinite animation inside the overlay.
+ */
 .results-title {
+  --title-face: linear-gradient(180deg, #f0fdf4 0%, #bbf7d0 30%, #4ade80 56%, #16a34a 100%);
+  --title-key: #03160b;
+  --title-glow: 0 0 1px rgba(134, 239, 172, 0.9), 0 0 14px rgba(34, 197, 94, 0.42);
+  display: grid;
   margin: 0;
-  padding-left: 0.26em;
   font-size: 58px;
   line-height: 1;
   font-weight: 900;
   letter-spacing: 0.26em;
-  color: var(--accent);
-  text-shadow:
-    -2px 0 rgba(255, 255, 255, 0.35),
-    2px 0 rgba(37, 99, 235, 0.55),
-    0 0 18px rgba(var(--accent-rgb), 0.55);
+}
+
+.results-overlay.is-defeat .results-title {
+  --title-face: linear-gradient(180deg, #fff1f2 0%, #fecaca 30%, #f87171 56%, #b91c1c 100%);
+  --title-key: #1a0505;
+  --title-glow: 0 0 1px rgba(252, 165, 165, 0.9), 0 0 14px rgba(239, 68, 68, 0.42);
+}
+
+.results-title-under,
+.results-title-face {
+  grid-area: 1 / 1;
+  /* Letter-spacing trails the last glyph: pad the left by the same amount so the word sits optically centred. */
+  padding-left: 0.26em;
+}
+
+.results-title-under {
+  color: var(--title-key);
+  -webkit-text-stroke: 7px var(--title-key);
+  text-shadow: var(--title-glow);
+}
+
+.results-title-face {
+  color: transparent;
+  background: var(--title-face);
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 
 .results-sub {
@@ -509,6 +534,196 @@
   font-weight: bold;
   letter-spacing: 0.3em;
   color: var(--accent-soft);
+}
+
+/* ---- fight report: phase splits ---- */
+
+.results-report {
+  opacity: 0;
+}
+
+.results-report.is-in {
+  animation: results-stat-in 0.36s ease-out 0.3s both;
+}
+
+.results-splits {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 12px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: inset 2px 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.results-splits-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 8px;
+  font-weight: bold;
+  letter-spacing: 0.22em;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.results-splits-meta {
+  color: #64748b;
+  letter-spacing: 0.18em;
+}
+
+.results-splits-track {
+  display: flex;
+  gap: 14px;
+}
+
+.results-split {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* A form break between phases: a small red diamond on the track (the boss's shape cracking, in the boss's colour). */
+.results-split + .results-split::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 17px;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: #0e1015;
+  border: 1.5px solid rgba(248, 113, 113, 0.85);
+  box-shadow: 0 0 5px rgba(239, 68, 68, 0.45);
+}
+
+.results-split.is-unreached::before {
+  border-color: rgba(148, 163, 184, 0.3);
+  box-shadow: none;
+}
+
+.results-split-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 7.5px;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+  color: #64748b;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.results-split-label b {
+  font-family: Georgia, "Times New Roman", "DejaVu Serif", serif;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #e2e8f0;
+}
+
+/* The track: a hairline groove, filled left-to-right on reveal (transform only). Escalating silver per phase. */
+.results-split-bar {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.results-split-bar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: #64748b;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.results-split:nth-child(2) .results-split-bar i {
+  background: #94a3b8;
+}
+
+.results-split:nth-child(3) .results-split-bar i {
+  background: #cbd5e1;
+}
+
+/* The phase the run was decided in: brightest segment, white-hot on a clear. */
+.results-split.is-final .results-split-bar i {
+  background: linear-gradient(90deg, #cbd5e1, #ffffff);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
+}
+
+.results-split.is-fell .results-split-bar i {
+  background: linear-gradient(90deg, #94a3b8, #f87171);
+}
+
+.results-report.is-in .results-split-bar i {
+  animation: results-split-fill 0.5s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+}
+
+@keyframes results-split-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.results-split.is-unreached .results-split-bar {
+  background: none;
+  border: 1px dashed rgba(148, 163, 184, 0.22);
+  height: 2px;
+}
+
+.results-split.is-unreached .results-split-bar i {
+  display: none;
+}
+
+.results-split-time {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: "SF Mono", Monaco, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 13px;
+  line-height: 15px;
+  font-weight: bold;
+  letter-spacing: 0.03em;
+  color: #cbd5e1;
+}
+
+.results-split.is-final .results-split-time {
+  color: #f8fafc;
+}
+
+/* Where the run was decided: "KO" on a clear (white), "FELL" on a loss (the boss's red). */
+.results-split-end {
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-family: inherit;
+  font-style: normal;
+  font-size: 7.5px;
+  line-height: 9px;
+  letter-spacing: 0.16em;
+  color: #0b0d12;
+  background: #e2e8f0;
+}
+
+.results-split.is-fell .results-split-end {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.22);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+.results-split.is-unreached .results-split-time,
+.results-split.is-unreached .results-split-label b {
+  color: #475569;
 }
 
 /* ---- footer ---- */

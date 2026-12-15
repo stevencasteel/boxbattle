@@ -9,8 +9,12 @@
  *   P2 pressure: the room sinks into a cold storm-steel slate; every rim, shaft and orbit is lit
  *      by a pale ice light, and structural fractures (dark, no glow) open in the slabs. Never
  *      violet: that hue belongs to heal / resolve.
- *   P3 eclipse : near-black stone, stark white light shafts through the vault, a cold silver
- *      vignette at the edges of the room and a dark heartbeat that tightens it on every beat.
+ *   P3 eclipse : the darkest field of the fight: near-black stone, a few narrow white light
+ *      accents through the vault, a deep baked vignette and a slow dark edge pulse (the walls
+ *      smoulder with a barely-there, low-saturation ember) under a heartbeat that tightens it.
+ * The aphelion orrery behind the arena is quiet grey line art in every phase (never a filled
+ * "planet" that could read as an orb or bullet, never the minion cyan); it only brightens briefly
+ * when the fight reacts (boss hit, attack commit, phase break).
  * Every colour string is precomputed so render paths never build strings per frame.
  */
 export type ArenaPhase = 1 | 2 | 3;
@@ -31,7 +35,7 @@ export interface ArenaMood {
   /** Near arches framing the arena (darker silhouettes). */
   readonly archFill: string;
   readonly archRim: string;
-  /** The aphelion orrery behind the arena: static line colour and reactive flare channel. */
+  /** The aphelion orrery behind the arena: static (quiet, grey) line colour and reactive flare channel. */
   readonly orbitLine: string;
   readonly orbitGlowRGB: readonly [number, number, number];
   /** Baked orrery halo: strength and colour of the deep glow behind the astrolabe. */
@@ -50,13 +54,17 @@ export interface ArenaMood {
   readonly floorHaze: string | null;
   /** Light shafts falling through the vault: 0 = none, otherwise peak alpha of the shafts. */
   readonly shafts: number;
+  /** Width multiplier of the shafts (P3 keeps them as narrow accents). */
+  readonly shaftWidth: number;
   /** Key light of the phase: shafts, the phase-break flash remnant and the wipe ring's cool edge. */
   readonly lightRGB: readonly [number, number, number];
   /** Vignette edge colour baked into the backdrop, and how far it reaches in (lower = heavier). */
   readonly vignette: string;
   readonly vignetteInner: number;
-  /** Additive light bleeding in at the very edges of the room (P3 cold silver), or null. */
-  readonly edgeGlow: string | null;
+  /** Baked box shade hugging the walls (0 = none): the finale closes in from the edges. */
+  readonly edgeDeep: number;
+  /** Very dark, low-saturation ember the walls smoulder with in the slow edge pulse (null = none). */
+  readonly edgeEmber: string | null;
   /** P3 heartbeat: the edges of the room tighten (darken) on every beat. */
   readonly heartbeat: boolean;
   /** Dust / ash motes. */
@@ -76,9 +84,9 @@ export const ARENA_MOODS: Record<ArenaPhase, ArenaMood> = {
     fog: "hsla(206, 36%, 33%, 0.30)",
     archFill: "hsl(214, 26%, 8%)",
     archRim: "hsla(200, 48%, 80%, 0.22)",
-    orbitLine: "hsla(204, 40%, 72%, 0.14)",
-    orbitGlowRGB: [150, 192, 238],
-    orreryHalo: 0.17,
+    orbitLine: "hsla(214, 6%, 66%, 0.075)",
+    orbitGlowRGB: [176, 181, 190],
+    orreryHalo: 0.12,
     depthGlowRGB: [74, 98, 126],
     stoneBase: [210, 15, 21],
     rimLight: "hsl(200, 52%, 86%)",
@@ -88,10 +96,12 @@ export const ARENA_MOODS: Record<ArenaPhase, ArenaMood> = {
     fractureCatch: null,
     floorHaze: "hsla(205, 40%, 46%, 0.08)",
     shafts: 0,
+    shaftWidth: 1,
     lightRGB: [196, 222, 250],
     vignette: "rgba(3, 8, 16, 0.70)",
     vignetteInner: 0.55,
-    edgeGlow: null,
+    edgeDeep: 0,
+    edgeEmber: null,
     heartbeat: false,
     mote: "hsla(203, 52%, 84%, ",
   },
@@ -108,9 +118,9 @@ export const ARENA_MOODS: Record<ArenaPhase, ArenaMood> = {
     fog: "hsla(198, 28%, 18%, 0.36)",
     archFill: "hsl(203, 26%, 4%)",
     archRim: "hsla(188, 60%, 82%, 0.36)",
-    orbitLine: "hsla(190, 44%, 80%, 0.13)",
-    orbitGlowRGB: [168, 228, 244],
-    orreryHalo: 0.26,
+    orbitLine: "hsla(200, 5%, 64%, 0.065)",
+    orbitGlowRGB: [172, 180, 184],
+    orreryHalo: 0.13,
     depthGlowRGB: [44, 92, 112],
     stoneBase: [201, 11, 12.5],
     rimLight: "hsl(188, 62%, 82%)",
@@ -120,28 +130,31 @@ export const ARENA_MOODS: Record<ArenaPhase, ArenaMood> = {
     fractureCatch: "hsla(190, 50%, 84%, 0.18)",
     floorHaze: "hsla(198, 34%, 30%, 0.16)",
     shafts: 0.05,
+    shaftWidth: 1,
     lightRGB: [184, 232, 248],
     vignette: "rgba(1, 7, 11, 0.88)",
     vignetteInner: 0.42,
-    edgeGlow: null,
+    edgeDeep: 0,
+    edgeEmber: null,
     heartbeat: false,
     mote: "hsla(190, 50%, 86%, ",
   },
   3: {
     phase: 3,
-    // Eclipse: near-black stone, stark white shafts, a cold silver rim at the edges of the room.
+    // Eclipse: the darkest field. Near-black stone, narrow white accents through the vault, a deep
+    // vignette and walls that close in (no light at the edges: the room smoulders, it never glows).
     skyTop: "hsl(225, 8%, 2.2%)",
     skyMid: "hsl(225, 6%, 4.4%)",
     skyLow: "hsl(228, 8%, 1.6%)",
     farCourse: "hsla(220, 10%, 82%, 0.03)",
     farPillar: "hsl(222, 6%, 6.2%)",
-    farPillarEdge: "hsla(210, 22%, 96%, 0.2)",
+    farPillarEdge: "hsla(210, 14%, 90%, 0.12)",
     fog: "hsla(220, 8%, 11%, 0.30)",
     archFill: "hsl(222, 8%, 1.6%)",
-    archRim: "hsla(210, 20%, 95%, 0.34)",
-    orbitLine: "hsla(210, 14%, 90%, 0.10)",
-    orbitGlowRGB: [232, 238, 252],
-    orreryHalo: 0.05,
+    archRim: "hsla(210, 14%, 90%, 0.2)",
+    orbitLine: "hsla(220, 4%, 62%, 0.05)",
+    orbitGlowRGB: [182, 184, 192],
+    orreryHalo: 0,
     depthGlowRGB: [64, 66, 74],
     stoneBase: [222, 5, 8.5],
     rimLight: "hsl(210, 28%, 97%)",
@@ -149,16 +162,28 @@ export const ARENA_MOODS: Record<ArenaPhase, ArenaMood> = {
     undersideLight: "hsla(220, 16%, 82%, 0.1)",
     fractures: 2,
     fractureCatch: "hsla(210, 22%, 92%, 0.18)",
-    floorHaze: "hsla(215, 12%, 56%, 0.09)",
-    shafts: 0.2,
+    floorHaze: "hsla(215, 10%, 50%, 0.05)",
+    shafts: 0.085,
+    shaftWidth: 0.34,
     lightRGB: [242, 246, 255],
-    vignette: "rgba(0, 0, 2, 0.92)",
-    vignetteInner: 0.36,
-    edgeGlow: "rgba(200, 212, 232, 0.24)",
+    vignette: "rgba(0, 0, 1, 0.97)",
+    vignetteInner: 0.3,
+    edgeDeep: 0.62,
+    edgeEmber: "rgb(84, 26, 32)",
     heartbeat: true,
     mote: "hsla(210, 16%, 95%, ",
   },
 };
+
+/** Period (s) of the P3 edge pulse: the walls close in and smoulder on a slow breath. */
+export const EDGE_BREATH_PERIOD = 3.4;
+
+/** P3 slow edge pulse, 0..1 (eased: lingers dark, swells slowly). Shared by the edge and the breaches. */
+export function edgeBreath(t: number): number {
+  const ph = (t % EDGE_BREATH_PERIOD) / EDGE_BREATH_PERIOD;
+  const s = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2);
+  return s * s * (3 - 2 * s);
+}
 
 export function moodFor(phase: number): ArenaMood {
   return ARENA_MOODS[(phase >= 3 ? 3 : phase <= 1 ? 1 : 2) as ArenaPhase];

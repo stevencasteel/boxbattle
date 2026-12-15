@@ -55,8 +55,10 @@ const PEAK_HOLD = 2 / 60;
 const PEAK_TAIL = 0.35;
 const PEAK_FADE = 0.03;
 /** Per explosion: shock-front reach and life. The kill and mid-flight pops stay small; the breach fills the room. */
-const RING_MAX: ReadonlyArray<number> = [170, 210, 450];
-const RING_LIFE: ReadonlyArray<number> = [0.24, 0.32, 0.65];
+const RING_MAX: ReadonlyArray<number> = [400, 290, 470];
+const RING_LIFE: ReadonlyArray<number> = [0.62, 0.5, 0.7];
+/** Each shock front trails a thinner echo ring at this share of its radius (a staggered double front). */
+const RING_ECHO = 0.82;
 /** Field dim during the cinematic: near-black, so additive light is the only thing that reads. */
 const DIM_MAX = 0.6;
 
@@ -359,6 +361,8 @@ const PLAYER_PALETTE: Palette = {
 const FACET_DARK = "hsl(348, 42%, 11%)";
 const FACET_PLATE = "hsl(350, 48%, 21%)";
 const FACET_RIM = "hsl(356, 100%, 64%)";
+/** The white-hot line riding every plate edge (over its additive red bloom). */
+const FACET_EDGE_HOT = "#ffe4e8";
 const FACET_HEAT = "hsl(354, 100%, 46%)";
 const SEAM_GLOW = "hsl(10, 100%, 58%)";
 const SEAM_HOT = "#fff6ec";
@@ -615,14 +619,30 @@ export class CinematicDeathRenderer {
         ctx.drawImage(glow, ex - br, ey - br, br * 2, br * 2);
       }
 
-      // A single crisp white shock front (the particle bursts already carry the coloured rings; a
-      // wide additive red halo here turned pink under the peak flash and stacked into a target).
-      ctx.globalAlpha = 0.9 * fade;
-      ctx.strokeStyle = pal.ringInner;
-      ctx.lineWidth = 1.5 + 4 * fade;
+      // Staggered shock fronts: each explosion's front carries a red glow and a white-hot core, with a
+      // thinner echo just behind it. The three explosions go off from where the rising shell was, so
+      // at the breach the fronts sit at clearly different radii and centres (a sequence, not a target).
+      // The glow is held back for the two white peak frames (it would turn the wash pink).
+      const glowA = peakFlash(t) > 0.5 ? 0 : 0.5 * fade;
       ctx.beginPath();
       ctx.arc(ex, ey, r, 0, Math.PI * 2);
+      if (glowA > 0.01) {
+        ctx.globalAlpha = glowA;
+        ctx.strokeStyle = pal.ringOuter;
+        ctx.lineWidth = 6 + 16 * fade;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.95 * fade;
+      ctx.strokeStyle = pal.ringInner;
+      ctx.lineWidth = 2 + 5 * fade;
       ctx.stroke();
+      if (r * RING_ECHO > 20) {
+        ctx.beginPath();
+        ctx.arc(ex, ey, r * RING_ECHO, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.55 * fade;
+        ctx.lineWidth = 1.5 + 2 * fade;
+        ctx.stroke();
+      }
     }
   }
 
@@ -748,14 +768,29 @@ export class CinematicDeathRenderer {
         ctx.stroke();
         ctx.fillStyle = FACET_DARK;
         ctx.fill();
-        ctx.strokeStyle = FACET_RIM;
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
         ctx.beginPath();
         this.facetPath(ctx, f, j, f.plate);
         ctx.fillStyle = FACET_PLATE;
         ctx.fill();
       }
+      // Every plate's edges glow: a wide additive red bloom, then a red-white hot rim on top.
+      ctx.beginPath();
+      for (let j = 0; j < FACETS.length; j++) if (this.facetA[j] > 0.01) this.facetPath(ctx, FACETS[j], j, FACETS[j].pts);
+      const rimA = broken ? 1 - clamp01((brk - 0.8) / 0.32) : 0.55 + 0.45 * clamp01(t / T_PEAK);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = FACET_HEAT;
+      ctx.globalAlpha = 0.7 * rimA;
+      ctx.lineWidth = 12;
+      ctx.stroke();
+      ctx.strokeStyle = FACET_RIM;
+      ctx.globalAlpha = 0.9 * rimA;
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = FACET_EDGE_HOT;
+      ctx.globalAlpha = rimA;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
       // The armour heats from within before the breach (additive red over the whole shell).
       const heat = broken ? 0.32 * (1 - clamp01(brk / 0.2)) : 0.12 + 0.3 * clamp01(t / T_PEAK) + ((t * 14) % 1 < 0.4 ? 0.1 : 0);
       if (heat > 0.01) {

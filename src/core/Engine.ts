@@ -629,6 +629,9 @@ export class Engine {
     }
     // Arena spectacle runs on the sim clock, and keeps animating through hit-stop freeze-frames.
     this.fx.update(dt);
+    // Phase-3 collapse: the first breach tears open with a short, low quake (cosmetic only: the
+    // collision geometry never changes, and it stays under the floor-flicker threshold).
+    if (this.fx.consumeCollapseQuake()) this.world.events.publish("CAMERA_SHAKE", { amplitude: 7, duration: 0.5 });
     if (Camera.hitStopTimer > 0) {
       Camera.update(dt);
       return;

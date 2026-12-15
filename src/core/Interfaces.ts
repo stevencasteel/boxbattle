@@ -89,7 +89,11 @@ export interface Rectangle {
  * - shockwave: launch ring for radial boss patterns (flash, expanding ring, radial streaks)
  * - fizzle: a hostile shot dying on a wall / timing out (tiny flash and three short streaks)
  */
-export type FxKind = "impact" | "burst" | "pop" | "embers" | "debris" | "shockwave" | "fizzle";
+/**
+ * `commit`: an attack's commit punch at the boss core (1-2 frame white flash, red-hot afterglow,
+ * white -> red ring burst). `wallhit`: a hostile shot dying on cover (spark burst off the wall).
+ */
+export type FxKind = "impact" | "burst" | "pop" | "embers" | "debris" | "shockwave" | "fizzle" | "commit" | "wallhit";
 
 /** `star`: a crisp four-point contact glint (rotation = tilt, radius = arm length). */
 export type ParticleShape = "spark" | "dust" | "ring" | "line" | "streak" | "flash" | "ember" | "shard" | "star";
@@ -174,6 +178,11 @@ export interface IProjectile extends IEntity {
    */
   arcSpan: number;
   arcR0: number;
+  /**
+   * Distance (px) credited to the motion trail as if already flown: shots that spawn in open air
+   * (column bars slamming down) streak from their first frame. 0 = trail bounded by the real flight.
+   */
+  trailCredit: number;
 }
 
 export interface IDamageable {

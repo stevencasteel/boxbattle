@@ -18,6 +18,8 @@ export interface ProjectileView {
     /** Ring blades: angular share of the ring (rad) and launch radius; 0 for other shots. */
     readonly arcSpan: number;
     readonly arcR0: number;
+    /** Distance credited to the motion trail as if already flown (see IProjectile.trailCredit). */
+    readonly trailCredit: number;
 }
 
 export interface IProjectileStrategy {
@@ -102,41 +104,52 @@ export class PlayerProjectileStrategy implements IProjectileStrategy {
 
 // -------------------------------------------------------------------------------------------------
 // Hostile shots: always the red/lethal family. Every shot reads as a glowing threat in four layers:
-//   halo   — an additive red bloom ~2.5x the bullet, so even a lone diamond glows against the stone;
-//   trail  — an ~8-frame motion trail: an additive tapered comet with a white-hot spine, plus two
-//            after-images of the silhouette 3 and 6 frames back (the "smear" of a fast shot);
-//   body   — near-black outline (separates it from a red boss / warm arena), lethal-red body, hot mid
-//            and a white-hot core. Each family keeps its own silhouette (needle, orb, block, crescent,
-//            saw, spine, ring blade) so they stay separable.
+//   bloom  — an additive red bloom ~2.5x the bullet's radius at ~42% with a white-hot centre, so every
+//            shot visibly glows against the stone and neighbouring blooms merge into light;
+//   streak — four fading after-images of the silhouette strung back along the velocity (additive red,
+//            90% -> 60% scale) over a thin white-hot comet spine: the smear of a fast shot;
+//   body   — near-black outline (separates it from a red boss / warm arena), lethal-red body, a
+//            white-hot mid and a pure white core. Each family keeps its own silhouette (needle, orb,
+//            block, crescent, saw, spine, ring blade) so they stay separable;
+//   birth  — a white flash on the first frames of a shot's life (the muzzle punch of every volley).
+//
+// Ring blades are the exception: a clean shape matters more than heat there, so they keep only a
+// faint (~30%) wake and no after-images.
 //
 // Rendering is batched and vector-first: draw() only records the shot; flushHostileProjectiles()
 // (called by Projectile.draw after the last active projectile) emits ONE path per layer for every shot
-// (a few fills/strokes per frame in total, whatever the bullet count) and stamps the halos from a
-// pre-sized cached sprite at integer coordinates (unscaled, unrotated: the cheapest image blit).
-// Rotated/scaled per-shot sprites cost ~4x more per pixel on a software canvas, so none are used.
+// (a few fills per frame in total, whatever the bullet count) and stamps the blooms from pre-sized
+// cached sprites at integer coordinates (unscaled, unrotated: the cheapest image blit).
 // No gradients per frame, no shadowBlur, no allocation.
 // -------------------------------------------------------------------------------------------------
 const LETHAL_GLOW_ID = ColorBank.id("hsl(352, 100%, 58%)");
+const WHITE_GLOW_ID = ColorBank.id("#ffffff");
 const LETHAL_TRAIL = "hsl(352, 100%, 58%)";
 const LETHAL_SPINE = "hsl(356, 100%, 86%)";
 const LETHAL_EDGE = "hsl(352, 92%, 52%)";
+const LETHAL_ECHO = "hsl(352, 100%, 56%)";
 const LETHAL_HOT = "hsl(356, 100%, 90%)";
 const LETHAL_CORE = "#ffffff";
 const OUTLINE = "#0b0306";
 const MINION_RIM = "hsl(188, 95%, 60%)";
 const TAU = Math.PI * 2;
 
-/** Halo alpha (additive) and the pre-built halo diameters (px) the shots snap to. */
-const HALO_ALPHA = 0.45;
-const HALO_SIZES: ReadonlyArray<number> = [40, 48, 56, 64];
-/** Motion trail: this many frames of travel (at 60Hz), stretched a little so slow shots still show one. */
+/** Bloom alpha (additive) and the pre-built bloom diameters (px) the shots snap to. */
+const HALO_ALPHA = 0.42;
+const HALO_SIZES: ReadonlyArray<number> = [40, 56, 72, 88, 104];
+/** Ring blades glow a little less: the ring has to read as one clean shape. */
+const BLADE_HALO_ALPHA = 0.3;
+/** Comet spine: this many frames of travel (at 60Hz), stretched a little so slow shots still show one. */
 const TRAIL_FRAMES = 8;
 const TRAIL_STRETCH = 1.4;
 const TRAIL_MAX = 112;
-/** After-images of the silhouette: frames back and alpha. */
-const ECHO_FRAMES: ReadonlyArray<number> = [4];
-const ECHO_ALPHA: ReadonlyArray<number> = [0.3];
-const ECHO_SCALE: ReadonlyArray<number> = [0.82];
+/** Streak after-images: alpha and scale per copy (spacing per shot: see BossProjectileStrategy.draw). */
+const ECHO_ALPHA: ReadonlyArray<number> = [0.55, 0.38, 0.24, 0.13];
+const ECHO_SCALE: ReadonlyArray<number> = [0.92, 0.82, 0.72, 0.62];
+/** Ring-blade wake alpha (the "petal" behind each blade). */
+const BLADE_WAKE_ALPHA = 0.28;
+/** Birth flash: a white bloom over a shot for this far of its first flight (px). */
+const BIRTH_REACH = 34;
 
 /** Silhouette ids stored in the batch (plain numbers: no enum emit). */
 const ShapeId = { Needle: 0, Orb: 1, Block: 2, Crescent: 3, Saw: 4, Spine: 5, Blade: 6 } as const;
@@ -268,6 +281,10 @@ function emitShape(ctx: CanvasRenderingContext2D, shape: ShapeId, layer: 0 | 1 |
     return false;
 }
 
+/** Body extent (unit polygon) along travel and across it, per silhouette (bloom sizing, echo spacing). */
+const BODY_ALONG: ReadonlyArray<number> = [2.3, 1.32, 1.1, 1.64, 1.6, 4.55, 0.5];
+const BODY_ACROSS: ReadonlyArray<number> = [0.88, 1.32, 1.1, 1.64, 1.6, 0.84, 2.0];
+
 // ---- Per-frame batch ----------------------------------------------------------------------------
 const MAX_BATCH = 512;
 
@@ -283,17 +300,20 @@ const batch = {
     scale: new Float32Array(MAX_BATCH),
     /** Scale across the direction of travel (equal to `scale` except for ring blades). */
     scaleY: new Float32Array(MAX_BATCH),
-    /** Trail length (px, never longer than the distance actually flown) and half-width at the head. */
+    /** Comet spine length (px, never longer than the distance flown) and half-width at the head. */
     trail: new Float32Array(MAX_BATCH),
     trailW: new Float32Array(MAX_BATCH),
-    /** Distance travelled per 60Hz frame (px): spacing of the after-images. */
-    step: new Float32Array(MAX_BATCH),
+    /** Distance available behind the shot for after-images (flown + credit) and their spacing (px). */
+    avail: new Float32Array(MAX_BATCH),
+    echoGap: new Float32Array(MAX_BATCH),
+    /** Distance flown so far (drives the birth flash). */
+    flown: new Float32Array(MAX_BATCH),
     halo: new Uint8Array(MAX_BATCH),
     shape: new Uint8Array(MAX_BATCH),
     minion: new Uint8Array(MAX_BATCH),
 };
 
-/** Which shapes are present this frame (bit per shape) and whether any minion shot is. */
+/** Which shapes are present this frame (bit per shape) and whether any minion shot / blade is. */
 let shapeMask = 0;
 let anyMinion = false;
 
@@ -320,6 +340,20 @@ function cometAt(ctx: CanvasRenderingContext2D, x: number, y: number, c: number,
     ctx.closePath();
 }
 
+/** Stamp every shot's bloom of one family (blades or not) at the current alpha. */
+function stampHalos(ctx: CanvasRenderingContext2D, n: number, blades: boolean) {
+    for (let h = 0; h < HALO_SIZES.length; h++) {
+        const d = HALO_SIZES[h];
+        let spr: HTMLCanvasElement | null = null;
+        for (let i = 0; i < n; i++) {
+            if (batch.halo[i] !== h || (batch.shape[i] === ShapeId.Blade) !== blades) continue;
+            if (!spr) spr = haloSprite(LETHAL_GLOW_ID, d);
+            if (!spr) return;
+            ctx.drawImage(spr, Math.round(batch.x[i] - d / 2), Math.round(batch.y[i] - d / 2));
+        }
+    }
+}
+
 /** Draw every hostile shot recorded this frame. Safe to call when nothing is pending. */
 export function flushHostileProjectiles(): void {
     const n = batch.count;
@@ -330,90 +364,92 @@ export function flushHostileProjectiles(): void {
     const prevOp = ctx.globalCompositeOperation;
     const mask = shapeMask;
     const minions = anyMinion;
+    const anyBlade = (mask & (1 << ShapeId.Blade)) !== 0;
+    const anyShot = (mask & ~(1 << ShapeId.Blade)) !== 0;
     shapeMask = 0;
     anyMinion = false;
 
-    // 1. Halos: additive red bloom, pre-sized sprites stamped 1:1 at integer coordinates.
+    // 1. Blooms: additive red light, pre-sized sprites stamped 1:1 at integer coordinates.
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = base * HALO_ALPHA;
-    for (let h = 0; h < HALO_SIZES.length; h++) {
-        const d = HALO_SIZES[h];
-        let spr: HTMLCanvasElement | null = null;
-        for (let i = 0; i < n; i++) {
-            if (batch.halo[i] !== h) continue;
-            if (!spr) spr = haloSprite(LETHAL_GLOW_ID, d);
-            if (!spr) break;
-            ctx.drawImage(spr, Math.round(batch.x[i] - d / 2), Math.round(batch.y[i] - d / 2));
-        }
+    if (anyShot) {
+        ctx.globalAlpha = base * HALO_ALPHA;
+        stampHalos(ctx, n, false);
+    }
+    if (anyBlade) {
+        ctx.globalAlpha = base * BLADE_HALO_ALPHA;
+        stampHalos(ctx, n, true);
     }
 
-    // 2. Motion trails: the comet, then its white-hot spine, then the silhouette echoes.
-    // Source-over at low alpha: on the dark field it reads like additive light, at half the raster cost.
-    ctx.globalCompositeOperation = "source-over";
-    ctx.beginPath();
-    let anyTrail = false;
-    for (let i = 0; i < n; i++) {
-        const len = batch.trail[i];
-        if (len < 6) continue;
-        const r = batch.heading[i];
-        const c = Math.cos(r);
-        const s = Math.sin(r);
-        if (batch.shape[i] === ShapeId.Blade) {
-            // Ring blades leave a wide, short wake: a soft band behind the whole blade (never streaks).
+    // 2. Streaks (additive): ring-blade wakes, then each shot's comet spine and its four after-images.
+    if (anyBlade) {
+        ctx.beginPath();
+        let anyWake = false;
+        for (let i = 0; i < n; i++) {
+            if (batch.shape[i] !== ShapeId.Blade) continue;
+            const len = batch.trail[i];
+            if (len < 6) continue;
+            const r = batch.heading[i];
+            const c = Math.cos(r);
+            const s = Math.sin(r);
+            // A short soft band behind the blade (never a block): it narrows as it trails off.
             const bx = batch.x[i] - c * batch.scale[i] * 0.15;
             const by = batch.y[i] - s * batch.scale[i] * 0.15;
             const hw = batch.trailW[i];
             const nx = -s;
             const ny = c;
             ctx.moveTo(bx + nx * hw, by + ny * hw);
-            ctx.lineTo(bx - c * len + nx * hw * 0.72, by - s * len + ny * hw * 0.72);
-            ctx.lineTo(bx - c * len - nx * hw * 0.72, by - s * len - ny * hw * 0.72);
+            ctx.lineTo(bx - c * len + nx * hw * 0.55, by - s * len + ny * hw * 0.55);
+            ctx.lineTo(bx - c * len - nx * hw * 0.55, by - s * len - ny * hw * 0.55);
             ctx.lineTo(bx - nx * hw, by - ny * hw);
             ctx.closePath();
-        } else {
-            cometAt(ctx, batch.x[i], batch.y[i], c, s, len, batch.trailW[i]);
+            anyWake = true;
         }
-        anyTrail = true;
+        if (anyWake) {
+            ctx.globalAlpha = base * BLADE_WAKE_ALPHA;
+            ctx.fillStyle = LETHAL_TRAIL;
+            ctx.fill();
+        }
     }
-    if (anyTrail) {
-        ctx.globalAlpha = base * 0.42;
-        ctx.fillStyle = LETHAL_TRAIL;
-        ctx.fill();
-
+    if (anyShot) {
+        // Thin white-hot comet spine down the middle of the streak.
         ctx.beginPath();
+        let anySpine = false;
         for (let i = 0; i < n; i++) {
             const len = batch.trail[i];
             if (len < 6 || batch.shape[i] === ShapeId.Blade) continue;
             const r = batch.heading[i];
-            cometAt(ctx, batch.x[i], batch.y[i], Math.cos(r), Math.sin(r), len * 0.62, batch.trailW[i] * 0.36);
+            cometAt(ctx, batch.x[i], batch.y[i], Math.cos(r), Math.sin(r), len, batch.trailW[i] * 0.42);
+            anySpine = true;
         }
-        ctx.globalAlpha = base * 0.7;
-        ctx.fillStyle = LETHAL_SPINE;
-        ctx.fill();
+        if (anySpine) {
+            ctx.globalAlpha = base * 0.5;
+            ctx.fillStyle = LETHAL_SPINE;
+            ctx.fill();
+        }
 
-        // After-images 3 and 6 frames back (bounded by the distance flown).
-        ctx.fillStyle = LETHAL_EDGE;
-        for (let e = 0; e < ECHO_FRAMES.length; e++) {
-            const frames = ECHO_FRAMES[e];
+        // Four fading after-images strung back along the velocity (bounded by the distance flown).
+        ctx.fillStyle = LETHAL_ECHO;
+        for (let e = 0; e < ECHO_ALPHA.length; e++) {
             const sc = ECHO_SCALE[e];
             ctx.beginPath();
             let anyEcho = false;
             for (let i = 0; i < n; i++) {
-                const back = batch.step[i] * frames;
-                if (back < 4 || back > batch.trail[i] + 2) continue;
+                if (batch.shape[i] === ShapeId.Blade) continue;
+                const back = batch.echoGap[i] * (e + 1);
+                if (back < 4 || back > batch.avail[i] + 2) continue;
                 const r = batch.heading[i];
                 const x = batch.x[i] - Math.cos(r) * back;
                 const y = batch.y[i] - Math.sin(r) * back;
                 emitShape(ctx, batch.shape[i] as ShapeId, 0, x, y, batch.rot[i], batch.scale[i] * sc, batch.scaleY[i] * sc);
                 anyEcho = true;
             }
-            if (!anyEcho) continue;
+            if (!anyEcho) break;
             ctx.globalAlpha = base * ECHO_ALPHA[e];
             ctx.fill();
         }
     }
 
-    // 3. Bodies: outline + red body + hot mid + white-hot core, one path per layer per silhouette.
+    // 3. Bodies: outline + red body + white-hot mid + white core, one path per layer per silhouette.
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = base;
     ctx.lineJoin = "round";
@@ -446,20 +482,36 @@ export function flushHostileProjectiles(): void {
         ctx.fillStyle = LETHAL_EDGE;
         ctx.fill();
 
-        // One white-hot inner layer (the hot-mid silhouette where the shape has one, else its core):
-        // a single bright step inside the red body reads hotter than two dim ones, at one fill less.
-        const inner: 1 | 2 = HAS_MID[sh] ? 1 : 2;
-        ctx.beginPath();
-        for (let i = 0; i < n; i++) {
-            if (batch.shape[i] !== sh) continue;
-            emitShape(ctx, sh, inner, batch.x[i], batch.y[i], batch.rot[i], batch.scale[i], batch.scaleY[i]);
+        // White-hot inner layers: the hot mid (where the shape has one), then a pure white core.
+        for (let layer = 1; layer <= 2; layer++) {
+            if (layer === 1 && !HAS_MID[sh]) continue;
+            ctx.beginPath();
+            for (let i = 0; i < n; i++) {
+                if (batch.shape[i] !== sh) continue;
+                emitShape(ctx, sh, layer as 1 | 2, batch.x[i], batch.y[i], batch.rot[i], batch.scale[i], batch.scaleY[i]);
+            }
+            ctx.fillStyle = layer === 1 ? LETHAL_HOT : LETHAL_CORE;
+            ctx.fill();
         }
-        ctx.fillStyle = inner === 1 ? LETHAL_HOT : LETHAL_CORE;
-        ctx.fill();
+    }
+
+    // 4. Birth flash: a white bloom over every shot on its first few frames of flight (the volley's
+    //    muzzle punch), fading as it leaves the emitter.
+    let white: HTMLCanvasElement | null = null;
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < n; i++) {
+        const f = batch.flown[i];
+        if (f >= BIRTH_REACH) continue;
+        if (!white) white = haloSprite(WHITE_GLOW_ID, 56);
+        if (!white) break;
+        ctx.globalAlpha = base * 0.85 * (1 - f / BIRTH_REACH);
+        ctx.drawImage(white, Math.round(batch.x[i] - 28), Math.round(batch.y[i] - 28));
     }
 
     // Minion-fired shots: a cyan rim (minion logic) around the same lethal body.
     if (minions) {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = base;
         ctx.beginPath();
         for (let i = 0; i < n; i++) {
             if (!batch.minion[i]) continue;
@@ -565,26 +617,34 @@ export class BossProjectileStrategy implements IProjectileStrategy {
         batch.minion[i] = minion ? 1 : 0;
         shapeMask |= 1 << shape;
         if (minion) anyMinion = true;
-        batch.step[i] = speed / 60;
 
-        // Trail: ~8 frames of travel, never longer than the distance actually flown (no streak back
-        // into the emitter on the launch frame).
+        // Trails never run longer than the distance actually flown (no streak back into the emitter on
+        // the launch frame), plus whatever head start the spawner credited (bars born in open air).
         const dx = drawX - p.originX;
         const dy = drawY - p.originY;
         const flown = Math.sqrt(dx * dx + dy * dy);
+        const avail = flown + p.trailCredit;
+        batch.flown[i] = p.trailCredit > 0 ? BIRTH_REACH * 0.4 + flown : flown;
+        batch.avail[i] = avail;
         if (shape === ShapeId.Blade) {
-            // Bloom ~2.5x the blade's thickness; neighbouring blades' blooms merge into a glowing band.
-            batch.halo[i] = haloIndexFor(Math.min(64, Math.max(40, batch.scaleY[i] * 1.35)));
-            batch.trail[i] = Math.min(34, flown);
-            batch.trailW[i] = batch.scaleY[i] * 0.95;
+            // Bloom ~1.7x the blade's half-length: neighbouring blooms merge into one glowing band.
+            batch.halo[i] = haloIndexFor(Math.min(88, Math.max(40, batch.scaleY[i] * 1.7)));
+            batch.trail[i] = Math.min(26, flown);
+            batch.trailW[i] = batch.scaleY[i] * 0.9;
+            batch.echoGap[i] = 0;
             return;
         }
-        // Bloom ~2.5x the body's breadth (needles: their length).
-        const breadth = shape === ShapeId.Needle || shape === ShapeId.Spine ? scale * 1.15 : scale * 1.3;
-        batch.halo[i] = haloIndexFor(breadth * 2.5);
+        // Body extent along travel and across it (unit polygons x scale).
+        const along = BODY_ALONG[shape] * scale;
+        const across = BODY_ACROSS[shape] * scale;
+        // Bloom radius ~2.5x the body's mean radius.
+        batch.halo[i] = haloIndexFor(2.5 * (along + across) * 0.5);
         const want = speed > 20 ? Math.min(TRAIL_MAX, Math.max(30, (speed * TRAIL_FRAMES * TRAIL_STRETCH) / 60)) * (shape === ShapeId.Block ? 1.2 : 1) : 0;
-        batch.trail[i] = Math.min(want, flown);
+        batch.trail[i] = Math.min(want, avail);
         batch.trailW[i] = Math.max(6, scale * (shape === ShapeId.Needle ? 0.42 : 0.5));
+        // After-images: two frames of travel apart, but never closer than ~45% of the body length, so the
+        // four copies always read as a streak rather than one thickened shot.
+        batch.echoGap[i] = speed > 20 ? Math.max((speed / 60) * 2, along * 0.45) : 0;
     }
 }
 
@@ -598,6 +658,7 @@ export function prewarmProjectileSprites(): void {
     if (prewarmed || typeof document === "undefined") return;
     prewarmed = true;
     for (const d of HALO_SIZES) haloSprite(LETHAL_GLOW_ID, d);
+    haloSprite(WHITE_GLOW_ID, 56);
     tailSprite(PLAYER_GREEN_ID);
     tailSprite(PLAYER_LVL2_ID);
     glowSprite(PLAYER_GREEN_ID, false);

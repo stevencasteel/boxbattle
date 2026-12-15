@@ -200,6 +200,69 @@ export class ParticleSystem {
       case "fizzle":
         this.fxFizzle(x, y, angle, color);
         break;
+      case "commit":
+        this.fxCommit(x, y, color, s);
+        break;
+      case "wallhit":
+        this.fxWallHit(x, y, angle, color, s);
+        break;
+    }
+  }
+
+  /**
+   * Attack commit punch at the boss core:
+   *   - a white-hot core flash that is at full strength for ~2 frames and gone within ~6;
+   *   - a red-hot afterglow under it that lingers ~0.5s (the core visibly "fired");
+   *   - a fast white -> red ring burst and a slower, wider second ring right behind it;
+   *   - eight short white -> red streaks thrown out radially.
+   */
+  private fxCommit(x: number, y: number, color: string, s: number) {
+    const k = Math.min(1.6, Math.max(0.4, s));
+    const core = this.spawn(x, y, 0, 0, 0, 0.1, "flash", 1, WHITE, WHITE, 0);
+    core.radius = 70 * k;
+    const after = this.spawn(x, y, 0, 0, 0, 0.55, "flash", 1, color, color, 0);
+    after.radius = 96 * k;
+
+    // Ring particles keep their start radius in `rotation` and final radius in `radius`.
+    const r1 = this.spawn(x, y, 0, 0, 9 * k, 0.34, "ring", 1, WHITE, color, 0);
+    r1.rotation = 30 * k;
+    r1.radius = 170 * k;
+    const r2 = this.spawn(x, y, 0, 0, 5 * k, 0.6, "ring", 1, WHITE, color, 0);
+    r2.rotation = 22 * k;
+    r2.radius = 250 * k;
+
+    const streaks = 8;
+    for (let i = 0; i < streaks; i++) {
+      const a = (i / streaks) * Math.PI * 2 + 0.2 + (TrigLUT.random() - 0.5) * 0.25;
+      const speed = (520 + TrigLUT.random() * 260) * k;
+      const cx = TrigLUT.cos(a);
+      const sy = TrigLUT.sin(a);
+      const p = this.spawn(x + cx * 34 * k, y + sy * 34 * k, cx * speed, sy * speed, 2.4, 0.2 + TrigLUT.random() * 0.08, "streak", 0.88, WHITE, color, 0);
+      p.radius = 30 * k;
+    }
+  }
+
+  /**
+   * A hostile shot dying on cover: a hot contact flash and a small spark burst thrown back off the
+   * wall (white -> lethal red), a couple of them dropping as embers. Bounded: 7 particles per shot.
+   */
+  private fxWallHit(x: number, y: number, angle: number, color: string, s: number) {
+    const k = Math.min(1.2, Math.max(0.5, s));
+    const flash = this.spawn(x, y, 0, 0, 0, 0.1, "flash", 1, WHITE, color, 0);
+    flash.radius = 24 * k;
+    for (let i = 0; i < 4; i++) {
+      const a = angle + (TrigLUT.random() * 2 - 1) * 1.05;
+      const speed = (300 + TrigLUT.random() * 260) * k;
+      const cx = TrigLUT.cos(a);
+      const sy = TrigLUT.sin(a);
+      const p = this.spawn(x + cx * 3, y + sy * 3, cx * speed, sy * speed, 2, 0.11 + TrigLUT.random() * 0.07, "streak", 0.86, WHITE, color, 0);
+      p.radius = (12 + TrigLUT.random() * 12) * k;
+    }
+    for (let i = 0; i < 2; i++) {
+      const a = angle + (TrigLUT.random() * 2 - 1) * 0.9;
+      const speed = 160 + TrigLUT.random() * 180;
+      const p = this.spawn(x, y, TrigLUT.cos(a) * speed, TrigLUT.sin(a) * speed - 60, 1.8 + TrigLUT.random() * 1.2, 0.26 + TrigLUT.random() * 0.14, "spark", 0.95, WHITE, color, 0);
+      p.gravity = 900;
     }
   }
 
@@ -322,7 +385,8 @@ export class ParticleSystem {
   private fxShockwave(x: number, y: number, color: string, s: number) {
     const core = this.spawn(x, y, 0, 0, 0, 0.12, "flash", 1, WHITE, WHITE, 0);
     core.radius = 46 * s;
-    const ring = this.spawn(x, y, 0, 0, 6 * s, 0.5, "ring", 1, color, color, 0);
+    // White-hot at birth, cooling to the lethal red as it rides out with the shards.
+    const ring = this.spawn(x, y, 0, 0, 8 * s, 0.6, "ring", 1, WHITE, color, 0);
     ring.radius = 190 * s;
     ring.rotation = 30 * s;
     const streaks = 12;

@@ -11,6 +11,16 @@ const PAR_SECONDS = 150;
 
 export type RunGrade = "S" | "A" | "B" | "C";
 
+/** One boss phase of the run, measured on the simulation clock between observed form breaks. */
+export interface PhaseSplit {
+  phase: BossPhase;
+  /** Simulation seconds spent in this phase (0 when it was never reached). */
+  seconds: number;
+  reached: boolean;
+  /** The phase the run ended in (the killing blow, or where the player fell). */
+  final: boolean;
+}
+
 export interface RunSnapshot {
   /** Simulation seconds from arena reset to the killing blow (or the player's death). */
   clearSeconds: number;
@@ -22,6 +32,8 @@ export interface RunSnapshot {
   bossHP: number;
   bossPct: number;
   phaseReached: BossPhase;
+  /** Per-phase splits (I, II, III) from the run clock, cut at each BOSS_PHASE_SHIFT. */
+  splits: PhaseSplit[];
   grade: RunGrade;
 }
 
@@ -46,6 +58,9 @@ class RunStatsTracker {
   private lowestBossHP: number = UNITS.BOSS_MAX_HP;
   private playerHP: number = UNITS.PLAYER_MAX_HP;
   private bossHP: number = UNITS.BOSS_MAX_HP;
+  /** Tick at which each phase began (index 0 = phase I, always 0); -1 until that phase is observed. */
+  private phaseStart: [number, number, number] = [0, -1, -1];
+  private phaseShifts = 0;
   /** Frozen on the decisive blow so later store resets (retry, menu) can never rewrite a finished run. */
   private final: RunSnapshot | null = null;
   private sessionWins = 0;
@@ -61,6 +76,13 @@ class RunStatsTracker {
         if (!this.running) return;
         this.bossHits++;
         this.lowestBossHP = Math.min(this.lowestBossHP, currentHealth);
+        if (currentHealth > 0) this.markPhase(phaseForBossHP(this.lowestBossHP));
+      }),
+      // The director's form break is the authoritative phase cut; the HP thresholds above are only a fallback.
+      eventBroker.subscribe("BOSS_PHASE_SHIFT", () => {
+        if (!this.running) return;
+        this.phaseShifts++;
+        this.markPhase(Math.min(3, 1 + this.phaseShifts) as BossPhase);
       }),
       eventBroker.subscribe("PLAYER_HEALED", () => {
         if (this.running) this.heals++;
@@ -70,6 +92,7 @@ class RunStatsTracker {
         this.playerHP = playerHP;
         this.bossHP = bossHP;
         this.lowestBossHP = Math.min(this.lowestBossHP, bossHP);
+        if (bossHP > 0) this.markPhase(phaseForBossHP(this.lowestBossHP));
         // The clock stops on the decisive blow; the cinematic that follows is not part of the run.
         if (playerHP <= 0 || bossHP <= 0) {
           this.final = this.compute();
@@ -104,7 +127,32 @@ class RunStatsTracker {
     this.lowestBossHP = UNITS.BOSS_MAX_HP;
     this.playerHP = UNITS.PLAYER_MAX_HP;
     this.bossHP = UNITS.BOSS_MAX_HP;
+    this.phaseStart = [0, -1, -1];
+    this.phaseShifts = 0;
     this.final = null;
+  }
+
+  /** Records the tick a phase began (first observation wins; a skipped phase starts, and ends, on the same tick). */
+  private markPhase(phase: BossPhase): void {
+    for (let p = 2; p <= phase; p++) {
+      if (this.phaseStart[p - 1] < 0) this.phaseStart[p - 1] = this.ticks;
+    }
+  }
+
+  private computeSplits(): PhaseSplit[] {
+    const starts = this.phaseStart;
+    let last = 0;
+    for (let i = 0; i < 3; i++) if (starts[i] >= 0) last = i;
+    return ([1, 2, 3] as const).map((phase, i) => {
+      const reached = starts[i] >= 0;
+      const end = i < 2 && starts[i + 1] >= 0 ? starts[i + 1] : this.ticks;
+      return {
+        phase,
+        reached,
+        final: i === last,
+        seconds: reached ? Math.max(0, end - starts[i]) * TICK_SECONDS : 0,
+      };
+    });
   }
 
   /** Simulation seconds since the arena reset (frozen on the decisive blow). Cheap: safe to poll from the HUD. */
@@ -129,6 +177,7 @@ class RunStatsTracker {
       bossHP,
       bossPct: bossPercent(bossHP),
       phaseReached: phaseForBossHP(Math.min(this.lowestBossHP, bossHP)),
+      splits: this.computeSplits(),
     };
     return { ...snap, grade: gradeRun(snap) };
   }

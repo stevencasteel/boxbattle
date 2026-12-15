@@ -1,38 +1,47 @@
 /**
- * Furi-style phase title card: a compact chevron-ended banner high in the arena, drawn in screen
- * space on top of everything. It announces the new phase in one beat and gets out of the way: the
- * fight underneath (bullets being wiped, stone moving, the boss's new form) stays visible, and it
- * sits above the footholds and pickups of every layout.
+ * Furi-style phase title card: a compact chevron-ended strip high in the arena, drawn in screen
+ * space on top of everything. It announces the new phase in one beat and gets out of the way: it
+ * is short (a ~460 x 74 strip tucked under the vault, above every layout's air anchors and dash
+ * gates) and see-through (a ~78% plate that thins to ~58% once the card has been read), so the fight
+ * underneath (bullets being wiped, stone moving, the boss's new form, a wasp in the upper air) keeps
+ * reading through it.
  *
  *   0.00-0.09s  plate snaps open from its centre line, red rails race outward
  *   0.03-0.15s  "PHASE II" slams in (overshoot scale, red/white split converging by 0.27s)
  *   0.10-0.25s  layout name wipes in left -> right: the whole card is readable from 0.25s
- *   ...hold (~0.75s fully on screen)...
+ *   0.45-0.70s  the plate thins (the text keeps its own dark halo, so it stays crisp)
  *   1.00-1.25s  content shears right and fades while the plate collapses
  *
- * White on a ~0.92 opaque near-black plate gives > 15:1 contrast; the caption is > 7:1.
- * All text is rasterised once per phase break into offscreen canvases (large glyph rendering is
- * expensive) and blitted 1:1 per frame.
+ * Every glyph is baked with a dark halo, so white text holds > 10:1 contrast even where a bright
+ * entity shows through the plate. All text is rasterised once per phase break into offscreen
+ * canvases (large glyph rendering is expensive) and blitted 1:1 per frame.
  */
 import { UNITS } from "@/core/Units";
 import { ArenaFX, TITLE_CARD_DURATION } from "./ArenaFX";
 import { glowSprite } from "./ArenaSprites";
 
 const CX = UNITS.WORLD_HALF_SIZE;
-/** Banner centre: high in the arena (interior spans y 40..920), above every layout's dash gates. */
-const CY = 150;
-const BAND_H = 104;
-const BAND_L = 196;
-const BAND_R = 804;
+/** Strip centre: tucked under the vault (interior spans y 40..920), above every layout's air anchors. */
+const CY = 112;
+const BAND_H = 74;
+const BAND_L = 270;
+const BAND_R = 730;
 const BAND_W = BAND_R - BAND_L;
-/** Chevron depth of the banner's pointed ends (at full height). */
-const SLANT = 26;
+/** Chevron depth of the strip's pointed ends (at full height). */
+const SLANT = 20;
 const CLOSE_AT = 1.0;
+/** Plate opacity while the card is being read, and once it has been (live play shows through). */
+const PLATE_READ = 0.78;
+const PLATE_HOLD = 0.58;
+const THIN_FROM = 0.45;
+const THIN_TO = 0.7;
 
 const SANS = '"Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-const FONT_NUMERAL = "900 50px " + SANS;
-const FONT_NAME = "800 18px " + SANS;
-const FONT_CAPTION = "700 11px " + SANS;
+const FONT_NUMERAL = "900 38px " + SANS;
+const FONT_NAME = "800 14px " + SANS;
+const FONT_CAPTION = "700 10px " + SANS;
+/** Dark halo baked under every glyph (keeps the text crisp over whatever shows through the plate). */
+const HALO = "rgba(2, 3, 6, 0.9)";
 
 const RED = "hsl(350, 82%, 58%)";
 const ROMAN = ["", "I", "II", "III", "IV"];
@@ -51,16 +60,16 @@ const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
 // Baked text
 // ---------------------------------------------------------------------------
 
-const NUM_W = 560;
-const NUM_H = 70;
-const NAME_W = BAND_W - 2 * SLANT - 20;
-const NAME_H = 28;
-const CAP_H = 18;
+const NUM_W = 430;
+const NUM_H = 54;
+const NAME_W = BAND_W - 2 * SLANT - 16;
+const NAME_H = 22;
+const CAP_H = 16;
 
 /** Vertical layout inside the strip (offsets from the strip's top edge). */
-const CAP_Y = 18;
-const NUM_Y = 52;
-const NAME_Y = 86;
+const CAP_Y = 12;
+const NUM_Y = 37;
+const NAME_Y = 61;
 
 interface BakedCard {
   key: string;
@@ -93,14 +102,19 @@ function bake(phase: number, name: string): BakedCard {
   const numeral = (fill: string | null): HTMLCanvasElement => {
     const [c, ctx] = textCanvas(NUM_W, NUM_H);
     ctx.font = FONT_NUMERAL;
-    ctx.letterSpacing = "5px";
+    ctx.letterSpacing = "4px";
+    ctx.lineJoin = "round";
     if (fill) {
       ctx.fillStyle = fill;
       ctx.fillText(numeralText, NUM_W / 2, NUM_H / 2);
     } else {
-      // Furi drop: a solid red offset slab under the white face
+      // dark halo first, then the Furi drop: a solid red offset slab under the white face
+      ctx.strokeStyle = HALO;
+      ctx.lineWidth = 6;
+      ctx.strokeText(numeralText, NUM_W / 2, NUM_H / 2);
+      ctx.strokeText(numeralText, NUM_W / 2 + 3, NUM_H / 2 + 3);
       ctx.fillStyle = RED;
-      ctx.fillText(numeralText, NUM_W / 2 + 4, NUM_H / 2 + 4);
+      ctx.fillText(numeralText, NUM_W / 2 + 3, NUM_H / 2 + 3);
       ctx.fillStyle = "hsl(0, 0%, 99%)";
       ctx.fillText(numeralText, NUM_W / 2, NUM_H / 2);
     }
@@ -109,15 +123,23 @@ function bake(phase: number, name: string): BakedCard {
 
   const [nameC, nctx] = textCanvas(NAME_W, NAME_H);
   nctx.font = FONT_NAME;
-  nctx.letterSpacing = "5px";
-  nctx.fillStyle = "hsl(0, 0%, 95%)";
-  nctx.fillText(name, NAME_W / 2, NAME_H / 2, NAME_W - 30);
+  nctx.letterSpacing = "4px";
+  nctx.lineJoin = "round";
+  nctx.strokeStyle = HALO;
+  nctx.lineWidth = 4;
+  nctx.strokeText(name, NAME_W / 2, NAME_H / 2, NAME_W - 24);
+  nctx.fillStyle = "hsl(0, 0%, 96%)";
+  nctx.fillText(name, NAME_W / 2, NAME_H / 2, NAME_W - 24);
 
   const [capC, cctx] = textCanvas(NAME_W, CAP_H);
   cctx.font = FONT_CAPTION;
-  cctx.letterSpacing = "7px";
-  cctx.fillStyle = "hsl(350, 76%, 76%)";
+  cctx.letterSpacing = "6px";
+  cctx.lineJoin = "round";
   const caption = CAPTIONS[phase] ?? "";
+  cctx.strokeStyle = HALO;
+  cctx.lineWidth = 3;
+  cctx.strokeText(caption, NAME_W / 2, CAP_H / 2);
+  cctx.fillStyle = "hsl(350, 76%, 78%)";
   cctx.fillText(caption, NAME_W / 2, CAP_H / 2);
   const capHalf = caption ? cctx.measureText(caption).width / 2 : 0;
 
@@ -162,10 +184,14 @@ export function drawTitleCard(ctx: CanvasRenderingContext2D, fx: ArenaFX): void 
   const top = Math.round(CY - bandH / 2);
   const stripTop = CY - BAND_H / 2; // content layout is anchored to the full-height strip
   const sl = SLANT * (bandH / BAND_H);
+  // see-through plate: dense while the card is read, thinning once it has been (play shows through)
+  const thin = clamp01((a - THIN_FROM) / (THIN_TO - THIN_FROM));
   ctx.beginPath();
   bannerPath(ctx, top, bandH);
-  ctx.fillStyle = "rgba(4, 5, 8, 0.92)";
+  ctx.globalAlpha = PLATE_READ + (PLATE_HOLD - PLATE_READ) * thin;
+  ctx.fillStyle = "rgb(4, 5, 8)";
   ctx.fill();
+  ctx.globalAlpha = 1;
 
   // red rails racing out from the centre along the top and bottom edges, then the chevron ends
   const rail = easeOutCubic(clamp01((a - 0.01) / 0.14));
@@ -214,8 +240,8 @@ export function drawTitleCard(ctx: CanvasRenderingContext2D, fx: ArenaFX): void 
     const cx = CX + shear * 0.6 + (1 - capT) * -24;
     ctx.drawImage(card.caption, cx - NAME_W / 2, stripTop + CAP_Y - CAP_H / 2);
     if (card.capHalf > 0) {
-      const gap = card.capHalf + 16;
-      const len = 84 * easeOutCubic(capT);
+      const gap = card.capHalf + 12;
+      const len = 54 * easeOutCubic(capT);
       ctx.fillStyle = "rgba(255, 120, 140, 0.55)";
       ctx.fillRect(cx - gap - len, stripTop + CAP_Y - 1, len, 1);
       ctx.fillRect(cx + gap, stripTop + CAP_Y - 1, len, 1);
@@ -225,8 +251,8 @@ export function drawTitleCard(ctx: CanvasRenderingContext2D, fx: ArenaFX): void 
   // ---- numeral slam ---------------------------------------------------------------
   const slamT = clamp01((a - 0.03) / 0.12);
   if (slamT > 0) {
-    const scale = 1 + 0.8 * (1 - easeOutBack(slamT));
-    const split = 9 * (1 - clamp01((a - 0.03) / 0.24));
+    const scale = 1 + 0.7 * (1 - easeOutBack(slamT));
+    const split = 7 * (1 - clamp01((a - 0.03) / 0.24));
     const nx = Math.round(CX + shear);
     const ny = stripTop + NUM_Y;
     const w = NUM_W * scale;
@@ -235,8 +261,8 @@ export function drawTitleCard(ctx: CanvasRenderingContext2D, fx: ArenaFX): void 
     const flare = Math.max(0, 1 - Math.abs(a - 0.15) / 0.13);
     ctx.globalCompositeOperation = "lighter";
     if (flare > 0) {
-      ctx.globalAlpha = 0.5 * flare * contentAlpha;
-      ctx.drawImage(glowSprite(255, 225, 230), nx - 210, ny - 46, 420, 92);
+      ctx.globalAlpha = 0.42 * flare * contentAlpha;
+      ctx.drawImage(glowSprite(255, 225, 230), nx - 160, ny - 34, 320, 68);
     }
     const textAlpha = Math.min(1, slamT * 3) * contentAlpha;
     if (split > 0.3) {

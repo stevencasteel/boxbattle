@@ -33,6 +33,8 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
   /** Ring blades only (see IProjectile.arcSpan); 0 otherwise. */
   public arcSpan = 0;
   public arcR0 = 0;
+  /** See IProjectile.trailCredit. */
+  public trailCredit = 0;
 
   private strategy!: IProjectileStrategy;
   private lifespan = 0;
@@ -67,6 +69,7 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
     this.originY = y;
     this.arcSpan = 0;
     this.arcR0 = 0;
+    this.trailCredit = 0;
 
     this.ownerId = ownerId;
     this.damage = damage;
@@ -145,7 +148,7 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
       // run to the arena edge to match).
       const blocked = this.kind === "arc" ? this.checkSolidCollisions(true) : this.checkSolidCollisions(false) || this.checkOnewayCollisions();
       if (blocked) {
-        this.releaseEffects();
+        this.releaseEffects(true);
         this.isActive = false;
         this.isDead = true;
         return true;
@@ -325,14 +328,16 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
     return false;
   }
 
-  public releaseEffects() {
+  /** `wallHit`: the shot died on cover (spark burst off the wall) rather than timing out / clashing. */
+  public releaseEffects(wallHit = false) {
     const blastColor = this.strategy.getBlastColor(this.damage, this.customColor);
     const angle = Math.atan2(this.velocity.y, this.velocity.x) + Math.PI;
 
     if (this.ownerId === "boss") {
-      // Dozens of ring shards die on the walls in a climax: each gets a tight fizzle at the contact
-      // point (no big white ring, which read as a new entity and buried the arena in circles).
-      this.world.events.publishFx("fizzle", this.position.x, this.position.y, angle, blastColor, 1);
+      // Dozens of ring shards die on the walls in a climax: each gets a small white -> red spark burst
+      // thrown back off the wall (no big white ring, which read as a new entity and buried the arena
+      // in circles). Shots that simply expire in the air fizzle out quietly.
+      this.world.events.publishFx(wallHit ? "wallhit" : "fizzle", this.position.x, this.position.y, angle, blastColor, this.kind === "arc" ? 0.8 : 1);
       return;
     }
 

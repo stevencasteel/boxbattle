@@ -29,6 +29,7 @@ import {
   prewarmArenaFxStep,
 } from "@/core/arena/ArenaFxRenderer";
 import { drawSpikeHeat } from "@/core/arena/SpikePit";
+import { drawCollapseFalls, drawCollapseStone, prewarmCollapse } from "@/core/arena/ArenaCollapse";
 import { drawDashGate, drawDissolvePlatform, drawPogoPost } from "@/core/arena/TraversalPropRenderer";
 import { drawTitleCard } from "@/core/arena/TitleCard";
 import { drawBossTitleCard, drawEntranceFlourish, prewarmEntranceStep } from "@/core/arena/BossEntrance";
@@ -78,6 +79,7 @@ export class WorldRenderer {
   /** Rendered frame count (paces the render-time pre-warm fallback). */
   private frame = 0;
   private warming = true;
+  private collapseWarm = false;
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
@@ -91,8 +93,16 @@ export class WorldRenderer {
   private warmStep(): boolean {
     if (!this.warming) return false;
     const fx = this.fx;
-    this.warming = this.staticMap.prewarmStep() || prewarmArenaFxStep() || prewarmEntranceStep(fx.entranceName, fx.entranceEpithet);
+    this.warming = this.staticMap.prewarmStep() || prewarmArenaFxStep() || this.warmCollapse() || prewarmEntranceStep(fx.entranceName, fx.entranceEpithet);
     return this.warming;
+  }
+
+  /** One idle slice: the phase-3 collapse's dust sprite and grit veil. */
+  private warmCollapse(): boolean {
+    if (this.collapseWarm) return false;
+    this.collapseWarm = true;
+    prewarmCollapse();
+    return true;
   }
 
   /**
@@ -312,12 +322,15 @@ export class WorldRenderer {
 
     // ---- Arena layers ------------------------------------------------------------
     this.staticMap.renderArena(solids, hazards, fx);
+    // Phase 3: the crucible gives way (cracks and breaches marked on the outer masonry itself).
+    const collapsing = fx.collapseAge >= 0 && fx.phase === 3;
+    if (collapsing) drawCollapseStone(ctx, fx, mood, hazards, t, alpha);
 
     ctx.save();
     ctx.beginPath();
     ctx.rect(ARENA_INNER.left, ARENA_INNER.top, ARENA_INNER.right - ARENA_INNER.left, ARENA_INNER.bottom - ARENA_INNER.top);
     ctx.clip();
-    // Combat-reactive light behind the stone: orrery flare, P3 heartbeat, phase-break blood rush.
+    // Combat-reactive light behind the stone: orrery flare, P3 slow edge pulse + heartbeat, break inhale.
     drawReactiveBackdrop(ctx, fx, ARENA_MOODS[fx.phase], t);
     drawVignettePulse(ctx, fx, ARENA_MOODS[fx.phase], t);
     drawAmbientMotes(ctx, mood, t);
@@ -359,6 +372,8 @@ export class WorldRenderer {
       drawDebris(ctx, fx);
       ctx.restore();
     }
+    // Falling masonry, pouring grit and the crumbling pit rim: behind the entities, in front of the stone.
+    if (collapsing) drawCollapseFalls(ctx, fx, hazards, t, alpha);
 
     // ---- Dynamic world: clipped so nothing bleeds into the walls, bezel or below the floor ----
     // Yellow warnings sit beneath entities so the boss and player silhouettes stay readable on top.

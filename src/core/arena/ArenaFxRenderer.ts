@@ -18,8 +18,8 @@
 import { Rectangle } from "@/core/Interfaces";
 import { UNITS } from "@/core/Units";
 import { ArenaFX, POP_LIFE, SHOCK_DURATION, SHOCK_REACH, shockRadius } from "./ArenaFX";
-import { ArenaMood, ARENA_INNER, ARENA_MOODS, hash01, isFrameSolid } from "./ArenaMood";
-import { archRimPath, ORBITS, ORRERY } from "./ArenaBackdrop";
+import { ArenaMood, ARENA_INNER, ARENA_MOODS, edgeBreath, hash01, isFrameSolid } from "./ArenaMood";
+import { archRimPath, NODE_TICK, nodeTickPath, ORBITS, orbitNode, ORRERY } from "./ArenaBackdrop";
 import { glowSpriteSized, verticalRamp } from "./ArenaSprites";
 
 const S = UNITS.WORLD_SIZE;
@@ -61,12 +61,13 @@ for (let k = 0; k < EDGE_STEPS; k++) EDGE_ALPHA[k] = 0.9 * Math.pow(1 - (k + 0.5
  * order of magnitude cheaper than image blits in software raster, and rings never overdraw). The
  * corners mitre like a picture frame; the central field is untouched.
  */
-function drawEdgeShade(ctx: CanvasRenderingContext2D, alpha: number): void {
-  const s = EDGE / EDGE_STEPS;
+function drawEdgeShade(ctx: CanvasRenderingContext2D, alpha: number, depth: number = EDGE, fill: string = EDGE_FILL, steps: number = EDGE_STEPS): void {
+  const s = depth / steps;
+  const stride = EDGE_STEPS / steps;
   ctx.save();
-  ctx.fillStyle = EDGE_FILL;
-  for (let k = 0; k < EDGE_STEPS; k++) {
-    const a = alpha * EDGE_ALPHA[k];
+  ctx.fillStyle = fill;
+  for (let k = 0; k < steps; k++) {
+    const a = alpha * EDGE_ALPHA[Math.min(EDGE_STEPS - 1, (k * stride) | 0)];
     if (a < 0.01) break;
     const o = k * s;
     ctx.globalAlpha = a;
@@ -169,26 +170,31 @@ const RING_LAG = 0.03;
 /** Share of a beat every orbit takes instantly; the ripple carries the rest outward ring by ring. */
 const RING_BASE = 0.62;
 /** How far (world px) the orrery line art swells on a full-strength beat. */
-const ORBIT_GROW = 4.5;
-/** Planet node radius per orbit (matches the baked backdrop). */
-const NODE_R = [5, 7, 9, 5, 7];
-/** Planet node angle on each orbit (unit circle, matches the baked backdrop) and each orbit's tilt. */
-const nodeCos = new Float32Array(ORBITS.length);
-const nodeSin = new Float32Array(ORBITS.length);
-const rotCos = new Float32Array(ORBITS.length);
-const rotSin = new Float32Array(ORBITS.length);
+const ORBIT_GROW = 3.5;
+/** Peak opacity of a flaring orbit / node tick / graduation tick (from a ~0.06 baked baseline). */
+const RING_PEAK = 0.34;
+const NODE_PEAK = 0.5;
+const GRAD_PEAK = 0.3;
+/** Node marker (hollow tick) position and unit normal on each orbit (matches the baked backdrop). */
+const nodeX = new Float32Array(ORBITS.length);
+const nodeY = new Float32Array(ORBITS.length);
+const nodeNX = new Float32Array(ORBITS.length);
+const nodeNY = new Float32Array(ORBITS.length);
 /** Ripple order of each orbit (by size): inner rings answer a beat first. */
 const ringOrder = new Uint8Array(ORBITS.length);
-for (let i = 0; i < ORBITS.length; i++) {
-  const [rx, ry, rot] = ORBITS[i];
-  const a = 0.7 + i * 1.9;
-  nodeCos[i] = Math.cos(a);
-  nodeSin[i] = Math.sin(a);
-  rotCos[i] = Math.cos(rot);
-  rotSin[i] = Math.sin(rot);
-  let order = 0;
-  for (let k = 0; k < ORBITS.length; k++) if (ORBITS[k][0] + ORBITS[k][1] < rx + ry) order++;
-  ringOrder[i] = order;
+{
+  const node = new Float32Array(4);
+  for (let i = 0; i < ORBITS.length; i++) {
+    const [rx, ry] = ORBITS[i];
+    orbitNode(i, 0, node);
+    nodeX[i] = node[0];
+    nodeY[i] = node[1];
+    nodeNX[i] = node[2];
+    nodeNY[i] = node[3];
+    let order = 0;
+    for (let k = 0; k < ORBITS.length; k++) if (ORBITS[k][0] + ORBITS[k][1] < rx + ry) order++;
+    ringOrder[i] = order;
+  }
 }
 const TICKS = 72;
 const tickCos = new Float32Array(TICKS);
@@ -199,26 +205,28 @@ for (let i = 0; i < TICKS; i++) {
 }
 
 /**
- * The arena answers the fight (caller clips to the arena; drawn behind the stone):
- *  - every boss attack commit and every boss hit, the orrery's line art flares and swells ~4px,
- *    ring by ring from the centre outward (a ripple), its planet nodes and graduation ticks catch
- *    the light and the near arches' rims brighten;
- *  - phase breaks and the P3 heartbeat drive the same art plus a soft cool swell at the centre.
- * Value only, in the phase's own cool line colour (never red). Source-over strokes: additive path
- * strokes are ~3x slower in software raster and look identical on the dark field.
+ * The arena answers the fight (caller clips to the arena; drawn behind the stone). The orrery rests
+ * as a whisper of grey line art; it wakes only as a REACTION:
+ *  - every boss attack commit and every boss hit, its rings flare and swell ~3px, ring by ring from
+ *    the centre outward (a ripple), its hollow node ticks and graduation ticks catch the light and
+ *    the near arches' rims brighten; the flare is brief (a ~0.34s ebb) and stays neutral grey;
+ *  - phase breaks drive the same art plus a soft neutral swell at the centre; the P3 heartbeat only
+ *    nudges it (the finale is dark).
+ * Value only, never red and never the minion cyan. Source-over strokes: additive path strokes are
+ * ~3x slower in software raster and look identical on the dark field.
  */
 export function drawReactiveBackdrop(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood, t: number): void {
-  const beat = mood.heartbeat ? heartbeat(t) : 0;
+  const beat = mood.heartbeat ? heartbeat(t) * 0.12 : 0;
   const legacy = Math.min(1, fx.bossPulse * 0.3 + fx.phasePulse * 0.62);
   const react = fx.reactLevel(0);
-  const flare = Math.min(1, Math.max(react, legacy) + beat * 0.3);
+  const flare = Math.min(1, Math.max(react, legacy) + beat);
   // the outermost ring answers last: keep drawing while it is still lit
   const tail = fx.reactLevel(RING_LAG * (ORBITS.length - 1));
-  if (flare <= 0.02 && tail <= 0.02) return;
+  if (flare <= 0.03 && tail <= 0.03) return;
   ctx.save();
-  // Cool light swelling from the orrery (baked at final size, blitted 1:1): phase breaks and the P3
-  // heartbeat only. Commits and hits are carried by the line art alone (cheaper, and crisper).
-  const swell = legacy * 0.22 + beat * 0.09;
+  // Neutral light swelling from the orrery (baked at final size, blitted 1:1): phase breaks only.
+  // Commits and hits are carried by the line art alone (cheaper, crisper, and it keeps the field dark).
+  const swell = legacy * 0.16;
   if (swell > 0.008) {
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = Math.min(1, swell);
@@ -228,53 +236,55 @@ export function drawReactiveBackdrop(ctx: CanvasRenderingContext2D, fx: ArenaFX,
   }
   const col = orbitColor(mood);
   ctx.strokeStyle = col;
-  ctx.fillStyle = col;
   ctx.lineCap = "round";
   // Orbit rings: each answers a beat a little after the one inside it, swelling outward as it flares.
+  let nodesLit = 0;
   for (let i = 0; i < ORBITS.length; i++) {
     const [rx, ry, rot] = ORBITS[i];
     const order = ringOrder[i];
     const beatLvl = Math.max(react * RING_BASE, fx.reactLevel(order * RING_LAG));
-    const lvl = Math.min(1, Math.max(beatLvl, legacy - order * 0.08) + beat * 0.3);
-    if (lvl < 0.02) continue;
+    const lvl = Math.min(1, Math.max(beatLvl, legacy - order * 0.08) + beat);
+    if (lvl < 0.03) continue;
+    nodesLit = Math.max(nodesLit, lvl);
     const g = ORBIT_GROW * lvl;
     ctx.beginPath();
     ctx.ellipse(ORRERY.x, ORRERY.y, rx + g, ry + g, rot, 0, TAU);
-    // one stroke per orbit (path tessellation, not fill area, dominates the cost of an ellipse):
-    // it thickens a little as it flares
-    ctx.globalAlpha = Math.min(1, 0.58 * lvl);
-    ctx.lineWidth = 1.5 + 1.1 * lvl;
+    // one stroke per orbit (path tessellation, not fill area, dominates the cost of an ellipse)
+    ctx.globalAlpha = RING_PEAK * lvl;
+    ctx.lineWidth = 1.2 + 0.7 * lvl;
     ctx.stroke();
-    // its planet node rides the swollen orbit and lights up
-    const px = nodeCos[i] * (rx + g);
-    const py = nodeSin[i] * (ry + g);
-    const nx = ORRERY.x + px * rotCos[i] - py * rotSin[i];
-    const ny = ORRERY.y + px * rotSin[i] + py * rotCos[i];
-    ctx.globalAlpha = Math.min(1, 0.8 * lvl);
+  }
+  // Hollow node ticks ride the swollen orbits (one batched stroke, never a filled disc).
+  if (nodesLit > 0.03) {
+    ctx.globalAlpha = NODE_PEAK * nodesLit;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(nx, ny, NODE_R[i] + 1.5 * lvl, 0, TAU);
-    ctx.fill();
+    const g = ORBIT_GROW * nodesLit;
+    for (let i = 0; i < ORBITS.length; i++) {
+      nodeTickPath(ctx, nodeX[i] + nodeNX[i] * g, nodeY[i] + nodeNY[i] * g, nodeNX[i], nodeNY[i], NODE_TICK + 2 * nodesLit);
+    }
+    ctx.stroke();
   }
   // Graduation ticks on the great circle (r 292) flare with it in the ripple.
-  const tl = Math.min(1, Math.max(react * RING_BASE, fx.reactLevel(RING_LAG * 3), legacy) + beat * 0.25);
-  if (tl > 0.03) {
+  const tl = Math.min(1, Math.max(react * RING_BASE, fx.reactLevel(RING_LAG * 3), legacy) + beat);
+  if (tl > 0.04) {
     const g = ORBIT_GROW * tl;
-    ctx.globalAlpha = Math.min(1, 0.55 * tl);
-    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = GRAD_PEAK * tl;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     for (let i = 0; i < TICKS; i++) {
       const r0 = 292 + g;
-      const r1 = (i % 6 === 0 ? 312 : 301) + g * 1.4;
+      const r1 = (i % 6 === 0 ? 308 : 299) + g * 1.4;
       ctx.moveTo(ORRERY.x + tickCos[i] * r0, ORRERY.y + tickSin[i] * r0);
       ctx.lineTo(ORRERY.x + tickCos[i] * r1, ORRERY.y + tickSin[i] * r1);
     }
     ctx.stroke();
   }
   // The near arches' inner rims catch the same light, last (they are the outermost line art).
-  const al = Math.min(1, Math.max(react * RING_BASE, tail, legacy) + beat * 0.2);
-  if (al > 0.03) {
+  const al = Math.min(1, Math.max(react * RING_BASE, tail, legacy) + beat);
+  if (al > 0.04) {
     ctx.strokeStyle = mood.rimLight;
-    ctx.globalAlpha = Math.min(1, 0.42 * al);
+    ctx.globalAlpha = Math.min(1, 0.3 * al);
     ctx.lineWidth = 2;
     ctx.beginPath();
     archRimPath(ctx, -1, 2 * al);
@@ -773,15 +783,31 @@ export function drawFlash(ctx: CanvasRenderingContext2D, fx: ArenaFX): void {
   ctx.restore();
 }
 
+/** Depth (world px) of the P3 slow edge pulse and of the ember the walls smoulder with. */
+const PULSE_DEPTH_MIN = 70;
+const PULSE_DEPTH_MAX = 150;
+const EMBER_DEPTH = 34;
+
 /**
  * Dark edge pulse behind the stone (caller clips to the arena): the phase-break "inhale" (the room
- * darkens from the edges in as the crucible shifts) and the P3 heartbeat, which tightens the edges
- * on every lub-dub. Value only: it deepens the field so every entity separates further from it.
- * Skipped entirely between beats; when drawn it is four 1:1 border-band blits.
+ * darkens from the edges in as the crucible shifts) and, in P3, a slow breath in which the walls
+ * close in (the shade swells inward over ~1.7s and ebbs) under the heartbeat, which tightens the
+ * edges on every lub-dub. As the walls close in, the stone right at the edge smoulders with a very
+ * dark, low-saturation ember (no red ever reaches the field). Value first: it deepens the field so
+ * every entity separates further from it. Solid ring fills only (no blits, no gradients).
  */
 export function drawVignettePulse(ctx: CanvasRenderingContext2D, fx: ArenaFX, mood: ArenaMood, t: number): void {
   const beat = mood.heartbeat ? heartbeat(t) : 0;
-  const a = Math.min(1, beat * 0.7 + fx.phasePulse * 0.85);
+  const inhale = fx.phasePulse * 0.85;
+  if ((globalThis as unknown as { __dbgMask?: number }).__dbgMask! & 1) return; // TEMP-PROFILE
+  if (mood.edgeEmber) {
+    const breath = edgeBreath(t);
+    const depth = PULSE_DEPTH_MIN + (PULSE_DEPTH_MAX - PULSE_DEPTH_MIN) * breath;
+    drawEdgeShade(ctx, Math.min(1, 0.4 + 0.5 * breath + beat * 0.35 + inhale), depth, EDGE_FILL, 8);
+    drawEdgeShade(ctx, 0.16 + 0.3 * breath + beat * 0.1, EMBER_DEPTH, mood.edgeEmber, 4);
+    return;
+  }
+  const a = Math.min(1, beat * 0.7 + inhale);
   if (a <= 0.02) return;
   drawEdgeShade(ctx, a);
 }

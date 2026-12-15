@@ -2,6 +2,7 @@ import { TrigLUT } from "@/core/TrigLUT";
 import { IState } from "@/core/StateMachine";
 import { UNITS } from "@/core/Units";
 import type { IProjectile } from "@/core/Interfaces";
+import type { TelegraphShape } from "@/core/TelegraphSystem";
 import { Boss } from "./Boss";
 import { Player } from "./Player";
 import { PhysicsComponent } from "@/entities/components/PhysicsComponent";
@@ -46,33 +47,33 @@ const HOVER_X_MIN = 320;
 const HOVER_X_MAX = 680;
 
 /**
- * Phase 3 GAP_RING, sequenced as a designed shape (all layers respect the one telegraphed corridor):
- *   t = 0      LEAD RING: one clean ring of tangential blades with a wide wedge gap aimed at the player.
- *              Nothing else is in flight near it, so the ring-with-a-gap reads on its own.
- *   t = 0.4    FOLLOW-UP (pre-warned in yellow from t = 0): radial spoke burst + lane walls framing the
- *              corridor, then (t = 0.45) a two-arm orb spiral sweeping the half-planes either side.
+ * Phase 3 GAP_RING, the climax set piece. Every layer respects the ONE corridor aimed at the player
+ * (filtered when the layer is scheduled, never at render time):
+ *   wind-up  the lead ring's lanes with the corridor cut out (bright bracket caps on its edges, a
+ *            closing countdown arc) and one sweep arc per spiral arm;
+ *   t = 0    SPIRAL (the commit): four arms in two counter-rotating pairs stream orbs from the hover
+ *            anchor. The pair flanking the corridor turns AWAY from it, the back pair turns toward the
+ *            flanks, so each side weaves an X; no shot is ever launched within P3_SPIRAL_CLEAR of the
+ *            corridor axis, so the corridor is one clean empty wedge from the boss to the wall.
+ *   t = P3_RING_DELAY  LEAD RING: 36 tangential blades with the corridor cut out, launched inside the
+ *            spiral band and chasing it to the walls; bright yellow caps ride its gap edges.
  */
 const P3_RING_COUNT = 36;
 const P3_RING_SPEED = 360;
 /** Tangential share of each lead-ring blade (the rest is the visible seam between blades). */
 const P3_RING_ARC = 0.84;
-const P3_FOLLOW_DELAY = 0.4;
-const P3_SPOKES = 9;
-const P3_SPOKE_SPEEDS: ReadonlyArray<number> = [330, 272, 214];
-/** Spokes keep this far (rad) outside the corridor edge; lane walls hug it. */
-const P3_SPOKE_MARGIN = 0.5;
-const P3_WALL_MARGIN = 0.05;
-const P3_WALL_SPEEDS: ReadonlyArray<number> = [165, 215, 265, 315];
-const P3_SPIRAL_DELAY = 0.45;
-const P3_SPIRAL_ARMS = 2;
-const P3_SPIRAL_SHOTS = 14;
-const P3_SPIRAL_INTERVAL = 0.07;
-const P3_SPIRAL_SPEED = 215;
+/** The lead ring launches this long after the commit (its telegraph runs until then). */
+const P3_RING_DELAY = 0.6;
+const P3_SPIRAL_ARMS = 4;
+const P3_SPIRAL_INTERVAL = 0.055;
+const P3_SPIRAL_VOLLEYS = 11;
+const P3_SPIRAL_SPEED = 440;
 const P3_SPIRAL_SPIN = 1.9;
-/** Spiral arms start this far past the corridor edge. */
-const P3_SPIRAL_START = 0.24;
-/** Pre-flash lead of each queued spiral shot (s). */
-const P3_PREFLASH = 0.4;
+/** Spiral shots keep at least this far (rad) from the corridor axis: wider than the ring's gap. */
+const P3_SPIRAL_CLEAR = GAP_P3 + 0.24;
+/** Arm start angle relative to the corridor axis, and its spin direction (two counter-rotating pairs). */
+const P3_ARM_START: ReadonlyArray<number> = [Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
+const P3_ARM_DIR: ReadonlyArray<number> = [1, -1, -1, 1];
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const clamp01 = (v: number) => clamp(v, 0, 1);
@@ -246,6 +247,7 @@ export class BossMeleeState extends BossState {
     setVec(boss.targetVisualScale, 1.0, 1.0);
     boss.world.events.publish("BOSS_SWIPED", undefined);
     boss.world.events.publish("CAMERA_SHAKE", { amplitude: 14, duration: 0.25 });
+    boss.world.events.publishFx("commit", boss.position.x, boss.position.y, 0, BOSS_SHARD, 0.9);
     boss.world.events.publishBlast(boss.position.x, boss.position.y, "hsl(350, 82%, 58%)");
     boss.world.events.publishSpark(boss.position.x, boss.position.y, 0, "hsl(350, 82%, 58%)", true, 24, "line");
 
@@ -552,9 +554,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
     this.attackType = pattern.id;
     pattern.configure(this);
     if (pattern.id === "GAP_RING" && this.owner.currentPhase >= 3) {
-      // The phase 3 climax holds the anchor until the spiral layer has finished unwinding.
-      const spiralEnd = P3_SPIRAL_DELAY + P3_SPIRAL_SHOTS * P3_SPIRAL_INTERVAL;
-      this.durationTimer = Math.max(this.durationTimer, spiralEnd + HOVER_RETURN + 0.08);
+      // The phase 3 climax holds the anchor until the lead ring has launched and cleared the crown.
+      this.durationTimer = Math.max(this.durationTimer, P3_RING_DELAY + 0.35 + HOVER_RETURN);
     }
 
     this.committed = false;
@@ -630,25 +631,40 @@ export class BossAttackState extends BossState implements IBossAttackState {
         const predX = player.position.x + player.velocity.x * leadTime;
         const predY = player.position.y + player.velocity.y * leadTime;
         this.lockedAngle = Math.atan2(predY - by, predX - bx);
-        // Lanes match the lead ring exactly (phase 3 blades are offset half a step; see fireGapRing).
+        // Lanes match the lead ring exactly (phase 3 blades are offset half a step; see fireLeadRing).
         // Ring blades are wave fronts that pass through interior cover, so every lane runs to the
         // arena edge (no laneReach).
         const count = this.gapRingCount();
-        const offset = boss.currentPhase >= 3 ? Math.PI / count : 0;
-        tg.warn(
-          {
-            kind: "ring",
-            x: bx,
-            y: by,
-            radius: launch,
-            gapAngle: this.lockedAngle,
-            gapWidth: this.gapRingGap(),
-            spokes: count,
-            spokeOffset: offset,
-            laneWidth: RING_LANE_WIDTH,
-          },
-          t
-        );
+        const p3 = boss.currentPhase >= 3;
+        const offset = p3 ? Math.PI / count : 0;
+        const gapA = this.lockedAngle;
+        const ringShape: TelegraphShape = {
+          kind: "ring",
+          x: bx,
+          y: by,
+          radius: launch,
+          gapAngle: gapA,
+          gapWidth: this.gapRingGap(),
+          spokes: count,
+          spokeOffset: offset,
+          laneWidth: RING_LANE_WIDTH,
+        };
+        if (!p3) {
+          tg.warn(ringShape, t);
+          break;
+        }
+        // The climax: the ring's own warning runs on past the commit (the spiral opens the set piece)
+        // and launches the lead ring the tick it expires.
+        tg.warn(ringShape, t + P3_RING_DELAY, () => {
+          if (boss.isDead) return;
+          this.fireLeadRing(bx, by, gapA);
+        });
+        // One sweep arc per spiral arm, over exactly the arc the arm will stream (corridor excluded).
+        const sweepLen = (P3_SPIRAL_VOLLEYS - 1) * P3_SPIRAL_INTERVAL * P3_SPIRAL_SPIN;
+        for (let arm = 0; arm < P3_SPIRAL_ARMS; arm++) {
+          const from = gapA + P3_ARM_START[arm];
+          tg.warn({ kind: "sweep", x: bx, y: by, radius: launch, from, to: from + P3_ARM_DIR[arm] * sweepLen }, t);
+        }
         break;
       }
       case "APHELION_RING":
@@ -779,6 +795,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
         this.committed = true;
         setVec(this.owner.visualScale, 0.86, 1.16);
         setVec(this.owner.targetVisualScale, 1.0, 1.0);
+        // Commit punch: the core flashes white for two frames and a white -> red ring bursts out.
+        this.owner.world.events.publishFx("commit", this.owner.position.x, this.owner.position.y, 0, BOSS_SHARD, 1);
         if (player && !player.isDead) this.executeImmediateFire();
       }
       return;
@@ -835,6 +853,9 @@ export class BossAttackState extends BossState implements IBossAttackState {
     const boss = this.owner;
     boss.world.telegraphs.warn({ kind: "column", x, width }, 0.42, () => {
       if (boss.isDead) return;
+      // Every strike is a commit: the core punches, and the column's emitter at the ceiling bursts.
+      boss.world.events.publishFx("commit", boss.position.x, boss.position.y, 0, BOSS_SHARD, 0.75);
+      boss.world.events.publishFx("commit", x, 62, Math.PI / 2, BOSS_SHARD, 0.55);
       spawn();
     });
   }
@@ -865,7 +886,9 @@ export class BossAttackState extends BossState implements IBossAttackState {
         world.events.publishSpark(targetX, 60, Math.PI / 2, "hsl(4, 100%, 72%)", false, 8, "line");
         // Prison bars slam down the full column at once — only after the warning has been shown.
         for (let yOffset = 80; yOffset < 900; yOffset += 96) {
-          world.spawnProjectile(targetX, yOffset, 0, 1, "boss", 1, 500, 1.6, "hsl(4, 88%, 54%)", "needle");
+          const bar = world.spawnProjectile(targetX, yOffset, 0, 1, "boss", 1, 500, 1.6, "hsl(4, 88%, 54%)", "needle");
+          // Born in open air mid-column: streak from the first frame (the bar is already falling).
+          bar.trailCredit = 84;
         }
         world.audio.playErrorTick();
       });
@@ -1009,13 +1032,14 @@ export class BossAttackState extends BossState implements IBossAttackState {
     offset: number,
     ox = this.originX,
     oy = this.originY,
-    arc = 0
+    arc = 0,
+    gapA = this.lockedAngle
   ) {
     const angleStep = (Math.PI * 2) / projCount;
     const launch = this.ringLaunch();
     for (let i = 0; i < projCount; i++) {
       const angle = offset + i * angleStep;
-      let diff = Math.abs(angle - this.lockedAngle) % (Math.PI * 2);
+      let diff = Math.abs(angle - gapA) % (Math.PI * 2);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
       if (diff < gapWidth) continue;
       const proj = this.spawnRadial(Math.cos(angle), Math.sin(angle), speed, life, color, arc > 0 ? "arc" : "needle", ox, oy);
@@ -1028,117 +1052,71 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
   /**
    * GAP_RING escalates with the phase. Phases 1-2: one 18-blade ring. Phase 3 (the climax) is a
-   * sequenced, designed shape launched from the hover anchor (see the P3_* constants):
-   *   1. t = 0: the LEAD RING alone, 36 tangential blades with the wide corridor aimed at the player;
-   *   2. t = 0.4: spoke burst (radial needle triplets) + lane walls on both corridor edges, each lane
-   *      pre-warned in yellow from t = 0 (the warning vanishes on the exact commit tick);
-   *   3. t = 0.45: a two-arm orb spiral sweeping only the half-planes either side of the corridor,
-   *      pre-warned by a yellow sweep arc per arm.
-   * Nothing ever enters the corridor, so one readable way through stays open while the arena fills.
+   * sequenced set piece launched from the hover anchor (see the P3_* constants): the commit opens the
+   * counter-rotating spiral; the lead ring follows from its own telegraph (beginWindup).
    */
   private fireGapRing() {
     const boss = this.owner;
     if (boss.currentPhase < 3) {
       this.fireRingWithGap(18, 0.22, 280, 4.0, BOSS_SHARD, 0, this.originX, this.originY, 0.7);
-      this.bracketRingGap(18, 0.22, 280, 0, 0.7);
+      this.bracketRingGap(18, 0.22, 280, 0, 0.7, this.originX, this.originY, this.lockedAngle);
       this.launchShockwave(1.1);
       return;
     }
-    const n = P3_RING_COUNT;
-    const step = TAU / n;
-    const gapA = this.lockedAngle;
     const ox = this.originX;
     const oy = this.originY;
+    const gapA = this.lockedAngle;
     const tg = boss.world.telegraphs;
-    const launch = this.ringLaunch();
+    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 7, duration: 0.18 });
 
-    // 1. Lead ring, alone in the air (half-step offset: no blade sits dead on the vertical). Its gap is
-    //    bracketed in faint yellow while the ring closes on the player.
-    this.fireRingWithGap(n, GAP_P3, P3_RING_SPEED, 4.0, BOSS_SHARD, step / 2, ox, oy, P3_RING_ARC);
-    this.bracketRingGap(n, GAP_P3, P3_RING_SPEED, step / 2, P3_RING_ARC);
-    // Launch shock sized to trail just behind the blades (a bigger one outran them: a second, fake ring).
-    this.launchShockwave(1.0);
-    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 9, duration: 0.2 });
-
-    // 2. Spoke burst + lane walls: one pre-warned lane set, fired together 0.4s behind the ring.
-    const wallA = GAP_P3 + P3_WALL_MARGIN;
-    const spokeA0 = wallA + P3_SPOKE_MARGIN;
-    const spokeSpan = TAU - 2 * spokeA0;
-    const angles = new Float32Array(2 + P3_SPOKES);
-    angles[0] = gapA - wallA;
-    angles[1] = gapA + wallA;
-    for (let i = 0; i < P3_SPOKES; i++) angles[2 + i] = gapA + spokeA0 + (spokeSpan * i) / (P3_SPOKES - 1);
-    tg.warn(
-      { kind: "lanes", x: ox, y: oy, radius: launch, angles, laneWidth: RING_LANE_WIDTH, laneReach: this.laneReachAt(ox, oy, angles) },
-      P3_FOLLOW_DELAY,
-      () => {
-        if (boss.isDead) return;
-        for (let i = 0; i < angles.length; i++) {
-          const a = angles[i];
-          const dx = Math.cos(a);
-          const dy = Math.sin(a);
-          const speeds = i < 2 ? P3_WALL_SPEEDS : P3_SPOKE_SPEEDS;
-          for (const speed of speeds) this.spawnRadial(dx, dy, speed, 4.0, BOSS_CRIMSON, "needle", ox, oy);
-        }
-        this.launchShockwave(0.9);
-        boss.world.events.publish("CAMERA_SHAKE", { amplitude: 6, duration: 0.14 });
-      }
-    );
-
-    // 3. Spiral: arm A sweeps (gap + edge + start) onward, arm B the same half a turn later; both stop
-    //    well short of the far corridor edge, so neither ever crosses the corridor.
-    const sweepFrom = gapA + GAP_P3 + P3_SPIRAL_START;
-    const sweepLen = (P3_SPIRAL_SHOTS - 1) * P3_SPIRAL_INTERVAL * P3_SPIRAL_SPIN;
-    for (let arm = 0; arm < P3_SPIRAL_ARMS; arm++) {
-      const from = sweepFrom + (arm * TAU) / P3_SPIRAL_ARMS;
-      tg.warn({ kind: "sweep", x: ox, y: oy, radius: launch, from, to: from + sweepLen }, P3_SPIRAL_DELAY);
-    }
-    // Every spiral shot is a queued layer: each gets its own short yellow pre-flash (ghost lane stubs
-    // and a ghost marker at the spawn point) P3_PREFLASH before it fires, so a frame between layers
-    // always shows what is coming next. The warning vanishes on the exact tick the shot spawns.
-    for (let i = 0; i < P3_SPIRAL_SHOTS; i++) {
-      const t = P3_SPIRAL_DELAY + i * P3_SPIRAL_INTERVAL;
-      const base = sweepFrom + i * P3_SPIRAL_INTERVAL * P3_SPIRAL_SPIN;
+    // Every volley's angles are fixed (and filtered against the corridor) right here, at scheduling
+    // time: nothing that could enter the corridor is ever queued.
+    for (let v = 0; v < P3_SPIRAL_VOLLEYS; v++) {
+      const t = v * P3_SPIRAL_INTERVAL;
+      const angles = new Float32Array(P3_SPIRAL_ARMS);
       let count = 0;
-      const shotAngles = new Float32Array(P3_SPIRAL_ARMS);
       for (let arm = 0; arm < P3_SPIRAL_ARMS; arm++) {
-        const a = base + (arm * TAU) / P3_SPIRAL_ARMS;
-        let diff = Math.abs(a - gapA) % TAU;
-        if (diff > Math.PI) diff = TAU - diff;
-        if (diff < GAP_P3 + 0.12) continue;
-        shotAngles[count++] = a;
+        const rel = P3_ARM_START[arm] + P3_ARM_DIR[arm] * P3_SPIRAL_SPIN * t;
+        let d = Math.abs(rel) % TAU;
+        if (d > Math.PI) d = TAU - d;
+        if (d < P3_SPIRAL_CLEAR) continue;
+        angles[count++] = gapA + rel;
       }
       if (count === 0) continue;
-      const angles = count === shotAngles.length ? shotAngles : shotAngles.slice(0, count);
       const fire = () => {
         if (boss.isDead) return;
-        for (let k = 0; k < angles.length; k++) {
+        for (let k = 0; k < count; k++) {
           const a = angles[k];
-          this.spawnRadial(Math.cos(a), Math.sin(a), P3_SPIRAL_SPEED, 4.5, BOSS_SHARD, "orb", ox, oy);
+          this.spawnRadial(Math.cos(a), Math.sin(a), P3_SPIRAL_SPEED, 3.0, BOSS_SHARD, "orb", ox, oy);
         }
       };
-      const shape = { kind: "lanes" as const, x: ox, y: oy, radius: launch, angles, ghost: true, laneReach: this.laneReachAt(ox, oy, angles) };
-      if (t <= P3_PREFLASH) {
-        tg.warn(shape, t, fire);
-      } else {
-        tg.schedule(t - P3_PREFLASH, () => {
-          if (boss.isDead) return;
-          tg.warn(shape, P3_PREFLASH, fire);
-        });
-      }
+      if (v === 0) fire();
+      else tg.schedule(t, fire);
     }
   }
 
+  /** The climax's lead ring (fired by its telegraph, P3_RING_DELAY after the commit). */
+  private fireLeadRing(ox: number, oy: number, gapA: number) {
+    const boss = this.owner;
+    const n = P3_RING_COUNT;
+    const step = TAU / n;
+    // Half-step offset: no blade sits dead on the vertical.
+    this.fireRingWithGap(n, GAP_P3, P3_RING_SPEED, 4.0, BOSS_SHARD, step / 2, ox, oy, P3_RING_ARC, gapA);
+    this.bracketRingGap(n, GAP_P3, P3_RING_SPEED, step / 2, P3_RING_ARC, ox, oy, gapA);
+    boss.world.events.publishFx("shockwave", ox, oy, 0, BOSS_SHARD, 1.0);
+    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 9, duration: 0.2 });
+    boss.world.audio.playBossTelegraph();
+  }
+
   /**
-   * Faint yellow brackets on the blade ends flanking a fired ring's gap, riding the wave front until it
-   * reaches the player (the ring's moment of truth), then gone. The bracket hugs the actual inner
-   * ends of the first blades either side of the corridor (blade centres are quantised to the ring step).
+   * Bright yellow bracket caps on the blade ends flanking a fired ring's gap, riding the wave front until
+   * it reaches the player (the ring's moment of truth), then gone. The caps hug the actual inner ends
+   * of the first blades either side of the corridor (blade centres are quantised to the ring step).
    */
-  private bracketRingGap(count: number, gapWidth: number, speed: number, offset: number, arc: number) {
+  private bracketRingGap(count: number, gapWidth: number, speed: number, offset: number, arc: number, ox: number, oy: number, gapA: number) {
     const boss = this.owner;
     const step = TAU / count;
     const halfSpan = (step * arc) / 2;
-    const gapA = this.lockedAngle;
     let lo = Math.PI;
     let hi = Math.PI;
     for (let i = 0; i < count; i++) {
@@ -1153,11 +1131,11 @@ export class BossAttackState extends BossState implements IBossAttackState {
     const player = boss.world.player;
     let duration = 0.6;
     if (player) {
-      const dist = Math.hypot(player.position.x - this.originX, player.position.y - this.originY);
-      duration = clamp((dist - launch) / speed + 0.06, 0.35, 1.4);
+      const dist = Math.hypot(player.position.x - ox, player.position.y - oy);
+      duration = clamp((dist - launch) / speed + 0.08, 0.35, 1.4);
     }
     boss.world.telegraphs.warn(
-      { kind: "gapBracket", x: this.originX, y: this.originY, r0: launch, speed, from: gapA - lo + 0.02, to: gapA + hi - 0.02 },
+      { kind: "gapBracket", x: ox, y: oy, r0: launch, speed, from: gapA - lo + 0.02, to: gapA + hi - 0.02 },
       duration
     );
   }
@@ -1363,6 +1341,7 @@ export class BossLungeState extends BossState {
     setVec(this.owner.visualScale, 1.35, 0.65);
     setVec(this.owner.targetVisualScale, 1.2, 0.8);
     this.owner.world.events.publish("BOSS_LUNGED", undefined);
+    this.owner.world.events.publishFx("commit", this.owner.position.x, this.owner.position.y, 0, BOSS_SHARD, 0.8);
   }
 
   public update(dt: number): void {

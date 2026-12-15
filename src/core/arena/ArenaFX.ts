@@ -42,12 +42,18 @@ export const ENTRANCE_DISMISS = 0.24;
 
 /**
  * Arena reaction to the boss's attack commits and to boss hits: the orrery line art flares and
- * swells outward. A fast rise, then a slow exponential ebb so the reaction is still on screen half
- * a second after the commit (while the pattern is in the air).
+ * swells outward. A fast rise, then a brief exponential ebb: the background answers the beat and
+ * sinks back to its quiet baseline while the pattern is still in the air.
  */
 const REACT_RISE = 0.035;
-const REACT_TAU = 0.5;
-const REACT_END = 2.6;
+const REACT_TAU = 0.34;
+const REACT_END = 1.8;
+
+/**
+ * Phase-3 arena collapse (cosmetic): seconds after the P3 break at which the crucible gives way
+ * (the first breach tears open with a quake, once the floor margins have finished retreating).
+ */
+export const COLLAPSE_QUAKE_AT = 1.75;
 export function reactEnvelope(age: number): number {
   if (age < 0) return 0;
   if (age < REACT_RISE) return age / REACT_RISE;
@@ -157,6 +163,11 @@ export class ArenaFX {
   public impactAge = -1;
   public impactPeak = 0;
 
+  // Phase-3 collapse (cosmetic) ------------------------------------------------------
+  /** Seconds since the phase-3 break (-1 = the crucible is intact). Drives ArenaCollapse. */
+  public collapseAge = -1;
+  private collapseQuake = false;
+
   // Combo readout timing (sim clock) ------------------------------------------------
   public combo = 0;
   public comboPopAt = -10;
@@ -205,6 +216,15 @@ export class ArenaFX {
     this.reactPeakB = 0;
     this.impactAge = -1;
     this.impactPeak = 0;
+    this.collapseAge = -1;
+    this.collapseQuake = false;
+  }
+
+  /** True once, the tick the collapse's first breach tears open (the Engine answers with a quake). */
+  public consumeCollapseQuake(): boolean {
+    if (!this.collapseQuake) return false;
+    this.collapseQuake = false;
+    return true;
   }
 
   /**
@@ -232,6 +252,8 @@ export class ArenaFX {
     // The phase card owns the screen now: any boss entrance still running is cut under the flash.
     if (this.entranceAge >= 0) this.entranceAge = -1;
     this.spawnBreakDebris(x, y);
+    // The finale: the crucible itself starts to give way (cracks, breaches, falling masonry).
+    if (p === 3 && this.collapseAge < 0) this.collapseAge = 0;
   }
 
   /**
@@ -498,6 +520,11 @@ export class ArenaFX {
     if (this.impactAge >= 0) {
       this.impactAge += dt;
       if (this.impactAge > IMPACT_END) this.impactAge = -1;
+    }
+    if (this.collapseAge >= 0) {
+      const before = this.collapseAge;
+      this.collapseAge += dt;
+      if (before < COLLAPSE_QUAKE_AT && this.collapseAge >= COLLAPSE_QUAKE_AT) this.collapseQuake = true;
     }
     if (this.shockAge >= 0) {
       this.shockAge += dt;

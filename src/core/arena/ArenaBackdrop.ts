@@ -4,10 +4,14 @@
  * Depth is built from atmospheric perspective: a far masonry wall, the aphelion orrery, a distant
  * colonnade, drifting fog, near gothic arches framing the arena, light shafts (P2+), floor mist,
  * motes and a vignette. One opaque 1000x1000 canvas is baked per phase mood and reused; combat
- * reactivity (orrery flare on boss hits, the P3 dark heartbeat) is layered on top by ArenaFxRenderer.
- * Each phase bakes its own palette (P1 blue-grey moonlight, P2 storm-steel slate under ice light, P3
- * near-black with stark white shafts and a cold silver rim), always low-saturation and darker per
- * phase, so the field escalates by value and never competes with a signal hue.
+ * reactivity (orrery flare on boss hits, the P3 edge pulse and heartbeat) is layered on top by
+ * ArenaFxRenderer.
+ * The orrery is quiet: thin grey line art sunk under the fog and colonnade, its "planets" reduced to
+ * hollow tick marks across the orbits, so nothing in the background can read as an orb, a bullet
+ * or a minion. Each phase bakes its own palette (P1 blue-grey moonlight, P2 storm-steel slate under
+ * ice light, P3 near-black with narrow white accents and walls that close in), always
+ * low-saturation and darker per phase, so the field escalates by value and never competes with a
+ * signal hue.
  */
 import { UNITS } from "@/core/Units";
 import { ArenaMood, ARENA_INNER } from "./ArenaMood";
@@ -26,6 +30,46 @@ export const ORBITS: ReadonlyArray<readonly [number, number, number]> = [
   [196, 196, 0],
   [96, 96, 0],
 ];
+/** Half-length of the hollow tick that marks each orbit's "planet" (replaces a filled disc). */
+export const NODE_TICK = 7;
+
+/** Position and unit normal of the node marker on orbit `i` (shared with the reactive pass). */
+export function orbitNode(i: number, grow: number, out: Float32Array): void {
+  const [rx, ry, rot] = ORBITS[i];
+  const a = 0.7 + i * 1.9;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const cr = Math.cos(rot);
+  const sr = Math.sin(rot);
+  const px = ca * (rx + grow);
+  const py = sa * (ry + grow);
+  out[0] = ORRERY.x + px * cr - py * sr;
+  out[1] = ORRERY.y + px * sr + py * cr;
+  // ellipse normal (ry cos a, rx sin a), rotated
+  const nx = (ry + grow) * ca;
+  const ny = (rx + grow) * sa;
+  const len = Math.hypot(nx, ny) || 1;
+  out[2] = (nx * cr - ny * sr) / len;
+  out[3] = (nx * sr + ny * cr) / len;
+}
+
+/**
+ * Hollow node marker: a short tick across the orbit with two small notches beside it (a surveyor's
+ * mark, never a filled dot). Appended to the current path.
+ */
+export function nodeTickPath(ctx: CanvasRenderingContext2D, x: number, y: number, nx: number, ny: number, half: number): void {
+  ctx.moveTo(x - nx * half, y - ny * half);
+  ctx.lineTo(x + nx * half, y + ny * half);
+  // tangent notches, offset either side of the tick
+  const tx = -ny;
+  const ty = nx;
+  const o = half * 0.85;
+  const n = half * 0.4;
+  ctx.moveTo(x + tx * o - nx * n, y + ty * o - ny * n);
+  ctx.lineTo(x + tx * o + nx * n, y + ty * o + ny * n);
+  ctx.moveTo(x - tx * o - nx * n, y - ty * o - ny * n);
+  ctx.lineTo(x - tx * o + nx * n, y - ty * o + ny * n);
+}
 
 /** Near gothic arches: pier width and the height at which each arch springs from its pier. */
 const PIER_W = 64;
@@ -61,11 +105,15 @@ function drawShafts(ctx: CanvasRenderingContext2D, mood: ArenaMood) {
   const [lr, lg, lb] = mood.lightRGB;
   const top = ARENA_INNER.top;
   const bottom = ARENA_INNER.bottom;
-  // P3 shafts are stark: a hard bright core inside the soft body. Earlier phases stay diffuse.
+  // P3 shafts are narrow accents: a thin hard core inside a slim body (they mark the vault, they
+  // never light the field). Earlier phases stay diffuse.
   const stark = mood.phase >= 3;
+  const ws = mood.shaftWidth;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  for (const [x, wTop, wBottom, k] of SHAFTS) {
+  for (const [x, wTop0, wBottom0, k] of SHAFTS) {
+    const wTop = wTop0 * ws;
+    const wBottom = wBottom0 * ws;
     const xb = x + SHAFT_SLANT;
     const grad = ctx.createLinearGradient(0, top, 0, bottom);
     const a = strength * k;
@@ -87,7 +135,7 @@ function drawShafts(ctx: CanvasRenderingContext2D, mood: ArenaMood) {
       ctx.fill();
     }
     // where the shaft lands: a pale pool just above the floor line
-    ctx.globalAlpha = Math.min(1, a * 4.5);
+    ctx.globalAlpha = Math.min(1, a * (stark ? 2.4 : 4.5));
     ctx.drawImage(glowSprite(lr, lg, lb), xb - wBottom * 0.9, bottom - 26, wBottom * 1.8, 52);
     // where it enters: a bright slit in the vault
     if (stark) {
@@ -121,43 +169,42 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
     for (let x = stagger; x < S; x += 116) ctx.fillRect(x, y, 2, 58);
   }
 
-  // 3. Aphelion orrery: a vast faint astrolabe the boss is named for (neutral cool halo).
-  ctx.globalAlpha = mood.orreryHalo;
-  ctx.globalCompositeOperation = "lighter";
-  const [gr, gg, gb] = mood.depthGlowRGB;
-  ctx.drawImage(glowSprite(gr, gg, gb), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
-  ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = mood.orbitLine;
-  ctx.lineWidth = 1.5;
-  for (const [rx, ry, rot] of ORBITS) {
-    ctx.beginPath();
-    ctx.ellipse(ORRERY.x, ORRERY.y, rx, ry, rot, 0, Math.PI * 2);
-    ctx.stroke();
+  // 3. Aphelion orrery: a vast, quiet astrolabe the boss is named for. Thin neutral-grey line art
+  //    (never the minion cyan) at a whisper of opacity, hollow tick marks for its "planets" (never a
+  //    filled orb); it sits deep behind the fight until the fight wakes it.
+  if (mood.orreryHalo > 0) {
+    ctx.globalAlpha = mood.orreryHalo;
+    ctx.globalCompositeOperation = "lighter";
+    const [gr, gg, gb] = mood.depthGlowRGB;
+    ctx.drawImage(glowSprite(gr, gg, gb), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
   }
+  ctx.strokeStyle = mood.orbitLine;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (const [rx, ry, rot] of ORBITS) {
+    ctx.moveTo(ORRERY.x + rx * Math.cos(rot), ORRERY.y + rx * Math.sin(rot));
+    ctx.ellipse(ORRERY.x, ORRERY.y, rx, ry, rot, 0, Math.PI * 2);
+  }
+  ctx.stroke();
   // Graduation ticks on the great circle.
   ctx.beginPath();
   for (let i = 0; i < 72; i++) {
     const a = (i / 72) * Math.PI * 2;
     const r0 = 292;
-    const r1 = i % 6 === 0 ? 310 : 300;
+    const r1 = i % 6 === 0 ? 306 : 298;
     ctx.moveTo(ORRERY.x + Math.cos(a) * r0, ORRERY.y + Math.sin(a) * r0);
     ctx.lineTo(ORRERY.x + Math.cos(a) * r1, ORRERY.y + Math.sin(a) * r1);
   }
-  ctx.stroke();
-  // Planet nodes riding the orbits.
-  ctx.fillStyle = mood.orbitLine;
+  // Planet nodes: hollow survey ticks across each orbit.
+  const node = new Float32Array(4);
   for (let i = 0; i < ORBITS.length; i++) {
-    const [rx, ry, rot] = ORBITS[i];
-    const a = 0.7 + i * 1.9;
-    const px = Math.cos(a) * rx;
-    const py = Math.sin(a) * ry;
-    const x = ORRERY.x + px * Math.cos(rot) - py * Math.sin(rot);
-    const y = ORRERY.y + px * Math.sin(rot) + py * Math.cos(rot);
-    ctx.beginPath();
-    ctx.arc(x, y, 5 + (i % 3) * 2, 0, Math.PI * 2);
-    ctx.fill();
+    orbitNode(i, 0, node);
+    nodeTickPath(ctx, node[0], node[1], node[2], node[3], NODE_TICK);
   }
+  ctx.stroke();
+  // (the fog banks and the colonnade drawn next sink it further: it sits behind the room's haze)
 
   // 4. Distant colonnade (lighter than the near arches: it sits in the haze).
   const pillars = [118, 246, 372, 628, 754, 882];
@@ -258,27 +305,27 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
     ctx.fillRect(x, y, r, r);
   }
 
-  // 9. Vignette, then (P3) a cold silver light bleeding in at the very edges of the room.
+  // 9. Vignette, then (P3) the walls close in: a deep box shade hugging the frame, so the finale
+  //    is the darkest field of the fight (no light bleeds in at the edges any more).
   ctx.drawImage(vignetteSprite(mood.vignette, mood.vignetteInner), 0, 0, S, S);
-  if (mood.edgeGlow) {
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(vignetteSprite(mood.edgeGlow, 0.86), 0, 0, S, S);
-    // frosted rim hugging the walls and the vault
-    const frost = verticalRamp(mood.edgeGlow, "rgba(0,0,0,0)");
-    ctx.globalAlpha = 0.55;
-    ctx.drawImage(frost, ARENA_INNER.left, ARENA_INNER.top, ARENA_INNER.right - ARENA_INNER.left, 70);
-    ctx.save();
-    ctx.translate(ARENA_INNER.left, ARENA_INNER.bottom);
-    ctx.rotate(-Math.PI / 2);
-    ctx.drawImage(frost, 0, 0, ARENA_INNER.bottom - ARENA_INNER.top, 54);
-    ctx.restore();
-    ctx.save();
-    ctx.translate(ARENA_INNER.right, ARENA_INNER.top);
-    ctx.rotate(Math.PI / 2);
-    ctx.drawImage(frost, 0, 0, ARENA_INNER.bottom - ARENA_INNER.top, 54);
-    ctx.restore();
+  if (mood.edgeDeep > 0) {
+    const L = ARENA_INNER.left;
+    const T = ARENA_INNER.top;
+    const W = ARENA_INNER.right - L;
+    const H = ARENA_INNER.bottom - T;
+    const D = 150;
+    const steps = 15;
+    const sd = D / steps;
+    ctx.fillStyle = "rgb(0, 0, 2)";
+    for (let k = 0; k < steps; k++) {
+      ctx.globalAlpha = mood.edgeDeep * Math.pow(1 - (k + 0.5) / steps, 1.6);
+      const o = k * sd;
+      ctx.fillRect(L + o, T + o, W - o * 2, sd);
+      ctx.fillRect(L + o, T + H - o - sd, W - o * 2, sd);
+      ctx.fillRect(L + o, T + o + sd, sd, H - o * 2 - sd * 2);
+      ctx.fillRect(L + W - o - sd, T + o + sd, sd, H - o * 2 - sd * 2);
+    }
     ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
   }
 
   return canvas;

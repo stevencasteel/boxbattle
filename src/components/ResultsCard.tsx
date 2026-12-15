@@ -3,8 +3,15 @@ import { RotateCcw, Home } from "lucide-react";
 import { eventBroker } from "@/core/eventBroker";
 import { soundSynth } from "@/core/SoundSynth";
 import { UNITS } from "@/core/Units";
-import { BOSS_NAME, ROMAN } from "@/hooks/useBattleStatus";
-import { epitaphFor, formatClock, runStats, type RunRecord, type RunSnapshot } from "@/hooks/useRunStats";
+import { BOSS_NAME, ROMAN, phaseArenaName } from "@/hooks/useBattleStatus";
+import {
+  epitaphFor,
+  formatClock,
+  runStats,
+  type PhaseSplit,
+  type RunRecord,
+  type RunSnapshot,
+} from "@/hooks/useRunStats";
 import "./ResultsCard.css";
 
 interface ResultsCardProps {
@@ -18,8 +25,11 @@ interface ResultsCardProps {
   onMenu: () => void;
 }
 
-/** Reveal beats (ms after the result fires). Everything has landed by ~2.3s; the celebration settles by ~5.5s. */
-const BEATS = { overlay: 100, title: 380, stats: 900, grade: 1500, record: 1900, settle: 2700, sheenOff: 4950 };
+/**
+ * Reveal beats (ms after the result fires). Everything has landed by ~2.3s. The heavy layers never overlap: the
+ * burst canvas retires at ~2.95s, the card settles into one raster at 3.0s, and only then does the facet rain begin.
+ */
+const BEATS = { overlay: 100, title: 380, stats: 900, grade: 1500, record: 1900, settle: 3000, sheenOff: 4950 };
 const STAT_STAGGER_MS = 85;
 
 interface Shard {
@@ -51,10 +61,13 @@ function seeded(seed: number) {
   };
 }
 
-/** Deterministic, bounded celebration: thin shards (never squares) flung once from the title, then gone. */
+/**
+ * Deterministic, bounded celebration: thin shards (never squares) flung once from the title, then gone. Victory light
+ * is white/silver (green is the player's signal, not confetti); defeat sheds the boss's red.
+ */
 function makeShards(count: number, victory: boolean): Shard[] {
   const rand = seeded(victory ? 1337 : 7331);
-  const palette = victory ? ["#22c55e", "#86efac", "#ffffff"] : ["#ef4444", "#fca5a5", "#ef4444"];
+  const palette = victory ? ["#e2e8f0", "#ffffff", "#94a3b8"] : ["#ef4444", "#fca5a5", "#ef4444"];
   const out: Shard[] = [];
   for (let i = 0; i < count; i++) {
     const color = palette[i % 5 === 0 ? 2 : i % 2];
@@ -95,10 +108,10 @@ interface Spark {
   color: string;
 }
 
-/** The rank stamp's fountain: facets kicked up out of the badge on impact, falling back under gravity. */
+/** The rank stamp's fountain: silver facets kicked up out of the badge on impact, falling back under gravity. */
 function makeStampSparks(count: number): Spark[] {
   const rand = seeded(4242);
-  const palette = ["#86efac", "#22c55e", "#ffffff"];
+  const palette = ["#cbd5e1", "#f1f5f9", "#ffffff"];
   const out: Spark[] = [];
   for (let i = 0; i < count; i++) {
     const a = -Math.PI / 2 + (i / (count - 1) - 0.5) * 2.3 + (rand() - 0.5) * 0.2;
@@ -137,7 +150,9 @@ function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void
     if (!canvas || !ctx) return;
     const shards = makeShards(victory ? 22 : 14, victory);
     const sparks = victory ? makeStampSparks(14) : [];
-    const ringColor = victory ? "34, 197, 94" : "239, 68, 68";
+    // The title's shock rings are white light; only the rank stamp's ring keeps a thin green edge (it is the player's).
+    const ringColor = victory ? "241, 245, 249" : "239, 68, 68";
+    const stampRing = "74, 222, 128";
     const total = victory ? STAMP_T + 1.45 : 2.0;
     const start = performance.now();
     let frame = 0;
@@ -165,8 +180,8 @@ function BurstCanvas({ victory, onDone }: { victory: boolean; onDone: () => void
         // Stamp impact: one tight ring off the badge.
         const st = (t - STAMP_T) / 0.5;
         if (st > 0 && st < 1) {
-          ctx.strokeStyle = `rgba(${ringColor}, ${(0.95 * (1 - st)).toFixed(3)})`;
-          ctx.lineWidth = 2.5 * (1 - st) + 0.5;
+          ctx.strokeStyle = `rgba(${stampRing}, ${(0.9 * (1 - st)).toFixed(3)})`;
+          ctx.lineWidth = 2 * (1 - st) + 0.5;
           ctx.beginPath();
           ctx.arc(STAMP_OX, STAMP_OY, 40 + easeOut(st) * 70, 0, Math.PI * 2);
           ctx.stroke();
@@ -227,9 +242,11 @@ const STAGE_RES = 720;
 const STAGE_RADIUS = 16.4;
 /** The facet rain redraws at 30fps (it moves a few px a step; the card on top never repaints). */
 const RAIN_FRAME_MS = 30;
-const RAIN_START = 2.0;
+/** After the burst has retired and the card has settled (two canvases redrawing at once is what drops frames). */
+const RAIN_START = 3.1;
 const RAIN_COUNT = 30;
-const RAIN_HALO = "#22c55e";
+/** Cool white halo: the facets read as falling light, not confetti, and never borrow the player's green. */
+const RAIN_HALO = "#cbd5e1";
 
 interface Facet {
   x: number;
@@ -243,10 +260,10 @@ interface Facet {
   color: string;
 }
 
-/** Light facets of the broken sovereign, falling once across the screen: green (the player's) and white, never red. */
+/** Light facets of the broken sovereign, falling once across the screen: white and silver glass, never red or green. */
 function makeRain(): Facet[] {
   const rand = seeded(2718);
-  const palette = ["#22c55e", "#4ade80", "#d9fbe5", "#86efac"];
+  const palette = ["#f8fafc", "#cbd5e1", "#ffffff", "#94a3b8"];
   const out: Facet[] = [];
   for (let i = 0; i < RAIN_COUNT; i++) {
     // Even spread across the width (jittered), staggered over ~2s, each falling for ~1.7-2.2s.
@@ -280,7 +297,8 @@ function roundRectPath(w: number, h: number, r: number): Path2D {
 /** The scrim the card sits on, baked into the stage (scanlines, vignette, accent glow; victory adds light rays). */
 function paintScrim(g: CanvasRenderingContext2D, victory: boolean) {
   const W = STAGE_RES;
-  const acc = victory ? "34, 197, 94" : "239, 68, 68";
+  // Victory light is neutral silver (the card's frame carries the player's green); defeat bleeds the boss's red.
+  const acc = victory ? "203, 213, 225" : "239, 68, 68";
   // Vignette: dark at the centre (card legibility) and at the rim, lighter in between (the arena shows through).
   const vig = g.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W * 0.7071);
   vig.addColorStop(0, `rgba(6, 7, 10, ${victory ? 0.45 : 0.55})`);
@@ -293,7 +311,7 @@ function paintScrim(g: CanvasRenderingContext2D, victory: boolean) {
   g.translate(W / 2, W * 0.34);
   g.scale(1.47, 1);
   const glow = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.74);
-  glow.addColorStop(0, `rgba(${acc}, ${victory ? 0.2 : 0.14})`);
+  glow.addColorStop(0, `rgba(${acc}, ${victory ? 0.13 : 0.14})`);
   glow.addColorStop(victory ? 0.4 : 0.42, `rgba(${acc}, ${victory ? 0.04 : 0.03})`);
   glow.addColorStop(victory ? 0.66 : 0.7, `rgba(${acc}, 0)`);
   g.fillStyle = glow;
@@ -301,7 +319,7 @@ function paintScrim(g: CanvasRenderingContext2D, victory: boolean) {
   g.restore();
   if (victory) {
     // Faint light rays fanning from the title: 24 three-degree wedges.
-    g.fillStyle = `rgba(${acc}, 0.06)`;
+    g.fillStyle = `rgba(${acc}, 0.045)`;
     const cx = W / 2;
     const cy = W * 0.34;
     g.beginPath();
@@ -331,7 +349,7 @@ function paintScrim(g: CanvasRenderingContext2D, victory: boolean) {
  * The stage behind the card: the fight's final frame, captured once at the moment the result fires —
  * desaturated, dimmed and softly blurred — with the scrim baked on top, as ONE canvas that rounds its own corners
  * (no clipping container, so nothing forces an offscreen render pass). On victory the facet rain falls across it
- * at 30fps from ~2s, then the loop stops and the stage is a still image for good.
+ * at 30fps from ~3.1s, then the loop stops and the stage is a still image for good.
  */
 function StageCanvas({ source, victory, jolt }: { source?: () => HTMLCanvasElement | null; victory: boolean; jolt: boolean }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -355,7 +373,8 @@ function StageCanvas({ source, victory, jolt }: { source?: () => HTMLCanvasEleme
     g.fillRect(0, 0, STAGE_RES, STAGE_RES);
     const src = source?.();
     if (src && src.width > 0 && src.height > 0) {
-      g.filter = victory ? "blur(1px) saturate(0.6) brightness(0.78)" : "blur(1px) saturate(0.35) brightness(0.62)";
+      // Victory keeps a little colour but mutes the arena's signal hues, so the card's green is the only green that speaks.
+      g.filter = victory ? "blur(1px) saturate(0.45) brightness(0.76)" : "blur(1px) saturate(0.35) brightness(0.62)";
       g.drawImage(src, 0, 0, src.width, src.height, 0, 0, STAGE_RES, STAGE_RES);
       g.filter = "none";
     }
@@ -403,14 +422,14 @@ function StageCanvas({ source, victory, jolt }: { source?: () => HTMLCanvasEleme
           sn = Math.sin(rot * 0.35);
         const hw = 1 + 3.6 * face;
         // Two fading ghosts up the fall path (a cheap motion blur: it moves several px per 30fps step), then a soft
-        // green additive halo and the crisp facet on top: it reads as falling light, not confetti paper.
+        // white additive halo and the crisp facet on top: it reads as falling light, not confetti paper.
         ctx.fillStyle = f.color;
         for (let g = 2; g >= 0; g--) {
           const gy = y - g * vy * 0.03;
           ctx.setTransform(c, sn, -sn, c, x, gy);
           if (g === 0) {
             ctx.globalCompositeOperation = "lighter";
-            ctx.globalAlpha = fade * 0.3 * (0.4 + 0.6 * face);
+            ctx.globalAlpha = fade * 0.22 * (0.4 + 0.6 * face);
             ctx.fillStyle = RAIN_HALO;
             ctx.beginPath();
             ctx.moveTo(0, -f.len * 0.85);
@@ -482,6 +501,64 @@ function StatCell({
     <div className="results-stat" style={{ animationDelay: `${index * STAT_STAGGER_MS}ms` }}>
       <span className="results-stat-label">{label}</span>
       <span className={`results-stat-value ${accent ? `is-${accent}` : ""}`}>{value}</span>
+    </div>
+  );
+}
+
+/** Short arena name for a split label ("THE SHIFTING REDOUBT" -> "REDOUBT"). */
+function shortArenaName(phase: PhaseSplit["phase"]): string {
+  const words = phaseArenaName(0, phase).replace(/^THE\s+/, "").split(/\s+/);
+  return words[words.length - 1] ?? "";
+}
+
+/** Segment widths: a legible floor per phase plus a share proportional to the time actually spent in it. */
+function splitWeights(splits: PhaseSplit[]): number[] {
+  const total = splits.reduce((sum, sp) => sum + sp.seconds, 0);
+  return splits.map((sp) => 0.22 + (total > 0 ? (0.34 * sp.seconds) / total : 0.11));
+}
+
+/**
+ * The fight report: the run clock cut at each observed form break (BOSS_PHASE_SHIFT), so a clear reads as three
+ * fought phases rather than one bare number. Unreached phases stay on the track as dashed, empty slots.
+ */
+function PhaseSplits({ splits, victory }: { splits: PhaseSplit[]; victory: boolean }) {
+  const weights = splitWeights(splits);
+  const reached = splits.filter((sp) => sp.reached);
+  const breaks = Math.max(0, reached.length - 1);
+  return (
+    <div className="results-splits">
+      <div className="results-splits-head">
+        <span>FIGHT REPORT · PHASE SPLITS</span>
+        <span className="results-splits-meta">
+          {breaks} FORM {breaks === 1 ? "BREAK" : "BREAKS"} · RUN CLOCK
+        </span>
+      </div>
+      <div className="results-splits-track">
+        {splits.map((sp, i) => {
+          const cls = [
+            "results-split",
+            sp.reached ? "" : "is-unreached",
+            sp.final ? (victory ? "is-final" : "is-fell") : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <div key={sp.phase} className={cls} style={{ flex: `${weights[i]} 1 0` }}>
+              <span className="results-split-label">
+                <b>{ROMAN[sp.phase]}</b>
+                {shortArenaName(sp.phase)}
+              </span>
+              <span className="results-split-bar">
+                <i style={{ animationDelay: `${180 + i * 140}ms` }} />
+              </span>
+              <span className="results-split-time">
+                {sp.reached ? formatClock(sp.seconds) : "—"}
+                {sp.final && <em className="results-split-end">{victory ? "KO" : "FELL"}</em>}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -572,10 +649,6 @@ export function ResultsCard({
     <div className={`results-overlay ${tone}`}>
       <StageCanvas source={arenaSource} victory={victory} jolt={stage >= 2 && stage < 6} />
       {stage < 6 && <div className="results-scrim" aria-hidden />}
-      <div className="results-freeze-tag" aria-hidden>
-        <span className="results-freeze-led" />
-        FINAL FRAME
-      </div>
       {stage >= 2 && !burstDone && <BurstCanvas victory={victory} onDone={() => setBurstDone(true)} />}
       {stage >= 1 && (
         <div className={`results-card ${stage >= 6 ? "is-settled" : ""}`}>
@@ -590,10 +663,21 @@ export function ResultsCard({
             <span>
               {victory ? "RUN COMPLETE" : "RUN FAILED"} · PHASE {ROMAN[snap.phaseReached]} / III
             </span>
+            {/* The backdrop is the fight's last frame, held: labelled on the card, not floating on the arena wall. */}
+            <span className="results-freeze-tag" aria-hidden>
+              <span className="results-freeze-led" />
+              FINAL FRAME
+            </span>
           </div>
 
           <div className={`results-title-block ${stage >= 2 ? "is-in" : ""}`}>
-            <h1 className="results-title">{victory ? "VICTORY" : "DEFEAT"}</h1>
+            {/* Two registered layers (outline + glow beneath, gradient face on top): crisp, no offset ghost. */}
+            <h1 className="results-title">
+              <span className="results-title-under" aria-hidden>
+                {victory ? "VICTORY" : "DEFEAT"}
+              </span>
+              <span className="results-title-face">{victory ? "VICTORY" : "DEFEAT"}</span>
+            </h1>
             <p className="results-sub">{victory ? `${BOSS_NAME} HAS FALLEN` : "YOUR SHAPE COLLAPSED"}</p>
           </div>
 
@@ -631,6 +715,10 @@ export function ResultsCard({
               </span>
               <span className="results-grade-label">{victory ? "RANK" : "PHASE"}</span>
             </div>
+          </div>
+
+          <div className={`results-report ${stage >= 3 ? "is-in" : ""}`}>
+            <PhaseSplits splits={snap.splits} victory={victory} />
           </div>
 
           <div className={`results-footer ${stage >= 5 ? "is-in" : ""}`}>
