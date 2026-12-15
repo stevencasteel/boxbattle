@@ -299,7 +299,8 @@ export class Engine {
 
     this.morphTimer = duration;
     this.morphDuration = duration;
-    this.fx.beginMorph(this.sourceSolids, this.targetSolids);
+    const hazardsChanged = !this.sameRects(hazards.from, hazards.to);
+    this.fx.beginMorph(this.sourceSolids, this.targetSolids, hazardsChanged);
 
     this.activeDissolvePlatforms = (layout.dissolvePlatforms || []).map((r) => new DissolvePlatform(r));
     this.activePogoPosts = (layout.pogoPosts || []).map((r) => new PogoPost(r));
@@ -307,23 +308,40 @@ export class Engine {
     this.activeDashResetGates = (layout.dashResetGates || []).map((r) => new DashResetGate(r));
     this.encounterDirector.setSpawnAnchors(layout.spawnAnchors ?? null);
 
-    // Preview where the new footholds will be while the stone is still moving.
-    const tg = this.world.telegraphs;
-    for (const r of [...layout.solids, ...layout.onewayPlatforms]) {
+    // Ghost footholds show where the new stone will stand while it is still moving. They are drawn
+    // by the arena renderer in neutral light: yellow is reserved for attack/hazard telegraphs.
+    const footholds: Rectangle[] = [];
+    for (const r of layout.solids) {
       const isBoundary = r.x <= 40 || r.x + r.width >= 960 || r.y <= 40 || r.y + r.height >= 920;
-      if (!isBoundary) tg.warn({ kind: "rect", x: r.x, y: r.y, width: r.width, height: r.height }, duration);
+      if (!isBoundary) footholds.push(r);
     }
+    for (const r of layout.onewayPlatforms) footholds.push(r);
+    this.fx.setMorphPreview(footholds);
     for (const r of [...(layout.dissolvePlatforms || []), ...(layout.pogoPosts || []), ...(layout.dashResetGates || [])]) {
       // Neutral materialisation burst (yellow is reserved for attack telegraphs).
       this.world.events.publishBlast(r.x + r.width / 2, r.y + r.height / 2, "hsl(210, 20%, 92%)");
     }
 
-    for (const h of layout.hazards) {
-      tg.warn({ kind: "rect", x: h.x, y: h.y - 14, width: h.width, height: 14 }, duration);
+    // Only a hazard that actually grows or moves is a new threat worth a (yellow) warning.
+    if (hazardsChanged) {
+      const tg = this.world.telegraphs;
+      for (const h of layout.hazards) {
+        tg.warn({ kind: "rect", x: h.x, y: h.y - 14, width: h.width, height: 14 }, duration);
+      }
     }
 
     // The cached map is rebuilt once the stone settles (finishMorph), never per morph tick.
     this.rebuildPhysics();
+  }
+
+  private sameRects(a: readonly Rectangle[], b: readonly Rectangle[]): boolean {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      const p = a[i];
+      const q = b[i];
+      if (Math.abs(p.x - q.x) > 0.5 || Math.abs(p.y - q.y) > 0.5 || Math.abs(p.width - q.width) > 0.5 || Math.abs(p.height - q.height) > 0.5) return false;
+    }
+    return true;
   }
 
   /** Push an entity out of any solid it ended up inside while the arena was moving. */
@@ -540,8 +558,9 @@ export class Engine {
     this.world.events.publishBlast(bx, by, "hsl(0, 0%, 100%)");
     this.world.events.publishBlast(bx, by, "hsl(350, 100%, 70%)");
     this.world.events.publishSpark(bx, by, 0, "hsl(350, 82%, 58%)", true, 36, "line");
-    // Screen shake only (no zoom/pan) plus a short freeze-frame on the impact.
-    this.world.events.publish("CAMERA_SHAKE", { amplitude: 22, duration: 0.75 });
+    // Screen shake only (no zoom/pan) plus a short freeze-frame on the impact. Kept within the
+    // 14px framing budget so the stone frame never reveals the canvas edge.
+    this.world.events.publish("CAMERA_SHAKE", { amplitude: 14, duration: 0.7 });
     Camera.triggerHitStop(0.1);
 
     if (targetPhase > this.arenaPhase && layout) {
@@ -568,7 +587,7 @@ export class Engine {
     this.world.events.publishBlast(stage.playerStart.x, stage.playerStart.y, "hsl(142, 100%, 80%)");
     this.world.events.publishSpark(stage.bossStart.x, stage.bossStart.y, 0, "hsl(350, 82%, 58%)", true, 35);
     this.world.events.publishBlast(stage.bossStart.x, stage.bossStart.y, "hsl(350, 100%, 80%)");
-    this.world.events.publish("CAMERA_SHAKE", { amplitude: 15, duration: 0.8 });
+    this.world.events.publish("CAMERA_SHAKE", { amplitude: 12, duration: 0.8 });
     this.world.audio.playDashRecharge();
   }
 

@@ -17,6 +17,21 @@ import {
   BossDeadState,
 } from "./BossStates";
 
+/** One floating damage number (sim-time; pooled on the boss, drawn by DamageNumbers). */
+export interface DamagePop {
+  active: boolean;
+  amount: number;
+  /** Contact point (world px) the number pops from. */
+  x: number;
+  y: number;
+  age: number;
+  /** -1 / 1: drifts toward the side the blow came from. */
+  side: number;
+}
+
+const MAX_DAMAGE_POPS = 6;
+export const DAMAGE_POP_LIFE = 0.9;
+
 export class Boss extends BaseEntity {
   private unsubHurt!: () => void;
   public health!: HealthComponent;
@@ -66,6 +81,14 @@ export class Boss extends BaseEntity {
   public orbitAngle = 0;
   /** Integrated halo rotation (rad). */
   public haloAngle = 0;
+  /** Unit direction of the last hit's knockback nudge (away from the blade); BossVisuals eases it out. */
+  public hitKickX = 0;
+  public hitKickY = 0;
+  /** Fixed pool of floating damage numbers (no allocation per hit; owned by the boss, so no leaks). */
+  public readonly damagePops: DamagePop[] = Array.from({ length: MAX_DAMAGE_POPS }, () => ({
+    active: false, amount: 0, x: 0, y: 0, age: 0, side: 1,
+  }));
+  private nextDamagePop = 0;
 
   constructor(id: string, world: IWorld) {
     super(id, world);
@@ -99,8 +122,9 @@ export class Boss extends BaseEntity {
     this.stateMachine = new StateMachine();
     this.stateMachine.changeState(this.cooldownState);
 
-    this.unsubHurt = this.world.events.subscribe("BOSS_HURT", ({ sourceX, sourceY, intensity }) => {
+    this.unsubHurt = this.world.events.subscribe("BOSS_HURT", ({ amount, sourceX, sourceY, intensity }) => {
       this.hitAge = 0;
+      this.spawnDamagePop(amount, sourceX, sourceY);
       this.handleHurtReaction(sourceX, sourceY, intensity);
     });
   }
@@ -134,10 +158,37 @@ export class Boss extends BaseEntity {
     super.update(dt);
   }
 
+  /** Damage number at the contact point: the face of the body the blow came from. */
+  private spawnDamagePop(amount: number, sourceX: number, sourceY: number) {
+    if (amount <= 0) return;
+    const pop = this.damagePops[this.nextDamagePop];
+    this.nextDamagePop = (this.nextDamagePop + 1) % MAX_DAMAGE_POPS;
+    const halfW = this.size.width / 2;
+    const halfH = this.size.height / 2;
+    const known = sourceX !== 0 || sourceY !== 0;
+    const side = known ? (sourceX >= this.position.x ? 1 : -1) : -this.facingDirection || 1;
+    pop.active = true;
+    pop.amount = amount;
+    pop.side = side;
+    pop.age = 0;
+    // Successive pops fan out slightly so a combo never stacks into one unreadable glyph.
+    const fan = (this.nextDamagePop % 3) - 1;
+    // Pops just above the struck face, clear of the impact flash at the contact point itself.
+    pop.x = this.position.x + side * halfW * 0.75 + fan * 12;
+    pop.y = known
+      ? Math.max(this.position.y - halfH * 1.3, Math.min(this.position.y - halfH * 0.4, sourceY - halfH * 0.9)) - 34 + fan * 6
+      : this.position.y - halfH * 1.5;
+  }
+
   private updatePresentationClocks(dt: number) {
     this.visualTime += dt;
     this.phaseAge += dt;
     this.hitAge += dt;
+    for (const pop of this.damagePops) {
+      if (!pop.active) continue;
+      pop.age += dt;
+      if (pop.age >= DAMAGE_POP_LIFE) pop.active = false;
+    }
     const state = this.stateMachine?.getCurrentState()?.stateName;
     const winding =
       !this.isDead &&
@@ -348,23 +399,34 @@ export class Boss extends BaseEntity {
     }
   }
 
+  /**
+   * Hit reaction: a short knockback NUDGE away from the blade (not a hop), a squash on impact and a
+   * recoil tilt. The visual kick (hitKickX/Y) shows the shove even while hit-stop freezes the sim.
+   */
   public handleHurtReaction(sourceX: number, sourceY: number, intensity: number) {
     if (this.isDead) return;
 
-    const dx = this.position.x - sourceX;
-    const dy = this.position.y - sourceY;
+    const known = sourceX !== 0 || sourceY !== 0;
+    const dx = known ? this.position.x - sourceX : -this.facingDirection;
+    const dy = known ? this.position.y - sourceY : 0;
     const dist = Math.sqrt(dx * dx + dy * dy);
+    const dirX = dist > 0 && dx !== 0 ? dx / dist : -this.facingDirection;
+    const dirY = dist > 0 ? dy / dist : 0;
 
-    const dirX = dx !== 0 ? dx / dist : -this.facingDirection;
+    this.hitKickX = dirX !== 0 ? Math.sign(dirX) : 1;
+    this.hitKickY = Math.max(-0.6, Math.min(0.6, dirY));
 
-    this.velocity.x = dirX * 240 * intensity;
-    this.velocity.y = Math.min(this.velocity.y, -280 * intensity);
-    this.physics.isGrounded = false;
+    this.velocity.x = this.hitKickX * 150 * intensity;
+    if (this.physics.isGrounded) {
+      // A little lift so floor friction does not eat the nudge on the first tick.
+      this.velocity.y = Math.min(this.velocity.y, -90 * intensity);
+      this.physics.isGrounded = false;
+    }
 
-    setVec(this.visualScale, 1.0 - 0.15 * intensity, 1.0 + 0.3 * intensity);
-    setVec(this.scaleVelocity, 8.0 * intensity, -16.0 * intensity);
+    setVec(this.visualScale, 1.0 + 0.12 * intensity, 1.0 - 0.1 * intensity);
+    setVec(this.scaleVelocity, -6.0 * intensity, 10.0 * intensity);
 
-    const rotImpulse = -Math.sign(dirX) * 12.0 * intensity;
+    const rotImpulse = -this.hitKickX * 9.0 * intensity;
     this.applyAngularImpulse(rotImpulse);
   }
 

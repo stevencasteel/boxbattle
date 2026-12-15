@@ -20,7 +20,11 @@ export type ShapeFamily =
   /** Pointy-top elongated hex carrying a front plate (Shielder). */
   | "shield"
   /** Two parallel needles (Flyer). */
-  | "twin-needle";
+  | "twin-needle"
+  /** Hornet: needle nose, two swept wings, stinger tail (Compass Wasp; points along its heading). */
+  | "wasp"
+  /** Three long concave points around a hollow ring (Shard Choir; a spinning caltrop, never an arrow). */
+  | "tri-star";
 
 export interface VisualProfile {
   shapeFamily: ShapeFamily;

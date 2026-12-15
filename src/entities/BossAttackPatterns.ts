@@ -127,7 +127,8 @@ export class AphelionRingPattern implements AttackPattern {
   public configure(state: IBossAttackState): void {
     state.volleyCount = 0;
     state.volleyTimer = 0;
-    state.durationTimer = 1.2;
+    // Includes the hover hold over the ring and the glide back down (see BossAttackState hover).
+    state.durationTimer = 1.0;
   }
 }
 

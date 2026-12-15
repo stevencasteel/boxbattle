@@ -57,7 +57,8 @@ export class CinematicSystem {
     this.bossDeathTimer = 0;
     this.bossDeathPos = { x: pos.x, y: pos.y };
 
-    this.events.publish("CAMERA_SHAKE", { amplitude: 30, duration: 1.8 });
+    // Sharp, short trauma (the camera caps displacement at 14px so the arena is never cropped).
+    this.events.publish("CAMERA_SHAKE", { amplitude: 30, duration: 0.5 });
 
     this.cinematicTimeline = 0;
     this.cinematicQueue = events.map((e) => ({ ...e, fired: false }));

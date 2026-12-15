@@ -1,7 +1,7 @@
 import { Software3DRenderer as R3, Geometry } from "./Software3DRenderer";
 import { BaseMinion, MinionType } from "@/entities/BaseMinion";
 import { ShapeFamily, VisualProfile } from "./ShapeRenderer";
-import { drawGlow } from "./GlowSprites";
+import { drawGlow, drawGlowEllipse } from "./GlowSprites";
 
 /**
  * Minion presentation.
@@ -36,6 +36,18 @@ const SHAPES: Record<ShapeFamily, ReadonlyArray<Pt>> = {
     { x: 0, y: -0.52 }, { x: 0.44, y: -0.3 }, { x: 0.44, y: 0.3 }, { x: 0, y: 0.52 }, { x: -0.44, y: 0.3 }, { x: -0.44, y: -0.3 },
   ],
   "dart": [{ x: 0.62, y: 0 }, { x: -0.36, y: -0.46 }, { x: -0.12, y: -0.04 }, { x: -0.44, y: 0.3 }],
+  // Hornet (points along +x): needle nose, two swept-back wings, narrow abdomen, stinger.
+  "wasp": [
+    { x: 0.66, y: 0 }, { x: 0.2, y: -0.09 }, { x: -0.04, y: -0.52 }, { x: -0.2, y: -0.47 }, { x: -0.12, y: -0.1 },
+    { x: -0.5, y: -0.07 }, { x: -0.74, y: 0 }, { x: -0.5, y: 0.07 }, { x: -0.12, y: 0.1 }, { x: -0.2, y: 0.47 },
+    { x: -0.04, y: 0.52 }, { x: 0.2, y: 0.09 },
+  ],
+  // Caltrop: three long concave points (a spinning three-blade star around a hollow ring).
+  "tri-star": Array.from({ length: 6 }, (_, i) => {
+    const r = i % 2 === 0 ? 0.58 : 0.16;
+    const ang = -Math.PI / 2 + (i * Math.PI) / 3;
+    return { x: Math.cos(ang) * r, y: Math.sin(ang) * r };
+  }),
   "saw": Array.from({ length: 16 }, (_, i) => {
     const r = i % 2 === 0 ? 0.52 : 0.33;
     return { x: Math.cos((i * Math.PI) / 8) * r, y: Math.sin((i * Math.PI) / 8) * r };
@@ -64,20 +76,25 @@ interface MinionStyle {
 }
 
 const STYLES: Record<MinionType, MinionStyle> = {
-  TURRET: { rim: "hsl(192, 100%, 80%)", accent: "hsl(186, 100%, 72%)", rimWidth: 4 },
+  TURRET: { rim: "hsl(188, 100%, 88%)", accent: "hsl(186, 100%, 76%)", rimWidth: 4.5 },
   LANCER: { rim: "hsl(210, 100%, 82%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4 },
   FLYER: { rim: "hsl(186, 100%, 88%)", accent: "hsl(186, 100%, 80%)", rimWidth: 3.5 },
   SHIELDER: { rim: "hsl(190, 90%, 74%)", accent: "hsl(188, 100%, 88%)", rimWidth: 4.5 },
   PIT_LANCER: { rim: "hsl(356, 100%, 66%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4.5 },
-  COMPASS_WASP: { rim: "hsl(186, 100%, 90%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4 },
+  COMPASS_WASP: { rim: "hsl(184, 100%, 70%)", accent: "hsl(0, 0%, 100%)", rimWidth: 3.5 },
   CLAMPJAW: { rim: "hsl(228, 80%, 82%)", accent: "hsl(228, 100%, 90%)", rimWidth: 4.5 },
   HYMN_NAIL: { rim: "hsl(288, 100%, 84%)", accent: "hsl(288, 100%, 92%)", rimWidth: 4 },
   BLISTER_OX: { rim: "hsl(226, 70%, 80%)", accent: "hsl(226, 100%, 88%)", rimWidth: 5 },
   BELL_HAMMER: { rim: "hsl(10, 100%, 74%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4.5 },
-  SHARD_CHOIR: { rim: "hsl(186, 100%, 86%)", accent: "hsl(0, 0%, 100%)", rimWidth: 3.5 },
+  SHARD_CHOIR: { rim: "hsl(180, 100%, 94%)", accent: "hsl(0, 0%, 100%)", rimWidth: 3 },
 };
 const DEFAULT_STYLE: MinionStyle = { rim: "hsl(192, 100%, 80%)", accent: "hsl(186, 100%, 80%)", rimWidth: 4 };
 
+/** Near-black band outside every minion's rim: figure-ground against stone, red light and bullets. */
+const MINION_OUTLINE = "rgba(2, 6, 12, 0.92)";
+const WING_BLUR = "rgba(210, 250, 255, 0.5)";
+/** Pale ice-cyan crystal (lighter in value than the dark teal wasp). */
+const CHOIR_BODY = "hsl(186, 78%, 72%)";
 const WARN_RIM = "hsl(50, 100%, 62%)";
 const WARN_LINE = "hsla(50, 100%, 62%, 0.85)";
 const FLASH = "#ffffff";
@@ -176,7 +193,8 @@ export class MinionVisuals {
     const geom = geometryFor(profile);
     const family = profile.shapeFamily;
     // Spinning shapes turn about their own centre (rolling about the feet would swing the body around).
-    const feet = minion.squashPivot === "feet" && profile.spinRate === 0 && family !== "dart";
+    const pointsAlongHeading = family === "dart" || family === "wasp";
+    const feet = minion.squashPivot === "feet" && profile.spinRate === 0 && !pointsAlongHeading;
     const pivotY: "center" | "feet" = feet ? "feet" : "center";
     const posY = feet ? 0 : -H / 2;
     const sx = minion.visualScale.x;
@@ -185,7 +203,7 @@ export class MinionVisuals {
     let yaw = 0.15 * minion.facingDirection + (minion.velocity.x / 450) * 0.35;
     let pitch = 0.08 + (minion.velocity.y / 1000) * 0.22;
     let roll = profile.spinRate !== 0 ? time * profile.spinRate + profile.phaseOffset : 0;
-    if (family === "dart") {
+    if (pointsAlongHeading) {
       // The wasp always points along its flight path (agitated wobble on top).
       const vx = minion.velocity.x;
       const vy = minion.velocity.y;
@@ -199,6 +217,14 @@ export class MinionVisuals {
     const warning = minion.attackState === "TELEGRAPH" && !minion.isDying;
     const strobe = warning && Math.sin(time * TAU * 10) > -0.2;
 
+    if (family === "tri-star") {
+      // Shard Choir: a spinning halo ring with three thorns (drawn in 2D so the hollow ring survives
+      // the outline; a filled star collapsed into a triangle at this size and read as the wasp's arrow).
+      this.drawChoirRing(ctx, style, roll, W, posY + (feet ? -H / 2 : 0), sx, flatColor, flashing, warning, strobe);
+      if (!holoOnly && !flashing) this.drawGlyph(ctx, minion, style, time, W, H, warning, strobe);
+      return;
+    }
+
     const twin = family === "twin-needle";
     const partW = twin ? W * 0.5 : W;
     const offsets = twin ? 2 : 1;
@@ -211,7 +237,9 @@ export class MinionVisuals {
         continue;
       }
       const rim = flashing ? FLASH : strobe ? WARN_RIM : style.rim;
-      R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, rim, 1, pivotY, warning ? style.rimWidth + 2 : style.rimWidth);
+      const rimWidth = warning ? style.rimWidth + 2 : style.rimWidth;
+      R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, MINION_OUTLINE, 1, pivotY, rimWidth + 4.5);
+      R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, rim, 1, pivotY, rimWidth);
       if (flashing) {
         R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, FLASH, 1, pivotY, 1);
       } else {
@@ -220,6 +248,71 @@ export class MinionVisuals {
     }
 
     if (!holoOnly && !flashing) this.drawGlyph(ctx, minion, style, time, W, H, warning, strobe);
+  }
+
+  /** Shard Choir body: dark band, pale ring, three raked thorns and a hollow hub (centre at 0, cy). */
+  private static drawChoirRing(
+    ctx: CanvasRenderingContext2D, style: MinionStyle, spin: number, W: number, cy: number, scale: number,
+    flatColor: string | null, flashing: boolean, warning: boolean, strobe: boolean
+  ) {
+    const r = W * 0.34 * scale;
+    const thorn = W * 0.66 * scale;
+    ctx.save();
+    ctx.translate(0, cy);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    const body = flatColor ?? (flashing ? FLASH : CHOIR_BODY);
+    const rim = flatColor ?? (flashing ? FLASH : strobe ? WARN_RIM : style.rim);
+
+    // Thorn path (three raked blades rooted on the ring).
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = spin + (i * TAU) / 3;
+      const c = Math.cos(a), s = Math.sin(a);
+      const c0 = Math.cos(a - 0.42), s0 = Math.sin(a - 0.42);
+      const c1 = Math.cos(a + 0.3), s1 = Math.sin(a + 0.3);
+      ctx.moveTo(c0 * r * 0.9, s0 * r * 0.9);
+      ctx.lineTo(c * thorn - s * 2, s * thorn + c * 2);
+      ctx.lineTo(c1 * r * 0.9, s1 * r * 0.9);
+      ctx.closePath();
+    }
+    if (!flatColor) {
+      ctx.strokeStyle = MINION_OUTLINE;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.lineWidth = 11;
+      ctx.stroke();
+      // Re-trace the thorns for the fill.
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = spin + (i * TAU) / 3;
+        const c = Math.cos(a), s = Math.sin(a);
+        const c0 = Math.cos(a - 0.42), s0 = Math.sin(a - 0.42);
+        const c1 = Math.cos(a + 0.3), s1 = Math.sin(a + 0.3);
+        ctx.moveTo(c0 * r * 0.9, s0 * r * 0.9);
+        ctx.lineTo(c * thorn - s * 2, s * thorn + c * 2);
+        ctx.lineTo(c1 * r * 0.9, s1 * r * 0.9);
+        ctx.closePath();
+      }
+    }
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // The halo ring itself.
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.strokeStyle = body;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = warning ? 2.6 : 1.8;
+    ctx.stroke();
+    ctx.restore();
   }
 
   private static drawGlyph(
@@ -348,8 +441,20 @@ export class MinionVisuals {
         ctx.globalAlpha = 1;
         ctx.fillStyle = FLASH;
         ctx.beginPath();
-        ctx.arc(hx * W * 0.22, midY + hy * W * 0.22, 2.6, 0, TAU);
+        ctx.arc(hx * W * 0.3, midY + hy * W * 0.3, 2.8, 0, TAU);
         ctx.fill();
+        // Buzzing wing blur over each wing (perpendicular to the heading).
+        const buzz = 0.45 + 0.55 * Math.abs(Math.sin(time * 70));
+        ctx.globalAlpha = buzz;
+        ctx.fillStyle = WING_BLUR;
+        const heading = Math.atan2(hy, hx);
+        for (let k = -1; k <= 1; k += 2) {
+          const wx = -hx * W * 0.12 - hy * k * W * 0.36;
+          const wy = midY - hy * W * 0.12 + hx * k * W * 0.36;
+          ctx.beginPath();
+          ctx.ellipse(wx, wy, W * 0.14, W * 0.28, heading + k * 0.35, 0, TAU);
+          ctx.fill();
+        }
         break;
       }
       case "FLYER": {
@@ -362,12 +467,13 @@ export class MinionVisuals {
         break;
       }
       case "SHARD_CHOIR": {
+        // Singing core floating in the hollow of the ring.
         ctx.globalCompositeOperation = "lighter";
         ctx.fillStyle = style.accent;
         ctx.beginPath();
-        ctx.arc(0, midY + 2, 2.6, 0, TAU);
+        ctx.arc(0, midY, 2.6, 0, TAU);
         ctx.fill();
-        drawGlow(ctx, "minion", 0, midY + 2, 14);
+        drawGlow(ctx, "minion", 0, midY, 14);
         break;
       }
       case "CLAMPJAW":
@@ -421,17 +527,27 @@ export class MinionVisuals {
     const R = Math.max(W, H * 0.85) * (2.0 - 0.92 * close);
     const flatten = 0.32;
     const spin = (1 - close) * 6 + time * 0.5;
-    const reveal = clamp01(p * 2.2);
+    const reveal = clamp01(p * 4);
     const outro = p > 0.93 ? (1 - p) / 0.07 : 1;
     const ringSpan = H * (0.3 + 0.7 * close);
 
     ctx.save();
+    if (back) {
+      // Dark backing so the cage reads against any wall / pillar behind it.
+      ctx.globalAlpha = 0.75 * reveal * outro;
+      drawGlow(ctx, "shadow", 0, -H / 2, R * 1.15);
+    }
     ctx.globalCompositeOperation = "lighter";
     ctx.strokeStyle = CAGE;
     ctx.fillStyle = CAGE;
     ctx.lineCap = "round";
-    ctx.globalAlpha = (back ? 0.45 : 1) * reveal * outro;
-    ctx.lineWidth = back ? 1.4 : 2.2;
+    if (!back) {
+      // Materialisation pillar: a column of minion-logic light through the cage.
+      ctx.globalAlpha = 0.5 * reveal * outro * (1 - 0.5 * p);
+      drawGlowEllipse(ctx, "minion", 0, -H / 2, R * 0.55, H * 1.9);
+    }
+    ctx.globalAlpha = (back ? 0.6 : 1) * reveal * outro;
+    ctx.lineWidth = back ? 2 : 3.4;
 
     ctx.beginPath();
     for (let ring = 0; ring < 3; ring++) {
@@ -479,6 +595,13 @@ export class MinionVisuals {
         ctx.arc(x, crownY + z * R * flatten, 2.6, 0, TAU);
       }
       ctx.fill();
+
+      // Base sigil: a flattened ring the cage stands in.
+      ctx.globalAlpha = 0.8 * reveal * outro;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, R * 0.95, R * 0.95 * flatten, 0, 0, TAU);
+      ctx.stroke();
 
       // Rising scanline.
       const scanY = -H * easeOut(p * 1.05);

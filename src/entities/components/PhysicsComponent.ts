@@ -24,6 +24,14 @@ export class PhysicsComponent implements IEntityComponent {
 
   public disablePlatformCollisionTimer: number = 0;
 
+  /**
+   * Scripted flight (e.g. the boss rising to its hover anchor for ring attacks): the owner moves by
+   * exactly its velocity with no gravity and no collision, and is never grounded or on a wall. The
+   * state that sets this is responsible for steering the velocity and for clearing the flag on exit;
+   * normal swept physics (and gravity) resume on the next tick after it is cleared.
+   */
+  public kinematic: boolean = false;
+
   private overlapScratch: Rectangle[] = [];
   private readonly groundDetectionOffset: number = UNITS.GROUND_DETECTION_OFFSET;
 
@@ -39,6 +47,15 @@ export class PhysicsComponent implements IEntityComponent {
   public update(dt: number): void {
     if (this.disablePlatformCollisionTimer > 0) {
       this.disablePlatformCollisionTimer -= dt;
+    }
+
+    if (this.kinematic) {
+      this.owner.position.x += this.owner.velocity.x * dt;
+      this.owner.position.y += this.owner.velocity.y * dt;
+      this.isGrounded = false;
+      this.isOnWallLeft = false;
+      this.isOnWallRight = false;
+      return;
     }
 
     if (!this.isGrounded) {

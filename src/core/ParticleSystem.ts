@@ -152,49 +152,61 @@ export class ParticleSystem {
       case "shockwave":
         this.fxShockwave(x, y, color, s);
         break;
+      case "fizzle":
+        this.fxFizzle(x, y, angle, color);
+        break;
     }
   }
 
-  /** Melee / contact starburst: white-hot flash, glint cross, impact ring and 10 additive streaks. */
+  /**
+   * Melee / contact hit, anchored at the contact point on the target. Deliberately tight so it never
+   * hides the player or the thing being hit: one hot flash no wider than 1.2x the player (48px) that
+   * lives 3 frames, a short cut-glint across the strike, and streaks that only fly *along* the strike
+   * (away from the attacker), plus a few chips in the struck colour. No rings (they read as entities).
+   */
   private fxImpact(x: number, y: number, angle: number, color: string, s: number) {
-    const core = this.spawn(x, y, 0, 0, 0, 0.12, "flash", 1, WHITE, WHITE, 0);
-    core.radius = 20 * s;
-    const bloom = this.spawn(x, y, 0, 0, 0, 0.18, "flash", 1, color, color, 0);
-    bloom.radius = 48 * s;
+    const k = Math.min(1.2, Math.max(0.5, s));
+    const flash = this.spawn(x, y, 0, 0, 0, 0.05, "flash", 1, color, color, 0);
+    flash.radius = Math.min(24, 17 * k);
 
-    // Glint: a long thin cross perpendicular to the strike plus one along it.
-    for (let k = 0; k < 2; k++) {
-      const g = this.spawn(x, y, 0, 0, 2.6 * s, 0.12, "streak", 1, WHITE, color, 0);
-      g.rotation = angle + (k === 0 ? Math.PI / 2 : 0);
-      g.radius = (k === 0 ? 120 : 76) * s;
-    }
+    // Cut-glint: a short sharp line across the strike plane (3 frames).
+    const glint = this.spawn(x, y, 0, 0, 2.4, 0.05, "streak", 1, WHITE, color, 0);
+    glint.rotation = angle + Math.PI / 2;
+    glint.radius = Math.min(46, 36 * k);
 
-    const ring = this.spawn(x, y, 0, 0, 5 * s, 0.24, "ring", 1, WHITE, color, 0);
-    ring.radius = 78 * s;
-    ring.rotation = 12 * s; // starting radius
-
-    const streaks = 10;
+    const streaks = 7;
     for (let i = 0; i < streaks; i++) {
-      const forward = i < 7;
-      const a = forward
-        ? angle + (TrigLUT.random() * 2 - 1) * 0.95
-        : angle + Math.PI * (0.5 + TrigLUT.random()) ;
-      const speed = (forward ? 620 : 380) + TrigLUT.random() * 420;
-      const len = (forward ? 30 : 20) + TrigLUT.random() * 26;
-      // Start the streak just off the contact point so even a hit-stop freeze frame reads as a starburst.
-      const off = 6 + len * 0.78;
+      const a = angle + (TrigLUT.random() * 2 - 1) * 0.62;
+      const speed = (560 + TrigLUT.random() * 380) * k;
+      const len = (20 + TrigLUT.random() * 20) * k;
       const cx = TrigLUT.cos(a);
       const sy = TrigLUT.sin(a);
-      const p = this.spawn(x + cx * off * s, y + sy * off * s, cx * speed * s, sy * speed * s, 2.4 + TrigLUT.random() * 1.4, 0.13 + TrigLUT.random() * 0.11, "streak", 0.86, WHITE, color, 0);
-      p.radius = len * s;
+      // Born just past the contact point so even a hit-stop freeze frame shows them leaving it.
+      const off = 8 + len * 0.6;
+      const p = this.spawn(x + cx * off, y + sy * off, cx * speed, sy * speed, 2.2 + TrigLUT.random() * 1.2, 0.09 + TrigLUT.random() * 0.07, "streak", 0.86, WHITE, color, 0);
+      p.radius = len;
     }
 
-    // Chips in the struck colour.
-    for (let i = 0; i < 6; i++) {
-      const a = angle + (TrigLUT.random() * 2 - 1) * 1.3;
-      const speed = 220 + TrigLUT.random() * 260;
-      const p = this.spawn(x, y, TrigLUT.cos(a) * speed, TrigLUT.sin(a) * speed - 80, 2 + TrigLUT.random() * 2, 0.28 + TrigLUT.random() * 0.18, "ember", 0.95, WHITE, color, 0);
+    // Chips in the struck colour, thrown forward.
+    for (let i = 0; i < 4; i++) {
+      const a = angle + (TrigLUT.random() * 2 - 1) * 0.9;
+      const speed = 220 + TrigLUT.random() * 220;
+      const p = this.spawn(x, y, TrigLUT.cos(a) * speed, TrigLUT.sin(a) * speed - 80, 2 + TrigLUT.random() * 1.6, 0.24 + TrigLUT.random() * 0.14, "ember", 0.95, WHITE, color, 0);
       p.gravity = 900;
+    }
+  }
+
+  /** A hostile shot dying on a wall or timing out: tiny flash and three short streaks bouncing back. */
+  private fxFizzle(x: number, y: number, angle: number, color: string) {
+    const flash = this.spawn(x, y, 0, 0, 0, 0.07, "flash", 1, color, color, 0);
+    flash.radius = 13;
+    for (let i = 0; i < 3; i++) {
+      const a = angle + (TrigLUT.random() * 2 - 1) * 0.8;
+      const speed = 240 + TrigLUT.random() * 200;
+      const cx = TrigLUT.cos(a);
+      const sy = TrigLUT.sin(a);
+      const p = this.spawn(x + cx * 4, y + sy * 4, cx * speed, sy * speed, 1.8, 0.08 + TrigLUT.random() * 0.05, "streak", 0.85, WHITE, color, 0);
+      p.radius = 10 + TrigLUT.random() * 8;
     }
   }
 

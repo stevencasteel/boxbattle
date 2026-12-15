@@ -3,15 +3,17 @@
  *
  * Collision contract: the hazard rect's top edge IS the line of spike tips, so the art never shows
  * safe-looking metal where damage happens (or vice versa). Spikes are faceted (lit/shadowed faces),
- * double-rowed for depth, with white-hot tips, a blood-red heat haze above them and hot pit lips.
+ * double-rowed for depth, with honed pale tips. The body is a DARK, low-saturation crimson: it reads
+ * as lethal by shape (a row of teeth) and value (pale tips over a black pit) while leaving the
+ * brightest, most saturated red on screen to the boss's projectiles.
  */
 import { Rectangle } from "@/core/Interfaces";
 import { glowSprite, verticalRamp } from "./ArenaSprites";
 
 const MAX_DEPTH = 40;
 
-const PIT_WALL = () => verticalRamp("hsl(350, 40%, 4%)", "hsl(356, 72%, 15%)");
-const HAZE = () => verticalRamp("rgba(255,36,40,0)", "rgba(255,36,40,1)");
+const PIT_WALL = () => verticalRamp("hsl(350, 22%, 3%)", "hsl(352, 34%, 9%)");
+const HAZE = () => verticalRamp("rgba(140,26,44,0)", "rgba(140,26,44,1)");
 
 function spikeRow(ctx: CanvasRenderingContext2D, x: number, w: number, tip: number, base: number, count: number, offset: number, face: 0 | 1 | 2) {
   const sw = w / count;
@@ -55,65 +57,66 @@ export function drawSpikePit(ctx: CanvasRenderingContext2D, hazards: readonly Re
     const backCount = Math.max(1, Math.round(w / 18));
     const backTip = tip + depth * 0.34;
     spikeRow(ctx, x, w, backTip, base, backCount, w / backCount / 2, 2);
-    ctx.fillStyle = "hsl(352, 52%, 14%)";
+    ctx.fillStyle = "hsl(350, 24%, 10%)";
     ctx.fill();
 
     // Front row: faceted blades.
     const count = Math.max(1, Math.round(w / 22));
     spikeRow(ctx, x, w, tip, base, count, 0, 0);
-    ctx.fillStyle = "hsl(354, 80%, 46%)";
+    ctx.fillStyle = "hsl(353, 50%, 27%)";
     ctx.fill();
     spikeRow(ctx, x, w, tip, base, count, 0, 1);
-    ctx.fillStyle = "hsl(350, 80%, 25%)";
+    ctx.fillStyle = "hsl(351, 46%, 13%)";
     ctx.fill();
 
-    // White-hot tips: clip to the front blades and band the top.
+    // Honed tips: clip to the front blades and band the top (pale steel over dark crimson).
     spikeRow(ctx, x, w, tip, base, count, 0, 2);
     ctx.save();
     ctx.clip();
-    ctx.fillStyle = "hsl(10, 100%, 62%)";
-    ctx.fillRect(x, tip, w, depth * 0.42);
-    ctx.fillStyle = "hsl(34, 100%, 90%)";
-    ctx.fillRect(x, tip, w, depth * 0.2);
+    ctx.fillStyle = "hsl(353, 46%, 38%)";
+    ctx.fillRect(x, tip, w, depth * 0.4);
+    ctx.fillStyle = "hsl(352, 22%, 76%)";
+    ctx.fillRect(x, tip, w, depth * 0.15);
     ctx.restore();
     // Blade edges.
-    ctx.strokeStyle = "hsla(0, 100%, 72%, 0.55)";
+    ctx.strokeStyle = "hsla(350, 30%, 66%, 0.42)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
     // Charred base.
-    ctx.fillStyle = "hsl(350, 60%, 8%)";
+    ctx.fillStyle = "hsl(350, 26%, 5%)";
     ctx.fillRect(x, base - 3, w, 3);
 
-    // Heat haze rising off the tips and hot pit lips (red = lethal).
+    // A faint low-saturation haze over the teeth and dark crimson pit lips.
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.32;
-    ctx.drawImage(HAZE(), x, tip - 38, w, 38);
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = "hsl(355, 95%, 52%)";
+    ctx.globalAlpha = 0.16;
+    ctx.drawImage(HAZE(), x, tip - 30, w, 30);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "hsl(353, 48%, 30%)";
     ctx.fillRect(x - 1, tip, 2, depth);
     ctx.fillRect(x + w - 1, tip, 2, depth);
     ctx.restore();
   }
 }
 
-/** Per-frame shimmer: breathing haze and a glint racing along the tips. Additive, cheap. */
+/** Per-frame shimmer: a faint breathing haze and a cold glint racing along the tips. Additive, cheap. */
 export function drawSpikeHeat(ctx: CanvasRenderingContext2D, hazards: readonly Rectangle[], t: number): void {
-  const glow = glowSprite(255, 120, 90);
+  const glow = glowSprite(235, 205, 212);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (let k = 0; k < hazards.length; k++) {
     const h = hazards[k];
     if (h.width < 4 || h.height < 2) continue;
-    const breathe = 0.16 + 0.1 * Math.sin(t * 3.1 + k);
+    const breathe = 0.07 + 0.05 * Math.sin(t * 3.1 + k);
     ctx.globalAlpha = breathe;
-    ctx.drawImage(HAZE(), h.x, h.y - 26, h.width, 26);
+    ctx.drawImage(HAZE(), h.x, h.y - 22, h.width, 22);
     // Glint sweeping the tip line every ~2.4s.
     const period = h.width + 240;
     const gx = h.x - 120 + ((t * 260 + k * 97) % period);
     if (gx > h.x - 10 && gx < h.x + h.width + 10) {
-      ctx.globalAlpha = 0.75;
-      ctx.drawImage(glow, gx - 18, h.y - 14, 36, 28);
+      ctx.globalAlpha = 0.5;
+      ctx.drawImage(glow, gx - 14, h.y - 10, 28, 20);
     }
   }
   ctx.restore();

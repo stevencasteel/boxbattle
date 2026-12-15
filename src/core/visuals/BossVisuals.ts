@@ -1,29 +1,60 @@
 import { Boss } from "@/entities/Boss";
-import { Software3DRenderer as R3 } from "./Software3DRenderer";
+import { Software3DRenderer as R3, FacetMaterial } from "./Software3DRenderer";
 import { drawGlow, drawGlowEllipse } from "./GlowSprites";
 
 /**
  * Prime Aphelion — the final boss presentation.
  *
- * Layered, all procedural canvas-2D:
- *   ground presence -> red aura -> halo/crown (behind) -> back blade shards -> light rim -> faceted
- *   monolith body -> molten fracture seams -> cyclopean core eye -> front blade shards -> wind-up
- *   charge (converging streaks + yellow glint) -> crisp white hit ring.
+ * Value structure first (it must read in a greyscale thumbnail): a near-black backing halo and a
+ * near-black outline carve the boss out of any background (red spike pit, red bullets, red phase
+ * light); inside that, a bright red rim; inside that, DARK faceted armour plates; and the only
+ * brightest values are the core, the eye(s) and the white-hot cracks. The boss is never the same
+ * flat red as its own projectiles.
  *
- * Phase forms: P1 sealed (wings of docked blades, composed halo, lidded eye); P2 the blades detach into
- * an orbit and the fracture seam glows; P3 the halo becomes a ring of blades, cracks blaze, orbit
- * frenzied. Wind-ups INTENSIFY (hotter red, charging core, yellow rim strobe and glint) — never grey.
- * The body is stable solid geometry: it leans and squashes on its spring, but never warps.
+ * Three forms, each a different silhouette at a glance:
+ *   P1 SEALED MONOLITH — grounded and heavy; six armour plates clamped onto the shoulders and flanks
+ *      (a closed mantle), a thin complete halo, a lidded slit eye.
+ *   P2 SHED / HOVERING — the plates tear off into a wide tilted ORBITAL BLADE RING; the lighter inner
+ *      body levitates above the floor (ripples underneath), the halo breaks into rotating arcs, the
+ *      fracture seam burns white-hot and the eye opens.
+ *   P3 SPLIT CROWN — ~1.3x scale; the body cleaves along the fracture and a blazing white core shows
+ *      through the split crown; a SECOND eye opens (one per half); the halo becomes a saw of blades.
+ *
+ * Hit feedback: 3 frames of solid white silhouette (outline kept, so it still reads as the boss), a
+ * fading white overlay and expanding white shell after that, and a short knockback nudge away from the
+ * blade (Boss.hitKickX/Y). Damage numbers are drawn by DamageNumbers (from Boss.damagePops).
+ *
+ * Allocation-free: poses live in static pools, every colour is a constant or a cached R3.hsl string.
  */
 
 const TAU = Math.PI * 2;
 const SHARDS = 6;
+/** Solid white silhouette window after a hit (sim seconds; hit-stop freezes it, so it always shows). */
+const HIT_WHITE = 0.055;
+/** Additive white fade after the solid flash. */
+const HIT_FADE = 0.2;
 
-interface ShardPose { x: number; y: number; angle: number; len: number; depth: number; }
-const shardPoses: ShardPose[] = Array.from({ length: SHARDS }, () => ({ x: 0, y: 0, angle: 0, len: 0, depth: 0 }));
+const OUTLINE = "rgba(5, 1, 7, 0.96)";
+const OUTLINE_WIDTH = 12;
+const WHITE = "#ffffff";
+
+interface ShardPose { x: number; y: number; angle: number; len: number; depth: number; docked: number; }
+const shardPoses: ShardPose[] = Array.from({ length: SHARDS }, () => ({ x: 0, y: 0, angle: 0, len: 0, depth: 0, docked: 1 }));
 const shardOrder: number[] = Array.from({ length: SHARDS }, (_, i) => i);
 const scratch = { x: 0, y: 0 };
 const coreOut = { x: 0, y: 0 };
+const eyeOut = { x: 0, y: 0 };
+const orbit = { cx: 0, cy: 0, rx: 0, ry: 0 };
+
+/**
+ * P1 armour plates per side (right side; the left mirrors): base on the body (x in body widths from the
+ * axis, y in body heights above the feet), outward angle and length (body widths).
+ */
+const DOCK: ReadonlyArray<{ x: number; y: number; angle: number; len: number }> = [
+  { x: 0.42, y: 1.0, angle: -1.22, len: 0.56 },
+  { x: 0.52, y: 0.66, angle: 1.22, len: 0.66 },
+  { x: 0.43, y: 0.32, angle: 1.42, len: 0.52 },
+];
 
 /** Phase-3 crack branches (local body units) radiating from the fracture seam. */
 const P3_CRACKS: ReadonlyArray<{ from: number; x: number; y: number }> = [
@@ -32,6 +63,33 @@ const P3_CRACKS: ReadonlyArray<{ from: number; x: number; y: number }> = [
   { from: 0.55, x: -0.46, y: -0.1 },
   { from: 0.78, x: 0.3, y: 0.46 },
 ];
+
+/** P3 eyes: one on each half of the cleaved body (local units, either side of the fracture). */
+const EYE_A = { x: -0.2, y: -0.2 };
+const EYE_B = { x: 0.2, y: -0.12 };
+/** P3 eyes slant inward (a glare, not a face). */
+const EYE_TILT = 0.38;
+
+/** Mutable armour material (fields rewritten per draw; no allocation). */
+const bodyMat: FacetMaterial = { h: 350, s: 50, lDark: 10, lLight: 36, edge: "", edgeWidth: 1.3 };
+
+// Cached constant colours.
+const PLATE_LIGHT = R3.hsl(350, 52, 33);
+const PLATE_DARK = R3.hsl(348, 46, 12);
+const PLATE_LIGHT_BACK = R3.hsl(350, 46, 22);
+const PLATE_DARK_BACK = R3.hsl(348, 40, 8);
+const PLATE_EDGE = R3.hsla(354, 100, 64, 0.95);
+const PLATE_EDGE_BACK = R3.hsla(354, 90, 56, 0.6);
+const BLADE_HOT = R3.hsla(14, 100, 78, 0.95);
+const BLADE_GLINT = R3.hsla(52, 100, 82, 0.95);
+const TRACK_COLOR = R3.hsla(354, 100, 70, 0.55);
+const TRAIL_COLOR = R3.hsla(6, 100, 60, 0.32);
+const EYE_SOCKET = "rgba(10, 1, 6, 0.96)";
+const EYE_RIM = R3.hsla(8, 100, 66, 0.95);
+const EYE_HOT = R3.hsl(48, 100, 90);
+const HALO_UNDER = "rgba(5, 1, 7, 0.85)";
+const HALO_HAIR = R3.hsla(0, 100, 86, 0.5);
+const RIPPLE = R3.hsla(354, 100, 76, 1);
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (v: number) => {
@@ -57,7 +115,10 @@ export class BossVisuals {
     const t = boss.visualTime + a / 60;
     const phase = boss.currentPhase >= 3 ? 3 : boss.currentPhase === 2 ? 2 : 1;
 
-    const flashing = boss.health.isFlashing();
+    const hitAge = boss.hitAge;
+    const whiteOut = hitAge < HIT_WHITE;
+    const hitFade = !whiteOut && hitAge < HIT_FADE ? 1 - (hitAge - HIT_WHITE) / (HIT_FADE - HIT_WHITE) : 0;
+
     const winding = boss.isWindingUpVisual;
     const charge = winding ? clamp01(boss.windupTime / 0.5) : 0;
     // Strobe accelerates as the commit nears.
@@ -67,9 +128,20 @@ export class BossVisuals {
     const detach = phase >= 2 ? (boss.previousPhase >= 2 ? 1 : settle) : 0;
     const frenzy = phase >= 3 ? (boss.previousPhase >= 3 ? 1 : settle) : 0;
 
+    // Form scale: the split-crown form towers over the arena (~1.3x).
+    const fs = 1 + 0.06 * detach + 0.24 * frenzy;
+    const Wv = W * fs;
+    const Hv = H * fs;
+    // Hover posture once the armour is shed (lighter body floats above its own shadow).
+    const lift = detach * (1 - frenzy) * (16 + Math.sin(t * 2.2) * 4) + frenzy * (12 + Math.sin(t * 3.1) * 3);
+
     // Phase 3 agitation: a translation-only tremor (the geometry itself stays solid).
     const jx = phase === 3 ? Math.sin(t * 61) * 1.2 : 0;
     const jy = phase === 3 ? Math.cos(t * 47) * 0.8 : 0;
+    // Knockback nudge: shoved away from the blade, springing back over ~0.18s.
+    const kick = hitAge < 0.18 ? (1 - hitAge / 0.18) * (1 - hitAge / 0.18) : 0;
+    const kx = boss.hitKickX * kick * 10;
+    const ky = boss.hitKickY * kick * 6;
 
     const feetY = drawY + H / 2;
     const rot = boss.previousRotation + (boss.rotation - boss.previousRotation) * a;
@@ -79,111 +151,127 @@ export class BossVisuals {
     const sy = boss.visualScale.y;
 
     ctx.save();
-    ctx.translate(drawX + jx, feetY + jy);
+    ctx.translate(drawX + jx + kx, feetY + jy + ky);
 
-    if (boss.physics.isGrounded) this.drawGroundPresence(ctx, sx, charge, phase);
+    if (boss.physics.isGrounded) this.drawGroundPresence(ctx, sx * fs, charge, lift, t);
 
+    ctx.translate(0, -lift);
     ctx.rotate(rot);
 
     const geometry = R3.getTransformedBossGeometry(phase, t);
     const core = R3.BOSS_CORE;
-    R3.projectPoint(core.x, core.y, R3.bossCoreZ(phase), W, H, sx, sy, yaw, pitch, 0, "feet", coreOut);
+    const coreZ = R3.bossCoreZ(phase);
+    R3.projectPoint(core.x, core.y, coreZ, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", coreOut);
     const cx = coreOut.x;
     const cy = coreOut.y;
+    const midY = -0.6 * Hv * sy;
 
-    // --- Aura -----------------------------------------------------------------------------------
+    // --- Figure-ground: near-black backing halo (source-over) ----------------------------------------
+    ctx.save();
+    ctx.globalAlpha = winding ? 0.62 : 0.94;
+    drawGlow(ctx, "shadow", cx, midY, (112 + 34 * detach) * fs);
+    ctx.restore();
+
+    // --- Restrained red rim light (no red wash over the arena) --------------------------------------
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = Math.min(1, 0.6 + phase * 0.1 + charge * 0.3);
-    drawGlow(ctx, "boss", cx, cy, 96 + phase * 12 + charge * 36);
+    ctx.globalAlpha = Math.min(1, 0.22 + phase * 0.08 + charge * 0.4);
+    drawGlow(ctx, "boss", cx, cy, 64 * fs + charge * 30);
     if (winding) {
       ctx.globalAlpha = (0.18 + 0.4 * charge) * (strobeOn ? 1 : 0.45);
       drawGlow(ctx, "telegraph", cx, cy, 46 + charge * 46);
     }
     ctx.restore();
 
-    // --- Halo (behind the body) ---------------------------------------------------------------
-    this.drawHalo(ctx, cx, cy - 10, boss.haloAngle, phase, detach, frenzy, charge, flashing, boss.phaseAge);
+    // --- Halo / crown (behind the body) ------------------------------------------------------------
+    this.drawHalo(ctx, cx, cy - 0.2 * Hv, 0.76 * Wv, boss.haloAngle, detach, frenzy, charge, whiteOut, boss.phaseAge, phase);
 
-    // --- Blade shards: pose, then back half before the body ---------------------------------------
-    this.computeShards(cx, cy, boss.orbitAngle, t, detach, frenzy, charge);
-    this.drawShards(ctx, true, phase, frenzy, flashing, winding && strobeOn);
+    // --- Shards: P1 clamped armour plates -> P2/P3 orbital blade ring ------------------------------
+    this.computeShards(cx, cy, Wv, Hv, boss.orbitAngle, t, detach, frenzy, charge);
+    if (detach > 0.05) this.drawOrbitTrack(ctx, true, detach);
+    this.drawShards(ctx, true, phase, frenzy, whiteOut, winding && strobeOn);
 
-    // --- Body -----------------------------------------------------------------------------------
+    // --- Hit shell: an expanding white copy of the silhouette (reads as the body's own flash) -------
+    if (hitAge < HIT_FADE) {
+      const k = hitAge / HIT_FADE;
+      R3.drawSilhouette(ctx, geometry, 0, 0, Wv * (1 + 0.24 * k), Hv * (1 + 0.14 * k), sx, sy, yaw, pitch, 0, WHITE, 0.7 * (1 - k), "feet", 3);
+    }
+
+    // --- Body: near-black outline -> (P3 blazing core) -> bright rim -> dark faceted armour --------
+    R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, OUTLINE, 1, "feet", OUTLINE_WIDTH);
+    if (frenzy > 0.02 && !whiteOut) this.drawBlaze(ctx, t, Wv, Hv, sx, sy, yaw, pitch, coreZ, frenzy, charge, cx, cy);
+
     let rimColor: string;
-    let rimWidth = 5;
-    if (flashing) {
-      rimColor = "#ffffff";
-      rimWidth = 7;
+    let rimWidth = 4.5;
+    if (whiteOut) {
+      rimColor = WHITE;
+      rimWidth = 5;
     } else if (winding) {
-      rimColor = strobeOn ? R3.hsl(50, 100, 66 + charge * 14) : R3.hsl(356, 100, 78);
-      rimWidth = 5 + charge * 3;
+      rimColor = strobeOn ? R3.hsl(50, 100, 66 + charge * 14) : R3.hsl(356, 100, 72);
+      rimWidth = 4.5 + charge * 2.5;
     } else {
-      rimColor = phase === 3 ? R3.hsl(14, 100, 74) : R3.hsl(354, 100, 76);
+      rimColor = phase === 3 ? R3.hsl(8, 100, 64) : R3.hsl(354, 100, 63);
     }
-    R3.drawSilhouette(ctx, geometry, 0, 0, W, H, sx, sy, yaw, pitch, 0, rimColor, 1, "feet", rimWidth);
+    R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, rimColor, 1, "feet", rimWidth);
 
-    if (flashing) {
-      R3.drawSilhouette(ctx, geometry, 0, 0, W, H, sx, sy, yaw, pitch, 0, "#ffffff", 1, "feet", 1.5);
+    if (whiteOut) {
+      R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, WHITE, 1, "feet", 1.5);
     } else {
-      let bodyColor: string;
-      if (winding) {
-        const hot = strobeOn ? 4 : 0;
-        bodyColor = R3.hsl(352 + charge * 4, 90 + charge * 10, 56 + charge * 9 + hot);
-      } else {
-        bodyColor = phase === 3 ? R3.hsl(354, 90, 56) : phase === 2 ? R3.hsl(351, 86, 55) : R3.hsl(350, 82, 54);
+      this.setBodyMaterial(phase, charge, strobeOn);
+      R3.drawMaterial(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, bodyMat, 1, "feet");
+      if (phase >= 2) this.drawSeams(ctx, phase, t, Wv, Hv, sx, sy, yaw, pitch, charge);
+      if (hitFade > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        R3.drawSilhouette(ctx, geometry, 0, 0, Wv, Hv, sx, sy, yaw, pitch, 0, WHITE, hitFade * 0.75, "feet", 1);
+        ctx.restore();
       }
-      R3.drawGeometry(ctx, geometry, 0, 0, W, H, sx, sy, yaw, pitch, 0, bodyColor, 1, "feet");
     }
 
-    if (phase >= 2 && !flashing) this.drawSeams(ctx, phase, t, W, H, sx, sy, yaw, pitch, charge);
-
-    // --- Core eye ---------------------------------------------------------------------------------
+    // --- Eye(s) ------------------------------------------------------------------------------------
     let lookX = 0;
     let lookY = 0;
     const player = boss.world.player;
     if (player && !player.isDead) {
       const dx = player.position.x - drawX;
-      const dy = player.position.y - (feetY + cy);
+      const dy = player.position.y - (feetY - lift + cy);
       const d = Math.hypot(dx, dy) || 1;
-      lookX = (dx / d) * 5;
-      lookY = (dy / d) * 2.5;
+      lookX = (dx / d) * 4;
+      lookY = (dy / d) * 2;
     }
-    this.drawCore(ctx, cx, cy, phase, t, charge, flashing, winding, lookX, lookY);
+    if (frenzy > 0.5) {
+      // Split crown: one eye per half, the blazing core between them.
+      const ez = coreZ * 0.82;
+      R3.projectPoint(EYE_A.x, EYE_A.y, ez, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", eyeOut);
+      this.drawEye(ctx, eyeOut.x, eyeOut.y, 13 * fs, 4.5 + charge * 3, lookX, lookY, winding, whiteOut, charge, 1, EYE_TILT);
+      R3.projectPoint(EYE_B.x, EYE_B.y, ez, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", eyeOut);
+      // The second eye opens as the form settles.
+      const open = clamp01((frenzy - 0.5) / 0.5);
+      this.drawEye(ctx, eyeOut.x, eyeOut.y, 13 * fs, (1.2 + 3.3 * open) + charge * 3, lookX, lookY, winding, whiteOut, charge, open, -EYE_TILT);
+    } else {
+      const ew = 14 + detach * 3 + charge * 3;
+      const eh = (phase === 1 ? 2.4 : 2.4 + 4.5 * detach) + charge * 3.5;
+      this.drawEye(ctx, cx, cy, ew, eh, lookX, lookY * (phase === 1 ? 0.2 : 1), winding, whiteOut, charge, 1, 0);
+    }
 
-    // --- Front shards ----------------------------------------------------------------------------
-    this.drawShards(ctx, false, phase, frenzy, flashing, winding && strobeOn);
+    // --- Front shards ------------------------------------------------------------------------------
+    this.drawShards(ctx, false, phase, frenzy, whiteOut, winding && strobeOn);
+    if (detach > 0.05) this.drawOrbitTrack(ctx, false, detach);
 
     if (winding) this.drawCharge(ctx, cx, cy, t, charge, strobeOn, boss.haloAngle);
 
-    // --- Hit: crisp white ring + bloom -------------------------------------------------------------
-    if (boss.hitAge < 0.22) {
-      const k = boss.hitAge / 0.22;
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 1 - k;
-      drawGlow(ctx, "white", cx, cy, 70 * (1 - k * 0.5));
-      ctx.globalCompositeOperation = "source-over";
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 6 * (1 - k) + 1;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 30 + 78 * k, 0, TAU);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // --- Phase break: shell sheds as a red-white shockwave ----------------------------------------
+    // --- Phase break: the shell sheds as a white shockwave ------------------------------------------
     if (boss.phaseAge < 0.55 && phase >= 2) {
       const k = boss.phaseAge / 0.55;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = 1 - k;
       ctx.lineWidth = 10 * (1 - k) + 2;
-      ctx.strokeStyle = R3.hsl(356, 100, 70);
+      ctx.strokeStyle = R3.hsl(356, 100, 74);
       ctx.beginPath();
       ctx.arc(cx, cy, 40 + 230 * smooth(k), 0, TAU);
       ctx.stroke();
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = WHITE;
       ctx.lineWidth = 3 * (1 - k) + 1;
       ctx.beginPath();
       ctx.arc(cx, cy, 30 + 200 * smooth(k), 0, TAU);
@@ -194,50 +282,56 @@ export class BossVisuals {
     ctx.restore();
   }
 
-  private static drawGroundPresence(ctx: CanvasRenderingContext2D, sx: number, charge: number, phase: number) {
+  private static setBodyMaterial(phase: number, charge: number, strobeOn: boolean) {
+    const hot = strobeOn ? 4 : 0;
+    bodyMat.h = phase === 3 ? 353 : 350;
+    bodyMat.s = 46 + phase * 5 + charge * 22;
+    bodyMat.lDark = 6 + phase + charge * 6;
+    bodyMat.lLight = 25 + phase * 2 + charge * 16 + hot;
+    bodyMat.edge = phase === 3 ? R3.hsla(14, 100, 68, 0.75) : R3.hsla(354, 100, 62, 0.6 + charge * 0.3);
+    bodyMat.edgeWidth = 1.4;
+  }
+
+  private static drawGroundPresence(ctx: CanvasRenderingContext2D, sw: number, charge: number, lift: number, t: number) {
+    const hover = clamp01(lift / 16);
     ctx.save();
-    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
     ctx.beginPath();
-    ctx.ellipse(0, 1, 58 * sx, 7, 0, 0, TAU);
+    ctx.ellipse(0, 1, 60 * sw * (1 - 0.35 * hover), 7 * (1 - 0.3 * hover), 0, 0, TAU);
     ctx.fill();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.45 + phase * 0.1 + charge * 0.35;
-    drawGlowEllipse(ctx, "boss", 0, 0, 96 + charge * 30, 16);
+    ctx.globalAlpha = 0.26 + charge * 0.4;
+    drawGlowEllipse(ctx, "boss", 0, 0, 84 * sw + charge * 30, 13);
+    if (hover > 0.05) {
+      // Levitation ripples: rings pushed out along the floor beneath the floating body.
+      ctx.strokeStyle = RIPPLE;
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 2; i++) {
+        const k = (t * 1.4 + i * 0.5) % 1;
+        ctx.globalAlpha = hover * (1 - k) * 0.55;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, (24 + 70 * k) * sw, (4 + 7 * k), 0, 0, TAU);
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 
   private static drawHalo(
-    ctx: CanvasRenderingContext2D, hx: number, hy: number, angle: number, phase: number,
-    detach: number, frenzy: number, charge: number, flashing: boolean, phaseAge: number
+    ctx: CanvasRenderingContext2D, hx: number, hy: number, R0: number, angle: number,
+    detach: number, frenzy: number, charge: number, white: boolean, phaseAge: number, phase: number
   ) {
     const reform = phase >= 2 && phaseAge < 0.6 ? smooth(phaseAge / 0.6) : 1;
-    const R = (64 + detach * 4 + frenzy * 2) * (0.75 + 0.25 * reform);
+    const R = R0 * (0.75 + 0.25 * reform);
 
     ctx.save();
     ctx.translate(hx, hy);
     ctx.lineCap = "round";
 
-    // Dark backing disc: carves the boss out of the arena (figure-ground) before any glow.
-    ctx.fillStyle = "rgba(8, 2, 6, 0.55)";
-    ctx.beginPath();
-    ctx.arc(0, 0, R - 2, 0, TAU);
-    ctx.fill();
+    const ringColor = white ? WHITE : R3.hsl(354, 100, 60 + charge * 14 + frenzy * 6);
 
-    // Soft bloom ring.
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineWidth = 12;
-    ctx.strokeStyle = R3.hsla(352, 100, 55, 0.14 + charge * 0.16 + frenzy * 0.08);
-    ctx.beginPath();
-    ctx.arc(0, 0, R, 0, TAU);
-    ctx.stroke();
-    ctx.globalCompositeOperation = "source-over";
-
-    const ringColor = flashing ? "#ffffff" : R3.hsl(354, 100, 62 + charge * 14 + frenzy * 6);
-
-    // Main ring: whole in P1, breaks into six arcs as the boss fractures; in P3 the arcs close again under the blades.
-    const gap = detach * (1 - frenzy) * 0.28;
-    ctx.strokeStyle = ringColor;
-    ctx.lineWidth = 4;
+    // Main ring: whole in P1 (sealed), six rotating arcs in P2, closed again under the P3 saw.
+    const gap = detach * (1 - frenzy) * 0.34;
     ctx.beginPath();
     if (gap < 0.02) {
       ctx.arc(0, 0, R, 0, TAU);
@@ -248,54 +342,67 @@ export class BossVisuals {
         ctx.arc(0, 0, R, a0, a0 + TAU / 6 - gap);
       }
     }
+    ctx.strokeStyle = HALO_UNDER;
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
     // Inner hairline ring.
     ctx.lineWidth = 1.2;
-    ctx.strokeStyle = R3.hsla(0, 100, 86, 0.55);
+    ctx.strokeStyle = HALO_HAIR;
     ctx.beginPath();
     ctx.arc(0, 0, R - 7, 0, TAU);
     ctx.stroke();
 
     if (frenzy < 0.98) {
-      // P1/P2: crown studs — four diamonds in P1, six inward-pointing blades in P2.
+      // P1/P2: crown studs — four diamonds in P1, six inward-pointing teeth in P2.
       const studs = detach > 0.5 ? 6 : 4;
-      const studAlpha = 1 - frenzy;
-      ctx.globalAlpha = studAlpha;
-      ctx.fillStyle = flashing ? "#ffffff" : R3.hsl(356, 100, 70 + charge * 12);
+      ctx.globalAlpha = 1 - frenzy;
+      ctx.fillStyle = white ? WHITE : R3.hsl(356, 100, 68 + charge * 12);
+      ctx.strokeStyle = HALO_UNDER;
+      ctx.lineWidth = 2.5;
       for (let i = 0; i < studs; i++) {
         const sa = -angle * 0.6 + (i * TAU) / studs - Math.PI / 2;
         const ux = Math.cos(sa);
         const uy = Math.sin(sa);
-        const outer = R + 7;
-        const inner = R - 8 - detach * 6;
-        const w = 4.5;
+        const outer = R + 8;
+        const inner = R - 9 - detach * 6;
+        const w = 5;
         ctx.beginPath();
         ctx.moveTo(ux * outer, uy * outer);
         ctx.lineTo(ux * R - uy * w, uy * R + ux * w);
         ctx.lineTo(ux * inner, uy * inner);
         ctx.lineTo(ux * R + uy * w, uy * R - ux * w);
         ctx.closePath();
+        ctx.stroke();
         ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
 
     if (frenzy > 0.02) {
-      // P3: the halo becomes a ring of blades.
+      // P3: the halo becomes a saw of raked blades.
       const blades = 12;
-      const len = 22 * frenzy + charge * 6;
+      const len = 26 * frenzy + charge * 6;
       const half = 0.13;
-      const lightFill = flashing ? "#ffffff" : R3.hsl(354, 80, 46);
-      const darkFill = flashing ? "#ffffff" : R3.hsl(346, 70, 22);
-      const edge = R3.hsla(14, 100, 76, 0.95);
+      const lightFill = white ? WHITE : PLATE_LIGHT;
+      const darkFill = white ? WHITE : PLATE_DARK;
       for (let i = 0; i < blades; i++) {
         const ba = angle + (i * TAU) / blades;
         const c0x = Math.cos(ba - half) * R, c0y = Math.sin(ba - half) * R;
         const c1x = Math.cos(ba + half) * R, c1y = Math.sin(ba + half) * R;
         const midx = Math.cos(ba) * R, midy = Math.sin(ba) * R;
-        // Raked blade tip (leans with the spin, reads as a saw, not a sun).
         const tx = Math.cos(ba + 0.16) * (R + len), ty = Math.sin(ba + 0.16) * (R + len);
+        ctx.beginPath();
+        ctx.moveTo(c0x, c0y);
+        ctx.lineTo(tx, ty);
+        ctx.lineTo(c1x, c1y);
+        ctx.closePath();
+        ctx.strokeStyle = HALO_UNDER;
+        ctx.lineWidth = 4;
+        ctx.stroke();
         ctx.fillStyle = lightFill;
         ctx.beginPath();
         ctx.moveTo(c0x, c0y);
@@ -310,8 +417,8 @@ export class BossVisuals {
         ctx.lineTo(c1x, c1y);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = edge;
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = BLADE_HOT;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(c0x, c0y);
         ctx.lineTo(tx, ty);
@@ -322,39 +429,47 @@ export class BossVisuals {
     ctx.restore();
   }
 
-  private static computeShards(cx: number, cy: number, orbit: number, t: number, detach: number, frenzy: number, charge: number) {
+  private static computeShards(
+    cx: number, cy: number, Wv: number, Hv: number, orbitAngle: number, t: number,
+    detach: number, frenzy: number, charge: number
+  ) {
+    // Orbital blade ring: a wide tilted disc around the waist (front half lower on screen, nearer).
+    orbit.cx = cx;
+    orbit.cy = cy + 0.1 * Hv;
+    orbit.rx = (1.12 + 0.12 * frenzy) * Wv * (1 - 0.14 * charge);
+    orbit.ry = (0.38 + 0.04 * frenzy) * Wv;
+
     for (let i = 0; i < SHARDS; i++) {
       const side = i < SHARDS / 2 ? -1 : 1;
       const j = i % (SHARDS / 2);
+      const d = DOCK[j];
 
-      // Docked: folded blade wings rising behind the shoulders (P1 "sealed"). Wind-up spreads them.
-      const spread = 0.5 + j * 0.42 + charge * 0.28 * (1 - detach);
-      const dockAngle = -Math.PI / 2 + side * spread;
-      const dockLen = 50 - j * 7;
-      const baseX = cx + side * (40 + j * 3);
-      const baseY = cy - 26 + j * 17;
-      const dockX = baseX + Math.cos(dockAngle) * dockLen * 0.5;
-      const dockY = baseY + Math.sin(dockAngle) * dockLen * 0.5 + Math.sin(t * 1.6 + j) * 1.2;
+      // Docked (P1): plates clamped onto the shoulders / flanks; wind-up flares them slightly.
+      const baseAngle = d.angle - charge * 0.25 * (1 - detach);
+      const dockAngle = side > 0 ? baseAngle : Math.PI - baseAngle;
+      const dockLen = d.len * Wv;
+      const dirX = Math.cos(dockAngle);
+      const dirY = Math.sin(dockAngle);
+      const dockX = side * d.x * Wv + dirX * dockLen * 0.3;
+      const dockY = -d.y * Hv + dirY * dockLen * 0.3 + Math.sin(t * 1.6 + j) * 0.8;
 
-      // Orbit: a tilted planetary ring around the waist (front half lower on screen and nearer),
-      // so the front blades never cross the eye.
-      const th = orbit + (i * TAU) / SHARDS;
-      const rx = (74 + frenzy * 8) * (1 - 0.2 * charge);
-      const ry = 19 + frenzy * 5;
+      // Orbit (P2/P3): blades ride the ring nose-first.
+      const th = orbitAngle + (i * TAU) / SHARDS;
       const c = Math.cos(th);
       const s = Math.sin(th);
-      const ox = cx + c * rx + (frenzy > 0 ? Math.sin(t * 19 + i * 2.1) * 1.6 * frenzy : 0);
-      const oy = cy + 20 + s * ry;
-      const orbitAngle = Math.atan2(c * ry, -s * rx);
+      const ox = orbit.cx + c * orbit.rx + (frenzy > 0 ? Math.sin(t * 19 + i * 2.1) * 1.6 * frenzy : 0);
+      const oy = orbit.cy + s * orbit.ry;
+      const tangent = Math.atan2(c * orbit.ry, -s * orbit.rx);
       const orbitDepth = -s;
 
       const p = shardPoses[i];
       p.x = dockX + (ox - dockX) * detach;
       p.y = dockY + (oy - dockY) * detach;
-      p.angle = dockAngle + wrapAngle(orbitAngle - dockAngle) * detach;
-      p.depth = 0.6 + (orbitDepth - 0.6) * detach;
-      const orbitLen = (38 + frenzy * 6) * (1 - 0.14 * p.depth);
+      p.angle = dockAngle + wrapAngle(tangent - dockAngle) * detach;
+      p.depth = -0.4 + (orbitDepth + 0.4) * detach;
+      const orbitLen = (0.5 + 0.08 * frenzy) * Wv * (1 - 0.12 * orbitDepth);
       p.len = dockLen + (orbitLen - dockLen) * detach;
+      p.docked = 1 - detach;
     }
     // Painter's order for the shards themselves (far first).
     for (let i = 1; i < SHARDS; i++) {
@@ -368,49 +483,72 @@ export class BossVisuals {
     }
   }
 
-  private static drawShards(ctx: CanvasRenderingContext2D, back: boolean, phase: number, frenzy: number, flashing: boolean, glint: boolean) {
+  /** The orbit track: back half before the body, front half after it, so the ring reads as a disc. */
+  private static drawOrbitTrack(ctx: CanvasRenderingContext2D, back: boolean, detach: number) {
+    ctx.save();
+    ctx.globalAlpha = detach;
+    ctx.strokeStyle = TRACK_COLOR;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (back) ctx.ellipse(orbit.cx, orbit.cy, orbit.rx, orbit.ry, 0, Math.PI, TAU);
+    else ctx.ellipse(orbit.cx, orbit.cy, orbit.rx, orbit.ry, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private static drawShards(ctx: CanvasRenderingContext2D, back: boolean, phase: number, frenzy: number, white: boolean, glint: boolean) {
     ctx.save();
     ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     for (let n = 0; n < SHARDS; n++) {
       const p = shardPoses[shardOrder[n]];
       const isBack = p.depth > 0;
       if (isBack !== back) continue;
 
-      const shade = isBack ? 0.72 - p.depth * 0.12 : 1;
       const c = Math.cos(p.angle);
       const s = Math.sin(p.angle);
       const hl = p.len / 2;
-      const hw = Math.max(4.5, p.len * 0.2);
+      const hw = Math.max(5, p.len * (0.2 + 0.08 * p.docked));
       const tipX = p.x + c * hl, tipY = p.y + s * hl;
       const tailX = p.x - c * hl, tailY = p.y - s * hl;
       const shoulder = -0.12 * hl;
       const lx = p.x + c * shoulder - s * hw, ly = p.y + s * shoulder + c * hw;
       const rx = p.x + c * shoulder + s * hw, ry = p.y + s * shoulder - c * hw;
 
-      // Trail (frenzied orbit only): a short additive smear behind the blade.
-      if (frenzy > 0.3 && !isBack) {
+      // Motion trail along the ring (orbiting blades only).
+      if (p.docked < 0.5 && !isBack) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = R3.hsla(6, 100, 62, 0.35 * frenzy);
-        ctx.lineWidth = hw * 1.4;
-        ctx.lineCap = "round";
+        ctx.strokeStyle = TRAIL_COLOR;
+        ctx.globalAlpha = 0.6 + 0.4 * frenzy;
+        ctx.lineWidth = hw * 1.3;
         ctx.beginPath();
         ctx.moveTo(tailX, tailY);
-        ctx.lineTo(tailX - c * p.len * 0.9, tailY - s * p.len * 0.9);
+        ctx.lineTo(tailX - c * p.len * (0.6 + frenzy * 0.5), tailY - s * p.len * (0.6 + frenzy * 0.5));
         ctx.stroke();
         ctx.restore();
       }
 
-      // Armour-plate material (dark crimson facets + bright rim) so ornaments never read as glowing bullets.
-      ctx.fillStyle = flashing ? "#ffffff" : R3.hsl(352, 78, 46 * shade);
+      // Near-black outline so a blade never merges with red bullets or the spike pit.
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(rx, ry);
+      ctx.lineTo(tailX, tailY);
+      ctx.lineTo(lx, ly);
+      ctx.closePath();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = isBack ? 4 : 5.5;
+      ctx.stroke();
+
+      // Armour-plate material: light facet / dark facet.
+      ctx.fillStyle = white ? WHITE : isBack ? PLATE_LIGHT_BACK : PLATE_LIGHT;
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
       ctx.lineTo(rx, ry);
       ctx.lineTo(tailX, tailY);
       ctx.closePath();
       ctx.fill();
-
-      ctx.fillStyle = flashing ? "#ffffff" : R3.hsl(346, 70, 22 * shade);
+      ctx.fillStyle = white ? WHITE : isBack ? PLATE_DARK_BACK : PLATE_DARK;
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
       ctx.lineTo(lx, ly);
@@ -418,8 +556,8 @@ export class BossVisuals {
       ctx.closePath();
       ctx.fill();
 
-      // Light rim on the whole blade, hot leading edge.
-      ctx.strokeStyle = isBack ? R3.hsla(354, 100, 66, 0.7) : R3.hsla(356, 100, 76, 1);
+      // Red rim on the whole plate.
+      ctx.strokeStyle = isBack ? PLATE_EDGE_BACK : PLATE_EDGE;
       ctx.lineWidth = isBack ? 1.4 : 2;
       ctx.beginPath();
       ctx.moveTo(tipX, tipY);
@@ -430,16 +568,54 @@ export class BossVisuals {
       ctx.stroke();
 
       if (!isBack) {
+        // Hot cutting edge (white-hot in P3, yellow glint while winding up).
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = glint ? R3.hsla(52, 100, 82, 0.95) : phase === 3 ? R3.hsla(24, 100, 80, 0.85) : R3.hsla(0, 100, 88, 0.6);
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = glint ? BLADE_GLINT : phase === 3 ? BLADE_HOT : R3.hsla(0, 100, 86, 0.7);
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(rx, ry);
         ctx.lineTo(tipX, tipY);
         ctx.stroke();
         ctx.restore();
       }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * P3: the blazing core burning through the split crown (drawn between the outline and the halves,
+   * so it only shows through the cleft): a lens of fire widest at the core, white-hot along its spine.
+   */
+  private static drawBlaze(
+    ctx: CanvasRenderingContext2D, t: number, Wv: number, Hv: number, sx: number, sy: number,
+    yaw: number, pitch: number, coreZ: number, frenzy: number, charge: number, cx: number, cy: number
+  ) {
+    const f = R3.BOSS_FRACTURE;
+    const z = coreZ * 0.35;
+    const flicker = 0.85 + 0.15 * Math.sin(t * 31) * Math.sin(t * 13);
+    R3.projectPoint(f.x1 + (f.x1 - f.x2) * 0.1, f.y1 + (f.y1 - f.y2) * 0.1, z, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", scratch);
+    const ax = scratch.x, ay = scratch.y;
+    R3.projectPoint(f.x2, f.y2 - 0.06, z, Wv, Hv, sx, sy, yaw, pitch, 0, "feet", scratch);
+    const bx = scratch.x, by = scratch.y;
+    const dx = bx - ax, dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const px = -dy / len, py = dx / len;
+    const scale = Wv / 88;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = frenzy * flicker;
+    drawGlow(ctx, "bossCore", cx, cy, (44 + charge * 30) * scale);
+    for (let layer = 0; layer < 3; layer++) {
+      const w = (layer === 0 ? 17 : layer === 1 ? 9 : 3.5) * scale * (1 + charge * 0.4);
+      ctx.fillStyle = layer === 0 ? R3.hsla(6, 100, 55, 0.75) : layer === 1 ? R3.hsla(28, 100, 70, 0.95) : WHITE;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo(cx + px * w * 2, cy + py * w * 2, bx, by);
+      ctx.quadraticCurveTo(cx - px * w * 2, cy - py * w * 2, ax, ay);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -459,16 +635,18 @@ export class BossVisuals {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    const steps = 6;
     ctx.beginPath();
-    for (let k = 0; k <= steps; k++) {
-      const u = u0 + ((u1 - u0) * k) / steps;
-      const zig = k === 0 || k === steps ? 0 : k % 2 === 0 ? 0.022 : -0.022;
-      R3.projectPoint(f.x1 + (f.x2 - f.x1) * u + zig, f.y1 + (f.y2 - f.y1) * u, z, W, H, sx, sy, yaw, pitch, 0, "feet", scratch);
-      if (k === 0) ctx.moveTo(scratch.x, scratch.y);
-      else ctx.lineTo(scratch.x, scratch.y);
-    }
-    if (phase === 3) {
+    if (phase === 2) {
+      const steps = 6;
+      for (let k = 0; k <= steps; k++) {
+        const u = u0 + ((u1 - u0) * k) / steps;
+        const zig = k === 0 || k === steps ? 0 : k % 2 === 0 ? 0.022 : -0.022;
+        R3.projectPoint(f.x1 + (f.x2 - f.x1) * u + zig, f.y1 + (f.y2 - f.y1) * u, z, W, H, sx, sy, yaw, pitch, 0, "feet", scratch);
+        if (k === 0) ctx.moveTo(scratch.x, scratch.y);
+        else ctx.lineTo(scratch.x, scratch.y);
+      }
+    } else {
+      // P3: the split itself is the blaze; white-hot cracks spider out across both halves.
       for (const crack of P3_CRACKS) {
         const u = u0 + (u1 - u0) * crack.from;
         const bx = f.x1 + (f.x2 - f.x1) * u;
@@ -485,52 +663,55 @@ export class BossVisuals {
     }
 
     const heat = Math.min(1, pulse + charge * 0.5);
-    ctx.strokeStyle = R3.hsla(8, 100, 55, 0.22 + 0.18 * heat + (phase === 3 ? 0.1 : 0));
-    ctx.lineWidth = phase === 3 ? 11 : 8;
+    ctx.strokeStyle = R3.hsla(8, 100, 55, 0.25 + 0.2 * heat);
+    ctx.lineWidth = 9;
     ctx.stroke();
-    ctx.strokeStyle = R3.hsla(20, 100, 64, 0.45 + 0.45 * heat);
-    ctx.lineWidth = phase === 3 ? 4 : 3;
+    ctx.strokeStyle = R3.hsla(22, 100, 66, 0.55 + 0.4 * heat);
+    ctx.lineWidth = 3.5;
     ctx.stroke();
-    ctx.strokeStyle = R3.hsla(36, 100, 92, 0.9);
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = R3.hsla(40, 100, 96, 0.95);
+    ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.restore();
   }
 
-  private static drawCore(
-    ctx: CanvasRenderingContext2D, cx: number, cy: number, phase: number, t: number, charge: number,
-    flashing: boolean, winding: boolean, lookX: number, lookY: number
+  /**
+   * Diamond eye: dark socket, red-hot rim, white pupil tracking the player, bloom. `open` fades a
+   * newly opening eye in (P3's second eye).
+   */
+  private static drawEye(
+    ctx: CanvasRenderingContext2D, x: number, y: number, ew: number, eh: number,
+    lookX: number, lookY: number, winding: boolean, white: boolean, charge: number, open: number, tilt: number
   ) {
-    const flicker = 0.92 + 0.08 * Math.sin(t * 23);
+    if (open <= 0.01) return;
     ctx.save();
+    ctx.translate(x, y);
+    if (tilt !== 0) ctx.rotate(tilt);
+    x = 0;
+    y = 0;
+    ctx.globalAlpha = open;
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = winding ? 1 : 0.85;
-    drawGlow(ctx, "bossCore", cx, cy, (26 + phase * 7 + charge * 34) * flicker);
-    ctx.restore();
+    // A tight hot point (no red wash over the dark armour).
+    drawGlow(ctx, "bossCore", x, y, (12 + ew * 0.7 + charge * 26));
+    ctx.globalCompositeOperation = "source-over";
 
-    // Cyclopean diamond eye: lidded slit in P1, open in P2, blazing in P3; widens while charging.
-    const ew = 13 + phase * 2 + charge * 3;
-    const eh = (phase === 1 ? 2.6 : 4.5 + phase * 1.6) + charge * 3.5;
-    ctx.save();
-    ctx.fillStyle = "rgba(16, 2, 8, 0.94)";
+    ctx.fillStyle = EYE_SOCKET;
     ctx.beginPath();
-    ctx.moveTo(cx - ew, cy);
-    ctx.lineTo(cx, cy - eh - 2);
-    ctx.lineTo(cx + ew, cy);
-    ctx.lineTo(cx, cy + eh + 2);
+    ctx.moveTo(x - ew - 2, y);
+    ctx.lineTo(x, y - eh - 3);
+    ctx.lineTo(x + ew + 2, y);
+    ctx.lineTo(x, y + eh + 3);
     ctx.closePath();
     ctx.fill();
-
-    ctx.globalCompositeOperation = "lighter";
-    ctx.strokeStyle = flashing ? "#ffffff" : R3.hsla(12, 100, 66, 0.95);
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = white ? WHITE : EYE_RIM;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    const px = cx + lookX;
-    const py = cy + lookY * (phase === 1 ? 0.2 : 1);
-    const pw = ew * 0.42;
-    const ph = Math.max(1.4, eh * 0.75);
-    ctx.fillStyle = winding ? R3.hsl(48, 100, 90) : "#ffffff";
+    const px = x + lookX;
+    const py = y + lookY;
+    const pw = ew * 0.46;
+    const ph = Math.max(1.4, eh * 0.78);
+    ctx.fillStyle = winding ? EYE_HOT : WHITE;
     ctx.beginPath();
     ctx.moveTo(px - pw, py);
     ctx.lineTo(px, py - ph);
@@ -538,8 +719,9 @@ export class BossVisuals {
     ctx.lineTo(px, py + ph);
     ctx.closePath();
     ctx.fill();
-    ctx.globalAlpha = 0.7;
-    drawGlow(ctx, "white", px, py, 10 + charge * 8);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.6 * open;
+    drawGlow(ctx, "white", px, py, 8 + charge * 8);
     ctx.restore();
   }
 

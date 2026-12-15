@@ -159,9 +159,10 @@ export class MeleeComponent implements IEntityComponent {
   }
 
   /**
-   * Hit confirmation: 50-70ms hit-stop, a white-hot starburst (flash, glint, ring, 10 additive streaks)
-   * at the contact point and chips in the struck entity's colour. Published after takeDamage so it
-   * overrides the shorter freeze the damage event requests.
+   * Hit confirmation: 50-70ms hit-stop and a tight impact at the contact point on the target (flash
+   * <= 1.2x the player for 3 frames, cut-glint, streaks flying away from the player, chips in the
+   * struck entity's colour). Published after takeDamage so it overrides the shorter freeze the damage
+   * event requests.
    */
   private landImpact(target: BaseEntity, strikeAngle: number, hitStop: number): void {
     const events = this.owner.world.events;
@@ -174,8 +175,8 @@ export class MeleeComponent implements IEntityComponent {
       Math.abs(dirY) > 0.5
         ? target.position.y - dirY * target.size.height * 0.38
         : Math.max(target.position.y - target.size.height * 0.35, Math.min(target.position.y + target.size.height * 0.35, this.owner.position.y));
-    events.publishFx("impact", cx, cy, strikeAngle, "hsl(142, 100%, 66%)", isBoss ? 1.6 : 1.3);
-    events.publishSpark(cx, cy, strikeAngle, isBoss ? "hsl(352, 92%, 60%)" : "hsl(190, 95%, 62%)", false, 8, "line");
+    events.publishFx("impact", cx, cy, strikeAngle, "hsl(142, 100%, 66%)", isBoss ? 1.2 : 1.0);
+    events.publishSpark(cx, cy, strikeAngle, isBoss ? "hsl(352, 92%, 60%)" : "hsl(190, 95%, 62%)", false, 5, "line");
     events.publish("HIT_STOP", { duration: hitStop });
   }
 

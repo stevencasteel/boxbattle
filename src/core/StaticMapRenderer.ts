@@ -14,9 +14,14 @@ import { stonePattern, verticalRamp } from "@/core/arena/ArenaSprites";
  * frame. Interior platforms and one-way ledges are always drawn live (a handful of pattern fills)
  * so background reactivity can sit behind them and they can glow while moving.
  *
- * Morphing arena (or a mood cross-fade): the cache is NOT rebuilt per tick. The backdrop(s) are
- * blitted and the frame/pit are drawn directly from the interpolated rects; the cached map is rebuilt
- * once, after the morph settles.
+ * Morphing arena: when only interior pieces move (the frame and pit hold still) the cached map is
+ * still used, rebuilt once for the new mood. When the frame itself moves (floor slabs retreating to
+ * widen the pit) the backdrop is blitted and the frame/pit are drawn directly from the interpolated
+ * rects; the cached map is rebuilt once, after the morph settles. Both canvases are opaque so the
+ * per-frame blit is a straight copy.
+ *
+ * Every phase backdrop and stone texture is pre-warmed in idle frames long before a phase break, so
+ * the break itself never pays for a 1000x1000 bake.
  */
 export class StaticMapRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -32,7 +37,22 @@ export class StaticMapRenderer {
     this.stageCanvas = document.createElement("canvas");
     this.stageCanvas.width = UNITS.WORLD_SIZE;
     this.stageCanvas.height = UNITS.WORLD_SIZE;
-    this.stageCtx = this.stageCanvas.getContext("2d")!;
+    this.stageCtx = this.stageCanvas.getContext("2d", { alpha: false })!;
+  }
+
+  private warmStep = 0;
+
+  /**
+   * Bake one deferred asset per call (phase 2/3 backdrops, stone textures) during calm frames, so
+   * no phase break ever stalls on a full-canvas bake. Returns true while work remains.
+   */
+  public prewarm(frame: number): boolean {
+    if (this.warmStep >= 4 || frame < 20 || frame % 4 !== 0) return this.warmStep < 4;
+    const step = this.warmStep++;
+    if (step === 0) this.backdrop(2);
+    else if (step === 1) this.backdrop(3);
+    else stonePattern(this.ctx, ARENA_MOODS[step === 2 ? 2 : 3]);
+    return this.warmStep < 4;
   }
 
   private backdrop(phase: ArenaPhase): HTMLCanvasElement {
@@ -63,17 +83,17 @@ export class StaticMapRenderer {
     this.stagePhase = phase;
   }
 
-  /** Backdrop + frame + pit: cached when settled, drawn live while the crucible morphs. */
+  /** Backdrop + frame + pit: cached unless the frame itself is moving (then drawn live). */
   public renderArena(solids: readonly Rectangle[], hazards: readonly Rectangle[], fx: ArenaFX): void {
     const ctx = this.ctx;
-    if (!fx.morphing && fx.moodBlend >= 1) {
+    if ((!fx.morphing || !fx.frameMoving) && fx.moodBlend >= 1) {
       this.buildStaticCache(solids, hazards, fx.phase);
       ctx.drawImage(this.stageCanvas, 0, 0);
       return;
     }
 
-    // Live path: no cache rebuilds while stone is moving.
-    ctx.drawImage(this.backdrop(fx.prevPhase), 0, 0);
+    // Live path: no cache rebuilds while the frame is moving.
+    ctx.drawImage(this.backdrop(fx.moodBlend >= 1 ? fx.phase : fx.prevPhase), 0, 0);
     if (fx.moodBlend < 1 && fx.phase !== fx.prevPhase) {
       ctx.globalAlpha = fx.moodBlend;
       ctx.drawImage(this.backdrop(fx.phase), 0, 0);

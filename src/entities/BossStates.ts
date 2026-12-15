@@ -14,11 +14,43 @@ const TAU = Math.PI * 2;
 /** Lethal projectile colours: always the red family (white-hot cores are added by the renderer). */
 const BOSS_SHARD = "hsl(352, 92%, 58%)";
 const BOSS_CRIMSON = "hsl(346, 88%, 52%)";
-/** Launch radius of radial patterns; the telegraph lanes start here. */
-/** Ring attacks launch (and telegraph) just outside the 88px boss body and its blade ornaments. */
-const RING_LAUNCH = 92;
-/** Phase 3 widens the GAP_RING gap a touch: three rings must share one readable lane. */
+/** Ring attacks launch (and telegraph) just outside the boss body and its blade ornaments. */
+const RING_LAUNCH = 96;
+/** Phase 3 crown is larger, so its rings start a little further out. */
+const RING_LAUNCH_P3 = 104;
+/** Phase 3 widens the GAP_RING gap a touch: three rings and the spiral must share one readable lane. */
 const GAP_P3 = 0.3;
+/** Telegraph lane width = the visual width of a ring needle (see ProjectileStrategy needle scale). */
+const RING_LANE_WIDTH = 17;
+
+/**
+ * Ring attacks no longer fire from the floor next to a wall (half the ring was eaten by the floor and
+ * the gap was invisible). The boss rises to a hover anchor in open air, holds there for the commit,
+ * then glides back to the ground. Anchors per phase layout sit between platforms (see GauntletStages):
+ *   P1/P2 y = 520: below the dissolving step (bottom 446-456), above the bridge / right bastion (600+).
+ *   P3    y = 440: below the dissolving steps (bottom 346), above the centre pogo anchor (560).
+ */
+const HOVER_ATTACKS: ReadonlySet<string> = new Set(["OMNI_BURST", "APHELION_RING", "GAP_RING"]);
+const HOVER_RISE = 0.3;
+const HOVER_RETURN = 0.42;
+const HOVER_X_MIN = 320;
+const HOVER_X_MAX = 680;
+
+/** Phase 3 GAP_RING layers (all respect the one telegraphed gap). */
+const P3_RING_COUNT = 30;
+const P3_RING_SPEED = 360;
+const P3_RING_INTERVAL = 0.24;
+const P3_SPIRAL_ARMS = 2;
+const P3_SPIRAL_SHOTS = 12;
+const P3_SPIRAL_INTERVAL = 0.07;
+const P3_SPIRAL_SPEED = 215;
+const P3_SPIRAL_SPIN = 2.3;
+const P3_WALL_SPEEDS: ReadonlyArray<number> = [165, 215, 265, 315];
+
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+const clamp01 = (v: number) => clamp(v, 0, 1);
+
+type HoverStage = "none" | "rise" | "hold" | "return";
 
 export abstract class BossState implements IState {
   protected owner: Boss;
@@ -218,6 +250,17 @@ export class BossAttackState extends BossState implements IBossAttackState {
   private lockedY: number = 0;
   /** Radial patterns lock their rotation at wind-up so the telegraph lanes are exact. */
   private lockedRotation: number = 0;
+  /** Where radial patterns launch from (the hover anchor for ring attacks, else the boss). */
+  private originX: number = 0;
+  private originY: number = 0;
+
+  // Hover flight for ring attacks (see HOVER_ATTACKS).
+  private hoverStage: HoverStage = "none";
+  private hoverT = 0;
+  private hoverFromX = 0;
+  private hoverFromY = 0;
+  private hoverHomeX = 0;
+  private hoverHomeY = 0;
 
   constructor(owner: Boss) {
     super(owner);
@@ -227,13 +270,137 @@ export class BossAttackState extends BossState implements IBossAttackState {
     return !this.committed;
   }
 
+  /** True while the boss is airborne on a scripted ring-attack hover (rise, hold or return). */
+  public get isHovering(): boolean {
+    return this.hoverStage !== "none";
+  }
+
   public getBoss(): Boss {
     return this.owner;
   }
 
   private get telegraphTime(): number {
     const phase = this.owner.currentPhase;
+    // Ring attacks include the rise to the hover anchor, so they get a longer (still fair) wind-up.
+    if (HOVER_ATTACKS.has(this.attackType)) return phase === 3 ? 0.66 : phase === 2 ? 0.7 : 0.75;
     return phase === 3 ? 0.4 : phase === 2 ? 0.47 : 0.55;
+  }
+
+  private ringLaunch(): number {
+    return this.owner.currentPhase >= 3 ? RING_LAUNCH_P3 : RING_LAUNCH;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Hover anchor: rise -> hold (commit) -> glide home.
+  // ---------------------------------------------------------------------------
+  private beginHover() {
+    const boss = this.owner;
+    const phase = boss.currentPhase;
+    const bx = boss.position.x;
+    const by = boss.position.y;
+    // Drift toward the arena centre (more strongly in phase 3, where the crown presides top-centre).
+    const pull = phase >= 3 ? 0.3 : 0.5;
+    let ax = clamp(500 + (bx - 500) * pull, HOVER_X_MIN, HOVER_X_MAX);
+    const ay = phase >= 3 ? 440 : 520;
+    // Never arrive on top of the player.
+    const player = boss.world.player;
+    if (player && !player.isDead) {
+      const dx = player.position.x - ax;
+      if (Math.abs(dx) < 120 && Math.abs(player.position.y - ay) < 110) {
+        ax = clamp(ax - (dx >= 0 ? 1 : -1) * 170, HOVER_X_MIN, HOVER_X_MAX);
+      }
+    }
+
+    this.originX = ax;
+    this.originY = ay;
+    this.hoverFromX = bx;
+    this.hoverFromY = by;
+    this.hoverT = 0;
+    this.hoverStage = "rise";
+    this.hoverHomeX = this.safeLandingX(bx);
+    this.hoverHomeY = by;
+    boss.physics.kinematic = true;
+    boss.physics.isGrounded = false;
+
+    const feetY = by + boss.size.height / 2;
+    boss.world.events.publishDust(bx, feetY);
+    boss.world.events.publishSpark(bx, feetY, -Math.PI / 2, BOSS_SHARD, false, 10, "line");
+    setVec(boss.visualScale, 0.8, 1.25);
+  }
+
+  /** Landing x that is on solid floor (never over the spike pit) and inside the walls. */
+  private safeLandingX(x: number): number {
+    const boss = this.owner;
+    const halfW = boss.size.width / 2;
+    let out = clamp(x, 40 + halfW + 2, 960 - halfW - 2);
+    for (const h of boss.world.physicsWorld.hazards) {
+      if (out + halfW <= h.x || out - halfW >= h.x + h.width) continue;
+      const toLeft = out - h.x;
+      const toRight = h.x + h.width - out;
+      out = toLeft < toRight ? h.x - halfW - 6 : h.x + h.width + halfW + 6;
+    }
+    return clamp(out, 40 + halfW + 2, 960 - halfW - 2);
+  }
+
+  private updateHover(dt: number) {
+    if (this.hoverStage === "none") return;
+    const boss = this.owner;
+    this.hoverT += dt;
+    let tx: number;
+    let ty: number;
+    if (this.hoverStage === "rise") {
+      const k = clamp01(this.hoverT / HOVER_RISE);
+      // easeOutBack: a decisive launch that settles onto the anchor.
+      const c = 1.4;
+      const e = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);
+      tx = this.hoverFromX + (this.originX - this.hoverFromX) * e;
+      ty = this.hoverFromY + (this.originY - this.hoverFromY) * e;
+      if (k >= 1) {
+        this.hoverStage = "hold";
+        this.hoverT = 0;
+      }
+    } else if (this.hoverStage === "hold") {
+      tx = this.originX;
+      ty = this.originY + Math.sin(this.hoverT * 5.5) * 3;
+    } else {
+      const k = clamp01(this.hoverT / HOVER_RETURN);
+      const e = k * k * (3 - 2 * k);
+      tx = this.originX + (this.hoverHomeX - this.originX) * e;
+      ty = this.originY + (this.hoverHomeY - 2 - this.originY) * e;
+      if (k >= 1) {
+        boss.position.x = tx;
+        boss.position.y = ty;
+        this.endHover(true);
+        return;
+      }
+    }
+    boss.velocity.x = (tx - boss.position.x) / dt;
+    boss.velocity.y = (ty - boss.position.y) / dt;
+  }
+
+  private startHoverReturn() {
+    if (this.hoverStage !== "hold" && this.hoverStage !== "rise") return;
+    // Return from wherever the boss is (a rise can be cut short by a very short pattern).
+    this.originX = this.owner.position.x;
+    this.originY = this.owner.position.y;
+    this.hoverStage = "return";
+    this.hoverT = 0;
+  }
+
+  private endHover(landed: boolean) {
+    if (this.hoverStage === "none") return;
+    this.hoverStage = "none";
+    const boss = this.owner;
+    boss.physics.kinematic = false;
+    if (landed) {
+      boss.velocity.x = 0;
+      boss.velocity.y = 240;
+      setVec(boss.visualScale, 1.22, 0.8);
+      setVec(boss.targetVisualScale, 1.0, 1.0);
+      const feetY = boss.position.y + boss.size.height / 2;
+      boss.world.events.publishDust(boss.position.x, feetY + 2);
+      boss.world.events.publish("CAMERA_SHAKE", { amplitude: 5, duration: 0.14 });
+    }
   }
 
   public enter(): void {
@@ -272,9 +439,17 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
     this.attackType = pattern.id;
     pattern.configure(this);
+    if (pattern.id === "GAP_RING" && this.owner.currentPhase >= 3) {
+      // The phase 3 climax holds the anchor while the spiral layer finishes unwinding.
+      this.durationTimer = Math.max(this.durationTimer, 1.55);
+    }
 
     this.committed = false;
     this.windupTimer = this.telegraphTime;
+    this.originX = this.owner.position.x;
+    this.originY = this.owner.position.y;
+    this.endHover(false);
+    if (HOVER_ATTACKS.has(pattern.id)) this.beginHover();
     this.beginWindup();
   }
 
@@ -286,15 +461,17 @@ export class BossAttackState extends BossState implements IBossAttackState {
     const player = boss.world.player;
     if (!player) return;
     const t = this.windupTimer;
-    const bx = boss.position.x;
-    const by = boss.position.y;
+    // Radial patterns telegraph (and later launch) from the hover anchor, not where the boss stands now.
+    const bx = this.originX;
+    const by = this.originY;
     const tg = boss.world.telegraphs;
+    const launch = this.ringLaunch();
 
     this.lockedX = player.position.x;
     this.lockedY = player.position.y;
     this.lockedAngle = TrigLUT.atan2(player.position.y - by, player.position.x - bx);
 
-    setVec(boss.targetVisualScale, 1.18, 0.82);
+    if (!this.isHovering) setVec(boss.targetVisualScale, 1.18, 0.82);
     boss.world.events.publish("BOSS_TELEGRAPH", undefined);
 
     const sightline = (len: number, width: number) =>
@@ -314,29 +491,43 @@ export class BossAttackState extends BossState implements IBossAttackState {
       case "OMNI_BURST": {
         const count = this.omniCount();
         this.lockedRotation = TrigLUT.randomGameplay() * (TAU / count);
-        tg.warn({ kind: "ring", x: bx, y: by, radius: RING_LAUNCH, spokes: count, spokeOffset: this.lockedRotation }, t);
+        tg.warn({ kind: "ring", x: bx, y: by, radius: launch, spokes: count, spokeOffset: this.lockedRotation, laneWidth: RING_LANE_WIDTH }, t);
         break;
       }
       case "SATELLITE_TAX":
-        tg.warn({ kind: "ring", x: bx, y: by, radius: RING_LAUNCH, spokes: 6, spokeOffset: 0 }, t);
+        tg.warn({ kind: "ring", x: bx, y: by, radius: RING_LAUNCH, spokes: 6, spokeOffset: 0, laneWidth: 20 }, t);
         break;
       case "GAP_RING": {
+        // Aim the gap where the player will be when the lead ring arrives, not where it stands now.
         const leadTime = 0.3;
         const predX = player.position.x + player.velocity.x * leadTime;
         const predY = player.position.y + player.velocity.y * leadTime;
         this.lockedAngle = TrigLUT.atan2(predY - by, predX - bx);
         tg.warn(
-          { kind: "ring", x: bx, y: by, radius: RING_LAUNCH, gapAngle: this.lockedAngle, gapWidth: this.gapRingGap(), spokes: this.gapRingCount(), spokeOffset: 0 },
+          {
+            kind: "ring",
+            x: bx,
+            y: by,
+            radius: launch,
+            gapAngle: this.lockedAngle,
+            gapWidth: this.gapRingGap(),
+            spokes: this.gapRingCount(),
+            spokeOffset: 0,
+            laneWidth: RING_LANE_WIDTH,
+          },
           t
         );
         break;
       }
       case "APHELION_RING":
-        tg.warn({ kind: "ring", x: bx, y: by, radius: RING_LAUNCH, gapAngle: this.lockedAngle, gapWidth: 0.45, spokes: 20, spokeOffset: 0 }, t);
+        tg.warn(
+          { kind: "ring", x: bx, y: by, radius: launch, gapAngle: this.lockedAngle, gapWidth: 0.45, spokes: 20, spokeOffset: 0, laneWidth: RING_LANE_WIDTH },
+          t
+        );
         break;
       case "FAN_BURST": {
         const fan = this.fanSpec();
-        tg.warn({ kind: "fan", x: bx, y: by, angle: this.lockedAngle, spread: fan.spread, count: fan.count }, t);
+        tg.warn({ kind: "fan", x: bx, y: by, angle: this.lockedAngle, spread: fan.spread, count: fan.count, laneWidth: RING_LANE_WIDTH }, t);
         break;
       }
       case "VOLLEY":
@@ -435,8 +626,12 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
     if (!this.committed) {
       this.windupTimer -= dt;
-      // Slow forward creep during the wind-up keeps the boss feeling alive without moving the threat.
-      this.owner.velocity.x *= 0.85;
+      if (this.isHovering) {
+        this.updateHover(dt);
+      } else {
+        // Slow forward creep during the wind-up keeps the boss feeling alive without moving the threat.
+        this.owner.velocity.x *= 0.85;
+      }
       if (this.windupTimer <= 0) {
         this.committed = true;
         setVec(this.owner.visualScale, 0.86, 1.16);
@@ -447,6 +642,12 @@ export class BossAttackState extends BossState implements IBossAttackState {
     }
 
     this.durationTimer -= dt;
+    if (this.isHovering) {
+      if (this.hoverStage !== "return" && this.durationTimer <= HOVER_RETURN) this.startHoverReturn();
+      this.updateHover(dt);
+      // Stay in the attack until the boss is back on its feet.
+      if (this.durationTimer <= 0 && this.isHovering) return;
+    }
     if (!player || player.isDead) return;
 
     if (this.volleyCount > 0) {
@@ -548,7 +749,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
   /** Phase 3 GAP_RING is a triple ring; the lane telegraph shows the lead ring's 30 lanes. */
   private gapRingCount(): number {
-    return this.owner.currentPhase === 3 ? 30 : 18;
+    return this.owner.currentPhase === 3 ? P3_RING_COUNT : 18;
   }
 
   private gapRingGap(): number {
@@ -579,23 +780,33 @@ export class BossAttackState extends BossState implements IBossAttackState {
   /** Launch punch for radial patterns: a white-hot flash and a ring that rides out with the shards. */
   private launchShockwave(scale: number) {
     const boss = this.owner;
-    boss.world.events.publishFx("shockwave", boss.position.x, boss.position.y, 0, BOSS_SHARD, scale);
+    boss.world.events.publishFx("shockwave", this.originX, this.originY, 0, BOSS_SHARD, scale);
   }
 
   /**
-   * Spawn one shard of a radial pattern at the launch radius. Shards that would hit the floor or a
-   * wall within a couple of frames are skipped: they could never threaten anyone and only burst into
-   * noise at the boss's feet.
+   * Spawn one shard of a radial pattern at the launch radius around the launch origin. Shards that
+   * would hit the floor or a wall within a couple of frames are skipped: they could never threaten
+   * anyone and only burst into noise at the boss's feet.
    */
-  private spawnRadial(dirX: number, dirY: number, speed: number, life: number, color: string) {
+  private spawnRadial(
+    dirX: number,
+    dirY: number,
+    speed: number,
+    life: number,
+    color: string,
+    kind = "needle",
+    ox = this.originX,
+    oy = this.originY
+  ) {
     const boss = this.owner;
-    const x = boss.position.x + dirX * RING_LAUNCH;
-    const y = boss.position.y + dirY * RING_LAUNCH;
+    const launch = this.ringLaunch();
+    const x = ox + dirX * launch;
+    const y = oy + dirY * launch;
     const solids = boss.world.physicsWorld.solids;
     const pw = boss.world.physicsWorld;
     if (pw.isOverlapping(x + dirX * 10, y + dirY * 10, 10, 10, solids)) return;
     if (pw.isOverlapping(x + dirX * 34, y + dirY * 34, 10, 10, solids)) return;
-    boss.world.spawnProjectile(x, y, dirX, dirY, "boss", 1, speed, life, color, "needle");
+    boss.world.spawnProjectile(x, y, dirX, dirY, "boss", 1, speed, life, color, kind);
   }
 
   private fireFanBurst() {
@@ -641,21 +852,35 @@ export class BossAttackState extends BossState implements IBossAttackState {
     proj.size = { width: 16, height: 16 };
   }
 
-  private fireRingWithGap(projCount: number, gapWidth: number, speed: number, life: number, color: string, offset: number) {
+  private fireRingWithGap(
+    projCount: number,
+    gapWidth: number,
+    speed: number,
+    life: number,
+    color: string,
+    offset: number,
+    ox = this.originX,
+    oy = this.originY
+  ) {
     const angleStep = (Math.PI * 2) / projCount;
     for (let i = 0; i < projCount; i++) {
       const angle = offset + i * angleStep;
       let diff = Math.abs(angle - this.lockedAngle) % (Math.PI * 2);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
       if (diff < gapWidth) continue;
-      this.spawnRadial(Math.cos(angle), Math.sin(angle), speed, life, color);
+      this.spawnRadial(Math.cos(angle), Math.sin(angle), speed, life, color, "needle", ox, oy);
     }
   }
 
   /**
-   * GAP_RING escalates with the phase. Phases 1-2: one 18-shard ring. Phase 3: three concentric
-   * 30-shard rings fired 0.1s apart (offset by half and quarter steps) — up to 90 shards that all
-   * respect the same telegraphed gap, so the answer stays readable while the screen fills.
+   * GAP_RING escalates with the phase. Phases 1-2: one 18-shard ring. Phase 3 (the climax) is a
+   * designed three-layer field launched from the hover anchor, every layer respecting the one
+   * telegraphed gap so a single readable corridor stays open while the arena fills:
+   *   1. three concentric 30-shard needle rings, 0.24s apart (offset by half and quarter steps);
+   *   2. lane walls: four staggered shards on each gap edge that string out into two straight lines,
+   *      framing the safe corridor;
+   *   3. a slow two-arm orb spiral behind the rings that fills the interior, its arms sweeping only
+   *      the half-planes either side of the corridor (never into it).
    */
   private fireGapRing() {
     const boss = this.owner;
@@ -664,17 +889,47 @@ export class BossAttackState extends BossState implements IBossAttackState {
       this.launchShockwave(1.1);
       return;
     }
-    const n = this.gapRingCount();
+    const n = P3_RING_COUNT;
     const step = TAU / n;
-    // Equal speeds keep the three waves evenly spaced: they read as concentric rings, not noise.
-    this.fireRingWithGap(n, GAP_P3, 400, 4.0, BOSS_SHARD, 0);
+    const gapA = this.lockedAngle;
+    const ox = this.originX;
+    const oy = this.originY;
+    const tg = boss.world.telegraphs;
+
+    // Layer 1: rings. Equal speeds keep the waves evenly spaced: concentric rings, not noise.
+    this.fireRingWithGap(n, GAP_P3, P3_RING_SPEED, 4.0, BOSS_SHARD, 0, ox, oy);
     this.launchShockwave(1.5);
-    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 9, duration: 0.25 });
+    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 9, duration: 0.2 });
     for (let k = 1; k <= 2; k++) {
-      boss.world.telegraphs.schedule(k * 0.1, () => {
+      tg.schedule(k * P3_RING_INTERVAL, () => {
         if (boss.isDead) return;
-        this.fireRingWithGap(n, GAP_P3, 400, 4.0, k === 1 ? BOSS_CRIMSON : BOSS_SHARD, k === 1 ? step / 2 : step / 4);
-        boss.world.events.publishBlast(boss.position.x, boss.position.y, BOSS_SHARD);
+        this.fireRingWithGap(n, GAP_P3, P3_RING_SPEED, 4.0, k === 1 ? BOSS_CRIMSON : BOSS_SHARD, k === 1 ? step / 2 : step / 4, ox, oy);
+        boss.world.events.publishFx("shockwave", ox, oy, 0, BOSS_SHARD, 0.9);
+      });
+    }
+
+    // Layer 2: lane walls hugging both gap edges.
+    for (let side = -1; side <= 1; side += 2) {
+      const a = gapA + side * (GAP_P3 + 0.05);
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      for (const speed of P3_WALL_SPEEDS) this.spawnRadial(dx, dy, speed, 4.0, BOSS_CRIMSON, "needle", ox, oy);
+    }
+
+    // Layer 3: two-arm spiral. Arms start 0.68 rad past the gap and sweep ~1.8 rad, so arm A stays in
+    // (gap + 0.68, gap + 2.45) and arm B in (gap + 3.82, gap + 5.59): neither ever crosses the corridor.
+    for (let i = 0; i < P3_SPIRAL_SHOTS; i++) {
+      const t = 0.05 + i * P3_SPIRAL_INTERVAL;
+      tg.schedule(t, () => {
+        if (boss.isDead) return;
+        const base = gapA + 0.68 + (t - 0.05) * P3_SPIRAL_SPIN;
+        for (let arm = 0; arm < P3_SPIRAL_ARMS; arm++) {
+          const a = base + (arm * TAU) / P3_SPIRAL_ARMS;
+          let diff = Math.abs(a - gapA) % TAU;
+          if (diff > Math.PI) diff = TAU - diff;
+          if (diff < GAP_P3 + 0.12) continue;
+          this.spawnRadial(Math.cos(a), Math.sin(a), P3_SPIRAL_SPEED, 4.5, BOSS_SHARD, "orb", ox, oy);
+        }
       });
     }
   }
@@ -830,6 +1085,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
 
   public exit(): void {
     this.committed = true;
+    // Interrupted mid-air (phase break, death, retry): hand the body back to normal physics.
+    this.endHover(false);
   }
 }
 

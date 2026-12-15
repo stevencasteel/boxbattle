@@ -18,19 +18,20 @@ import {
   drawChromaFringe,
   drawFlash,
   drawGrindSparks,
+  drawMorphPreview,
   drawReactiveBackdrop,
   drawShockwave,
   drawVignettePulse,
   drawWipePops,
+  prewarmArenaFx,
 } from "@/core/arena/ArenaFxRenderer";
 import { drawSpikeHeat } from "@/core/arena/SpikePit";
 import { drawDashGate, drawDissolvePlatform, drawPogoPost } from "@/core/arena/TraversalPropRenderer";
 import { drawTitleCard } from "@/core/arena/TitleCard";
-import { glowSprite, stonePattern } from "@/core/arena/ArenaSprites";
+import { bakedLayer, glowSprite, stonePattern } from "@/core/arena/ArenaSprites";
 
-/** Note names for the C Dorian ladder the hit-confirm SFX climbs (see MUSIC_ARCHITECTURE.txt). */
-const DORIAN_NOTE_NAMES = ["C", "D", "E♭", "F", "G", "A", "B♭", "C", "D", "E♭", "F", "G"];
-const COMBO_LABELS = DORIAN_NOTE_NAMES.map((n) => "CHAIN · " + n);
+/** Scale degrees of the C Dorian ladder the hit-confirm SFX climbs (see MUSIC_ARCHITECTURE.txt). */
+const DORIAN_DEGREES = 7;
 const COMBO_TEXT: string[] = [];
 const comboText = (n: number) => COMBO_TEXT[n] ?? (COMBO_TEXT[n] = "×" + n);
 
@@ -40,8 +41,28 @@ const FONT_COMBO_LABEL = "700 13px " + SANS;
 const FONT_PAUSE = "900 44px " + SANS;
 const FONT_PAUSE_HINT = "700 18px " + SANS;
 const S = UNITS.WORLD_SIZE;
-/** Colour of the frame stone outside the cached map (exposed by screen shake at the canvas edge). */
-const BEZEL_FILL = "hsl(216, 9%, 12%)";
+/** Frame stone painted past the canvas edge, in world space, so screen shake never exposes a seam. */
+const SHAKE_MARGIN = 32;
+/** Fixed (unshaken) inner lip of the cabinet screen: the stone recedes into the bezel. */
+const LIP = 14;
+
+/** Screen-space inner shadow along the canvas border, baked once and blitted as four thin strips. */
+function lipLayer(): HTMLCanvasElement {
+  return bakedLayer("screen-lip", (ctx, size) => {
+    const band = (x0: number, y0: number, x1: number, y1: number, x: number, y: number, w: number, h: number) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, "rgba(0, 0, 0, 0.72)");
+      g.addColorStop(0.5, "rgba(0, 0, 0, 0.26)");
+      g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h);
+    };
+    band(0, 0, 0, LIP, 0, 0, size, LIP);
+    band(0, size, 0, size - LIP, 0, size - LIP, size, LIP);
+    band(0, 0, LIP, 0, 0, 0, LIP, size);
+    band(size, 0, size - LIP, 0, size - LIP, 0, LIP, size);
+  });
+}
 
 export class WorldRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -50,6 +71,9 @@ export class WorldRenderer {
   private particleRenderer: ParticleRenderer;
   /** Simulation-clocked arena spectacle, ticked by the Engine and read here. */
   public readonly fx = new ArenaFX();
+  /** Rendered frame count (drives idle-time pre-warming of phase assets). */
+  private frame = 0;
+  private warming = true;
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
@@ -84,22 +108,50 @@ export class WorldRenderer {
   }
 
   /**
-   * Screen shake translates the world; paint the strips it uncovers at the canvas edge with the same
-   * stone so the frame reads as one continuous mass (no smeared stale pixels, no flat seam).
+   * Screen shake translates the world. Called inside the shake translate: continue the frame stone
+   * past the canvas edge in WORLD space, so the uncovered strip is the same masonry, aligned to the
+   * same joints (no flat bezel colour, no seam, no stale pixels). Sized to the actual offset.
    */
   private fillShakeStrips(dx: number, dy: number, pattern: CanvasPattern) {
     if (dx === 0 && dy === 0) return;
+    const m = Math.min(SHAKE_MARGIN, Math.max(Math.abs(dx), Math.abs(dy)) + 2);
     const ctx = this.ctx;
     ctx.fillStyle = pattern;
-    if (dx > 0) ctx.fillRect(0, 0, dx, S);
-    else if (dx < 0) ctx.fillRect(S + dx, 0, -dx, S);
-    if (dy > 0) ctx.fillRect(0, 0, S, dy);
-    else if (dy < 0) ctx.fillRect(0, S + dy, S, -dy);
+    if (dx > 0) ctx.fillRect(-m, -m, m, S + m * 2);
+    else if (dx < 0) ctx.fillRect(S, -m, m, S + m * 2);
+    if (dy > 0) ctx.fillRect(0, -m, S, m);
+    else if (dy < 0) ctx.fillRect(0, S, S, m);
+  }
+
+  /** Fixed inner lip at the canvas border (screen space): frames the arena like a cabinet screen. */
+  private drawScreenLip() {
+    const ctx = this.ctx;
+    const layer = lipLayer();
+    ctx.drawImage(layer, 0, 0, S, LIP, 0, 0, S, LIP);
+    ctx.drawImage(layer, 0, S - LIP, S, LIP, 0, S - LIP, S, LIP);
+    ctx.drawImage(layer, 0, LIP, LIP, S - LIP * 2, 0, LIP, LIP, S - LIP * 2);
+    ctx.drawImage(layer, S - LIP, LIP, LIP, S - LIP * 2, S - LIP, LIP, LIP, S - LIP * 2);
+  }
+
+  /** Small procedural eighth note (head, stem, flag): a pitch cue that can never read as a grade. */
+  private drawNoteGlyph(x: number, y: number) {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 4.6, 3.4, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(x + 3.2, y - 15, 1.8, 15);
+    ctx.beginPath();
+    ctx.moveTo(x + 5, y - 15);
+    ctx.quadraticCurveTo(x + 6, y - 9, x + 11, y - 6);
+    ctx.quadraticCurveTo(x + 7, y - 9.5, x + 5, y - 10.5);
+    ctx.closePath();
+    ctx.fill();
   }
 
   /**
-   * Airborne combo readout (screen space, on a plate). Mirrors the Dorian scale-degree the hit SFX
-   * is pitched to, so the number on screen and the rising pitch you hear tell the same story.
+   * Airborne combo readout (screen space, on a plate): "×N" over "CHAIN ♪". The eighth note climbs
+   * a step with each Dorian scale degree the hit SFX is pitched to, so the readout and the rising
+   * pitch tell the same story without printing a note letter (which read like a letter grade).
    */
   private renderComboReadout(t: number) {
     const fx = this.fx;
@@ -158,12 +210,14 @@ export class WorldRenderer {
     ctx.fillText(comboText(shown), 0, 0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.font = FONT_COMBO_LABEL;
-    ctx.letterSpacing = "3px";
+    ctx.letterSpacing = "4px";
     ctx.fillStyle = "hsl(142, 55%, 76%)";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(COMBO_LABELS[shown % COMBO_LABELS.length], cx, cy + 28);
+    ctx.fillText("CHAIN", cx - 10, cy + 29);
     ctx.letterSpacing = "0px";
+    const degree = (shown - 2) % DORIAN_DEGREES;
+    this.drawNoteGlyph(cx + 38, cy + 34 - degree * 1.4);
     ctx.restore();
   }
 
@@ -214,18 +268,25 @@ export class WorldRenderer {
     const nowTime = performance.now();
     const mood = this.staticMap.activeMood(fx);
 
-    // Frame: clear the whole canvas at identity so screen shake never smears stale edge strips.
+    // Idle-time pre-warming: phase backdrops, textures and FX layers bake long before a phase break.
+    this.frame++;
+    if (this.warming) {
+      const a = this.staticMap.prewarm(this.frame);
+      const b = prewarmArenaFx(this.frame);
+      this.warming = a || b;
+    }
+
+    // Frame: the opaque arena map covers the whole canvas every frame; under screen shake the
+    // uncovered edge is filled with the same frame stone in world space (no full-canvas clear).
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     const shakeX = Math.round(Camera.offsetX);
     const shakeY = Math.round(Camera.offsetY);
-    ctx.fillStyle = BEZEL_FILL;
-    ctx.fillRect(0, 0, S, S);
-    this.fillShakeStrips(shakeX, shakeY, stonePattern(ctx, mood));
 
     ctx.save();
     ctx.translate(shakeX, shakeY);
+    this.fillShakeStrips(shakeX, shakeY, stonePattern(ctx, mood));
 
     // ---- Arena layers ------------------------------------------------------------
     this.staticMap.renderArena(solids, hazards, fx);
@@ -239,6 +300,7 @@ export class WorldRenderer {
     drawVignettePulse(ctx, fx, ARENA_MOODS[fx.phase], t);
     drawAmbientMotes(ctx, mood, t);
     this.staticMap.renderPlatformShadows(solids, onewayPlatforms);
+    drawMorphPreview(ctx, fx);
     ctx.restore();
 
     this.staticMap.renderInteriorPlatforms(solids, fx);
@@ -302,6 +364,7 @@ export class WorldRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
+    this.drawScreenLip();
     drawFlash(ctx, fx);
     this.renderComboReadout(t);
     drawTitleCard(ctx, fx);

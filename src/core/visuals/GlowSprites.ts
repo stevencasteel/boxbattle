@@ -5,7 +5,7 @@
  * per-frame gradient allocation. Colour roles follow the chromatic grammar: red = boss, green = player,
  * cyan = minion logic, yellow = telegraph accent only, white = impact.
  */
-export type GlowKind = "boss" | "bossCore" | "telegraph" | "player" | "minion" | "white" | "molten";
+export type GlowKind = "boss" | "bossCore" | "telegraph" | "player" | "minion" | "white" | "molten" | "shadow";
 
 const SIZE = 128;
 const cache = new Map<GlowKind, HTMLCanvasElement>();
@@ -45,6 +45,13 @@ const STOPS: Record<GlowKind, ReadonlyArray<[number, string]>> = {
     [0, "rgba(255, 255, 255, 1)"],
     [0.3, "rgba(255, 255, 255, 0.55)"],
     [1, "rgba(255, 255, 255, 0)"],
+  ],
+  /** Near-black backing halo (draw with source-over): carves a silhouette out of busy/red backgrounds. */
+  shadow: [
+    [0, "rgba(3, 1, 5, 0.9)"],
+    [0.45, "rgba(4, 1, 6, 0.78)"],
+    [0.75, "rgba(4, 1, 6, 0.32)"],
+    [1, "rgba(4, 1, 6, 0)"],
   ],
   molten: [
     [0, "rgba(255, 245, 225, 1)"],

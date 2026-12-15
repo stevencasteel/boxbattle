@@ -162,7 +162,7 @@ export class BattleDirector {
                 triggerTime: e.t,
                 action: () => {
                     events.publishFx("burst", bx + e.ox * bw, by + e.oy * bh, 0, BOSS_RED, e.scale);
-                    events.publish("CAMERA_SHAKE", { amplitude: e.shake, duration: 1.2 });
+                    events.publish("CAMERA_SHAKE", { amplitude: e.shake, duration: 0.32 });
                 },
             });
         }
@@ -191,7 +191,7 @@ export class BattleDirector {
                 events.publishFx("burst", bx, by, 0, BOSS_RED, 2.2);
                 events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 1.4);
                 events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 1.0);
-                events.publish("CAMERA_SHAKE", { amplitude: 44, duration: 0.9 });
+                events.publish("CAMERA_SHAKE", { amplitude: 44, duration: 0.45 });
                 events.publish("HIT_STOP", { duration: 0.1 });
                 this.audio.playBossExplosion();
             },

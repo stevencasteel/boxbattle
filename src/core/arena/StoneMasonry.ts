@@ -4,8 +4,9 @@
  * Stone is textured ashlar with top-down lighting: lit walkable rims, shadowed undersides, an
  * engraved groove inside the frame and ambient-occlusion pools beneath floating platforms.
  * Only edges that actually face open air receive bevel/rim treatment (computed analytically),
- * so adjoining blocks read as one mass. Molten seams appear from phase 2; while the arena morphs,
- * moving masses glow white/red-hot along their outlines.
+ * so adjoining blocks read as one mass. From phase 2 the slabs carry structural fractures that are
+ * pure value (a dark cut with a pale catch-light, never a glowing hue: red belongs to the boss and
+ * to lethal things only). While the arena morphs, moving masses glow white-hot along their outlines.
  *
  * Nothing here allocates per call beyond path building: gradients are pre-baked sprites.
  */
@@ -16,6 +17,10 @@ import { stonePattern, verticalRamp } from "./ArenaSprites";
 
 const S = UNITS.WORLD_SIZE;
 const CHAMFER = 6;
+/** White-hot (not red-hot) morph glow: grinding stone must never compete with boss red. */
+const HOT_OUTER = "rgb(176, 188, 214)";
+const HOT_MID = "rgb(226, 230, 240)";
+const HOT_CORE = "rgb(255, 255, 255)";
 
 // Scratch storage for exposed-edge interval maths (no per-frame allocation).
 const coverStart = new Float64Array(32);
@@ -158,10 +163,10 @@ export function drawFrameStone(ctx: CanvasRenderingContext2D, solids: readonly R
   ctx.beginPath();
   for (const r of frameScratch) ctx.rect(r.x, r.y, r.width, r.height);
   ctx.fill();
-  if (mood.seamGlow) {
+  if (mood.fractures >= 2) {
     ctx.save();
     ctx.clip();
-    drawFrameSeams(ctx, frameScratch, mood);
+    drawFloorFractures(ctx, frameScratch, mood);
     ctx.restore();
   }
   drawFrameEdges(ctx, frameScratch, mood);
@@ -187,7 +192,7 @@ function chamferPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
   ctx.closePath();
 }
 
-/** Interior platform: chamfered ashlar slab with lit rim, shaded face and (phase 2+) molten seams. */
+/** Interior platform: chamfered ashlar slab with lit rim, shaded face and (phase 2+) fractures. */
 export function drawPlatformStone(ctx: CanvasRenderingContext2D, r: Rectangle, mood: ArenaMood, seed: number, heat: number): void {
   if (r.width < 2 || r.height < 2) return;
   const { x, y, width: w, height: h } = r;
@@ -217,7 +222,7 @@ export function drawPlatformStone(ctx: CanvasRenderingContext2D, r: Rectangle, m
     const jx = x + (w * i) / blocks + (hash01(seed, i) - 0.5) * 10;
     ctx.fillRect(jx, y + 3, 2, h - 6);
   }
-  if (mood.seamGlow && mood.seamCore) drawSeams(ctx, x, y, w, h, seed, mood, heat);
+  if (mood.fractures > 0) drawFractures(ctx, x, y, w, h, seed, mood);
   ctx.restore();
 
   // Walkable rim: crisp, slightly overhanging the chamfers.
@@ -233,9 +238,12 @@ export function drawPlatformStone(ctx: CanvasRenderingContext2D, r: Rectangle, m
   if (heat > 0.01) drawHotOutline(ctx, x, y, w, h, heat);
 }
 
-/** Glowing molten fissures cutting through a slab (phase 2 ember, phase 3 blood-red). */
-function drawSeams(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, mood: ArenaMood, heat: number) {
-  const count = Math.max(1, Math.round(w / 90));
+/**
+ * Structural fractures cutting through a slab: a dark cut with a pale catch-light on its lower lip.
+ * Pure value, no glow, so the stone reads as stressed without ever borrowing a signal hue.
+ */
+function drawFractures(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, mood: ArenaMood) {
+  const count = Math.max(1, Math.round((w / 110) * mood.fractures));
   ctx.beginPath();
   for (let c = 0; c < count; c++) {
     let px = x + w * ((c + 0.25 + hash01(seed, c * 7) * 0.5) / count);
@@ -248,19 +256,16 @@ function drawSeams(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
       ctx.lineTo(px, py);
     }
   }
-  ctx.strokeStyle = "rgba(0,0,0,0.65)";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(0,0,0,0.72)";
+  ctx.lineWidth = 2.2;
   ctx.stroke();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = Math.min(1, 0.75 + heat * 0.5);
-  ctx.strokeStyle = mood.seamGlow!;
-  ctx.lineWidth = 3.5;
-  ctx.stroke();
-  ctx.strokeStyle = mood.seamCore!;
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "source-over";
+  if (mood.fractureCatch) {
+    ctx.translate(1.2, 1.2);
+    ctx.strokeStyle = mood.fractureCatch;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.translate(-1.2, -1.2);
+  }
 }
 
 /**
@@ -290,59 +295,44 @@ export function drawHotFrameEdges(ctx: CanvasRenderingContext2D, rect: Rectangle
       }
     }
     const h = Math.min(1, heat);
-    ctx.globalAlpha = pass === 0 ? h * 0.3 : pass === 1 ? h * 0.85 : h;
-    ctx.strokeStyle = pass === 0 ? "hsl(8, 100%, 48%)" : pass === 1 ? "hsl(16, 100%, 56%)" : "hsl(42, 100%, 92%)";
+    ctx.globalAlpha = pass === 0 ? h * 0.14 : pass === 1 ? h * 0.36 : h * 0.85;
+    ctx.strokeStyle = pass === 0 ? HOT_OUTER : pass === 1 ? HOT_MID : HOT_CORE;
     ctx.lineWidth = pass === 0 ? 12 : pass === 1 ? 4 : 1.5;
     ctx.stroke();
   }
   ctx.restore();
 }
 
-/** Additive white-hot / red-hot outline for masses grinding into a new layout. */
+/** Additive white-hot outline for masses grinding into a new layout (neutral: no signal hue). */
 export function drawHotOutline(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, heat: number): void {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.lineJoin = "round";
-  ctx.globalAlpha = Math.min(1, heat) * 0.3;
-  ctx.strokeStyle = "hsl(8, 100%, 48%)";
+  ctx.globalAlpha = Math.min(1, heat) * 0.14;
+  ctx.strokeStyle = HOT_OUTER;
   ctx.lineWidth = 12;
   ctx.strokeRect(x, y, w, h);
-  ctx.globalAlpha = Math.min(1, heat) * 0.85;
-  ctx.strokeStyle = "hsl(16, 100%, 56%)";
+  ctx.globalAlpha = Math.min(1, heat) * 0.36;
+  ctx.strokeStyle = HOT_MID;
   ctx.lineWidth = 4;
   ctx.strokeRect(x, y, w, h);
-  ctx.globalAlpha = Math.min(1, heat);
-  ctx.strokeStyle = "hsl(42, 100%, 92%)";
+  ctx.globalAlpha = Math.min(1, heat) * 0.85;
+  ctx.strokeStyle = HOT_CORE;
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x, y, w, h);
   ctx.restore();
 }
 
-/** Frame-wide molten fissures (walls and floor slabs) for phases 2-3. Caller clips to the frame. */
-function drawFrameSeams(ctx: CanvasRenderingContext2D, frame: readonly Rectangle[], mood: ArenaMood): void {
-  if (!mood.seamGlow || !mood.seamCore) return;
+/** Phase 3: the floor slabs split (dark fractures with a pale catch-light). Caller clips to the frame. */
+function drawFloorFractures(ctx: CanvasRenderingContext2D, frame: readonly Rectangle[], mood: ArenaMood): void {
   ctx.beginPath();
-  // Vertical fissures down both walls.
-  for (let i = 0; i < 5; i++) {
-    for (let side = 0; side < 2; side++) {
-      let px = side === 0 ? 10 + hash01(i, 3) * 20 : 970 + hash01(i, 5) * 20;
-      let py = 90 + i * 170 + hash01(i, side) * 60;
-      ctx.moveTo(px, py);
-      for (let s = 0; s < 4; s++) {
-        px += (hash01(i * 13 + s, side) - 0.5) * 14;
-        py += 16 + hash01(s, i + side * 9) * 18;
-        ctx.lineTo(px, py);
-      }
-    }
-  }
-  // Fissures across each floor slab.
   for (let k = 0; k < frame.length; k++) {
     const r = frame[k];
     if (r.y < 900 || r.width < 80) continue;
-    const count = Math.max(1, Math.round(r.width / 140));
+    const count = Math.max(1, Math.round(r.width / 150));
     for (let c = 0; c < count; c++) {
       let px = r.x + r.width * ((c + 0.3 + hash01(k, c) * 0.4) / count);
-      let py = r.y + 4;
+      let py = r.y + 3;
       ctx.moveTo(px, py);
       for (let s = 0; s < 3; s++) {
         px += (hash01(k * 5 + c, 40 + s) - 0.5) * 30;
@@ -351,15 +341,14 @@ function drawFrameSeams(ctx: CanvasRenderingContext2D, frame: readonly Rectangle
       }
     }
   }
-  ctx.strokeStyle = "rgba(0,0,0,0.6)";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(0,0,0,0.7)";
+  ctx.lineWidth = 2.4;
   ctx.stroke();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.strokeStyle = mood.seamGlow;
-  ctx.lineWidth = 3.5;
-  ctx.stroke();
-  ctx.strokeStyle = mood.seamCore;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.globalCompositeOperation = "source-over";
+  if (mood.fractureCatch) {
+    ctx.translate(1.2, 1.2);
+    ctx.strokeStyle = mood.fractureCatch;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.translate(-1.2, -1.2);
+  }
 }

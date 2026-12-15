@@ -60,14 +60,14 @@ const profile = (p: Partial<VisualProfile> & Pick<VisualProfile, "shapeFamily" |
   danger: 0.5, weight: 0.5, corruption: 0.2, strokePx: 2, spinRate: 0, wobbleAmp: 0, cornerRadius: 0, phaseOffset: 0, ...p,
 });
 const PIT_LANCER_PROFILE = profile({ shapeFamily: "spiked-kite", hueRole: "boss-lethal", danger: 0.8, weight: 0.5, corruption: 0.3, strokePx: 2.5 });
-const WASP_ORBIT_PROFILE = profile({ shapeFamily: "dart", hueRole: "minion-logic", danger: 0.9, weight: 0.15, corruption: 0.2 });
-const WASP_DIVE_PROFILE = profile({ shapeFamily: "dart", hueRole: "boss-lethal", danger: 1, weight: 0.15, corruption: 0.2 });
+const WASP_ORBIT_PROFILE = profile({ shapeFamily: "wasp", hueRole: "minion-logic", danger: 0.9, weight: 0.15, corruption: 0.2 });
+const WASP_DIVE_PROFILE = profile({ shapeFamily: "wasp", hueRole: "boss-lethal", danger: 1, weight: 0.15, corruption: 0.2 });
 const CLAMPJAW_PROFILE = profile({ shapeFamily: "corrupted-box", hueRole: "minion-organic", danger: 0.3, weight: 0.9, corruption: 0.45, strokePx: 3 });
 const HYMN_CALM_PROFILE = profile({ shapeFamily: "needle", hueRole: "determination", danger: 0.1, weight: 0.3, corruption: 0.1, spinRate: 0 });
 const HYMN_ENRAGED_PROFILE = profile({ shapeFamily: "needle", hueRole: "boss-lethal", danger: 0.9, weight: 0.3, corruption: 0.6, spinRate: 2.5 });
 const BLISTER_PROFILE = profile({ shapeFamily: "blister", hueRole: "minion-organic", danger: 0.1, weight: 1, corruption: 0.5, strokePx: 3.5 });
 const BELL_HAMMER_PROFILE = profile({ shapeFamily: "hex", hueRole: "hazard", danger: 0.8, weight: 0.9, corruption: 0.3, strokePx: 3, spinRate: 0.5, phaseOffset: 0.5 });
-const SHARD_CHOIR_PROFILE = profile({ shapeFamily: "triangle", hueRole: "minion-logic", danger: 0.7, weight: 0.2, corruption: 0.1, spinRate: 1.8 });
+const SHARD_CHOIR_PROFILE = profile({ shapeFamily: "tri-star", hueRole: "minion-logic", danger: 0.7, weight: 0.2, corruption: 0.1, spinRate: 1.8 });
 
 /** Slate-indigo "organic" minion body (blue family, low saturation: never olive/green). */
 const ORGANIC_BODY = "hsl(230, 40%, 46%)";
@@ -112,11 +112,17 @@ export class PitLancerMinion extends BaseMinion {
   }
 }
 
+/** Open mid-air the Compass Wasp patrols (world px): never the corners, never the floor. */
+const WASP_BOUNDS = { minX: 190, maxX: 810, minY: 210, maxY: 600 };
+
 export class CompassWaspMinion extends BaseMinion {
   private angle = 0;
-  private orbitRadius = 110;
+  private orbitRadius = 84;
   private diveTimer = 0;
   private state: "orbit" | "diving" = "orbit";
+  /** Patrol clock: the orbit anchor sweeps a slow figure-eight across the arena (the "compass"). */
+  private patrolTime = 0;
+  private readonly homeX: number;
 
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
     super(id, startPos, world);
@@ -130,13 +136,33 @@ export class CompassWaspMinion extends BaseMinion {
       },
     });
     this.squashPivot = "center";
-    this.bodyColorValue = "hsl(188, 92%, 60%)";
+    this.bodyColorValue = "hsl(192, 70%, 36%)";
     this.dissolveColorValue = "hsl(188, 92%, 70%)";
     this.angle = TrigLUT.random() * Math.PI * 2;
+    this.patrolTime = TrigLUT.random() * Math.PI * 2;
+    // The orbit anchor starts where the wasp spawned (it used to default to the world origin, which
+    // parked every wasp in the top-left corner).
+    this.homeX = startPos.x;
+    this.pointA = { x: startPos.x, y: startPos.y };
   }
 
-  /** Bright cyan asymmetric dart while orbiting; red-hot (lethal) once committed to a dive. */
-  get minionColor(): string { return this.state === "diving" ? "hsl(356, 90%, 60%)" : "hsl(188, 92%, 58%)"; }
+  /** Dark teal hornet with a bright rim while patrolling; red-hot (lethal) once committed to a dive. */
+  get minionColor(): string { return this.state === "diving" ? "hsl(356, 90%, 60%)" : "hsl(192, 70%, 36%)"; }
+
+  /** The anchor glides along the patrol figure-eight (and drifts back onto it after a dive). */
+  private updatePatrolAnchor(dt: number) {
+    this.patrolTime += dt;
+    const b = WASP_BOUNDS;
+    const midX = (b.minX + b.maxX) / 2;
+    const midY = (b.minY + b.maxY) / 2;
+    const targetX = midX + (this.homeX - midX) * 0.25 + Math.sin(this.patrolTime * 0.5) * (b.maxX - b.minX) * 0.42;
+    const targetY = midY + Math.sin(this.patrolTime * 1.0) * (b.maxY - b.minY) * 0.36;
+    const k = Math.min(1, dt * 1.6);
+    this.pointA.x += (targetX - this.pointA.x) * k;
+    this.pointA.y += (targetY - this.pointA.y) * k;
+    this.pointA.x = Math.max(b.minX, Math.min(b.maxX, this.pointA.x));
+    this.pointA.y = Math.max(b.minY, Math.min(b.maxY, this.pointA.y));
+  }
 
   public getVisualProfile(): VisualProfile {
     return this.state === "diving" ? WASP_DIVE_PROFILE : WASP_ORBIT_PROFILE;
@@ -149,6 +175,7 @@ export class CompassWaspMinion extends BaseMinion {
     }
 
     if (this.state === "orbit") {
+      this.updatePatrolAnchor(dt);
       this.angle += 1.8 * dt;
       const targetX = this.pointA.x + Math.cos(this.angle) * this.orbitRadius;
       const targetY = this.pointA.y + Math.sin(this.angle) * this.orbitRadius * 0.6;
@@ -175,7 +202,9 @@ export class CompassWaspMinion extends BaseMinion {
       
       if (this.diveTimer <= 0 || hitWall) {
         this.state = "orbit";
-        this.pointA = { x: this.position.x, y: this.position.y };
+        // Resume from where the dive ended; the anchor then glides back onto the patrol path.
+        this.pointA.x = Math.max(WASP_BOUNDS.minX, Math.min(WASP_BOUNDS.maxX, this.position.x));
+        this.pointA.y = Math.max(WASP_BOUNDS.minY, Math.min(WASP_BOUNDS.maxY, this.position.y));
         zeroVec(this.velocity);
       }
     }
@@ -511,13 +540,13 @@ export class ShardChoirMinion extends BaseMinion {
       },
     });
     this.squashPivot = "center";
-    this.bodyColorValue = "hsl(192, 86%, 56%)";
+    this.bodyColorValue = "hsl(186, 80%, 74%)";
     this.dissolveColorValue = "hsl(190, 95%, 72%)";
     this.hoverTimer = TrigLUT.random() * Math.PI * 2;
   }
 
-  /** Cyan shards turning in unison (shared profile = shared rotation). */
-  get minionColor(): string { return "hsl(192, 86%, 56%)"; }
+  /** Pale ice-cyan caltrops turning in unison (shared profile = shared rotation); lighter than the wasp. */
+  get minionColor(): string { return "hsl(186, 80%, 74%)"; }
 
   public getVisualProfile(): VisualProfile {
     return SHARD_CHOIR_PROFILE;

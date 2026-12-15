@@ -8,6 +8,7 @@ import { MinionVisuals } from "./visuals/MinionVisuals";
 import { BossVisuals } from "./visuals/BossVisuals";
 import { BaseMinion } from "@/entities/BaseMinion";
 import { drawGlow } from "./visuals/GlowSprites";
+import { DamageNumbers } from "./visuals/DamageNumbers";
 
 /** Total on-screen life of a slash arc (the hitbox itself lives 0.09s). */
 const SLASH_LIFE = 0.2;
@@ -39,6 +40,13 @@ export class EntityRenderer {
     this.ctx = ctx;
   }
 
+  /** Set once renderForeground has been called: the overlay pass then owns the damage numbers. */
+  private foregroundWired = false;
+
+  /**
+   * Draw order (back to front): boss -> minions -> projectiles -> the player's slash arc -> the player
+   * (always above its own effects and above bullets, so the square never disappears) -> damage numbers.
+   */
   public renderEntities(world: World, projectilePool: ObjectPool<Projectile>, alpha: number): void {
     if (world.boss) {
       BossVisuals.draw(this.ctx, world.boss as Boss, alpha);
@@ -48,17 +56,35 @@ export class EntityRenderer {
       MinionVisuals.draw(this.ctx, minion as BaseMinion, alpha);
     }
 
-    if (world.player) {
-      const player = world.player as Player;
-      (world.player as BaseEntity).draw(this.ctx, alpha);
-      if (!player.isDead && player.slashFxAge < SLASH_LIFE) {
-        this.drawPlayerAttackVisual(player, alpha);
-      }
-    }
-
     const activeProjectiles = projectilePool.getActive();
     for (const proj of activeProjectiles) {
       proj.draw(this.ctx, alpha);
+    }
+
+    if (world.player) {
+      const player = world.player as Player;
+      if (!player.isDead && player.slashFxAge < SLASH_LIFE) {
+        this.drawPlayerAttackVisual(player, alpha);
+      }
+      (world.player as BaseEntity).draw(this.ctx, alpha);
+    }
+
+    if (!this.foregroundWired && world.boss) {
+      DamageNumbers.draw(this.ctx, (world.boss as Boss).damagePops, alpha);
+    }
+  }
+
+  /**
+   * Optional overlay pass for the world renderer to call AFTER particles: redraws the player square on
+   * top of hit sparks / impact flashes and draws the damage numbers above everything in the arena.
+   */
+  public renderForeground(world: World, alpha: number): void {
+    this.foregroundWired = true;
+    if (world.player && !world.player.isDead) {
+      (world.player as Player).visuals.drawForeground(this.ctx, alpha);
+    }
+    if (world.boss) {
+      DamageNumbers.draw(this.ctx, (world.boss as Boss).damagePops, alpha);
     }
   }
 

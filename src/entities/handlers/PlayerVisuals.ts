@@ -12,6 +12,10 @@ const healCounts = { back: 0, front: 0 };
 const chargeCounts = { back: 0, front: 0 };
 const PLAYER_DASH = "hsl(140, 92%, 72%)";
 const FLASH_WHITE = "hsl(0, 0%, 100%)";
+/** Figure-ground for the square: a thin near-black band, then a 2px bright rim, then the body. */
+const PLAYER_OUTLINE = "rgba(2, 10, 6, 0.92)";
+const PLAYER_RIM = "hsl(138, 100%, 88%)";
+const PLAYER_RIM_HURT = "hsl(0, 0%, 100%)";
 
 const AURA_COLORS = [
   'hsla(280, 90%, 25%, 0.35)',
@@ -57,9 +61,10 @@ export class PlayerVisuals {
       const dash = this.player.dashComponent;
       const horizontal = Math.abs(dash.dashDirectionX) >= Math.abs(dash.dashDirectionY);
       const diagonal = dash.dashDirectionX !== 0 && dash.dashDirectionY !== 0;
-      if (diagonal) setVec(this.player.targetVisualScale, 1.16, 0.86);
-      else if (horizontal) setVec(this.player.targetVisualScale, 1.36, 0.72);
-      else setVec(this.player.targetVisualScale, 0.72, 1.36);
+      // Restrained stretch: the square must still read as the square mid-dash.
+      if (diagonal) setVec(this.player.targetVisualScale, 1.08, 0.92);
+      else if (horizontal) setVec(this.player.targetVisualScale, 1.2, 0.84);
+      else setVec(this.player.targetVisualScale, 0.84, 1.2);
       this.player.targetRotation = 0;
       return;
     }
@@ -73,6 +78,53 @@ export class PlayerVisuals {
     }
   }
 
+  /**
+   * The square itself (local space: feet at 0,0, already rotated): near-black band, 2px bright rim,
+   * then the lit body. Always drawn above the player's own effects.
+   */
+  private drawSquare(ctx: CanvasRenderingContext2D, bodyOpacity: number, dashing: boolean) {
+    const bodyYaw = 0.15 * this.player.facingDirection + (this.player.velocity.x / 1120) * 0.35;
+    const bodyPitch = 0.08 + (this.player.velocity.y / 1200) * 0.22;
+    const pw = this.player.size.width;
+    const ph = this.player.size.height;
+    const psx = this.player.visualScale.x;
+    const psy = this.player.visualScale.y;
+    const hurtFlash = this.player.health.isFlashing();
+    const box = Software3DRenderer.BOX_GEOMETRY;
+    Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, PLAYER_OUTLINE, bodyOpacity * 0.9, "feet", 8);
+    Software3DRenderer.drawSilhouette(ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0, hurtFlash ? PLAYER_RIM_HURT : PLAYER_RIM, bodyOpacity, "feet", 4);
+    Software3DRenderer.drawGeometry(
+      ctx, box, 0, 0, pw, ph, psx, psy, bodyYaw, bodyPitch, 0,
+      hurtFlash ? FLASH_WHITE : dashing ? PLAYER_DASH : PLAYER_GREEN,
+      bodyOpacity,
+      "feet"
+    );
+  }
+
+  private bodyOpacity(nowTime: number): number {
+    // I-frame shimmer: a steady blink while invincible that accelerates in the last 0.35s,
+    // so the player can read exactly when they become vulnerable again.
+    const iFrames = this.player.health.getInvincibilityRemaining();
+    if (iFrames > 0 && !this.player.health.isFlashing()) {
+      const hz = iFrames < 0.35 ? 22 : 10;
+      return Math.sin(nowTime * 0.001 * hz * Math.PI * 2) > 0 ? 1.0 : 0.3;
+    }
+    return 1.0;
+  }
+
+  /** Foreground re-draw of just the square (for an overlay pass above particles). */
+  public drawForeground(ctx: CanvasRenderingContext2D, alpha?: number) {
+    if (this.player.isDead) return;
+    const alphaVal = alpha !== undefined ? alpha : 1.0;
+    const drawX = this.player.previousPosition.x + (this.player.position.x - this.player.previousPosition.x) * alphaVal;
+    const drawY = this.player.previousPosition.y + (this.player.position.y - this.player.previousPosition.y) * alphaVal;
+    ctx.save();
+    ctx.translate(drawX, drawY + this.player.size.height / 2);
+    ctx.rotate(this.player.previousRotation + (this.player.rotation - this.player.previousRotation) * alphaVal);
+    this.drawSquare(ctx, this.bodyOpacity(performance.now()), this.player.isDashing);
+    ctx.restore();
+  }
+
   public draw(ctx: CanvasRenderingContext2D, alpha?: number) {
     if (this.player.isDead) return;
 
@@ -82,7 +134,7 @@ export class PlayerVisuals {
 
     const dash = this.player.dashComponent;
     PlayerFxRenderer.renderDashBurst(ctx, dash.burstAge + alphaVal / 60, dash.burstX, dash.burstY, dash.burstDirX, dash.burstDirY);
-    PlayerFxRenderer.renderDashGhosts(ctx, dash.ghosts, this.player.size.width, this.player.size.height);
+    PlayerFxRenderer.renderDashGhosts(ctx, dash.ghosts, this.player.size.width, this.player.size.height, drawX, drawY);
 
     if (this.player.doubleJumpDiskTimer > 0) {
       const p = 1.0 - this.player.doubleJumpDiskTimer / 0.22;
@@ -123,14 +175,7 @@ export class PlayerVisuals {
       PlayerFxRenderer.prepareChargeSegments(nowTime, this.player.chargeTimer, this.player.size.height, chargeCounts);
     }
 
-    // I-frame shimmer: a steady blink while invincible that accelerates in the last 0.35s,
-    // so the player can read exactly when they become vulnerable again.
-    let bodyOpacity = 1.0;
-    const iFrames = this.player.health.getInvincibilityRemaining();
-    if (iFrames > 0 && !this.player.health.isFlashing()) {
-      const hz = iFrames < 0.35 ? 22 : 10;
-      bodyOpacity = Math.sin(nowTime * 0.001 * hz * Math.PI * 2) > 0 ? 1.0 : 0.3;
-    }
+    const bodyOpacity = this.bodyOpacity(nowTime);
 
     const dashing = this.player.isDashing;
     if (dashing) {
@@ -141,8 +186,8 @@ export class PlayerVisuals {
         (this.player.size.width * this.player.visualScale.x) / 2, (this.player.size.height * this.player.visualScale.y) / 2, nowTime
       );
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.85;
-      drawGlow(ctx, "player", 0, 0, 52);
+      ctx.globalAlpha = 0.45;
+      drawGlow(ctx, "player", 0, 0, 40);
       ctx.restore();
     }
 
@@ -166,22 +211,7 @@ export class PlayerVisuals {
       ctx.restore();
     }
 
-    Software3DRenderer.drawGeometry(
-      ctx,
-      Software3DRenderer.BOX_GEOMETRY,
-      0,
-      0,
-      this.player.size.width,
-      this.player.size.height,
-      this.player.visualScale.x,
-      this.player.visualScale.y,
-      0.15 * this.player.facingDirection + (this.player.velocity.x / 1120) * 0.35,
-      0.08 + (this.player.velocity.y / 1200) * 0.22,
-      0,
-      this.player.health.isFlashing() ? FLASH_WHITE : dashing ? PLAYER_DASH : PLAYER_GREEN,
-      bodyOpacity,
-      "feet"
-    );
+    this.drawSquare(ctx, bodyOpacity, dashing);
 
     if (dashing) {
       // White-hot leading face: the dash reads as a charge of pure energy in its travel direction.

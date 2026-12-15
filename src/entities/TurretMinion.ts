@@ -32,14 +32,14 @@ export class TurretMinion extends BaseMinion {
     this.physics.gravity = 0;
     this.squashPivot = "feet";
     this.canFallIntoHazards = false;
-    this.bodyColorValue = "hsl(204, 58%, 44%)";
+    this.bodyColorValue = "hsl(198, 64%, 58%)";
     this.dissolveColorValue = "hsl(190, 90%, 66%)";
     this.initState(new TurretPatrolState(this));
   }
 
-  /** Mid-value steel blue hex: darker than the wasp/choir, lighter than the shielder. */
+  /** Bright steel-cyan hex with a hot rim and a dark outline band: pops off the stone, never sinks into it. */
   get minionColor(): string {
-    return "hsl(204, 58%, 44%)";
+    return "hsl(198, 64%, 58%)";
   }
 
   public getVisualProfile(): VisualProfile {

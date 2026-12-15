@@ -12,11 +12,16 @@ export interface GhostFrame {
   scaleY: number;
 }
 
-/** Afterimages kept on screen at once (newest last). One per 60Hz tick ≈ 19px apart at dash speed. */
-const MAX_GHOSTS = 6;
-const GHOST_INTERVAL = 1 / 60;
-const GHOST_START_OPACITY = 0.85;
-const GHOST_FADE_PER_SEC = 3.4;
+/**
+ * Afterimages kept on screen at once (newest last). One every 3 ticks ≈ 56px apart at dash speed, so
+ * each one is a DISCRETE square with clear air between it and the next (never a smear), 3–4 per dash.
+ */
+const MAX_GHOSTS = 4;
+const GHOST_INTERVAL = 3 / 60;
+const GHOST_START_OPACITY = 0.9;
+const GHOST_FADE_PER_SEC = 2.1;
+/** Afterimages are the player's pure square (slightly smaller), not the stretched dash pose. */
+const GHOST_SCALE = 0.9;
 
 export class DashComponent implements IEntityComponent {
   public owner!: BaseEntity;
@@ -52,7 +57,7 @@ export class DashComponent implements IEntityComponent {
     if (this.ghostPool.length < MAX_GHOSTS * 2) this.ghostPool.push(g);
   }
 
-  private spawnGhost(x: number = this.owner.position.x, y: number = this.owner.position.y, opacity = GHOST_START_OPACITY, scaleX = this.owner.visualScale.x, scaleY = this.owner.visualScale.y) {
+  private spawnGhost(x: number = this.owner.position.x, y: number = this.owner.position.y, opacity = GHOST_START_OPACITY, scaleX = GHOST_SCALE, scaleY = GHOST_SCALE) {
     if (this.ghosts.length >= MAX_GHOSTS) this.recycleGhost(0);
     const g = this.ghostPool.pop() ?? { x: 0, y: 0, opacity: 0, scaleX: 1, scaleY: 1 };
     g.x = x;
@@ -88,8 +93,8 @@ export class DashComponent implements IEntityComponent {
 
         // Green exhaust streaks peeling off the trailing edge.
         this.owner.world.events.publishSpark(
-          this.owner.position.x - this.dashDirectionX * (this.owner.size.width / 2),
-          this.owner.position.y - this.dashDirectionY * (this.owner.size.height / 2) + (TrigLUT.random() * 16 - 8),
+          this.owner.position.x - this.dashDirectionX * (this.owner.size.width / 2 + 24),
+          this.owner.position.y - this.dashDirectionY * (this.owner.size.height / 2 + 24) + (TrigLUT.random() * 16 - 8),
           TrigLUT.atan2(this.dashDirectionY, this.dashDirectionX) + Math.PI + (TrigLUT.random() * 0.3 - 0.15),
           "hsl(142, 100%, 74%)",
           false,
@@ -131,19 +136,17 @@ export class DashComponent implements IEntityComponent {
     this.burstDirX = directionX;
     this.burstDirY = directionY;
 
-    // Seed the afterimage trail behind the launch point at one-tick spacing, so the dash reads as a
-    // burst of speed from its very first (freeze-)frame; real afterimages replace these oldest-first.
-    const horizontal = Math.abs(directionX) >= Math.abs(directionY);
-    const stretchX = horizontal ? 1.3 : 0.76;
-    const stretchY = horizontal ? 0.76 : 1.3;
-    const spacing = this.dashSpeed / 60;
-    for (let k = MAX_GHOSTS - 1; k >= 1; k--) {
-      this.spawnGhost(ox - directionX * spacing * k, oy - directionY * spacing * k, 0.95 - k * 0.11, stretchX, stretchY);
+    // Seed two afterimages behind the launch point at afterimage spacing, so the dash reads as a burst
+    // of speed from its very first (freeze-)frame; real afterimages replace these oldest-first.
+    const spacing = this.dashSpeed * GHOST_INTERVAL;
+    for (let k = 2; k >= 1; k--) {
+      this.spawnGhost(ox - directionX * spacing * k, oy - directionY * spacing * k, 0.94 - k * 0.16);
     }
+    // Launch kick: streaks thrown out BEHIND the launch point only (nothing ever drawn over the body;
+    // no white ring — the crescent burst itself is drawn by PlayerFxRenderer behind the player).
     const back = TrigLUT.atan2(-directionY, -directionX);
-    this.owner.world.events.publishSpark(ox - directionX * 14, oy - directionY * 14, back, "hsl(142, 100%, 72%)", false, 10, "line");
-    this.owner.world.events.publishSpark(ox, oy, back, "hsl(140, 100%, 88%)", true, 8, "spark");
-    this.owner.world.events.publishBlast(ox - directionX * 10, oy - directionY * 10, "hsl(142, 90%, 62%)");
+    this.owner.world.events.publishSpark(ox - directionX * 44, oy - directionY * 44, back, "hsl(142, 100%, 72%)", false, 8, "line");
+    this.owner.world.events.publishSpark(ox - directionX * 48, oy - directionY * 48, back, "hsl(140, 100%, 86%)", false, 5, "spark");
 
     this.owner.world.events.publish("PLAYER_DASHED", { direction: directionX });
   }

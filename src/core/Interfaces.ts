@@ -79,14 +79,16 @@ export interface Rectangle {
 
 /**
  * Composite effect presets:
- * - impact: melee/contact starburst (flash, ring, 10 additive streaks, chips in `color`)
+ * - impact: melee/contact hit at the contact point (small white flash <= 1.2x the player for <= 3 frames,
+ *   streaks radiating along `angle`, i.e. away from the attacker, chips in `color`)
  * - burst: explosion (flash, double ring, streaks, embers)
  * - pop: minion chain-pop on boss death (burst in `color` plus white-hot shell)
  * - embers: slow rising/falling hot embers
  * - debris: spinning shards with gravity
  * - shockwave: launch ring for radial boss patterns (flash, expanding ring, radial streaks)
+ * - fizzle: a hostile shot dying on a wall / timing out (tiny flash and three short streaks)
  */
-export type FxKind = "impact" | "burst" | "pop" | "embers" | "debris" | "shockwave";
+export type FxKind = "impact" | "burst" | "pop" | "embers" | "debris" | "shockwave" | "fizzle";
 
 export type ParticleShape = "spark" | "dust" | "ring" | "line" | "streak" | "flash" | "ember" | "shard";
 

@@ -12,13 +12,32 @@ export class Camera {
   private static shakeDirY = 0;
   private static isDirectional = false;
 
+  /** Hard ceiling on shake displacement (px): bigger shakes cropped the arena walls off-screen. */
+  public static readonly MAX_AMPLITUDE = 14;
+  /** Large shakes are also shortened: trauma reads through a sharp jolt, not a long wobble. */
+  private static readonly MAX_DURATION = 0.55;
+
+  /**
+   * Requested amplitudes keep their ordering but are soft-compressed under MAX_AMPLITUDE: small
+   * shakes (<= 8px) pass through unchanged, 20px lands near 12px and 40px+ saturates at ~14px.
+   */
+  private static compress(amplitude: number): number {
+    const knee = 8;
+    if (amplitude <= knee) return Math.max(0, amplitude);
+    const head = Camera.MAX_AMPLITUDE - knee;
+    return knee + head * (1 - Math.exp(-(amplitude - knee) / 10));
+  }
+
   public static shake(amplitude: number, duration: number, dirX?: number, dirY?: number) {
+    const amp = Camera.compress(amplitude);
+    // Shorten big shakes proportionally to how hard they were compressed (sharper, not longer).
+    const dur = Math.min(Camera.MAX_DURATION, duration * (amplitude > 0 ? Math.max(0.45, amp / amplitude) : 1));
     // A weaker shake never cancels a stronger one that is still ringing.
     const remaining = Camera.shakeTimer > 0 ? Camera.shakeAmplitude * (Camera.shakeTimer / Camera.shakeDuration) : 0;
-    if (remaining > amplitude) return;
-    Camera.shakeAmplitude = amplitude;
-    Camera.shakeDuration = duration;
-    Camera.shakeTimer = duration;
+    if (remaining > amp) return;
+    Camera.shakeAmplitude = amp;
+    Camera.shakeDuration = dur;
+    Camera.shakeTimer = dur;
 
     if (dirX !== undefined && dirY !== undefined) {
       const len = Math.sqrt(dirX * dirX + dirY * dirY);
@@ -60,8 +79,10 @@ export class Camera {
       Camera.shakeTimer -= dt;
 
       if (Camera.shakeTimer > 0) {
-        const decay = Camera.shakeTimer / Camera.shakeDuration;
-        const currentAmp = Camera.shakeAmplitude * decay;
+        // Squared decay (trauma^2): a hard first jolt that settles fast.
+        const linear = Camera.shakeTimer / Camera.shakeDuration;
+        const decay = linear * linear;
+        const currentAmp = Math.min(Camera.MAX_AMPLITUDE, Camera.shakeAmplitude * decay);
         const rawX = this.noise(this.noiseTime) * currentAmp;
         const rawY = this.noise(this.noiseTime + 100) * currentAmp;
 
@@ -75,6 +96,14 @@ export class Camera {
           shakeY = rawY;
         }
       }
+    }
+
+    // Cap the displacement magnitude (not just each axis) so the arena is never cropped.
+    const mag = Math.sqrt(shakeX * shakeX + shakeY * shakeY);
+    if (mag > Camera.MAX_AMPLITUDE) {
+      const k = Camera.MAX_AMPLITUDE / mag;
+      shakeX *= k;
+      shakeY *= k;
     }
 
     // Centered camera offset only driven by screen shake

@@ -10,6 +10,7 @@ import {
   ProjectileView,
   playerProjectileStrategy,
   bossProjectileStrategy,
+  flushHostileProjectiles,
 } from "./ProjectileStrategy";
 
 export class Projectile extends BaseEntity implements IPoolable, ProjectileView {
@@ -19,7 +20,10 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
   public customColor: string | null = null;
   public pierce = 0;
   public kind = "default";
-  
+  /** Spawn point (bounds the drawn motion trail). */
+  public originX = 0;
+  public originY = 0;
+
   private strategy!: IProjectileStrategy;
   private lifespan = 0;
 
@@ -47,6 +51,8 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
     setVec(this.position, x, y);
     setVec(this.previousPosition, x, y);
     setVec(this.velocity, dirX * speed, dirY * speed);
+    this.originX = x;
+    this.originY = y;
 
     this.ownerId = ownerId;
     this.damage = damage;
@@ -295,6 +301,13 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
     const blastColor = this.strategy.getBlastColor(this.damage, this.customColor);
     const angle = TrigLUT.atan2(this.velocity.y, this.velocity.x) + Math.PI;
 
+    if (this.ownerId === "boss") {
+      // Dozens of ring shards die on the walls in a climax: each gets a tight fizzle at the contact
+      // point (no big white ring, which read as a new entity and buried the arena in circles).
+      this.world.events.publishFx("fizzle", this.position.x, this.position.y, angle, blastColor, 1);
+      return;
+    }
+
     this.world.events.publishBlast(this.position.x, this.position.y, blastColor);
 
     const sparkCount = this.strategy.getSparkCount(this.damage);
@@ -303,10 +316,15 @@ export class Projectile extends BaseEntity implements IPoolable, ProjectileView 
   }
 
   public draw(ctx: CanvasRenderingContext2D, alpha?: number) {
-    if (!this.isActive) return;
-    const a = alpha !== undefined ? alpha : 1.0;
-    const drawX = this.previousPosition.x + (this.position.x - this.previousPosition.x) * a;
-    const drawY = this.previousPosition.y + (this.position.y - this.previousPosition.y) * a;
-    this.strategy.draw(ctx, this, drawX, drawY);
+    if (this.isActive) {
+      const a = alpha !== undefined ? alpha : 1.0;
+      const drawX = this.previousPosition.x + (this.position.x - this.previousPosition.x) * a;
+      const drawY = this.previousPosition.y + (this.position.y - this.previousPosition.y) * a;
+      this.strategy.draw(ctx, this, drawX, drawY);
+    }
+    // Hostile shots are recorded and drawn as one batch once the last active projectile has been
+    // visited (the renderer iterates the pool's active list in order).
+    const list = this.world ? this.world.getProjectiles() : null;
+    if (list && list[list.length - 1] === this) flushHostileProjectiles();
   }
 }

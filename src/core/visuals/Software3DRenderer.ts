@@ -6,6 +6,20 @@ export interface Geometry { vertices: Vector3D[]; faces: Face[]; }
 
 type Pt = { x: number; y: number };
 
+/**
+ * Two-tone armour material for drawMaterial: faces are lit between `lDark` and `lLight` by their
+ * facing to the key light (strong value structure), and every facet edge gets a bevel highlight.
+ */
+export interface FacetMaterial {
+    h: number;
+    s: number;
+    lDark: number;
+    lLight: number;
+    /** Bevel edge colour (cached string). */
+    edge: string;
+    edgeWidth: number;
+}
+
 interface ParamGeometry { a: number; b: number; c: number; d: number; geom: Geometry; }
 
 /**
@@ -272,8 +286,9 @@ export class Software3DRenderer {
             const nx = -dy / len;
             const ny = dx / len;
             const c = nx * f.x1 + ny * f.y1;
-            const gap = p === 2 ? 0.03 : 0.065;
-            const shear = p === 2 ? 0.0 : 0.035;
+            // P2: hairline fracture. P3: the crown splits wide open (the blazing core shows through the gap).
+            const gap = p === 2 ? 0.03 : 0.12;
+            const shear = p === 2 ? 0.0 : 0.05;
 
             const sideA = this.clipHalfPlane(outline, nx, ny, c).map((q) => ({ x: q.x + nx * gap, y: q.y + ny * gap - shear }));
             const sideB = this.clipHalfPlane(outline, -nx, -ny, -c).map((q) => ({ x: q.x - nx * gap, y: q.y - ny * gap + shear }));
@@ -430,6 +445,71 @@ export class Software3DRenderer {
             this.traceFace(ctx, geometry.faces[i]);
             ctx.fill();
             if (edgeWidth > 0) ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    /**
+     * Value-structured armour pass: dark-to-light facets (no flat fill) with crisp bevel edges, so a
+     * body reads by value in greyscale instead of being one flat signal colour.
+     */
+    public static drawMaterial(
+        ctx: CanvasRenderingContext2D, geometry: Geometry, posX: number, posY: number,
+        sizeW: number, sizeH: number, scaleX: number, scaleY: number,
+        yaw: number, pitch: number, roll: number, mat: FacetMaterial,
+        alpha: number = 1.0, pivotY: "center" | "feet" = "center"
+    ) {
+        const projected = this.vertexPool;
+        const cosY = TrigLUT.cos(yaw), sinY = TrigLUT.sin(yaw);
+        const cosP = TrigLUT.cos(pitch), sinP = TrigLUT.sin(pitch);
+        const cosR = TrigLUT.cos(roll), sinR = TrigLUT.sin(roll);
+        this.projectVertices(geometry, posX, posY, sizeW, sizeH, scaleX, scaleY, cosY, sinY, cosP, sinP, cosR, sinR, pivotY);
+
+        const recs = this.facePool;
+        const faceCount = Math.min(geometry.faces.length, recs.length);
+        for (let i = 0; i < faceCount; i++) {
+            const face = geometry.faces[i];
+            let sumZ = 0;
+            for (let j = 0; j < face.indices.length; j++) sumZ += projected[face.indices[j]].z;
+            const n = face.baseNormal;
+            const nx1 = n.x * cosY + n.z * sinY;
+            const nz1 = -n.x * sinY + n.z * cosY;
+            const ny2 = n.y * cosP - nz1 * sinP;
+            const nz2 = n.y * sinP + nz1 * cosP;
+            const nx3 = nx1 * cosR - ny2 * sinR;
+            const ny3 = nx1 * sinR + ny2 * cosR;
+            // Key light from the upper-left, toward the viewer (z negative = toward the camera).
+            const dot = -nx3 * 0.55 - ny3 * 0.62 - nz2 * 0.56;
+            const rec = recs[i];
+            rec.face = face;
+            rec.avgZ = sumZ / face.indices.length;
+            rec.shadeFactor = dot < -1 ? 0 : dot > 1 ? 1 : (dot + 1) * 0.5;
+            rec.nz3 = nz2;
+        }
+        for (let i = 1; i < faceCount; i++) {
+            const item = recs[i];
+            let j = i - 1;
+            while (j >= 0 && recs[j].avgZ < item.avgZ) {
+                recs[j + 1] = recs[j];
+                j--;
+            }
+            recs[j + 1] = item;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = mat.edge;
+        ctx.lineWidth = mat.edgeWidth;
+        const span = mat.lLight - mat.lDark;
+        for (let i = 0; i < faceCount; i++) {
+            const item = recs[i];
+            const k = item.shadeFactor;
+            ctx.fillStyle = this.hsl(mat.h, mat.s, mat.lDark + span * k * k);
+            ctx.beginPath();
+            this.traceFace(ctx, item.face);
+            ctx.fill();
+            if (item.nz3 < 0.2) ctx.stroke();
         }
         ctx.restore();
     }

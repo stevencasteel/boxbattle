@@ -8,9 +8,10 @@
  */
 import { Rectangle } from "@/core/Interfaces";
 import { useGameplayStore } from "@/store/useGameStore";
-import { ArenaPhase } from "./ArenaMood";
+import { ArenaPhase, isFrameSolid } from "./ArenaMood";
 
-export const TITLE_CARD_DURATION = 1.45;
+/** Phase title card life: ~0.8s fully on screen, out by 1.15s (a beat, not a pause). */
+export const TITLE_CARD_DURATION = 1.15;
 export const SHOCK_DURATION = 1.5;
 export const POP_LIFE = 0.42;
 
@@ -24,6 +25,7 @@ export const SHOCK_REACH = 1350;
 const MAX_POPS = 96;
 const MAX_SPARKS = 180;
 const MAX_MORPH = 32;
+const MAX_PREVIEW = 16;
 
 export class ArenaFX {
   /** Simulation clock (seconds) driving every arena animation. */
@@ -71,6 +73,11 @@ export class ArenaFX {
   public morphHeat = 0;
   /** Per-solid-index flag: this mass is moving during the current morph. */
   public readonly moving = new Uint8Array(MAX_MORPH);
+  /** The outer frame (walls/floor slabs) or the pit is moving: the cached map cannot be used. */
+  public frameMoving = false;
+  /** Ghost footholds (x, y, w, h) shown while the stone moves into them. */
+  public readonly previewRects = new Float32Array(MAX_PREVIEW * 4);
+  public previewCount = 0;
   private readonly prevRect = new Float32Array(MAX_MORPH * 4);
   private morphCount = 0;
 
@@ -101,21 +108,27 @@ export class ArenaFX {
     this.popAge = -1;
     this.sparkLife.fill(0);
     this.morphing = false;
+    this.frameMoving = false;
     this.morphHeat = 0;
     this.morphLinear = 0;
     this.moving.fill(0);
+    this.previewCount = 0;
     this.combo = 0;
     this.comboPopAt = -10;
     this.comboFadeAt = -10;
     this.comboFadeFrom = 0;
   }
 
-  /** The boss broke into a new phase: flash, shockwave, chromatic pulse, title card, mood shift. */
+  /**
+   * The boss broke into a new phase: flash, shockwave, echo pulse, title card, mood shift.
+   * The mood is a hard cut hidden under the white flash (no per-frame cross-fade of two full
+   * backdrops): the field drops a step in value in a single beat.
+   */
   public triggerPhaseBreak(phase: number, layoutName: string | null, x: number, y: number): void {
     const p = (phase >= 3 ? 3 : 2) as ArenaPhase;
     this.prevPhase = this.phase;
     this.phase = p;
-    this.moodBlend = this.prevPhase === p ? 1 : 0;
+    this.moodBlend = 1;
     this.flash = 1;
     this.chroma = 1;
     this.phasePulse = 1;
@@ -149,15 +162,17 @@ export class ArenaFX {
   // Morph tracking
   // ---------------------------------------------------------------------------
 
-  public beginMorph(from: readonly Rectangle[], to: readonly Rectangle[]): void {
+  public beginMorph(from: readonly Rectangle[], to: readonly Rectangle[], hazardsChanged = true): void {
     this.morphing = true;
     this.morphLinear = 0;
+    this.frameMoving = hazardsChanged || from.length > MAX_MORPH;
     this.morphCount = Math.min(MAX_MORPH, from.length);
     for (let i = 0; i < this.morphCount; i++) {
       const a = from[i];
       const b = to[i];
       const moved = !b || Math.abs(a.x - b.x) > 0.5 || Math.abs(a.y - b.y) > 0.5 || Math.abs(a.width - b.width) > 0.5 || Math.abs(a.height - b.height) > 0.5;
       this.moving[i] = moved ? 1 : 0;
+      if (moved && (isFrameSolid(a.x, a.y, a.width, a.height) || (b && isFrameSolid(b.x, b.y, b.width, b.height)))) this.frameMoving = true;
       this.prevRect[i * 4] = a.x;
       this.prevRect[i * 4 + 1] = a.y;
       this.prevRect[i * 4 + 2] = a.width;
@@ -204,7 +219,24 @@ export class ArenaFX {
     }
   }
 
+  /** Ghost footholds for the layout the arena is morphing into (interior pieces only). */
+  public setMorphPreview(rects: readonly Rectangle[]): void {
+    let n = 0;
+    for (const r of rects) {
+      if (n >= MAX_PREVIEW) break;
+      if (r.width < 2 || r.height < 2) continue;
+      this.previewRects[n * 4] = r.x;
+      this.previewRects[n * 4 + 1] = r.y;
+      this.previewRects[n * 4 + 2] = r.width;
+      this.previewRects[n * 4 + 3] = r.height;
+      n++;
+    }
+    this.previewCount = n;
+  }
+
   public endMorph(): void {
+    this.previewCount = 0;
+    this.frameMoving = false;
     this.morphing = false;
     this.morphHeat = 0;
     this.morphLinear = 1;

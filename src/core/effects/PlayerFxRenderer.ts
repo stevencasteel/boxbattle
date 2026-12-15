@@ -3,7 +3,6 @@ import { TrigLUT } from "@/core/TrigLUT";
 import type { GhostFrame } from "@/entities/components/DashComponent";
 import { drawGlow } from "@/core/visuals/GlowSprites";
 
-const TAU = Math.PI * 2;
 const DASH_BURST_LIFE = 0.28;
 const GHOST_FILL = "hsl(142, 95%, 50%)";
 const GHOST_EDGE = "hsl(140, 100%, 82%)";
@@ -277,29 +276,35 @@ export class PlayerFxRenderer {
   }
 
   /**
-   * Dash afterimages: flat additive green silhouettes of the player's pose, newest brightest,
-   * ~19px apart (one per tick at dash speed). World space, drawn beneath the live body.
+   * Dash afterimages: 3–4 DISCRETE fading squares behind the player (pure squares, ~56px apart, newest
+   * brightest). Any afterimage still overlapping the live body is skipped, so the trail never smears
+   * over the square itself. World space, drawn beneath the live body.
    */
-  public static renderDashGhosts(ctx: CanvasRenderingContext2D, ghosts: ReadonlyArray<GhostFrame>, width: number, height: number): void {
+  public static renderDashGhosts(
+    ctx: CanvasRenderingContext2D, ghosts: ReadonlyArray<GhostFrame>, width: number, height: number,
+    playerX: number, playerY: number
+  ): void {
     const n = ghosts.length;
     if (n === 0) return;
+    const clearX = width * 1.08;
+    const clearY = height * 1.08;
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
     ctx.lineJoin = "miter";
     for (let i = 0; i < n; i++) {
       const g = ghosts[i];
+      if (Math.abs(g.x - playerX) < clearX && Math.abs(g.y - playerY) < clearY) continue;
       const rank = (i + 1) / n;
-      const a = Math.max(0, Math.min(1, g.opacity)) * (0.65 + 0.35 * rank);
-      if (a <= 0.01) continue;
-      // Older images shrink slightly so each one keeps a distinct edge.
-      const shrink = 0.8 + 0.2 * rank;
-      const w = width * g.scaleX * shrink;
-      const h = height * g.scaleY * shrink;
+      const a = Math.max(0, Math.min(1, g.opacity)) * (0.6 + 0.4 * rank);
+      if (a <= 0.02) continue;
+      const w = width * g.scaleX;
+      const h = height * g.scaleY;
       const x0 = g.x - w / 2;
-      const y0 = g.y + height / 2 - h;
-      ctx.globalAlpha = a * 0.7;
+      const y0 = g.y - h / 2;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = a * 0.62;
       ctx.fillStyle = GHOST_FILL;
       ctx.fillRect(x0, y0, w, h);
+      ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = a;
       ctx.strokeStyle = GHOST_EDGE;
       ctx.lineWidth = 2;
@@ -308,47 +313,57 @@ export class PlayerFxRenderer {
     ctx.restore();
   }
 
-  /** Dash-start burst: green shock ring, white inner ring and a cone of streaks kicked out behind. */
+  /**
+   * Dash-start kick, anchored BEHIND the launch point: a green crescent opening backward, a thin
+   * white inner arc and a fan of streaks thrown back. Nothing is drawn ahead of the launch point, so
+   * the burst never sits over the body that is dashing away from it.
+   */
   public static renderDashBurst(ctx: CanvasRenderingContext2D, age: number, x: number, y: number, dirX: number, dirY: number): void {
     if (age >= DASH_BURST_LIFE) return;
     const k = age / DASH_BURST_LIFE;
     const e = 1 - Math.pow(1 - k, 3);
     const fade = 1 - k;
+    const back = Math.atan2(-dirY, -dirX);
+    const bx = x - dirX * 24;
+    const by = y - dirY * 24;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
 
-    ctx.globalAlpha = fade * 0.8;
-    drawGlow(ctx, "player", x, y, 18 + 46 * fade);
+    ctx.globalAlpha = fade * 0.6;
+    drawGlow(ctx, "player", bx, by, 14 + 30 * fade);
 
     ctx.globalAlpha = fade;
     ctx.strokeStyle = DASH_GREEN;
-    ctx.lineWidth = 7 * fade + 1;
+    ctx.lineWidth = 6 * fade + 1;
     ctx.beginPath();
-    ctx.arc(x, y, 16 + 80 * e, 0, TAU);
+    ctx.arc(bx, by, 14 + 56 * e, back - 1.25, back + 1.25);
     ctx.stroke();
     ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2.5 * fade + 0.5;
+    ctx.lineWidth = 2 * fade + 0.5;
     ctx.beginPath();
-    ctx.arc(x, y, 8 + 46 * e, 0, TAU);
+    ctx.arc(bx, by, 8 + 34 * e, back - 0.95, back + 0.95);
     ctx.stroke();
 
-    const back = Math.atan2(-dirY, -dirX);
     ctx.strokeStyle = GHOST_EDGE;
     ctx.lineWidth = 3 * fade + 1;
     ctx.beginPath();
     for (let i = -2; i <= 2; i++) {
-      const ang = back + i * 0.34;
-      const r0 = 16 + 34 * e;
-      const r1 = r0 + 30 * fade + 10;
-      ctx.moveTo(x + Math.cos(ang) * r0, y + Math.sin(ang) * r0);
-      ctx.lineTo(x + Math.cos(ang) * r1, y + Math.sin(ang) * r1);
+      const ang = back + i * 0.32;
+      const r0 = 18 + 34 * e;
+      const r1 = r0 + 28 * fade + 10;
+      ctx.moveTo(bx + Math.cos(ang) * r0, by + Math.sin(ang) * r0);
+      ctx.lineTo(bx + Math.cos(ang) * r1, by + Math.sin(ang) * r1);
     }
     ctx.stroke();
     ctx.restore();
   }
 
-  /** Speed lines streaming off the trailing edge while dashing (local space, centre of the body at 0,0). */
+  /**
+   * Speed lines streaming off the trailing edge while dashing (local space, body centre at 0,0). They
+   * run just OUTSIDE the body's band (above/below a horizontal dash) so they frame the afterimages
+   * instead of covering them or the body.
+   */
   public static renderDashSpeedLines(ctx: CanvasRenderingContext2D, dirX: number, dirY: number, halfW: number, halfH: number, time: number): void {
     const back = Math.atan2(-dirY, -dirX);
     const c = Math.cos(back);
@@ -359,34 +374,15 @@ export class PlayerFxRenderer {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
-
-    // Comet wedge: a tapered green energy wake streaming off the trailing face.
-    const wake = 128;
-    ctx.globalAlpha = 0.38;
-    ctx.fillStyle = GHOST_FILL;
-    ctx.beginPath();
-    ctx.moveTo(c * along - s * across, s * along + c * across);
-    ctx.lineTo(c * (along + wake), s * (along + wake));
-    ctx.lineTo(c * along + s * across, s * along - c * across);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalAlpha = 0.55;
-    ctx.fillStyle = GHOST_EDGE;
-    ctx.beginPath();
-    ctx.moveTo(c * along - s * across * 0.45, s * along + c * across * 0.45);
-    ctx.lineTo(c * (along + wake * 0.7), s * (along + wake * 0.7));
-    ctx.lineTo(c * along + s * across * 0.45, s * along - c * across * 0.45);
-    ctx.closePath();
-    ctx.fill();
-
     ctx.strokeStyle = GHOST_EDGE;
-    for (let i = 0; i < 5; i++) {
-      const lane = (i - 2) * across * 0.5;
-      const jitter = TrigLUT.sin(time * 0.05 + i * 1.7) * 8;
-      const start = along + 6 + jitter;
-      const len = 70 + ((i * 41) % 60);
-      ctx.globalAlpha = 0.7 - Math.abs(i - 2) * 0.12;
-      ctx.lineWidth = i % 2 === 0 ? 2.5 : 1.5;
+    for (let i = 0; i < 4; i++) {
+      const sign = i % 2 === 0 ? 1 : -1;
+      const lane = sign * across * (i < 2 ? 1.3 : 1.75);
+      const jitter = TrigLUT.sin(time * 0.05 + i * 1.7) * 6;
+      const start = along + 2 + jitter;
+      const len = (i < 2 ? 80 : 46) + ((i * 37) % 24);
+      ctx.globalAlpha = i < 2 ? 0.7 : 0.45;
+      ctx.lineWidth = i < 2 ? 2 : 1.4;
       ctx.beginPath();
       ctx.moveTo(c * start - s * lane, s * start + c * lane);
       ctx.lineTo(c * (start + len) - s * lane, s * (start + len) + c * lane);

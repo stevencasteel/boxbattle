@@ -2,9 +2,10 @@
  * Layered, static backdrop for the crucible (no parallax: the camera never moves).
  *
  * Depth is built from atmospheric perspective: a far masonry wall, the aphelion orrery, a distant
- * colonnade, drifting fog, near gothic arches framing the arena, floor haze, motes and a vignette.
- * One 1000x1000 canvas is baked per phase mood and reused; combat reactivity (orrery flare on boss
- * hits, the P3 heartbeat) is layered on top each frame by ArenaFxRenderer.
+ * colonnade, drifting fog, near gothic arches framing the arena, light shafts (P2+), floor mist,
+ * motes and a vignette. One opaque 1000x1000 canvas is baked per phase mood and reused; combat
+ * reactivity (orrery flare on boss hits, the P3 dark heartbeat) is layered on top by ArenaFxRenderer.
+ * Every layer is neutral/cool: the field escalates by value, never by a signal hue.
  */
 import { UNITS } from "@/core/Units";
 import { ArenaMood, ARENA_INNER } from "./ArenaMood";
@@ -24,11 +25,56 @@ export const ORBITS: ReadonlyArray<readonly [number, number, number]> = [
   [96, 96, 0],
 ];
 
+/**
+ * Light shafts falling through the vault from the upper left: top x, top width, bottom width,
+ * relative strength. They land between the platforms so they frame the fight instead of washing it.
+ */
+const SHAFTS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [196, 64, 150, 1],
+  [392, 30, 78, 0.55],
+  [606, 84, 196, 0.9],
+  [800, 34, 84, 0.5],
+];
+const SHAFT_SLANT = 150;
+
+function drawShafts(ctx: CanvasRenderingContext2D, strength: number) {
+  const top = ARENA_INNER.top;
+  const bottom = ARENA_INNER.bottom;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const [x, wTop, wBottom, k] of SHAFTS) {
+    const xb = x + SHAFT_SLANT;
+    const grad = ctx.createLinearGradient(0, top, 0, bottom);
+    const a = strength * k;
+    grad.addColorStop(0, `rgba(205, 218, 245, ${(a * 1.25).toFixed(3)})`);
+    grad.addColorStop(0.45, `rgba(190, 205, 235, ${(a * 0.7).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(175, 190, 225, ${(a * 0.22).toFixed(3)})`);
+    ctx.fillStyle = grad;
+    // soft outer body, then a tighter core: the shaft has a falloff, not a hard edge
+    for (let pass = 0; pass < 2; pass++) {
+      const g = pass === 0 ? 1 : 0.45;
+      ctx.globalAlpha = pass === 0 ? 0.55 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x - (wTop * g) / 2, top);
+      ctx.lineTo(x + (wTop * g) / 2, top);
+      ctx.lineTo(xb + (wBottom * g) / 2, bottom);
+      ctx.lineTo(xb - (wBottom * g) / 2, bottom);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // where the shaft lands: a pale pool just above the floor line
+    ctx.globalAlpha = Math.min(1, a * 4.5);
+    ctx.drawImage(glowSprite(190, 205, 235), xb - wBottom * 0.9, bottom - 26, wBottom * 1.8, 52);
+  }
+  ctx.restore();
+}
+
 export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = S;
   canvas.height = S;
-  const ctx = canvas.getContext("2d")!;
+  // Opaque: lets the browser blit it as a straight copy (the sky gradient covers every pixel).
+  const ctx = canvas.getContext("2d", { alpha: false })!;
 
   // 1. Sky / void gradient.
   const sky = ctx.createLinearGradient(0, 0, 0, S);
@@ -46,26 +92,12 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
     for (let x = stagger; x < S; x += 116) ctx.fillRect(x, y, 2, 58);
   }
 
-  // 3. Aphelion orrery: a vast faint astrolabe the boss is named for.
-  if (mood.heartbeat) {
-    ctx.globalAlpha = 0.32;
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(glowSprite(150, 10, 30), ORRERY.x - 420, ORRERY.y - 420, 840, 840);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
-  } else if (mood.phase === 2) {
-    ctx.globalAlpha = 0.16;
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(glowSprite(160, 70, 20), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
-  } else {
-    ctx.globalAlpha = 0.1;
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(glowSprite(90, 120, 170), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
-  }
+  // 3. Aphelion orrery: a vast faint astrolabe the boss is named for (neutral cool halo).
+  ctx.globalAlpha = mood.orreryHalo;
+  ctx.globalCompositeOperation = "lighter";
+  ctx.drawImage(glowSprite(90, 120, 170), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = mood.orbitLine;
   ctx.lineWidth = 1.5;
   for (const [rx, ry, rot] of ORBITS) {
@@ -175,7 +207,8 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
     ctx.stroke();
   }
 
-  // 7. Floor haze rising from below (molten / blood light in later phases).
+  // 7. Light shafts through the vault (P2 faint, P3 dramatic) and low mist pooling on the floor.
+  if (mood.shafts > 0) drawShafts(ctx, mood.shafts);
   if (mood.floorHaze) {
     ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(verticalRamp("rgba(0,0,0,0)", mood.floorHaze), 0, 640, S, 280);
@@ -198,7 +231,7 @@ export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
   }
 
   // 9. Vignette.
-  ctx.drawImage(vignetteSprite(mood.vignette, 0.5), 0, 0, S, S);
+  ctx.drawImage(vignetteSprite(mood.vignette, mood.vignetteInner), 0, 0, S, S);
 
   return canvas;
 }

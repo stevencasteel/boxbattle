@@ -10,9 +10,11 @@ import { Software3DRenderer } from "@/core/visuals/Software3DRenderer";
  * Everything here is a pure function of the cinematic clock, so a frozen QA frame, hit-stop or a
  * paused game always renders the same picture and nothing is allocated per frame.
  *
- * Boss timeline (seconds since the killing blow):
- *   0.00  killing blow: white flash, explosion #1 at the core, first cracks, light rays burst out
- *   0.13  explosion #2 (upper shoulder)          0.25  explosion #3 (lower flank)
+ * Boss timeline (seconds since the killing blow; the blow itself is held by a 150ms hit-stop):
+ *   0.00  killing blow: white flash, explosion #1 at the core, first cracks, pure-white rays burst out
+ *   0.13  explosion #2 (upper shoulder)
+ *   0.25  CORE BREACH (explosion #3): the peak. A full-arena white flash held for 2 frames, then fading
+ *         under the silhouettes (still ~50% at 0.30s), crystal facets with white-hot cores flying out
  *   0.00-1.40  the boss stays at its last position in a dying form: trembling, strobing white/red,
  *              cracks spreading, 8 additive light rays slowly rotating out to ~640px
  *   1.40  final shatter: full-screen flash, 600px shockwave, the body bursts into shards
@@ -34,7 +36,13 @@ const EXPLOSION_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-0.24, -0.26],
   [0.26, 0.18],
 ];
-const EXPLOSION_FLASH: ReadonlyArray<number> = [0.95, 0.1, 0.12];
+/** Full-arena flash strength of explosions #1/#2 (explosion #3 is the held peak, see peakFlash). */
+const EXPLOSION_FLASH: ReadonlyArray<number> = [0.7, 0.25, 0];
+/** The core breach: 2 frames of solid white, then a fade from PEAK_TAIL over PEAK_FADE seconds. */
+const T_PEAK = 0.25;
+const PEAK_HOLD = 2 / 60;
+const PEAK_TAIL = 0.62;
+const PEAK_FADE = 0.42;
 const RING_MAX = 450;
 const RING_LIFE = 0.65;
 
@@ -42,7 +50,7 @@ const RAY_COUNT = 8;
 const RAY_LENGTH = 640;
 const RAY_SPIN = 0.22;
 
-const SHARD_COUNT = 124;
+const SHARD_COUNT = 132;
 const CRACK_COUNT = 10;
 
 type Pt = { readonly x: number; readonly y: number };
@@ -75,6 +83,8 @@ interface Shard {
   spin: number;
   rot: number;
   tone: 0 | 1 | 2; // 0 white-hot, 1 bright, 2 dark
+  /** Facet aspect (length / width) of the crystal kite. */
+  stretch: number;
 }
 
 interface Crack {
@@ -88,23 +98,25 @@ interface Crack {
 const rng = mulberry32(0xb055);
 const SHARDS: Shard[] = [];
 for (let i = 0; i < SHARD_COUNT; i++) {
-  // 26 per explosion, the rest in the final shatter.
-  const group = i < 26 ? 0 : i < 50 ? 1 : i < 74 ? 2 : 3;
+  // 26 / 24 / 32 per explosion (the core breach throws the most), the rest in the final shatter.
+  const group = i < 26 ? 0 : i < 50 ? 1 : i < 82 ? 2 : 3;
   const birth = group < 3 ? EXPLOSION_TIMES[group] : T_SHATTER;
   const off: readonly [number, number] = group < 3 ? EXPLOSION_OFFSETS[group] : [0, 0];
   const a = rng() * Math.PI * 2;
   const big = group === 3;
-  const speed = (big ? 380 : 260) + rng() * (big ? 820 : 620);
+  const breach = group === 2;
+  const speed = (big ? 380 : breach ? 620 : 420) + rng() * (big ? 820 : breach ? 900 : 700);
   SHARDS.push({
     birth,
-    ox: off[0] + (rng() - 0.5) * (big ? 0.7 : 0.25),
-    oy: off[1] + (rng() - 0.5) * (big ? 0.9 : 0.25),
+    ox: off[0] + (rng() - 0.5) * (big ? 0.7 : 0.3),
+    oy: off[1] + (rng() - 0.5) * (big ? 0.9 : 0.3),
     vx: Math.cos(a) * speed,
-    vy: Math.sin(a) * speed - (big ? 260 : 180),
-    size: (big ? 6 : 4) + rng() * (big ? 13 : 9),
-    spin: (rng() * 2 - 1) * 14,
+    vy: Math.sin(a) * speed - (big ? 260 : 200),
+    size: (big ? 8 : 8) + rng() * (big ? 14 : 12),
+    spin: (rng() * 2 - 1) * 9,
     rot: rng() * Math.PI * 2,
     tone: (i % 5 === 0 ? 0 : i % 3 === 0 ? 2 : 1) as 0 | 1 | 2,
+    stretch: 1.6 + rng() * 1.2,
   });
 }
 
@@ -145,10 +157,11 @@ const BOSS_PALETTE: Palette = {
   bodyDark: "hsl(345, 60%, 12%)",
   hot: "#fff3f5",
   glowId: ColorBank.id("hsl(352, 100%, 62%)"),
-  rayId: ColorBank.id("hsl(352, 100%, 78%)"),
-  ringOuter: "hsl(350, 100%, 58%)",
+  // Beams are pure white light (the old pink tint read as washed out).
+  rayId: ColorBank.id("#ffffff"),
+  ringOuter: "hsl(352, 95%, 52%)",
   ringInner: "#ffffff",
-  shardTones: ["#fff1f3", "hsl(352, 92%, 60%)", "hsl(346, 80%, 34%)"],
+  shardTones: ["#ffffff", "hsl(352, 92%, 56%)", "hsl(346, 82%, 36%)"],
 };
 
 const PLAYER_PALETTE: Palette = {
@@ -156,7 +169,7 @@ const PLAYER_PALETTE: Palette = {
   bodyDark: "hsl(142, 70%, 26%)",
   hot: "#f2fff6",
   glowId: ColorBank.id("hsl(142, 90%, 58%)"),
-  rayId: ColorBank.id("hsl(142, 100%, 66%)"),
+  rayId: ColorBank.id("hsl(142, 100%, 80%)"),
   ringOuter: "hsl(276, 80%, 62%)",
   ringInner: "#ffffff",
   shardTones: ["#f2fff6", "hsl(142, 80%, 56%)", "hsl(142, 70%, 28%)"],
@@ -164,6 +177,16 @@ const PLAYER_PALETTE: Palette = {
 
 const easeOutCubic = (x: number) => 1 - (1 - x) * (1 - x) * (1 - x);
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const SHARD_OUTLINE = "#0b0306";
+
+/** Core-breach flash strength at cinematic time t (boss only). */
+function peakFlash(t: number): number {
+  const tau = t - T_PEAK;
+  if (tau < 0) return 0;
+  if (tau < PEAK_HOLD) return 1;
+  const k = clamp01((tau - PEAK_HOLD) / PEAK_FADE);
+  return PEAK_TAIL * (1 - k) * (1 - k);
+}
 
 export class CinematicDeathRenderer {
   public static render(
@@ -194,6 +217,9 @@ export class CinematicDeathRenderer {
     ctx.clip();
 
     this.drawDim(ctx, t);
+    // The core-breach peak washes the whole arena white *under* the dying form, its facets and the
+    // beams, so they stay crisp dark-outlined silhouettes against the flash instead of vanishing in it.
+    if (!isPlayer) this.fillArena(ctx, peakFlash(t));
 
     ctx.globalCompositeOperation = "lighter";
     this.drawBloom(ctx, t, cx, cy, w, pal, scale);
@@ -247,8 +273,8 @@ export class CinematicDeathRenderer {
       const rgb = `${c.r}, ${c.g}, ${c.b}`;
       g = ctx.createLinearGradient(0, 0, RAY_LENGTH, 0);
       g.addColorStop(0, "rgba(255, 255, 255, 1)");
-      g.addColorStop(0.1, `rgba(${rgb}, 1)`);
-      g.addColorStop(0.55, `rgba(${rgb}, 0.55)`);
+      g.addColorStop(0.12, `rgba(${rgb}, 1)`);
+      g.addColorStop(0.6, `rgba(${rgb}, 0.6)`);
       g.addColorStop(1, `rgba(${rgb}, 0)`);
       this.rayGradients.set(colorId, g);
     }
@@ -405,7 +431,7 @@ export class CinematicDeathRenderer {
     // Body: a charred shell glowing red from within; a hard white strobe flickers through it and the
     // whole silhouette turns white-hot as the shatter approaches.
     const strobe = (t * 15) % 1 < 0.42 ? 1 : 0;
-    const ember = clamp01(0.35 + life * 0.65);
+    const ember = clamp01(0.72 + life * 0.28);
     const whiteHot = clamp01((life - 0.55) * 1.6 + strobe * 0.7);
 
     tracePath();
@@ -430,8 +456,9 @@ export class CinematicDeathRenderer {
     ctx.stroke();
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = strobe ? pal.hot : pal.bodyDark;
-    ctx.lineWidth = 2.5;
+    // Crisp near-black contour so the silhouette survives the white peak flash behind it.
+    ctx.strokeStyle = strobe && t > T_PEAK + 0.2 ? pal.hot : SHARD_OUTLINE;
+    ctx.lineWidth = 3;
     ctx.stroke();
 
     // Cracks: clipped to the silhouette, additive red glow with a white core.
@@ -489,39 +516,110 @@ export class CinematicDeathRenderer {
   }
 
   // -------------------------------------------------------------------------
-  // 124 shards with gravity, drag and spin (closed form; no simulation state).
+  // Crystal facets: gravity, drag and spin in closed form (no simulation state). Each facet is an
+  // elongated kite with a near-black outline, a red body by tone and a white-hot core, trailing a short
+  // white motion streak while it is still fast. Batched per pass: ~6 path draws for all 132 facets.
   // -------------------------------------------------------------------------
+  private static shardX = new Float32Array(SHARD_COUNT);
+  private static shardY = new Float32Array(SHARD_COUNT);
+  private static shardS = new Float32Array(SHARD_COUNT);
+  private static shardR = new Float32Array(SHARD_COUNT);
+  private static shardVX = new Float32Array(SHARD_COUNT);
+  private static shardVY = new Float32Array(SHARD_COUNT);
+  private static shardLive = new Uint8Array(SHARD_COUNT);
+
+  private static kite(ctx: CanvasRenderingContext2D, i: number, k: number) {
+    const s = SHARDS[i];
+    const x = this.shardX[i];
+    const y = this.shardY[i];
+    const size = this.shardS[i] * k;
+    const r = this.shardR[i];
+    const c = TrigLUT.cos(r);
+    const sn = TrigLUT.sin(r);
+    const len = size * s.stretch * 0.5;
+    const wid = size * 0.42;
+    ctx.moveTo(x + c * len, y + sn * len);
+    ctx.lineTo(x - sn * wid + c * len * 0.1, y + c * wid + sn * len * 0.1);
+    ctx.lineTo(x - c * len * 0.62, y - sn * len * 0.62);
+    ctx.lineTo(x + sn * wid + c * len * 0.1, y - c * wid + sn * len * 0.1);
+    ctx.closePath();
+  }
+
   private static drawShards(ctx: CanvasRenderingContext2D, t: number, cx: number, cy: number, w: number, h: number, pal: Palette, scale: number) {
     const g = 980;
     const kDrag = 1.4;
-    for (let tone = 0; tone < 3; tone++) {
-      ctx.globalCompositeOperation = tone === 0 ? "lighter" : "source-over";
-      ctx.fillStyle = pal.shardTones[tone];
-      ctx.beginPath();
-      let any = false;
-      for (let i = 0; i < SHARD_COUNT; i++) {
-        const s = SHARDS[i];
-        if (s.tone !== tone) continue;
-        const tau = t - s.birth;
-        if (tau <= 0 || tau > 2.6) continue;
-        const e = 1 - Math.exp(-kDrag * tau);
-        const x = cx + s.ox * w + (s.vx * scale * e) / kDrag;
-        let y = cy + s.oy * h + ((s.vy * scale + g / kDrag) * e) / kDrag - (g * tau) / kDrag;
-        if (y > FLOOR_Y) y = FLOOR_Y;
-        const size = s.size * scale * (tau > 1.8 ? clamp01((2.6 - tau) / 0.8) : 1);
-        if (size < 0.5) continue;
-        const r = s.rot + s.spin * tau;
-        ctx.moveTo(x + TrigLUT.cos(r) * size, y + TrigLUT.sin(r) * size);
-        ctx.lineTo(x + TrigLUT.cos(r + 2.2) * size * 0.55, y + TrigLUT.sin(r + 2.2) * size * 0.55);
-        ctx.lineTo(x + TrigLUT.cos(r + 3.7) * size * 0.85, y + TrigLUT.sin(r + 3.7) * size * 0.85);
-        ctx.closePath();
-        any = true;
-      }
-      if (any) {
-        ctx.globalAlpha = 1;
-        ctx.fill();
-      }
+    let any = false;
+    for (let i = 0; i < SHARD_COUNT; i++) {
+      const s = SHARDS[i];
+      const tau = t - s.birth;
+      this.shardLive[i] = 0;
+      if (tau <= 0 || tau > 2.6) continue;
+      const e = 1 - Math.exp(-kDrag * tau);
+      const x = cx + s.ox * w + (s.vx * scale * e) / kDrag;
+      let y = cy + s.oy * h + ((s.vy * scale + g / kDrag) * e) / kDrag - (g * tau) / kDrag;
+      if (y > FLOOR_Y) y = FLOOR_Y;
+      const size = s.size * scale * (tau > 1.8 ? clamp01((2.6 - tau) / 0.8) : 1);
+      if (size < 0.8) continue;
+      const decay = Math.exp(-kDrag * tau);
+      this.shardX[i] = x;
+      this.shardY[i] = y;
+      this.shardS[i] = size;
+      this.shardR[i] = s.rot + s.spin * tau;
+      this.shardVX[i] = s.vx * scale * decay;
+      this.shardVY[i] = (s.vy * scale + g / kDrag) * decay - g / kDrag;
+      this.shardLive[i] = 1;
+      any = true;
     }
+    if (!any) return;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    // Motion streaks behind fast facets (additive white).
+    ctx.globalCompositeOperation = "lighter";
+    ctx.beginPath();
+    for (let i = 0; i < SHARD_COUNT; i++) {
+      if (!this.shardLive[i]) continue;
+      const vx = this.shardVX[i];
+      const vy = this.shardVY[i];
+      const sp = Math.sqrt(vx * vx + vy * vy);
+      if (sp < 160) continue;
+      const len = Math.min(70, sp * 0.06);
+      ctx.moveTo(this.shardX[i], this.shardY[i]);
+      ctx.lineTo(this.shardX[i] - (vx / sp) * len, this.shardY[i] - (vy / sp) * len);
+    }
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = pal.ringInner;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.globalCompositeOperation = "source-over";
+
+    // Near-black outline under every facet.
+    ctx.beginPath();
+    for (let i = 0; i < SHARD_COUNT; i++) if (this.shardLive[i]) this.kite(ctx, i, 1);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = SHARD_OUTLINE;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    // Bodies by tone.
+    for (let tone = 0; tone < 3; tone++) {
+      ctx.beginPath();
+      let n = 0;
+      for (let i = 0; i < SHARD_COUNT; i++) {
+        if (!this.shardLive[i] || SHARDS[i].tone !== tone) continue;
+        this.kite(ctx, i, 1);
+        n++;
+      }
+      if (n === 0) continue;
+      ctx.fillStyle = pal.shardTones[tone];
+      ctx.fill();
+    }
+
+    // White-hot cores.
+    ctx.beginPath();
+    for (let i = 0; i < SHARD_COUNT; i++) if (this.shardLive[i] && SHARDS[i].tone !== 0) this.kite(ctx, i, 0.42);
+    ctx.fillStyle = pal.hot;
+    ctx.fill();
     ctx.globalCompositeOperation = "source-over";
   }
 
@@ -558,9 +656,13 @@ export class CinematicDeathRenderer {
     }
     const st = t - T_SHATTER;
     if (st >= 0 && st < 0.4) a = Math.max(a, 1 - st / 0.4);
+    this.fillArena(ctx, a);
+  }
+
+  private static fillArena(ctx: CanvasRenderingContext2D, a: number) {
     if (a <= 0.01) return;
     ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = a;
+    ctx.globalAlpha = Math.min(1, a);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(ARENA_L, ARENA_T, ARENA_R - ARENA_L, ARENA_B - ARENA_T);
     ctx.globalAlpha = 1;

@@ -1,10 +1,14 @@
 /**
  * Per-phase art direction for the crucible.
  *
- * The arena stays desaturated (stone, fog, deep shadow) so the signal colours keep their meaning:
- * green = player agency, red = boss/lethal, yellow = telegraph, violet = resolve, cyan = minion logic.
- * Escalation is carried by temperature and light rather than by hue saturation on large masses:
- *   P1 cool, composed stone  ->  P2 warm, molten seams  ->  P3 ominous red heartbeat.
+ * The arena never takes a signal hue: green = player agency, red = boss/lethal, yellow = telegraph,
+ * violet = resolve, cyan = minion logic all have to stay readable on top of it, including in
+ * greyscale. Escalation is therefore carried by VALUE and CONTRAST, never by tinting the field:
+ *   P1 composed: cool desaturated stone, soft moonlit rims.
+ *   P2 pressure: a darker field sinking into violet-black depth, colder and crisper rims, faint
+ *      light shafts, structural fractures (dark, no glow) in the slabs.
+ *   P3 eclipse : the deepest field, a heavy cool vignette, dramatic light shafts through the vault
+ *      and a dark heartbeat that tightens the edges of the room on every beat.
  * Every colour string is precomputed so render paths never build strings per frame.
  */
 export type ArenaPhase = 1 | 2 | 3;
@@ -25,24 +29,30 @@ export interface ArenaMood {
   /** Near arches framing the arena (darker silhouettes). */
   readonly archFill: string;
   readonly archRim: string;
-  /** The aphelion orrery behind the arena: static line colour and reactive glow channel. */
+  /** The aphelion orrery behind the arena: static line colour and reactive (neutral) flare channel. */
   readonly orbitLine: string;
   readonly orbitGlowRGB: readonly [number, number, number];
+  /** Baked orrery halo strength (neutral cool light, never a signal hue). */
+  readonly orreryHalo: number;
   /** Stone masonry. */
   readonly stoneBase: readonly [number, number, number]; // h, s, l
   readonly rimLight: string;
   readonly rimSoft: string;
   readonly undersideLight: string;
-  /** Molten seam colours (null = no seams in this phase). */
-  readonly seamGlow: string | null;
-  readonly seamCore: string | null;
-  /** Warm/red haze rising from the floor (null = none). */
+  /** Structural fractures cut into interior slabs (dark, unlit): 0 = none, 1 = sparse, 2 = heavy. */
+  readonly fractures: 0 | 1 | 2;
+  /** Pale catch-light on the lower lip of each fracture (null = none). */
+  readonly fractureCatch: string | null;
+  /** Low mist pooling over the floor (neutral, additive; null = none). */
   readonly floorHaze: string | null;
-  /** Vignette edge colour baked into the backdrop. */
+  /** Light shafts falling through the vault: 0 = none, otherwise peak alpha of the shafts. */
+  readonly shafts: number;
+  /** Vignette edge colour baked into the backdrop, and how far it reaches in (lower = heavier). */
   readonly vignette: string;
-  /** P3 heartbeat: background and vignette pulse red. */
+  readonly vignetteInner: number;
+  /** P3 heartbeat: the edges of the room tighten (darken) on every beat. */
   readonly heartbeat: boolean;
-  /** Bright dust motes. */
+  /** Dust / ash motes. */
   readonly mote: string;
 }
 
@@ -60,64 +70,76 @@ export const ARENA_MOODS: Record<ArenaPhase, ArenaMood> = {
     archRim: "hsla(205, 35%, 72%, 0.16)",
     orbitLine: "hsla(210, 22%, 62%, 0.10)",
     orbitGlowRGB: [175, 195, 225],
+    orreryHalo: 0.1,
     stoneBase: [216, 9, 15],
     rimLight: "hsl(205, 40%, 82%)",
     rimSoft: "hsla(205, 40%, 75%, 0.22)",
     undersideLight: "hsla(205, 30%, 60%, 0.10)",
-    seamGlow: null,
-    seamCore: null,
+    fractures: 0,
+    fractureCatch: null,
     floorHaze: null,
+    shafts: 0,
     vignette: "rgba(2, 3, 6, 0.78)",
+    vignetteInner: 0.5,
     heartbeat: false,
     mote: "hsla(205, 40%, 80%, ",
   },
   2: {
     phase: 2,
-    skyTop: "hsl(20, 16%, 5%)",
-    skyMid: "hsl(16, 14%, 9.5%)",
-    skyLow: "hsl(14, 30%, 7%)",
-    farCourse: "hsla(25, 25%, 60%, 0.035)",
-    farPillar: "hsl(18, 11%, 11%)",
-    farPillarEdge: "hsla(28, 60%, 62%, 0.10)",
-    fog: "hsla(18, 28%, 22%, 0.30)",
-    archFill: "hsl(16, 14%, 5.5%)",
-    archRim: "hsla(26, 70%, 60%, 0.18)",
-    orbitLine: "hsla(24, 40%, 58%, 0.11)",
-    orbitGlowRGB: [255, 150, 80],
-    stoneBase: [20, 8, 14],
-    rimLight: "hsl(32, 55%, 80%)",
-    rimSoft: "hsla(30, 60%, 66%, 0.22)",
-    undersideLight: "hsla(20, 80%, 50%, 0.14)",
-    seamGlow: "hsla(18, 100%, 50%, 0.55)",
-    seamCore: "hsla(36, 100%, 72%, 0.9)",
-    floorHaze: "hsla(16, 90%, 40%, 0.20)",
-    vignette: "rgba(6, 2, 1, 0.80)",
+    // Darker overall, sinking into a violet-black floor of depth (value drop, no signal hue).
+    skyTop: "hsl(228, 22%, 3.6%)",
+    skyMid: "hsl(232, 15%, 7.4%)",
+    skyLow: "hsl(258, 20%, 3.4%)",
+    farCourse: "hsla(225, 18%, 62%, 0.03)",
+    farPillar: "hsl(230, 12%, 8.8%)",
+    farPillarEdge: "hsla(212, 32%, 82%, 0.10)",
+    fog: "hsla(248, 16%, 15%, 0.34)",
+    archFill: "hsl(234, 18%, 3.4%)",
+    archRim: "hsla(210, 36%, 84%, 0.22)",
+    orbitLine: "hsla(220, 20%, 72%, 0.11)",
+    orbitGlowRGB: [200, 210, 236],
+    orreryHalo: 0.06,
+    stoneBase: [228, 8, 12],
+    // Colder, brighter rims against a darker field: heavier contrast.
+    rimLight: "hsl(210, 34%, 89%)",
+    rimSoft: "hsla(210, 34%, 82%, 0.24)",
+    undersideLight: "hsla(250, 24%, 62%, 0.10)",
+    fractures: 1,
+    fractureCatch: "hsla(212, 30%, 82%, 0.10)",
+    floorHaze: "hsla(252, 18%, 26%, 0.14)",
+    shafts: 0.045,
+    vignette: "rgba(1, 1, 5, 0.86)",
+    vignetteInner: 0.42,
     heartbeat: false,
-    mote: "hsla(30, 90%, 70%, ",
+    mote: "hsla(215, 22%, 80%, ",
   },
   3: {
     phase: 3,
-    skyTop: "hsl(350, 24%, 4%)",
-    skyMid: "hsl(352, 20%, 8%)",
-    skyLow: "hsl(354, 36%, 6.5%)",
-    farCourse: "hsla(350, 30%, 60%, 0.03)",
-    farPillar: "hsl(352, 12%, 9.5%)",
-    farPillarEdge: "hsla(350, 60%, 60%, 0.10)",
-    fog: "hsla(352, 30%, 18%, 0.32)",
-    archFill: "hsl(350, 18%, 4.5%)",
-    archRim: "hsla(352, 70%, 55%, 0.18)",
-    orbitLine: "hsla(352, 50%, 52%, 0.13)",
-    orbitGlowRGB: [255, 60, 80],
-    stoneBase: [350, 7, 12],
-    rimLight: "hsl(12, 35%, 82%)",
-    rimSoft: "hsla(8, 50%, 66%, 0.22)",
-    undersideLight: "hsla(352, 80%, 46%, 0.16)",
-    seamGlow: "hsla(350, 85%, 30%, 0.5)",
-    seamCore: "hsla(8, 90%, 58%, 0.55)",
-    floorHaze: "hsla(352, 90%, 36%, 0.24)",
-    vignette: "rgba(10, 0, 3, 0.84)",
+    // The deepest field: near-black, cool, with dramatic shafts cutting through the vault.
+    skyTop: "hsl(226, 18%, 2.4%)",
+    skyMid: "hsl(228, 13%, 5.4%)",
+    skyLow: "hsl(244, 16%, 2.2%)",
+    farCourse: "hsla(222, 16%, 62%, 0.025)",
+    farPillar: "hsl(228, 10%, 7.2%)",
+    farPillarEdge: "hsla(208, 30%, 88%, 0.13)",
+    fog: "hsla(232, 14%, 11%, 0.32)",
+    archFill: "hsl(230, 16%, 2.2%)",
+    archRim: "hsla(208, 34%, 88%, 0.26)",
+    orbitLine: "hsla(214, 18%, 76%, 0.10)",
+    orbitGlowRGB: [214, 222, 245],
+    orreryHalo: 0.04,
+    stoneBase: [225, 7, 10],
+    rimLight: "hsl(206, 28%, 93%)",
+    rimSoft: "hsla(206, 28%, 86%, 0.26)",
+    undersideLight: "hsla(240, 20%, 64%, 0.09)",
+    fractures: 2,
+    fractureCatch: "hsla(208, 26%, 86%, 0.12)",
+    floorHaze: "hsla(226, 14%, 22%, 0.12)",
+    shafts: 0.1,
+    vignette: "rgba(0, 1, 5, 0.94)",
+    vignetteInner: 0.34,
     heartbeat: true,
-    mote: "hsla(355, 80%, 68%, ",
+    mote: "hsla(210, 20%, 86%, ",
   },
 };
 
