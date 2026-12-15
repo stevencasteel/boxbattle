@@ -366,13 +366,20 @@ class QABridgeImpl {
 
     /** Killing blow from the current state: boss death cinematic at its explosive peak. */
     killBoss: () => {
-      // Stand on solid floor on the far side of the arena from the boss (never over the spike pit).
-      const bx = this.boss.position.x;
-      this.placePlayer(bx > 500 ? 200 : 800, PLAYER_FLOOR_Y, bx > 500 ? 1 : -1);
-      // Let physics settle the player on the floor before the cinematic freezes movement.
+      // The killing blow is a real slash: boss grounded at the right floor's edge (P3 floor x 740-960),
+      // player on solid floor beside it facing left.
+      const b = this.boss;
+      b.stateMachine.changeState(b.cooldownState);
+      this.placeBoss(800, 876);
       this.stepSim(TICK * 3);
+      this.placePlayer(this.boss.position.x + 78, PLAYER_FLOOR_Y, -1);
+      this.hold("MOVE_LEFT");
+      this.stepSim(TICK);
+      this.release("MOVE_LEFT");
       this.setBossHP(1);
-      this.hitBoss(1);
+      this.tap("ATTACK");
+      // Fall back to a scripted hit only if the slash somehow missed.
+      if (!this.boss.isDead && this.boss.health.currentHealth > 0) this.hitBoss(1);
       // The killing blow opens with hit-stop; wait for the cinematic clock to actually run.
       this.stepUntil(() => this.requireEngine().qaState().deathTimer >= 0.3, 4);
     },
@@ -434,6 +441,8 @@ class QABridgeImpl {
       screen: session.currentScreen,
       gameResult: session.gameResult,
       overlay: session.gameResult === "PLAYING" ? null : "RESULTS_CARD",
+      // Behind the results card the engine deliberately holds the finished death cinematic as a frozen backdrop.
+      engineMode: session.gameResult !== "PLAYING" ? "RESULTS_HOLD" : null,
       frozen: this.frozen,
       simTimeSec: round1(this.simTime),
       ticks: this.ticks,
