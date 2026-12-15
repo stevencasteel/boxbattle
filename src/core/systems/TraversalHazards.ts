@@ -35,15 +35,17 @@ export class DissolvePlatform {
         this.state = "gone";
         this.timer = 1.6;
         player.world.events.publish("CAMERA_SHAKE", { amplitude: 8, duration: 0.25 });
+        // The warning (yellow) is over the instant it commits: the slab bursts into grey stone debris.
         player.world.events.publishSpark(
           this.rect.x + this.rect.width / 2,
           this.rect.y,
           -Math.PI / 2,
-          "hsl(45, 100%, 60%)",
+          "hsl(215, 12%, 72%)",
           true,
-          12,
+          16,
           "line"
         );
+        player.world.events.publishDust(this.rect.x + this.rect.width / 2, this.rect.y + this.rect.height);
         player.world.audio.playErrorTick();
       }
     } else if (this.state === "gone") {

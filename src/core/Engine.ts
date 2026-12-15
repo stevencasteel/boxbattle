@@ -18,9 +18,10 @@ import { EntityResetService } from "@/core/systems/EntityResetService";
 import { setVec, copyVec, zeroVec } from "@/core/VecUtils";
 import { GAUNTLET_STAGES, StageConfig, PhaseLayout } from "./design/GauntletStages";
 import { UNITS } from "@/core/Units";
-import { useSessionStore, useGameplayStore } from "@/store/useGameStore";
+import { useSessionStore } from "@/store/useGameStore";
 import { DissolvePlatform, PogoPost, DashResetGate } from "./systems/TraversalHazards";
 import { QA_ENABLED, qaBridge } from "./qa/QABridge";
+import type { ArenaFX } from "./arena/ArenaFX";
 
 export class Engine {
   private renderer: WorldRenderer;
@@ -43,6 +44,11 @@ export class Engine {
   private unsubLoadStage!: () => void;
   private unsubPhaseShift!: () => void;
   private unsubPauseRequest!: () => void;
+  private unsubBossHurt!: () => void;
+  /** Simulation-clocked arena spectacle (owned by the renderer, ticked here). */
+  private fx: ArenaFX;
+  /** Reused scratch list for physics rebuilds (no per-tick allocation while the arena morphs). */
+  private physicsSolidsScratch: Rectangle[] = [];
 
   public activeDissolvePlatforms: DissolvePlatform[] = [];
   public activePogoPosts: PogoPost[] = [];
@@ -74,6 +80,7 @@ export class Engine {
   constructor(world: World, renderer: WorldRenderer) {
     this.world = world;
     this.renderer = renderer;
+    this.fx = renderer.fx;
     this.stateProjection = new StateProjectionSystem(this.world.events);
     this.minionCollisionSystem = new MinionCollisionSystem();
     this.entityResetService = new EntityResetService();
@@ -151,6 +158,11 @@ export class Engine {
       this.isPaused = true;
     });
 
+    // The backdrop orrery flares on every boss hit: the arena reacts to combat.
+    this.unsubBossHurt = this.world.events.subscribe("BOSS_HURT", ({ intensity }) => {
+      this.fx.bossHit(intensity);
+    });
+
     this.rebuildPhysics();
 
     // Dev-only console handle for tuning (e.g. __boxbattle.boss.health.currentHealth = 20). Stripped from production builds.
@@ -212,12 +224,12 @@ export class Engine {
   }
 
   private rebuildPhysics() {
-    const activeSolids = [
-      ...this.solids,
-      ...this.activeDissolvePlatforms
-        .filter((dp) => dp.state === "idle" || dp.state === "cracking")
-        .map((dp) => dp.rect)
-    ];
+    const activeSolids = this.physicsSolidsScratch;
+    activeSolids.length = 0;
+    for (const r of this.solids) activeSolids.push(r);
+    for (const dp of this.activeDissolvePlatforms) {
+      if (dp.state === "idle" || dp.state === "cracking") activeSolids.push(dp.rect);
+    }
     this.world.physicsWorld.rebuild(activeSolids, this.hazards, this.onewayPlatforms);
   }
 
@@ -287,6 +299,7 @@ export class Engine {
 
     this.morphTimer = duration;
     this.morphDuration = duration;
+    this.fx.beginMorph(this.sourceSolids, this.targetSolids);
 
     this.activeDissolvePlatforms = (layout.dissolvePlatforms || []).map((r) => new DissolvePlatform(r));
     this.activePogoPosts = (layout.pogoPosts || []).map((r) => new PogoPost(r));
@@ -301,16 +314,16 @@ export class Engine {
       if (!isBoundary) tg.warn({ kind: "rect", x: r.x, y: r.y, width: r.width, height: r.height }, duration);
     }
     for (const r of [...(layout.dissolvePlatforms || []), ...(layout.pogoPosts || []), ...(layout.dashResetGates || [])]) {
-      this.world.events.publishBlast(r.x + r.width / 2, r.y + r.height / 2, "hsl(45, 100%, 65%)");
+      // Neutral materialisation burst (yellow is reserved for attack telegraphs).
+      this.world.events.publishBlast(r.x + r.width / 2, r.y + r.height / 2, "hsl(210, 20%, 92%)");
     }
 
     for (const h of layout.hazards) {
       tg.warn({ kind: "rect", x: h.x, y: h.y - 14, width: h.width, height: 14 }, duration);
     }
 
-    this.renderer.showArenaBanner(layout.name);
+    // The cached map is rebuilt once the stone settles (finishMorph), never per morph tick.
     this.rebuildPhysics();
-    this.renderer.resetCache();
   }
 
   /** Push an entity out of any solid it ended up inside while the arena was moving. */
@@ -349,6 +362,7 @@ export class Engine {
       this.springPlatforms = this.springPlatforms.filter((sp) => keep(sp.rect));
     }
     this.rebuildPhysics();
+    this.fx.endMorph();
     this.renderer.resetCache();
   }
 
@@ -356,7 +370,7 @@ export class Engine {
     const stage = GAUNTLET_STAGES[stageIndex];
     if (!stage) return;
     this.arenaPhase = 1;
-    this.renderer.showArenaBanner(null);
+    this.fx.reset();
 
     // Differentiate retries (same stage) from screen transitions/progressions
     const isProgression = !forceInstant && this.levelConfig && this.levelConfig.id !== stage.id;
@@ -373,6 +387,7 @@ export class Engine {
       this.morphTimer = 1.8;
       this.morphDuration = 1.8;
       this.levelConfig = stage;
+      this.fx.beginMorph(this.sourceSolids, this.targetSolids);
 
       // Progression fanfare fires on the simulation clock (respects pause / hit-stop)
       this.pendingStageFanfare = stage;
@@ -504,26 +519,37 @@ export class Engine {
     const bx = this.boss.position.x;
     const by = this.boss.position.y;
 
+    // Phase is derived from HP here because the boss updates its own phase later this tick.
+    const hpRatio = this.boss.health.currentHealth / this.boss.health.maxHealth;
+    const targetPhase = hpRatio <= UNITS.BOSS_PHASE_3_HP_PCT ? 3 : 2;
+    const layout = this.levelConfig.phaseLayouts?.[targetPhase as 2 | 3];
+
+    // Spectacle: white flash, wipe shockwave from the boss, chromatic pulse, title card, mood shift.
+    this.fx.triggerPhaseBreak(targetPhase, layout?.name ?? null, bx, by);
+
+    // Visible projectile wipe: every boss bullet freezes as an ember and pops as the ring passes.
     for (const proj of this.pool.getActive()) {
       if (proj.isActive && proj.ownerId === "boss") {
-        this.world.events.publishSpark(proj.position.x, proj.position.y, 0, "hsl(350, 82%, 58%)", true, 4);
+        this.fx.addWipePop(proj.position.x, proj.position.y);
+        this.world.events.publishSpark(proj.position.x, proj.position.y, 0, "hsl(0, 0%, 100%)", true, 3);
         proj.deactivate();
       }
     }
     this.world.telegraphs.clear();
 
-    this.world.events.publishBlast(bx, by, "hsl(45, 100%, 65%)");
+    this.world.events.publishBlast(bx, by, "hsl(0, 0%, 100%)");
     this.world.events.publishBlast(bx, by, "hsl(350, 100%, 70%)");
     this.world.events.publishSpark(bx, by, 0, "hsl(350, 82%, 58%)", true, 36, "line");
-    useGameplayStore.getState().triggerGlitch(320);
+    // Screen shake only (no zoom/pan) plus a short freeze-frame on the impact.
+    this.world.events.publish("CAMERA_SHAKE", { amplitude: 22, duration: 0.75 });
+    Camera.triggerHitStop(0.1);
 
-    // Phase is derived from HP here because the boss updates its own phase later this tick.
-    const hpRatio = this.boss.health.currentHealth / this.boss.health.maxHealth;
-    const targetPhase = hpRatio <= UNITS.BOSS_PHASE_3_HP_PCT ? 3 : 2;
-    const layout = this.levelConfig.phaseLayouts?.[targetPhase as 2 | 3];
     if (targetPhase > this.arenaPhase && layout) {
       this.arenaPhase = targetPhase;
       this.morphToPhaseLayout(layout, 1.6);
+    } else {
+      // No new layout: the mood still escalates, so the cached map must be rebuilt.
+      this.renderer.resetCache();
     }
 
     this.boss.disarmSlam();
@@ -554,6 +580,8 @@ export class Engine {
       this.world.input.postUpdate();
       return;
     }
+    // Arena spectacle runs on the sim clock, and keeps animating through hit-stop freeze-frames.
+    this.fx.update(dt);
     if (Camera.hitStopTimer > 0) {
       Camera.update(dt);
       return;
@@ -572,8 +600,9 @@ export class Engine {
       this.interpolateRects(this.sourceOneways, this.targetOneways, this.onewayPlatforms, progress);
       this.interpolateRects(this.sourceHazards, this.targetHazards, this.hazards, progress);
 
+      // Physics follows the stone every tick; the renderer draws moving masses live (no cache rebuild).
       this.rebuildPhysics();
-      this.renderer.resetCache();
+      this.fx.updateMorph(linear, this.solids);
 
       this.ejectFromSolids(this.player);
       this.ejectFromSolids(this.boss);
@@ -651,6 +680,8 @@ export class Engine {
   }
 
   private render() {
+    // The arena is hidden behind opaque menus on every other screen: don't paint it.
+    if (useSessionStore.getState().currentScreen !== "PLAYING") return;
     const alpha = this.accumulator / this.fixedTimeStep;
     this.renderer.render(
       this.world,
@@ -693,6 +724,9 @@ export class Engine {
     }
     if (this.unsubPauseRequest) {
       this.unsubPauseRequest();
+    }
+    if (this.unsubBossHurt) {
+      this.unsubBossHurt();
     }
 
     this.encounterDirector.teardown();

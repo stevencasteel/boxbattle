@@ -1,0 +1,273 @@
+/**
+ * Simulation-clocked arena spectacle state.
+ *
+ * Everything here advances on the fixed 60Hz simulation tick (Engine.fixedUpdate), never on
+ * performance.now(): pause freezes it, and deterministic QA stepping captures the exact frame
+ * (a title card 0.7s after a phase break is genuinely 0.7s into its animation).
+ * The renderer only reads this state. All pools are fixed-size: zero allocation per tick.
+ */
+import { Rectangle } from "@/core/Interfaces";
+import { useGameplayStore } from "@/store/useGameStore";
+import { ArenaPhase } from "./ArenaMood";
+
+export const TITLE_CARD_DURATION = 1.45;
+export const SHOCK_DURATION = 1.5;
+export const POP_LIFE = 0.42;
+
+/** Expanding wipe-ring radius over its life (ease-out). Shared with pop timing so bullets pop as it passes. */
+export function shockRadius(age: number, delay: number, reach: number, duration: number): number {
+  const u = Math.max(0, Math.min(1, (age - delay) / duration));
+  return reach * (1 - Math.pow(1 - u, 2.2));
+}
+export const SHOCK_REACH = 1350;
+
+const MAX_POPS = 96;
+const MAX_SPARKS = 180;
+const MAX_MORPH = 32;
+
+export class ArenaFX {
+  /** Simulation clock (seconds) driving every arena animation. */
+  public time = 0;
+
+  // Phase mood ---------------------------------------------------------------
+  public phase: ArenaPhase = 1;
+  public prevPhase: ArenaPhase = 1;
+  /** 0..1 crossfade from prevPhase's mood to phase's mood. */
+  public moodBlend = 1;
+
+  // Phase-break spectacle -----------------------------------------------------
+  public flash = 0;
+  public chroma = 0;
+  public phasePulse = 0;
+  public bossPulse = 0;
+  public shockAge = -1;
+  public shockX = 500;
+  public shockY = 500;
+  public titleAge = -1;
+  public titlePhase = 2;
+  public titleName = "";
+
+  // Projectile wipe pops (each wiped bullet pops when the ring reaches it) ---------
+  public readonly popX = new Float32Array(MAX_POPS);
+  public readonly popY = new Float32Array(MAX_POPS);
+  public readonly popDelay = new Float32Array(MAX_POPS);
+  public popCount = 0;
+  public popAge = -1;
+
+  // Grinding sparks --------------------------------------------------------------
+  public readonly sparkX = new Float32Array(MAX_SPARKS);
+  public readonly sparkY = new Float32Array(MAX_SPARKS);
+  public readonly sparkVX = new Float32Array(MAX_SPARKS);
+  public readonly sparkVY = new Float32Array(MAX_SPARKS);
+  public readonly sparkLife = new Float32Array(MAX_SPARKS);
+  public readonly sparkMax = new Float32Array(MAX_SPARKS);
+  private sparkCursor = 0;
+
+  // Arena morph -------------------------------------------------------------------
+  public morphing = false;
+  /** Linear 0..1 morph progress. */
+  public morphLinear = 0;
+  /** Heat of moving masses: peaks mid-morph. */
+  public morphHeat = 0;
+  /** Per-solid-index flag: this mass is moving during the current morph. */
+  public readonly moving = new Uint8Array(MAX_MORPH);
+  private readonly prevRect = new Float32Array(MAX_MORPH * 4);
+  private morphCount = 0;
+
+  // Combo readout timing (sim clock) ------------------------------------------------
+  public combo = 0;
+  public comboPopAt = -10;
+  public comboFadeFrom = 0;
+  public comboFadeAt = -10;
+
+  private rng = 0x2f6b1d;
+
+  private rand(): number {
+    this.rng = (Math.imul(this.rng, 1664525) + 1013904223) >>> 0;
+    return this.rng / 4294967296;
+  }
+
+  public reset(): void {
+    this.phase = 1;
+    this.prevPhase = 1;
+    this.moodBlend = 1;
+    this.flash = 0;
+    this.chroma = 0;
+    this.phasePulse = 0;
+    this.bossPulse = 0;
+    this.shockAge = -1;
+    this.titleAge = -1;
+    this.popCount = 0;
+    this.popAge = -1;
+    this.sparkLife.fill(0);
+    this.morphing = false;
+    this.morphHeat = 0;
+    this.morphLinear = 0;
+    this.moving.fill(0);
+    this.combo = 0;
+    this.comboPopAt = -10;
+    this.comboFadeAt = -10;
+    this.comboFadeFrom = 0;
+  }
+
+  /** The boss broke into a new phase: flash, shockwave, chromatic pulse, title card, mood shift. */
+  public triggerPhaseBreak(phase: number, layoutName: string | null, x: number, y: number): void {
+    const p = (phase >= 3 ? 3 : 2) as ArenaPhase;
+    this.prevPhase = this.phase;
+    this.phase = p;
+    this.moodBlend = this.prevPhase === p ? 1 : 0;
+    this.flash = 1;
+    this.chroma = 1;
+    this.phasePulse = 1;
+    this.shockAge = 0;
+    this.shockX = x;
+    this.shockY = y;
+    this.titleAge = 0;
+    this.titlePhase = p;
+    this.titleName = layoutName ?? "";
+    this.popCount = 0;
+    this.popAge = 0;
+  }
+
+  /** Register a projectile erased by the phase-break wipe; it pops as the ring sweeps over it. */
+  public addWipePop(x: number, y: number): void {
+    if (this.popCount >= MAX_POPS) return;
+    const d = Math.hypot(x - this.shockX, y - this.shockY);
+    // Invert shockRadius: when does the leading ring reach distance d?
+    const u = 1 - Math.pow(Math.max(0, 1 - Math.min(0.999, d / SHOCK_REACH)), 1 / 2.2);
+    const i = this.popCount++;
+    this.popX[i] = x;
+    this.popY[i] = y;
+    this.popDelay[i] = u * SHOCK_DURATION;
+  }
+
+  public bossHit(intensity: number): void {
+    this.bossPulse = Math.min(1, this.bossPulse + 0.45 + Math.min(0.55, intensity * 0.25));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Morph tracking
+  // ---------------------------------------------------------------------------
+
+  public beginMorph(from: readonly Rectangle[], to: readonly Rectangle[]): void {
+    this.morphing = true;
+    this.morphLinear = 0;
+    this.morphCount = Math.min(MAX_MORPH, from.length);
+    for (let i = 0; i < this.morphCount; i++) {
+      const a = from[i];
+      const b = to[i];
+      const moved = !b || Math.abs(a.x - b.x) > 0.5 || Math.abs(a.y - b.y) > 0.5 || Math.abs(a.width - b.width) > 0.5 || Math.abs(a.height - b.height) > 0.5;
+      this.moving[i] = moved ? 1 : 0;
+      this.prevRect[i * 4] = a.x;
+      this.prevRect[i * 4 + 1] = a.y;
+      this.prevRect[i * 4 + 2] = a.width;
+      this.prevRect[i * 4 + 3] = a.height;
+    }
+    for (let i = this.morphCount; i < MAX_MORPH; i++) this.moving[i] = 0;
+  }
+
+  /** Called every morph tick with the live interpolated solids: emits sparks where stone grinds. */
+  public updateMorph(linear: number, solids: readonly Rectangle[]): void {
+    this.morphLinear = linear;
+    this.morphHeat = Math.sin(Math.PI * Math.min(1, linear));
+    const n = Math.min(this.morphCount, solids.length);
+    for (let i = 0; i < n; i++) {
+      if (!this.moving[i]) continue;
+      const r = solids[i];
+      const o = i * 4;
+      const dx = r.x - this.prevRect[o];
+      const dy = r.y - this.prevRect[o + 1];
+      const dw = r.width - this.prevRect[o + 2];
+      const dh = r.height - this.prevRect[o + 3];
+      this.prevRect[o] = r.x;
+      this.prevRect[o + 1] = r.y;
+      this.prevRect[o + 2] = r.width;
+      this.prevRect[o + 3] = r.height;
+      const speed = Math.abs(dx) + Math.abs(dy) + Math.abs(dw) * 0.5 + Math.abs(dh) * 0.5;
+      if (r.width < 2 || r.height < 2 || speed < 0.15) continue;
+      const emit = Math.min(4, 1 + Math.floor(speed * 0.8));
+      for (let k = 0; k < emit; k++) {
+        // Sparks shed from the trailing corners and the leading face of the moving mass.
+        const corner = this.rand();
+        let sx: number;
+        let sy: number;
+        if (corner < 0.5) {
+          sx = dx >= 0 ? r.x : r.x + r.width;
+          sy = r.y + (corner < 0.25 ? 0 : r.height);
+        } else {
+          sx = r.x + this.rand() * r.width;
+          sy = dy >= 0 ? r.y + r.height : r.y;
+        }
+        const dirX = -Math.sign(dx || (this.rand() - 0.5));
+        this.spawnSpark(sx, sy, dirX * (80 + this.rand() * 260), -(160 + this.rand() * 320), 0.25 + this.rand() * 0.4);
+      }
+    }
+  }
+
+  public endMorph(): void {
+    this.morphing = false;
+    this.morphHeat = 0;
+    this.morphLinear = 1;
+    this.moving.fill(0);
+  }
+
+  private spawnSpark(x: number, y: number, vx: number, vy: number, life: number): void {
+    const i = this.sparkCursor;
+    this.sparkCursor = (this.sparkCursor + 1) % MAX_SPARKS;
+    this.sparkX[i] = x;
+    this.sparkY[i] = y;
+    this.sparkVX[i] = vx;
+    this.sparkVY[i] = vy;
+    this.sparkLife[i] = life;
+    this.sparkMax[i] = life;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tick
+  // ---------------------------------------------------------------------------
+
+  public update(dt: number): void {
+    this.time += dt;
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt / 0.42);
+    if (this.chroma > 0) this.chroma = Math.max(0, this.chroma - dt / 0.95);
+    if (this.phasePulse > 0) this.phasePulse = Math.max(0, this.phasePulse - dt / 1.6);
+    if (this.bossPulse > 0) this.bossPulse = Math.max(0, this.bossPulse - dt / 0.5);
+    if (this.moodBlend < 1) this.moodBlend = Math.min(1, this.moodBlend + dt / 1.3);
+    if (this.shockAge >= 0) {
+      this.shockAge += dt;
+      if (this.shockAge > SHOCK_DURATION + 0.4) this.shockAge = -1;
+    }
+    if (this.titleAge >= 0) {
+      this.titleAge += dt;
+      if (this.titleAge > TITLE_CARD_DURATION) this.titleAge = -1;
+    }
+    if (this.popAge >= 0) {
+      this.popAge += dt;
+      if (this.popAge > SHOCK_DURATION + POP_LIFE) {
+        this.popAge = -1;
+        this.popCount = 0;
+      }
+    }
+    for (let i = 0; i < MAX_SPARKS; i++) {
+      if (this.sparkLife[i] <= 0) continue;
+      this.sparkLife[i] -= dt;
+      this.sparkVY[i] += 1100 * dt;
+      this.sparkX[i] += this.sparkVX[i] * dt;
+      this.sparkY[i] += this.sparkVY[i] * dt;
+    }
+
+    // Combo readout timing follows the simulation, not wall-clock.
+    const combo = useGameplayStore.getState().comboCounter;
+    if (combo > this.combo) {
+      this.comboPopAt = this.time;
+    } else if (combo < this.combo && this.combo >= 2) {
+      this.comboFadeFrom = this.combo;
+      this.comboFadeAt = this.time;
+    }
+    this.combo = combo;
+  }
+
+  public get sparkCapacity(): number {
+    return MAX_SPARKS;
+  }
+}

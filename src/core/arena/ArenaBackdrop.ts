@@ -1,0 +1,204 @@
+/**
+ * Layered, static backdrop for the crucible (no parallax: the camera never moves).
+ *
+ * Depth is built from atmospheric perspective: a far masonry wall, the aphelion orrery, a distant
+ * colonnade, drifting fog, near gothic arches framing the arena, floor haze, motes and a vignette.
+ * One 1000x1000 canvas is baked per phase mood and reused; combat reactivity (orrery flare on boss
+ * hits, the P3 heartbeat) is layered on top each frame by ArenaFxRenderer.
+ */
+import { UNITS } from "@/core/Units";
+import { ArenaMood, ARENA_INNER } from "./ArenaMood";
+import { glowSprite, verticalRamp, vignetteSprite } from "./ArenaSprites";
+
+const S = UNITS.WORLD_SIZE;
+
+/** Centre of the aphelion orrery (also the focal point of combat pulses). */
+export const ORRERY = { x: 500, y: 410 } as const;
+
+/** Orbit ellipses of the orrery: rx, ry, rotation. Shared with the reactive glow pass. */
+export const ORBITS: ReadonlyArray<readonly [number, number, number]> = [
+  [372, 118, -0.16],
+  [292, 292, 0],
+  [430, 176, 0.3],
+  [196, 196, 0],
+  [96, 96, 0],
+];
+
+export function buildBackdrop(mood: ArenaMood): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext("2d")!;
+
+  // 1. Sky / void gradient.
+  const sky = ctx.createLinearGradient(0, 0, 0, S);
+  sky.addColorStop(0, mood.skyTop);
+  sky.addColorStop(0.62, mood.skyMid);
+  sky.addColorStop(1, mood.skyLow);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, S, S);
+
+  // 2. Far masonry wall: huge, barely-there courses give the space its scale.
+  ctx.fillStyle = mood.farCourse;
+  for (let y = 64; y < ARENA_INNER.bottom; y += 58) {
+    ctx.fillRect(0, y, S, 2);
+    const stagger = ((y / 58) | 0) % 2 === 0 ? 0 : 58;
+    for (let x = stagger; x < S; x += 116) ctx.fillRect(x, y, 2, 58);
+  }
+
+  // 3. Aphelion orrery: a vast faint astrolabe the boss is named for.
+  if (mood.heartbeat) {
+    ctx.globalAlpha = 0.32;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(glowSprite(150, 10, 30), ORRERY.x - 420, ORRERY.y - 420, 840, 840);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+  } else if (mood.phase === 2) {
+    ctx.globalAlpha = 0.16;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(glowSprite(160, 70, 20), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.globalAlpha = 0.1;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(glowSprite(90, 120, 170), ORRERY.x - 380, ORRERY.y - 380, 760, 760);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = mood.orbitLine;
+  ctx.lineWidth = 1.5;
+  for (const [rx, ry, rot] of ORBITS) {
+    ctx.beginPath();
+    ctx.ellipse(ORRERY.x, ORRERY.y, rx, ry, rot, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Graduation ticks on the great circle.
+  ctx.beginPath();
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const r0 = 292;
+    const r1 = i % 6 === 0 ? 310 : 300;
+    ctx.moveTo(ORRERY.x + Math.cos(a) * r0, ORRERY.y + Math.sin(a) * r0);
+    ctx.lineTo(ORRERY.x + Math.cos(a) * r1, ORRERY.y + Math.sin(a) * r1);
+  }
+  ctx.stroke();
+  // Planet nodes riding the orbits.
+  ctx.fillStyle = mood.orbitLine;
+  for (let i = 0; i < ORBITS.length; i++) {
+    const [rx, ry, rot] = ORBITS[i];
+    const a = 0.7 + i * 1.9;
+    const px = Math.cos(a) * rx;
+    const py = Math.sin(a) * ry;
+    const x = ORRERY.x + px * Math.cos(rot) - py * Math.sin(rot);
+    const y = ORRERY.y + px * Math.sin(rot) + py * Math.cos(rot);
+    ctx.beginPath();
+    ctx.arc(x, y, 5 + (i % 3) * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. Distant colonnade (lighter than the near arches: it sits in the haze).
+  const pillars = [118, 246, 372, 628, 754, 882];
+  for (let i = 0; i < pillars.length; i++) {
+    const cx = pillars[i];
+    const w = 44;
+    const top = 150 + (i % 2) * 26;
+    ctx.fillStyle = mood.farPillar;
+    ctx.fillRect(cx - w / 2, top, w, ARENA_INNER.bottom - top);
+    // capital + abacus
+    ctx.fillRect(cx - w / 2 - 10, top - 14, w + 20, 14);
+    ctx.fillRect(cx - w / 2 - 4, top, w + 8, 8);
+    // lit edge + flutes
+    ctx.fillStyle = mood.farPillarEdge;
+    ctx.fillRect(cx - w / 2, top, 2, ARENA_INNER.bottom - top);
+    ctx.fillRect(cx - w / 2 - 10, top - 14, w + 20, 1);
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    for (let f = 1; f < 4; f++) ctx.fillRect(cx - w / 2 + f * (w / 4), top + 10, 1, ARENA_INNER.bottom - top - 10);
+    ctx.fillRect(cx + w / 2 - 3, top, 3, ARENA_INNER.bottom - top);
+  }
+  // broken architrave linking the colonnade
+  ctx.fillStyle = mood.farPillar;
+  ctx.fillRect(60, 118, 360, 18);
+  ctx.fillRect(588, 118, 352, 18);
+  ctx.fillStyle = mood.farPillarEdge;
+  ctx.fillRect(60, 118, 360, 1);
+  ctx.fillRect(588, 118, 352, 1);
+
+  // 5. Fog: a low bank swallowing the pillar bases and a thin high band.
+  ctx.drawImage(verticalRamp("rgba(0,0,0,0)", mood.fog), 0, 520, S, 400);
+  ctx.globalAlpha = 0.6;
+  ctx.drawImage(verticalRamp("rgba(0,0,0,0)", mood.fog, "rgba(0,0,0,0)"), 0, 250, S, 120);
+  ctx.globalAlpha = 1;
+
+  // 6. Near gothic arches framing the arena (darkest silhouettes, rim-lit on the inner curve).
+  for (const side of [-1, 1]) {
+    const edge = side < 0 ? ARENA_INNER.left : ARENA_INNER.right;
+    const pierW = 64;
+    const pierInner = edge - side * pierW;
+    const spring = 330;
+    ctx.fillStyle = mood.archFill;
+    ctx.beginPath();
+    ctx.moveTo(edge, 0);
+    ctx.lineTo(edge - side * 300, 0);
+    ctx.quadraticCurveTo(pierInner + side * -24, 50, pierInner, spring);
+    ctx.lineTo(pierInner, ARENA_INNER.bottom);
+    ctx.lineTo(edge, ARENA_INNER.bottom);
+    ctx.closePath();
+    ctx.fill();
+    // rim light on the arch intrados
+    ctx.strokeStyle = mood.archRim;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(edge - side * 300, 0);
+    ctx.quadraticCurveTo(pierInner + side * -24, 50, pierInner, spring);
+    ctx.lineTo(pierInner, ARENA_INNER.bottom);
+    ctx.stroke();
+    // pier courses
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    for (let y = spring + 40; y < ARENA_INNER.bottom; y += 52) {
+      ctx.fillRect(Math.min(edge, pierInner), y, pierW, 2);
+    }
+  }
+
+  // Hanging chains (mid-depth detail).
+  ctx.fillStyle = mood.farPillar;
+  for (const cx of [196, 804]) {
+    for (let y = 40; y < 236; y += 11) {
+      ctx.beginPath();
+      ctx.ellipse(cx, y, (y / 11) % 2 < 1 ? 3 : 1.5, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, 250, 12, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = mood.farPillar;
+    ctx.stroke();
+  }
+
+  // 7. Floor haze rising from below (molten / blood light in later phases).
+  if (mood.floorHaze) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(verticalRamp("rgba(0,0,0,0)", mood.floorHaze), 0, 640, S, 280);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // 8. Motes.
+  let seed = 911 + mood.phase * 37;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 90; i++) {
+    const x = 50 + rand() * 900;
+    const y = 50 + rand() * 860;
+    const a = 0.04 + rand() * 0.14;
+    ctx.fillStyle = mood.mote + a.toFixed(3) + ")";
+    const r = rand() > 0.9 ? 2 : 1;
+    ctx.fillRect(x, y, r, r);
+  }
+
+  // 9. Vignette.
+  ctx.drawImage(vignetteSprite(mood.vignette, 0.5), 0, 0, S, S);
+
+  return canvas;
+}

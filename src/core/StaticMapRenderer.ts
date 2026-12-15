@@ -1,196 +1,181 @@
 import { Rectangle } from "./Interfaces";
 import { UNITS } from "@/core/Units";
-import { GAUNTLET_STAGES } from "./design/GauntletStages";
+import { ArenaFX } from "@/core/arena/ArenaFX";
+import { ArenaMood, ArenaPhase, ARENA_MOODS, isFrameSolid } from "@/core/arena/ArenaMood";
+import { buildBackdrop } from "@/core/arena/ArenaBackdrop";
+import { drawFrameStone, drawHotFrameEdges, drawHotOutline, drawPlatformShadow, drawPlatformStone } from "@/core/arena/StoneMasonry";
+import { drawSpikePit } from "@/core/arena/SpikePit";
+import { stonePattern, verticalRamp } from "@/core/arena/ArenaSprites";
 
+/**
+ * Arena map renderer.
+ *
+ * Settled arena: one cached 1000x1000 canvas = phase backdrop + stone frame + spike pit, blitted per
+ * frame. Interior platforms and one-way ledges are always drawn live (a handful of pattern fills)
+ * so background reactivity can sit behind them and they can glow while moving.
+ *
+ * Morphing arena (or a mood cross-fade): the cache is NOT rebuilt per tick. The backdrop(s) are
+ * blitted and the frame/pit are drawn directly from the interpolated rects; the cached map is rebuilt
+ * once, after the morph settles.
+ */
 export class StaticMapRenderer {
-    private ctx: CanvasRenderingContext2D;
-    private staticCanvas: HTMLCanvasElement;
-    private staticCtx: CanvasRenderingContext2D;
-    private staticCacheBuilt = false;
+  private ctx: CanvasRenderingContext2D;
+  private stageCanvas: HTMLCanvasElement;
+  private stageCtx: CanvasRenderingContext2D;
+  private stageBuilt = false;
+  private stagePhase: ArenaPhase = 1;
+  private backdrops: Partial<Record<ArenaPhase, HTMLCanvasElement>> = {};
+  private frameScratch: Rectangle[] = [];
 
-    constructor(ctx: CanvasRenderingContext2D) {
-        this.ctx = ctx;
-        this.staticCanvas = document.createElement("canvas");
-        this.staticCanvas.width = UNITS.WORLD_SIZE;
-        this.staticCanvas.height = UNITS.WORLD_SIZE;
-        this.staticCtx = this.staticCanvas.getContext("2d")!;
+  constructor(ctx: CanvasRenderingContext2D) {
+    this.ctx = ctx;
+    this.stageCanvas = document.createElement("canvas");
+    this.stageCanvas.width = UNITS.WORLD_SIZE;
+    this.stageCanvas.height = UNITS.WORLD_SIZE;
+    this.stageCtx = this.stageCanvas.getContext("2d")!;
+  }
+
+  private backdrop(phase: ArenaPhase): HTMLCanvasElement {
+    let c = this.backdrops[phase];
+    if (!c) {
+      c = buildBackdrop(ARENA_MOODS[phase]);
+      this.backdrops[phase] = c;
+    }
+    return c;
+  }
+
+  /** The mood the stone should be drawn in right now (switches at the cross-fade midpoint). */
+  public activeMood(fx: ArenaFX): ArenaMood {
+    return ARENA_MOODS[fx.moodBlend >= 0.5 ? fx.phase : fx.prevPhase];
+  }
+
+  private buildStaticCache(solids: readonly Rectangle[], hazards: readonly Rectangle[], phase: ArenaPhase): void {
+    if (this.stageBuilt && this.stagePhase === phase) return;
+    const sctx = this.stageCtx;
+    const mood = ARENA_MOODS[phase];
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.globalAlpha = 1;
+    sctx.globalCompositeOperation = "source-over";
+    sctx.drawImage(this.backdrop(phase), 0, 0);
+    drawSpikePit(sctx, hazards);
+    drawFrameStone(sctx, solids, mood, this.frameScratch);
+    this.stageBuilt = true;
+    this.stagePhase = phase;
+  }
+
+  /** Backdrop + frame + pit: cached when settled, drawn live while the crucible morphs. */
+  public renderArena(solids: readonly Rectangle[], hazards: readonly Rectangle[], fx: ArenaFX): void {
+    const ctx = this.ctx;
+    if (!fx.morphing && fx.moodBlend >= 1) {
+      this.buildStaticCache(solids, hazards, fx.phase);
+      ctx.drawImage(this.stageCanvas, 0, 0);
+      return;
     }
 
-    public buildStaticCache(solids: Rectangle[], hazards: Rectangle[]): void {
-        if (this.staticCacheBuilt) return;
-        const sctx = this.staticCtx;
-        const stageIdx = 0;
-        const stageConfig = GAUNTLET_STAGES[stageIdx];
-        const bg = sctx.createLinearGradient(0, 0, UNITS.WORLD_SIZE, UNITS.WORLD_SIZE);
-        bg.addColorStop(0, "hsl(230, 12%, 5%)");
-        bg.addColorStop(0.45, "hsl(220, 10%, 8%)");
-        bg.addColorStop(1, "hsl(322, 30%, 9%)");
-        sctx.fillStyle = bg;
-        sctx.fillRect(0, 0, UNITS.WORLD_SIZE, UNITS.WORLD_SIZE);
-
-        this.drawBackgroundArchitecture(sctx, stageIdx);
-
-        // Draw Organic Visual Shapes (Infection / Stone)
-        if (stageConfig && stageConfig.visualShapes) {
-            for (const shape of stageConfig.visualShapes) {
-                sctx.fillStyle = shape.colorRole === "arena-infection" ? "hsla(330, 28%, 25%, 0.78)" : "hsl(220, 10%, 12%)";
-                sctx.strokeStyle = "hsla(336, 42%, 38%, 0.62)";
-                sctx.lineWidth = 2;
-                sctx.beginPath();
-                if (shape.type === "circle" && shape.center && shape.radius) {
-                    sctx.arc(shape.center.x, shape.center.y, shape.radius, 0, Math.PI * 2);
-                } else if (shape.points && shape.points.length > 0) {
-                    sctx.moveTo(shape.points[0].x, shape.points[0].y);
-                    for (let i = 1; i < shape.points.length; i++) sctx.lineTo(shape.points[i].x, shape.points[i].y);
-                    sctx.closePath();
-                }
-                sctx.fill();
-                if (shape.infectionSeams) sctx.stroke();
-            }
-        }
-
-        if (hazards.length > 0) {
-            sctx.fillStyle = "hsl(358, 92%, 52%)";
-            sctx.shadowColor = "hsla(358, 92%, 52%, 0.48)";
-            sctx.shadowBlur = 12;
-            sctx.beginPath();
-            for (const hazard of hazards) {
-                const spikeWidth = 18;
-                const spikeCount = Math.floor(hazard.width / spikeWidth);
-                const startY = (hazard.y === 920 && hazard.height === 80) ? 960 : hazard.y + hazard.height;
-                for (let i = 0; i < spikeCount; i++) {
-                    sctx.moveTo(hazard.x + i * spikeWidth, startY);
-                    sctx.lineTo(hazard.x + i * spikeWidth + spikeWidth / 2, hazard.y);
-                    sctx.lineTo(hazard.x + i * spikeWidth + spikeWidth, startY);
-                }
-            }
-            sctx.fill();
-            sctx.shadowBlur = 0;
-            sctx.strokeStyle = "hsla(12, 100%, 66%, 0.62)";
-            sctx.lineWidth = 1.5;
-            sctx.stroke();
-        }
-
-        sctx.fillStyle = "hsl(220, 10%, 12%)";
-        sctx.beginPath();
-        for (const solid of solids) {
-            this.drawRoundedRectPath(sctx, solid.x, solid.y, solid.width, solid.height, 8);
-        }
-        sctx.fill();
-
-        sctx.save();
-        sctx.clip();
-        sctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
-        sctx.lineWidth = 1;
-        for (let x = -1000; x < 1600; x += 42) {
-            sctx.beginPath();
-            sctx.moveTo(x, 0);
-            sctx.lineTo(x + 1000, 1000);
-            sctx.stroke();
-        }
-        sctx.restore();
-
-        // Interior structures carry the crucible's infection tint. Derived from the live solids
-        // (rather than a fixed polygon) so it follows platforms when the arena morphs between phases.
-        sctx.fillStyle = "hsla(330, 28%, 25%, 0.78)";
-        sctx.beginPath();
-        for (const solid of solids) {
-            if (solid.width < 1 || solid.height < 1) continue;
-            const isBoundary = solid.x <= 40 || solid.x + solid.width >= 960 || solid.y <= 40 || solid.y + solid.height >= 920;
-            if (!isBoundary) this.drawRoundedRectPath(sctx, solid.x, solid.y, solid.width, solid.height, 8);
-        }
-        sctx.fill();
-
-        // GRAMMAR FIX: Inset line is now Arena Infection (Magenta/Red), NOT Green (Player Agency)
-        sctx.strokeStyle = "hsl(336, 42%, 38%)"; 
-        sctx.lineWidth = 3.2;
-        sctx.lineJoin = "round";
-        sctx.shadowColor = "hsl(330, 28%, 25%)";
-        sctx.shadowBlur = 6.4;
-        sctx.beginPath();
-        this.drawInnerPerimeterPath(sctx, 1.6, hazards);
-        for (const solid of solids) {
-            const isBoundary = solid.x <= 40 || solid.x + solid.width >= 960 || solid.y <= 40 || solid.y + solid.height >= 920;
-            if (!isBoundary) {
-                this.drawRoundedRectPath(sctx, solid.x + 1.6, solid.y + 1.6, solid.width - 3.2, solid.height - 3.2, 6.4);
-            }
-        }
-        sctx.stroke();
-        sctx.shadowBlur = 0;
-
-        this.staticCacheBuilt = true;
+    // Live path: no cache rebuilds while stone is moving.
+    ctx.drawImage(this.backdrop(fx.prevPhase), 0, 0);
+    if (fx.moodBlend < 1 && fx.phase !== fx.prevPhase) {
+      ctx.globalAlpha = fx.moodBlend;
+      ctx.drawImage(this.backdrop(fx.phase), 0, 0);
+      ctx.globalAlpha = 1;
     }
-
-    private drawBackgroundArchitecture(ctx: CanvasRenderingContext2D, _stageIdx: number) {
-        ctx.save();
-        ctx.globalAlpha = 0.45;
-        ctx.strokeStyle = "hsla(215, 12%, 22%, 0.55)";
-        ctx.lineWidth = 2;
-        for (let i = 0; i < 8; i++) {
-            const x = 80 + i * 130 - 73;
-            ctx.beginPath();
-            ctx.moveTo(x, 80);
-            ctx.lineTo(x + 70, 220);
-            ctx.lineTo(x + 20, 360);
-            ctx.lineTo(x + 110, 520);
-            ctx.lineTo(x + 40, 760);
-            ctx.stroke();
-        }
-
-        ctx.globalAlpha = 0.36;
-        ctx.fillStyle = "hsla(330, 28%, 25%, 0.22)";
-        for (let i = 0; i < 5; i++) {
-            const cx = 160 + ((i * 221 + 89) % 720);
-            const cy = 150 + ((i * 157 + 51) % 650);
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, 46 + i * 9, 18 + (i % 3) * 10, i * 0.7, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        ctx.restore();
+    drawSpikePit(ctx, hazards);
+    const mood = this.activeMood(fx);
+    drawFrameStone(ctx, solids, mood, this.frameScratch);
+    if (fx.morphing && fx.morphHeat > 0.01) {
+      for (let i = 0; i < solids.length; i++) {
+        const r = solids[i];
+        if (!fx.moving[i] || r.width < 1 || r.height < 1 || !isFrameSolid(r.x, r.y, r.width, r.height)) continue;
+        drawHotFrameEdges(ctx, r, solids, fx.morphHeat);
+      }
     }
+  }
 
-    private drawRoundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-        const rad = Math.min(r, w / 2, h / 2);
-        ctx.moveTo(x + rad, y); ctx.lineTo(x + w - rad, y); ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-        ctx.lineTo(x + w, y + h - rad); ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-        ctx.lineTo(x + rad, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-        ctx.lineTo(x, y + rad); ctx.quadraticCurveTo(x, y, x + rad, y);
+  /** Ambient-occlusion pools under floating platforms (drawn on the backdrop, before the slabs). */
+  public renderPlatformShadows(solids: readonly Rectangle[], oneways: readonly Rectangle[]): void {
+    for (const r of solids) {
+      if (!isFrameSolid(r.x, r.y, r.width, r.height)) drawPlatformShadow(this.ctx, r);
     }
+    for (const r of oneways) {
+      if (r.width < 1) continue;
+      this.ctx.globalAlpha = 0.6;
+      drawPlatformShadow(this.ctx, r);
+      this.ctx.globalAlpha = 1;
+    }
+  }
 
-    private drawInnerPerimeterPath(ctx: CanvasRenderingContext2D, inset: number, hazards: Rectangle[]) {
-        const pit = hazards.find((h) => h.y >= 900 && h.width > 1);
-        const pitL = pit ? pit.x : 320;
-        const pitR = pit ? pit.x + pit.width : 680;
-        ctx.moveTo(40 - inset, 40 - inset);
-        ctx.lineTo(960 + inset, 40 - inset);
-        ctx.lineTo(960 + inset, 920 + inset);
-        ctx.lineTo(pitR + inset, 920 + inset);
-        ctx.lineTo(pitR + inset, 960 + inset);
-        ctx.lineTo(pitL - inset, 960 + inset);
-        ctx.lineTo(pitL - inset, 920 + inset);
-        ctx.lineTo(40 - inset, 920 + inset);
+  /** Interior stone platforms (live, so they can glow while they move). */
+  public renderInteriorPlatforms(solids: readonly Rectangle[], fx: ArenaFX): void {
+    const mood = this.activeMood(fx);
+    for (let i = 0; i < solids.length; i++) {
+      const r = solids[i];
+      if (isFrameSolid(r.x, r.y, r.width, r.height)) continue;
+      const heat = fx.morphing && fx.moving[i] ? fx.morphHeat : 0;
+      drawPlatformStone(this.ctx, r, mood, i * 31 + 7, heat);
+    }
+  }
+
+  /** One-way ledges: thin stone catwalks with a lit walkable rim and wall corbels. */
+  public renderOnewayPlatforms(
+    onewayPlatforms: readonly Rectangle[],
+    springPlatforms: readonly { rect: Rectangle; offsetY: number }[],
+    fx: ArenaFX
+  ): void {
+    const ctx = this.ctx;
+    const mood = this.activeMood(fx);
+    const shade = verticalRamp("rgba(255,255,255,0.12)", "rgba(0,0,0,0.55)");
+    for (let i = 0; i < onewayPlatforms.length; i++) {
+      const p = onewayPlatforms[i];
+      if (p.width < 2 || p.height < 1) continue;
+      let offsetY = 0;
+      for (let k = 0; k < springPlatforms.length; k++) {
+        if (springPlatforms[k].rect === p) {
+          offsetY = springPlatforms[k].offsetY;
+          break;
+        }
+      }
+      const x = p.x;
+      const y = p.y + offsetY;
+      const w = p.width;
+      const h = p.height;
+
+      // Corbels where the ledge meets a wall.
+      ctx.fillStyle = stonePattern(ctx, mood);
+      if (x <= 41) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + h);
+        ctx.lineTo(x + 30, y + h);
+        ctx.lineTo(x, y + h + 34);
         ctx.closePath();
-    }
+        ctx.fill();
+      }
+      if (x + w >= 959) {
+        ctx.beginPath();
+        ctx.moveTo(x + w, y + h);
+        ctx.lineTo(x + w - 30, y + h);
+        ctx.lineTo(x + w, y + h + 34);
+        ctx.closePath();
+        ctx.fill();
+      }
 
-    public renderBackground(): void { this.ctx.drawImage(this.staticCanvas, 0, 0); }
-    public renderOnewayPlatforms(onewayPlatforms: Rectangle[], springPlatforms: { rect: Rectangle; offsetY: number }[]): void {
-        for (const platform of onewayPlatforms) {
-            const sp = springPlatforms.find((s) => s.rect === platform);
-            const offsetY = sp ? sp.offsetY : 0;
-            this.ctx.save(); this.ctx.translate(0, offsetY);
-            const grad = this.ctx.createLinearGradient(platform.x, platform.y, platform.x, platform.y + platform.height);
-            grad.addColorStop(0, "hsl(215, 16%, 24%)");
-            grad.addColorStop(1, "hsl(220, 10%, 10%)");
-            this.ctx.fillStyle = grad;
-            this.ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
-            this.ctx.strokeStyle = "hsla(194, 62%, 52%, 0.35)";
-            this.ctx.lineWidth = 1.8;
-            this.ctx.beginPath();
-            this.ctx.moveTo(platform.x + 5, platform.y + 2);
-            this.ctx.lineTo(platform.x + platform.width - 5, platform.y + 2);
-            this.ctx.stroke();
-            this.ctx.restore();
-        }
+      ctx.fillRect(x, y, w, h);
+      ctx.drawImage(shade, x, y, w, h);
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(x, y + h - 3, w, 3);
+      // drop-through hint: dashed underside
+      ctx.fillStyle = "rgba(255,255,255,0.10)";
+      for (let dx = x + 6; dx < x + w - 6; dx += 14) ctx.fillRect(dx, y + h + 3, 7, 1);
+      // walkable rim
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = mood.rimLight;
+      ctx.fillRect(x, y, w, 2);
+      ctx.globalAlpha = 1;
+
+      if (fx.morphing && fx.morphHeat > 0.01) drawHotOutline(ctx, x, y, w, h, fx.morphHeat * 0.8);
     }
-    public resetCache(): void { this.staticCacheBuilt = false; }
+  }
+
+  public resetCache(): void {
+    this.stageBuilt = false;
+  }
 }
