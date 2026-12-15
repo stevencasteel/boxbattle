@@ -7,13 +7,12 @@ import { TrigLUT } from "@/core/TrigLUT";
 import { setVec, zeroVec } from "@/core/VecUtils";
 import {
   IProjectileStrategy,
+  ProjectileView,
   playerProjectileStrategy,
   bossProjectileStrategy,
 } from "./ProjectileStrategy";
 
-const TRAIL_RING_SIZE = 16;
-
-export class Projectile extends BaseEntity implements IPoolable {
+export class Projectile extends BaseEntity implements IPoolable, ProjectileView {
   public isActive = false;
   public ownerId: "player" | "boss" = "player";
   public damage = 1;
@@ -24,17 +23,12 @@ export class Projectile extends BaseEntity implements IPoolable {
   private strategy!: IProjectileStrategy;
   private lifespan = 0;
 
-  private trailRing: { x: number; y: number }[] = [];
-  private trailHead = 0;
-  private trailCount = 0;
-
   private overlapScratch: Rectangle[] = [];
   private hitTargetIds = new Set<string>();
 
   constructor() {
     super("projectile", null as unknown as IWorld);
     this.size = { width: 12, height: 12 };
-    this.trailRing = Array.from({ length: TRAIL_RING_SIZE }, () => ({ x: 0, y: 0 }));
   }
 
   public activate(
@@ -58,6 +52,8 @@ export class Projectile extends BaseEntity implements IPoolable {
     this.damage = damage;
     this.lifespan = lifespan;
     this.world = world;
+    // Pooled projectiles keep whatever size the previous user assigned; reset it.
+    if (this.size.width !== 12 || this.size.height !== 12) this.size = { width: 12, height: 12 };
     this.customColor = customColor || null;
     this.pierce = ownerId === "player" && damage >= 3 ? 1 : 0;
     this.kind = kind || "default";
@@ -66,8 +62,6 @@ export class Projectile extends BaseEntity implements IPoolable {
 
     this.isActive = true;
     this.isDead = false;
-    this.trailHead = 0;
-    this.trailCount = 0;
     this.hitTargetIds.clear();
   }
 
@@ -75,7 +69,6 @@ export class Projectile extends BaseEntity implements IPoolable {
     this.isActive = false;
     this.isDead = true;
     zeroVec(this.velocity);
-    this.trailCount = 0;
     this.hitTargetIds.clear();
   }
 
@@ -113,13 +106,6 @@ export class Projectile extends BaseEntity implements IPoolable {
         }
       }
     }
-
-    this.trailRing[this.trailHead].x = this.position.x;
-    this.trailRing[this.trailHead].y = this.position.y;
-    this.trailHead = (this.trailHead + 1) % TRAIL_RING_SIZE;
-    const maxTrailLen = this.damage >= 3 ? 8 : 4;
-    if (this.trailCount < TRAIL_RING_SIZE) this.trailCount++;
-    if (this.trailCount > maxTrailLen) this.trailCount = maxTrailLen;
 
     this.strategy.updateSparks(this.world.events, this.position.x, this.position.y, this.velocity.x, this.velocity.y, this.damage);
 
@@ -273,13 +259,26 @@ export class Projectile extends BaseEntity implements IPoolable {
         const targetHealth = target.getComponent(HealthComponent);
         if (targetHealth) {
           const projIntensity = this.strategy.getProjIntensity(this.damage);
-          targetHealth.takeDamage(this.damage, this.position.x, this.position.y, projIntensity);
+          const landed = targetHealth.takeDamage(this.damage, this.position.x, this.position.y, projIntensity);
           this.hitTargetIds.add(target.id);
+          if (landed) {
+            // Contact starburst: green for the player's shots, red when the player is struck.
+            const heading = TrigLUT.atan2(this.velocity.y, this.velocity.x);
+            const isPlayerShot = this.ownerId === "player";
+            this.world.events.publishFx(
+              "impact",
+              this.position.x,
+              this.position.y,
+              heading,
+              isPlayerShot ? "hsl(142, 100%, 66%)" : "hsl(352, 95%, 60%)",
+              isPlayerShot ? (this.damage >= 3 ? 1.3 : 0.9) : 1.1
+            );
+          }
 
           if (this.pierce > 0) {
             this.pierce--;
             this.damage = Math.max(1, this.damage - 1);
-            this.world.events.publishSpark(this.position.x, this.position.y, 0, "hsl(45, 100%, 65%)", true, 8);
+            this.world.events.publishSpark(this.position.x, this.position.y, 0, "hsl(142, 100%, 70%)", true, 8);
           } else {
             this.releaseEffects();
             this.isActive = false;
@@ -305,60 +304,9 @@ export class Projectile extends BaseEntity implements IPoolable {
 
   public draw(ctx: CanvasRenderingContext2D, alpha?: number) {
     if (!this.isActive) return;
-
-    const alphaVal = alpha !== undefined ? alpha : 1.0;
-    const drawX = this.previousPosition.x + (this.position.x - this.previousPosition.x) * alphaVal;
-    const drawY = this.previousPosition.y + (this.position.y - this.previousPosition.y) * alphaVal;
-
-    if (this.trailCount > 1) {
-      ctx.save();
-      const oldestIdx = this.trailCount < TRAIL_RING_SIZE ? 0 : this.trailHead;
-      const oldest = this.trailRing[oldestIdx];
-
-      this.strategy.drawTrail(ctx, {
-        drawX,
-        drawY,
-        oldestX: oldest.x,
-        oldestY: oldest.y,
-        trail: this.trailRing,
-        trailHead: this.trailHead,
-        trailCount: this.trailCount,
-        trailRingSize: TRAIL_RING_SIZE,
-        damage: this.damage,
-        customColor: this.customColor,
-        projWidth: this.size.width,
-        kind: this.kind,
-        posX: this.position.x,
-        posY: this.position.y,
-        velX: this.velocity.x,
-        velY: this.velocity.y,
-      });
-
-      ctx.restore();
-    }
-
-    const speed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.y * this.velocity.y);
-    const angle = TrigLUT.atan2(this.velocity.y, this.velocity.x);
-
-    const maxStretchSpeed = 1000;
-    const stretchFactor = Math.min(1.5, 1.0 + (speed / maxStretchSpeed) * 0.5);
-    const squashFactor = 1 / stretchFactor;
-
-    ctx.save();
-    ctx.translate(drawX, drawY);
-    ctx.rotate(angle);
-    ctx.scale(stretchFactor, squashFactor);
-
-    this.strategy.drawBody(ctx, {
-      width: this.size.width,
-      height: this.size.height,
-      damage: this.damage,
-      customColor: this.customColor,
-      kind: this.kind,
-      velX: this.velocity.x,
-      velY: this.velocity.y,
-    });
-
-    ctx.restore();
+    const a = alpha !== undefined ? alpha : 1.0;
+    const drawX = this.previousPosition.x + (this.position.x - this.previousPosition.x) * a;
+    const drawY = this.previousPosition.y + (this.position.y - this.previousPosition.y) * a;
+    this.strategy.draw(ctx, this, drawX, drawY);
   }
 }

@@ -10,6 +10,15 @@ import { selectBestAttack, BossAttackContext, IBossAttackState, ALL_PATTERNS } f
 import { useGameplayStore } from "@/store/useGameStore";
 import { MinionFactory } from "./MinionFactory";
 
+const TAU = Math.PI * 2;
+/** Lethal projectile colours: always the red family (white-hot cores are added by the renderer). */
+const BOSS_SHARD = "hsl(352, 92%, 58%)";
+const BOSS_CRIMSON = "hsl(346, 88%, 52%)";
+/** Launch radius of radial patterns; the telegraph lanes start here. */
+const RING_LAUNCH = 58;
+/** Phase 3 widens the GAP_RING gap a touch: three rings must share one readable lane. */
+const GAP_P3 = 0.3;
+
 export abstract class BossState implements IState {
   protected owner: Boss;
   /** Stable, minification-safe state identifier (class names are mangled in production builds). */
@@ -206,6 +215,8 @@ export class BossAttackState extends BossState implements IBossAttackState {
   private lockedAngle: number = 0;
   private lockedX: number = 0;
   private lockedY: number = 0;
+  /** Radial patterns lock their rotation at wind-up so the telegraph lanes are exact. */
+  private lockedRotation: number = 0;
 
   constructor(owner: Boss) {
     super(owner);
@@ -299,22 +310,34 @@ export class BossAttackState extends BossState implements IBossAttackState {
       );
 
     switch (this.attackType) {
-      case "OMNI_BURST":
+      case "OMNI_BURST": {
+        const count = this.omniCount();
+        this.lockedRotation = TrigLUT.randomGameplay() * (TAU / count);
+        tg.warn({ kind: "ring", x: bx, y: by, radius: RING_LAUNCH, spokes: count, spokeOffset: this.lockedRotation }, t);
+        break;
+      }
       case "SATELLITE_TAX":
-        tg.warn({ kind: "ring", x: bx, y: by, radius: 70 }, t);
+        tg.warn({ kind: "ring", x: bx, y: by, radius: 50, spokes: 6, spokeOffset: 0 }, t);
         break;
       case "GAP_RING": {
         const leadTime = 0.3;
         const predX = player.position.x + player.velocity.x * leadTime;
         const predY = player.position.y + player.velocity.y * leadTime;
         this.lockedAngle = TrigLUT.atan2(predY - by, predX - bx);
-        tg.warn({ kind: "ring", x: bx, y: by, radius: 80, gapAngle: this.lockedAngle, gapWidth: 0.22 }, t);
+        tg.warn(
+          { kind: "ring", x: bx, y: by, radius: RING_LAUNCH, gapAngle: this.lockedAngle, gapWidth: this.gapRingGap(), spokes: this.gapRingCount(), spokeOffset: 0 },
+          t
+        );
         break;
       }
       case "APHELION_RING":
-        tg.warn({ kind: "ring", x: bx, y: by, radius: 80, gapAngle: this.lockedAngle, gapWidth: 0.45 }, t);
+        tg.warn({ kind: "ring", x: bx, y: by, radius: RING_LAUNCH, gapAngle: this.lockedAngle, gapWidth: 0.45, spokes: 20, spokeOffset: 0 }, t);
         break;
-      case "FAN_BURST":
+      case "FAN_BURST": {
+        const fan = this.fanSpec();
+        tg.warn({ kind: "fan", x: bx, y: by, angle: this.lockedAngle, spread: fan.spread, count: fan.count }, t);
+        break;
+      }
       case "VOLLEY":
       case "PREDICTIVE_SHOT":
         sightline(Math.hypot(this.lockedX - bx, this.lockedY - by), 14);
@@ -331,8 +354,11 @@ export class BossAttackState extends BossState implements IBossAttackState {
         tg.warn({ kind: "zone", x: this.lockedX, y: by, radius: 34 }, t);
         break;
       case "CATHEDRAL_TOLL":
-      case "SICKNESS_LEAN":
         tg.warn({ kind: "zone", x: bx, y: by, radius: 90 }, t);
+        sightline(Math.hypot(this.lockedX - bx, this.lockedY - by), 14);
+        break;
+      case "SICKNESS_LEAN":
+        tg.warn({ kind: "ring", x: bx, y: by, radius: RING_LAUNCH, spokes: 8, spokeOffset: 0 }, t);
         break;
       case "COMPRESSION_MARCH":
         for (let y = 300; y <= 800; y += 150) {
@@ -363,10 +389,11 @@ export class BossAttackState extends BossState implements IBossAttackState {
         this.firePredictiveShot();
         break;
       case "GAP_RING":
-        this.fireRingWithGap(18, 0.22, 280, 4.0, undefined);
+        this.fireGapRing();
         break;
       case "APHELION_RING":
-        this.fireRingWithGap(20, 0.45, 220, 5.0, "hsl(338, 76%, 55%)");
+        this.fireRingWithGap(20, 0.45, 220, 5.0, BOSS_CRIMSON, 0);
+        this.launchShockwave(1.0);
         this.owner.world.audio.playBossTelegraph();
         break;
       case "PERIHELION_DIVE":
@@ -513,31 +540,66 @@ export class BossAttackState extends BossState implements IBossAttackState {
     }
   }
 
-  private fireOmniBurst() {
+  private omniCount(): number {
     const phase = this.owner.currentPhase;
-    const projectileCount = phase === 1 ? 12 : phase === 2 ? 18 : 24;
+    return phase === 1 ? 12 : phase === 2 ? 18 : 24;
+  }
+
+  /** Phase 3 GAP_RING is a triple ring; the lane telegraph shows the lead ring's 30 lanes. */
+  private gapRingCount(): number {
+    return this.owner.currentPhase === 3 ? 30 : 18;
+  }
+
+  private gapRingGap(): number {
+    return this.owner.currentPhase === 3 ? GAP_P3 : 0.22;
+  }
+
+  private fanSpec(): { count: number; spread: number } {
+    const phase = this.owner.currentPhase;
+    return { count: phase === 2 ? 7 : 12, spread: (phase === 2 ? 55 : 80) * (Math.PI / 180) };
+  }
+
+  private fireOmniBurst() {
+    const projectileCount = this.omniCount();
     const angleStep = (Math.PI * 2) / projectileCount;
-    // Rotate each burst slightly so safe lanes are not identical every time.
-    const rotation = TrigLUT.randomGameplay() * angleStep;
+    // Rotation was randomised at wind-up (so safe lanes differ every time) and the telegraph showed it.
+    const rotation = this.lockedRotation;
 
     for (let i = 0; i < projectileCount; i++) {
       const angle = i * angleStep + rotation;
       const dirX = TrigLUT.cos(angle);
       const dirY = TrigLUT.sin(angle);
 
-      this.owner.world.spawnProjectile(
-        this.owner.position.x + dirX * 40,
-        this.owner.position.y + dirY * 40,
-        dirX, dirY, "boss", 1, 280, 4.0, undefined, "needle"
-      );
+      this.spawnRadial(dirX, dirY, 280, 4.0, BOSS_SHARD);
     }
+    this.launchShockwave(1.0);
+  }
+
+  /** Launch punch for radial patterns: a white-hot flash and a ring that rides out with the shards. */
+  private launchShockwave(scale: number) {
+    const boss = this.owner;
+    boss.world.events.publishFx("shockwave", boss.position.x, boss.position.y, 0, BOSS_SHARD, scale);
+  }
+
+  /**
+   * Spawn one shard of a radial pattern at the launch radius. Shards that would hit the floor or a
+   * wall within a couple of frames are skipped: they could never threaten anyone and only burst into
+   * noise at the boss's feet.
+   */
+  private spawnRadial(dirX: number, dirY: number, speed: number, life: number, color: string) {
+    const boss = this.owner;
+    const x = boss.position.x + dirX * RING_LAUNCH;
+    const y = boss.position.y + dirY * RING_LAUNCH;
+    const solids = boss.world.physicsWorld.solids;
+    const pw = boss.world.physicsWorld;
+    if (pw.isOverlapping(x + dirX * 10, y + dirY * 10, 10, 10, solids)) return;
+    if (pw.isOverlapping(x + dirX * 34, y + dirY * 34, 10, 10, solids)) return;
+    boss.world.spawnProjectile(x, y, dirX, dirY, "boss", 1, speed, life, color, "needle");
   }
 
   private fireFanBurst() {
     const centerAngle = this.lockedAngle;
-    const phase = this.owner.currentPhase;
-    const count = phase === 2 ? 7 : 12;
-    const totalSpread = (phase === 2 ? 55 : 80) * (Math.PI / 180);
+    const { count, spread: totalSpread } = this.fanSpec();
     const startAngle = centerAngle - totalSpread / 2;
     const step = totalSpread / (count - 1);
 
@@ -549,7 +611,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
       this.owner.world.spawnProjectile(
         this.owner.position.x + dirX * 40,
         this.owner.position.y + dirY * 40,
-        dirX, dirY, "boss", 1, 300, 5.0, undefined, "needle"
+        dirX, dirY, "boss", 1, 300, 5.0, BOSS_SHARD, "needle"
       );
     }
   }
@@ -578,21 +640,41 @@ export class BossAttackState extends BossState implements IBossAttackState {
     proj.size = { width: 16, height: 16 };
   }
 
-  private fireRingWithGap(projCount: number, gapWidth: number, speed: number, life: number, color: string | undefined) {
+  private fireRingWithGap(projCount: number, gapWidth: number, speed: number, life: number, color: string, offset: number) {
     const angleStep = (Math.PI * 2) / projCount;
     for (let i = 0; i < projCount; i++) {
-      const angle = i * angleStep;
+      const angle = offset + i * angleStep;
       let diff = Math.abs(angle - this.lockedAngle) % (Math.PI * 2);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
       if (diff < gapWidth) continue;
+      this.spawnRadial(Math.cos(angle), Math.sin(angle), speed, life, color);
+    }
+  }
 
-      const dirX = TrigLUT.cos(angle);
-      const dirY = TrigLUT.sin(angle);
-      this.owner.world.spawnProjectile(
-        this.owner.position.x + dirX * 40,
-        this.owner.position.y + dirY * 40,
-        dirX, dirY, "boss", 1, speed, life, color, "needle"
-      );
+  /**
+   * GAP_RING escalates with the phase. Phases 1-2: one 18-shard ring. Phase 3: three concentric
+   * 30-shard rings fired 0.1s apart (offset by half and quarter steps) — up to 90 shards that all
+   * respect the same telegraphed gap, so the answer stays readable while the screen fills.
+   */
+  private fireGapRing() {
+    const boss = this.owner;
+    if (boss.currentPhase < 3) {
+      this.fireRingWithGap(18, 0.22, 280, 4.0, BOSS_SHARD, 0);
+      this.launchShockwave(1.1);
+      return;
+    }
+    const n = this.gapRingCount();
+    const step = TAU / n;
+    // Equal speeds keep the three waves evenly spaced: they read as concentric rings, not noise.
+    this.fireRingWithGap(n, GAP_P3, 400, 4.0, BOSS_SHARD, 0);
+    this.launchShockwave(1.5);
+    boss.world.events.publish("CAMERA_SHAKE", { amplitude: 9, duration: 0.25 });
+    for (let k = 1; k <= 2; k++) {
+      boss.world.telegraphs.schedule(k * 0.1, () => {
+        if (boss.isDead) return;
+        this.fireRingWithGap(n, GAP_P3, 400, 4.0, k === 1 ? BOSS_CRIMSON : BOSS_SHARD, k === 1 ? step / 2 : step / 4);
+        boss.world.events.publishBlast(boss.position.x, boss.position.y, BOSS_SHARD);
+      });
     }
   }
 
@@ -635,7 +717,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
       this.owner.world.spawnProjectile(
         this.owner.position.x + dir * 40,
         this.owner.position.y + 12,
-        dir, 0, "boss", 1, 300, 3.0, "hsl(82, 38%, 44%)", "swirl"
+        dir, 0, "boss", 1, 300, 3.0, BOSS_CRIMSON, "swirl"
       );
     }
     this.owner.world.audio.playBossSwipe();
@@ -649,7 +731,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
     const cyst = MinionFactory.createMinion(type, mId, { x: spawnX, y: this.owner.position.y }, this.owner.world);
     this.owner.world.minions.push(cyst);
 
-    this.owner.world.events.publishBlast(spawnX, this.owner.position.y, "hsl(82, 38%, 44%)");
+    this.owner.world.events.publishBlast(spawnX, this.owner.position.y, BOSS_CRIMSON);
   }
 
   private fireCompressionMarch() {
@@ -717,7 +799,7 @@ export class BossAttackState extends BossState implements IBossAttackState {
       this.owner.world.spawnProjectile(
         this.owner.position.x, this.owner.position.y,
         TrigLUT.cos(angle), TrigLUT.sin(angle),
-        "boss", 1, 260, 3.0, "hsl(82, 38%, 44%)", "swirl"
+        "boss", 1, 260, 3.0, BOSS_CRIMSON, "swirl"
       );
     }
     this.owner.world.audio.playBossPhaseShift();

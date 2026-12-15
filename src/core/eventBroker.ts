@@ -1,4 +1,4 @@
-import { IEventBus, GameEventMap } from "./Interfaces";
+import { IEventBus, GameEventMap, FxKind } from "./Interfaces";
 
 class EventBroker implements IEventBus {
   private listeners: Record<string, Set<(payload: unknown) => void>> = {};
@@ -10,6 +10,8 @@ class EventBroker implements IEventBus {
   private static dustPayload: { x: number; y: number; direction?: "horizontal" | "vertical" } = { x: 0, y: 0 };
 
   private static blastPayload: { x: number; y: number; color: string } = { x: 0, y: 0, color: "" };
+
+  private static fxPayload: GameEventMap["SPAWN_FX"] = { kind: "impact", x: 0, y: 0, angle: 0, color: "", scale: 1 };
 
   public subscribe<K extends string>(event: K, callback: (payload: K extends keyof GameEventMap ? GameEventMap[K] : unknown) => void): () => void {
     if (!this.listeners[event]) {
@@ -55,6 +57,17 @@ class EventBroker implements IEventBus {
     p.y = y;
     p.color = color;
     this.publish("SPAWN_BLAST", p as GameEventMap["SPAWN_BLAST"]);
+  }
+
+  public publishFx(kind: FxKind, x: number, y: number, angle: number, color: string, scale = 1): void {
+    const p = EventBroker.fxPayload;
+    p.kind = kind;
+    p.x = x;
+    p.y = y;
+    p.angle = angle;
+    p.color = color;
+    p.scale = scale;
+    this.publish("SPAWN_FX", p);
   }
 
   public clear(): void {

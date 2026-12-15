@@ -1,26 +1,44 @@
-import { Particle, IEventBus } from "./Interfaces";
+import { Particle, ParticleShape, IEventBus, FxKind } from "./Interfaces";
 import { TrigLUT } from "./TrigLUT";
+import { ColorBank } from "./effects/ColorBank";
 
-const MAX_PARTICLES = 600;
-
-type ParticleShape = Particle["shape"];
+/** Hard cap on live particles; when saturated the oldest slot is recycled. */
+const MAX_PARTICLES = 720;
 
 interface PooledParticle extends Particle {
   active: boolean;
   turbulence: number;
-  drag: number;
-  startColor: string;
-  endColor: string;
+}
+
+const WHITE = "hsl(0, 0%, 100%)";
+const HOT_RED_START = "hsl(350, 100%, 92%)";
+const HOT_RED_END = "hsl(350, 85%, 44%)";
+const HOT_GREEN_START = "hsl(120, 100%, 88%)";
+const HOT_GREEN_END = "hsl(142, 90%, 34%)";
+const HOT_VIOLET_START = "hsl(292, 100%, 88%)";
+const HOT_VIOLET_END = "hsl(276, 75%, 36%)";
+
+/** Hot start / cool end colour for a spark of the given role colour (cached per input string). */
+const rampCache = new Map<string, [string, string]>();
+function rampFor(color: string): [string, string] {
+  const hit = rampCache.get(color);
+  if (hit) return hit;
+  const hue = ColorBank.hueOf(color);
+  let ramp: [string, string];
+  if (hue >= 335 || (hue >= 0 && hue <= 12) || color.includes("red")) ramp = [HOT_RED_START, HOT_RED_END];
+  else if ((hue >= 100 && hue <= 160) || color.includes("green")) ramp = [HOT_GREEN_START, HOT_GREEN_END];
+  else if (hue >= 262 && hue <= 305) ramp = [HOT_VIOLET_START, HOT_VIOLET_END];
+  else ramp = [color, color];
+  rampCache.set(color, ramp);
+  return ramp;
 }
 
 /**
  * Synchronous, zero-allocation particle simulation.
  *
- * The previous implementation transferred its ArrayBuffer to a Web Worker every
- * tick. Transfer detaches the buffer on the main thread, so every spawn issued
- * during the same fixed step (and every render that followed it) saw an empty
- * view and was silently dropped. A few hundred particles cost well under a
- * tenth of a millisecond to integrate inline, so the worker bought nothing.
+ * All particles live in a fixed pool. Spawning interns colours into the ColorBank once so the
+ * renderer can bucket by integer id without building strings per frame. Composite presets
+ * (SPAWN_FX) build impact starbursts, explosion bursts, embers and debris.
  */
 export class ParticleSystem {
   private pool: PooledParticle[];
@@ -31,21 +49,29 @@ export class ParticleSystem {
 
   constructor(events: IEventBus) {
     this.events = events;
+    const white = ColorBank.id(WHITE);
     this.pool = Array.from({ length: MAX_PARTICLES }, () => ({
       active: false,
       x: 0,
       y: 0,
       vx: 0,
       vy: 0,
-      color: "",
+      color: WHITE,
       size: 0,
       life: 0,
       maxLife: 1,
       shape: "spark" as ParticleShape,
       drag: 1,
       turbulence: 0,
-      startColor: "",
-      endColor: "",
+      startColor: WHITE,
+      endColor: WHITE,
+      startColorId: white,
+      endColorId: white,
+      gravity: 0,
+      rotation: 0,
+      spin: 0,
+      radius: 0,
+      additive: true,
     }));
     this.setupListeners();
   }
@@ -53,38 +79,24 @@ export class ParticleSystem {
   private setupListeners() {
     this.unsubs.push(
       this.events.subscribe("SPAWN_SPARKS", ({ x, y, angle, color, radial, count, turbulence, shape }) => {
-        const sparkCount = count || 12;
+        const sparkCount = Math.min(64, count || 12);
         const pColor = color || "hsl(142, 71%, 58%)";
-
-        // Sparks burn hot then cool into their chromatic role. Violet (resolve/healing) previously
-        // matched the red branch and rendered as boss-lethal red.
-        let sCol = pColor;
-        let eCol = pColor;
-        const hueMatch = /hsl\(\s*(\d+)/.exec(pColor);
-        const hue = hueMatch ? parseInt(hueMatch[1], 10) : -1;
-        if (hue >= 340 || (hue >= 0 && hue <= 10) || pColor.includes("red")) {
-          sCol = "hsl(45, 100%, 75%)";
-          eCol = "hsl(350, 80%, 40%)";
-        } else if ((hue >= 120 && hue <= 150) || pColor.includes("green")) {
-          sCol = "hsl(120, 100%, 80%)";
-          eCol = "hsl(142, 100%, 30%)";
-        } else if (hue >= 270 && hue <= 300) {
-          sCol = "hsl(292, 100%, 85%)";
-          eCol = "hsl(276, 75%, 36%)";
-        }
+        const [sCol, eCol] = rampFor(pColor);
+        const pShape: ParticleShape = shape || "spark";
 
         for (let i = 0; i < sparkCount; i++) {
           const pAngle = radial
             ? (i / sparkCount) * Math.PI * 2 + (TrigLUT.random() * 0.4 - 0.2)
             : angle + (TrigLUT.random() * 0.9 - 0.45);
           const pSpeed = radial ? 100 + TrigLUT.random() * 300 : 160 + TrigLUT.random() * 280;
-
           const vx = TrigLUT.cos(pAngle) * pSpeed;
           const vy = TrigLUT.sin(pAngle) * pSpeed;
           const size = 2.5 + TrigLUT.random() * 3.5;
           const life = 0.18 + TrigLUT.random() * 0.12;
-
-          this.spawn(x, y, vx, vy, size, life, shape || "spark", 0.94, sCol, eCol, turbulence || 0);
+          const p = this.spawn(x, y, vx, vy, size, life, pShape, 0.94, sCol, eCol, turbulence || 0);
+          if (pShape === "line") {
+            p.radius = size * 9;
+          }
         }
       })
     );
@@ -98,25 +110,210 @@ export class ParticleSystem {
           const pSpeedX = isVertical ? -dir * (4 + TrigLUT.random() * 10) : dir * (125 + TrigLUT.random() * 160);
           const pSpeedY = isVertical ? dir * (125 + TrigLUT.random() * 160) : -4 - TrigLUT.random() * 10;
           const size = 3.5 + TrigLUT.random() * 3.5;
-          const life = 0.35;
-
-          this.spawn(x, y, pSpeedX, pSpeedY, size, life, "dust", 0.88, "rgba(255, 255, 255, 0.35)", "rgba(255, 255, 255, 0.35)", 0);
+          const p = this.spawn(x, y, pSpeedX, pSpeedY, size, 0.35, "dust", 0.88, "rgba(220, 226, 235, 0.35)", "rgba(220, 226, 235, 0.35)", 0);
+          p.additive = false;
         }
       })
     );
 
     this.unsubs.push(
       this.events.subscribe("SPAWN_BLAST", ({ x, y, color }) => {
-        this.spawn(x, y, 0, 0, 8, 0.2, "ring", 1.0, color, color, 0);
+        const ring = this.spawn(x, y, 0, 0, 4, 0.28, "ring", 1.0, WHITE, color, 0);
+        ring.radius = 64;
+        const glow = this.spawn(x, y, 0, 0, 0, 0.14, "flash", 1.0, color, color, 0);
+        glow.radius = 30;
       })
     );
+
+    this.unsubs.push(
+      this.events.subscribe("SPAWN_FX", ({ kind, x, y, angle, color, scale }) => {
+        this.spawnFx(kind, x, y, angle, color, scale || 1);
+      })
+    );
+  }
+
+  private spawnFx(kind: FxKind, x: number, y: number, angle: number, color: string, s: number) {
+    switch (kind) {
+      case "impact":
+        this.fxImpact(x, y, angle, color, s);
+        break;
+      case "burst":
+        this.fxBurst(x, y, color, s);
+        break;
+      case "pop":
+        this.fxPop(x, y, color, s);
+        break;
+      case "embers":
+        this.fxEmbers(x, y, color, s, 22);
+        break;
+      case "debris":
+        this.fxDebris(x, y, angle, color, s, 18);
+        break;
+      case "shockwave":
+        this.fxShockwave(x, y, color, s);
+        break;
+    }
+  }
+
+  /** Melee / contact starburst: white-hot flash, glint cross, impact ring and 10 additive streaks. */
+  private fxImpact(x: number, y: number, angle: number, color: string, s: number) {
+    const core = this.spawn(x, y, 0, 0, 0, 0.12, "flash", 1, WHITE, WHITE, 0);
+    core.radius = 20 * s;
+    const bloom = this.spawn(x, y, 0, 0, 0, 0.18, "flash", 1, color, color, 0);
+    bloom.radius = 48 * s;
+
+    // Glint: a long thin cross perpendicular to the strike plus one along it.
+    for (let k = 0; k < 2; k++) {
+      const g = this.spawn(x, y, 0, 0, 2.6 * s, 0.12, "streak", 1, WHITE, color, 0);
+      g.rotation = angle + (k === 0 ? Math.PI / 2 : 0);
+      g.radius = (k === 0 ? 120 : 76) * s;
+    }
+
+    const ring = this.spawn(x, y, 0, 0, 5 * s, 0.24, "ring", 1, WHITE, color, 0);
+    ring.radius = 78 * s;
+    ring.rotation = 12 * s; // starting radius
+
+    const streaks = 10;
+    for (let i = 0; i < streaks; i++) {
+      const forward = i < 7;
+      const a = forward
+        ? angle + (TrigLUT.random() * 2 - 1) * 0.95
+        : angle + Math.PI * (0.5 + TrigLUT.random()) ;
+      const speed = (forward ? 620 : 380) + TrigLUT.random() * 420;
+      const len = (forward ? 30 : 20) + TrigLUT.random() * 26;
+      // Start the streak just off the contact point so even a hit-stop freeze frame reads as a starburst.
+      const off = 6 + len * 0.78;
+      const cx = TrigLUT.cos(a);
+      const sy = TrigLUT.sin(a);
+      const p = this.spawn(x + cx * off * s, y + sy * off * s, cx * speed * s, sy * speed * s, 2.4 + TrigLUT.random() * 1.4, 0.13 + TrigLUT.random() * 0.11, "streak", 0.86, WHITE, color, 0);
+      p.radius = len * s;
+    }
+
+    // Chips in the struck colour.
+    for (let i = 0; i < 6; i++) {
+      const a = angle + (TrigLUT.random() * 2 - 1) * 1.3;
+      const speed = 220 + TrigLUT.random() * 260;
+      const p = this.spawn(x, y, TrigLUT.cos(a) * speed, TrigLUT.sin(a) * speed - 80, 2 + TrigLUT.random() * 2, 0.28 + TrigLUT.random() * 0.18, "ember", 0.95, WHITE, color, 0);
+      p.gravity = 900;
+    }
+  }
+
+  /** Explosion: double flash, two rings, radial streaks and embers. */
+  private fxBurst(x: number, y: number, color: string, s: number) {
+    const core = this.spawn(x, y, 0, 0, 0, 0.16, "flash", 1, WHITE, WHITE, 0);
+    core.radius = 64 * s;
+    const bloom = this.spawn(x, y, 0, 0, 0, 0.3, "flash", 1, color, color, 0);
+    bloom.radius = 104 * s;
+
+    const r1 = this.spawn(x, y, 0, 0, 9 * s, 0.5, "ring", 1, WHITE, color, 0);
+    r1.radius = 230 * s;
+    r1.rotation = 18 * s;
+    const r2 = this.spawn(x, y, 0, 0, 5 * s, 0.34, "ring", 1, color, color, 0);
+    r2.radius = 140 * s;
+    r2.rotation = 8 * s;
+
+    const streaks = 22;
+    for (let i = 0; i < streaks; i++) {
+      const a = (i / streaks) * Math.PI * 2 + (TrigLUT.random() - 0.5) * 0.3;
+      const speed = (420 + TrigLUT.random() * 700) * s;
+      const off = (10 + TrigLUT.random() * 20) * s;
+      const cx = TrigLUT.cos(a);
+      const sy = TrigLUT.sin(a);
+      const p = this.spawn(x + cx * off, y + sy * off, cx * speed, sy * speed, 2.2 + TrigLUT.random() * 2.2, 0.26 + TrigLUT.random() * 0.22, "streak", 0.9, WHITE, color, 0);
+      p.radius = (30 + TrigLUT.random() * 44) * s;
+    }
+    this.fxEmbers(x, y, color, s, 16);
+  }
+
+  /** Minion chain-pop on boss defeat: tight white shell, ring, streaks and shards in the minion colour. */
+  private fxPop(x: number, y: number, color: string, s: number) {
+    const core = this.spawn(x, y, 0, 0, 0, 0.18, "flash", 1, WHITE, WHITE, 0);
+    core.radius = 60 * s;
+    const bloom = this.spawn(x, y, 0, 0, 0, 0.32, "flash", 1, color, color, 0);
+    bloom.radius = 110 * s;
+    const ring = this.spawn(x, y, 0, 0, 6 * s, 0.4, "ring", 1, WHITE, color, 0);
+    ring.radius = 150 * s;
+    ring.rotation = 10 * s;
+    const streaks = 14;
+    for (let i = 0; i < streaks; i++) {
+      const a = (i / streaks) * Math.PI * 2 + (TrigLUT.random() - 0.5) * 0.4;
+      const speed = (360 + TrigLUT.random() * 520) * s;
+      const cx = TrigLUT.cos(a);
+      const sy = TrigLUT.sin(a);
+      const p = this.spawn(x + cx * 8, y + sy * 8, cx * speed, sy * speed, 2 + TrigLUT.random() * 1.8, 0.22 + TrigLUT.random() * 0.2, "streak", 0.9, WHITE, color, 0);
+      p.radius = (24 + TrigLUT.random() * 30) * s;
+    }
+    this.fxDebris(x, y, -Math.PI / 2, color, s, 10);
+  }
+
+  /** Launch ring for radial patterns: it rides out with the shards so the burst reads as one shape. */
+  private fxShockwave(x: number, y: number, color: string, s: number) {
+    const core = this.spawn(x, y, 0, 0, 0, 0.14, "flash", 1, WHITE, WHITE, 0);
+    core.radius = 46 * s;
+    const ring = this.spawn(x, y, 0, 0, 7 * s, 0.5, "ring", 1, WHITE, color, 0);
+    ring.radius = 190 * s;
+    ring.rotation = 30 * s;
+    const streaks = 12;
+    for (let i = 0; i < streaks; i++) {
+      const a = (i / streaks) * Math.PI * 2 + (TrigLUT.random() - 0.5) * 0.3;
+      const speed = (380 + TrigLUT.random() * 260) * s;
+      const cx = TrigLUT.cos(a);
+      const sy = TrigLUT.sin(a);
+      const p = this.spawn(x + cx * 30 * s, y + sy * 30 * s, cx * speed, sy * speed, 2.2, 0.22 + TrigLUT.random() * 0.1, "streak", 0.9, WHITE, color, 0);
+      p.radius = 28 * s;
+    }
+  }
+
+  private fxEmbers(x: number, y: number, color: string, s: number, count: number) {
+    for (let i = 0; i < count; i++) {
+      const a = TrigLUT.random() * Math.PI * 2;
+      const speed = (90 + TrigLUT.random() * 320) * s;
+      const p = this.spawn(
+        x + (TrigLUT.random() - 0.5) * 30 * s,
+        y + (TrigLUT.random() - 0.5) * 30 * s,
+        TrigLUT.cos(a) * speed,
+        TrigLUT.sin(a) * speed - 160 * s,
+        2 + TrigLUT.random() * 2.6,
+        0.55 + TrigLUT.random() * 0.75,
+        "ember",
+        0.965,
+        WHITE,
+        color,
+        18
+      );
+      p.gravity = 420;
+    }
+  }
+
+  private fxDebris(x: number, y: number, angle: number, color: string, s: number, count: number) {
+    for (let i = 0; i < count; i++) {
+      const a = angle + (TrigLUT.random() * 2 - 1) * Math.PI * 0.85;
+      const speed = (200 + TrigLUT.random() * 460) * s;
+      const p = this.spawn(
+        x,
+        y,
+        TrigLUT.cos(a) * speed,
+        TrigLUT.sin(a) * speed,
+        (4 + TrigLUT.random() * 6) * s,
+        0.7 + TrigLUT.random() * 0.6,
+        "shard",
+        0.985,
+        i % 3 === 0 ? WHITE : color,
+        color,
+        0
+      );
+      p.gravity = 1100;
+      p.rotation = TrigLUT.random() * Math.PI * 2;
+      p.spin = (TrigLUT.random() * 2 - 1) * 16;
+      p.additive = false;
+    }
   }
 
   private spawn(
     x: number, y: number, vx: number, vy: number,
     size: number, life: number, shape: ParticleShape,
     drag: number, startColor: string, endColor: string, turbulence: number
-  ) {
+  ): PooledParticle {
     // Ring-buffer search: O(1) amortised, and when saturated the oldest slot is recycled
     // instead of dropping the newest (and usually most important) effect.
     let slot: PooledParticle | null = null;
@@ -147,6 +344,14 @@ export class ParticleSystem {
     slot.color = startColor;
     slot.startColor = startColor;
     slot.endColor = endColor;
+    slot.startColorId = ColorBank.id(startColor);
+    slot.endColorId = ColorBank.id(endColor);
+    slot.gravity = 0;
+    slot.rotation = 0;
+    slot.spin = 0;
+    slot.radius = 0;
+    slot.additive = true;
+    return slot;
   }
 
   public update(dt: number) {
@@ -168,6 +373,8 @@ export class ParticleSystem {
         p.vx *= d;
         p.vy *= d;
       }
+      if (p.gravity !== 0) p.vy += p.gravity * dt;
+      if (p.spin !== 0) p.rotation += p.spin * dt;
 
       if (p.turbulence > 0) {
         p.x += Math.sin(p.life * 22.0 + p.x * 0.02) * p.turbulence * dt;

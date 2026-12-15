@@ -12,7 +12,15 @@ export type ShapeFamily =
   | "blister"
   | "cage"
   | "organic-platform"
-  | "triangle";
+  | "triangle"
+  /** Asymmetric arrowhead (Compass Wasp): long nose, uneven swept wings. */
+  | "dart"
+  /** Kite with lateral barbs (Pit Lancer). */
+  | "spiked-kite"
+  /** Pointy-top elongated hex carrying a front plate (Shielder). */
+  | "shield"
+  /** Two parallel needles (Flyer). */
+  | "twin-needle";
 
 export interface VisualProfile {
   shapeFamily: ShapeFamily;
@@ -156,7 +164,10 @@ export function drawVisualProfile(
       break;
     }
 
-    case "kite": {
+    case "kite":
+    case "spiked-kite":
+    case "shield":
+    case "dart": {
       ctx.beginPath();
       ctx.moveTo(0, -halfH);
       ctx.lineTo(halfW, -halfH * 0.2);
@@ -168,7 +179,8 @@ export function drawVisualProfile(
       break;
     }
 
-    case "needle": {
+    case "needle":
+    case "twin-needle": {
       ctx.beginPath();
       ctx.moveTo(0, -halfH);
       ctx.lineTo(halfW * 0.15, 0);

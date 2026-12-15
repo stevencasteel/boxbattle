@@ -150,11 +150,33 @@ export class MeleeComponent implements IEntityComponent {
             if (isCloseRange) {
               this.owner.world.events.publish("CAMERA_SHAKE", { amplitude: 8, duration: 0.15 });
             }
-            this.owner.world.events.publishSpark(target.position.x, target.position.y, facing > 0 ? 0 : Math.PI, "hsl(142, 71%, 58%)");
+            const strikeAngle = this.attackDirection === "up" ? -Math.PI / 2 : facing > 0 ? 0 : Math.PI;
+            this.landImpact(target, strikeAngle, isCloseRange ? 0.07 : 0.055);
           }
         }
       }
     }
+  }
+
+  /**
+   * Hit confirmation: 50-70ms hit-stop, a white-hot starburst (flash, glint, ring, 10 additive streaks)
+   * at the contact point and chips in the struck entity's colour. Published after takeDamage so it
+   * overrides the shorter freeze the damage event requests.
+   */
+  private landImpact(target: BaseEntity, strikeAngle: number, hitStop: number): void {
+    const events = this.owner.world.events;
+    const isBoss = target === this.owner.world.boss;
+    const dirX = Math.cos(strikeAngle);
+    const dirY = Math.sin(strikeAngle);
+    // Contact point: the face of the target that the blade meets.
+    const cx = target.position.x - dirX * target.size.width * 0.38;
+    const cy =
+      Math.abs(dirY) > 0.5
+        ? target.position.y - dirY * target.size.height * 0.38
+        : Math.max(target.position.y - target.size.height * 0.35, Math.min(target.position.y + target.size.height * 0.35, this.owner.position.y));
+    events.publishFx("impact", cx, cy, strikeAngle, "hsl(142, 100%, 66%)", isBoss ? 1.6 : 1.3);
+    events.publishSpark(cx, cy, strikeAngle, isBoss ? "hsl(352, 92%, 60%)" : "hsl(190, 95%, 62%)", false, 8, "line");
+    events.publish("HIT_STOP", { duration: hitStop });
   }
 
   private swipeIncomingProjectiles(): void {
@@ -195,6 +217,7 @@ export class MeleeComponent implements IEntityComponent {
         }
 
         if (isDeflected) {
+          this.owner.world.events.publishFx("impact", proj.position.x, proj.position.y, facing > 0 ? 0 : Math.PI, "hsl(142, 100%, 66%)", 0.6);
           this.owner.world.releaseProjectile(proj);
           this.hasHitEnemyThisSwing = true;
           this.owner.world.events.publish("DETERMINATION_CHANGED", { determination: 1 });
@@ -237,6 +260,7 @@ export class MeleeComponent implements IEntityComponent {
           const landed = health.takeDamage(UNITS.PLAYER_MELEE_DAMAGE_BASE, this.owner.position.x, this.owner.position.y);
           if (landed) {
             this.owner.world.events.publish("DETERMINATION_CHANGED", { determination: 1 });
+            this.landImpact(target, Math.PI / 2, 0.05);
           }
         }
 

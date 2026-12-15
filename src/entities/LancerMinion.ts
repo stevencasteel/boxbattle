@@ -5,6 +5,19 @@ import { LancerPatrolState } from "./MinionStates";
 import { TrigLUT } from "@/core/TrigLUT";
 import { VisualProfile } from "@/core/visuals/ShapeRenderer";
 
+const LANCER_PROFILE: VisualProfile = {
+  shapeFamily: "kite",
+  danger: 0.5,
+  weight: 0.45,
+  corruption: 0.2,
+  hueRole: "minion-logic",
+  strokePx: 2,
+  spinRate: 0,
+  wobbleAmp: 0,
+  cornerRadius: 0,
+  phaseOffset: 0
+};
+
 export class LancerMinion extends BaseMinion {
   public lanceExtended = false;
 
@@ -29,29 +42,18 @@ export class LancerMinion extends BaseMinion {
       },
     });
     this.squashPivot = "feet";
-    this.bodyColorValue = "hsl(280, 60%, 55%)";
-    this.cageColorValue = "hsla(280,85%,65%,";
-    this.dissolveColorValue = "hsl(280,70%,65%)";
+    this.bodyColorValue = "hsl(222, 72%, 52%)";
+    this.dissolveColorValue = "hsl(214, 90%, 70%)";
     this.initState(new LancerPatrolState(this));
   }
 
+  /** Deep blue kite (violet is reserved for heal/resolve). */
   get minionColor(): string {
-    return "hsl(280, 60%, 55%)";
+    return "hsl(222, 72%, 52%)";
   }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "kite",
-      danger: 0.5,
-      weight: 0.4,
-      corruption: 0.2,
-      hueRole: "determination",
-      strokePx: 2,
-      spinRate: 0,
-      wobbleAmp: 0,
-      cornerRadius: 0,
-      phaseOffset: 0
-    };
+    return LANCER_PROFILE;
   }
 
   protected updateNonTelegraphRotation(): void {

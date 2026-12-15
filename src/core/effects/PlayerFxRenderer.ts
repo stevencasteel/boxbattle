@@ -1,5 +1,14 @@
 import { UNITS } from "@/core/Units";
 import { TrigLUT } from "@/core/TrigLUT";
+import type { GhostFrame } from "@/entities/components/DashComponent";
+import { drawGlow } from "@/core/visuals/GlowSprites";
+
+const TAU = Math.PI * 2;
+const DASH_BURST_LIFE = 0.28;
+const GHOST_FILL = "hsl(142, 95%, 50%)";
+const GHOST_EDGE = "hsl(140, 100%, 82%)";
+const DASH_GREEN = "hsl(142, 100%, 68%)";
+const HEAL_STROKE = "hsl(280, 100%, 75%)";
 
 interface SegmentBuffer {
   x1: number;
@@ -33,13 +42,13 @@ const ORBITS = [
 ];
 
 const ACTIVE_RINGS_LVL2 = [
-  { orbitIndex: 0, color: "rgba(234, 179, 8, 0.85)" },
-  { orbitIndex: 1, color: "rgba(134, 212, 51, 0.85)" },
+  { orbitIndex: 0, color: "rgba(255, 255, 255, 0.85)" },
+  { orbitIndex: 1, color: "rgba(140, 255, 175, 0.85)" },
   { orbitIndex: 2, color: "rgba(34, 197, 94, 0.95)" }
 ];
 
 const ACTIVE_RINGS_LVL1 = [
-  { orbitIndex: 0, color: "rgba(234, 179, 8, 0.65)" },
+  { orbitIndex: 0, color: "rgba(200, 255, 215, 0.65)" },
   { orbitIndex: 2, color: "rgba(34, 197, 94, 0.75)" }
 ];
 
@@ -109,18 +118,13 @@ export class PlayerFxRenderer {
   public static renderHealBuffer(ctx: CanvasRenderingContext2D, isBehind: boolean, count: number, progress: number): void {
     if (count === 0) return;
     const buffer = isBehind ? healBackBuffer : healFrontBuffer;
-    const coilHeight = progress * 67.2;
 
     ctx.save();
-    
-    // Zero-alloc vertical linear gradient representation of coil depth
-    const grad = ctx.createLinearGradient(0, 0, 0, -coilHeight);
-    grad.addColorStop(0, `hsla(280, 100%, 75%, ${progress})`);
-    grad.addColorStop(1, `hsla(280, 100%, 75%, ${progress * 0.75})`);
-    
-    // Apply additive composite glow safely
+
+    // Additive violet coil (alpha carries the progress; no per-frame gradient allocation).
     ctx.globalCompositeOperation = "lighter";
-    ctx.strokeStyle = grad;
+    ctx.globalAlpha = Math.max(0, Math.min(1, progress * 0.9));
+    ctx.strokeStyle = HEAL_STROKE;
     ctx.lineCap = "round";
 
     // Draw wider outer core glow
@@ -269,6 +273,125 @@ export class PlayerFxRenderer {
       ctx.lineTo(seg.x2, seg.y2);
     }
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * Dash afterimages: flat additive green silhouettes of the player's pose, newest brightest,
+   * ~19px apart (one per tick at dash speed). World space, drawn beneath the live body.
+   */
+  public static renderDashGhosts(ctx: CanvasRenderingContext2D, ghosts: ReadonlyArray<GhostFrame>, width: number, height: number): void {
+    const n = ghosts.length;
+    if (n === 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineJoin = "miter";
+    for (let i = 0; i < n; i++) {
+      const g = ghosts[i];
+      const rank = (i + 1) / n;
+      const a = Math.max(0, Math.min(1, g.opacity)) * (0.65 + 0.35 * rank);
+      if (a <= 0.01) continue;
+      // Older images shrink slightly so each one keeps a distinct edge.
+      const shrink = 0.8 + 0.2 * rank;
+      const w = width * g.scaleX * shrink;
+      const h = height * g.scaleY * shrink;
+      const x0 = g.x - w / 2;
+      const y0 = g.y + height / 2 - h;
+      ctx.globalAlpha = a * 0.7;
+      ctx.fillStyle = GHOST_FILL;
+      ctx.fillRect(x0, y0, w, h);
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = GHOST_EDGE;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
+    }
+    ctx.restore();
+  }
+
+  /** Dash-start burst: green shock ring, white inner ring and a cone of streaks kicked out behind. */
+  public static renderDashBurst(ctx: CanvasRenderingContext2D, age: number, x: number, y: number, dirX: number, dirY: number): void {
+    if (age >= DASH_BURST_LIFE) return;
+    const k = age / DASH_BURST_LIFE;
+    const e = 1 - Math.pow(1 - k, 3);
+    const fade = 1 - k;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+
+    ctx.globalAlpha = fade * 0.8;
+    drawGlow(ctx, "player", x, y, 18 + 46 * fade);
+
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = DASH_GREEN;
+    ctx.lineWidth = 7 * fade + 1;
+    ctx.beginPath();
+    ctx.arc(x, y, 16 + 80 * e, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5 * fade + 0.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 8 + 46 * e, 0, TAU);
+    ctx.stroke();
+
+    const back = Math.atan2(-dirY, -dirX);
+    ctx.strokeStyle = GHOST_EDGE;
+    ctx.lineWidth = 3 * fade + 1;
+    ctx.beginPath();
+    for (let i = -2; i <= 2; i++) {
+      const ang = back + i * 0.34;
+      const r0 = 16 + 34 * e;
+      const r1 = r0 + 30 * fade + 10;
+      ctx.moveTo(x + Math.cos(ang) * r0, y + Math.sin(ang) * r0);
+      ctx.lineTo(x + Math.cos(ang) * r1, y + Math.sin(ang) * r1);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Speed lines streaming off the trailing edge while dashing (local space, centre of the body at 0,0). */
+  public static renderDashSpeedLines(ctx: CanvasRenderingContext2D, dirX: number, dirY: number, halfW: number, halfH: number, time: number): void {
+    const back = Math.atan2(-dirY, -dirX);
+    const c = Math.cos(back);
+    const s = Math.sin(back);
+    const horizontal = Math.abs(dirX) > Math.abs(dirY);
+    const along = horizontal ? halfW : halfH;
+    const across = horizontal ? halfH : halfW;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+
+    // Comet wedge: a tapered green energy wake streaming off the trailing face.
+    const wake = 128;
+    ctx.globalAlpha = 0.38;
+    ctx.fillStyle = GHOST_FILL;
+    ctx.beginPath();
+    ctx.moveTo(c * along - s * across, s * along + c * across);
+    ctx.lineTo(c * (along + wake), s * (along + wake));
+    ctx.lineTo(c * along + s * across, s * along - c * across);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = GHOST_EDGE;
+    ctx.beginPath();
+    ctx.moveTo(c * along - s * across * 0.45, s * along + c * across * 0.45);
+    ctx.lineTo(c * (along + wake * 0.7), s * (along + wake * 0.7));
+    ctx.lineTo(c * along + s * across * 0.45, s * along - c * across * 0.45);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = GHOST_EDGE;
+    for (let i = 0; i < 5; i++) {
+      const lane = (i - 2) * across * 0.5;
+      const jitter = TrigLUT.sin(time * 0.05 + i * 1.7) * 8;
+      const start = along + 6 + jitter;
+      const len = 70 + ((i * 41) % 60);
+      ctx.globalAlpha = 0.7 - Math.abs(i - 2) * 0.12;
+      ctx.lineWidth = i % 2 === 0 ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(c * start - s * lane, s * start + c * lane);
+      ctx.lineTo(c * (start + len) - s * lane, s * (start + len) + c * lane);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }

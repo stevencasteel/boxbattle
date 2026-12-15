@@ -4,6 +4,14 @@ import { PlayerFxRenderer } from "@/core/effects/PlayerFxRenderer";
 import { UNITS } from "@/core/Units";
 import { setVec } from "@/core/VecUtils";
 import { TrigLUT } from "@/core/TrigLUT";
+import { drawGlow } from "@/core/visuals/GlowSprites";
+
+const PLAYER_GREEN = "hsl(142, 71%, 58%)";
+// Per-frame scratch (no allocation in draw).
+const healCounts = { back: 0, front: 0 };
+const chargeCounts = { back: 0, front: 0 };
+const PLAYER_DASH = "hsl(140, 92%, 72%)";
+const FLASH_WHITE = "hsl(0, 0%, 100%)";
 
 const AURA_COLORS = [
   'hsla(280, 90%, 25%, 0.35)',
@@ -44,6 +52,18 @@ export class PlayerVisuals {
   public updateRotation() {
     if (this.player.isCharging) return;
 
+    if (this.player.isDashing) {
+      // Hold a stretch along the dash axis while dashing (energy acting on the square, not a new shape).
+      const dash = this.player.dashComponent;
+      const horizontal = Math.abs(dash.dashDirectionX) >= Math.abs(dash.dashDirectionY);
+      const diagonal = dash.dashDirectionX !== 0 && dash.dashDirectionY !== 0;
+      if (diagonal) setVec(this.player.targetVisualScale, 1.16, 0.86);
+      else if (horizontal) setVec(this.player.targetVisualScale, 1.36, 0.72);
+      else setVec(this.player.targetVisualScale, 0.72, 1.36);
+      this.player.targetRotation = 0;
+      return;
+    }
+
     setVec(this.player.targetVisualScale, 1.0, 1.0);
     if (!this.player.physics.isGrounded) {
       this.player.targetRotation = Math.sign(this.player.velocity.x) * Math.min(0.08, (Math.abs(this.player.velocity.x) / 1000) * 0.08);
@@ -60,28 +80,9 @@ export class PlayerVisuals {
     const drawX = this.player.previousPosition.x + (this.player.position.x - this.player.previousPosition.x) * alphaVal;
     const drawY = this.player.previousPosition.y + (this.player.position.y - this.player.previousPosition.y) * alphaVal;
 
-    for (const ghost of this.player.dashComponent.ghosts) {
-      ctx.save();
-      const gFeetY = ghost.y + this.player.size.height / 2;
-
-      Software3DRenderer.drawGeometry(
-        ctx,
-        Software3DRenderer.BOX_GEOMETRY,
-        ghost.x,
-        gFeetY,
-        this.player.size.width,
-        this.player.size.height,
-        this.player.visualScale.x,
-        this.player.visualScale.y,
-        0.15 * this.player.facingDirection,
-        0.08,
-        0,
-        "hsla(142, 71%, 58%, " + ghost.opacity + ")",
-        ghost.opacity,
-        "feet"
-      );
-      ctx.restore();
-    }
+    const dash = this.player.dashComponent;
+    PlayerFxRenderer.renderDashBurst(ctx, dash.burstAge + alphaVal / 60, dash.burstX, dash.burstY, dash.burstDirX, dash.burstDirY);
+    PlayerFxRenderer.renderDashGhosts(ctx, dash.ghosts, this.player.size.width, this.player.size.height);
 
     if (this.player.doubleJumpDiskTimer > 0) {
       const p = 1.0 - this.player.doubleJumpDiskTimer / 0.22;
@@ -91,14 +92,14 @@ export class PlayerVisuals {
       ctx.save();
       ctx.translate(this.player.doubleJumpDiskPos.x, this.player.doubleJumpDiskPos.y);
 
-      ctx.strokeStyle = `hsla(142, 71%, 58%, ${alphaDisk})`;
+      ctx.strokeStyle = Software3DRenderer.hsla(142, 71, 58, alphaDisk);
       ctx.lineWidth = 2.5;
 
       ctx.beginPath();
       ctx.ellipse(0, 0, radius, radius * 0.28, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = `hsla(142, 100%, 80%, ${alphaDisk * 0.5})`;
+      ctx.strokeStyle = Software3DRenderer.hsla(142, 100, 80, alphaDisk * 0.5);
       ctx.lineWidth = 1.0;
       ctx.beginPath();
       ctx.ellipse(0, 0, radius * 0.6, radius * 0.6 * 0.28, 0, 0, Math.PI * 2);
@@ -110,8 +111,8 @@ export class PlayerVisuals {
     const feetY = drawY + this.player.size.height / 2;
 
     const nowTime = performance.now();
-    const healCounts = { back: 0, front: 0 };
-    const chargeCounts = { back: 0, front: 0 };
+    healCounts.back = healCounts.front = 0;
+    chargeCounts.back = chargeCounts.front = 0;
 
     if (this.player.isHealing) {
       const progress = Math.max(0, Math.min(1.0, (UNITS.HEAL_DURATION - this.player.healComponent.healTimer) / UNITS.HEAL_DURATION));
@@ -129,6 +130,20 @@ export class PlayerVisuals {
     if (iFrames > 0 && !this.player.health.isFlashing()) {
       const hz = iFrames < 0.35 ? 22 : 10;
       bodyOpacity = Math.sin(nowTime * 0.001 * hz * Math.PI * 2) > 0 ? 1.0 : 0.3;
+    }
+
+    const dashing = this.player.isDashing;
+    if (dashing) {
+      ctx.save();
+      ctx.translate(drawX, drawY);
+      PlayerFxRenderer.renderDashSpeedLines(
+        ctx, dash.dashDirectionX, dash.dashDirectionY,
+        (this.player.size.width * this.player.visualScale.x) / 2, (this.player.size.height * this.player.visualScale.y) / 2, nowTime
+      );
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.85;
+      drawGlow(ctx, "player", 0, 0, 52);
+      ctx.restore();
     }
 
     ctx.save();
@@ -163,10 +178,35 @@ export class PlayerVisuals {
       0.15 * this.player.facingDirection + (this.player.velocity.x / 1120) * 0.35,
       0.08 + (this.player.velocity.y / 1200) * 0.22,
       0,
-      this.player.health.isFlashing() ? "hsl(0, 0%, 100%)" : "hsl(142, 71%, 58%)",
+      this.player.health.isFlashing() ? FLASH_WHITE : dashing ? PLAYER_DASH : PLAYER_GREEN,
       bodyOpacity,
       "feet"
     );
+
+    if (dashing) {
+      // White-hot leading face: the dash reads as a charge of pure energy in its travel direction.
+      const w = this.player.size.width * this.player.visualScale.x;
+      const h = this.player.size.height * this.player.visualScale.y;
+      const fx = dash.dashDirectionX;
+      const fy = dash.dashDirectionY;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineCap = "round";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (Math.abs(fx) >= Math.abs(fy)) {
+        const ex = (fx >= 0 ? 1 : -1) * (w / 2);
+        ctx.moveTo(ex, -h + 2);
+        ctx.lineTo(ex, -2);
+      } else {
+        const ey = fy < 0 ? -h : 0;
+        ctx.moveTo(-w / 2 + 2, ey);
+        ctx.lineTo(w / 2 - 2, ey);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (this.player.healingCharges === this.player.maxHealingCharges) {
       ctx.save();

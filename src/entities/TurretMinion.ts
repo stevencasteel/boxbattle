@@ -5,10 +5,23 @@ import { TurretPatrolState } from "./MinionStates";
 import { TrigLUT } from "@/core/TrigLUT";
 import { VisualProfile } from "@/core/visuals/ShapeRenderer";
 
+const TURRET_PROFILE: VisualProfile = {
+  shapeFamily: "hex",
+  danger: 0.2,
+  weight: 0.5,
+  corruption: 0.1,
+  hueRole: "minion-logic",
+  strokePx: 2,
+  spinRate: 0.2,
+  wobbleAmp: 0,
+  cornerRadius: 0,
+  phaseOffset: 0
+};
+
 export class TurretMinion extends BaseMinion {
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
     super(id, startPos, world);
-    this.size = { width: 36, height: 36 };
+    this.size = { width: 40, height: 40 };
     this.health = this.addComponent(HealthComponent, new HealthComponent(), {
       maxHealth: 5,
       invincibilityDuration: 0.15,
@@ -19,29 +32,18 @@ export class TurretMinion extends BaseMinion {
     this.physics.gravity = 0;
     this.squashPivot = "feet";
     this.canFallIntoHazards = false;
-    this.bodyColorValue = "#718096";
-    this.cageColorValue = "hsla(142,80%,65%,";
-    this.dissolveColorValue = "hsl(215,20%,65%)";
+    this.bodyColorValue = "hsl(204, 58%, 44%)";
+    this.dissolveColorValue = "hsl(190, 90%, 66%)";
     this.initState(new TurretPatrolState(this));
   }
 
+  /** Mid-value steel blue hex: darker than the wasp/choir, lighter than the shielder. */
   get minionColor(): string {
-    return "hsl(215, 20%, 65%)";
+    return "hsl(204, 58%, 44%)";
   }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "hex",
-      danger: 0.2,
-      weight: 0.4,
-      corruption: 0.1,
-      hueRole: "minion-logic",
-      strokePx: 2,
-      spinRate: 0.2,
-      wobbleAmp: 0,
-      cornerRadius: 0,
-      phaseOffset: 0
-    };
+    return TURRET_PROFILE;
   }
 
   protected updateExhaust(): void {

@@ -55,6 +55,23 @@ export class SimplePatrolState implements IState {
   public exit(): void {}
 }
 
+// Static per-type profiles: no allocation per frame, and the renderer caches geometry per profile.
+const profile = (p: Partial<VisualProfile> & Pick<VisualProfile, "shapeFamily" | "hueRole">): VisualProfile => ({
+  danger: 0.5, weight: 0.5, corruption: 0.2, strokePx: 2, spinRate: 0, wobbleAmp: 0, cornerRadius: 0, phaseOffset: 0, ...p,
+});
+const PIT_LANCER_PROFILE = profile({ shapeFamily: "spiked-kite", hueRole: "boss-lethal", danger: 0.8, weight: 0.5, corruption: 0.3, strokePx: 2.5 });
+const WASP_ORBIT_PROFILE = profile({ shapeFamily: "dart", hueRole: "minion-logic", danger: 0.9, weight: 0.15, corruption: 0.2 });
+const WASP_DIVE_PROFILE = profile({ shapeFamily: "dart", hueRole: "boss-lethal", danger: 1, weight: 0.15, corruption: 0.2 });
+const CLAMPJAW_PROFILE = profile({ shapeFamily: "corrupted-box", hueRole: "minion-organic", danger: 0.3, weight: 0.9, corruption: 0.45, strokePx: 3 });
+const HYMN_CALM_PROFILE = profile({ shapeFamily: "needle", hueRole: "determination", danger: 0.1, weight: 0.3, corruption: 0.1, spinRate: 0 });
+const HYMN_ENRAGED_PROFILE = profile({ shapeFamily: "needle", hueRole: "boss-lethal", danger: 0.9, weight: 0.3, corruption: 0.6, spinRate: 2.5 });
+const BLISTER_PROFILE = profile({ shapeFamily: "blister", hueRole: "minion-organic", danger: 0.1, weight: 1, corruption: 0.5, strokePx: 3.5 });
+const BELL_HAMMER_PROFILE = profile({ shapeFamily: "hex", hueRole: "hazard", danger: 0.8, weight: 0.9, corruption: 0.3, strokePx: 3, spinRate: 0.5, phaseOffset: 0.5 });
+const SHARD_CHOIR_PROFILE = profile({ shapeFamily: "triangle", hueRole: "minion-logic", danger: 0.7, weight: 0.2, corruption: 0.1, spinRate: 1.8 });
+
+/** Slate-indigo "organic" minion body (blue family, low saturation: never olive/green). */
+const ORGANIC_BODY = "hsl(230, 40%, 46%)";
+
 export class PitLancerMinion extends BaseMinion {
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
     super(id, startPos, world);
@@ -68,26 +85,16 @@ export class PitLancerMinion extends BaseMinion {
       },
     });
     this.squashPivot = "feet";
-    this.bodyColorValue = "hsl(350, 82%, 58%)";
-    this.dissolveColorValue = "hsl(350, 80%, 40%)";
+    this.bodyColorValue = "hsl(226, 55%, 34%)";
+    this.dissolveColorValue = "hsl(356, 90%, 62%)";
     this.initState(new SimplePatrolState(this));
   }
 
-  get minionColor(): string { return "hsl(350, 82%, 58%)"; }
+  /** Dark navy barbed kite with a bright red trim (high contact danger). */
+  get minionColor(): string { return "hsl(226, 55%, 34%)"; }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "kite",
-      danger: 0.8,
-      weight: 0.5,
-      corruption: 0.3,
-      hueRole: "boss-lethal",
-      strokePx: 2.5,
-      spinRate: 0,
-      wobbleAmp: 0,
-      cornerRadius: 0,
-      phaseOffset: 0
-    };
+    return PIT_LANCER_PROFILE;
   }
 
   protected updateExhaust(): void {
@@ -113,7 +120,7 @@ export class CompassWaspMinion extends BaseMinion {
 
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
     super(id, startPos, world);
-    this.size = { width: 28, height: 28 };
+    this.size = { width: 34, height: 34 };
     this.physics.gravity = 0;
     this.health = this.addComponent(HealthComponent, new HealthComponent(), {
       maxHealth: 3,
@@ -123,26 +130,16 @@ export class CompassWaspMinion extends BaseMinion {
       },
     });
     this.squashPivot = "center";
-    this.bodyColorValue = "hsl(45, 100%, 60%)";
-    this.dissolveColorValue = "hsl(45, 100%, 40%)";
+    this.bodyColorValue = "hsl(188, 92%, 60%)";
+    this.dissolveColorValue = "hsl(188, 92%, 70%)";
     this.angle = TrigLUT.random() * Math.PI * 2;
   }
 
-  get minionColor(): string { return this.state === "diving" ? "hsl(45, 100%, 60%)" : "hsl(194, 62%, 52%)"; }
+  /** Bright cyan asymmetric dart while orbiting; red-hot (lethal) once committed to a dive. */
+  get minionColor(): string { return this.state === "diving" ? "hsl(356, 90%, 60%)" : "hsl(188, 92%, 58%)"; }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "diamond",
-      danger: 0.9,
-      weight: 0.1,
-      corruption: 0.2,
-      hueRole: this.state === "diving" ? "telegraph" : "minion-logic",
-      strokePx: 2,
-      spinRate: 3.5,
-      wobbleAmp: 0.3,
-      cornerRadius: 0,
-      phaseOffset: 0
-    };
+    return this.state === "diving" ? WASP_DIVE_PROFILE : WASP_ORBIT_PROFILE;
   }
 
   public update(dt: number) {
@@ -195,7 +192,7 @@ export class CompassWaspMinion extends BaseMinion {
       this.position.x,
       this.position.y,
       Math.PI,
-      "hsl(45, 100%, 60%)",
+      this.state === "diving" ? "hsl(356, 90%, 66%)" : "hsl(188, 100%, 72%)",
       false,
       1
     );
@@ -215,26 +212,15 @@ export class ClampjawMinion extends BaseMinion {
       },
     });
     this.squashPivot = "feet";
-    this.bodyColorValue = "hsl(82, 38%, 44%)";
-    this.dissolveColorValue = "hsl(82, 30%, 30%)";
+    this.bodyColorValue = ORGANIC_BODY;
+    this.dissolveColorValue = "hsl(228, 70%, 72%)";
     this.initState(new SimplePatrolState(this));
   }
 
-  get minionColor(): string { return "hsl(82, 38%, 44%)"; }
+  get minionColor(): string { return ORGANIC_BODY; }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "corrupted-box",
-      danger: 0.3,
-      weight: 0.9,
-      corruption: 0.4,
-      hueRole: "minion-organic",
-      strokePx: 3,
-      spinRate: 0,
-      wobbleAmp: 0.15,
-      cornerRadius: 3,
-      phaseOffset: 0
-    };
+    return CLAMPJAW_PROFILE;
   }
 
   protected updateExhaust(): void {
@@ -272,22 +258,11 @@ export class HymnNailMinion extends BaseMinion {
     this.dissolveColorValue = "hsl(286, 80%, 40%)";
   }
 
-  get minionColor(): string { return "hsl(286, 85%, 62%)"; }
+  /** Violet = pogo-safe resolve target; turns boss-red once enraged. */
+  get minionColor(): string { return this.pogoCount >= 3 ? "hsl(354, 88%, 58%)" : "hsl(286, 85%, 62%)"; }
 
   public getVisualProfile(): VisualProfile {
-    const isEnraged = this.pogoCount >= 3;
-    return {
-      shapeFamily: "needle",
-      danger: isEnraged ? 0.9 : 0.1,
-      weight: 0.3,
-      corruption: isEnraged ? 0.6 : 0.1,
-      hueRole: isEnraged ? "boss-lethal" : "determination",
-      strokePx: 2,
-      spinRate: isEnraged ? 2.5 : 0.1,
-      wobbleAmp: isEnraged ? 0.4 : 0,
-      cornerRadius: 0,
-      phaseOffset: 0
-    };
+    return this.pogoCount >= 3 ? HYMN_ENRAGED_PROFILE : HYMN_CALM_PROFILE;
   }
 
   public update(dt: number) {
@@ -359,25 +334,17 @@ export class BlisterOxMinion extends BaseMinion {
       },
     });
     this.squashPivot = "feet";
-    this.bodyColorValue = "hsl(82, 38%, 44%)";
-    this.dissolveColorValue = "hsl(82, 30%, 30%)";
+    this.bodyColorValue = "hsl(226, 42%, 48%)";
+    this.dissolveColorValue = "hsl(226, 70%, 74%)";
   }
 
-  get minionColor(): string { return "hsl(82, 38%, 44%)"; }
+  get minionColor(): string { return "hsl(226, 42%, 48%)"; }
+
+  /** Landing shockwave rounds read as lethal (red-orange), not as the body colour. */
+  protected get projectileColor(): string { return "hsl(8, 92%, 58%)"; }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "blister",
-      danger: 0.1,
-      weight: 1.0,
-      corruption: 0.5,
-      hueRole: "minion-organic",
-      strokePx: 3.5,
-      spinRate: 0.05,
-      wobbleAmp: 0.25,
-      cornerRadius: 8,
-      phaseOffset: 0
-    };
+    return BLISTER_PROFILE;
   }
 
   public update(dt: number) {
@@ -417,7 +384,7 @@ export class BlisterOxMinion extends BaseMinion {
         1,
         250,
         1.5,
-        this.minionColor
+        this.projectileColor
       );
       this.world.spawnProjectile(
         this.position.x + 20,
@@ -428,7 +395,7 @@ export class BlisterOxMinion extends BaseMinion {
         1,
         250,
         1.5,
-        this.minionColor
+        this.projectileColor
       );
     }
   }
@@ -470,18 +437,7 @@ export class BellHammerMinion extends BaseMinion {
   get minionColor(): string { return "hsl(358, 92%, 52%)"; }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "hex",
-      danger: 0.8,
-      weight: 0.9,
-      corruption: 0.3,
-      hueRole: "hazard",
-      strokePx: 3,
-      spinRate: 0.5,
-      wobbleAmp: 0.1,
-      cornerRadius: 0,
-      phaseOffset: 0
-    };
+    return BELL_HAMMER_PROFILE;
   }
 
   public update(dt: number) {
@@ -545,7 +501,7 @@ export class ShardChoirMinion extends BaseMinion {
 
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
     super(id, startPos, world);
-    this.size = { width: 24, height: 24 };
+    this.size = { width: 30, height: 30 };
     this.physics.gravity = 0;
     this.health = this.addComponent(HealthComponent, new HealthComponent(), {
       maxHealth: 2,
@@ -555,26 +511,16 @@ export class ShardChoirMinion extends BaseMinion {
       },
     });
     this.squashPivot = "center";
-    this.bodyColorValue = "hsl(194, 62%, 52%)";
-    this.dissolveColorValue = "hsl(194, 70%, 40%)";
+    this.bodyColorValue = "hsl(192, 86%, 56%)";
+    this.dissolveColorValue = "hsl(190, 95%, 72%)";
     this.hoverTimer = TrigLUT.random() * Math.PI * 2;
   }
 
-  get minionColor(): string { return "hsl(194, 62%, 52%)"; }
+  /** Cyan shards turning in unison (shared profile = shared rotation). */
+  get minionColor(): string { return "hsl(192, 86%, 56%)"; }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "triangle",
-      danger: 0.7,
-      weight: 0.2,
-      corruption: 0.1,
-      hueRole: "minion-logic",
-      strokePx: 2,
-      spinRate: 1.8,
-      wobbleAmp: 0.2,
-      cornerRadius: 0,
-      phaseOffset: this.hoverTimer
-    };
+    return SHARD_CHOIR_PROFILE;
   }
 
   public update(dt: number) {
@@ -612,7 +558,7 @@ export class ShardChoirMinion extends BaseMinion {
       this.position.x,
       this.position.y,
       Math.PI / 2,
-      "hsl(194, 62%, 52%)",
+      "hsl(190, 95%, 70%)",
       false,
       1
     );

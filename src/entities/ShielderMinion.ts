@@ -42,6 +42,19 @@ export class ShielderPatrolState implements IState {
   public exit(): void {}
 }
 
+const SHIELDER_PROFILE: VisualProfile = {
+  shapeFamily: "shield",
+  danger: 0.1,
+  weight: 0.85,
+  corruption: 0.2,
+  hueRole: "minion-logic",
+  strokePx: 2.5,
+  spinRate: 0,
+  wobbleAmp: 0,
+  cornerRadius: 4,
+  phaseOffset: 0
+};
+
 export class ShielderMinion extends BaseMinion {
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
     super(id, startPos, world);
@@ -56,9 +69,8 @@ export class ShielderMinion extends BaseMinion {
       },
     });
 
-    this.bodyColorValue = "hsl(180, 50%, 45%)";
-    this.cageColorValue = "hsla(180,85%,65%,";
-    this.dissolveColorValue = "hsl(180,70%,45%)";
+    this.bodyColorValue = "hsl(200, 52%, 32%)";
+    this.dissolveColorValue = "hsl(190, 80%, 60%)";
 
     this.health.onBeforeDamage = (amount: number, sourceX: number): boolean => {
       if (this.isSpawning || this.isDying || this.isDead) {
@@ -75,7 +87,7 @@ export class ShielderMinion extends BaseMinion {
             this.position.x + this.facingDirection * 18,
             this.position.y,
             this.facingDirection > 0 ? 0 : Math.PI,
-            "hsl(45, 100%, 65%)",
+            "hsl(188, 100%, 86%)",
             true,
             12
           );
@@ -92,23 +104,13 @@ export class ShielderMinion extends BaseMinion {
     this.initState(new ShielderPatrolState(this));
   }
 
+  /** Dark teal (lowest-value logic minion) so its bright front plate dominates. */
   get minionColor(): string {
-    return "hsl(180, 50%, 45%)";
+    return "hsl(200, 52%, 32%)";
   }
 
   public getVisualProfile(): VisualProfile {
-    return {
-      shapeFamily: "hex",
-      danger: 0.1,
-      weight: 0.8,
-      corruption: 0.2,
-      hueRole: "minion-logic",
-      strokePx: 2.5,
-      spinRate: 0,
-      wobbleAmp: 0,
-      cornerRadius: 4,
-      phaseOffset: 0
-    };
+    return SHIELDER_PROFILE;
   }
 
   protected updateExhaust(): void {

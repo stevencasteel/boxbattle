@@ -7,7 +7,6 @@ import { UNITS } from "@/core/Units";
 import { setVec, zeroVec } from "@/core/VecUtils";
 import { GAUNTLET_STAGES } from "@/core/design/GauntletStages";
 import { useSessionStore } from "@/store/useGameStore";
-import { HazardSystem } from "@/core/systems/HazardSystem";
 import {
   BossCooldownState,
   BossPatrolState,
@@ -47,9 +46,30 @@ export class Boss extends BaseEntity {
   private slamAirTime = 0;
   private slamWarned = false;
 
+  /** Collision body (px). Ornaments (halo, orbiting blade shards) extend the silhouette to ~150px but never collide. */
+  public static readonly BODY_SIZE = 88;
+
+  // --- Presentation clocks (sim-time, deterministic under the QA stepper; read by BossVisuals) ---
+  /** Seconds of simulation since spawn; drives orbit/halo animation. */
+  public visualTime = 0;
+  /** Seconds the current wind-up (telegraph / attack wind-up / melee wind-up) has been charging; 0 when not winding up. */
+  public windupTime = 0;
+  /** True while any wind-up is charging this tick. */
+  public isWindingUpVisual = false;
+  /** Seconds since the last phase change (large when settled); drives shard detachment and the halo reforming. */
+  public phaseAge = 99;
+  /** Phase the visuals are blending from during a phase change. */
+  public previousPhase = 1;
+  /** Seconds since the last hit (large when idle); drives the crisp hit flash ring. */
+  public hitAge = 99;
+  /** Integrated orbit angle of the blade shards (rad). Speed rises with phase and while charging. */
+  public orbitAngle = 0;
+  /** Integrated halo rotation (rad). */
+  public haloAngle = 0;
+
   constructor(id: string, world: IWorld) {
     super(id, world);
-    this.size = { width: 48, height: 48 };
+    this.size = { width: Boss.BODY_SIZE, height: Boss.BODY_SIZE };
     this.squashPivot = "feet";
 
     zeroVec(this.position);
@@ -80,11 +100,13 @@ export class Boss extends BaseEntity {
     this.stateMachine.changeState(this.cooldownState);
 
     this.unsubHurt = this.world.events.subscribe("BOSS_HURT", ({ sourceX, sourceY, intensity }) => {
+      this.hitAge = 0;
       this.handleHurtReaction(sourceX, sourceY, intensity);
     });
   }
 
   public update(dt: number) {
+    this.updatePresentationClocks(dt);
     if (this.isDead) {
       if (!(this.stateMachine.getCurrentState() instanceof BossDeadState)) {
         this.stateMachine.changeState(this.deadState);
@@ -107,8 +129,30 @@ export class Boss extends BaseEntity {
 
     this.checkPlayerContact();
     this.checkHazardContact();
+    this.slideOffPitLedge(dt);
 
     super.update(dt);
+  }
+
+  private updatePresentationClocks(dt: number) {
+    this.visualTime += dt;
+    this.phaseAge += dt;
+    this.hitAge += dt;
+    const state = this.stateMachine?.getCurrentState()?.stateName;
+    const winding =
+      !this.isDead &&
+      (state === "TELEGRAPH" ||
+        (state === "ATTACK" && this.attackState.isWindingUp) ||
+        (state === "MELEE" && this.meleeState.isWindingUp));
+    this.windupTime = winding ? this.windupTime + dt : 0;
+    this.isWindingUpVisual = winding;
+
+    const charge = winding ? Math.min(1, this.windupTime / 0.5) : 0;
+    const phase = this.currentPhase;
+    const orbitSpeed = (phase >= 3 ? 2.6 : phase === 2 ? 1.25 : 0.6) + charge * 2.6;
+    const haloSpeed = (phase >= 3 ? 1.5 : phase === 2 ? 0.55 : 0.22) + charge * 1.4;
+    this.orbitAngle = (this.orbitAngle + orbitSpeed * dt) % (Math.PI * 2);
+    this.haloAngle = (this.haloAngle + haloSpeed * dt) % (Math.PI * 2);
   }
 
   public get activeStateName(): string {
@@ -127,9 +171,10 @@ export class Boss extends BaseEntity {
     const dirX = dx / mag;
     const dirY = dy / mag;
 
+    const muzzle = this.size.width / 2 + 10;
     this.world.spawnProjectile(
-      this.position.x + dirX * 40,
-      this.position.y + dirY * 40,
+      this.position.x + dirX * muzzle,
+      this.position.y + dirY * muzzle,
       dirX,
       dirY,
       "boss",
@@ -195,7 +240,7 @@ export class Boss extends BaseEntity {
 
     if (this.currentPhase >= 2) {
       for (const dir of [-1, 1]) {
-        this.world.spawnProjectile(this.position.x + dir * 30, footY - 12, dir, 0, "boss", 1, 340, 2.2, "hsl(15, 82%, 48%)", "swirl");
+        this.world.spawnProjectile(this.position.x + dir * (this.size.width / 2 + 6), footY - 14, dir, 0, "boss", 1, 340, 2.2, "hsl(15, 82%, 48%)", "swirl");
       }
     }
   }
@@ -204,10 +249,14 @@ export class Boss extends BaseEntity {
     const hpRatio = this.health.currentHealth / this.health.maxHealth;
 
     if (hpRatio <= UNITS.BOSS_PHASE_3_HP_PCT && this.currentPhase < 3) {
+      this.previousPhase = this.currentPhase;
+      this.phaseAge = 0;
       this.currentPhase = 3;
       this.patrolSpeed = UNITS.BOSS_PATROL_SPEED_BASE * 1.75;
       this.lungeSpeed = UNITS.BOSS_LUNGE_SPEED_BASE * 1.15;
     } else if (hpRatio <= UNITS.BOSS_PHASE_2_HP_PCT && this.currentPhase < 2) {
+      this.previousPhase = this.currentPhase;
+      this.phaseAge = 0;
       this.currentPhase = 2;
       this.patrolSpeed = UNITS.BOSS_PATROL_SPEED_BASE * 1.3;
     }
@@ -255,12 +304,47 @@ export class Boss extends BaseEntity {
     }
   }
 
+  /**
+   * Prime Aphelion is never wounded by its own crucible: the spikes reject it instead. It is flung back
+   * out of the pit toward the nearer rim (no damage, no hit flash, so it never reads as hurt while it
+   * is winding up an attack over the pit).
+   */
   private checkHazardContact() {
-    if (this.health.isInvincible() || this.isDead) return;
-
-    const hit = HazardSystem.checkContact(this, this.world.physicsWorld);
-    if (hit && !this.isDead) {
+    if (this.isDead || this.velocity.y < 0) return;
+    const halfW = this.size.width / 2;
+    const halfH = this.size.height / 2;
+    for (const hazard of this.world.physicsWorld.hazards) {
+      const touching =
+        this.position.x + halfW > hazard.x &&
+        this.position.x - halfW < hazard.x + hazard.width &&
+        this.position.y + halfH > hazard.y &&
+        this.position.y - halfH < hazard.y + hazard.height;
+      if (!touching) continue;
+      const toLeftRim = this.position.x - hazard.x;
+      const toRightRim = hazard.x + hazard.width - this.position.x;
+      this.velocity.y = -620;
+      this.velocity.x = (toLeftRim < toRightRim ? -1 : 1) * 240;
       this.physics.isGrounded = false;
+      setVec(this.visualScale, 0.86, 1.16);
+      this.world.events.publishSpark(this.position.x, this.position.y + halfH, -Math.PI / 2, "hsl(350, 90%, 62%)", true, 10, "line");
+      return;
+    }
+  }
+
+  /**
+   * A ledge the boss overhangs by more than half its body is not footing: it shuffles back onto the
+   * floor so it never appears to stand on the spike tips.
+   */
+  private slideOffPitLedge(dt: number) {
+    if (!this.physics.isGrounded || this.isDead || this.activeStateName === "LUNGE") return;
+    const feetY = this.position.y + this.size.height / 2;
+    for (const hazard of this.world.physicsWorld.hazards) {
+      if (this.position.x <= hazard.x || this.position.x >= hazard.x + hazard.width) continue;
+      if (Math.abs(feetY - hazard.y) > 6) continue;
+      const toLeftRim = this.position.x - hazard.x;
+      const toRightRim = hazard.x + hazard.width - this.position.x;
+      this.position.x += (toLeftRim < toRightRim ? -1 : 1) * Math.min(220 * dt, Math.min(toLeftRim, toRightRim) + 1);
+      return;
     }
   }
 

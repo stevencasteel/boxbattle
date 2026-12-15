@@ -1,157 +1,298 @@
 import { Particle } from "./Interfaces";
 import { TrigLUT } from "./TrigLUT";
+import { ColorBank } from "./effects/ColorBank";
+import { glowSprite } from "./effects/FxSprites";
 
-const colorCache = new Map<string, { h: number; s: number; l: number } | null>();
-const lerpCache = new Map<string, string>();
+/** Alpha quantisation levels used for batching (alpha applied through globalAlpha). */
+const LEVELS = 8;
+const STEP = 1 / 60;
+// Arena interior (40px walls/ceiling, floor top at 920).
+const ARENA_L = 40;
+const ARENA_T = 40;
+const ARENA_R = 960;
+const ARENA_B = 922;
 
-function parseHsl(str: string): { h: number; s: number; l: number } | null {
-  if (colorCache.has(str)) return colorCache.get(str)!;
-  const match = str.match(/hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)/);
-  if (!match) { colorCache.set(str, null); return null; }
-  const result = { h: parseFloat(match[1]), s: parseFloat(match[2]), l: parseFloat(match[3]) };
-  colorCache.set(str, result);
-  return result;
+/** Reusable sparse bucket table: key -> particle list, cleared without freeing between frames. */
+class BucketSet {
+  public lists: Particle[][] = [];
+  public active: number[] = [];
+
+  public add(key: number, p: Particle): void {
+    let list = this.lists[key];
+    if (!list) {
+      list = [];
+      this.lists[key] = list;
+    }
+    if (list.length === 0) this.active.push(key);
+    list.push(p);
+  }
+
+  public reset(): void {
+    const active = this.active;
+    for (let i = 0; i < active.length; i++) this.lists[active[i]].length = 0;
+    active.length = 0;
+  }
 }
 
-function lerpHsl(startStr: string, endStr: string, pct: number): string {
-  if (!startStr || !endStr) return startStr;
-  const step = Math.round(pct * 20);
-  const cacheKey = `${startStr}_${endStr}_${step}`;
-  const cached = lerpCache.get(cacheKey);
-  if (cached) return cached;
-  const c1 = parseHsl(startStr); const c2 = parseHsl(endStr);
-  if (!c1 || !c2) return startStr;
-  const factor = 1 - step / 20;
-  const h = c1.h + (c2.h - c1.h) * factor;
-  const s = c1.s + (c2.s - c1.s) * factor;
-  const l = c1.l + (c2.l - c1.l) * factor;
-  const result = `hsl(${h}, ${s}%, ${l}%)`;
-  lerpCache.set(cacheKey, result); colorCache.set(result, { h, s, l });
-  return result;
+function levelOf(pct: number): number {
+  const l = (pct * LEVELS) | 0;
+  return l < 0 ? 0 : l >= LEVELS ? LEVELS - 1 : l;
 }
 
-function getHslaColor(colorStr: string, alpha: number): string {
-  const parsed = parseHsl(colorStr);
-  if (parsed) return `hsla(${parsed.h}, ${parsed.s}%, ${parsed.l}%, ${alpha})`;
-  return colorStr;
+function alphaOfLevel(level: number): number {
+  return (level + 0.75) / LEVELS;
 }
 
+/**
+ * Batched particle renderer.
+ *
+ * Particles are grouped per (colour id, alpha level) into persistent buckets, so each group is a
+ * single path + fill/stroke with one fillStyle taken from the interned ColorBank. Hot effects
+ * (sparks, streaks, rings, flashes, embers) use additive "lighter" compositing; flashes stamp a
+ * cached radial sprite instead of building gradients.
+ */
 export class ParticleRenderer {
   private ctx: CanvasRenderingContext2D;
+  private sparks = new BucketSet();
+  private embers = new BucketSet();
+  private streaks = new BucketSet();
+  private shards = new BucketSet();
+  private dust = new BucketSet();
+  private rings: Particle[] = [];
+  private flashes: Particle[] = [];
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
   }
 
   public renderParticles(particles: readonly Particle[], alpha: number = 0): void {
-    const ctx = this.ctx;
     const len = particles.length;
     if (len === 0) return;
-
-    ctx.save();
-
-    const sparkBuckets = new Map<string, Particle[]>();
-    const dustBuckets = new Map<string, Particle[]>();
-    const lines: Particle[] = [];
-    const rings: Particle[] = [];
-    const timeStep = 1 / 60; // Base engine fixed tick rate
+    const ctx = this.ctx;
+    const k = alpha * STEP;
 
     for (let i = 0; i < len; i++) {
       const p = particles[i];
       const pct = p.life / p.maxLife;
-
-      if (p.shape === "spark") {
-        const sparkColor = p.startColor && p.endColor ? lerpHsl(p.startColor, p.endColor, pct) : p.color;
-        const colorKey = p.startColor && p.endColor ? sparkColor : `${p.color}_${Math.round(pct * 20)}`;
-        let bucket = sparkBuckets.get(colorKey);
-        if (!bucket) { bucket = []; sparkBuckets.set(colorKey, bucket); }
-        bucket.push(p);
-      } else if (p.shape === "dust") {
-        let bucket = dustBuckets.get(p.color);
-        if (!bucket) { bucket = []; dustBuckets.set(p.color, bucket); }
-        bucket.push(p);
-      } else if (p.shape === "line") {
-        lines.push(p);
-      } else if (p.shape === "ring") {
-        rings.push(p);
+      const level = levelOf(pct);
+      switch (p.shape) {
+        case "spark": {
+          const cid = ColorBank.lerp(p.startColorId, p.endColorId, 1 - pct);
+          this.sparks.add(cid * LEVELS + level, p);
+          break;
+        }
+        case "ember": {
+          const cid = ColorBank.lerp(p.startColorId, p.endColorId, 1 - pct);
+          this.embers.add(cid * LEVELS + level, p);
+          break;
+        }
+        case "line":
+        case "streak": {
+          const cid = ColorBank.lerp(p.startColorId, p.endColorId, 1 - pct);
+          this.streaks.add(cid * LEVELS + level, p);
+          break;
+        }
+        case "shard": {
+          const cid = ColorBank.lerp(p.startColorId, p.endColorId, 1 - pct);
+          this.shards.add(cid * LEVELS + level, p);
+          break;
+        }
+        case "dust":
+          this.dust.add(p.startColorId * LEVELS + level, p);
+          break;
+        case "ring":
+          this.rings.push(p);
+          break;
+        case "flash":
+          this.flashes.push(p);
+          break;
       }
     }
 
-    for (const [, bucket] of sparkBuckets) {
-      const p = bucket[0];
-      const pct = p.life / p.maxLife;
-      const sparkColor = p.startColor && p.endColor ? lerpHsl(p.startColor, p.endColor, pct) : p.color;
-      ctx.fillStyle = getHslaColor(sparkColor, pct);
-      ctx.globalAlpha = 1.0;
-      // One path + one fill per colour bucket instead of one per particle.
+    ctx.save();
+    // Effects never spill over the arena walls, floor or bezel.
+    ctx.beginPath();
+    ctx.rect(ARENA_L, ARENA_T, ARENA_R - ARENA_L, ARENA_B - ARENA_T);
+    ctx.clip();
+
+    // ---- Normal compositing: dust and solid shards -------------------------------------------
+    this.drawDust(ctx, k);
+    this.drawShards(ctx, k);
+
+    // ---- Additive: everything hot ------------------------------------------------------------
+    ctx.globalCompositeOperation = "lighter";
+    this.drawFlashes(ctx, k);
+    this.drawRings(ctx, k);
+    this.drawStreaks(ctx, k);
+    this.drawRound(ctx, this.sparks, k, true);
+    this.drawRound(ctx, this.embers, k, false);
+
+    ctx.restore();
+
+    this.sparks.reset();
+    this.embers.reset();
+    this.streaks.reset();
+    this.shards.reset();
+    this.dust.reset();
+    this.rings.length = 0;
+    this.flashes.length = 0;
+  }
+
+  private drawDust(ctx: CanvasRenderingContext2D, k: number) {
+    const set = this.dust;
+    for (let b = 0; b < set.active.length; b++) {
+      const key = set.active[b];
+      const list = set.lists[key];
+      ctx.fillStyle = ColorBank.css((key / LEVELS) | 0);
+      ctx.globalAlpha = 0.35 * alphaOfLevel(key % LEVELS);
       ctx.beginPath();
-      for (let j = 0; j < bucket.length; j++) {
-        const sp = bucket[j];
-        const renderX = sp.x + (sp.vx * alpha * timeStep);
-        const renderY = sp.y + (sp.vy * alpha * timeStep);
-        ctx.moveTo(renderX + sp.size, renderY);
-        ctx.arc(renderX, renderY, sp.size, 0, Math.PI * 2);
+      for (let j = 0; j < list.length; j++) {
+        const p = list[j];
+        const x = p.x + p.vx * k;
+        const y = p.y + p.vy * k;
+        ctx.rect(x - p.size / 2, y - p.size / 2, p.size, p.size * 0.7);
       }
       ctx.fill();
     }
+  }
 
-    for (const [color, bucket] of dustBuckets) {
-      ctx.fillStyle = color;
-      for (let j = 0; j < bucket.length; j++) {
-        const dp = bucket[j];
-        const pct = dp.life / dp.maxLife;
-        ctx.globalAlpha = pct;
-        const renderX = dp.x + (dp.vx * alpha * timeStep);
-        const renderY = dp.y + (dp.vy * alpha * timeStep);
-        ctx.fillRect(renderX - dp.size / 2, renderY - dp.size / 2, dp.size, dp.size * 0.7);
+  private drawShards(ctx: CanvasRenderingContext2D, k: number) {
+    const set = this.shards;
+    for (let b = 0; b < set.active.length; b++) {
+      const key = set.active[b];
+      const list = set.lists[key];
+      ctx.fillStyle = ColorBank.css((key / LEVELS) | 0);
+      ctx.globalAlpha = Math.min(1, alphaOfLevel(key % LEVELS) * 1.4);
+      ctx.beginPath();
+      for (let j = 0; j < list.length; j++) {
+        const p = list[j];
+        const x = p.x + p.vx * k;
+        const y = p.y + p.vy * k;
+        const r = p.rotation;
+        const s = p.size;
+        ctx.moveTo(x + TrigLUT.cos(r) * s, y + TrigLUT.sin(r) * s);
+        ctx.lineTo(x + TrigLUT.cos(r + 2.35) * s * 0.62, y + TrigLUT.sin(r + 2.35) * s * 0.62);
+        ctx.lineTo(x + TrigLUT.cos(r + 3.9) * s * 0.8, y + TrigLUT.sin(r + 3.9) * s * 0.8);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+  }
+
+  private drawFlashes(ctx: CanvasRenderingContext2D, k: number) {
+    const list = this.flashes;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const pct = p.life / p.maxLife;
+      const sprite = glowSprite(p.startColorId, true);
+      if (!sprite) continue;
+      const r = p.radius * (0.6 + 0.4 * (1 - pct));
+      const x = p.x + p.vx * k;
+      const y = p.y + p.vy * k;
+      ctx.globalAlpha = Math.min(1, pct * 1.15);
+      ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
+    }
+  }
+
+  private drawRings(ctx: CanvasRenderingContext2D, k: number) {
+    const list = this.rings;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const pct = p.life / p.maxLife;
+      const t = 1 - pct;
+      const ease = 1 - (1 - t) * (1 - t) * (1 - t);
+      // Ring particles keep their start radius in `rotation` and final radius in `radius`.
+      const start = p.rotation > 0 ? p.rotation : 8;
+      const end = p.radius > 0 ? p.radius : 52;
+      const radius = start + (end - start) * ease;
+      const x = p.x + p.vx * k;
+      const y = p.y + p.vy * k;
+      const cid = ColorBank.lerp(p.startColorId, p.endColorId, t);
+      const width = Math.max(1, (p.size > 0 ? p.size : 3) * (0.35 + 0.65 * pct));
+
+      ctx.globalAlpha = Math.min(1, pct * 1.1);
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      // Only big shockwaves get the wide coloured halo; small blasts are a single crisp stroke.
+      if (end > 100) {
+        ctx.strokeStyle = ColorBank.css(p.endColorId);
+        ctx.lineWidth = width * 2.4;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = ColorBank.css(cid);
+      ctx.lineWidth = end > 100 ? width : width * 1.4;
+      ctx.stroke();
+    }
+  }
+
+  private drawStreaks(ctx: CanvasRenderingContext2D, k: number) {
+    const set = this.streaks;
+    ctx.lineCap = "round";
+    for (let pass = 0; pass < 2; pass++) {
+      for (let b = 0; b < set.active.length; b++) {
+        const key = set.active[b];
+        const list = set.lists[key];
+        const level = key % LEVELS;
+        const cid = (key / LEVELS) | 0;
+        // Pass 0: wide coloured glow. Pass 1: thin hot core.
+        ctx.strokeStyle = ColorBank.css(cid);
+        ctx.globalAlpha = pass === 0 ? alphaOfLevel(level) * 0.55 : alphaOfLevel(level);
+        ctx.lineWidth = pass === 0 ? 5.5 : 2.2;
+        ctx.beginPath();
+        for (let j = 0; j < list.length; j++) {
+          const p = list[j];
+          const pct = p.life / p.maxLife;
+          const x = p.x + p.vx * k;
+          const y = p.y + p.vy * k;
+          const speed = TrigLUT.fastSqrt(p.vx * p.vx + p.vy * p.vy);
+          const baseLen = p.radius > 0 ? p.radius : p.size * 9;
+          const len = baseLen * (0.35 + 0.65 * pct);
+          let ux: number;
+          let uy: number;
+          let lead: number;
+          if (speed > 1) {
+            ux = p.vx / speed;
+            uy = p.vy / speed;
+            lead = 0.22;
+          } else {
+            ux = TrigLUT.cos(p.rotation);
+            uy = TrigLUT.sin(p.rotation);
+            lead = 0.5;
+          }
+          ctx.moveTo(x - ux * len * (1 - lead), y - uy * len * (1 - lead));
+          ctx.lineTo(x + ux * len * lead, y + uy * len * lead);
+        }
+        ctx.stroke();
       }
     }
+  }
 
-    for (let i = 0; i < lines.length; i++) {
-      const p = lines[i];
-      const pct = p.life / p.maxLife;
-      const speed = TrigLUT.fastSqrt(p.vx * p.vx + p.vy * p.vy);
-      let ux = 1; let uy = 0;
-      if (speed > 0) { ux = p.vx / speed; uy = p.vy / speed; }
-      
-      const renderX = p.x + (p.vx * alpha * timeStep);
-      const renderY = p.y + (p.vy * alpha * timeStep);
-      
-      const x1 = renderX - ux * p.size * 8;
-      const y1 = renderY - uy * p.size * 8;
-      const x2 = renderX + ux * p.size * 6;
-      const y2 = renderY + uy * p.size * 6;
-
-      const lineGrad = ctx.createLinearGradient(x1, y1, x2, y2);
-      lineGrad.addColorStop(0.0, getHslaColor(p.color, 0));
-      lineGrad.addColorStop(0.2, getHslaColor(p.color, pct * 0.15));
-      lineGrad.addColorStop(0.85, getHslaColor(p.color, pct * 0.95));
-      lineGrad.addColorStop(1.0, getHslaColor(p.color, pct * 0.3));
-
-      ctx.strokeStyle = lineGrad;
-      ctx.lineWidth = p.size;
-      ctx.lineCap = "round";
-      ctx.globalAlpha = 1.0;
+  private drawRound(ctx: CanvasRenderingContext2D, set: BucketSet, k: number, circles: boolean) {
+    for (let b = 0; b < set.active.length; b++) {
+      const key = set.active[b];
+      const list = set.lists[key];
+      ctx.fillStyle = ColorBank.css((key / LEVELS) | 0);
+      ctx.globalAlpha = alphaOfLevel(key % LEVELS);
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
+      for (let j = 0; j < list.length; j++) {
+        const p = list[j];
+        const pct = p.life / p.maxLife;
+        const x = p.x + p.vx * k;
+        const y = p.y + p.vy * k;
+        const s = p.size * (0.45 + 0.55 * pct);
+        if (circles) {
+          ctx.moveTo(x + s, y);
+          ctx.arc(x, y, s, 0, Math.PI * 2);
+        } else {
+          // Embers are slim diamonds: only the player is a perfect square.
+          ctx.moveTo(x, y - s);
+          ctx.lineTo(x + s * 0.55, y);
+          ctx.lineTo(x, y + s);
+          ctx.lineTo(x - s * 0.55, y);
+          ctx.closePath();
+        }
+      }
+      ctx.fill();
     }
-
-    for (let i = 0; i < rings.length; i++) {
-      const p = rings[i];
-      const pct = p.life / p.maxLife;
-      const radius = p.size + (1.0 - pct) * 44;
-      const renderX = p.x + (p.vx * alpha * timeStep);
-      const renderY = p.y + (p.vy * alpha * timeStep);
-      ctx.beginPath();
-      ctx.arc(renderX, renderY, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = p.color;
-      ctx.globalAlpha = pct;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
-
-    ctx.restore();
   }
 }

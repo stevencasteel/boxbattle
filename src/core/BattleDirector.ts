@@ -1,6 +1,6 @@
 import { Player } from "@/entities/Player";
 import { Boss } from "@/entities/Boss";
-import type { IEventBus, IAudioManager } from "@/core/Interfaces";
+import type { IEventBus, IAudioManager, IEntity } from "@/core/Interfaces";
 import { HealthComponent } from "@/entities/components/HealthComponent";
 import { UNITS } from "@/core/Units";
 import { CinematicSystem } from "@/core/CinematicSystem";
@@ -9,6 +9,19 @@ interface DialogueLine {
     speaker: "player" | "boss";
     text: string;
 }
+
+const BOSS_RED = "hsl(352, 95%, 60%)";
+const MINION_CYAN = "hsl(190, 95%, 62%)";
+const PLAYER_GREEN = "hsl(142, 80%, 58%)";
+
+/** Explosion offsets in body units; must match CinematicDeathRenderer's staggered explosions. */
+const BOSS_EXPLOSIONS: ReadonlyArray<{ t: number; ox: number; oy: number; scale: number; shake: number }> = [
+    { t: 0.0, ox: 0.0, oy: 0.0, scale: 1.5, shake: 30 },
+    { t: 0.13, ox: -0.24, oy: -0.26, scale: 1.15, shake: 34 },
+    { t: 0.25, ox: 0.26, oy: 0.18, scale: 1.2, shake: 38 },
+];
+/** Must match CinematicDeathRenderer's T_SHATTER. */
+const BOSS_SHATTER_TIME = 1.4;
 
 export class BattleDirector {
     private events: IEventBus;
@@ -22,12 +35,34 @@ export class BattleDirector {
     private dialogueQueue: DialogueLine[] = [];
     private dialogueTimer = 0;
 
+    private lastPlayer: Player | null = null;
+    private lastBoss: Boss | null = null;
+    private readonly deathVisuals: { timer: number; pos: { x: number; y: number } | null } = { timer: -1, pos: null };
+
     constructor(events: IEventBus, audio: IAudioManager, onBattleEnd: () => void) {
         this.events = events; this.audio = audio; this.onBattleEnd = onBattleEnd;
         this.cinematic = new CinematicSystem(events, audio);
     }
     public isCinematicActive(): boolean { return this.cinematic.isActive(); }
-    public getDeathVisuals() { return { timer: this.cinematic.getDeathTimer(), pos: this.cinematic.getDeathPos() }; }
+
+    /**
+     * Death cinematic clock and anchor. Between the killing blow and the first cinematic tick the
+     * simulation sits in hit-stop; report t = 0 at the corpse so the dying form is already on screen
+     * (the live renderers stop drawing a dead boss immediately).
+     */
+    public getDeathVisuals(): { timer: number; pos: { x: number; y: number } | null } {
+        const out = this.deathVisuals;
+        const timer = this.cinematic.getDeathTimer();
+        if (timer >= 0) {
+            out.timer = timer;
+            out.pos = this.cinematic.getDeathPos();
+            return out;
+        }
+        const pending = this.lastPlayer?.isDead ? this.lastPlayer : this.lastBoss?.isDead ? this.lastBoss : null;
+        out.timer = pending ? 0 : -1;
+        out.pos = pending ? pending.position : null;
+        return out;
+    }
 
     private queueDialogues(lines: DialogueLine[]) {
         this.dialogueQueue.push(...lines);
@@ -44,6 +79,8 @@ export class BattleDirector {
     }
 
     public update(dt: number, player: Player, boss: Boss) {
+        this.lastPlayer = player;
+        this.lastBoss = boss;
         this.cinematic.update(dt);
         if (this.dialogueTimer > 0) {
             this.dialogueTimer -= dt;
@@ -87,7 +124,14 @@ export class BattleDirector {
         if (player.isDead && !this.cinematic.isActive()) {
             this.dialogueQueue = [];
             this.dialogueTimer = 0;
-            this.cinematic.startSequence(player.position, () => { this.audio.playPlayerExplosion(); }, [
+            const px = player.position.x;
+            const py = player.position.y;
+            this.cinematic.startSequence(player.position, () => {
+                this.audio.playPlayerExplosion();
+                this.events.publishFx("burst", px, py, 0, PLAYER_GREEN, 1.0);
+            }, [
+                { triggerTime: 0.12, action: () => { this.events.publishFx("embers", px, py, 0, PLAYER_GREEN, 1); } },
+                { triggerTime: 1.0, action: () => { this.events.publishFx("debris", px, py, -Math.PI / 2, PLAYER_GREEN, 1); } },
                 { triggerTime: 2.0, action: () => { this.events.publish("RECORD_LOSS", undefined); } },
                 { triggerTime: 2.5, action: () => { this.events.publish("DIALOGUE_TRIGGERED", { speaker: "player", text: "My shape... is breaking..." }); } },
                 { triggerTime: 3.8, action: () => { this.events.publish("DIALOGUE_TRIGGERED", { speaker: "boss", text: "Purity is a myth. The Crucible remains sovereign." }); } },
@@ -96,25 +140,103 @@ export class BattleDirector {
         } else if (boss.isDead && !this.cinematic.isActive()) {
             this.dialogueQueue = [];
             this.dialogueTimer = 0;
-            this.cinematic.startSequence(boss.position, () => { this.audio.playBossExplosion(); }, [
-                { triggerTime: 2.0, action: () => { this.events.publish("RECORD_WIN", undefined); } },
-                { triggerTime: 2.5, action: () => { 
-                    this.events.publish("DIALOGUE_TRIGGERED", { speaker: "boss", text: "Impossible... my chancel architecture..." }); 
-                } },
-                { triggerTime: 4.8, action: () => { 
-                    this.events.publish("DIALOGUE_TRIGGERED", { speaker: "player", text: "Your corruption is just a flawed equation. I am the constant." }); 
-                } },
-                { triggerTime: 7.2, action: () => { 
-                    this.events.publish("CLEAR_DIALOGUES", undefined);
-                    this.events.publish("VICTORY", undefined);
-                    this.onBattleEnd();
-                } },
-            ]);
+            // The corpse stays where it fell; telemetry and logic read DEAD from here on.
+            boss.stateMachine.changeState(boss.deadState);
+            this.startBossDeath(boss);
         }
     }
-    public cleanup() { 
-        this.cinematic.cleanup(); 
+
+    private startBossDeath(boss: Boss) {
+        const bx = boss.position.x;
+        const by = boss.position.y;
+        const bw = boss.size.width;
+        const bh = boss.size.height;
+        const events = this.events;
+
+        const timeline: { triggerTime: number; action: () => void }[] = [];
+
+        // Staggered explosions on the body (the first fires with the killing blow).
+        for (let i = 1; i < BOSS_EXPLOSIONS.length; i++) {
+            const e = BOSS_EXPLOSIONS[i];
+            timeline.push({
+                triggerTime: e.t,
+                action: () => {
+                    events.publishFx("burst", bx + e.ox * bw, by + e.oy * bh, 0, BOSS_RED, e.scale);
+                    events.publish("CAMERA_SHAKE", { amplitude: e.shake, duration: 1.2 });
+                },
+            });
+        }
+
+        // Every living minion chain-pops with its own burst.
+        const minions = boss.world.minions.slice();
+        minions.forEach((m, i) => {
+            timeline.push({ triggerTime: 0.05 + i * 0.05, action: () => this.popMinion(boss, m) });
+        });
+
+        // The body keeps venting embers while the cracks spread.
+        for (const tt of [0.45, 0.75, 1.05, 1.25]) {
+            timeline.push({
+                triggerTime: tt,
+                action: () => {
+                    events.publishFx("embers", bx, by - bh * 0.1, 0, BOSS_RED, 1.2);
+                    events.publishSpark(bx, by, 0, BOSS_RED, true, 14, "line");
+                },
+            });
+        }
+
+        // Final shatter: the last big burst, debris and a freeze-frame.
+        timeline.push({
+            triggerTime: BOSS_SHATTER_TIME,
+            action: () => {
+                events.publishFx("burst", bx, by, 0, BOSS_RED, 2.2);
+                events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 1.4);
+                events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 1.0);
+                events.publish("CAMERA_SHAKE", { amplitude: 44, duration: 0.9 });
+                events.publish("HIT_STOP", { duration: 0.1 });
+                this.audio.playBossExplosion();
+            },
+        });
+        timeline.push({ triggerTime: BOSS_SHATTER_TIME + 0.35, action: () => { events.publishFx("embers", bx, by, 0, BOSS_RED, 1.6); } });
+
+        timeline.push({ triggerTime: 2.0, action: () => { events.publish("RECORD_WIN", undefined); } });
+        timeline.push({ triggerTime: 2.5, action: () => {
+            events.publish("DIALOGUE_TRIGGERED", { speaker: "boss", text: "Impossible... my chancel architecture..." });
+        } });
+        timeline.push({ triggerTime: 4.8, action: () => {
+            events.publish("DIALOGUE_TRIGGERED", { speaker: "player", text: "Your corruption is just a flawed equation. I am the constant." });
+        } });
+        timeline.push({ triggerTime: 7.2, action: () => {
+            events.publish("CLEAR_DIALOGUES", undefined);
+            events.publish("VICTORY", undefined);
+            this.onBattleEnd();
+        } });
+
+        const first = BOSS_EXPLOSIONS[0];
+        this.cinematic.startSequence(boss.position, () => {
+            this.audio.playBossExplosion();
+            events.publishFx("burst", bx, by, 0, BOSS_RED, first.scale);
+            events.publishFx("debris", bx, by, -Math.PI / 2, BOSS_RED, 1.0);
+        }, timeline);
+    }
+
+    private popMinion(boss: Boss, m: IEntity) {
+        const list = boss.world.minions;
+        const idx = list.indexOf(m);
+        if (idx === -1 || m.isDead) return;
+        const x = m.position.x;
+        const y = m.position.y;
+        this.events.publishFx("pop", x, y, 0, MINION_CYAN, 0.75);
+        this.events.publishFx("impact", x, y, Math.atan2(y - boss.position.y, x - boss.position.x), MINION_CYAN, 0.8);
+        m.isDead = true;
+        m.teardown();
+        list.splice(idx, 1);
+    }
+
+    public cleanup() {
+        this.cinematic.cleanup();
         this.dialogueQueue = [];
         this.dialogueTimer = 0;
+        this.lastPlayer = null;
+        this.lastBoss = null;
     }
 }

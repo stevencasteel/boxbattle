@@ -47,6 +47,16 @@ export class Player extends BaseEntity {
   public doubleJumpDiskTimer: number = 0;
   public doubleJumpDiskPos: { x: number; y: number } = { x: 0, y: 0 };
 
+  // --- Slash presentation (sim-time so the QA stepper captures it deterministically) ---
+  /** Seconds since the last melee swing started (large when idle). Outlives the 0.09s hitbox so the arc reads. */
+  public slashFxAge: number = 99;
+  public slashFxDirection: "side" | "up" | "down" = "side";
+  public slashFxFacing: number = 1;
+  /** Alternates swing direction (down-cut / up-cut) on consecutive side slashes. */
+  public slashFxCount: number = 0;
+  /** True once the current swing connected (brighter impact flare). */
+  public slashFxHit: boolean = false;
+
   public inputHandler: PlayerInputHandler;
   public combatHandler: PlayerCombatHandler;
   public visuals: PlayerVisuals;
@@ -59,6 +69,7 @@ export class Player extends BaseEntity {
   private unsubChargeCancel!: () => void;
   private unsubDamageDealt!: () => void;
   private unsubProjectileFired!: () => void;
+  private unsubAttacked!: () => void;
 
   constructor(id: string, world: IWorld) {
     super(id, world);
@@ -113,6 +124,14 @@ export class Player extends BaseEntity {
   }
 
   private setupSubscribers() {
+    this.unsubAttacked = this.world.events.subscribe("PLAYER_ATTACKED", ({ direction }) => {
+      this.slashFxAge = 0;
+      this.slashFxDirection = direction;
+      this.slashFxFacing = this.facingDirection >= 0 ? 1 : -1;
+      this.slashFxHit = false;
+      this.slashFxCount++;
+    });
+
     this.unsubHurt = this.world.events.subscribe("PLAYER_HURT", () => {
       this.hurtTimer = 0.15;
       if (this.healComponent.isHealing) {
@@ -204,13 +223,16 @@ export class Player extends BaseEntity {
       const muzzleX = this.position.x + dirX * 30;
       const muzzleY = this.position.y + dirY * 30;
 
-      this.world.events.publishBlast(muzzleX, muzzleY, isLvl2 ? "hsl(45, 100%, 65%)" : "hsl(142, 71%, 58%)");
+      this.world.events.publishBlast(muzzleX, muzzleY, isLvl2 ? "hsl(140, 100%, 84%)" : "hsl(142, 71%, 58%)");
 
-      this.world.events.publishSpark(muzzleX, muzzleY, TrigLUT.atan2(dirY, dirX), isLvl2 ? "hsl(45, 100%, 65%)" : "hsl(142, 71%, 58%)", false, isLvl2 ? 16 : 8, "line");
+      this.world.events.publishSpark(muzzleX, muzzleY, TrigLUT.atan2(dirY, dirX), isLvl2 ? "hsl(140, 100%, 84%)" : "hsl(142, 71%, 58%)", false, isLvl2 ? 16 : 8, "line");
     });
   }
 
   public update(dt: number) {
+    this.slashFxAge += dt;
+    if (this.slashFxAge < 0.25 && this.meleeComponent.hasHitEnemyThisSwing) this.slashFxHit = true;
+
     if (this.isDead) {
       super.update(dt);
       return;
@@ -289,6 +311,9 @@ export class Player extends BaseEntity {
     this.unsubDamageDealt();
     if (this.unsubProjectileFired) {
       this.unsubProjectileFired();
+    }
+    if (this.unsubAttacked) {
+      this.unsubAttacked();
     }
     super.teardown();
   }

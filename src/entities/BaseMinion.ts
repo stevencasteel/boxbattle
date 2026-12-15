@@ -24,7 +24,11 @@ export type MinionType =
 
 export abstract class BaseMinion extends BaseEntity {
   private unsubHurt!: () => void;
-  public get minionType(): MinionType { return this.id.split("-")[1] as MinionType; }
+  private cachedType: MinionType | null = null;
+  public get minionType(): MinionType {
+    if (this.cachedType === null) this.cachedType = this.id.split("-")[1] as MinionType;
+    return this.cachedType;
+  }
   public getExtendedHitbox?(): {x: number, y: number, width: number, height: number} | null;
 
   public get status(): EntityStatus {
@@ -57,9 +61,12 @@ export abstract class BaseMinion extends BaseEntity {
   public dissolveTimer: number = 0.5;
   protected exhaustTimer: number = 0;
 
-  protected bodyColorValue: string = "#718096";
-  protected cageColorValue: string = "hsla(142,80%,65%,";
-  protected dissolveColorValue: string = "hsl(215,20%,65%)";
+  protected bodyColorValue: string = "hsl(204, 58%, 44%)";
+  /** Minion-logic cyan (never player green, never telegraph yellow). */
+  protected cageColorValue: string = "hsla(188,100%,66%,";
+  protected dissolveColorValue: string = "hsl(188, 90%, 62%)";
+  /** Rounds fired by this minion: bright minion-logic cyan unless a type overrides it. */
+  protected get projectileColor(): string { return "hsl(190, 100%, 62%)"; }
   protected canFallIntoHazards: boolean = true;
 
   constructor(id: string, startPos: { x: number; y: number }, world: IWorld) {
@@ -107,14 +114,18 @@ export abstract class BaseMinion extends BaseEntity {
       this.spawnTimer -= dt;
       zeroVec(this.velocity);
 
-      if (TrigLUT.random() < 0.5) {
+      // Minion-logic energy streaks converging into the cage (sparse: the cage itself carries the read).
+      if (TrigLUT.random() < 0.3) {
         const angle = TrigLUT.random() * Math.PI * 2;
-        const dist = 40 + TrigLUT.random() * 30;
+        const dist = 44 + TrigLUT.random() * 30;
         this.world.events.publishSpark(
           this.position.x + TrigLUT.cos(angle) * dist,
           this.position.y + TrigLUT.sin(angle) * dist,
           angle + Math.PI,
-          this.dissolveColorValue
+          this.dissolveColorValue,
+          false,
+          1,
+          "line"
         );
       }
 
@@ -213,7 +224,7 @@ export abstract class BaseMinion extends BaseEntity {
       1,
       400,
       5.0,
-      this.minionColor
+      this.projectileColor
     );
   }
 

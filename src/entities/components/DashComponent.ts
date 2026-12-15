@@ -7,7 +7,16 @@ export interface GhostFrame {
   x: number;
   y: number;
   opacity: number;
+  /** Visual squash/stretch captured at spawn so each afterimage keeps the dash pose. */
+  scaleX: number;
+  scaleY: number;
 }
+
+/** Afterimages kept on screen at once (newest last). One per 60Hz tick ≈ 19px apart at dash speed. */
+const MAX_GHOSTS = 6;
+const GHOST_INTERVAL = 1 / 60;
+const GHOST_START_OPACITY = 0.85;
+const GHOST_FADE_PER_SEC = 3.4;
 
 export class DashComponent implements IEntityComponent {
   public owner!: BaseEntity;
@@ -21,25 +30,49 @@ export class DashComponent implements IEntityComponent {
   public ghosts: GhostFrame[] = [];
   public ghostSpawnTimer: number = 0;
 
+  // --- Dash-start burst presentation (sim-time; read by PlayerFxRenderer) ---
+  public burstAge: number = 99;
+  public burstX: number = 0;
+  public burstY: number = 0;
+  public burstDirX: number = 1;
+  public burstDirY: number = 0;
+
+  private ghostPool: GhostFrame[] = [];
   private readonly dashSpeed: number = UNITS.PLAYER_DASH_SPEED;
 
   public setup(owner: BaseEntity): void {
     this.owner = owner;
   }
 
+  private recycleGhost(index: number) {
+    const g = this.ghosts[index];
+    // Preserve age order (newest last): shift down instead of swap-remove.
+    for (let i = index; i < this.ghosts.length - 1; i++) this.ghosts[i] = this.ghosts[i + 1];
+    this.ghosts.pop();
+    if (this.ghostPool.length < MAX_GHOSTS * 2) this.ghostPool.push(g);
+  }
+
+  private spawnGhost(x: number = this.owner.position.x, y: number = this.owner.position.y, opacity = GHOST_START_OPACITY, scaleX = this.owner.visualScale.x, scaleY = this.owner.visualScale.y) {
+    if (this.ghosts.length >= MAX_GHOSTS) this.recycleGhost(0);
+    const g = this.ghostPool.pop() ?? { x: 0, y: 0, opacity: 0, scaleX: 1, scaleY: 1 };
+    g.x = x;
+    g.y = y;
+    g.opacity = opacity;
+    g.scaleX = scaleX;
+    g.scaleY = scaleY;
+    this.ghosts.push(g);
+  }
+
   public update(dt: number): void {
     if (this.dashCooldown > 0) {
       this.dashCooldown -= dt;
     }
+    this.burstAge += dt;
 
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i];
-      g.opacity -= dt * 5.0;
-      if (g.opacity <= 0) {
-        const last = this.ghosts[this.ghosts.length - 1];
-        this.ghosts[i] = last;
-        this.ghosts.pop();
-      }
+      g.opacity -= dt * GHOST_FADE_PER_SEC;
+      if (g.opacity <= 0) this.recycleGhost(i);
     }
 
     if (this.isDashing) {
@@ -48,21 +81,20 @@ export class DashComponent implements IEntityComponent {
       this.owner.velocity.y = this.dashDirectionY * this.dashSpeed;
 
       this.ghostSpawnTimer -= dt;
-      if (this.ghostSpawnTimer <= 0) {
-        this.ghosts.push({
-          x: this.owner.position.x,
-          y: this.owner.position.y,
-          opacity: 0.6,
-        });
-        this.ghostSpawnTimer = 0.025;
+      if (this.ghostSpawnTimer <= 1e-6) {
+        this.spawnGhost();
+        this.ghostSpawnTimer += GHOST_INTERVAL;
+        if (this.ghostSpawnTimer < 0) this.ghostSpawnTimer = GHOST_INTERVAL;
 
+        // Green exhaust streaks peeling off the trailing edge.
         this.owner.world.events.publishSpark(
           this.owner.position.x - this.dashDirectionX * (this.owner.size.width / 2),
-          this.owner.position.y - this.dashDirectionY * (this.owner.size.height / 2),
-          TrigLUT.atan2(this.dashDirectionY, this.dashDirectionX) + Math.PI + (TrigLUT.random() * 0.4 - 0.2),
-          "rgba(255, 255, 255, 0.22)",
+          this.owner.position.y - this.dashDirectionY * (this.owner.size.height / 2) + (TrigLUT.random() * 16 - 8),
+          TrigLUT.atan2(this.dashDirectionY, this.dashDirectionX) + Math.PI + (TrigLUT.random() * 0.3 - 0.15),
+          "hsl(142, 100%, 74%)",
           false,
-          2
+          1,
+          "line"
         );
       }
 
@@ -89,6 +121,30 @@ export class DashComponent implements IEntityComponent {
     this.dashDirectionX = directionX;
     this.dashDirectionY = directionY;
     this.ghostSpawnTimer = 0;
+
+    // Dash-start burst: a green shock ring + a cone of streaks kicked out behind the player.
+    const ox = this.owner.position.x;
+    const oy = this.owner.position.y;
+    this.burstAge = 0;
+    this.burstX = ox;
+    this.burstY = oy;
+    this.burstDirX = directionX;
+    this.burstDirY = directionY;
+
+    // Seed the afterimage trail behind the launch point at one-tick spacing, so the dash reads as a
+    // burst of speed from its very first (freeze-)frame; real afterimages replace these oldest-first.
+    const horizontal = Math.abs(directionX) >= Math.abs(directionY);
+    const stretchX = horizontal ? 1.3 : 0.76;
+    const stretchY = horizontal ? 0.76 : 1.3;
+    const spacing = this.dashSpeed / 60;
+    for (let k = MAX_GHOSTS - 1; k >= 1; k--) {
+      this.spawnGhost(ox - directionX * spacing * k, oy - directionY * spacing * k, 0.95 - k * 0.11, stretchX, stretchY);
+    }
+    const back = TrigLUT.atan2(-directionY, -directionX);
+    this.owner.world.events.publishSpark(ox - directionX * 14, oy - directionY * 14, back, "hsl(142, 100%, 72%)", false, 10, "line");
+    this.owner.world.events.publishSpark(ox, oy, back, "hsl(140, 100%, 88%)", true, 8, "spark");
+    this.owner.world.events.publishBlast(ox - directionX * 10, oy - directionY * 10, "hsl(142, 90%, 62%)");
+
     this.owner.world.events.publish("PLAYER_DASHED", { direction: directionX });
   }
 

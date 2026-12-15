@@ -42,10 +42,11 @@ export const COLOR_ROLES = {
     light: "hsl(188, 85%, 70%)",
     dark: "hsl(204, 45%, 24%)",
   },
+  // Slate-indigo: organic minions stay in the blue minion family (green is player agency only).
   "minion-organic": {
-    core: "hsl(82, 38%, 44%)",
-    light: "hsl(90, 50%, 62%)",
-    dark: "hsl(76, 34%, 22%)",
+    core: "hsl(230, 40%, 46%)",
+    light: "hsl(228, 70%, 76%)",
+    dark: "hsl(232, 36%, 22%)",
   },
   "arena-stone": {
     core: "hsl(220, 10%, 12%)",

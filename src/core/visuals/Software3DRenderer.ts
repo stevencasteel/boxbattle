@@ -4,10 +4,25 @@ export interface Vector3D { x: number; y: number; z: number; }
 export interface Face { indices: number[]; color: string; baseNormal: Vector3D; }
 export interface Geometry { vertices: Vector3D[]; faces: Face[]; }
 
+type Pt = { x: number; y: number };
+
+interface ParamGeometry { a: number; b: number; c: number; d: number; geom: Geometry; }
+
+/**
+ * Tiny flat-shaded software 3D rasteriser on top of canvas-2D.
+ *
+ * Hot path rules: no allocations per draw. Projected vertices and face records live in static pools,
+ * and every fill/stroke colour string is quantised and cached (one string per hue/sat/light/alpha
+ * bucket) instead of being rebuilt with template literals per face per frame.
+ */
 export class Software3DRenderer {
     private static readonly LIGHT_DIR = { x: 0.577, y: -0.577, z: 0.577 };
+    /** Geometry by caller-provided stable id (projectiles, minion shape profiles). */
     private static geometryCache = new Map<string, Geometry>();
-    
+    /** Parametric geometry keyed by shape id; params are verified on hit so no key string is built per call. */
+    private static paramCache = new Map<string, ParamGeometry>();
+    private static corruptCache = new Map<string, ParamGeometry>();
+
     // PRE-ALLOCATED STATIC POOLS (Eliminates GC stutter during high entity counts)
     private static vertexPool: Vector3D[] = Array.from({length: 512}, () => ({x:0, y:0, z:0}));
     private static facePool: {face: Face, avgZ: number, shadeFactor: number, nz3: number}[] = Array.from({length: 256}, () => ({face: null as unknown as Face, avgZ: 0, shadeFactor: 0, nz3: 0}));
@@ -29,43 +44,123 @@ export class Software3DRenderer {
         ]
     };
 
-    public static getPrismGeometry(id: string, points: {x: number, y: number}[], depth: number): Geometry {
-        if (this.geometryCache.has(id)) return this.geometryCache.get(id)!;
+    // ---------------------------------------------------------------------------------------------
+    // Geometry builders
+    // ---------------------------------------------------------------------------------------------
+
+    /** Signed area in screen space (y down): positive = clockwise on screen. */
+    private static signedArea(points: ReadonlyArray<Pt>): number {
+        let a = 0;
+        for (let i = 0; i < points.length; i++) {
+            const p = points[i];
+            const q = points[(i + 1) % points.length];
+            a += p.x * q.y - q.x * p.y;
+        }
+        return a * 0.5;
+    }
+
+    /** Side quads with outward normals whatever the outline winding (previously CW outlines got inward normals). */
+    private static pushSideFaces(points: ReadonlyArray<Pt>, faces: Face[], ringOffsetFront: number, ringOffsetBack: number) {
+        const n = points.length;
+        const turn = this.signedArea(points) > 0 ? -Math.PI / 2 : Math.PI / 2;
+        for (let i = 0; i < n; i++) {
+            const next = (i + 1) % n;
+            const dx = points[next].x - points[i].x;
+            const dy = points[next].y - points[i].y;
+            if (dx * dx + dy * dy < 1e-10) continue;
+            const angle = Math.atan2(dy, dx) + turn;
+            faces.push({
+                indices: [ringOffsetFront + i, ringOffsetFront + next, ringOffsetBack + next, ringOffsetBack + i],
+                color: "SIDE",
+                baseNormal: { x: Math.cos(angle), y: Math.sin(angle), z: 0 }
+            });
+        }
+    }
+
+    public static buildPrism(points: ReadonlyArray<Pt>, depth: number): Geometry {
         const vertices: Vector3D[] = [];
         const faces: Face[] = [];
         const halfDepth = depth / 2;
         const n = points.length;
 
-        points.forEach(p => vertices.push({ x: p.x, y: p.y, z: -halfDepth }));
-        points.forEach(p => vertices.push({ x: p.x, y: p.y, z: halfDepth }));
-        
+        for (const p of points) vertices.push({ x: p.x, y: p.y, z: -halfDepth });
+        for (const p of points) vertices.push({ x: p.x, y: p.y, z: halfDepth });
+
         const frontIndices = Array.from({length: n}, (_, i) => i);
         const backIndices = Array.from({length: n}, (_, i) => i + n);
-        
+
         faces.push({ indices: frontIndices, color: "FRONT", baseNormal: { x: 0, y: 0, z: -1 } });
-        faces.push({ indices: [...backIndices].reverse(), color: "BACK", baseNormal: { x: 0, y: 0, z: 1 } });
-        
+        faces.push({ indices: backIndices.reverse(), color: "BACK", baseNormal: { x: 0, y: 0, z: 1 } });
+        this.pushSideFaces(points, faces, 0, n);
+        return { vertices, faces };
+    }
+
+    /**
+     * Prism whose front cap is a faceted pyramid rising to `apex` (a cut-gem front). Every facet gets its
+     * own true normal, so the flat shader produces crisp light/dark facets that shift with yaw.
+     */
+    public static buildFacetedPrism(points: ReadonlyArray<Pt>, depth: number, apexX: number, apexY: number, bulge: number): Geometry {
+        const vertices: Vector3D[] = [];
+        const faces: Face[] = [];
+        const halfDepth = depth / 2;
+        const n = points.length;
+
+        for (const p of points) vertices.push({ x: p.x, y: p.y, z: -halfDepth });
+        for (const p of points) vertices.push({ x: p.x, y: p.y, z: halfDepth });
+        const apexIdx = vertices.length;
+        vertices.push({ x: apexX, y: apexY, z: -halfDepth - bulge });
+        const apex = vertices[apexIdx];
+
         for (let i = 0; i < n; i++) {
             const next = (i + 1) % n;
-            const dx = points[next].x - points[i].x;
-            const dy = points[next].y - points[i].y;
-            const angle = Math.atan2(dy, dx) + Math.PI / 2;
-            faces.push({
-                indices: [i, next, next + n, i + n],
-                color: "SIDE",
-                baseNormal: { x: Math.cos(angle), y: Math.sin(angle), z: 0 }
-            });
+            const a = vertices[i];
+            const b = vertices[next];
+            const ux = a.x - apex.x, uy = a.y - apex.y, uz = a.z - apex.z;
+            const vx = b.x - apex.x, vy = b.y - apex.y, vz = b.z - apex.z;
+            let nx = uy * vz - uz * vy;
+            let ny = uz * vx - ux * vz;
+            let nz = ux * vy - uy * vx;
+            const len = Math.hypot(nx, ny, nz);
+            if (len < 1e-9) continue;
+            nx /= len; ny /= len; nz /= len;
+            if (nz > 0) { nx = -nx; ny = -ny; nz = -nz; }
+            faces.push({ indices: [apexIdx, i, next], color: "FACET", baseNormal: { x: nx, y: ny, z: nz } });
         }
-        const geom = { vertices, faces };
+
+        const backIndices = Array.from({length: n}, (_, i) => i + n).reverse();
+        faces.push({ indices: backIndices, color: "BACK", baseNormal: { x: 0, y: 0, z: 1 } });
+        this.pushSideFaces(points, faces, 0, n);
+        return { vertices, faces };
+    }
+
+    public static getPrismGeometry(id: string, points: {x: number, y: number}[], depth: number): Geometry {
+        const hit = this.geometryCache.get(id);
+        if (hit) return hit;
+        const geom = this.buildPrism(points, depth);
         this.geometryCache.set(id, geom);
         return geom;
     }
 
-    public static getCorruptedBoxGeometry(id: string, corruption: number, seed: number, teeth = 0): Geometry {
-        const cacheId = `corrupt-box:${id}:${corruption.toFixed(2)}:${seed.toFixed(2)}:${teeth}`;
-        if (this.geometryCache.has(cacheId)) return this.geometryCache.get(cacheId)!;
+    private static getParam(id: string, a: number, b: number, c: number, d: number): Geometry | null {
+        const hit = this.paramCache.get(id);
+        if (hit && hit.a === a && hit.b === b && hit.c === c && hit.d === d) return hit.geom;
+        return null;
+    }
 
-        const points: {x: number, y: number}[] = [];
+    private static setParam(id: string, a: number, b: number, c: number, d: number, geom: Geometry): Geometry {
+        this.paramCache.set(id, { a, b, c, d, geom });
+        return geom;
+    }
+
+    /**
+     * `id` names the SHAPE (e.g. "clampjaw"), not an entity: one cached geometry per shape+params,
+     * instead of one per minion that grew without bound.
+     */
+    public static getCorruptedBoxGeometry(id: string, corruption: number, seed: number, teeth = 0): Geometry {
+        const hit = this.corruptCache.get(id);
+        if (hit && hit.a === corruption && hit.b === seed && hit.c === teeth) return hit.geom;
+
+        const points: Pt[] = [];
         const perSide = 4;
         const pushPoint = (x: number, y: number, idx: number) => {
             const wobbleX = Math.sin(seed + idx * 1.71) * 0.055 * corruption;
@@ -85,45 +180,57 @@ export class Software3DRenderer {
             pushPoint(-0.5 - (teeth > 1 && i % 2 === 1 ? 0.08 * corruption : 0), y, idx++);
         }
 
-        const geom = this.getPrismGeometry(cacheId, points, 0.55 + corruption * 0.22);
-        this.geometryCache.set(cacheId, geom);
+        const geom = this.buildPrism(points, 0.55 + corruption * 0.22);
+        this.corruptCache.set(id, { a: corruption, b: seed, c: teeth, d: 0, geom });
         return geom;
     }
 
     public static getRadialGeometry(id: string, sides: number, innerRatio: number, phase = 0, depth = 0.5): Geometry {
-        const cacheId = `radial:${id}:${sides}:${innerRatio}:${phase}:${depth}`;
-        if (this.geometryCache.has(cacheId)) return this.geometryCache.get(cacheId)!;
+        const cached = this.getParam(id, sides, innerRatio, phase, depth);
+        if (cached) return cached;
         const points = Array.from({ length: sides * 2 }, (_, i) => {
             const r = i % 2 === 0 ? 0.5 : 0.5 * innerRatio;
             const theta = phase + (i * Math.PI) / sides;
             return { x: Math.cos(theta) * r, y: Math.sin(theta) * r };
         });
-        const geom = this.getPrismGeometry(cacheId, points, depth);
-        this.geometryCache.set(cacheId, geom);
-        return geom;
+        return this.setParam(id, sides, innerRatio, phase, depth, this.buildPrism(points, depth));
     }
 
-    /**
-     * Prime Aphelion's silhouette: a crowned, chamfered monolith (never a square — the player
-     * is the only perfect cube). From phase 2 it splits along a diagonal fracture that widens
-     * in phase 3. Geometry is built once per phase and cached.
-     */
-    public static readonly BOSS_OUTLINE: ReadonlyArray<{ x: number; y: number }> = [
-        { x: -0.30, y: -0.50 }, { x: 0.0, y: -0.62 }, { x: 0.30, y: -0.50 },
-        { x: 0.50, y: -0.16 }, { x: 0.42, y: 0.50 }, { x: -0.42, y: 0.50 }, { x: -0.50, y: -0.16 },
-    ];
-    /** Fracture line through the body (local units), from upper-right shoulder to lower-left foot. */
-    public static readonly BOSS_FRACTURE = { x1: 0.34, y1: -0.56, x2: -0.30, y2: 0.56 };
+    // ---------------------------------------------------------------------------------------------
+    // Prime Aphelion
+    // ---------------------------------------------------------------------------------------------
 
-    private static clipHalfPlane(poly: { x: number; y: number }[], nx: number, ny: number, c: number) {
+    /**
+     * Prime Aphelion's body: a heavy faceted monolith with a three-point crown and blade shoulders
+     * (never a square — the player is the only perfect cube). Normalised so x spans the collision width
+     * and y = 0.5 is the feet; the crown rises above the collision box. From phase 2 it splits along a
+     * diagonal fracture that widens in phase 3. Shared with the HUD portrait.
+     */
+    public static readonly BOSS_OUTLINE: ReadonlyArray<Pt> = [
+        { x: 0.0, y: -0.84 }, { x: 0.12, y: -0.52 }, { x: 0.27, y: -0.68 }, { x: 0.34, y: -0.44 },
+        { x: 0.62, y: -0.34 }, { x: 0.44, y: -0.04 }, { x: 0.36, y: 0.50 },
+        { x: -0.36, y: 0.50 }, { x: -0.44, y: -0.04 }, { x: -0.62, y: -0.34 },
+        { x: -0.34, y: -0.44 }, { x: -0.27, y: -0.68 }, { x: -0.12, y: -0.52 },
+    ];
+    /** Fracture line through the body (local units): from the right crown notch, through the core, to the left foot. */
+    public static readonly BOSS_FRACTURE = { x1: 0.153, y1: -0.62, x2: -0.24, y2: 0.56 };
+    /** Where the faceted front converges: the core / eye (local units). */
+    public static readonly BOSS_CORE = { x: 0.0, y: -0.16 };
+    /** Front-surface depth of the core apex (local z units, negative = toward the viewer). */
+    public static bossCoreZ(phase: number): number {
+        const depth = phase === 1 ? 0.62 : phase === 2 ? 0.66 : 0.70;
+        return -depth / 2 - 0.26;
+    }
+
+    private static clipHalfPlane(poly: ReadonlyArray<Pt>, nx: number, ny: number, c: number): Pt[] {
         // Keeps points with nx*x + ny*y >= c (Sutherland-Hodgman against one edge).
-        const out: { x: number; y: number }[] = [];
+        const out: Pt[] = [];
         for (let i = 0; i < poly.length; i++) {
             const p = poly[i];
             const q = poly[(i + 1) % poly.length];
             const dp = nx * p.x + ny * p.y - c;
             const dq = nx * q.x + ny * q.y - c;
-            if (dp >= 0) out.push(p);
+            if (dp >= 0) out.push({ x: p.x, y: p.y });
             if ((dp >= 0) !== (dq >= 0)) {
                 const t = dp / (dp - dq);
                 out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
@@ -143,17 +250,20 @@ export class Software3DRenderer {
         return { vertices, faces };
     }
 
+    private static bossGeometryByPhase: (Geometry | undefined)[] = [];
+
     public static getTransformedBossGeometry(phase: number, _time: number): Geometry {
-        const cacheId = `boss-monolith:${phase}`;
-        const cached = this.geometryCache.get(cacheId);
+        const p = phase <= 1 ? 1 : phase === 2 ? 2 : 3;
+        const cached = this.bossGeometryByPhase[p];
         if (cached) return cached;
 
-        const outline = this.BOSS_OUTLINE.map((p) => ({ x: p.x, y: p.y }));
-        const depth = phase === 1 ? 0.72 : phase === 2 ? 0.78 : 0.84;
+        const outline = this.BOSS_OUTLINE;
+        const depth = p === 1 ? 0.62 : p === 2 ? 0.66 : 0.70;
+        const core = this.BOSS_CORE;
         let geom: Geometry;
 
-        if (phase <= 1) {
-            geom = this.getPrismGeometry(`${cacheId}:whole`, outline, depth);
+        if (p === 1) {
+            geom = this.buildFacetedPrism(outline, depth, core.x, core.y, 0.26);
         } else {
             const f = this.BOSS_FRACTURE;
             const dx = f.x2 - f.x1;
@@ -162,31 +272,166 @@ export class Software3DRenderer {
             const nx = -dy / len;
             const ny = dx / len;
             const c = nx * f.x1 + ny * f.y1;
-            const gap = phase === 2 ? 0.035 : 0.075;
-            const shear = phase === 2 ? 0.0 : 0.04;
+            const gap = p === 2 ? 0.03 : 0.065;
+            const shear = p === 2 ? 0.0 : 0.035;
 
-            const sideA = this.clipHalfPlane(outline, nx, ny, c).map((p) => ({ x: p.x + nx * gap, y: p.y + ny * gap - shear }));
-            const sideB = this.clipHalfPlane(outline, -nx, -ny, -c).map((p) => ({ x: p.x - nx * gap, y: p.y - ny * gap + shear }));
+            const sideA = this.clipHalfPlane(outline, nx, ny, c).map((q) => ({ x: q.x + nx * gap, y: q.y + ny * gap - shear }));
+            const sideB = this.clipHalfPlane(outline, -nx, -ny, -c).map((q) => ({ x: q.x - nx * gap, y: q.y - ny * gap + shear }));
+            // Each half keeps a facet apex on its own side of the cleaved core so the cut reads as two crystal shards.
+            const d0 = nx * core.x + ny * core.y - c;
+            const tA = gap + 0.09 - d0;
+            const tB = -(gap + 0.09) - d0;
             geom = this.mergeGeometries([
-                this.getPrismGeometry(`${cacheId}:a`, sideA, depth),
-                this.getPrismGeometry(`${cacheId}:b`, sideB, depth * 0.92),
+                this.buildFacetedPrism(sideA, depth, core.x + nx * tA, core.y + ny * tA - shear, 0.24),
+                this.buildFacetedPrism(sideB, depth * 0.94, core.x + nx * tB, core.y + ny * tB + shear, 0.22),
             ]);
         }
 
-        this.geometryCache.set(cacheId, geom);
+        this.bossGeometryByPhase[p] = geom;
         return geom;
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Colour string cache
+    // ---------------------------------------------------------------------------------------------
+
     private static hslCache = new Map<string, { h: number; s: number; l: number }>();
+    private static fillCache = new Map<number, string>();
+    private static strokeCache = new Map<number, string>();
 
     private static parseHslCached(color: string): { h: number; s: number; l: number } {
         let hit = this.hslCache.get(color);
         if (hit) return hit;
-        const m = color.match(/hsla?\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%/);
+        const m = color.match(/hsla?\(\s*(-?[\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%/);
         hit = m ? { h: parseFloat(m[1]), s: parseFloat(m[2]), l: parseFloat(m[3]) } : { h: 142, s: 71, l: 58 };
         if (this.hslCache.size > 512) this.hslCache.clear();
         this.hslCache.set(color, hit);
         return hit;
+    }
+
+    /** Cached `hsl(h, s%, l%)` with integer components. */
+    public static hsl(h: number, s: number, l: number): string {
+        const hi = ((Math.round(h) % 360) + 360) % 360;
+        const si = Math.max(0, Math.min(100, Math.round(s)));
+        const li = Math.max(0, Math.min(100, Math.round(l)));
+        const key = (hi * 101 + si) * 101 + li;
+        let str = this.fillCache.get(key);
+        if (str === undefined) {
+            if (this.fillCache.size > 4096) this.fillCache.clear();
+            str = `hsl(${hi}, ${si}%, ${li}%)`;
+            this.fillCache.set(key, str);
+        }
+        return str;
+    }
+
+    /** Cached `hsla(...)`; alpha quantised to 1/20 steps. */
+    public static hsla(h: number, s: number, l: number, a: number): string {
+        const hi = ((Math.round(h) % 360) + 360) % 360;
+        const si = Math.max(0, Math.min(100, Math.round(s)));
+        const li = Math.max(0, Math.min(100, Math.round(l)));
+        const ai = Math.max(0, Math.min(20, Math.round(a * 20)));
+        const key = ((hi * 101 + si) * 101 + li) * 21 + ai;
+        let str = this.strokeCache.get(key);
+        if (str === undefined) {
+            if (this.strokeCache.size > 8192) this.strokeCache.clear();
+            str = `hsla(${hi}, ${si}%, ${li}%, ${ai / 20})`;
+            this.strokeCache.set(key, str);
+        }
+        return str;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Projection
+    // ---------------------------------------------------------------------------------------------
+
+    /** Projects one local point with exactly the transform drawGeometry uses. */
+    public static projectPoint(
+        x: number, y: number, z: number,
+        sizeW: number, sizeH: number, scaleX: number, scaleY: number,
+        yaw: number, pitch: number, roll: number,
+        pivotY: "center" | "feet", out: { x: number; y: number }
+    ): { x: number; y: number } {
+        const cosY = TrigLUT.cos(yaw), sinY = TrigLUT.sin(yaw);
+        const cosP = TrigLUT.cos(pitch), sinP = TrigLUT.sin(pitch);
+        const cosR = TrigLUT.cos(roll), sinR = TrigLUT.sin(roll);
+        const lx = x * sizeW * scaleX;
+        const ly = pivotY === "feet" ? (y - 0.5) * sizeH * scaleY : y * sizeH * scaleY;
+        const lz = z * ((sizeW + sizeH) / 2);
+        const x1 = lx * cosY + lz * sinY;
+        const z1 = -lx * sinY + lz * cosY;
+        const y2 = ly * cosP - z1 * sinP;
+        out.x = x1 * cosR - y2 * sinR;
+        out.y = x1 * sinR + y2 * cosR;
+        return out;
+    }
+
+    private static projectVertices(
+        geometry: Geometry, posX: number, posY: number,
+        sizeW: number, sizeH: number, scaleX: number, scaleY: number,
+        cosY: number, sinY: number, cosP: number, sinP: number, cosR: number, sinR: number,
+        pivotY: "center" | "feet"
+    ) {
+        const projected = this.vertexPool;
+        const depthScale = (sizeW + sizeH) / 2;
+        const count = Math.min(geometry.vertices.length, projected.length);
+        for (let i = 0; i < count; i++) {
+            const v = geometry.vertices[i];
+            const lx = v.x * sizeW * scaleX;
+            const ly = pivotY === "feet" ? (v.y - 0.5) * sizeH * scaleY : v.y * sizeH * scaleY;
+            const lz = v.z * depthScale;
+
+            const x1 = lx * cosY + lz * sinY;
+            const y1 = ly;
+            const z1 = -lx * sinY + lz * cosY;
+
+            const y2 = y1 * cosP - z1 * sinP;
+            const z2 = y1 * sinP + z1 * cosP;
+
+            projected[i].x = posX + x1 * cosR - y2 * sinR;
+            projected[i].y = posY + x1 * sinR + y2 * cosR;
+            projected[i].z = z2;
+        }
+    }
+
+    private static traceFace(ctx: CanvasRenderingContext2D, face: Face) {
+        const projected = this.vertexPool;
+        const first = face.indices[0];
+        ctx.moveTo(projected[first].x, projected[first].y);
+        for (let j = 1; j < face.indices.length; j++) {
+            const idx = face.indices[j];
+            ctx.lineTo(projected[idx].x, projected[idx].y);
+        }
+        ctx.closePath();
+    }
+
+    /**
+     * Flat silhouette pass: every face filled (and edge-sealed) with one colour, no shading. Used for
+     * crisp white hit flashes and light rims drawn slightly enlarged behind a lit body.
+     */
+    public static drawSilhouette(
+        ctx: CanvasRenderingContext2D, geometry: Geometry, posX: number, posY: number,
+        sizeW: number, sizeH: number, scaleX: number, scaleY: number,
+        yaw: number, pitch: number, roll: number, fillStyle: string,
+        alpha: number = 1.0, pivotY: "center" | "feet" = "center", edgeWidth = 1.2
+    ) {
+        this.projectVertices(
+            geometry, posX, posY, sizeW, sizeH, scaleX, scaleY,
+            TrigLUT.cos(yaw), TrigLUT.sin(yaw), TrigLUT.cos(pitch), TrigLUT.sin(pitch), TrigLUT.cos(roll), TrigLUT.sin(roll),
+            pivotY
+        );
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = fillStyle;
+        ctx.strokeStyle = fillStyle;
+        ctx.lineWidth = edgeWidth;
+        ctx.lineJoin = "round";
+        for (let i = 0; i < geometry.faces.length; i++) {
+            ctx.beginPath();
+            this.traceFace(ctx, geometry.faces[i]);
+            ctx.fill();
+            if (edgeWidth > 0) ctx.stroke();
+        }
+        ctx.restore();
     }
 
     public static drawGeometry(
@@ -201,37 +446,17 @@ export class Software3DRenderer {
         const h = hsl.h;
         const s = hsl.s;
         const l = hsl.l;
-        
+
         const cosY = TrigLUT.cos(yaw), sinY = TrigLUT.sin(yaw);
         const cosP = TrigLUT.cos(pitch), sinP = TrigLUT.sin(pitch);
         const cosR = TrigLUT.cos(roll), sinR = TrigLUT.sin(roll);
 
-        for (let i = 0; i < geometry.vertices.length; i++) {
-            const v = geometry.vertices[i];
-            const lx = v.x * sizeW * scaleX;
-            const ly = pivotY === "feet" ? (v.y - 0.5) * sizeH * scaleY : v.y * sizeH * scaleY;
-            const lz = v.z * ((sizeW + sizeH) / 2);
-            
-            const x1 = lx * cosY + lz * sinY;
-            const y1 = ly;
-            const z1 = -lx * sinY + lz * cosY;
-            
-            const x2 = x1;
-            const y2 = y1 * cosP - z1 * sinP;
-            const z2 = y1 * sinP + z1 * cosP;
-            
-            const x3 = x2 * cosR - y2 * sinR;
-            const y3 = x2 * sinR + y2 * cosR;
-            
-            projected[i].x = posX + x3;
-            projected[i].y = posY + y3;
-            projected[i].z = z2;
-        }
+        this.projectVertices(geometry, posX, posY, sizeW, sizeH, scaleX, scaleY, cosY, sinY, cosP, sinP, cosR, sinR, pivotY);
 
         const facesWithDepth = this.facePool;
-        let faceCount = 0;
+        const faceCount = Math.min(geometry.faces.length, facesWithDepth.length);
 
-        for (let i = 0; i < geometry.faces.length; i++) {
+        for (let i = 0; i < faceCount; i++) {
             const face = geometry.faces[i];
             let sumZ = 0;
             for (let j = 0; j < face.indices.length; j++) {
@@ -239,7 +464,7 @@ export class Software3DRenderer {
             }
             const avgZ = sumZ / face.indices.length;
             const n = face.baseNormal;
-            
+
             const nx1 = n.x * cosY + n.z * sinY;
             const ny1 = n.y;
             const nz1 = -n.x * sinY + n.z * cosY;
@@ -248,15 +473,14 @@ export class Software3DRenderer {
             const nz2 = ny1 * sinP + nz1 * cosP;
             const nx3 = nx2 * cosR - ny2 * sinR;
             const ny3 = nx2 * sinR + ny2 * cosR;
-            
+
             const dot = nx3 * this.LIGHT_DIR.x + ny3 * this.LIGHT_DIR.y + nz2 * this.LIGHT_DIR.z;
-            const shadeFactor = 0.85 + dot * 0.3;
-            
-            facesWithDepth[i].face = face;
-            facesWithDepth[i].avgZ = avgZ;
-            facesWithDepth[i].shadeFactor = shadeFactor;
-            facesWithDepth[i].nz3 = nz2;
-            faceCount++;
+
+            const rec = facesWithDepth[i];
+            rec.face = face;
+            rec.avgZ = avgZ;
+            rec.shadeFactor = 0.85 + dot * 0.3;
+            rec.nz3 = nz2;
         }
 
         // In-place insertion sort (painter's order, far to near): face counts are tiny and this avoids
@@ -270,29 +494,21 @@ export class Software3DRenderer {
             }
             facesWithDepth[j + 1] = item;
         }
-        const activeFaces = facesWithDepth;
 
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.lineJoin = "round";
 
         for (let i = 0; i < faceCount; i++) {
-            const item = activeFaces[i];
-            const face = item.face;
+            const item = facesWithDepth[i];
             const shadedLightness = Math.max(10, Math.min(100, l * item.shadeFactor));
-            ctx.fillStyle = `hsl(${h}, ${s}%, ${shadedLightness}%)`;
+            ctx.fillStyle = this.hsl(h, s, shadedLightness);
             const rimGlow = Math.pow(1.0 - Math.abs(item.nz3), 4.0);
             ctx.lineWidth = 1.5 + rimGlow * 1.8;
-            ctx.strokeStyle = `hsla(${h}, ${s}%, ${Math.min(100, shadedLightness + rimGlow * 20)}%, ${0.35 + rimGlow * 0.35})`;
-            
+            ctx.strokeStyle = this.hsla(h, s, Math.min(100, shadedLightness + rimGlow * 20), 0.35 + rimGlow * 0.35);
+
             ctx.beginPath();
-            const firstIdx = face.indices[0];
-            ctx.moveTo(projected[firstIdx].x, projected[firstIdx].y);
-            for (let j = 1; j < face.indices.length; j++) {
-                const idx = face.indices[j];
-                ctx.lineTo(projected[idx].x, projected[idx].y);
-            }
-            ctx.closePath();
+            this.traceFace(ctx, item.face);
             ctx.fill();
             ctx.stroke();
         }

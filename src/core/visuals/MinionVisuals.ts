@@ -1,160 +1,519 @@
-import { Software3DRenderer } from "./Software3DRenderer";
-import { TrigLUT } from "@/core/TrigLUT";
-import { BaseMinion } from "@/entities/BaseMinion";
-import { Boss } from "@/entities/Boss";
-import { ShapeFamily } from "./ShapeRenderer";
+import { Software3DRenderer as R3, Geometry } from "./Software3DRenderer";
+import { BaseMinion, MinionType } from "@/entities/BaseMinion";
+import { ShapeFamily, VisualProfile } from "./ShapeRenderer";
+import { drawGlow } from "./GlowSprites";
 
-interface CageSegment { x1: number; y1: number; x2: number; y2: number; color: string; width: number; }
-const backCageScratch: CageSegment[] = [];
-const frontCageScratch: CageSegment[] = [];
+/**
+ * Minion presentation.
+ *
+ * Every archetype is separable by silhouette AND value, carries a crisp light rim so it pops off the
+ * dark arena, and stays inside the minion-logic palette (cyan/blue; red only for contact-lethal types,
+ * violet only for the pogo-safe Hymn Nail). Spawns materialise inside a cyan wireframe cage with a
+ * rising scanline — never yellow (yellow is reserved for live warnings, e.g. a minion's attack wind-up).
+ *
+ * Hot path is allocation-free: shape outlines are module constants, profiles are static per type,
+ * geometry is cached per profile, colours are constant strings.
+ */
 
-const getShapePoints = (family: ShapeFamily): {x: number, y: number}[] => {
-    switch(family) {
-        case "triangle": return [{x: 0, y: -0.58}, {x: 0.5, y: 0.28}, {x: -0.5, y: 0.28}];
-        case "diamond": return [{x:0,y:-0.5},{x:0.5,y:0},{x:0,y:0.5},{x:-0.5,y:0}];
-        case "kite": return [{x:0,y:-0.5},{x:0.4,y:-0.1},{x:0,y:0.5},{x:-0.4,y:-0.1}];
-        case "needle": return [{x:0,y:-0.5},{x:0.15,y:0},{x:0,y:0.5},{x:-0.15,y:0}];
-        case "hex": return Array.from({length: 6}, (_, i) => ({ x: Math.cos(i * Math.PI / 3) * 0.5, y: Math.sin(i * Math.PI / 3) * 0.5 }));
-        case "saw": return Array.from({length: 16}, (_, i) => {
-            const r = i % 2 === 0 ? 0.52 : 0.33;
-            return { x: Math.cos(i * Math.PI / 8) * r, y: Math.sin(i * Math.PI / 8) * r };
-        });
-        case "orb":
-        case "blister": return Array.from({length: 10}, (_, i) => {
-            const wobble = family === "blister" ? 1 + Math.sin(i * 2.1) * 0.09 : 1;
-            return { x: Math.cos(i * Math.PI / 5) * 0.45 * wobble, y: Math.sin(i * Math.PI / 5) * 0.45 * wobble };
-        });
-        default: return [{x:-0.5,y:-0.5},{x:0.5,y:-0.5},{x:0.5,y:0.5},{x:-0.5,y:0.5}]; // corrupted-box fallback
-    }
+type Pt = { x: number; y: number };
+const TAU = Math.PI * 2;
+const SPAWN_TIME = 1.2;
+
+const hexFlat = (r: number): Pt[] => Array.from({ length: 6 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 3) * r, y: Math.sin((i * Math.PI) / 3) * r }));
+
+const SHAPES: Record<ShapeFamily, ReadonlyArray<Pt>> = {
+  "triangle": [{ x: 0, y: -0.58 }, { x: 0.5, y: 0.3 }, { x: -0.5, y: 0.3 }],
+  "diamond": [{ x: 0, y: -0.5 }, { x: 0.5, y: 0 }, { x: 0, y: 0.5 }, { x: -0.5, y: 0 }],
+  "kite": [{ x: 0, y: -0.5 }, { x: 0.44, y: -0.12 }, { x: 0, y: 0.5 }, { x: -0.44, y: -0.12 }],
+  "spiked-kite": [
+    { x: 0, y: -0.5 }, { x: 0.18, y: -0.22 }, { x: 0.56, y: -0.16 }, { x: 0.22, y: 0.02 },
+    { x: 0, y: 0.5 }, { x: -0.22, y: 0.02 }, { x: -0.56, y: -0.16 }, { x: -0.18, y: -0.22 },
+  ],
+  "needle": [{ x: 0, y: -0.5 }, { x: 0.17, y: 0 }, { x: 0, y: 0.5 }, { x: -0.17, y: 0 }],
+  "twin-needle": [{ x: 0, y: -0.5 }, { x: 0.2, y: 0.04 }, { x: 0, y: 0.5 }, { x: -0.2, y: 0.04 }],
+  "hex": hexFlat(0.5),
+  "shield": [
+    { x: 0, y: -0.52 }, { x: 0.44, y: -0.3 }, { x: 0.44, y: 0.3 }, { x: 0, y: 0.52 }, { x: -0.44, y: 0.3 }, { x: -0.44, y: -0.3 },
+  ],
+  "dart": [{ x: 0.62, y: 0 }, { x: -0.36, y: -0.46 }, { x: -0.12, y: -0.04 }, { x: -0.44, y: 0.3 }],
+  "saw": Array.from({ length: 16 }, (_, i) => {
+    const r = i % 2 === 0 ? 0.52 : 0.33;
+    return { x: Math.cos((i * Math.PI) / 8) * r, y: Math.sin((i * Math.PI) / 8) * r };
+  }),
+  "orb": Array.from({ length: 10 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 5) * 0.45, y: Math.sin((i * Math.PI) / 5) * 0.45 })),
+  "blister": Array.from({ length: 12 }, (_, i) => {
+    const wobble = 1 + Math.sin(i * 2.1) * 0.1 + Math.cos(i * 3.3) * 0.05;
+    return { x: Math.cos((i * Math.PI) / 6) * 0.5 * wobble, y: Math.sin((i * Math.PI) / 6) * 0.46 * wobble };
+  }),
+  // Corrupted box / cage / platform fall back to a sheared, chamfered block (never a perfect square).
+  "corrupted-box": [
+    { x: -0.42, y: -0.5 }, { x: 0.5, y: -0.46 }, { x: 0.5, y: 0.5 }, { x: -0.5, y: 0.46 }, { x: -0.5, y: -0.4 },
+  ],
+  "cage": [{ x: -0.42, y: -0.5 }, { x: 0.5, y: -0.46 }, { x: 0.5, y: 0.5 }, { x: -0.5, y: 0.46 }],
+  "organic-platform": hexFlat(0.5),
+  "perfect-square": [{ x: -0.42, y: -0.5 }, { x: 0.5, y: -0.46 }, { x: 0.5, y: 0.5 }, { x: -0.5, y: 0.46 }],
 };
 
-const drawRoleGlyph = (ctx: CanvasRenderingContext2D, family: ShapeFamily, facing: number, localY: number, width: number, height: number) => {
-    ctx.save();
-    ctx.fillStyle = "rgba(3, 5, 8, 0.78)";
-    ctx.strokeStyle = "rgba(255,255,255,0.16)";
-    ctx.lineWidth = 1;
-    if (family === "needle" || family === "kite") {
-        ctx.beginPath();
-        ctx.moveTo(facing * 3, localY - height * 0.28);
-        ctx.lineTo(facing * 10, localY);
-        ctx.lineTo(facing * 3, localY + height * 0.28);
-        ctx.stroke();
-    } else if (family === "diamond" || family === "hex") {
-        ctx.fillRect(facing * 6 - 2, localY - 8, 4, 4);
-        ctx.fillRect(-facing * 4 - 1.5, localY + 4, 3, 3);
-    } else if (family === "blister" || family === "corrupted-box") {
-        ctx.beginPath();
-        ctx.arc(-width * 0.15, localY - 4, 4, 0, Math.PI * 2);
-        ctx.arc(width * 0.18, localY + 5, 5, 0, Math.PI * 2);
-        ctx.fill();
-    } else {
-        ctx.fillRect(facing * 6.4 - 1.6, localY - 9.6, 4.8, 3.2);
-    }
-    ctx.restore();
+interface MinionStyle {
+  /** Light rim drawn as a silhouette outline behind the lit body. */
+  rim: string;
+  /** Accent for glyphs (eyes, lenses, cores). */
+  accent: string;
+  /** Rim stroke width (px) — doubles as the visual weight of the outline. */
+  rimWidth: number;
+}
+
+const STYLES: Record<MinionType, MinionStyle> = {
+  TURRET: { rim: "hsl(192, 100%, 80%)", accent: "hsl(186, 100%, 72%)", rimWidth: 4 },
+  LANCER: { rim: "hsl(210, 100%, 82%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4 },
+  FLYER: { rim: "hsl(186, 100%, 88%)", accent: "hsl(186, 100%, 80%)", rimWidth: 3.5 },
+  SHIELDER: { rim: "hsl(190, 90%, 74%)", accent: "hsl(188, 100%, 88%)", rimWidth: 4.5 },
+  PIT_LANCER: { rim: "hsl(356, 100%, 66%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4.5 },
+  COMPASS_WASP: { rim: "hsl(186, 100%, 90%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4 },
+  CLAMPJAW: { rim: "hsl(228, 80%, 82%)", accent: "hsl(228, 100%, 90%)", rimWidth: 4.5 },
+  HYMN_NAIL: { rim: "hsl(288, 100%, 84%)", accent: "hsl(288, 100%, 92%)", rimWidth: 4 },
+  BLISTER_OX: { rim: "hsl(226, 70%, 80%)", accent: "hsl(226, 100%, 88%)", rimWidth: 5 },
+  BELL_HAMMER: { rim: "hsl(10, 100%, 74%)", accent: "hsl(0, 0%, 100%)", rimWidth: 4.5 },
+  SHARD_CHOIR: { rim: "hsl(186, 100%, 86%)", accent: "hsl(0, 0%, 100%)", rimWidth: 3.5 },
 };
+const DEFAULT_STYLE: MinionStyle = { rim: "hsl(192, 100%, 80%)", accent: "hsl(186, 100%, 80%)", rimWidth: 4 };
+
+const WARN_RIM = "hsl(50, 100%, 62%)";
+const WARN_LINE = "hsla(50, 100%, 62%, 0.85)";
+const FLASH = "#ffffff";
+const CAGE = "hsl(188, 100%, 66%)";
+const CAGE_HOLO = "hsl(188, 100%, 70%)";
+const SOCKET = "rgba(4, 8, 14, 0.85)";
+const SHIELD_BACK = "hsl(200, 70%, 16%)";
+const LANCE_BODY = "hsl(356, 92%, 60%)";
+const LINE_DASH: number[] = [6, 5];
+const NO_DASH: number[] = [];
+
+const geometryCache = new WeakMap<VisualProfile, Geometry>();
+
+function geometryFor(profile: VisualProfile): Geometry {
+  let geom = geometryCache.get(profile);
+  if (geom) return geom;
+  const depth = 0.4 + profile.weight * 0.28;
+  if (profile.shapeFamily === "corrupted-box") {
+    geom = R3.getCorruptedBoxGeometry("minion-" + profile.shapeFamily, profile.corruption, profile.phaseOffset + 7, profile.danger > 0.5 ? 1 : 2);
+  } else if (profile.shapeFamily === "saw") {
+    geom = R3.getRadialGeometry("minion-saw", profile.spikeCount || 8, 0.62, profile.phaseOffset, 0.44);
+  } else {
+    geom = R3.buildPrism(SHAPES[profile.shapeFamily], depth);
+  }
+  geometryCache.set(profile, geom);
+  return geom;
+}
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const easeOut = (v: number) => 1 - Math.pow(1 - clamp01(v), 3);
 
 export class MinionVisuals {
-    static draw(ctx: CanvasRenderingContext2D, minion: BaseMinion, alpha: number): void {
-        if (minion.isDead) return;
-        const alphaVal = alpha !== undefined ? alpha : 1.0;
-        const drawX = minion.previousPosition.x + (minion.position.x - minion.previousPosition.x) * alphaVal;
-        const drawY = minion.previousPosition.y + (minion.position.y - minion.previousPosition.y) * alphaVal;
-        const nowTime = performance.now();
-        
-        backCageScratch.length = 0;
-        frontCageScratch.length = 0;
-        const totalSpawnTime = 1.2;
-        const elapsedTime = totalSpawnTime - minion.spawnTimer;
-        const spawnPct = Math.max(0, Math.min(1.0, elapsedTime / totalSpawnTime));
+  static draw(ctx: CanvasRenderingContext2D, minion: BaseMinion, alpha: number): void {
+    if (minion.isDead) return;
+    const a = alpha !== undefined ? alpha : 1.0;
+    const drawX = minion.previousPosition.x + (minion.position.x - minion.previousPosition.x) * a;
+    const drawY = minion.previousPosition.y + (minion.position.y - minion.previousPosition.y) * a;
+    const time = performance.now() * 0.001;
 
-        ctx.save();
-        if (minion.isSpawning) {
-            const profile = minion.getVisualProfile();
-            const points = getShapePoints(profile.shapeFamily);
-            const sides = points.length;
-            const H = minion.size.height;
-            const W = minion.size.width;
-            const R = W * 0.72;
-            const rotation = nowTime * 0.005;
-            const hBottom = (H / 2) - (H / 2) * (1.0 - spawnPct);
-            const hTop = (H / 2) + (H / 2) * (1.0 - spawnPct);
-            const ringHeights = [hBottom, (hBottom + hTop) / 2, hTop];
-            
-            const boss = minion.world.boss;
-            const phase = boss ? (boss as Boss).currentPhase || 1 : 1;
-            let mColor = `hsla(194, 62%, 52%, ${0.85})`;
-            if (phase === 2) mColor = `hsla(45, 100%, 60%, ${0.85})`;
-            else if (phase === 3) mColor = `hsla(350, 82%, 58%, ${0.85})`;
+    const profile = minion.getVisualProfile();
+    const style = STYLES[minion.minionType] ?? DEFAULT_STYLE;
+    const W = minion.size.width;
+    const H = minion.size.height;
+    const spawning = minion.isSpawning;
+    const spawnPct = spawning ? clamp01((SPAWN_TIME - minion.spawnTimer) / SPAWN_TIME) : 1;
 
-            for (let rIdx = 0; rIdx < ringHeights.length; rIdx++) {
-                const hHeight = ringHeights[rIdx];
-                const dir = rIdx % 2 === 0 ? 1 : -1;
-                const ringRotation = rotation * dir;
-                for (let i = 0; i < sides; i++) {
-                    const p1 = points[i];
-                    const p2 = points[(i + 1) % sides];
-                    const x1 = p1.x * R * 2; const y1 = -hHeight + p1.y * R * 0.5;
-                    const x2 = p2.x * R * 2; const y2 = -hHeight + p2.y * R * 0.5;
-                    const thetaMid = ((i + 0.5) * Math.PI * 2) / sides + ringRotation;
-                    const isBehind = TrigLUT.sin(thetaMid) < 0;
-                    const segment = { x1, y1, x2, y2, color: mColor, width: 1.5 };
-                    if (isBehind) backCageScratch.push(segment); else frontCageScratch.push(segment);
-                }
-            }
-        }
+    ctx.save();
+    ctx.translate(drawX, drawY + H / 2);
 
-        const feetY = drawY + minion.size.height / 2;
-        ctx.translate(drawX, feetY);
-        ctx.rotate(minion.previousRotation + (minion.rotation - minion.previousRotation) * alphaVal);
+    if (spawning) this.drawCage(ctx, profile.shapeFamily, W, H, spawnPct, time, true);
 
-        if (minion.isSpawning) {
-            ctx.save();
-            ctx.shadowBlur = 10; ctx.lineCap = "round";
-            for (const seg of backCageScratch) { ctx.strokeStyle = seg.color; ctx.lineWidth = seg.width; ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke(); }
-            ctx.restore();
-        }
+    ctx.save();
+    ctx.rotate(minion.previousRotation + (minion.rotation - minion.previousRotation) * a);
 
-        ctx.save();
-        if (minion.isSpawning) {
-            ctx.globalAlpha = spawnPct;
-        } else if (minion.isDying) {
-            const pct = minion.dissolveTimer / 0.5;
-            ctx.globalAlpha = pct;
-            ctx.translate(0, -minion.size.height / 2);
-            ctx.scale(pct, pct);
-            ctx.translate(0, minion.size.height / 2);
-        }
-
-        const profile = minion.getVisualProfile();
-        const points = getShapePoints(profile.shapeFamily);
-        const geom = profile.shapeFamily === "corrupted-box"
-            ? Software3DRenderer.getCorruptedBoxGeometry(minion.id, profile.corruption, profile.phaseOffset + minion.size.width, profile.danger > 0.5 ? 1 : 0)
-            : profile.shapeFamily === "saw"
-              ? Software3DRenderer.getRadialGeometry(minion.id + "-saw", profile.spikeCount || 8, 0.62, profile.phaseOffset, 0.44)
-              : Software3DRenderer.getPrismGeometry(minion.id + "-geom-" + profile.shapeFamily, points, 0.4 + profile.weight * 0.28);
-        
-        const yaw = 0.15 * minion.facingDirection + (minion.velocity.x / 450) * 0.35;
-        const pitch = 0.08 + (minion.velocity.y / 1000) * 0.22;
-        const pivotY = minion.squashPivot === "feet" ? "feet" : "center";
-        const posY = pivotY === "feet" ? 0 : -minion.size.height / 2;
-        const localY = minion.squashPivot === "feet" ? -minion.size.height / 2 : 0;
-
-        let baseColor = minion.minionColor;
-        if (minion.health.isFlashing()) baseColor = "hsl(0, 0%, 100%)";
-        else if (minion.attackState === "TELEGRAPH") baseColor = "hsl(45, 100%, 50%)";
-
-        const roll = profile.spinRate !== 0 ? nowTime * 0.001 * profile.spinRate : 0;
-        Software3DRenderer.drawGeometry(ctx, geom, 0, posY, minion.size.width, minion.size.height, minion.visualScale.x, minion.visualScale.y, yaw, pitch, roll, baseColor, 1.0, pivotY);
-
-        drawRoleGlyph(ctx, profile.shapeFamily, minion.facingDirection, localY, minion.size.width, minion.size.height);
-        ctx.restore();
-
-        if (minion.isSpawning) {
-            ctx.save();
-            ctx.shadowBlur = 10; ctx.lineCap = "round";
-            for (const seg of frontCageScratch) { ctx.strokeStyle = seg.color; ctx.lineWidth = seg.width; ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke(); }
-            ctx.restore();
-        }
-        ctx.restore();
+    if (minion.isDying) {
+      const pct = clamp01(minion.dissolveTimer / 0.5);
+      ctx.globalAlpha = pct;
+      ctx.translate(0, -H / 2);
+      ctx.scale(pct, pct);
+      ctx.translate(0, H / 2);
     }
+
+    if (spawning) {
+      // Holographic preview of the silhouette above the scanline; solid matter below it.
+      const scanY = -H * easeOut(spawnPct * 1.05);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-W * 2, -H * 2, W * 4, H * 2 + scanY);
+      ctx.clip();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.18 + 0.12 * Math.sin(time * 30);
+      this.drawBody(ctx, minion, profile, style, time, W, H, CAGE_HOLO, true);
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-W * 2, scanY, W * 4, H * 3);
+      ctx.clip();
+      ctx.globalAlpha *= 0.5 + 0.5 * spawnPct;
+      this.drawBody(ctx, minion, profile, style, time, W, H, null, false);
+      ctx.restore();
+    } else {
+      this.drawBody(ctx, minion, profile, style, time, W, H, null, false);
+    }
+    ctx.restore();
+
+    if (spawning) this.drawCage(ctx, profile.shapeFamily, W, H, spawnPct, time, false);
+    ctx.restore();
+  }
+
+  /** Rim + lit body + glyphs. `flatColor` draws a flat hologram silhouette instead. */
+  private static drawBody(
+    ctx: CanvasRenderingContext2D, minion: BaseMinion, profile: VisualProfile, style: MinionStyle,
+    time: number, W: number, H: number, flatColor: string | null, holoOnly: boolean
+  ) {
+    const geom = geometryFor(profile);
+    const family = profile.shapeFamily;
+    // Spinning shapes turn about their own centre (rolling about the feet would swing the body around).
+    const feet = minion.squashPivot === "feet" && profile.spinRate === 0 && family !== "dart";
+    const pivotY: "center" | "feet" = feet ? "feet" : "center";
+    const posY = feet ? 0 : -H / 2;
+    const sx = minion.visualScale.x;
+    const sy = minion.visualScale.y;
+
+    let yaw = 0.15 * minion.facingDirection + (minion.velocity.x / 450) * 0.35;
+    let pitch = 0.08 + (minion.velocity.y / 1000) * 0.22;
+    let roll = profile.spinRate !== 0 ? time * profile.spinRate + profile.phaseOffset : 0;
+    if (family === "dart") {
+      // The wasp always points along its flight path (agitated wobble on top).
+      const vx = minion.velocity.x;
+      const vy = minion.velocity.y;
+      const heading = vx * vx + vy * vy > 400 ? Math.atan2(vy, vx) : minion.facingDirection >= 0 ? 0 : Math.PI;
+      roll = heading + Math.sin(time * 22) * 0.12;
+      yaw = 0;
+      pitch = 0.1;
+    }
+
+    const flashing = minion.health.isFlashing();
+    const warning = minion.attackState === "TELEGRAPH" && !minion.isDying;
+    const strobe = warning && Math.sin(time * TAU * 10) > -0.2;
+
+    const twin = family === "twin-needle";
+    const partW = twin ? W * 0.5 : W;
+    const offsets = twin ? 2 : 1;
+
+    for (let k = 0; k < offsets; k++) {
+      const ox = twin ? (k === 0 ? -W * 0.22 : W * 0.22) : 0;
+      const oy = twin ? (k === 0 ? 3 : -3) : 0;
+      if (flatColor) {
+        R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, flatColor, 1, pivotY, 2);
+        continue;
+      }
+      const rim = flashing ? FLASH : strobe ? WARN_RIM : style.rim;
+      R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, rim, 1, pivotY, warning ? style.rimWidth + 2 : style.rimWidth);
+      if (flashing) {
+        R3.drawSilhouette(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, FLASH, 1, pivotY, 1);
+      } else {
+        R3.drawGeometry(ctx, geom, ox, posY + oy, partW, H, sx, sy, yaw, pitch, roll, minion.minionColor, 1.0, pivotY);
+      }
+    }
+
+    if (!holoOnly && !flashing) this.drawGlyph(ctx, minion, style, time, W, H, warning, strobe);
+  }
+
+  private static drawGlyph(
+    ctx: CanvasRenderingContext2D, minion: BaseMinion, style: MinionStyle, time: number,
+    W: number, H: number, warning: boolean, strobe: boolean
+  ) {
+    const facing = minion.facingDirection >= 0 ? 1 : -1;
+    // The draw origin is always the feet; glyphs anchor on the body centre.
+    const midY = -H / 2;
+    const type = minion.minionType;
+    ctx.save();
+    switch (type) {
+      case "TURRET": {
+        // Tracking lens: aims at the player; yellow + aim line only while winding up a burst.
+        const player = minion.world.player;
+        let ax = facing;
+        let ay = 0;
+        if (player) {
+          const dx = player.position.x - minion.position.x;
+          const dy = player.position.y - minion.position.y;
+          const d = Math.hypot(dx, dy) || 1;
+          ax = dx / d;
+          ay = dy / d;
+        }
+        const lx = ax * 5;
+        const ly = midY + ay * 5;
+        ctx.fillStyle = SOCKET;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 7.5, 0, TAU);
+        ctx.fill();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = warning ? WARN_RIM : style.accent;
+        ctx.beginPath();
+        ctx.arc(lx + ax * 1.5, ly + ay * 1.5, 4, 0, TAU);
+        ctx.fill();
+        drawGlow(ctx, warning ? "telegraph" : "minion", lx, ly, 16);
+        if (warning && strobe) {
+          ctx.strokeStyle = WARN_LINE;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash(LINE_DASH);
+          ctx.beginPath();
+          ctx.moveTo(lx + ax * 10, ly + ay * 10);
+          ctx.lineTo(lx + ax * 120, ly + ay * 120);
+          ctx.stroke();
+          ctx.setLineDash(NO_DASH);
+        }
+        break;
+      }
+      case "LANCER":
+      case "PIT_LANCER": {
+        // Visor slit facing forward.
+        ctx.fillStyle = SOCKET;
+        ctx.fillRect(facing > 0 ? 1 : -11, midY - 9, 10, 5);
+        ctx.fillStyle = style.accent;
+        ctx.fillRect(facing > 0 ? 4 : -9, midY - 8, 5, 3);
+        const lance = minion.getExtendedHitbox ? minion.getExtendedHitbox() : null;
+        const lanceY = midY - 9.6;
+        if (lance) {
+          // The lance hitbox is real: draw exactly what can hit (body edge -> 80px).
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = LANCE_BODY;
+          ctx.beginPath();
+          ctx.moveTo(facing * (W / 2 - 2), lanceY - 5);
+          ctx.lineTo(facing * 80, lanceY);
+          ctx.lineTo(facing * (W / 2 - 2), lanceY + 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = FLASH;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(facing * (W / 2), lanceY);
+          ctx.lineTo(facing * 80, lanceY);
+          ctx.stroke();
+        } else if (warning && type === "LANCER") {
+          ctx.strokeStyle = WARN_LINE;
+          ctx.lineWidth = 2;
+          ctx.setLineDash(LINE_DASH);
+          ctx.beginPath();
+          ctx.moveTo(facing * (W / 2 + 2), lanceY);
+          ctx.lineTo(facing * 80, lanceY);
+          ctx.stroke();
+          ctx.setLineDash(NO_DASH);
+        }
+        break;
+      }
+      case "SHIELDER": {
+        // Thick luminous front plate (a tower shield): the face that blocks.
+        const px = facing * (W / 2 + 3);
+        const ph = H * 0.96;
+        ctx.fillStyle = SHIELD_BACK;
+        ctx.strokeStyle = style.rim;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(px - 6, midY - ph / 2 + 4);
+        ctx.lineTo(px, midY - ph / 2);
+        ctx.lineTo(px + 6, midY - ph / 2 + 4);
+        ctx.lineTo(px + 6, midY + ph / 2 - 4);
+        ctx.lineTo(px, midY + ph / 2);
+        ctx.lineTo(px - 6, midY + ph / 2 - 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = style.accent;
+        ctx.fillRect(px - 2, midY - ph * 0.4, 4, ph * 0.8);
+        drawGlow(ctx, "minion", px, midY, 26);
+        break;
+      }
+      case "COMPASS_WASP": {
+        // Bright stinger eye at the nose + engine trail along the heading.
+        const vx = minion.velocity.x;
+        const vy = minion.velocity.y;
+        const sp = Math.hypot(vx, vy);
+        const hx = sp > 20 ? vx / sp : facing;
+        const hy = sp > 20 ? vy / sp : 0;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = style.rim;
+        ctx.lineCap = "round";
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.55;
+        const trail = Math.min(46, 12 + sp * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(-hx * W * 0.4, midY - hy * W * 0.4);
+        ctx.lineTo(-hx * (W * 0.4 + trail), midY - hy * (W * 0.4 + trail));
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = FLASH;
+        ctx.beginPath();
+        ctx.arc(hx * W * 0.22, midY + hy * W * 0.22, 2.6, 0, TAU);
+        ctx.fill();
+        break;
+      }
+      case "FLYER": {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = warning ? WARN_RIM : style.accent;
+        ctx.beginPath();
+        ctx.arc(0, midY, 3.5, 0, TAU);
+        ctx.fill();
+        drawGlow(ctx, warning ? "telegraph" : "minion", 0, midY, 18);
+        break;
+      }
+      case "SHARD_CHOIR": {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = style.accent;
+        ctx.beginPath();
+        ctx.arc(0, midY + 2, 2.6, 0, TAU);
+        ctx.fill();
+        drawGlow(ctx, "minion", 0, midY + 2, 14);
+        break;
+      }
+      case "CLAMPJAW":
+      case "BLISTER_OX": {
+        ctx.fillStyle = SOCKET;
+        ctx.beginPath();
+        ctx.arc(facing * W * 0.18, midY - H * 0.12, 4, 0, TAU);
+        ctx.arc(-facing * W * 0.08, midY + H * 0.1, 5, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = style.accent;
+        ctx.beginPath();
+        ctx.arc(facing * W * 0.18 + facing, midY - H * 0.12, 1.8, 0, TAU);
+        ctx.fill();
+        break;
+      }
+      case "HYMN_NAIL": {
+        // Pogo cue: a violet chevron hovering above (safe to strike from above).
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = style.rim;
+        ctx.lineWidth = 2;
+        const bob = Math.sin(time * 5) * 2;
+        ctx.beginPath();
+        ctx.moveTo(-6, midY - H / 2 - 12 + bob);
+        ctx.lineTo(0, midY - H / 2 - 7 + bob);
+        ctx.lineTo(6, midY - H / 2 - 12 + bob);
+        ctx.stroke();
+        break;
+      }
+      case "BELL_HAMMER": {
+        ctx.fillStyle = SOCKET;
+        ctx.fillRect(-W * 0.36, midY - 3, W * 0.72, 6);
+        ctx.fillStyle = style.accent;
+        ctx.fillRect(facing * W * 0.12 - 3, midY - 1.5, 6, 3);
+        break;
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Cyan wireframe cage: three outline rings (feet / mid / crown) that spin down and contract onto
+   * the silhouette, joined by struts, with a rising scanline and corner brackets snapping in.
+   * Drawn in two passes (behind / in front of the body) without any per-frame allocation.
+   */
+  private static drawCage(ctx: CanvasRenderingContext2D, family: ShapeFamily, W: number, H: number, p: number, time: number, back: boolean) {
+    const pts = SHAPES[family];
+    const n = pts.length;
+    // 0 -> 0.7: rings spin down and contract onto the body; then locked, brackets snap in, and the cage flashes out.
+    const c0 = clamp01(p / 0.7);
+    const close = c0 * c0 * (3 - 2 * c0);
+    const R = Math.max(W, H * 0.85) * (2.0 - 0.92 * close);
+    const flatten = 0.32;
+    const spin = (1 - close) * 6 + time * 0.5;
+    const reveal = clamp01(p * 2.2);
+    const outro = p > 0.93 ? (1 - p) / 0.07 : 1;
+    const ringSpan = H * (0.3 + 0.7 * close);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = CAGE;
+    ctx.fillStyle = CAGE;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = (back ? 0.45 : 1) * reveal * outro;
+    ctx.lineWidth = back ? 1.4 : 2.2;
+
+    ctx.beginPath();
+    for (let ring = 0; ring < 3; ring++) {
+      const ringY = -ringSpan * (ring / 2) - (H - ringSpan) * 0.5;
+      const dir = ring % 2 === 0 ? 1 : -1;
+      const rot = spin * dir + ring * 0.4;
+      const cr = Math.cos(rot);
+      const sr = Math.sin(rot);
+      const nextY = -ringSpan * ((ring + 1) / 2) - (H - ringSpan) * 0.5;
+      const rot2 = spin * -dir + (ring + 1) * 0.4;
+      const c2 = Math.cos(rot2);
+      const s2 = Math.sin(rot2);
+      for (let i = 0; i < n; i++) {
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % n];
+        // Rotate the outline in the ground plane; z decides front/back.
+        const x1 = (p1.x * cr - p1.y * sr) * R;
+        const z1 = p1.x * sr + p1.y * cr;
+        const x2 = (p2.x * cr - p2.y * sr) * R;
+        const z2 = p2.x * sr + p2.y * cr;
+        const isBack = z1 + z2 < 0;
+        if (isBack !== back) continue;
+        ctx.moveTo(x1, ringY + z1 * R * flatten);
+        ctx.lineTo(x2, ringY + z2 * R * flatten);
+        if (ring < 2) {
+          ctx.moveTo(x1, ringY + z1 * R * flatten);
+          ctx.lineTo((p1.x * c2 - p1.y * s2) * R, nextY + (p1.x * s2 + p1.y * c2) * R * flatten);
+        }
+      }
+    }
+    ctx.stroke();
+
+    if (!back) {
+      // Vertex nodes on the crown ring.
+      const rot = spin + 0.8;
+      const cr = Math.cos(rot);
+      const sr = Math.sin(rot);
+      const crownY = -ringSpan - (H - ringSpan) * 0.5;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const q = pts[i];
+        const x = (q.x * cr - q.y * sr) * R;
+        const z = q.x * sr + q.y * cr;
+        ctx.moveTo(x + 2.6, crownY + z * R * flatten);
+        ctx.arc(x, crownY + z * R * flatten, 2.6, 0, TAU);
+      }
+      ctx.fill();
+
+      // Rising scanline.
+      const scanY = -H * easeOut(p * 1.05);
+      ctx.globalAlpha = (1 - p * 0.5) * outro;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-R * 0.75, scanY);
+      ctx.lineTo(R * 0.75, scanY);
+      ctx.stroke();
+      ctx.globalAlpha = 0.7 * outro;
+      drawGlow(ctx, "minion", 0, scanY, R * 0.7);
+
+      // Corner brackets lock in.
+      if (p > 0.45) {
+        const k = easeOut((p - 0.45) / 0.35);
+        const bx = W * 0.5 + 10 + 16 * (1 - k);
+        const top = -H - 8 - 14 * (1 - k);
+        const bot = 6 + 14 * (1 - k);
+        const arm = 9;
+        ctx.globalAlpha = k * outro;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-bx, top + arm); ctx.lineTo(-bx, top); ctx.lineTo(-bx + arm, top);
+        ctx.moveTo(bx - arm, top); ctx.lineTo(bx, top); ctx.lineTo(bx, top + arm);
+        ctx.moveTo(bx, bot - arm); ctx.lineTo(bx, bot); ctx.lineTo(bx - arm, bot);
+        ctx.moveTo(-bx + arm, bot); ctx.lineTo(-bx, bot); ctx.lineTo(-bx, bot - arm);
+        ctx.stroke();
+      }
+
+      // Materialise flash as the cage releases.
+      if (p > 0.9) {
+        ctx.globalAlpha = (1 - Math.abs(p - 0.96) / 0.06) * 0.9;
+        drawGlow(ctx, "white", 0, -H / 2, Math.max(W, H) * 0.9);
+      }
+    }
+    ctx.restore();
+  }
 }

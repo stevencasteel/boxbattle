@@ -24,6 +24,8 @@ export type GameEventMap = {
   SPAWN_SPARKS: { x: number; y: number; angle: number; color?: string; radial?: boolean; count?: number; turbulence?: number; shape?: "spark" | "line" };
   SPAWN_DUST: { x: number; y: number; direction?: "horizontal" | "vertical" };
   SPAWN_BLAST: { x: number; y: number; color: string };
+  /** Composite one-shot effects (impact starbursts, explosion bursts, debris) built by the ParticleSystem. */
+  SPAWN_FX: { kind: FxKind; x: number; y: number; angle: number; color: string; scale: number };
   PLAYER_DROPPED: void;
   PLAYER_LANDED: void;
   HEAL_START: void;
@@ -75,6 +77,20 @@ export interface Rectangle {
   height: number;
 }
 
+/**
+ * Composite effect presets:
+ * - impact: melee/contact starburst (flash, ring, 10 additive streaks, chips in `color`)
+ * - burst: explosion (flash, double ring, streaks, embers)
+ * - pop: minion chain-pop on boss death (burst in `color` plus white-hot shell)
+ * - embers: slow rising/falling hot embers
+ * - debris: spinning shards with gravity
+ * - shockwave: launch ring for radial boss patterns (flash, expanding ring, radial streaks)
+ */
+export type FxKind = "impact" | "burst" | "pop" | "embers" | "debris" | "shockwave";
+
+export type ParticleShape = "spark" | "dust" | "ring" | "line" | "streak" | "flash" | "ember" | "shard";
+
+/** Pooled render particle. All fields are always populated by the ParticleSystem. */
 export interface Particle {
   x: number;
   y: number;
@@ -84,10 +100,21 @@ export interface Particle {
   size: number;
   life: number;
   maxLife: number;
-  shape: "spark" | "dust" | "ring" | "line";
-  drag?: number;
-  startColor?: string;
-  endColor?: string;
+  shape: ParticleShape;
+  drag: number;
+  startColor: string;
+  endColor: string;
+  /** Interned ColorBank ids for start/end colours (avoids string work while rendering). */
+  startColorId: number;
+  endColorId: number;
+  /** Downward acceleration in px/s^2. */
+  gravity: number;
+  rotation: number;
+  spin: number;
+  /** Ring/flash: final radius. Streak: length scale. */
+  radius: number;
+  /** Additive ("lighter") compositing. */
+  additive: boolean;
 }
 
 export interface ITransform {
@@ -221,6 +248,8 @@ export interface IEventBus {
   publishSpark(x: number, y: number, angle: number, color?: string, radial?: boolean, count?: number, shape?: "spark" | "line", turbulence?: number): void;
   publishDust(x: number, y: number, direction?: "horizontal" | "vertical"): void;
   publishBlast(x: number, y: number, color: string): void;
+  /** Zero-allocation SPAWN_FX helper. */
+  publishFx(kind: FxKind, x: number, y: number, angle: number, color: string, scale?: number): void;
 }
 
 export interface IAudioManager {

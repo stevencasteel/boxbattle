@@ -13,6 +13,9 @@ export class Camera {
   private static isDirectional = false;
 
   public static shake(amplitude: number, duration: number, dirX?: number, dirY?: number) {
+    // A weaker shake never cancels a stronger one that is still ringing.
+    const remaining = Camera.shakeTimer > 0 ? Camera.shakeAmplitude * (Camera.shakeTimer / Camera.shakeDuration) : 0;
+    if (remaining > amplitude) return;
     Camera.shakeAmplitude = amplitude;
     Camera.shakeDuration = duration;
     Camera.shakeTimer = duration;
@@ -31,8 +34,9 @@ export class Camera {
     }
   }
 
+  /** Freeze the simulation for `duration` seconds. Overlapping requests keep the longest freeze. */
   public static triggerHitStop(duration: number) {
-    Camera.hitStopTimer = duration;
+    Camera.hitStopTimer = Math.max(Camera.hitStopTimer, Math.min(0.25, duration));
   }
 
   // Fractional sine noise lookup to replace jerky Math.random() with coherent camera tremors
