@@ -526,6 +526,38 @@ function rubbleOf(i: number, n: number, out: Float32Array): void {
 
 const scratch = new Float32Array(4);
 
+/** Fragments that break off each slab as it tears free (thrown wider, landing beside it). */
+const FRAGS = 3;
+const fragX = new Float32Array(N * FRAGS);
+const fragY = new Float32Array(N * FRAGS);
+const fragVX = new Float32Array(N * FRAGS);
+const fragVY = new Float32Array(N * FRAGS);
+const fragR = new Float32Array(N * FRAGS);
+const fragFall = new Float32Array(N * FRAGS);
+for (let i = 0; i < N; i++) {
+  const s = SITES[i];
+  for (let f = 0; f < FRAGS; f++) {
+    const k = i * FRAGS + f;
+    const h1 = hash01(k, 83);
+    const h2 = hash01(k, 89);
+    const spread = (f - 1) * 0.5 + (h1 - 0.5) * 0.4;
+    fragR[k] = 4.5 + hash01(k, 97) * 5;
+    if (s.kind === 0) {
+      fragX[k] = s.c + spread * s.w * 0.6;
+      fragY[k] = ARENA_INNER.top + 4;
+      fragVX[k] = spread * 150;
+      fragVY[k] = 20 + h2 * 90;
+    } else {
+      const out = s.kind === 1 ? 1 : -1;
+      fragX[k] = s.kind === 1 ? ARENA_INNER.left + 2 : ARENA_INNER.right - 2;
+      fragY[k] = s.c + spread * s.w * 0.6;
+      fragVX[k] = out * (110 + h2 * 150);
+      fragVY[k] = -90 + spread * 140;
+    }
+    fragFall[k] = fallTime(fragY[k], fragVY[k], s.land - fragR[k], GRAVITY);
+  }
+}
+
 /**
  * Falling masonry, pouring grit, dust and the crumbling pit rim (drawn behind the entities, after
  * the platforms, inside the shake translate). Bounded: 10 slabs, ~10 loose stones, 4 grit streams,
@@ -557,8 +589,9 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
     const since = a - s.at;
     const flow = Math.max(0.42, 1 - since / 6) * Math.min(1, since / 0.15);
     const len = Math.min(s.land - ARENA_INNER.top - 4, 60 + since * 420);
-    ctx.globalAlpha = 0.46 * flow;
-    ctx.drawImage(veil, s.c - 7, ARENA_INNER.top, 14, len);
+    ctx.globalAlpha = 0.68 * flow;
+    ctx.drawImage(veil, s.c - 8, ARENA_INNER.top, 16, len);
+    ctx.drawImage(veil, s.c - 2, ARENA_INNER.top, 4, len * 0.8);
     for (let g = 0; g < GRAINS; g++) {
       const ph = (since / GRAIN_PERIOD + g / GRAINS) % 1;
       const tau = ph * GRAIN_PERIOD;
@@ -592,11 +625,28 @@ export function drawCollapseFalls(ctx: CanvasRenderingContext2D, fx: ArenaFX, ha
     }
   }
 
-  // ---- loose stones still dropping out of the open breaches (one at a time per breach) ----
+  // ---- fragments thrown off each slab as it tears free, then loose stones still dropping out of
+  //      the open breaches (one at a time per breach) ----
   ctx.globalAlpha = 1;
   let anyStone = false;
   for (let pass = 0; pass < 3; pass++) {
     ctx.beginPath();
+    for (let k = 0; k < N * FRAGS; k++) {
+      const tau = a - SITES[(k / FRAGS) | 0].at;
+      if (tau < 0 || tau > fragFall[k]) continue;
+      anyStone = true;
+      const r = fragR[k];
+      const x = fragX[k] + fragVX[k] * tau;
+      const y = fragY[k] + fragVY[k] * tau + 0.5 * GRAVITY * tau * tau;
+      const rot = hash01(k, 3) * TAU + tau * 8;
+      if (pass === 2) {
+        ctx.moveTo(x + Math.cos(rot) * r, y + Math.sin(rot) * r);
+        ctx.lineTo(x + Math.cos(rot + 1.7) * r * 0.8, y + Math.sin(rot + 1.7) * r * 0.8);
+      } else {
+        const off = pass === 0 ? 1.4 : 0;
+        stonePath(ctx, x + off, y + off, r, rot, hash01(k, 7));
+      }
+    }
     for (let i = 0; i < N; i++) {
       const s = SITES[i];
       const since = a - s.at - RUBBLE_DELAY;
