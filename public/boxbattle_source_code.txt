@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/22/2026, 10:23:50 PM
+ [SYSTEM] Generated: 12/22/2026, 10:27:43 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -654,7 +654,7 @@ Nobody else speaks. Every line is in [words.ts](../src/game/words.ts), and the f
 - **Slam**: up, over you, and down. The ground runs away from him on both sides.
 - **Lunge**: straight at where you were when it clicked.
 - **Chords, Chorale**: the organ fires in lanes, three at a time.
-- **Toss, Volley**: two of his points at once, or four of them one at a time, on the beat. Strike them back.
+- **Toss, Volley**: two of his points at once, or three of them one at a time. Strike them back.
 - **Halo**: five of them step off and circle him. In is a wall, and out is a door.
 - **Feint**: one skip, to get above you, and then the lunge.
 
@@ -667,7 +667,7 @@ The first is where you find out what bells are for, so it asks for one thing at 
 | 3     | Stakes, Slam        | Roll, Swing twice       | let him build you a way across the thorns                                          |
 | 4     | Halo, Swing twice   | Toss, Feint             | the ring breathes; strike his points back into him                                 |
 | 5     | Stakes, Chorale, Skip | Lunges                | chords and steps, from the two sides of a room with no middle                      |
-| 6     | Volley, Halo, Skip  | Swing, Chorale, Feint   | everything he has, over one ledge that sinks                                       |
+| 6     | Volley, Halo, Skip, Swing | Chorale, Feint    | everything he has, over one ledge that sinks                                       |
 
 He opens each fight with what is new about it, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
 
@@ -798,10 +798,10 @@ It is quiet while you stand. The band opens up as the shield comes off, plays ev
 
 | Bot            | 1   | 2   | 3   | 4   | 5   | 6   |
 | -------------- | --- | --- | --- | --- | --- | --- |
-| First minutes  | 0   | 3   | 4   | 5.5 | 8   | 6.5 |
-| First evening  | 0   | 1   | 2   | 3   | 4.5 | 5   |
-| Has the hang   | 0   | 0   | 0   | 0.5 | 0.5 | 1.5 |
-| Comfortable    | 0   | 0   | 0   | 0.5 | 0.5 | 0.5 |
+| First minutes  | 0   | 2.5 | 4.5 | 6.5 | 7.5 | 7.5 |
+| First evening  | 0   | 0.5 | 2.5 | 3.5 | 4.5 | 4.5 |
+| Has the hang   | 0   | 0   | 0   | 0   | 0.5 | 0.5 |
+| Comfortable    | 0   | 0   | 0   | 0   | 0.5 | 0   |
 
 The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.
 
@@ -2088,13 +2088,13 @@ export const ACTS: readonly Act[] = [
       shield("stars", "rose", [110, 580], [215, 670], [325, 590], [440, 690], [560, 690], [675, 590], [785, 670], [890, 580]),
     ],
     hush: [1.4, 0.9],
-    pace: 0.74,
+    pace: 0.64,
     bars: 3,
     hp: 6,
     open: 6.4,
     meek: false,
-    moves: ["volley", "halo", "skips"],
-    fury: ["swings", "chorale", "feint"],
+    moves: ["volley", "halo", "skips", "swings"],
+    fury: ["chorale", "feint"],
     aloof: [[260, 290], [500, 260], [740, 290]],
     spots: [[laneX(2.6), 560], [500, 640], [laneX(5.4), 560]],
     mood: "threeC",
@@ -6701,7 +6701,7 @@ export class King {
     organ: () => this.organ(4, 0.78),
     chorale: () => this.organ(3, 0.86),
     toss: () => this.toss(2, 2),
-    volley: () => this.volley(4),
+    volley: () => this.volley(3),
     feint: () => this.feint(),
     halo: () => this.halo(),
   };
@@ -7201,7 +7201,7 @@ export class King {
       let a = 0;
       let far = 0;
       yield* this.warn(
-        n ? 0.46 : 0.8,
+        n ? 0.7 : 0.9,
         () => {
           a = Math.atan2(g.player.y - this.y, g.player.x - this.x);
           // Just past you, wherever you are.
@@ -7301,13 +7301,13 @@ export class King {
     const span = 4.6;
     for (let t = 0; t < span; t += DT) {
       const u = t * this.tempo;
-      const open = Math.min(1, t / 0.4) * (0.5 - 0.5 * Math.cos(u * 2.6));
+      const open = Math.min(1, t / 0.4) * (0.5 - 0.5 * Math.cos(u * 2.2));
       const reach = this.r * 0.9 + 26 + open * 158;
-      this.tx += clamp(g.player.x - this.tx, -70, 70) * DT;
-      this.ty += clamp(Math.min(600, g.player.y) - this.ty, -50, 50) * DT;
+      this.tx += clamp(g.player.x - this.tx, -45, 45) * DT;
+      this.ty += clamp(Math.min(600, g.player.y) - this.ty, -30, 30) * DT;
       mine.forEach((s, i) => {
         if (s.mode !== "orbit") return;
-        const a = base + way * u * 1.75 + (i / mine.length) * TAU;
+        const a = base + way * u * 1.4 + (i / mine.length) * TAU;
         s.px = s.x;
         s.py = s.y;
         s.x = this.x + Math.cos(a) * reach;

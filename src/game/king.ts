@@ -415,7 +415,7 @@ export class King {
     organ: () => this.organ(4, 0.78),
     chorale: () => this.organ(3, 0.86),
     toss: () => this.toss(2, 2),
-    volley: () => this.volley(4),
+    volley: () => this.volley(3),
     feint: () => this.feint(),
     halo: () => this.halo(),
   };
@@ -915,7 +915,7 @@ export class King {
       let a = 0;
       let far = 0;
       yield* this.warn(
-        n ? 0.46 : 0.8,
+        n ? 0.7 : 0.9,
         () => {
           a = Math.atan2(g.player.y - this.y, g.player.x - this.x);
           // Just past you, wherever you are.
@@ -1015,13 +1015,13 @@ export class King {
     const span = 4.6;
     for (let t = 0; t < span; t += DT) {
       const u = t * this.tempo;
-      const open = Math.min(1, t / 0.4) * (0.5 - 0.5 * Math.cos(u * 2.6));
+      const open = Math.min(1, t / 0.4) * (0.5 - 0.5 * Math.cos(u * 2.2));
       const reach = this.r * 0.9 + 26 + open * 158;
-      this.tx += clamp(g.player.x - this.tx, -70, 70) * DT;
-      this.ty += clamp(Math.min(600, g.player.y) - this.ty, -50, 50) * DT;
+      this.tx += clamp(g.player.x - this.tx, -45, 45) * DT;
+      this.ty += clamp(Math.min(600, g.player.y) - this.ty, -30, 30) * DT;
       mine.forEach((s, i) => {
         if (s.mode !== "orbit") return;
-        const a = base + way * u * 1.75 + (i / mine.length) * TAU;
+        const a = base + way * u * 1.4 + (i / mine.length) * TAU;
         s.px = s.x;
         s.py = s.y;
         s.x = this.x + Math.cos(a) * reach;

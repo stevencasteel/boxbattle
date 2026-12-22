@@ -133,7 +133,7 @@ Nobody else speaks. Every line is in [words.ts](../src/game/words.ts), and the f
 - **Slam**: up, over you, and down. The ground runs away from him on both sides.
 - **Lunge**: straight at where you were when it clicked.
 - **Chords, Chorale**: the organ fires in lanes, three at a time.
-- **Toss, Volley**: two of his points at once, or four of them one at a time, on the beat. Strike them back.
+- **Toss, Volley**: two of his points at once, or three of them one at a time. Strike them back.
 - **Halo**: five of them step off and circle him. In is a wall, and out is a door.
 - **Feint**: one skip, to get above you, and then the lunge.
 
@@ -146,7 +146,7 @@ The first is where you find out what bells are for, so it asks for one thing at 
 | 3     | Stakes, Slam        | Roll, Swing twice       | let him build you a way across the thorns                                          |
 | 4     | Halo, Swing twice   | Toss, Feint             | the ring breathes; strike his points back into him                                 |
 | 5     | Stakes, Chorale, Skip | Lunges                | chords and steps, from the two sides of a room with no middle                      |
-| 6     | Volley, Halo, Skip  | Swing, Chorale, Feint   | everything he has, over one ledge that sinks                                       |
+| 6     | Volley, Halo, Skip, Swing | Chorale, Feint    | everything he has, over one ledge that sinks                                       |
 
 He opens each fight with what is new about it, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
 
@@ -277,10 +277,10 @@ It is quiet while you stand. The band opens up as the shield comes off, plays ev
 
 | Bot            | 1   | 2   | 3   | 4   | 5   | 6   |
 | -------------- | --- | --- | --- | --- | --- | --- |
-| First minutes  | 0   | 3   | 4   | 5.5 | 8   | 6.5 |
-| First evening  | 0   | 1   | 2   | 3   | 4.5 | 5   |
-| Has the hang   | 0   | 0   | 0   | 0.5 | 0.5 | 1.5 |
-| Comfortable    | 0   | 0   | 0   | 0.5 | 0.5 | 0.5 |
+| First minutes  | 0   | 2.5 | 4.5 | 6.5 | 7.5 | 7.5 |
+| First evening  | 0   | 0.5 | 2.5 | 3.5 | 4.5 | 4.5 |
+| Has the hang   | 0   | 0   | 0   | 0   | 0.5 | 0.5 |
+| Comfortable    | 0   | 0   | 0   | 0   | 0.5 | 0   |
 
 The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.
 
