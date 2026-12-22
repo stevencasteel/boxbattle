@@ -3,16 +3,18 @@
  * before it, by finding a way to do it: once as fast as it can, and once with slow hands and no dash.
  *
  *   npm run build && npm run qa:roads
+ *   npm run qa:roads -- --road up     (or right, or down: a part of the work, to run side by side)
  */
 import path from "path";
 import { fileURLToPath } from "url";
-import { open } from "./browser.mjs";
+import { arg, open } from "./browser.mjs";
 
 const solver = path.join(path.dirname(fileURLToPath(import.meta.url)), "solver.js");
 const { page, errors, close } = await open();
 let failed = true;
 try {
-  const jobs = [[0, 4], [1, 3], [2, 3]].flatMap(([side, legs]) => Array.from({ length: legs }, (_, leg) => [side, leg]));
+  const only = ["up", "right", "down"].indexOf(arg("road", ""));
+  const jobs = [[0, 5], [1, 3], [2, 3]].filter(([side]) => only < 0 || side === only).flatMap(([side, legs]) => Array.from({ length: legs }, (_, leg) => [side, leg]));
   const found = await Promise.all(
     jobs.map(async ([side, leg]) => {
       const p = await page();

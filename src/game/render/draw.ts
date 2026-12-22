@@ -7,27 +7,26 @@ import { core, foe, king, player, points, shield, slash, square } from "./actors
 import { blob, halo, ink, over, print, sheet, wander } from "./ink";
 import { drawOrgan } from "./instruments";
 import { TAU, clamp, disc, easeOut, lerp, type Ctx } from "./pen";
-import { drawSheet, drawSky, isDay, prepare, printNext, type Look } from "./scenery";
+import { drawSheet, drawSky, fit, isDay, prepare, printNext, type Look } from "./scenery";
 import { bells, slabs, spikes, thorns, trail, wheels, type View } from "./stage";
 
 const FONT = '"Jost Variable", Futura, "Century Gothic", sans-serif';
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx, theme } = g;
+  fit(scale);
   ready(g);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = css(g.wall);
   ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.translate(fx.shakeX, fx.shakeY);
+  const [sx, sy] = [fx.shakeX, fx.shakeY].map((v) => Math.round(v * scale) / scale);
+  ctx.translate(sx, sy);
 
   const cx = lerp(g.cam.px, g.cam.x, alpha);
   const cy = lerp(g.cam.py, g.cam.y, alpha);
-  const look: Look = { cx, cy, time: g.time, sx: fx.shakeX, sy: fx.shakeY };
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(L - 6, T - 6, R - L + 12, SIZE);
-  ctx.clip();
+  const look: Look = { cx, cy, time: g.time, sx, sy };
+  // Nothing is clipped to the window. The wall goes on last, over whatever sticks out.
   through(ctx, g, (th) => room(ctx, g, th, look));
   // The flash is behind everyone: the world whites out and the figures stay sharp against it.
   if (fx.flash > 0) {
@@ -69,8 +68,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   motes(ctx, g, cx, cy, true);
   if (g.word && g.road) word(ctx, g);
   if (g.shutter > 0) shutters(ctx, g);
-  ctx.restore();
-  surround(ctx, g);
+  surround(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
 }
@@ -98,8 +96,11 @@ function ready(g: Game): void {
     printed = g.theme;
     prepare(g.theme, ...next(g.theme));
   }
-  if (g.scene !== "fight") printNext();
+  // In the middle of anything, only while the world is holding its breath.
+  const busy = g.scene === "fight" || g.scene === "path";
+  if (busy ? g.held : ++beat % 4 === 0) printNext();
 }
+let beat = 0;
 const ORDER: readonly Theme[] = [THEMES.light, ...ACTS.flatMap((a, i) => [a.theme, ...(ACTS[i + 1]?.corner === a.corner ? [] : PATHS[a.corner].themes)])];
 const next = (th: Theme): Theme[] => {
   const i = ORDER.indexOf(th);
@@ -190,8 +191,8 @@ function motes(ctx: Ctx, g: Game, cx: number, cy: number, front: boolean): void 
 /** The window: a hole cut in a thick board, so everything in it is inside something. */
 let depth: HTMLCanvasElement | null = null;
 let hole: Path2D | null = null;
-function surround(ctx: Ctx, g: Game): void {
-  if (!hole) {
+function surround(ctx: Ctx, g: Game, scale: number): void {
+  if (!hole || depth?.width !== Math.round(SIZE * scale)) {
     hole = new Path2D();
     hole.rect(-60, -60, SIZE + 120, SIZE + 120);
     const e = (q: number, k: number) => wander(q / 27 + k * 31) * 2.3;
@@ -201,16 +202,17 @@ function surround(ctx: Ctx, g: Game): void {
     for (let y = T; y < SIZE + 60; y += 24) hole.lineTo(R + e(y, 2), y);
     hole.lineTo(R, SIZE + 60);
     hole.closePath();
-    const [c, q] = sheet(SIZE, SIZE);
+    const [c, q] = sheet(SIZE * scale, SIZE * scale);
+    q.scale(scale, scale);
     // Its shadow, thickest under the edges the light comes over.
     for (const [blur, dx, dy, a] of [[26, 10, 16, 0.7], [90, 0, 0, 0.5]] as const) {
       q.save();
       q.clip(hole, "nonzero");
       q.shadowColor = `rgb(0 0 0 / ${a})`;
-      q.shadowBlur = blur;
+      q.shadowBlur = blur * scale;
       // Drawn from off to one side, so that only the shadow of it lands here.
-      q.shadowOffsetX = 3000 + dx;
-      q.shadowOffsetY = dy;
+      q.shadowOffsetX = (3000 + dx) * scale;
+      q.shadowOffsetY = dy * scale;
       q.translate(-3000, 0);
       q.fill(hole, "evenodd");
       q.restore();
@@ -220,7 +222,7 @@ function surround(ctx: Ctx, g: Game): void {
     depth = c;
   }
   ctx.globalAlpha = isDay(g.theme) ? 0.3 : 0.8;
-  ctx.drawImage(depth!, 0, 0);
+  ctx.drawImage(depth, 0, 0, SIZE, SIZE);
   ctx.globalAlpha = 1;
   ctx.fillStyle = css(g.wall);
   ctx.fill(hole, "evenodd");
@@ -273,11 +275,21 @@ function pipesOfWar(ctx: Ctx, g: Game): void {
       const t = (p.t - p.warn) / (p.fire + 0.16);
       const k = t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38;
       const ww = w * k;
-      ctx.fillStyle = css(RED);
-      ctx.fillRect(x + (w - ww) / 2, T, ww, SIZE - T);
-      const c = ww * 0.42 * (1 - t * 0.6);
-      ctx.fillStyle = css(BONE);
-      ctx.fillRect(x + (w - c) / 2, T, c, SIZE - T);
+      // Laid on so hard and fast that it has barely stayed inside the lines.
+      const bar = (wide: number, rough: number, k0: number) => {
+        const m = x + w / 2;
+        const s = Math.floor(p.t * 24) * 3.7 + p.lane * 11 + k0;
+        ctx.beginPath();
+        for (let y = T - 10; y <= SIZE + 10; y += 30) ctx.lineTo(m - wide / 2 + wander(y / 34 + s) * rough, y);
+        for (let y = SIZE + 10; y >= T - 10; y -= 30) ctx.lineTo(m + wide / 2 + wander(y / 34 + s + 50) * rough, y);
+        ctx.closePath();
+      };
+      halo(ctx, x + w / 2, SIZE / 2, SIZE * 0.62, RED, 0.3 * k);
+      bar(ww, 3 * k, 0);
+      ink(ctx, RED, 0.4);
+      over(ctx, "shine", 0.1);
+      bar(ww * 0.42 * (1 - t * 0.6), 5 * k, 7);
+      ink(ctx, BONE, 0.3);
     }
   }
 }

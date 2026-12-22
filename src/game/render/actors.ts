@@ -460,11 +460,26 @@ export function foe(ctx: Ctx, g: Game, f: Foe, alpha: number): void {
   if (f.kind === "plumb") plumbLine(ctx, g, f, x, y);
   if (f.kind !== "twins") {
     halo(ctx, x, y, f.r * 3, RED, 0.16);
-    cast(ctx, () => disc(ctx, 0, 0, f.r * 0.95), x, y, 6, 10);
+    cast(ctx, () => silhouette(ctx, f), x, y, 6, 10);
   }
   ctx.translate(x, y);
   DRAW[f.kind](ctx, f, body, dark, look, alpha);
   ctx.restore();
+}
+
+/** Roughly the shape of it, for its shadow. */
+function silhouette(ctx: Ctx, f: Foe): void {
+  if (f.kind === "mote") polygon(ctx, f.r * 1.12, 3, f.a);
+  else if (f.kind === "spitter") polygon(ctx, f.r, 6, f.a);
+  else if (f.kind === "plumb") {
+    ctx.beginPath();
+    ctx.moveTo(-f.r * 0.95, -f.r * 0.95);
+    ctx.lineTo(f.r * 0.95, -f.r * 0.95);
+    ctx.lineTo(0, f.r * 1.75);
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, 0, f.r * 1.05, f.a + Math.PI, f.a + TAU);
+  }
 }
 
 /** The air lights, swells, coughs. */

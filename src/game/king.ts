@@ -111,13 +111,13 @@ export class King {
 
   constructor(private readonly g: Game) {}
 
-  setAct(act: number, tempo: number, grown = true): void {
+  setAct(act: number, ease: number, grown = true): void {
     const i = ACTS[act].corner;
     const p = PHASES[i];
     this.act = act;
     this.phase = i;
     this.r = p.radius;
-    this.tempo = tempo;
+    this.tempo = ACTS[act].pace * ease;
     this.last = "";
     this.limbs = Array.from({ length: p.points }, () => ({ len: grown ? 1 : 0, v: 0, bend: 0, bv: 0, out: grown, away: false }));
     this.dizzy = this.awe = this.gloat = this.wince = 0;

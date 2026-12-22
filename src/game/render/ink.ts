@@ -76,7 +76,7 @@ export const box = (x: number, y: number, w: number, h: number): Pt[] => [
 
 /** Round, by hand. */
 export function blob(ctx: Ctx, x: number, y: number, r: number, amp: number, seed: number, squash = 1): void {
-  const n = Math.max(26, Math.min(64, Math.round(r / 5)));
+  const n = Math.max(30, Math.min(96, Math.round(r / 2.2)));
   for (let i = 0; i <= n; i++) {
     const a = (i / n) * TAU;
     // Comes back to where it began.

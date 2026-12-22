@@ -25,6 +25,8 @@ export interface Act {
   court: Court;
   /** His shields, in order and then round again. No two together take the same number. */
   wards: readonly Ward[];
+  /** How quick he is here. */
+  pace: number;
   /** How many times he has to be beaten down before he has had enough of the place. */
   bars: number;
   /** He opens with the first, then never does the same thing twice running. */
@@ -58,6 +60,7 @@ export const ACTS: readonly Act[] = [
     },
     court: { fixtures: [], waves: [[["mote", 3]], [["mote", 5], ["mote", 1]], [["shell", 3]], [["shell", 5], ["mote", 2]]], from: 1 },
     wards: [ward("pipes", 4, "ice"), ward("lanterns", 6, "moon")],
+    pace: 1,
     bars: 2,
     moves: ["ring", "slam", "lunge"],
     fury: ["crash", "fan"],
@@ -85,6 +88,7 @@ export const ACTS: readonly Act[] = [
     },
     court: { fixtures: [["plumb", 2], ["plumb", 5]], waves: [[["mote", 3]], [["shell", 4], ["mote", 1]], [["mote", 6], ["mote", 1]]], from: 1 },
     wards: [ward("moons", 7, "lilac"), ward("chimes", 5, "teal")],
+    pace: 1.06,
     bars: 2,
     moves: ["organ", "toss"],
     fury: ["feint", "rings"],
@@ -113,6 +117,7 @@ export const ACTS: readonly Act[] = [
     },
     court: { fixtures: [], waves: [[["shell", 3], ["mote", 5]], [["spitter", 7], ["mote", 1]], [["shell", 2], ["shell", 5]]], from: 0 },
     wards: [ward("windows", 6, "moon"), ward("harp", 9, "rose")],
+    pace: 0.9,
     bars: 2,
     moves: ["fan", "slams", "rings"],
     fury: ["feint", "crash"],
@@ -139,6 +144,7 @@ export const ACTS: readonly Act[] = [
     },
     court: { fixtures: [], waves: [[["mote", 2], ["mote", 5]], [["twins", 4]], [["mote", 6], ["mote", 1]]], from: 0 },
     wards: [ward("blooms", 5, "orchid"), ward("rose", 8, "sky")],
+    pace: 1.04,
     bars: 2,
     moves: ["spiral", "halo"],
     fury: ["toss", "rings"],
@@ -164,6 +170,7 @@ export const ACTS: readonly Act[] = [
     },
     court: { fixtures: [["plumb", 0], ["plumb", 7]], waves: [[["mote", 3]], [["spitter", 6], ["mote", 2]], [["shell", 3], ["mote", 5]]], from: 1 },
     wards: [ward("chimes", 7, "ice"), ward("moons", 10, "teal")],
+    pace: 1.3,
     bars: 2,
     moves: ["chorale", "lunges"],
     fury: ["crash", "storm"],
@@ -187,6 +194,7 @@ export const ACTS: readonly Act[] = [
     },
     court: { fixtures: [], waves: [[["mote", 1], ["mote", 6]], [["mote", 3], ["mote", 5], ["mote", 0]]], from: 0 },
     wards: [ward("stars", 5, "moon"), ward("stars", 7, "lilac"), ward("stars", 11, "rose")],
+    pace: 0.98,
     bars: 3,
     moves: ["storm", "halo", "spiral"],
     fury: ["lunges", "chorale", "feint"],

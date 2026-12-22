@@ -58,6 +58,18 @@ function part(k: Kit, trace: () => void, color: RGB, wear = 0.42): void {
   ink(ctx, color, isDay(k.th) ? wear * 0.5 : wear);
 }
 
+/** The light down one side of something round: a few long strokes, not a stripe. */
+function shine(ctx: Ctx, x: number, y: number, h: number, w: number, color: RGB, seed: number): void {
+  ctx.fillStyle = css(color, 0.62);
+  ctx.beginPath();
+  for (let i = 0, at = y; at < y + h; i++) {
+    const len = Math.min(y + h - at, 90 + (wander(seed * 7 + i * 2.7) + 1) * 90);
+    gouge(ctx, x + wander(seed * 3 + i) * w * 0.4, at, Math.PI / 2, len, w * (0.8 + wander(i * 5 + seed) * 0.3), 1);
+    at += len + 12;
+  }
+  ctx.fill();
+}
+
 type Draw = (k: Kit, p: Piece[]) => void;
 
 const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
@@ -71,8 +83,7 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       const c = paint(k, p);
       part(k, () => cut(ctx, box(x, top, w, SIZE - top + 40), 2, p.i * 5 + 3), c);
       // Round: light down one side, and shade down the other.
-      ctx.fillStyle = css(mix(c, BONE, 0.34), 0.5);
-      ctx.fillRect(x + w * 0.1, top + 8, w * 0.1, SIZE);
+      shine(ctx, x + w * 0.15, top + 22, SIZE - top, w * 0.055, mix(c, BONE, 0.34), p.i);
       ctx.beginPath();
       ctx.rect(x + w * 0.58, top, w * 0.42, SIZE);
       over(ctx, "shade", 0.5 * k.hatch);
@@ -391,8 +402,7 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       ctx.beginPath();
       tube();
       ctx.clip();
-      ctx.fillStyle = css(mix(c, BONE, 0.42), 0.6);
-      ctx.fillRect(-w * 0.34, 34, w * 0.13, len);
+      shine(ctx, -w * 0.28, 66, len - 60, w * 0.075, mix(c, BONE, 0.42), p.i);
       ctx.beginPath();
       ctx.rect(w * 0.08, 30, w, len + 20);
       over(ctx, "shade", 0.5 * k.hatch);

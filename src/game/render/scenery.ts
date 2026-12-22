@@ -965,13 +965,13 @@ function tones(th: Theme, depth: Depth): Tones {
 
 /** Rings of card round the sun, each a little darker than the last, and worked over with a gouge. */
 function sky(th: Theme): HTMLCanvasElement {
-  scale = 1;
-  const [c, q] = sheet(SIZE, SIZE + BLEED);
+  const [c, q] = sheet(SIZE * scale, SIZE * scale);
+  q.scale(scale, scale);
   const r = rng(41);
   const day = isDay(th);
   const deep = day ? mix(th.field, th.tint, 0.3) : mix(th.field, th.wall, 0.2);
   q.fillStyle = css(deep);
-  q.fillRect(0, 0, SIZE, SIZE + BLEED);
+  q.fillRect(0, 0, SIZE, SIZE);
   const rings = 8;
   for (let i = 0; i < rings; i++) {
     const u = i / (rings - 1);
@@ -979,7 +979,7 @@ function sky(th: Theme): HTMLCanvasElement {
     const tone = mix(deep, day ? th.haze : mix(th.field, th.haze, 0.9), u ** 1.3);
     q.save();
     q.shadowColor = `rgb(0 0 0 / ${day ? 0.1 : 0.24})`;
-    q.shadowBlur = 22;
+    q.shadowBlur = 22 * scale;
     q.beginPath();
     blob(q, SUN.x, SUN.y, R, 13, i * 3 + 1);
     q.fillStyle = css(tone);
@@ -998,7 +998,7 @@ function sky(th: Theme): HTMLCanvasElement {
     }
   }
   q.beginPath();
-  q.rect(0, 0, SIZE, SIZE + BLEED);
+  q.rect(0, 0, SIZE, SIZE);
   over(q, "worn", day ? 0.1 : 0.32);
   over(q, "bare", day ? 0.4 : 0.05);
   return c;
@@ -1007,7 +1007,6 @@ function sky(th: Theme): HTMLCanvasElement {
 /** One sheet, with everything on it that sticks out over an edge coming back in at the other. */
 function press(th: Theme, place: Place, depth: Depth): HTMLCanvasElement {
   const paint = place[depth];
-  scale = depth === "far" ? 1 : 1.25;
   const tall = place.wrap === "y" ? SIZE : SIZE + BLEED;
   const [c, q] = sheet(SIZE * scale, tall * scale);
   if (paint === nothing) return c;
@@ -1021,6 +1020,23 @@ function press(th: Theme, place: Place, depth: Depth): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * Sheets are printed at exactly the size they will be seen, up to a point: that is sharpest, and laying
+ * one down is then a copy and not a sum. While the window is being dragged about they are only stretched.
+ */
+let wanted = 0;
+let settled = 0;
+export function fit(to: number): void {
+  if (to !== wanted) {
+    wanted = to;
+    settled = prints.size ? 0 : 99;
+  }
+  const next = Math.min(1.5, Math.max(0.4, to));
+  if (next === scale || ++settled < 20) return;
+  scale = next;
+  prints.clear();
+}
+
 type Key = "sky" | Depth;
 const ORDER: readonly Key[] = ["sky", "far", "mid", "near", "front"];
 const prints = new Map<Theme, Partial<Record<Key, HTMLCanvasElement>>>();
@@ -1031,9 +1047,9 @@ function get(th: Theme, key: Key): HTMLCanvasElement {
   if (!set) {
     set = {};
     prints.set(th, set);
-    // Three places at a time is as many as you can see, and one to come.
+    // Two places at a time is as many as you can see, and there are one or two to come.
     for (const old of prints.keys()) {
-      if (prints.size <= 4) break;
+      if (prints.size <= (scale > 1.25 ? 3 : 4)) break;
       prints.delete(old);
     }
   }
@@ -1049,22 +1065,23 @@ export function printNext(): void {
   if (job) get(...job);
 }
 
+/** Whole pixels only. */
+const snap = (v: number) => Math.round(v * wanted) / wanted;
+
 /** Lay one down, `cx, cy` along. */
 function lay(ctx: Ctx, th: Theme, depth: Depth, cx: number, cy: number, time: number): void {
   const img = get(th, depth);
   const { wrap } = PLACES.get(th)!;
   const p = SPEED[depth];
-  const s = img.width / SIZE;
-  const h = img.height / s;
-  const sway = wrap === "x" ? 0 : Math.sin(time * 0.37 + p * 9) * DRIFT[depth];
+  const h = (img.height / img.width) * SIZE;
+  const sway = wrap === "x" ? 0 : snap(Math.sin(time * 0.37 + p * 9) * DRIFT[depth]);
+  const o = snap((((wrap === "x" ? cx : cy) * p) % SIZE) + SIZE) % SIZE;
   if (wrap === "x") {
-    const o = (((cx * p) % SIZE) + SIZE) % SIZE;
     ctx.drawImage(img, -o, 0, SIZE, h);
     if (o > 0) ctx.drawImage(img, SIZE - o, 0, SIZE, h);
   } else if (wrap === "y") {
-    const o = (((cy * p) % SIZE) + SIZE) % SIZE;
     ctx.drawImage(img, sway, -o, SIZE, h);
-    if (o > 0) ctx.drawImage(img, sway, SIZE - o, SIZE, h);
+    ctx.drawImage(img, sway, SIZE - o, SIZE, h);
   } else ctx.drawImage(img, sway, 0, SIZE, h);
 }
 
@@ -1078,12 +1095,12 @@ export interface Look {
 }
 
 export function drawSky(ctx: Ctx, th: Theme): void {
-  ctx.drawImage(get(th, "sky"), 0, 0);
+  ctx.drawImage(get(th, "sky"), 0, 0, SIZE, SIZE);
 }
 export function drawSheet(ctx: Ctx, th: Theme, depth: Depth, v: Look): void {
   const still = 1 - Math.min(1, SPEED[depth]);
   ctx.save();
-  ctx.translate(-v.sx * still, -v.sy * still);
+  ctx.translate(snap(-v.sx * still), snap(-v.sy * still));
   lay(ctx, th, depth, v.cx, v.cy, v.time);
   ctx.restore();
 }

@@ -37,18 +37,29 @@ const SCENES = {
     g.reseed(11);
     g.debugAct(0);
     step(110);
-    g.chain = g.lit = 4;
+    g.chain = g.lit = 2;
     g.player.edges = [true, true, true, false];
     g.king.quiet();
     g.player.place(g.king.x - 125, g.king.y - 10);
     g.player.face = 1;
     step(5, ["slash"]);
   },
-  "05-one-to-go": () => window.qa.holding(0, 40),
-  "06-the-eighth": () => {
+  "05-one-to-go": () => window.qa.holding(1, 40),
+  "06-the-shield-goes": () => {
     window.qa.holding(0, 30);
     window.qa.finish();
-    window.__BOX__.step(26);
+    window.__BOX__.step(12);
+  },
+  "06b-now-hit-him": () => {
+    window.qa.holding(3, 30);
+    window.qa.finish();
+    const { step, game: g } = window.__BOX__;
+    for (let i = 0; i < 130; i++) {
+      g.player.place(g.king.x + (g.king.x < 500 ? 150 : -150), Math.min(690, g.king.y + 30));
+      g.player.face = g.king.x < 500 ? -1 : 1;
+      step(1, i % 26 < 2 ? ["slash"] : [], false);
+    }
+    step(1);
   },
   "07-between-thorns": () => window.qa.along(0, 1, 6),
   "08-saw-ladder": () => window.qa.along(0, 2, 4),
@@ -91,7 +102,7 @@ const SCENES = {
       step(1, [], false);
     }
     const s = g.shots.find((q) => q.kind === "point");
-    g.chain = g.lit = 5;
+    g.chain = g.lit = 3;
     g.player.place(s.x - 70, s.y);
     g.player.face = 1;
     step(2, ["slash"]);
@@ -136,7 +147,7 @@ const SCENES = {
 const helpers = () => {
   const { step, game: g } = window.__BOX__;
   window.qa = {
-    /** Seven notes in hand, `ticks` after getting there. */
+    /** One plate left on him, `ticks` after getting there. */
     holding(act, ticks) {
       g.reseed(11);
       g.debugAct(act);
@@ -144,7 +155,7 @@ const helpers = () => {
       g.king.quiet();
       for (let i = 0; i < ticks; i++) {
         g.player.place(g.king.x < 500 ? 760 : 240, 470);
-        g.chain = g.lit = 7;
+        g.chain = g.lit = g.ward.n - 1;
         step(1, [], false);
       }
       step(1);

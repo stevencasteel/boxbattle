@@ -262,6 +262,11 @@ export class Game {
     return side + Math.max(0, Math.min(1, ((x - 500) * path.dx + (y - (path.dy > 0 ? 500 : 880)) * path.dy) / SIDE));
   }
 
+  /** Stopped dead on a blow. */
+  get held(): boolean {
+    return this.hold > 0.05;
+  }
+
   freeze(s: number): void {
     this.hold = Math.max(this.hold, s);
   }
@@ -1055,6 +1060,9 @@ export class Game {
     const { player: p } = this;
     const rest = r.path.rests[r.leg];
     this.deathsHere = this.slips = 0;
+    // It is possible to go straight past a ledge before it has appeared. You will want it there if you fall.
+    const { opens } = r.path.locks[r.leg];
+    if (opens && !this.arena.opened.has(opens)) this.arena.open(opens);
     r.leg++;
     // What is behind you is only something to be confused by.
     this.arena.leave((b) => (b.x - rest.x) * r.path.dx + (b.y - rest.y) * r.path.dy < -40);
@@ -1634,6 +1642,7 @@ export class Game {
     p.invuln = 0.5;
     this.anchor = { x: p.x, y: p.y };
     this.arena.rewind();
+    this.arena.settle();
     if (!this.unlocked && !this.lock?.keeps) this.lit = 0;
     this.fx.clear();
     this.stock(r);
