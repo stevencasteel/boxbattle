@@ -826,6 +826,37 @@ class Audio {
     if (i === 7) [0, 4, 8, 9, 13, 16].forEach((q, k) => this.pluck(tone(m, 41, q), t + 0.02 + k * 0.03, 0.36, this.lead, 1.8, 0.7));
   }
 
+  // --- things that are new, and quiet until somebody writes them a sound ---------------------------------------
+
+  /** A bowstring being pulled down by someone standing on it: `pull` goes from 0 to 1. Called every few ticks. */
+  strain(_pull: number, _x: number): void {}
+  /** And let go of. */
+  twang(_power: number, _x: number): void {}
+  /** Shears coming together. */
+  snip(_x: number): void {}
+  /** A press coming down through paper. */
+  punch(_x: number): void {}
+  /** A needle going through, and pulling its thread after it. */
+  stitch(_x: number): void {}
+  /** A big page turning over. */
+  flap(_x: number): void {}
+  /** Something folded coming undone, gladly. The `k`th of a few. */
+  unfold(_k: number, _x: number): void {}
+  /** Something being folded up. */
+  fold(_x: number): void {}
+  /** The hard top of a bell, knocked off. */
+  cap(_x: number): void {}
+  /** A bell that can't be rung yet, or not from there, or not before the others. Not a punishment. */
+  deny(_x: number): void {}
+  /** The scene showing you which order: bell `k` of `n`, played softly by itself. */
+  cue(_k: number, _n: number, _x: number): void {}
+  /** He has had one bar too many taken off him, and he is not having it. */
+  roar(): void {}
+  /** A place standing itself up out of the page. */
+  popup(): void {}
+  /** The `i`th side of a box coming up, of six. */
+  box(_i: number): void {}
+
   tick(): void {
     const t = this.now();
     if (t === null) return;

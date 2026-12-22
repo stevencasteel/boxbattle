@@ -1,5 +1,5 @@
 import { strips, tally, wheelAt, type Path, type WheelDef, type Way } from "./path";
-import { FLOOR, LANE_W, SIDE, T, laneX } from "./tuning";
+import { FLOOR, LANE_W, T, laneX } from "./tuning";
 import type { Hung } from "./ward";
 
 /** Something to stand on. Solids block from every side; ledges only catch you on the way down. */
@@ -111,6 +111,8 @@ export interface Bell {
   at: number;
   /** The pieces of the scene that are its own, in the order it lights them. */
   marks: readonly number[];
+  /** Somebody has hold of it. It will still hold you up, but it can't be rung. */
+  held: boolean;
   /** Being slid along to somewhere else; and being drawn back up, because it isn't wanted. */
   to: [number, number] | null;
   going: boolean;
@@ -143,6 +145,7 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   rail: null,
   at: 0,
   marks: [],
+  held: false,
   to: null,
   going: false,
 });
@@ -314,7 +317,7 @@ export class Arena {
       return { def, ox: 0, oy: 0, x, y, px: x, py: y, r: def.r, a: 0, kick: 0 };
     });
     if (!next) return;
-    const [ox, oy] = [p.dx * SIDE, p.dy * SIDE];
+    const [ox, oy] = [p.dx * p.long, p.dy * p.long];
     for (const s of next.slabs) put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, { glide: s.glide ?? 0, sinks: s.sinks ?? false });
     for (const b of set) this.bells.push({ ...bell(b.x + ox, b.y + oy, 46, null, 1), hook: T + oy, of: "next", marks: b.marks });
   }

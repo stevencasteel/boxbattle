@@ -1,5 +1,5 @@
 import type { Layout } from "./arena";
-import type { Call } from "./foes";
+import type { HazardDef } from "./hazards";
 import { THEMES, type Theme } from "./palette";
 import type { Mood } from "./score";
 import { FLOOR, laneX } from "./tuning";
@@ -11,15 +11,6 @@ import { shield, type At, type Ward } from "./ward";
  */
 export type Move = "swing" | "swings" | "skip" | "skips" | "roll" | "stakes" | "slam" | "lunge" | "lunges" | "organ" | "chorale" | "toss" | "volley" | "feint" | "halo";
 
-/** What each act sends, in order, and then round again from `from`. Fixtures are always there. */
-export interface Court {
-  fixtures: readonly Call[];
-  waves: readonly (readonly Call[])[];
-  from: number;
-  /** Seconds between one lot being finished with and the next. */
-  lull: number;
-}
-
 /**
  * One fight. Win it and none of this is here any more: the ground, the company, what he does, the colour
  * of the air and the time signature all belong to the act.
@@ -28,7 +19,7 @@ export interface Act {
   /** Which corner of the world this happens in, and so how many points he has. */
   corner: 0 | 1 | 2;
   layout: Layout;
-  court: Court;
+  hazards?: readonly HazardDef[];
   /** His shields, in order and then round again, and the bells that take each of them apart. No two together take the same number. */
   wards: readonly Ward[];
   /**
@@ -70,7 +61,6 @@ export const ACTS: readonly Act[] = [
       ],
       start: { x: 212, y: FLOOR - 20 },
     },
-    court: { fixtures: [], waves: [], from: 0, lull: 0 },
     wards: [shield("pipes", "ice", [290, 780], [500, 705], [710, 780]), shield("lanterns", "moon", [235, 720], [412, 780], [588, 780], [765, 720])],
     hush: null,
     pace: 0.75,
@@ -98,7 +88,6 @@ export const ACTS: readonly Act[] = [
       ],
       start: { x: 126, y: FLOOR - 20 },
     },
-    court: { fixtures: [], waves: [[["mote", 3]], [["shell", 5]], [["mote", 6], ["mote", 1]]], from: 0, lull: 4 },
     wards: [shield("moons", "lilac", [130, 720], [310, 640], [500, 540], [690, 640], [870, 720]), shield("chimes", "teal", [170, 670], [390, 590], [610, 590], [830, 670])],
     hush: [2.4, 1.4],
     pace: 0.76,
@@ -126,7 +115,6 @@ export const ACTS: readonly Act[] = [
       ],
       start: { x: 126, y: FLOOR - 20 },
     },
-    court: { fixtures: [], waves: [[["shell", 3], ["mote", 5]], [["spitter", 7], ["mote", 1]], [["shell", 2], ["shell", 5]]], from: 0, lull: 2.5 },
     wards: [shield("windows", "moon", [150, 690], [330, 640], [500, 560], [680, 470], [885, 600]), shield("harp", "rose", [100, 650], [240, 560], [390, 640], [540, 540], [690, 450], [880, 550])],
     hush: [2.1, 1.2],
     pace: 0.74,
@@ -152,7 +140,6 @@ export const ACTS: readonly Act[] = [
       ],
       start: { x: laneX(1.5), y: 760 },
     },
-    court: { fixtures: [], waves: [[["mote", 2], ["mote", 5]], [["twins", 4]], [["mote", 6], ["mote", 1]]], from: 0, lull: 2 },
     wards: [shield("blooms", "orchid", [100, 640], [265, 560], [420, 650], [580, 650], [735, 560], [900, 640]), shield("rose", "sky", [120, 610], [310, 680], [500, 560], [690, 680], [880, 610])],
     hush: [1.8, 1.1],
     pace: 0.76,
@@ -178,7 +165,6 @@ export const ACTS: readonly Act[] = [
       ],
       start: { x: laneX(0.5), y: 680 },
     },
-    court: { fixtures: [["plumb", 0], ["plumb", 7]], waves: [[["mote", 3]], [["spitter", 6], ["mote", 2]], [["shell", 3], ["mote", 5]]], from: 1, lull: 2 },
     wards: [shield("chimes", "ice", [200, 590], [330, 690], [440, 570], [560, 570], [670, 690], [800, 590]), shield("moons", "teal", [110, 540], [235, 620], [365, 690], [500, 600], [635, 690], [765, 620], [890, 540])],
     hush: [1.6, 1],
     pace: 0.7,
@@ -200,7 +186,6 @@ export const ACTS: readonly Act[] = [
       slabs: [{ id: "c", lane: 3.5, lanes: 1, y: 870, sinks: true }],
       start: { x: 500, y: 850 },
     },
-    court: { fixtures: [], waves: [[["mote", 1], ["mote", 6]], [["mote", 3], ["mote", 5], ["mote", 0]]], from: 0, lull: 2 },
     wards: [
       shield("stars", "moon", [178, 630], [350, 710], [500, 570], [650, 710], [822, 630]),
       shield("stars", "lilac", [120, 600], [240, 690], [370, 600], [500, 700], [630, 600], [760, 690], [880, 600]),

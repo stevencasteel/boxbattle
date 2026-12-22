@@ -1,7 +1,12 @@
 import { ACTS, type Act } from "./acts";
 import { Arena, OPEN_FLOOR, type Bell, type Slab, type Wheel } from "./arena";
 import { audio } from "./audio";
-import { BIRTH, bodies, ends, point, stepFoe, stepShot, stings, summon, orb, type Foe, type Shot } from "./foes";
+import { Air } from "./air";
+import { Faces } from "./faces";
+import { BIRTH, COURTS, bodies, ends, stepFoe, stings, summon, type Foe } from "./foes";
+import { Hazards } from "./hazards";
+import { Kin } from "./kin";
+import { orb, point, stepShot, type Shot } from "./shots";
 import { Fx } from "./fx";
 import { Input } from "./input";
 import { King } from "./king";
@@ -10,10 +15,10 @@ import { PATHS, tally, type Lock, type Path } from "./path";
 import { Player, type Box, type Dir } from "./player";
 import { persist, save } from "./save";
 import type { Mood } from "./score";
-import { DT, FAR, FIGHT, FLOOR, L, MAX_NOTES, MERCY_FLOOR, MERCY_HUSH, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, PHRASE, R, REST, SIDE, SIZE, SPIKE_Y, SUN, T } from "./tuning";
+import { DT, FAR, FIGHT, FLOOR, L, MAX_NOTES, MERCY_FLOOR, MERCY_HUSH, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, PHRASE, R, REST, SIZE, SPIKE_Y, SUN, T } from "./tuning";
 import { LEFT, NUMBER, PETALS, perNote, rack, spots, ward, type Ward } from "./ward";
 import { WORDMARK } from "./render/wordmark";
-import { AFTER_FALL, AGAIN, ARRIVES, FOUR, HAD_FOUR, HUSH, LISTENS, NOW, RETURNS, RULE, SO_IT_ENDS, WALK } from "./words";
+import { AFTER_FALL, AGAIN, ARRIVES, FOUR, HAD_FOUR, HUSH, LISTENS, NOW, ON_THE_ROAD, RETURNS, RULE, SO_IT_ENDS, WALK } from "./words";
 
 /** `turn` is everything between a phrase and whatever comes after it: he is talking, you can't be hurt. */
 export type Scene = "title" | "intro" | "fight" | "turn" | "path" | "dead" | "ending" | "home" | "done";
@@ -107,12 +112,19 @@ export class Game {
   readonly arena = new Arena();
   readonly player = new Player(this);
   readonly king = new King(this);
+  /** Everything that hangs is moved by this. */
+  readonly air = new Air();
+  readonly hazards = new Hazards(this);
+  readonly kin = new Kin(this);
+  readonly faces = new Faces(this);
   shots: Shot[] = [];
   foes: Foe[] = [];
 
   scene: Scene = "title";
   paused = false;
   theme: Theme = THEMES.light;
+  /** Seconds this place has been here. */
+  staged = 99;
   /** A theme change spreads as a circle; outside it is still the old one. */
   wipe: { x: number; y: number; r: number; from: Theme } | null = null;
   word: Word | null = null;
@@ -175,6 +187,8 @@ export class Game {
   private littered = false;
   /** What the window is looking at. It moves along the road and nowhere else. */
   readonly cam = { x: 0, y: 0, px: 0, py: 0 };
+  /** How much of the road has been folded away behind us, so that the scenery doesn't notice when we arrive. */
+  readonly gone = { x: 0, y: 0 };
   /** The edges of what can be reached, and how deep the thorns lie. */
   bounds = { l: L, r: R, t: T, bed: SPIKE_Y };
   /** How far out the thorns at the bottom are, 0 to 1. */
@@ -187,6 +201,8 @@ export class Game {
   slips = 0;
   /** Every note struck this run. */
   notes = 0;
+  /** How many of his court have been knocked back into shape. */
+  saved = 0;
   private foeTimer = 0;
   private waveN = 0;
   /** Seconds until each fixture is hung again. */
@@ -271,7 +287,7 @@ export class Game {
     if (!this.road) return this.stop;
     const { path, side } = this.road;
     const { x, y } = this.player;
-    return side + Math.max(0, Math.min(1, ((x - 500) * path.dx + (y - (path.dy > 0 ? 500 : 880)) * path.dy) / SIDE));
+    return side + Math.max(0, Math.min(1, ((x - 500) * path.dx + (y - (path.dy > 0 ? 500 : 880)) * path.dy) / path.long));
   }
 
   /** Stopped dead on a blow. */
@@ -401,9 +417,11 @@ export class Game {
     if (to === this.theme) return;
     this.wipe = { x: x - this.cam.x, y: y - this.cam.y, r: 0, from: this.theme };
     this.theme = to;
+    this.staged = 0;
   }
 
   private snapTheme(to: Theme): void {
+    this.staged = 99;
     this.wipe = null;
     this.theme = to;
     this.wall = to.wall;
@@ -437,6 +455,8 @@ export class Game {
 
   tick(): void {
     this.time += DT;
+    this.staged += DT;
+    this.air.update(DT);
     if (this.scene === "fight" || this.scene === "path") this.run += DT;
     this.input.tick();
     this.show?.next();
@@ -457,6 +477,9 @@ export class Game {
     for (const f of this.foes) stepFoe(this, f, DT);
     this.shots = this.shots.filter((s) => s.alive);
     this.foes = this.foes.filter((f) => f.alive);
+    this.hazards.update(DT);
+    this.kin.update(DT);
+    this.faces.update(DT);
     if (this.scene === "fight") this.muster();
     if (this.scene === "fight" || this.scene === "path") this.contacts();
     if (this.road) this.travel(this.road);
@@ -600,7 +623,7 @@ export class Game {
     if (this.king.live && near(this.king.x, this.king.y, this.king.r * 0.9, b)) return true;
     if (this.foes.some((f) => f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r, b)))) return true;
     if (this.shots.some((s) => s.kind === "point" && s.mode !== "struck" && near(s.x, s.y, s.r, b))) return true;
-    return this.arena.bells.some((c) => this.bellIn(c, b)) || this.arena.wheels.some((w) => near(w.x, w.y, w.r, b));
+    return this.hazards.anythingIn(b) || this.arena.bells.some((c) => this.bellIn(c, b)) || this.arena.wheels.some((w) => near(w.x, w.y, w.r, b));
   }
 
   private bellIn(c: Bell, b: Box): boolean {
@@ -622,6 +645,23 @@ export class Game {
     return i;
   }
 
+  /**
+   * Rung by somebody else, without you. It counts, but it never takes the last plate off: that is yours to do.
+   * Whether it did anything.
+   */
+  chime(b: Bell): boolean {
+    if (b.held || this.scene !== "fight" || this.exposed || this.lit >= this.ward.n - 1) return false;
+    const i = this.toll(b.marks);
+    if (i < 0) return false;
+    b.ring = 1;
+    b.sqV = 3;
+    this.fly(b.x, b.y, i);
+    this.chip(i);
+    this.sound(true, b, 1, b.x);
+    this.hum();
+    return true;
+  }
+
   /** The blade's box this tick. One swing is one note, however much it meets. */
   strike(box: Box, dir: Dir): boolean {
     const { king, player: p, fx } = this;
@@ -632,8 +672,9 @@ export class Game {
     const shots = this.shots.filter((s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box));
 
     const drum = dir === "down" && !hitKing ? this.drumIn(box) : undefined;
+    const snag = this.hazards.strike(box, dir);
 
-    if (!hitKing && !foes.length && !bells.length && !wheels.length && !shots.length && !drum) {
+    if (!hitKing && !foes.length && !bells.length && !wheels.length && !shots.length && !drum && !snag) {
       // Thorns will hold you up, but they don't sing.
       const bed = box.y1 > this.bounds.bed && (this.road || this.arena.groundAt(p.x) === null);
       if (dir === "down" && (bed || this.arena.pricks(box.x0 + 14, box.y0, box.x1 - 14, box.y1, 0))) {
@@ -660,14 +701,14 @@ export class Game {
     ].filter((q) => q.i >= 0);
     const done = tolled.length > 0 && this.lit === n;
     // Before they are tired out by this one.
-    const give = hitKing || foes.length || wheels.length || shots.length || drum ? 1 : Math.max(...bells.map((b) => this.spring(b)));
+    const give = hitKing || foes.length || wheels.length || shots.length || drum || snag ? 1 : Math.max(...bells.map((b) => this.spring(b)));
     this.hum();
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
     const hurts = hitKing && fighting && exposed && !this.spent;
     const damage = flying ? 1 + (i >> 1) : 1;
     const points = shots.filter((s) => s.kind === "point");
-    const main = hitKing ? king : (points[0] ?? foes[0] ?? bells[0] ?? wheels[0] ?? shots[0] ?? { x: p.x, y: drum!.y });
+    const main = hitKing ? king : (points[0] ?? foes[0] ?? bells[0] ?? wheels[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
     const size = hitKing ? king.r : 18;
     const cx = Math.max(box.x0, Math.min(box.x1, main.x)) - Math.cos(out) * size * 0.4;
     const cy = Math.max(box.y0, Math.min(box.y1, main.y)) - Math.sin(out) * size * 0.4;
@@ -729,7 +770,7 @@ export class Game {
     this.sound(tolled.length > 0, bells.find((b) => tolled.some((q) => "b" in q && q.b === b)) ?? bells[0], give, main.x - this.cam.x);
     if (hitKing) {
       if (!hurts) audio.knock(fighting ? "shield" : "king", main.x - this.cam.x);
-    } else if (points.length || wheels.length) audio.knock("steel", main.x - this.cam.x);
+    } else if (points.length || wheels.length || snag) audio.knock("steel", main.x - this.cam.x);
     else if (foes.length || (shots.length && !tolled.length)) audio.knock(foes.length ? "mote" : "shot", main.x - this.cam.x);
     p.recoilFrom(dir, hitKing, give);
     this.anchor = { x: p.x, y: main.y - 60 };
@@ -952,6 +993,7 @@ export class Game {
     this.clearFoes();
     p.invuln = 9;
     while (p.heal());
+    this.faces.win(king.x, king.y);
     this.deathsHere = this.kept = 0;
     const next = ACTS[++this.act];
     this.go("turn");
@@ -1034,7 +1076,7 @@ export class Game {
 
   /** The court comes on in acts: never the next until this one is finished with. */
   private muster(): void {
-    const { court } = ACTS[this.act];
+    const court = COURTS[this.act];
     court.fixtures.forEach((call, i) => {
       this.rehang[i] = (this.rehang[i] ?? 0) - DT;
       if (this.rehang[i] <= 0 && !this.foes.some((f) => f.kind === call[0] && f.lane === call[1])) {
@@ -1051,7 +1093,8 @@ export class Game {
 
   private slay(f: Foe, out: number): void {
     f.alive = false;
-    this.foeTimer = Math.max(this.foeTimer, ACTS[this.act]?.court.lull ?? 0);
+    this.foeTimer = Math.max(this.foeTimer, COURTS[this.act]?.lull ?? 0);
+    this.kin.free(f);
     if (f.kind === "plumb") this.rehang = this.rehang.map(() => 9);
     for (const [x, y] of f.kind === "twins" ? ends(f) : [[f.x, f.y]]) {
       this.fx.burst(x, y, 8, RED, 380, out, 1);
@@ -1071,6 +1114,8 @@ export class Game {
     const into = thorn && { u: p.vy >= 0, d: p.vy <= 0, l: p.vx >= 0, r: p.vx <= 0 }[thorn.way];
     if (thorn && into && p.hurt(thorn.way === "l" ? p.x + 40 : thorn.way === "r" ? p.x - 40 : p.x, thorn.way === "u" ? p.y + 60 : thorn.way === "d" ? p.y - 60 : p.y)) return;
     if (king.live && !king.harmless && near(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
+    const bite = this.hazards.touch(box);
+    if (bite && p.hurt(bite.x, bite.y)) return;
     const pipe = king.pipeHits(box.x0, box.x1);
     if (pipe && p.hurt(p.x, p.y - 60)) return;
     for (const f of this.foes) if (stings(f, p.x, p.y, h) && p.hurt(f.x, f.y)) return;
@@ -1101,13 +1146,15 @@ export class Game {
   /** Open the frame on one side, and put a road there. */
   private lay(side: number): void {
     const path = PATHS[side];
-    const { dx, dy } = path;
+    const { dx, dy, long } = path;
+    this.gone.x = this.gone.y = 0;
+    this.hazards.set(path.hazards ?? []);
     const act = side < 2 ? ACTS[this.act] : null;
     this.arena.pave(path, act?.layout ?? OPEN_FLOOR, act ? rack(act.wards[0], act.mood) : []);
     this.shedMarks = tally(path).shed;
-    if (side === 3) this.arena.stand(WORDMARK.letters, -SIDE, "next");
+    if (side === 3) this.arena.stand(WORDMARK.letters, -long, "next");
     this.road = { path, side, leg: 0 };
-    this.bounds = { l: L + Math.min(0, dx * SIDE), r: R + Math.max(0, dx * SIDE), t: T + Math.min(0, dy * SIDE), bed: side < 2 ? SPIKE_Y : Infinity };
+    this.bounds = { l: L + Math.min(0, dx * long), r: R + Math.max(0, dx * long), t: T + Math.min(0, dy * long), bed: side < 2 ? SPIKE_Y : Infinity };
     this.shedN = this.slips = 0;
     this.chain = this.blaze = this.open = this.shield = 0;
     this.raise(path.locks[0].ward, path.mood);
@@ -1149,7 +1196,7 @@ export class Game {
     } else if (side === 2) this.tumble(path);
 
     const { x, y } = p;
-    const there = [y < FLOOR - 30 - SIDE, x > SIDE + L + 36, !!p.ground && y > SIDE + 800, x < 760 - SIDE][side];
+    const there = [y < FLOOR - 30 - path.long, x > path.long + L + 36, !!p.ground && y > path.long + 800, x < 760 - path.long][side];
     if (there && !p.dead) this.arrive(r);
   }
 
@@ -1188,7 +1235,7 @@ export class Game {
     this.fx.ring(rest.x, rest.y, 20, 200, this.theme.text, 5, 0.5);
     if (p.heal()) audio.heal();
     else audio.tick();
-    const line = r.path.lines[r.leg - 1];
+    const line = ON_THE_ROAD[r.side][r.leg - 1];
     if (line) this.say(line, 2.3, 50, 215);
   }
 
@@ -1230,8 +1277,10 @@ export class Game {
   }
 
   private arrive(r: Road): void {
-    const { dx, dy } = r.path;
-    this.heave(-dx * SIDE, -dy * SIDE);
+    const { dx, dy, long } = r.path;
+    this.gone.x += dx * long;
+    this.gone.y += dy * long;
+    this.heave(-dx * long, -dy * long);
     this.road = null;
     this.stop = r.side + 1;
     this.littered = true;
@@ -1263,7 +1312,7 @@ export class Game {
       o.y += dy;
     }
     fx.streaks.length = 0;
-    this.arena.shift(dx, dy);
+    for (const o of [this.arena, this.air, this.hazards, this.kin, this.faces]) o.shift(dx, dy);
     for (const o of [this.organ, this.organWas]) {
       if (!o) continue;
       o.home.x += dx;
@@ -1275,11 +1324,11 @@ export class Game {
   private anchor = { x: 0, y: 0 };
   /** Where the window goes on the road, for somebody at `q` who last touched something at `foot`. */
   private seeFrom(q: { x: number; y: number }, foot = q.y): { x: number; y: number } {
-    const { dx, dy } = this.road!.path;
+    const { dx, dy, long } = this.road!.path;
     let [x, y] = [0, 0];
-    if (dx) x = dx > 0 ? Math.max(0, Math.min(SIDE, q.x - 360)) : Math.min(0, Math.max(-SIDE, q.x - 600));
-    if (dy < 0) y = Math.min(0, Math.max(-SIDE, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
-    if (dy > 0) y = Math.max(0, Math.min(SIDE, q.y - 300));
+    if (dx) x = dx > 0 ? Math.max(0, Math.min(long, q.x - 360)) : Math.min(0, Math.max(-long, q.x - 600));
+    if (dy < 0) y = Math.min(0, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
+    if (dy > 0) y = Math.max(0, Math.min(long, q.y - 300));
     return { x, y };
   }
 
@@ -1308,6 +1357,7 @@ export class Game {
       cam.x = cam.y = 0;
       this.littered = false;
       this.arena.sweep();
+      this.hazards.set(ACTS[this.act]?.hazards ?? []);
     }
   }
 
@@ -1332,6 +1382,8 @@ export class Game {
     this.arena.clear();
     this.shots.length = this.foes.length = 0;
     this.fx.clear();
+    for (const o of [this.air, this.hazards, this.kin, this.faces]) o.clear();
+    this.gone.x = this.gone.y = this.saved = 0;
     this.king.quiet();
     this.king.here = this.king.live = false;
     this.wipe = null;
@@ -1443,6 +1495,7 @@ export class Game {
     this.rung = this.headStart();
     this.hum();
     p.invuln = Math.min(p.invuln, 1);
+    if (!this.littered) this.hazards.set(ACTS[this.act].hazards ?? []);
     this.go("fight");
     king.wake();
   }
@@ -1702,7 +1755,7 @@ export class Game {
       c.lookX += ((at.x - c.x) / d - c.lookX) * 10 * DT;
       c.lookY += ((at.y - c.y) / d - c.lookY) * 10 * DT;
     }
-    const floor = FLOOR - 20 + (this.road?.side === 2 ? SIDE : 0);
+    const floor = FLOOR - 20 + (this.road?.side === 2 ? this.road.path.long : 0);
     if (this.scene === "home" && c.size === 40) {
       // He keeps up. He is out of practice.
       const want = c.to ?? p.x + 78;

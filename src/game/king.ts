@@ -1,6 +1,6 @@
 import type { Game } from "./game";
 import { audio } from "./audio";
-import { point, stake, wave, type Shot } from "./foes";
+import { point, stake, wave, type Shot } from "./shots";
 import { ACTS, type Move } from "./acts";
 import { DT, FLOOR, L, LANES, LANE_W, PHASES, R, T, laneMid, laneX } from "./tuning";
 import type { At } from "./ward";

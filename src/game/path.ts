@@ -1,11 +1,12 @@
+import type { HazardDef } from "./hazards";
 import { THEMES, type Theme } from "./palette";
 import type { Mood } from "./score";
-import { FLOOR, L, R, SIDE, SIZE, T } from "./tuning";
+import { FLOOR, L, R, SIZE, T } from "./tuning";
 import { ward, type Ward } from "./ward";
 
 /**
  * The four sides of the world: up, right, down, left. Coordinates are those of the corner the side
- * leaves from; the corner it arrives at is one SIDE away.
+ * leaves from; the corner it arrives at is `long` away.
  *
  * A side is a few stretches with a ledge to breathe on between them, and a stretch is about ten seconds.
  * Every stretch is shut, and bells are what open it: ring them all, and the ledge is there, or the door is
@@ -112,6 +113,8 @@ export interface Rest {
 }
 
 export interface Path {
+  /** From the middle of the corner it leaves to the middle of the corner it arrives at. */
+  long: number;
   dx: -1 | 0 | 1;
   dy: -1 | 0 | 1;
   mood: Mood;
@@ -126,6 +129,7 @@ export interface Path {
   wheels: readonly WheelDef[];
   bells: readonly BellDef[];
   drums?: readonly Drum[];
+  hazards?: readonly HazardDef[];
   /** One for each stretch. */
   locks: readonly Lock[];
   /** Pieces of him, on the way down. */
@@ -134,12 +138,11 @@ export interface Path {
   rests: readonly Rest[];
   /** Where he waits, looking back: the last one you haven't nearly caught up with. */
   perches: readonly { x: number; y: number }[];
-  /** Said as you reach each ledge. */
-  lines: readonly (string | null)[];
 }
 
 /** Bounce, and what is shut opens. */
 const UP: Path = {
+  long: 4000,
   dx: 0,
   dy: -1,
   mood: "up",
@@ -215,7 +218,6 @@ const UP: Path = {
     { x: 760, y: -2900 },
     { x: 500, y: -3660 },
   ],
-  lines: ["You can't follow me up here.", null, "I said you can't.", null],
 };
 
 /** A pair of teeth with a gap between them, from `top` to `bottom`. */
@@ -226,6 +228,7 @@ const gate = (x: number, top: number, bottom: number): Block[] => [
 
 /** The same bounce, sideways, after a bell that runs. Then: what he throws at you is a bell that comes to meet you. */
 const RIGHT: Path = {
+  long: 4000,
   dx: 1,
   dy: 0,
   mood: "right",
@@ -264,11 +267,11 @@ const RIGHT: Path = {
     { x: 3950, y: 520 },
     { x: 4500, y: 420 },
   ],
-  lines: ["There is always farther.", "Why are you still in tune?"],
 };
 
 /** Falling, slowly enough to look around, and breaking whatever is in the way. */
 const DOWN: Path = {
+  long: 4000,
   dx: 0,
   dy: 1,
   mood: "down",
@@ -324,22 +327,22 @@ const DOWN: Path = {
     { x: 500, y: 3640, w: 240 },
   ],
   perches: [],
-  lines: ["I thought more would be warmer.", "It wasn't."],
 };
 
+const HOME_LONG = 4000;
 const HOME: Path = {
+  long: HOME_LONG,
   dx: -1,
   dy: 0,
   mood: "home",
   from: { x: 500, y: FLOOR - 20 },
   themes: [THEMES.light],
   bells: Array.from({ length: 13 }, (_, i) => ({ x: 560 - i * 250, y: 770 - (i % 4) * 28 })),
-  blocks: [{ x: R - SIDE, y: FLOOR, w: SIDE - R + L, h: 200 }],
+  blocks: [{ x: R - HOME_LONG, y: FLOOR, w: HOME_LONG - R + L, h: 200 }],
   wheels: [],
   rests: [],
   locks: [{ ward: ward("square", 4, "sky") }],
   perches: [],
-  lines: [],
 };
 
 export const PATHS: readonly Path[] = [UP, RIGHT, DOWN, HOME];

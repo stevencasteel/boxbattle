@@ -4,7 +4,7 @@
  *
  * He was a square. He added a side to be more than that, then another, and each one took him farther
  * from the light; an aphelion is the farthest a thing gets from its sun. He is proud of how far he has
- * come. He does not remember why he started. What he says on the road is in path.ts.
+ * come. He does not remember why he started.
  */
 export const ARRIVES = ["Four sides? How plain.", "I have seven.", "Eleven. ELEVEN."] as const;
 
@@ -34,3 +34,11 @@ export const NOW = "Now hit him. Anywhere will do.";
 export const AGAIN = "Count again. Four.";
 /** From the second corner on. */
 export const HUSH = "Here, they fall quiet while you stand.";
+
+/** Said as you reach each ledge, road by road: up, right, down, left. */
+export const ON_THE_ROAD: readonly (readonly (string | null)[])[] = [
+  ["You can't follow me up here.", null, "I said you can't.", null],
+  ["There is always farther.", "Why are you still in tune?"],
+  ["I thought more would be warmer.", "It wasn't."],
+  [],
+];

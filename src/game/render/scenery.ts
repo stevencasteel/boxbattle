@@ -1156,6 +1156,9 @@ function lay(ctx: Ctx, th: Theme, depth: Depth, cx: number, cy: number, time: nu
 export interface Look {
   cx: number;
   cy: number;
+  /** And how far we had come before that. */
+  ox: number;
+  oy: number;
   time: number;
   /** The frame is being shaken: what is far away hardly notices. */
   sx: number;
@@ -1201,6 +1204,6 @@ export function drawSheet(ctx: Ctx, th: Theme, depth: Depth, v: Look): void {
   const still = 1 - Math.min(1, SPEED[depth]);
   ctx.save();
   ctx.translate(snap(-v.sx * still), snap(-v.sy * still));
-  lay(ctx, th, depth, v.cx, v.cy, v.time);
+  lay(ctx, th, depth, v.cx + v.ox, v.cy + v.oy, v.time);
   ctx.restore();
 }

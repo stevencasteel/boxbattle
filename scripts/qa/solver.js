@@ -34,6 +34,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       bed: g.bounds.bed,
       leg: g.road.leg,
       shed: g.shedN,
+      hazards: g.hazards.snapshot(),
+      gone: copy(g.gone),
       king: [g.king.x, g.king.y, g.king.vx, g.king.vy],
       here: g.king.here,
       limbs: g.king.limbs.map(copy),
@@ -66,6 +68,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.bounds.bed = s.bed;
     g.road.leg = s.leg;
     g.shedN = s.shed;
+    g.hazards.restore(s.hazards);
+    Object.assign(g.gone, s.gone);
     [g.king.x, g.king.y, g.king.vx, g.king.vy] = s.king;
     g.king.here = s.here;
     s.limbs.forEach((l, i) => Object.assign(g.king.limbs[i], l));

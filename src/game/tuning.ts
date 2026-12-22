@@ -16,8 +16,6 @@ export const LANES = 8;
 export const LANE_W = (R - L) / LANES;
 export const laneX = (i: number) => L + i * LANE_W;
 export const laneMid = (i: number) => L + (i + 0.5) * LANE_W;
-/** The world is a square too. This is the distance from the middle of one corner to the middle of the next. */
-export const SIDE = 4000;
 /** How much of the window's own movement the farthest scenery makes. */
 export const FAR = 0.25;
 
