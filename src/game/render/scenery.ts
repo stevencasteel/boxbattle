@@ -1,6 +1,6 @@
 import { BONE, INK, THEMES, css, mix, type RGB, type Theme } from "../palette";
 import { SIZE, SUN } from "../tuning";
-import { blob, box, cut, gouge, over, rng, sheet, wander } from "./ink";
+import { blob, box, cut, gouge, halo, ink, over, rng, sheet, wander } from "./ink";
 import { TAU, type Ctx } from "./pen";
 
 /**
@@ -1020,13 +1020,66 @@ function press(th: Theme, place: Place, depth: Depth): HTMLCanvasElement {
   return c;
 }
 
+type Key = "sky" | Depth;
+const ORDER: readonly Key[] = ["sky", "far", "mid", "near", "front"];
+
+/** One sheet, and the pieces of it that have anything on them, in its own pixels. */
+interface Print {
+  img: HTMLCanvasElement;
+  parts: [number, number, number, number][];
+}
+const prints = new Map<Theme, Partial<Record<Key, Print>>>();
+type Job = [Theme, Key];
+let queue: Job[] = [];
+/** The wrong size, now, and to be done again. */
+let stale: Job[] = [];
+
+/** Most of a sheet is holes. Laying down only the rest of it is a good deal less work. */
+function pieces(img: HTMLCanvasElement): Print["parts"] {
+  const step = 8;
+  const cell = 8;
+  const [c, q] = sheet(Math.ceil(img.width / step), Math.ceil(img.height / step));
+  q.drawImage(img, 0, 0, img.width / step, img.height / step);
+  const { data } = q.getImageData(0, 0, c.width, c.height);
+  const inked = (x0: number, y0: number) => {
+    // Looks a little past its own edges, in case something fell between the samples.
+    for (let y = Math.max(0, y0 - 2); y < Math.min(c.height, y0 + cell + 2); y++) for (let x = Math.max(0, x0 - 2); x < Math.min(c.width, x0 + cell + 2); x++) if (data[(y * c.width + x) * 4 + 3]) return true;
+    return false;
+  };
+  const size = step * cell;
+  const parts: Print["parts"] = [];
+  for (let y = 0; y < c.height; y += cell) {
+    for (let x = 0; x < c.width; x += cell) {
+      if (!inked(x, y)) continue;
+      const from = x;
+      while (x + cell < c.width && inked(x + cell, y)) x += cell;
+      const [px, w] = [from * step, Math.min(img.width, (x + cell) * step) - from * step];
+      const h = Math.min(size, img.height - y * step);
+      // The same run as the row above is one taller piece.
+      const above = parts.find((p) => p[0] === px && p[2] === w && p[1] + p[3] === y * step);
+      if (above) above[3] += h;
+      else parts.push([px, y * step, w, h]);
+    }
+  }
+  return parts;
+}
+
+function make([th, key]: Job): Print {
+  if (key !== "sky") {
+    const img = press(th, PLACES.get(th)!, key);
+    return { img, parts: pieces(img) };
+  }
+  const img = sky(th);
+  return { img, parts: [[0, 0, img.width, img.height]] };
+}
+
 /**
  * Sheets are printed at exactly the size they will be seen, up to a point: that is sharpest, and laying
  * one down is then a copy and not a sum. While the window is being dragged about they are only stretched.
  */
 let wanted = 0;
 let settled = 0;
-export function fit(to: number): void {
+export function fit(to: number, here: Theme): void {
   if (to !== wanted) {
     wanted = to;
     settled = prints.size ? 0 : 99;
@@ -1034,15 +1087,11 @@ export function fit(to: number): void {
   const next = Math.min(1.5, Math.max(0.4, to));
   if (next === scale || ++settled < 20) return;
   scale = next;
-  prints.clear();
+  for (const th of prints.keys()) if (th !== here) prints.delete(th);
+  stale = Object.keys(prints.get(here) ?? {}).map((k): Job => [here, k as Key]);
 }
 
-type Key = "sky" | Depth;
-const ORDER: readonly Key[] = ["sky", "far", "mid", "near", "front"];
-const prints = new Map<Theme, Partial<Record<Key, HTMLCanvasElement>>>();
-let queue: [Theme, Key][] = [];
-
-function get(th: Theme, key: Key): HTMLCanvasElement {
+function get(th: Theme, key: Key): Print {
   let set = prints.get(th);
   if (!set) {
     set = {};
@@ -1053,36 +1102,55 @@ function get(th: Theme, key: Key): HTMLCanvasElement {
       prints.delete(old);
     }
   }
-  return (set[key] ??= key === "sky" ? sky(th) : press(th, PLACES.get(th)!, key));
+  return (set[key] ??= make([th, key]));
 }
 
 /** Somewhere we are about to be. Printed a sheet at a time, while nobody is looking. */
 export function prepare(...themes: readonly Theme[]): void {
-  queue = themes.flatMap((th) => ORDER.filter((k) => !prints.get(th)?.[k]).map((k): [Theme, Key] => [th, k]));
+  queue = themes.flatMap((th) => ORDER.filter((k) => !prints.get(th)?.[k]).map((k): Job => [th, k]));
 }
 export function printNext(): void {
   const job = queue.shift();
   if (job) get(...job);
 }
+/** Anything on the wall that is the wrong size. */
+export function reprint(): boolean {
+  const job = stale.shift();
+  const set = job && prints.get(job[0]);
+  if (set) set[job[1]] = make(job);
+  return !!job;
+}
 
 /** Whole pixels only. */
 const snap = (v: number) => Math.round(v * wanted) / wanted;
 
+function stamp(ctx: Ctx, { img, parts }: Print, x: number, y: number): void {
+  const k = SIZE / img.width;
+  if (Math.abs(img.width - SIZE * wanted) > 0.5) {
+    // Stretched, joins would show.
+    if (x < SIZE && y < SIZE + BLEED) ctx.drawImage(img, x, y, SIZE, img.height * k);
+    return;
+  }
+  for (const [px, py, w, h] of parts) {
+    const [dx, dy] = [x + px * k, y + py * k];
+    if (dx < SIZE + BLEED && dx + w * k > -BLEED && dy < SIZE + BLEED && dy + h * k > -BLEED) ctx.drawImage(img, px, py, w, h, dx, dy, w * k, h * k);
+  }
+}
+
 /** Lay one down, `cx, cy` along. */
 function lay(ctx: Ctx, th: Theme, depth: Depth, cx: number, cy: number, time: number): void {
-  const img = get(th, depth);
+  const print = get(th, depth);
   const { wrap } = PLACES.get(th)!;
   const p = SPEED[depth];
-  const h = (img.height / img.width) * SIZE;
   const sway = wrap === "x" ? 0 : snap(Math.sin(time * 0.37 + p * 9) * DRIFT[depth]);
   const o = snap((((wrap === "x" ? cx : cy) * p) % SIZE) + SIZE) % SIZE;
   if (wrap === "x") {
-    ctx.drawImage(img, -o, 0, SIZE, h);
-    if (o > 0) ctx.drawImage(img, SIZE - o, 0, SIZE, h);
+    stamp(ctx, print, -o, 0);
+    stamp(ctx, print, SIZE - o, 0);
   } else if (wrap === "y") {
-    ctx.drawImage(img, sway, -o, SIZE, h);
-    ctx.drawImage(img, sway, SIZE - o, SIZE, h);
-  } else ctx.drawImage(img, sway, 0, SIZE, h);
+    stamp(ctx, print, sway, -o);
+    stamp(ctx, print, sway, SIZE - o);
+  } else stamp(ctx, print, sway, 0);
 }
 
 export interface Look {
@@ -1094,8 +1162,40 @@ export interface Look {
   sy: number;
 }
 
-export function drawSky(ctx: Ctx, th: Theme): void {
-  ctx.drawImage(get(th, "sky"), 0, 0, SIZE, SIZE);
+/** What he has been getting farther away from. */
+function sun(ctx: Ctx, th: Theme, r: number): void {
+  // By day it is paper; by night it is only a paler piece of the dark.
+  const day = isDay(th);
+  const glow: RGB = day ? [255, 251, 242] : mix(mix(th.slab, th.haze, 0.5), BONE, 0.2);
+  halo(ctx, SUN.x, SUN.y, r * 2.4 + 120, glow, day ? 0.8 : 0.5);
+  ctx.beginPath();
+  blob(ctx, SUN.x, SUN.y, r, 2.4, 2);
+  ink(ctx, glow, day ? 0.1 : 0.34);
+  if (day) return;
+  ctx.beginPath();
+  ctx.arc(SUN.x, SUN.y, r - 2, -0.5, 1.9);
+  ctx.quadraticCurveTo(SUN.x + r * 0.4, SUN.y + r * 0.4, SUN.x + Math.cos(-0.5) * r, SUN.y + Math.sin(-0.5) * r);
+  over(ctx, "shade", 0.26);
+}
+
+/** The last couple of skies with the sun in them. It hardly ever moves. */
+const skies: { of: HTMLCanvasElement; r: number; img: HTMLCanvasElement; q: Ctx }[] = [];
+export function drawSky(ctx: Ctx, th: Theme, r: number): void {
+  const of = get(th, "sky").img;
+  let s = skies.find((k) => k.of === of);
+  if (!s) {
+    const [img, q] = sheet(of.width, of.height);
+    s = { of, r: -1, img, q };
+    if (skies.push(s) > 2) skies.shift();
+  }
+  if (Math.abs(s.r - r) > 0.7) {
+    s.r = r;
+    s.q.setTransform(1, 0, 0, 1, 0, 0);
+    s.q.drawImage(of, 0, 0);
+    s.q.scale(of.width / SIZE, of.width / SIZE);
+    sun(s.q, th, r);
+  }
+  ctx.drawImage(s.img, 0, 0, SIZE, SIZE);
 }
 export function drawSheet(ctx: Ctx, th: Theme, depth: Depth, v: Look): void {
   const still = 1 - Math.min(1, SPEED[depth]);

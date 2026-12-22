@@ -7,14 +7,14 @@ import { core, foe, king, player, points, shield, slash, square } from "./actors
 import { blob, halo, ink, over, print, sheet, wander } from "./ink";
 import { drawOrgan } from "./instruments";
 import { TAU, clamp, disc, easeOut, lerp, type Ctx } from "./pen";
-import { drawSheet, drawSky, fit, isDay, prepare, printNext, type Look } from "./scenery";
+import { drawSheet, drawSky, fit, isDay, prepare, printNext, reprint, type Look } from "./scenery";
 import { bells, slabs, spikes, thorns, trail, wheels, type View } from "./stage";
 
 const FONT = '"Jost Variable", Futura, "Century Gothic", sans-serif';
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx, theme } = g;
-  fit(scale);
+  fit(scale, theme);
   ready(g);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = 1;
@@ -96,9 +96,14 @@ function ready(g: Game): void {
     printed = g.theme;
     prepare(g.theme, ...next(g.theme));
   }
+  beat++;
+  if (beat % 3 === 0 && reprint()) {
+    printed = null;
+    return;
+  }
   // In the middle of anything, only while the world is holding its breath.
   const busy = g.scene === "fight" || g.scene === "path";
-  if (busy ? g.held : ++beat % 4 === 0) printNext();
+  if (busy ? g.held : beat % 4 === 0) printNext();
 }
 let beat = 0;
 const ORDER: readonly Theme[] = [THEMES.light, ...ACTS.flatMap((a, i) => [a.theme, ...(ACTS[i + 1]?.corner === a.corner ? [] : PATHS[a.corner].themes)])];
@@ -112,8 +117,7 @@ function room(ctx: Ctx, g: Game, th: Theme, look: Look): void {
   ctx.save();
   // The sky is too far away to be shaken.
   ctx.translate(-look.sx, -look.sy);
-  drawSky(ctx, th);
-  sun(ctx, g, th);
+  drawSky(ctx, th, g.sun);
   ctx.restore();
   drawSheet(ctx, th, "far", look);
   shafts(ctx, g, th);
@@ -128,22 +132,6 @@ function room(ctx: Ctx, g: Game, th: Theme, look: Look): void {
 }
 const NONE = new Array<number>(16).fill(0);
 
-/** What he has been getting farther away from. */
-function sun(ctx: Ctx, g: Game, th: Theme): void {
-  const r = g.sun * (1 + Math.sin(g.time * 0.8) * 0.012);
-  // By day it is paper; by night it is only a paler piece of the dark.
-  const day = isDay(th);
-  const glow = day ? SUNLIT : mix(mix(th.slab, th.haze, 0.5), BONE, 0.2);
-  halo(ctx, SUN.x, SUN.y, r * 2.4 + 120, glow, day ? 0.8 : 0.5);
-  ctx.beginPath();
-  blob(ctx, SUN.x, SUN.y, r, 2.4, 2);
-  ink(ctx, glow, day ? 0.1 : 0.34);
-  if (day) return;
-  ctx.beginPath();
-  ctx.arc(SUN.x, SUN.y, r - 2, -0.5, 1.9);
-  ctx.quadraticCurveTo(SUN.x + r * 0.4, SUN.y + r * 0.4, SUN.x + Math.cos(-0.5) * r, SUN.y + Math.sin(-0.5) * r);
-  over(ctx, "shade", 0.26);
-}
 const SUNLIT: RGB = [255, 251, 242];
 
 /** Light from it, falling across everything that isn't close. */
@@ -222,7 +210,10 @@ function surround(ctx: Ctx, g: Game, scale: number): void {
     depth = c;
   }
   ctx.globalAlpha = isDay(g.theme) ? 0.3 : 0.8;
-  ctx.drawImage(depth, 0, 0, SIZE, SIZE);
+  // There is none of it in the middle.
+  const [e, k] = [Math.round(150 * scale), 1 / scale];
+  const [w, h] = [depth.width, depth.height];
+  for (const [x, y, dw, dh] of [[0, 0, e, h], [w - e, 0, e, h], [e, 0, w - e * 2, e]]) ctx.drawImage(depth, x, y, dw, dh, x * k, y * k, dw * k, dh * k);
   ctx.globalAlpha = 1;
   ctx.fillStyle = css(g.wall);
   ctx.fill(hole, "evenodd");

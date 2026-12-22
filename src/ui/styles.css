@@ -539,13 +539,14 @@ input[type="range"]::-moz-range-thumb {
   }
   .touch .links {
     flex-direction: row;
-    left: 0;
-    right: 0;
-    justify-content: center;
-    gap: 22px;
+    top: calc(100vw + env(safe-area-inset-top) + 2px);
+    bottom: auto;
+    left: 14px;
+    right: auto;
+    gap: 18px;
   }
   .touch .pause-button {
-    top: calc(100vw + 4px);
+    top: calc(100vw + env(safe-area-inset-top) + 4px);
     color: var(--bone);
   }
 }
