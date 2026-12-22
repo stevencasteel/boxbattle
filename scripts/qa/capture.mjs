@@ -165,7 +165,8 @@ const helpers = () => {
     /** At the bottom, with what is left of him. */
     landed() {
       g.debugRoad(2, 2);
-      for (let i = 0; i < 2000 && g.scene === "path"; i++) step(1, g.player.x > 380 && g.player.y < 3400 ? ["left"] : [], false);
+      step(30, [], false);
+      window.replay(window.solve({ hold: 9, beam: 60 }).keys);
     },
     beside: () => (g.core && Math.abs(g.core.x - g.player.x) > 60 ? [g.core.x > g.player.x ? "right" : "left"] : []),
   };
