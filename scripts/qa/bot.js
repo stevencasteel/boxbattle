@@ -1,57 +1,97 @@
 /**
- * A middling player. Runs in the page against `window.__BOX__` and returns, each tick, the buttons it
- * would hold. It bounces to break the shield, goes for him when it is down, and dodges with lapses; `skill` (about 0.5 to 2)
- * sets how often it reacts and how quickly it swings.
+ * Somebody playing a fight. Runs in the page against `window.__BOX__` and returns, each tick, the buttons it
+ * would hold. It goes round the bells to break the shield, goes for him when it is down, and dodges with
+ * lapses.
+ *
+ * `skill` is about how often it notices, how quickly it swings, how well it aims, and how long ago everything
+ * it can see really was: 0.25 is somebody on their first evening with it, 0.5 has the hang of it, 1 is
+ * comfortable, 2 is good. It is a model, not a person.
  */
 window.makeBot = (skill = 1) => {
   const g = window.__BOX__.game;
+  const LATE = { 0.25: 19, 0.5: 14, 1: 9, 2: 5 }[skill] ?? 9;
+  const OFF = { 0.25: 26, 0.5: 18, 1: 11, 2: 6 }[skill] ?? 11;
   let swing = 0;
   let jump = 0;
   let dash = 0;
+  let aim = 0;
+  let last = 0;
+  let nap = 0;
+  let missed = new Set();
+  const seen = [];
+  const off = () => (Math.random() + Math.random() + Math.random() - 1.5) * OFF * 1.4;
   return () => {
     const { player: p, king: k, arena } = g;
+    // Everybody else, as they were a moment ago.
+    seen.push({
+      king: { x: k.x, y: k.y, r: k.r, live: k.live },
+      warning: k.warning && { ...k.warning },
+      pipes: k.pipes.filter((q) => q.t < q.warn + q.fire).map((q) => q.lane),
+      foes: g.foes.filter((f) => f.age > 1).map((f) => ({ x: f.x, y: f.y, r: f.r, kind: f.kind })),
+      shots: g.shots.map((s) => ({ x: s.x + s.vx * LATE * 0.014, y: s.y + s.vy * LATE * 0.014, s })),
+    });
+    if (seen.length > LATE + 1) seen.shift();
+    const now = seen[0];
     const held = [];
     let flee = 0;
     let hop = false;
     let dodge = false;
+    if (nap > 0) nap--;
+    else if (Math.random() < 0.004 / skill) nap = 12 / skill;
 
     // Pipes: step to the nearest lane that is not about to sound.
-    const busy = new Set(k.pipes.filter((q) => q.t < q.warn + q.fire).map((q) => q.lane));
+    const busy = new Set(now.pipes);
     for (const lane of busy) {
       const x = 40 + lane * 115;
       if (p.x < x - 14 || p.x > x + 129) continue;
       const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => !busy.has(i)).map((i) => 97 + i * 115);
       flee = Math.sign(free.sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x))[0] - p.x);
     }
-    const w = k.warning;
+    const w = now.warning;
     if (!flee && w?.kind === "drop" && Math.abs(w.x - p.x) < w.w / 2 + 40) flee = p.x < 140 ? 1 : p.x > 860 ? -1 : p.x > w.x ? 1 : -1;
     if (!flee && w?.kind === "aim" && w.locked) {
       const nx = -Math.sin(w.a);
       const ny = Math.cos(w.a);
-      const off = (p.x - k.x) * nx + (p.y - k.y) * ny;
-      if (Math.abs(off) < k.r + 34) {
+      const d = (p.x - now.king.x) * nx + (p.y - now.king.y) * ny;
+      if (Math.abs(d) < now.king.r + 34) {
         if (Math.abs(ny) > 0.6) hop = true;
-        else flee = Math.sign(off * nx) || 1;
+        else flee = Math.sign(d * nx) || 1;
         dodge = Math.random() < 0.05 * skill;
       }
     }
-    if (g.shots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 110)) dodge ||= Math.random() < 0.1 * skill;
-
-    // Whatever is nearest to strike.
-    let t = k.live ? k : null;
-    // With his shield down, nobody else will do. With it up, anything to stay in the air.
-    const now = g.open > 0;
-    let best = t ? Math.hypot(k.x - p.x, k.y - p.y) - (now ? 420 : 90) : Infinity;
-    for (const c of [...g.foes.filter((f) => f.age > 1), ...arena.bells.filter((b) => !b.letter && b.rest <= 0 && b.born >= 1)]) {
-      const d = Math.hypot(c.x - p.x, c.y - p.y) + ("kind" in c ? 0 : 160);
-      if (d < best) [best, t] = [d, c];
+    // Something coming. They see each one, or they don't.
+    for (const { x, y, s } of now.shots) {
+      if (missed.has(s) || Math.hypot(x - p.x, y - p.y) > 120) continue;
+      if (Math.random() < 0.02 / skill) missed.add(s);
+      else if (!flee && !p.ground) flee = Math.sign(p.x - x - s.vx * 0.1) || 1;
+      else if (p.ground && Math.random() < 0.12) hop = true;
+      dodge ||= Math.random() < 0.05 * skill;
     }
+    if (missed.size > 200) missed = new Set();
+
+    // Where to go: him, when there is nothing round him; otherwise the nearest bell that has yet to be rung.
+    const open = g.open > 0;
+    const hung = arena.bells.filter((b) => !b.letter && !b.going && b.born >= 1);
+    const paired = hung.some((b) => b.marks);
+    const due = paired ? hung.filter((b) => b.marks.some((i) => !g.rung.includes(i))) : hung;
+    let t = null;
+    let best = Infinity;
+    const consider = (c, d) => d < best && ([best, t] = [d, c]);
+    if (now.king.live && (open || !paired)) consider(now.king, Math.hypot(now.king.x - p.x, now.king.y - p.y) - (open ? 420 : 90));
+    if (!open || !now.king.live) for (const b of due) consider({ x: b.x, y: b.y, r: 22, bell: b }, Math.hypot(b.x - p.x, b.y - p.y) + (paired ? 0 : 160) + (b.rest > 0 ? 90 : 0));
+    if (!open) for (const f of now.foes) consider(f, Math.hypot(f.x - p.x, f.y - p.y) + (paired ? 120 : 0));
+
     const pit = arena.groundAt(p.x) === null;
+    if (nap > 0) t = null;
     if (t) {
       const r = t.r || 22;
-      const dx = t.x - p.x;
+      const dx = t.x + aim - p.x;
       const dy = t.y - p.y;
-      let want = p.y < t.y - r - 10 ? (Math.abs(dx) > 12 ? Math.sign(dx) : 0) : Math.abs(dx) > r + 62 ? Math.sign(dx) : Math.abs(dx) < r + 34 ? -Math.sign(dx || 1) : 0;
+      const above = p.y < t.y - r - 10;
+      let want = above ? (Math.abs(dx) > 12 ? Math.sign(dx) : 0) : Math.abs(dx) > r + 62 ? Math.sign(dx) : Math.abs(dx) < r + 34 && !t.bell ? -Math.sign(dx || 1) : 0;
+      // Him, in the way: round him, unless he is what they came for.
+      const body = now.king;
+      if (!open && body.live && Math.hypot(body.x - p.x, body.y - p.y) < body.r + 62 && t !== body) want = Math.sign(p.x - body.x) || 1;
       if (flee) want = flee;
       else if (pit && p.vy > 0 && p.y > 760) {
         const c = arena.slabs.filter((s) => s.y > p.y - 10).map((s) => Math.max(s.x + 20, Math.min(s.x + s.w - 20, p.x)));
@@ -65,14 +105,22 @@ window.makeBot = (skill = 1) => {
         jump = 24;
         held.push("jump");
       }
-      const below = dy > 10 && Math.abs(dx) < r + 30;
+      // The blade goes to whatever is in reach; down if it is underneath.
+      const near = [t, now.king.live ? now.king : null, ...now.foes, ...hung.filter((b) => b.rest <= 0).map((b) => ({ x: b.x, y: b.y, r: 22 }))].filter(Boolean);
+      const hit = near.map((q) => ({ q, d: Math.hypot(q.x - p.x, q.y - p.y) - (q.r || 22) })).sort((a, b) => a.d - b.d)[0];
+      const [hx, hy, hr] = [hit.q.x - p.x, hit.q.y - p.y, hit.q.r || 22];
+      const below = hy > 10 && Math.abs(hx) < hr + 30;
       const save = pit && p.y > 880;
-      if (swing <= 0 && ((Math.hypot(dx, dy) < r + 98 && (!p.ground || t !== k || now)) || (p.vy > 0 && below && dy < r + 90) || save)) {
+      if (swing <= 0 && ((hit.d < 84 && (!p.ground || open || hit.q.kind)) || (p.vy > 0 && below && hy < hr + 90) || save)) {
         swing = Math.round(13 + (7 * Math.random()) / skill);
         held.push("slash");
         if (below || save) held.push("down");
-        else if (dy < -r) held.push("up");
+        else if (hy < -hr) held.push("up");
       }
+    }
+    if (g.notes !== last) {
+      last = g.notes;
+      aim = off();
     }
     if (dodge && dash <= 0) {
       dash = 40;

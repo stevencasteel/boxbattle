@@ -37,7 +37,7 @@ const SCENES = {
     g.reseed(11);
     g.debugAct(0);
     step(110);
-    g.chain = g.lit = 2;
+    window.qa.rung(2);
     g.player.edges = [true, true, true, false];
     g.king.quiet();
     g.player.place(g.king.x - 125, g.king.y - 10);
@@ -71,7 +71,7 @@ const SCENES = {
     for (let i = 0; i < 400 && !g.king.pipes.some((p) => p.t > p.warn + 0.04); i++) step(1, [], false);
     const hot = new Set(g.king.pipes.map((p) => p.lane));
     g.player.place(97 + 115 * [2, 3, 4, 5, 1, 6].find((i) => !hot.has(i)), 520);
-    g.chain = g.lit = 3;
+    window.qa.rung(3);
     step(3);
   },
   "11-the-room-tips": () => {
@@ -102,7 +102,7 @@ const SCENES = {
       step(1, [], false);
     }
     const s = g.shots.find((q) => q.kind === "point");
-    g.chain = g.lit = 3;
+    window.qa.rung(3);
     g.player.place(s.x - 70, s.y);
     g.player.face = 1;
     step(2, ["slash"]);
@@ -147,6 +147,11 @@ const SCENES = {
 const helpers = () => {
   const { step, game: g } = window.__BOX__;
   window.qa = {
+    /** So many of them, from the left. */
+    rung(n) {
+      g.chain = n;
+      g.rung = g.arena.bells.filter((b) => b.marks.length && !b.letter).sort((a, b) => a.x - b.x).slice(0, n).flatMap((b) => b.marks);
+    },
     /** One plate left on him, `ticks` after getting there. */
     holding(act, ticks) {
       g.reseed(11);
@@ -155,13 +160,15 @@ const helpers = () => {
       g.king.quiet();
       for (let i = 0; i < ticks; i++) {
         g.player.place(g.king.x < 500 ? 760 : 240, 470);
-        g.chain = g.lit = g.ward.n - 1;
+        window.qa.rung(g.ward.n - 1);
         step(1, [], false);
       }
       step(1);
     },
     finish() {
-      g.player.place(g.king.x - 40, g.king.y - g.king.r - 60);
+      const last = g.arena.bells.find((b) => b.marks.length && !g.rung.includes(b.marks[0]));
+      g.player.place(last.x - 6, last.y - 66);
+      g.player.vy = 60;
       g.player.invuln = 1;
       step(2, ["down", "slash"], false);
     },

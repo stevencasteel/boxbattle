@@ -3,6 +3,7 @@ import { audio } from "./audio";
 import { orb, point, wave, type Shot } from "./foes";
 import { ACTS, type Move } from "./acts";
 import { DT, FLOOR, L, LANE_W, PHASES, R, T, laneMid, laneX } from "./tuning";
+import type { At } from "./ward";
 
 /** Everything amber on screen, with how far along it is (0 to 1). */
 export type Warning =
@@ -184,13 +185,19 @@ export class King {
     this.crowded = 0;
     this.darting = 0.9;
     const p = this.g.player;
-    const far = [...ACTS[this.act].spots].sort((a, b) => Math.abs(b[0] - p.x) - Math.abs(a[0] - p.x))[0];
+    const far = [...this.haunts].sort((a, b) => Math.abs(b[0] - p.x) - Math.abs(a[0] - p.x))[0];
     this.tx = far[0];
     this.ty = far[1];
     this.vx = (this.tx - this.x) * 4.5;
     this.vy = -260;
     this.spinV = 9 * Math.sign(this.vx || 1);
     audio.rush();
+  }
+
+  /** Behind a shield he keeps out of the way of the bells. Without one he has to come down. */
+  private get haunts(): readonly At[] {
+    const { spots, aloof } = ACTS[this.act];
+    return this.g.exposed ? spots : aloof;
   }
 
   /** Getting away from you. It is the one time touching him is free: you hit him, he didn't come at you. */
@@ -390,9 +397,9 @@ export class King {
     slams: () => this.slam(2),
     crash: () => this.slam(1, true),
     lunge: () => this.lunge(1),
-    lunges: () => this.lunge(3),
+    lunges: () => this.lunge(this.act < 5 ? 2 : 3),
     organ: () => this.organ(4, 0.78),
-    chorale: () => this.organ(5, 0.58),
+    chorale: () => this.organ(4, 0.66),
     toss: () => this.toss(3, 2),
     storm: () => this.toss(5, 1),
     fan: () => this.fan(2),
@@ -408,7 +415,7 @@ export class King {
       // He opens each act with what is new about it, then never repeats himself.
       let pick = moves[0];
       if (!first) {
-        const others = (this.g.shields ? [...moves, ...fury] : moves).filter((n) => n !== this.last);
+        const others = (this.g.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== this.last);
         pick = others[Math.floor(this.g.rand() * others.length)];
       }
       first = false;
@@ -422,7 +429,7 @@ export class King {
 
   /** Drift somewhere the player can get at him. This is their turn. */
   private *rest(s: number): Script {
-    const { spots } = ACTS[this.act];
+    const spots = this.haunts;
     const p = this.g.player;
     // With nothing between him and you he would rather not stand about.
     if (this.g.exposed) s *= 0.75;
@@ -460,13 +467,13 @@ export class King {
     this.sTo = 0.8;
     this.limbTo = 0.55;
     yield* this.warn(0.75, (t) => ({ kind: "gather", t }));
-    const n = [14, 16, 18][this.phase];
+    const n = [10, 15, 18][this.phase];
     const offset = this.g.rand() * TAU;
     for (let w = 0; w < waves; w++) {
       this.burst();
       for (let i = 0; i < n; i++) {
         const a = offset + ((i + (w % 2) * 0.5) / n) * TAU;
-        this.g.shots.push(orb(...this.rim(a), a, 215));
+        this.g.shots.push(orb(...this.rim(a), a, [185, 210, 215][this.phase]));
       }
       this.g.fx.shake(4);
       audio.shot();

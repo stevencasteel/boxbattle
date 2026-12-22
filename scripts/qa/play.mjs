@@ -29,7 +29,7 @@ try {
         const play = window.makeBot(skill);
         const spent = {};
         const deaths = {};
-        const limit = 60 * 60 * 8;
+        const limit = 60 * 60 * 15;
         let stuck = "";
         for (let i = 0; i < limit && g.scene !== "done" && !stuck; i++) {
           const at = g.road ? `${["up", "right", "down", "home"][g.road.side]}` : `act ${g.act + 1}`;
@@ -45,6 +45,7 @@ try {
           deaths[at] = (deaths[at] ?? 0) + g.deaths - falls;
         }
         const row = Object.fromEntries(Object.entries(spent).filter(([k]) => k !== "home" && k !== "act 7").map(([k, v]) => [k, `${Math.round(v)}s${deaths[k] ? ` x${deaths[k]}` : ""}`]));
+        if (!stuck && g.scene !== "done") stuck = `out of time in ${g.scene}`;
         return { skill, seed, finished: g.scene === "done", stuck, seconds: Math.round(g.run), falls: g.deaths, notes: g.notes, ...row };
       }, job);
     }),

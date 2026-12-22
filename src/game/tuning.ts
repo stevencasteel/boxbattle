@@ -25,24 +25,20 @@ export const PHRASE = 8;
 export const MAX_NOTES = 11;
 
 /**
- * The fight, in numbers. Strikes in the air take his shield apart, a plate to a note. Then he is only a
- * king, and anything hurts him: from the ground a little, from the air twice as much.
+ * The fight, in numbers. Bells take his shield apart, a plate to a bell. Then he is only a king, and
+ * anything hurts him: from the ground a little, from the air twice as much. How much he can take, and how
+ * long a bell stays rung, are in acts.ts.
  */
 export const FIGHT = {
-  /** Health in each of his bars. A shield always comes back between one bar and the next. */
-  bar: 14,
   ground: 1,
   air: 2,
   /** One of his own points, sent home. */
-  point: 5,
+  point: 4,
   /** Seconds he is on his heels when a shield goes, and how much longer before it has grown back. */
   reel: 1.15,
   open: 6.4,
-  /** Stand on something and the plates mend: seconds before the first, and then between each. */
-  grace: 0.1,
-  mend: 0.17,
-  /** How much quicker he gets with every shield. */
-  haste: 0.07,
+  /** How much quicker he gets with every bar he loses. */
+  haste: 0.05,
 } as const;
 
 /**
@@ -113,16 +109,20 @@ export interface PhaseTuning {
 
 /** The king grows more sides at every corner. */
 export const PHASES: readonly PhaseTuning[] = [
-  { points: 5, radius: 70, rest: 1.15, sun: 132 },
-  { points: 7, radius: 74, rest: 0.95, sun: 70 },
-  { points: 11, radius: 80, rest: 0.8, sun: 22 },
+  { points: 5, radius: 70, rest: 1.4, sun: 132 },
+  { points: 7, radius: 74, rest: 1.25, sun: 70 },
+  { points: 11, radius: 80, rest: 1.1, sun: 22 },
 ];
 
 /** Where the sun hangs: the empty corner above the low pipes. `near` is how big it is when he is home. */
 export const SUN = { x: 236, y: 232, near: 176 } as const;
 
 /** Each fall quietly slows the king a little, down to this floor. */
-export const MERCY_STEP = 0.05;
-export const MERCY_FLOOR = 0.78;
-/** And leaves a plate off every shield, up to this many. Never more than half. */
-export const MERCY_NOTES = 3;
+export const MERCY_STEP = 0.06;
+export const MERCY_FLOOR = 0.64;
+/** And leaves one bell already rung on every shield, up to this many. Never more than half. */
+export const MERCY_NOTES = 4;
+/** And after this many, bells stay rung. */
+export const MERCY_HUSH = 3;
+/** And after this many, breaking a shield mends all of you, and a bar he has lost stays lost. */
+export const MERCY_WHOLE = 5;

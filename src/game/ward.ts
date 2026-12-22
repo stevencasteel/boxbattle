@@ -3,9 +3,9 @@ import { SCORE, type Mood } from "./score";
 import { L, MAX_NOTES, R } from "./tuning";
 
 /**
- * Whatever is shut opens to a number of notes in the air. On the roads that is a door, or a ledge that
- * isn't there yet; at the corners it is him. It is never the same number twice running, and every time it
- * is a different thing in the scene behind you that fills up as you play.
+ * Whatever is shut opens to bells. On the roads that is a door, or a ledge that isn't there yet; at the
+ * corners it is him. There is one bell for each piece of the thing in the scene behind you, and ringing it
+ * lights that piece and no other. It is never the same number twice running, nor the same thing.
  *
  * This is only where the pieces are. What they look like is in render/instruments.ts.
  */
@@ -16,7 +16,11 @@ export interface Ward {
   n: number;
   /** What it lights up in. Never one of the four words. */
   hue: RGB;
+  /** In a fight, where its bells hang: one to a piece, from the left. */
+  bells: readonly At[];
 }
+
+export type At = readonly [number, number];
 
 /** The colours light comes in. Red, amber and green mean something, so none of these is any of those. */
 export const HUES = {
@@ -29,7 +33,9 @@ export const HUES = {
   orchid: [226, 140, 255],
 } as const satisfies Record<string, RGB>;
 
-export const ward = (shape: Shape, n: number, hue: keyof typeof HUES): Ward => ({ shape, n, hue: HUES[hue] });
+export const ward = (shape: Shape, n: number, hue: keyof typeof HUES): Ward => ({ shape, n, hue: HUES[hue], bells: [] });
+/** One of his: as many pieces as there are bells, because that is how many there are. */
+export const shield = (shape: Shape, hue: keyof typeof HUES, ...bells: At[]): Ward => ({ shape, n: bells.length, hue: HUES[hue], bells });
 
 const W = R - L;
 const hash = (i: number): number => Math.abs(Math.sin(i * 127.1 + 11.7) * 43758.5453) % 1;
@@ -59,6 +65,21 @@ export function spots({ shape, n }: Ward, mood: Mood): [number, number][] {
     if (shape === "square") return ([[500, 250], [730, 480], [500, 710], [270, 480]] as [number, number][])[i % 4];
     return [across(i), y];
   });
+}
+
+/** A bell, and the piece that is its own. */
+export interface Hung {
+  x: number;
+  y: number;
+  marks: readonly number[];
+}
+
+/** Which bell rings what. Counting from the left, both of them, so each is as near as it can be to its piece. */
+export function rack(w: Ward, mood: Mood): Hung[] {
+  const across = spots(w, mood)
+    .map(([x, y], i) => ({ x, y, i }))
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+  return w.bells.map(([x, y], k) => ({ x, y, marks: [across[k].i] }));
 }
 
 /** One number for each note, for anything that is kept per note. */

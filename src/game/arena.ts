@@ -1,5 +1,6 @@
-import { strips, wheelAt, type Path, type WheelDef, type Way } from "./path";
+import { strips, tally, wheelAt, type Path, type WheelDef, type Way } from "./path";
 import { FLOOR, LANE_W, SIDE, T, laneX } from "./tuning";
+import type { Hung } from "./ward";
 
 /** Something to stand on. Solids block from every side; ledges only catch you on the way down. */
 export interface Slab {
@@ -41,6 +42,8 @@ export interface Slab {
   /** Strikes from above before it breaks, for a floor that will; and how many it started with. */
   hits: number;
   whole: number;
+  /** The pieces those light. */
+  marks: readonly number[];
 }
 
 type Place = "here" | "road" | "next";
@@ -104,6 +107,11 @@ export interface Bell {
   /** Where it goes next, each time it is struck. */
   rail: [number, number][] | null;
   at: number;
+  /** The pieces of the scene that are its own, in the order it lights them. */
+  marks: readonly number[];
+  /** Being slid along to somewhere else; and being drawn back up, because it isn't wanted. */
+  to: [number, number] | null;
+  going: boolean;
 }
 
 const bell = (x: number, y: number, size: number, letter: string | null, born: number): Bell => ({
@@ -131,21 +139,28 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   gives: null,
   rail: null,
   at: 0,
+  marks: [],
+  to: null,
+  going: false,
 });
 
 export interface Layout {
   slabs: { id: string; solid?: boolean; lane: number; lanes: number; y: number; glide?: number; sinks?: boolean }[];
-  bells: { x: number; y: number }[];
   start: { x: number; y: number };
 }
 
 export const OPEN_FLOOR: Layout = {
   slabs: [{ id: "fl", solid: true, lane: 0, lanes: 8, y: FLOOR }],
-  bells: [],
   start: { x: 150, y: FLOOR - 20 },
 };
 
 const LEDGE_H = 14;
+
+/** Eight pipes, and eight letters if you don't count the one he is asleep in. */
+const pipes = (letters: readonly { c: string; x: number; y: number; s: number }[]): number[][] => {
+  const order = letters.filter((l) => l.c !== "O").sort((a, b) => a.x + a.s / 2 - (b.x + b.s / 2) || a.y - b.y);
+  return letters.map((l) => (l.c === "O" ? [] : [order.indexOf(l)]));
+};
 
 export class Arena {
   slabs: Slab[] = [];
@@ -160,7 +175,7 @@ export class Arena {
   readonly opened = new Set<string>();
 
   /** Move to a layout. Slabs with matching ids travel; the rest leave or arrive. */
-  morph(layout: Layout, instant: boolean, bellsIn = 0): void {
+  morph(layout: Layout, instant: boolean): void {
     const next = new Map(layout.slabs.map((s) => [s.id, s]));
     for (const s of this.slabs) {
       const to = next.get(s.id);
@@ -217,6 +232,7 @@ export class Arena {
         span: 0,
         hits: 0,
         whole: 0,
+        marks: [],
       });
     }
     if (instant) {
@@ -229,15 +245,41 @@ export class Arena {
         s.t = 9;
       }
     }
-    this.bells = layout.bells.map((b) => bell(b.x, b.y, 46, null, instant ? 1 : -bellsIn * 1.8));
+  }
+
+  /**
+   * One bell to a piece. The ones already here slide along to the nearest place that wants one; the rest come
+   * down from the ceiling, or go back up to it.
+   */
+  hang(set: readonly Hung[], instant: boolean, delay = 0): void {
+    const spare = this.bells.filter((b) => b.of === "here" && !b.letter && !b.going);
+    this.bells = this.bells.filter((b) => !b.letter || b.of !== "here");
+    if (instant) {
+      this.bells = this.bells.filter((b) => b.of !== "here");
+      spare.length = 0;
+    }
+    for (const h of set) {
+      const d = (b: Bell) => Math.hypot(b.x - h.x, b.y - h.y);
+      const b = spare.sort((p, q) => d(p) - d(q)).shift();
+      if (b) {
+        b.to = [h.x, h.y];
+        b.marks = h.marks;
+        b.rest = Math.min(b.rest, 0.3);
+      } else this.bells.push({ ...bell(h.x, h.y, 46, null, instant ? 1 : -delay * 1.8), marks: h.marks });
+    }
+    for (const b of spare) {
+      b.going = true;
+      b.marks = [];
+    }
   }
 
   /** Lay the road out of this corner, and the next corner at the end of it. */
-  pave(p: Path, next: Layout | null): void {
+  pave(p: Path, next: Layout | null, set: readonly Hung[] = []): void {
     const put = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number, more: Partial<Slab> & { from?: number } = {}) => {
       const { from = y, ...rest } = more;
-      this.slabs.push({ id, solid, x, y: from, w, h, tx: x, ty: y, tw: w, dx: 0, glide: 0, sinks: false, sunk: 0, loaded: false, t: 0, delay: 0, leaving: false, dip: 0, dipV: 0, of, bare: false, needs: null, way: null, span: 0, hits: 0, whole: 0, ...rest });
+      this.slabs.push({ id, solid, x, y: from, w, h, tx: x, ty: y, tw: w, dx: 0, glide: 0, sinks: false, sunk: 0, loaded: false, t: 0, delay: 0, leaving: false, dip: 0, dipV: 0, of, bare: false, needs: null, way: null, span: 0, hits: 0, whole: 0, marks: [], ...rest });
     };
+    const count = tally(p);
     this.t = 0;
     this.opened.clear();
     for (const b of p.blocks) {
@@ -245,10 +287,10 @@ export class Arena {
       if (door) put("door", "road", true, b.x, b.y, b.w, b.h, { needs: door.when, way: door });
       else put("block", "road", true, b.x, b.y, b.w, b.h, { bare: b.thorns?.includes("u"), from: b.from });
     }
-    for (const d of p.drums ?? []) put("drum", "road", true, d.x, d.y, d.w, d.h, { hits: d.hits, whole: d.hits });
+    p.drums?.forEach((d, i) => put("drum", "road", true, d.x, d.y, d.w, d.h, { hits: d.hits, whole: d.hits, marks: count.drums[i] }));
     p.rests.forEach((r, i) => put(`rest${i}`, "road", false, r.needs ? r.x : r.x - r.w / 2, r.y, r.needs ? 0 : r.w, LEDGE_H, { needs: r.needs ?? null, span: r.w }));
     this.bells = this.bells.filter((b) => b.of !== "here" || b.letter);
-    for (const b of p.bells)
+    p.bells.forEach((b, i) =>
       this.bells.push({
         ...bell(b.x, b.y, 46, null, -0.4),
         hook: b.y - 74,
@@ -258,7 +300,9 @@ export class Arena {
         count: b.hits ?? 0,
         gives: b.gives ?? null,
         rail: b.rail ? b.rail.map(([x, y]) => [x, y]) : null,
-      });
+        marks: count.bells[i],
+      }),
+    );
     this.thorns = strips(p);
     this.wheels = p.wheels.map((def) => {
       const [x, y] = wheelAt(def, 0);
@@ -267,7 +311,7 @@ export class Arena {
     if (!next) return;
     const [ox, oy] = [p.dx * SIDE, p.dy * SIDE];
     for (const s of next.slabs) put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, { glide: s.glide ?? 0, sinks: s.sinks ?? false });
-    for (const b of next.bells) this.bells.push({ ...bell(b.x + ox, b.y + oy, 46, null, 1), hook: T + oy, of: "next" });
+    for (const b of set) this.bells.push({ ...bell(b.x + ox, b.y + oy, 46, null, 1), hook: T + oy, of: "next", marks: b.marks });
   }
 
   /** Whatever was waiting for this. */
@@ -318,6 +362,7 @@ export class Arena {
       b.y += dy;
       b.hook += dy;
       if (b.rail) b.rail = b.rail.map(([x, y]) => [x + dx, y + dy]);
+      if (b.to) b.to = [b.to[0] + dx, b.to[1] + dy];
       b.of = b.of === "next" ? "here" : "road";
     }
     for (const t of this.thorns) {
@@ -336,7 +381,8 @@ export class Arena {
 
   /** Letters already standing where they belong, for someone to find. */
   stand(letters: readonly { c: string; x: number; y: number; s: number }[], ox: number, of: Place): void {
-    for (const l of letters) this.bells.push({ ...bell(l.x + l.s / 2 + ox, l.y + l.s / 2, l.s, l.c, 1), of });
+    const marks = pipes(letters);
+    letters.forEach((l, i) => this.bells.push({ ...bell(l.x + l.s / 2 + ox, l.y + l.s / 2, l.s, l.c, 1), of, marks: marks[i] }));
   }
 
   clear(): void {
@@ -368,7 +414,8 @@ export class Arena {
 
   /** The title drops in a letter at a time. */
   spell(letters: readonly { c: string; x: number; y: number; s: number }[]): void {
-    this.bells = letters.map((l, i) => ({ ...bell(l.x + l.s / 2, l.y + l.s / 2, l.s, l.c, 1), lift: 620 + i * 95 }));
+    const marks = pipes(letters);
+    this.bells = letters.map((l, i) => ({ ...bell(l.x + l.s / 2, l.y + l.s / 2, l.s, l.c, 1), lift: 620 + i * 95, marks: marks[i] }));
   }
 
   update(dt: number): void {
@@ -409,13 +456,26 @@ export class Arena {
     for (const b of this.bells) {
       b.rest = Math.max(0, b.rest - dt);
       b.ring = Math.max(0, b.ring - dt * 1.8);
-      if (!b.needs || this.opened.has(b.needs)) b.born = Math.min(1, b.born + dt * (b.needs ? 3.4 : 1.8));
+      if (b.going) b.born -= dt * 2.6;
+      else if (!b.needs || this.opened.has(b.needs)) b.born = Math.min(1, b.born + dt * (b.needs ? 3.4 : 1.8));
       if (b.rail) {
         const [x, y] = b.rail[b.at];
         const go = 1 - Math.exp(-11 * dt);
         b.x += (x - b.x) * go;
         b.y += (y - b.y) * go;
         b.hook = b.y - 74;
+      }
+      if (b.to) {
+        const go = 1 - Math.exp(-6 * dt);
+        const [dx, dy] = [b.to[0] - b.x, b.to[1] - b.y];
+        b.x += dx * go;
+        b.y += dy * go;
+        // It swings behind its thread as it goes.
+        b.av += dx * go * 0.012;
+        if (Math.abs(dx) + Math.abs(dy) < 0.5) {
+          [b.x, b.y] = b.to;
+          b.to = null;
+        }
       }
       const stiff = b.letter ? 260 : 26;
       b.av += (-stiff * b.a - (b.letter ? 11 : 1.5) * b.av) * dt;
@@ -440,6 +500,7 @@ export class Arena {
         b.av = 0;
       }
     }
+    this.bells = this.bells.filter((b) => !b.going || b.born > 0);
   }
 
   /** The highest solid ground at this x, or null over open spikes. */

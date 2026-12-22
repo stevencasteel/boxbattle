@@ -8,8 +8,8 @@ Everything in the game is there because it serves that sentence. If something ne
 
 | So…                             | …this                                                                                              |
 | ------------------------------- | -------------------------------------------------------------------------------------------------- |
-| the melody needs a score        | something in the scene behind you lights up, a piece to a note, each as high as it sounds          |
-| the melody needs to be worth it | enough notes open whatever is shut: a door, a ledge that wasn't there, or him                      |
+| the melody needs a score        | bells hang where the tune wants you, and each lights a piece of the scene behind you               |
+| the melody needs to be worth it | ring every bell and whatever is shut opens: a door, a ledge that wasn't there, or him              |
 | staying up needs to be possible | every strike gives back the jump and the dash, and downward strikes bounce off anything             |
 | staying up needs to be hard     | side strikes in a row hold you up less and less, until you bounce; hit him too often and he moves   |
 | the boss is the other musician  | he is counted in his own points, and his pipes fire in chords on the same eight lanes               |
@@ -17,20 +17,26 @@ Everything in the game is there because it serves that sentence. If something ne
 
 ## Shut, and open
 
-He has a shield. It is a ring of plates, and every note you play in the air takes one off, whatever you play it on. Stand on something and they go back, one at a time. When the last one goes he is on his heels, and for about seven seconds he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points five times. Then it grows back.
+He has a shield. It is a ring of plates, and there is a bell to every plate, and a shape in the scene behind you to every bell. Ring the bell, the shape lights up, the plate comes off. That is the whole rule, and there is nothing to count: the bells you still need are the bright ones, each with its own shape cut into it.
 
-It never takes the same number twice running, and it is never the same thing that fills up:
+Everything else will hold you up, and sounds its note, and that is all it does for you. Hitting him while he has a shield is only a noise. So there is somewhere to go, and getting there without touching the floor is the game.
+
+When the last one goes he is on his heels, and for about seven seconds he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points five times. Then it grows back.
+
+Each shield brings its own bells. The ones already hanging slide to their new places, more come down or some go up, and it is never the same number twice running, nor the same thing that fills up:
 
 | Fight | Shields, in order, and round again                       |
 | ----- | -------------------------------------------------------- |
-| 1     | four organ pipes; six lanterns                           |
-| 2     | seven moons, which wax; five chimes                      |
-| 3     | six windows, with somebody home; a harp with nine strings |
-| 4     | five flowers; a rose window with eight petals            |
-| 5     | seven chimes; ten moons                                  |
-| 6     | a star with five points; with seven; with eleven         |
+| 1     | four organ pipes; five lanterns                          |
+| 2     | six moons, which wax; five chimes                        |
+| 3     | five windows, with somebody home; a harp with seven strings |
+| 4     | six flowers; a rose window with five petals              |
+| 5     | six chimes; seven moons                                  |
+| 6     | five stars; seven; eight                                 |
 
-The plates on him are the same shape and colour as the thing behind you, so you can count in either place. The same light is the clock while he is open: the pieces go out one by one. His health is in as many bars as he has shields, and one bar is the most a window can take. Each shield after the first makes him a little quicker and gives him something new to do.
+In the first fight a bell stays rung for good. After that they fall quiet while you stand about, the last one first, after a second or two; each fight is a little less patient than the one before. In the air they never do.
+
+The plates on him, the marks on the bells and the shapes behind you are all one shape and one colour. The same light is the clock while he is open: the pieces go out one by one. His health is in as many bars as he has shields, and one bar is the most a window can take. Losing one makes him a little quicker and gives him something new to do. Taking your time over a shield doesn't.
 
 The roads use the same rule, so nothing there is only for show. See below.
 
@@ -66,11 +72,11 @@ A small square in the corner of the screen draws itself as you go.
 
 A road is a few stretches of about five to ten seconds with a ledge between them. Each road has one thing to teach, and always goes about it in the same order: here it is, with nothing to be afraid of; here it is again, with thorns beside it; here is something you didn't know about it; now all of that at once.
 
-Something on every stretch is shut, and notes open it.
+Something on every stretch is shut, and ringing everything on the way opens it: again a shape to a bell. What you have rung stays rung until you slip.
 
-- **Up: bounce, and the way appears.** Four bells over solid ground, and the ledge they lead to isn't there until you have played four notes. Then a door, and a ladder of seven bells to open it with; more of them come out when it goes. Then saws for rungs, because a saw is only a bell that moves. Then one bell, that runs ahead of you along a rail each time you hit it. Then bells with beads on: strike all the beads off and the next one appears, and seven notes open the hatch.
-- **Right: what he throws at you is a bell that comes to meet you.** A bell that runs, over stepping stones. Gates, one of them shut. Then no floor, and the stream of what he is firing, one shot to a bounce, until there are bells again.
-- **Down: the ground isn't what hurts any more; it is what's in the way.** Floors that give, after two strikes from above, or three. What was running about on them goes with them. A chute of the same. Then nothing at all, in more and more light, past everything he has left. Notes are kept on the way down, however often you land.
+- **Up: bounce, and the way appears.** Four bells over solid ground, and the ledge they lead to isn't there until you have struck six times on the way up to it. Then a door, and a ladder of seven bells to open it with; more of them come out when it goes. Then saws for rungs, because a saw is only a bell that moves. Then one bell, that runs ahead of you along a rail each time you hit it. Then bells with beads on: strike all the beads off and the next one appears, and all of them together open the hatch.
+- **Right: what he throws at you is a bell that comes to meet you.** A bell that runs, over stepping stones. Gates, one of them shut. Then no floor, and three bells to bring out the rest; what he is firing goes by underneath, and will catch you if you miss one.
+- **Down: the ground isn't what hurts any more; it is what's in the way.** Floors that give, after two strikes from above, or three. What was running about on them goes with them. A chute of the same. Then nothing at all, in more and more light, past everything he has left. A strike on a floor is a strike on a bell, and what you have broken stays broken, however often you land or slip.
 - **Left.** A flat floor and thirteen bells. Nothing can hurt you.
 
 ### The rules they are built on
@@ -89,8 +95,8 @@ Measured against `REACH` in [tuning.ts](../src/game/tuning.ts), not by eye. An e
 
 | Chance of getting through on one try | First time | Warmed up | Practised |
 | ------------------------------------ | ---------- | --------- | --------- |
-| Up                                   | 58–92%     | 93–100%   | 95–100%   |
-| Right                                | 48–85%     | 85–98%    | 92–100%   |
+| Up                                   | 55–67%     | 90–100%   | 95–100%   |
+| Right                                | 57–85%     | 85–98%    | 95–100%   |
 | Down                                 | 73–75%     | 92–97%    | 92–100%   |
 
 ## You and him
@@ -112,9 +118,9 @@ Nobody else speaks. Every line is in [words.ts](../src/game/words.ts), and the f
 
 Six fights, and each has its own set. He brings none of them to the next place.
 
-| Fight | Attacks             | Once a shield has gone  | What they ask                                                                      |
+| Fight | Attacks             | Once he has lost a bar  | What they ask                                                                      |
 | ----- | ------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
-| 1     | Ring, Slam, Lunge   | Crash, Fan              | find the gap; jump the wave, then punish; leave the line after it locks            |
+| 1     | Ring, Slam          | Lunge, Fan              | find the gap; jump the wave, then punish; leave the line after it locks            |
 | 2     | Chords, Toss        | Feint, Rings            | stand in the lanes that sounded last; strike his thrown points back into him       |
 | 3     | Fan, Slams, Rings   | Feint, Crash            | alternate volleys fill each other's gaps, and now there are stairs to do it on     |
 | 4     | Spiral, Halo        | Toss, Rings             | two arms, one every few bounces; the ring breathes, in is a wall and out is a door |
@@ -130,7 +136,7 @@ He opens each fight with what is new about it, never repeats himself, and drifts
 They come out of the air, in waves; the next wave waits until this one is finished with. Each is a stepping stone with a catch.
 
 - **Mote** (three sides): gathers, shoves, glides. It comes to you.
-- **Shell** (half a circle): the first strike only tips it over. On its back it is soft and harmless, so it is worth two notes.
+- **Shell** (half a circle): the first strike only tips it over. On its back it is soft and harmless, so it will hold you up twice.
 - **Plumb** (long, three sides): asleep on a thread, over somewhere you would like to stand.
 - **Spitter** (six sides): keeps away, fills up, spits.
 - **Twins** (three and three): a turning wire with a weak point at each end.
@@ -139,7 +145,7 @@ Plumbs don't wake while the king is winding up or his pipes are sounding. One th
 
 ## The stage
 
-The ground goes, and what replaces it is less reliable each time: a hole in the floor; then ledges on rails; then stairs; then ledges on pistons that sink while you stand on them; then one of those. Bells hang where the next phase of a climb wants one, and refill from the bottom so you can see when.
+The ground goes, and what replaces it is less reliable each time: a hole in the floor; then ledges on rails; then stairs; then ledges on pistons that sink while you stand on them; then one of those. Bells hang where a climb wants one, no farther apart than three quarters of a bounce, and refill from the bottom so you can see when.
 
 ## How it moves
 
@@ -242,9 +248,16 @@ It is quiet while you stand. The band opens up as the shield comes off, plays ev
 - The hurtbox is smaller than the square; reaches are longer than the blade looks.
 - Presses are buffered in game time, so hit-stop never eats one.
 - In a fight, spikes throw you back up, with your jump and dash returned.
-- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 5%, down to 78%, and after the first, each leaves one more plate off every shield, up to three.
+- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 6%, down to 64%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After three, bells stay rung. After five, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
 - Breaking a shield mends one of your edges, and clears the air.
-- A bot has fought each of them a hundred times or so. Per win, it falls about one time in ten at the first, three to five in ten through the middle, and nearly twice at the last. A fight takes it about half a minute, and the last one a minute and a half.
+- `npm run qa:fights` sends four bots at every fight, from somebody's first evening to somebody good. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
+
+| Bot            | 1   | 2   | 3   | 4   | 5   | 6   |
+| -------------- | --- | --- | --- | --- | --- | --- |
+| First evening  | 2   | 5   | 6   | 5   | 6   | 7   |
+| Has the hang   | 0.5 | 1   | 1   | 1   | 1   | 1.5 |
+| Comfortable    | 0   | 0.5 | 0.5 | 0   | 0   | 1.5 |
+
 - Every stretch of road is proved passable by a search through the real game, twice: once as fast as it can be done, and once with five or six decisions a second and no dash.
 - *Unbreakable*, in Options, lets anyone see the ending.
 
@@ -258,7 +271,7 @@ In a fight it does not move. On a road it goes where the road goes and looks ahe
 src/game/tuning.ts     every number that shapes the feel
 src/game/game.ts       the world, the melody, and the scenes from title to last word
 src/game/acts.ts       the six fights: ground, court, shields, attacks, key
-src/game/ward.ts       what is shut, how many notes it takes, and where its pieces hang
+src/game/ward.ts       what is shut, the bells that open it, and where its pieces hang
 src/game/path.ts       the four roads
 src/game/score.ts      the music, written down
 src/game/player.ts     movement, striking, edges

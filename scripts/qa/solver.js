@@ -39,7 +39,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       limbs: g.king.limbs.map(copy),
       core: g.core && copy(g.core),
       chain: g.chain,
-      lit: g.lit,
+      rung: [...g.rung],
       organ: g.organ,
       time: g.time,
       run: g.run,
@@ -71,7 +71,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     s.limbs.forEach((l, i) => Object.assign(g.king.limbs[i], l));
     g.core = s.core && copy(s.core);
     g.chain = s.chain;
-    g.lit = s.lit;
+    g.rung = [...s.rung];
     g.organ = s.organ;
     g.time = s.time;
     g.run = s.run;
@@ -86,10 +86,13 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
   const { path } = g.road;
   const along = () => p.x * path.dx + p.y * path.dy;
   // There is nothing to be had from standing at a shut door: what counts is being where the notes are.
+  // Nor from being a long way past one that hasn't been rung.
   const near = () => {
     const { lock } = g;
     if (!lock?.at || g.unlocked) return along();
-    return Math.min(along(), lock.at.x * path.dx + lock.at.y * path.dy - 260);
+    let far = lock.at.x * path.dx + lock.at.y * path.dy - 260;
+    for (const b of g.arena.bells) if (b.of === "road" && b.marks.some((i) => !g.rung.includes(i)) && (!b.needs || g.arena.opened.has(b.needs))) far = Math.min(far, b.x * path.dx + b.y * path.dy + 130);
+    return Math.min(along(), far);
   };
   const MOVES = [];
   for (const x of [[], ["left"], ["right"]]) for (const y of [[], ["jump"], ["down", "slash"], ["slash"], ["up", "slash"], ...(dash ? [["dash"]] : []), ...(dash && path.dy ? [[path.dy < 0 ? "up" : "down", "dash"]] : [])]) MOVES.push([...x, ...y]);
@@ -129,10 +132,10 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
           }
           const best = along();
           farthest = Math.max(farthest, best);
-          // A little credit for height and for having a jump in hand, and as much for a note as for a step;
+          // A little credit for height and for having a jump in hand, and more for a bell than for getting past it;
           // otherwise simply how far.
-          const score = near() + g.lit * 75 + (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) + (p.hasDouble ? 60 : 0) + (p.hasDash ? 30 : 0) - (p.ground ? 0 : p.vy * 0.06 * (path.dy > 0 ? 0 : 1));
-          const key = [Math.round(p.x / 34), Math.round(p.y / 34), Math.round(p.vy / 260), p.hasDouble, p.hasDash, p.swingCd > 0.05, g.lit].join();
+          const score = near() + g.lit * 140 + (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) + (p.hasDouble ? 60 : 0) + (p.hasDash ? 30 : 0) - (p.ground ? 0 : p.vy * 0.06 * (path.dy > 0 ? 0 : 1));
+          const key = [Math.round(p.x / 34), Math.round(p.y / 34), Math.round(p.vy / 260), p.hasDouble, p.hasDash, p.swingCd > 0.05, [...g.rung].sort()].join();
           const seen = next.get(key);
           if (!seen || seen.score < score) next.set(key, { s: save(), keys, score });
         }

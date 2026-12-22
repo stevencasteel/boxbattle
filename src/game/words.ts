@@ -28,7 +28,9 @@ export const WALK = ["Is it always this bright?", "I came a long way to be here.
 export const SO_IT_ENDS = "So that's how it ends.";
 
 /** The rule, once, in plain words, and then the other half of it when it comes true. */
-export const RULE = "Four strikes in the air will break his shield.";
+export const RULE = "Ring all four bells, and his shield will break.";
 export const NOW = "Now hit him. Anywhere will do.";
 /** And the first time it comes back. */
-export const AGAIN = "Count again. Six.";
+export const AGAIN = "Count again. Five.";
+/** From the second corner on. */
+export const HUSH = "Here, they fall quiet while you stand.";

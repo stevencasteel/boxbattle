@@ -8,13 +8,13 @@ import { ward, type Ward } from "./ward";
  * leaves from; the corner it arrives at is one SIDE away.
  *
  * A side is a few stretches with a ledge to breathe on between them, and a stretch is about ten seconds.
- * Every stretch is shut, and bouncing is what opens it: so many notes without coming down, and the ledge
- * is there, or the door is not. The number is on the thing itself, as plates, the same as his shield. Then
- * each road has something of its own that answers to being struck:
+ * Every stretch is shut, and bells are what open it: ring them all, and the ledge is there, or the door is
+ * not. How many is on the thing itself, as plates, the same as his shield, and there is a piece of the scene
+ * for every one of them. Then each road has something of its own that answers to being struck:
  *
- *   up     notes in the air open doors; and a bell with beads on it has to be struck that many times
+ *   up     a bell with beads on it has to be struck that many times
  *   right  a bell that runs on ahead of you, a step to a strike
- *   down   floors that break, and lights that stay lit however often you land
+ *   down   floors that break, and then what is left of him
  *
  * The spacing comes from REACH in tuning.ts. From one bell to the next is about half of what a bounce can
  * do and never more than three quarters, so the second jump and the dash are always spare. Nothing sharp
@@ -67,8 +67,6 @@ export interface Lock {
   opens?: string;
   /** Where its plates hang. */
   at?: { x: number; y: number };
-  /** Notes are kept, however often you land. */
-  keeps?: boolean;
 }
 
 interface Strip {
@@ -146,15 +144,14 @@ const UP: Path = {
   from: { x: 500, y: 755 },
   themes: [THEMES.up, THEMES.up, THEMES.upB, THEMES.upB, THEMES.upC],
   bells: [
-    // A ladder over solid ground. There is nothing at the top of it until you have made four notes.
+    // A ladder over solid ground. There is nothing at the top of it until you have rung every rung.
     { x: 500, y: 650 },
     { x: 640, y: 540 },
     { x: 500, y: 430 },
     { x: 360, y: 320 },
     { x: 480, y: 210 },
     { x: 620, y: 110 },
-    // The same ladder, between thorns, to a door that wants two more than there are rungs. So stay there. The
-    // door is higher than a bounce, so that nobody hits their head on it while they wait.
+    // The same ladder, between thorns, to a door. It is higher than a bounce, so nobody hits their head on it.
     { x: 640, y: -70 },
     { x: 770, y: -170 },
     { x: 780, y: -280 },
@@ -197,9 +194,9 @@ const UP: Path = {
     { x: 450, y: -1485, r: 32, ax: 44, w: 1.1, ph: 2 },
   ],
   locks: [
-    { ward: ward("moons", 4, "moon"), opens: "up0", at: { x: 420, y: 20 } },
-    { ward: ward("windows", 9, "ice"), opens: "up1", at: { x: 236, y: -860 } },
-    { ward: ward("chimes", 6, "sky"), opens: "up2", at: { x: 440, y: -1690 } },
+    { ward: ward("moons", 6, "moon"), opens: "up0", at: { x: 420, y: 20 } },
+    { ward: ward("windows", 7, "ice"), opens: "up1", at: { x: 236, y: -860 } },
+    { ward: ward("chimes", 3, "sky"), opens: "up2", at: { x: 440, y: -1690 } },
     { ward: ward("moons", 6, "lilac"), opens: "up3", at: { x: 290, y: -2370 } },
     { ward: ward("stars", 7, "moon"), opens: "up4", at: { x: 500, y: -2879 } },
   ],
@@ -240,21 +237,22 @@ const RIGHT: Path = {
     { x: 2050, y: 710 },
     { x: 2240, y: 690 },
     { x: 2390, y: 590 },
-    { x: 2790, y: 720 },
-    // Out over nothing, and then in under the ceiling.
-    { x: 3200, y: 760 },
-    { x: 3700, y: 770 },
-    { x: 3880, y: 740, needs: "right2" },
-    { x: 4060, y: 760, needs: "right2" },
+    { x: 2790, y: 720, needs: "right1" },
+    // Out over nothing, and then in under the ceiling. What he throws goes by underneath, and will hold you too.
+    { x: 3190, y: 760 },
+    { x: 3400, y: 780 },
+    { x: 3610, y: 770 },
+    { x: 3830, y: 740, needs: "right2" },
+    { x: 4040, y: 760, needs: "right2" },
   ],
   locks: [
     { ward: ward("harp", 5, "rose"), opens: "right0", at: { x: 1850, y: 800 } },
-    { ward: ward("windows", 5, "moon"), opens: "right1", at: { x: 2498, y: 465 } },
-    { ward: ward("lanterns", 7, "lilac"), opens: "right2", at: { x: 3880, y: 740 } },
+    { ward: ward("windows", 3, "moon"), opens: "right1", at: { x: 2498, y: 465 } },
+    { ward: ward("lanterns", 3, "lilac"), opens: "right2", at: { x: 3830, y: 740 } },
   ],
   blocks: [{ x: R, y: FLOOR, w: 480, h: 200, from: FLOOR + 140 }, { x: 2482, y: 226, w: 32, h: 480, door: { when: "right1", dx: 0, dy: -486 } }, ...gate(2130, 330, 800), ...gate(2470, 230, 700), ...gate(2690, 230, 840), { x: 3300, y: T, w: 340, h: 320, thorns: "dlr" }],
   wheels: [{ x: 2600, y: 640, r: 32, ay: 40, w: 1.2, ph: 0 }],
-  streams: [{ x: 3780, y: 750, vx: -170, vy: 0, every: 0.8, ph: 0, leg: 2 }],
+  streams: [{ x: 3860, y: 860, vx: -170, vy: 0, every: 0.8, ph: 0, leg: 2 }],
   rests: [
     { x: 1850, y: 800, w: 240, needs: "right0" },
     { x: 2980, y: 800, w: 230 },
@@ -303,9 +301,9 @@ const DOWN: Path = {
     { x: 390, y: 3450, r: 32, ax: 84, w: 1.4, ph: 2 },
   ],
   locks: [
-    { ward: ward("lanterns", 8, "lilac"), opens: "down0", at: { x: 190, y: 2210 }, keeps: true },
-    { ward: ward("rose", 7, "rose"), opens: "down1", at: { x: 500, y: 3640 }, keeps: true },
-    { ward: ward("blooms", 8, "sky"), opens: "down2", keeps: true },
+    { ward: ward("lanterns", 5, "lilac"), opens: "down0", at: { x: 190, y: 2210 } },
+    { ward: ward("rose", 7, "rose"), opens: "down1", at: { x: 500, y: 3640 } },
+    { ward: ward("blooms", 8, "sky"), opens: "down2" },
   ],
   shed: [
     { x: 260, y: 1600 },
@@ -359,14 +357,36 @@ export const strips = (p: Path): Strip[] => [
   ),
 ];
 
+const along = (p: Path, q: { x: number; y: number }) => q.x * p.dx + q.y * p.dy;
+/** Which stretch this is on. */
+const legOf = (p: Path, q: { x: number; y: number }) => p.rests.filter((r) => along(p, r) < along(p, q)).length;
+
+/**
+ * Which pieces each thing lights. Everything that has to be struck to open a stretch has its own, and
+ * something that has to be struck more than once, or in more than one place, has that many.
+ */
+export function tally(p: Path): { bells: number[][]; drums: number[][]; shed: number[][] } {
+  const next: number[] = p.locks.map(() => 0);
+  const take = (q: { x: number; y: number }, n: number): number[] => {
+    const leg = Math.min(p.locks.length - 1, legOf(p, q));
+    // On the way home it is only a square, over and over.
+    if (p.dx < 0) return [next[leg]++ % p.locks[leg].ward.n];
+    return Array.from({ length: n }, () => next[leg]++);
+  };
+  const bells = p.bells.map((b) => (b.needs && p.locks.some((l) => l.opens === b.needs) ? [] : take(b, b.rail?.length ?? b.hits ?? 1)));
+  const drums = (p.drums ?? []).map((d) => take(d, d.hits));
+  // Where there are floors to break, those are what count. After that there is only him.
+  const shed = (p.shed ?? []).map((q) => (p.drums?.some((d) => legOf(p, d) === legOf(p, q)) ? [] : take(q, 1)));
+  return { bells, drums, shed };
+}
+
 /** What there is to stand on or bounce off on one stretch of a road, in the order you come to it. */
 export function way(p: Path, leg: number): { x: number; y: number }[] {
-  const along = (q: { x: number; y: number }) => q.x * p.dx + q.y * p.dy;
   const from = leg ? p.rests[leg - 1] : p.from;
   const to = p.rests[leg];
   const stones = p.bells.flatMap((b) => (b.rail ? b.rail.map(([x, y]) => ({ x, y })) : [b]));
-  const between = [...stones, ...p.wheels].filter((q) => along(q) > along(from) + 20 && (!to || along(q) < along(to) + 10));
-  return [from, ...between.sort((a, b) => along(a) - along(b)), ...(to ? [to] : [])];
+  const between = [...stones, ...p.wheels].filter((q) => along(p, q) > along(p, from) + 20 && (!to || along(p, q) < along(p, to) + 10));
+  return [from, ...between.sort((a, b) => along(p, a) - along(p, b)), ...(to ? [to] : [])];
 }
 
 /** Where a wheel is, `t` seconds in. */

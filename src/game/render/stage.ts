@@ -75,7 +75,7 @@ function ring(ctx: Ctx, g: Game, x: number, y: number, w: Ward, r: number): void
     ctx.save();
     ctx.translate(x + Math.sin(a) * r, y - Math.cos(a) * r);
     ctx.rotate(a);
-    const on = i >= g.shown;
+    const on = !g.alight(i);
     plate(ctx, w.shape, size * (on ? 1 : 0.8));
     if (on) ink(ctx, w.hue, 0.3);
     else {
@@ -464,7 +464,9 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
   ctx.fillStyle = css(mix(th.slab, INK, 0.2), 0.36);
   ctx.fill("evenodd");
   shape(0, 0);
-  ctx.fillStyle = css(mix(INK, th.lit, b.falling ? 0 : b.ring));
+  // Yours for as long as its pipe is.
+  const mine = b.marks.length ? g.organ.glow[b.marks[0]] : 0;
+  ctx.fillStyle = css(mix(INK, th.lit, b.falling ? 0 : Math.max(b.ring, mine)));
   ctx.fill("evenodd");
   // Pulled off a wooden block that has seen a lot of use.
   ctx.save();
@@ -516,6 +518,8 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
   const { theme: th } = g;
   const { hue } = g.ward;
   for (const b of g.arena.bells) if (b.rail && b.born > 0 && seen(v, Math.min(...b.rail.map((p) => p[0])) - 20, Math.min(...b.rail.map((p) => p[1])) - 20, 2000, 2000)) rail(ctx, g, b);
+  // Once it is open, or he is, a bell is only something to bounce on.
+  const counted = g.exposed || (!!g.lock?.opens && g.arena.opened.has(g.lock.opens));
   for (const b of g.arena.bells) {
     if (b.born <= 0 || !seen(v, b.x - 120, b.y - 800, 240, 1600)) continue;
     if (b.letter) {
@@ -525,7 +529,13 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     // Hung on a thread from the ceiling; a circle, because circles are safe.
     const y = lerp(b.hook, b.y, easeOut(b.born));
     const r = 20 + b.ring * 5;
-    halo(ctx, b.x, y, 74 + b.ring * 70, b.rest > 0 ? th.haze : mix(th.text, hue, b.beads || b.rail ? 0.5 : 0.12), (b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
+    // One with a piece of its own wears the mark of it, and is the brightest thing about until it has been rung.
+    const counts = !counted && b.marks.length > 0;
+    const rung = counts && b.marks.every((i) => g.alight(i));
+    const due = counts && !rung;
+    const flicker = rung && b.marks.includes(g.waning) ? 0.5 + 0.5 * Math.sin(g.time * 26) : 0;
+    const beat = due ? 0.5 + 0.5 * Math.sin(g.time * 3.4 - b.x * 0.01) : 0;
+    halo(ctx, b.x, y, 74 + b.ring * 70 + beat * 16, rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12), (due ? 0.34 + beat * 0.14 : rung ? 0.12 : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
     ctx.save();
     ctx.translate(b.x, b.hook);
     ctx.rotate(b.a);
@@ -554,16 +564,16 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
       ctx.fill();
       ctx.save();
       ctx.clip();
-      ctx.fillStyle = css(th.text, 0.45);
+      ctx.fillStyle = css(rung ? hue : th.text, 0.45);
       ctx.fillRect(-30, r - full * r * 2, 60, 80);
       ctx.restore();
-      ctx.strokeStyle = css(th.text, 0.6);
+      ctx.strokeStyle = css(rung ? hue : th.text, 0.6);
       ctx.lineWidth = 3;
       ctx.stroke();
     } else {
       ctx.beginPath();
       blob(ctx, 0, 0, r, 0.7, b.y * 0.01);
-      ink(ctx, th.text, 0.24, isDay(th) ? "bare" : "worn");
+      ink(ctx, rung ? mix(mix(th.field, hue, 0.5), BONE, flicker * 0.7) : th.text, 0.24, isDay(th) ? "bare" : "worn");
       // A round thing, lit from the left; then the slot and the hole that make it a bell.
       const low = isDay(th) ? BONE : INK;
       ctx.fillStyle = css(low, 0.17);
@@ -571,6 +581,22 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
       ctx.arc(0, 0, r, -0.9, 2.3);
       ctx.quadraticCurveTo(r * 0.36, r * 0.36, Math.cos(-0.9) * r, Math.sin(-0.9) * r);
       ctx.fill();
+      if (counts && !b.count && !b.rail) {
+        // Its mark: cut into it, and full of light once it has been rung.
+        ctx.beginPath();
+        plate(ctx, g.ward.shape, r * 1.15);
+        if (rung) ink(ctx, mix(hue, BONE, 0.35 + b.ring * 0.4), 0.1);
+        else {
+          ctx.fillStyle = css(mix(th.field, hue, 0.3));
+          ctx.fill();
+        }
+        ctx.strokeStyle = css(rung ? hue : mix(th.wall, hue, 0.4), rung ? 1 : 0.9);
+        ctx.lineWidth = 3;
+        disc(ctx, 0, 0, r + 1);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
       ctx.strokeStyle = css(low, 0.34);
       ctx.lineWidth = 1.8;
       ctx.beginPath();

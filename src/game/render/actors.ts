@@ -156,7 +156,7 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
 }
 
 /**
- * What is between you and him: a plate to a note, in the shape of the thing that is lighting up behind
+ * What is between you and him: a plate to a bell, in the shape of the thing that is lighting up behind
  * you. When there are none left there is only him.
  */
 export function shield(ctx: Ctx, g: Game, alpha: number): void {
@@ -189,7 +189,7 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
   const size = Math.min(40, (R * step) * 0.62);
   for (let i = 0; i < w.n; i++) {
     const a = turn + (i + 0.5) * step;
-    if (i < g.lit) {
+    if (g.alight(i)) {
       // Off. The place where it was.
       ctx.strokeStyle = css(w.hue, 0.24);
       ctx.lineWidth = 2;
@@ -198,8 +198,9 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
       ctx.stroke();
       continue;
     }
-    const next = i === g.lit ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
-    const c = mix(face(w.hue, a), BONE, next * 0.4);
+    // The last one standing knows it.
+    const last = g.lit === w.n - 1 ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
+    const c = mix(face(w.hue, a), BONE, last * 0.4);
     const arc = (from: number, wide: number, color: string) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = wide;
