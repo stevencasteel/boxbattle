@@ -13,6 +13,9 @@ export class Kin {
     this.g.saved++;
   }
 
+  /** The last side of the square, and everybody is walking home. Called once, as it is laid. */
+  gather(): void {}
+
   update(_dt: number): void {}
 
   shift(_dx: number, _dy: number): void {}

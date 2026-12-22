@@ -80,6 +80,8 @@ export interface Hung {
   x: number;
   y: number;
   marks: readonly number[];
+  /** Somebody is sitting on it. Who, and how they are got off it, is in foes.ts. */
+  guard?: boolean;
 }
 
 /** Which bell rings what. Counting from the left, both of them, so each is as near as it can be to its piece. */

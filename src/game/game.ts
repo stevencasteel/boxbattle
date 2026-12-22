@@ -1147,12 +1147,12 @@ export class Game {
   private lay(side: number): void {
     const path = PATHS[side];
     const { dx, dy, long } = path;
-    this.gone.x = this.gone.y = 0;
     this.hazards.set(path.hazards ?? []);
     const act = side < 2 ? ACTS[this.act] : null;
     this.arena.pave(path, act?.layout ?? OPEN_FLOOR, act ? rack(act.wards[0], act.mood) : []);
     this.shedMarks = tally(path).shed;
     if (side === 3) this.arena.stand(WORDMARK.letters, -long, "next");
+    if (side === 3) this.kin.gather();
     this.road = { path, side, leg: 0 };
     this.bounds = { l: L + Math.min(0, dx * long), r: R + Math.max(0, dx * long), t: T + Math.min(0, dy * long), bed: side < 2 ? SPIKE_Y : Infinity };
     this.shedN = this.slips = 0;

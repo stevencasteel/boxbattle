@@ -111,7 +111,8 @@ export interface Bell {
   at: number;
   /** The pieces of the scene that are its own, in the order it lights them. */
   marks: readonly number[];
-  /** Somebody has hold of it. It will still hold you up, but it can't be rung. */
+  /** One of his court comes to sit on this one; and while they have hold of it, it will hold you up but can't be rung. */
+  guard: boolean;
   held: boolean;
   /** Being slid along to somewhere else; and being drawn back up, because it isn't wanted. */
   to: [number, number] | null;
@@ -145,6 +146,7 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   rail: null,
   at: 0,
   marks: [],
+  guard: false,
   held: false,
   to: null,
   going: false,
