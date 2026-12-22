@@ -1,4 +1,5 @@
-import { FLOOR, L, LANE_W, R, laneX } from "./tuning";
+import { strips, wheelAt, type Path, type WheelDef, type Way } from "./path";
+import { FLOOR, LANE_W, SIDE, T, laneX } from "./tuning";
 
 /** Something to stand on. Solids block from every side; ledges only catch you on the way down. */
 export interface Slab {
@@ -27,6 +28,35 @@ export interface Slab {
   /** Springs down a little when landed on. */
   dip: number;
   dipV: number;
+  /** Which place it belongs to: the corner we are in, the road out of it, or the corner after that. */
+  of: Place;
+  /** Nowhere on top of it to stand. */
+  bare: boolean;
+}
+
+type Place = "here" | "road" | "next";
+
+export interface Thorns {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  way: Way;
+}
+
+export interface Wheel {
+  def: WheelDef;
+  /** Which road it is on is remembered here, for when everything moves over. */
+  ox: number;
+  oy: number;
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  r: number;
+  a: number;
+  /** Kicked by being struck. */
+  kick: number;
 }
 
 /** Safe to touch, good to strike. In the title these are the letters. */
@@ -51,6 +81,9 @@ export interface Bell {
   sq: number;
   sqV: number;
   falling: { vx: number; vy: number; va: number } | null;
+  /** Where the thread is tied. */
+  hook: number;
+  of: Place;
 }
 
 const bell = (x: number, y: number, size: number, letter: string | null, born: number): Bell => ({
@@ -69,63 +102,15 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   sq: 0,
   sqV: 0,
   falling: null,
+  hook: T,
+  of: "here",
 });
 
-interface Layout {
+export interface Layout {
   slabs: { id: string; solid?: boolean; lane: number; lanes: number; y: number; glide?: number; sinks?: boolean }[];
   bells: { x: number; y: number }[];
   start: { x: number; y: number };
 }
-
-/**
- * The ground is taken away. First there is a hole in it; then most of it is hole and the ledges won't
- * keep still; then there is none, and what's left goes under if you stay.
- */
-export const PHASE_LAYOUTS: readonly Layout[] = [
-  {
-    slabs: [
-      { id: "fl", solid: true, lane: 0, lanes: 3, y: FLOOR },
-      { id: "fr", solid: true, lane: 5, lanes: 3, y: FLOOR },
-      { id: "a", lane: 0, lanes: 1, y: 610 },
-      { id: "b", lane: 7, lanes: 1, y: 610 },
-      { id: "c", lane: 3, lanes: 2, y: 730 },
-    ],
-    bells: [
-      { x: laneX(2), y: 500 },
-      { x: laneX(6), y: 500 },
-    ],
-    start: { x: 212, y: FLOOR - 20 },
-  },
-  {
-    slabs: [
-      { id: "fl", solid: true, lane: 0, lanes: 1.5, y: FLOOR },
-      { id: "fr", solid: true, lane: 6.5, lanes: 1.5, y: FLOOR },
-      { id: "a", lane: 2, lanes: 1, y: 770, glide: 58 },
-      { id: "b", lane: 5, lanes: 1, y: 770, glide: -58 },
-      { id: "c", lane: 3.5, lanes: 1, y: 610 },
-    ],
-    bells: [
-      { x: laneX(1), y: 590 },
-      { x: laneX(7), y: 590 },
-      { x: 500, y: 330 },
-    ],
-    start: { x: 126, y: FLOOR - 20 },
-  },
-  {
-    slabs: [
-      { id: "a", lane: 1, lanes: 1, y: 780, sinks: true },
-      { id: "b", lane: 6, lanes: 1, y: 780, sinks: true },
-      { id: "c", lane: 3.5, lanes: 1, y: 850, sinks: true },
-    ],
-    bells: [
-      { x: laneX(1), y: 560 },
-      { x: laneX(7), y: 560 },
-      { x: laneX(3), y: 690 },
-      { x: laneX(5), y: 690 },
-    ],
-    start: { x: laneX(1.5), y: 760 },
-  },
-];
 
 export const OPEN_FLOOR: Layout = {
   slabs: [{ id: "fl", solid: true, lane: 0, lanes: 8, y: FLOOR }],
@@ -140,6 +125,10 @@ export class Arena {
   bells: Bell[] = [];
   /** Letters that hit home this tick. */
   landed: Bell[] = [];
+  thorns: Thorns[] = [];
+  wheels: Wheel[] = [];
+  /** The wheels' clock. */
+  t = 0;
 
   /** Move to a layout. Slabs with matching ids travel; the rest leave or arrive. */
   morph(layout: Layout, instant: boolean, bellsIn = 0): void {
@@ -192,6 +181,8 @@ export class Arena {
         leaving: false,
         dip: 0,
         dipV: 0,
+        of: "here",
+        bare: false,
       });
     }
     if (instant) {
@@ -207,6 +198,72 @@ export class Arena {
     this.bells = layout.bells.map((b) => bell(b.x, b.y, 46, null, instant ? 1 : -bellsIn * 1.8));
   }
 
+  /** Lay the road out of this corner, and the next corner at the end of it. */
+  pave(p: Path, next: Layout | null): void {
+    const put = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number, more?: { glide?: number; sinks?: boolean; bare?: boolean }) =>
+      this.slabs.push({ id, solid, x, y, w, h, tx: x, ty: y, tw: w, dx: 0, glide: more?.glide ?? 0, sinks: more?.sinks ?? false, sunk: 0, loaded: false, t: 0, delay: 0, leaving: false, dip: 0, dipV: 0, of, bare: more?.bare ?? false });
+    this.t = 0;
+    for (const b of p.blocks) put("block", "road", true, b.x, b.y, b.w, b.h, { bare: b.thorns?.includes("u") });
+    p.rests.forEach((r, i) => put(`rest${i}`, "road", false, r.x - r.w / 2, r.y, r.w, LEDGE_H));
+    this.bells = this.bells.filter((b) => b.of !== "here" || b.letter);
+    for (const b of p.bells) this.bells.push({ ...bell(b.x, b.y, 46, null, -0.4), hook: b.y - 74, of: "road" });
+    this.thorns = strips(p);
+    this.wheels = p.wheels.map((def) => {
+      const [x, y] = wheelAt(def, 0);
+      return { def, ox: 0, oy: 0, x, y, px: x, py: y, r: def.r, a: 0, kick: 0 };
+    });
+    if (!next) return;
+    const [ox, oy] = [p.dx * SIDE, p.dy * SIDE];
+    for (const s of next.slabs) put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, s);
+    for (const b of next.bells) this.bells.push({ ...bell(b.x + ox, b.y + oy, 46, null, 1), hook: T + oy, of: "next" });
+  }
+
+  /** We have arrived: the next corner becomes this one. The road is left where it is until nobody can see it. */
+  shift(dx: number, dy: number): void {
+    for (const s of this.slabs) {
+      s.x += dx;
+      s.tx += dx;
+      s.y += dy;
+      s.ty += dy;
+      s.of = s.of === "next" ? "here" : "road";
+      if (s.of === "road") s.id = "gone";
+    }
+    for (const b of this.bells) {
+      b.x += dx;
+      b.y += dy;
+      b.hook += dy;
+      b.of = b.of === "next" ? "here" : "road";
+    }
+    for (const t of this.thorns) {
+      t.x += dx;
+      t.y += dy;
+    }
+    for (const w of this.wheels) {
+      w.ox += dx;
+      w.oy += dy;
+      w.x += dx;
+      w.y += dy;
+      w.px += dx;
+      w.py += dy;
+    }
+  }
+
+  /** Letters already standing where they belong, for someone to find. */
+  stand(letters: readonly { c: string; x: number; y: number; s: number }[], ox: number, of: Place): void {
+    for (const l of letters) this.bells.push({ ...bell(l.x + l.s / 2 + ox, l.y + l.s / 2, l.s, l.c, 1), of });
+  }
+
+  clear(): void {
+    this.slabs.length = this.bells.length = this.thorns.length = this.wheels.length = 0;
+  }
+
+  /** Forget the road. */
+  sweep(): void {
+    this.slabs = this.slabs.filter((s) => s.of === "here");
+    this.bells = this.bells.filter((b) => b.of === "here");
+    this.thorns.length = this.wheels.length = 0;
+  }
+
   /** The title drops in a letter at a time. */
   spell(letters: readonly { c: string; x: number; y: number; s: number }[]): void {
     this.bells = letters.map((l, i) => ({ ...bell(l.x + l.s / 2, l.y + l.s / 2, l.s, l.c, 1), lift: 620 + i * 95 }));
@@ -215,6 +272,16 @@ export class Arena {
   update(dt: number): void {
     const k = 1 - Math.exp(-4.2 * dt);
     this.landed.length = 0;
+    this.t += dt;
+    for (const w of this.wheels) {
+      w.px = w.x;
+      w.py = w.y;
+      const [x, y] = wheelAt(w.def, this.t);
+      w.x = x + w.ox;
+      w.y = y + w.oy;
+      w.kick *= Math.exp(-3 * dt);
+      w.a += (7 + w.kick * 22) * dt * (w.def.w < 0 ? -1 : 1);
+    }
     for (const s of this.slabs) {
       s.dx = 0;
       s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
@@ -266,9 +333,17 @@ export class Arena {
 
   /** The highest solid ground at this x, or null over open spikes. */
   groundAt(x: number): number | null {
-    for (const s of this.slabs) if (s.solid && x >= s.x && x <= s.x + s.w && s.y < 940) return s.y;
+    for (const s of this.slabs) if (s.solid && s.of === "here" && x >= s.x && x <= s.x + s.w && s.y < 940) return s.y;
     return null;
   }
-}
 
-export const clampX = (x: number, pad: number) => Math.max(L + pad, Math.min(R - pad, x));
+  /** Is this inside something? */
+  within(x: number, y: number): boolean {
+    return this.slabs.some((s) => s.solid && x > s.x && x < s.x + s.w && y > s.y && y < s.y + s.h);
+  }
+
+  /** The thorns this box is touching, forgiving the tips. */
+  pricks(x0: number, y0: number, x1: number, y1: number, ease = 7): Thorns | null {
+    return this.thorns.find((t) => x1 > t.x + ease && x0 < t.x + t.w - ease && y1 > t.y + ease && y0 < t.y + t.h - ease) ?? null;
+  }
+}

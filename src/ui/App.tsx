@@ -45,12 +45,11 @@ export function App() {
         e.preventDefault();
         if (game.scene !== "done") toggle();
       } else if (e.code === "Enter" && !game.paused && !(e.target as Element).closest?.("button, a")) {
-        if (game.scene === "title") game.begin();
-        else if (game.scene === "done") game.again();
+        if (game.scene === "title" || game.scene === "done") game.begin();
       }
     };
     const away = () => {
-      if (game.scene === "fight" && !game.paused) open("pause");
+      if ((game.scene === "fight" || game.scene === "path") && !game.paused) open("pause");
       else audio.suspend();
     };
     const back = () => !game.paused && audio.resume();
@@ -60,8 +59,7 @@ export function App() {
     window.addEventListener("focus", back);
     game.input.onStart = () => {
       audio.unlock();
-      if (game.scene === "title") game.begin();
-      else if (game.scene === "done") game.again();
+      if (game.scene === "title" || game.scene === "done") game.begin();
       else toggle();
     };
     return () => {
@@ -77,7 +75,7 @@ export function App() {
       <div className="stage">
         <canvas ref={canvas} />
         {scene === "title" && panel === "none" && <Title />}
-        {scene === "done" && game.result && <Results result={game.result} onAgain={() => game.again()} onTitle={() => game.toTitle()} />}
+        {scene === "done" && game.result && <Results result={game.result} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />}
         {panel === "pause" && (
           <Pause
             inRun={scene !== "title"}

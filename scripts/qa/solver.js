@@ -1,0 +1,154 @@
+/**
+ * Finds a way along each stretch of each road, by looking. A beam of possible futures is stepped through
+ * the real game; anything that gets hurt is dropped, and what gets farthest is kept. If this finds a
+ * route the stretch can be finished; the route is then a list of buttons that will do it.
+ *
+ * With `hold` long and `dash` off it plays like somebody unhurried: five decisions a second, and none of
+ * the clever moves. A stretch that can be done that way is fair.
+ *
+ * Runs in the page against `window.__BOX__`, from wherever the player is standing.
+ */
+window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
+  const { game: g } = window.__BOX__;
+  const { player: p, input } = g;
+  const ACTIONS = ["left", "right", "up", "down", "jump", "slash", "dash"];
+
+  // Everything a tick can change, copied by hand. References between slabs and the player are kept by index.
+  const copy = (o) => ({ ...o });
+  const save = () => {
+    const q = {};
+    for (const k of Object.keys(p)) if (k !== "g" && typeof p[k] !== "function") q[k] = p[k];
+    q.edges = [...p.edges];
+    q.mend = [...p.mend];
+    q.swing = p.swing && copy(p.swing);
+    q.ground = p.ground ? g.arena.slabs.indexOf(p.ground) : -1;
+    return {
+      q,
+      t: g.arena.t,
+      wheels: g.arena.wheels.map(copy),
+      bells: g.arena.bells.map((b) => [b.rest, b.born]),
+      slabs: g.arena.slabs.map(copy),
+      shots: g.shots.map(copy),
+      cam: copy(g.cam),
+      bed: g.bounds.bed,
+      leg: g.road.leg,
+      shed: g.shedN,
+      king: [g.king.x, g.king.y, g.king.vx, g.king.vy],
+      here: g.king.here,
+      limbs: g.king.limbs.map(copy),
+      core: g.core && copy(g.core),
+      chain: g.chain,
+      lit: g.lit,
+      time: g.time,
+      run: g.run,
+      notes: g.notes,
+      sparks: g.sparks,
+      buffer: copy(input.buffer),
+      held: copy(input.held),
+      latched: copy(input.latched),
+      scripted: copy(input.scripted),
+    };
+  };
+  const load = (s) => {
+    for (const k of Object.keys(s.q)) p[k] = s.q[k];
+    p.edges = [...s.q.edges];
+    p.mend = [...s.q.mend];
+    p.swing = s.q.swing && copy(s.q.swing);
+    g.arena.t = s.t;
+    s.wheels.forEach((w, i) => Object.assign(g.arena.wheels[i], w));
+    s.bells.forEach(([rest, born], i) => Object.assign(g.arena.bells[i], { rest, born }));
+    s.slabs.forEach((b, i) => Object.assign(g.arena.slabs[i], b));
+    p.ground = s.q.ground < 0 ? null : g.arena.slabs[s.q.ground];
+    g.shots = s.shots.map(copy);
+    Object.assign(g.cam, s.cam);
+    g.bounds.bed = s.bed;
+    g.road.leg = s.leg;
+    g.shedN = s.shed;
+    [g.king.x, g.king.y, g.king.vx, g.king.vy] = s.king;
+    g.king.here = s.here;
+    s.limbs.forEach((l, i) => Object.assign(g.king.limbs[i], l));
+    g.core = s.core && copy(s.core);
+    g.chain = s.chain;
+    g.lit = s.lit;
+    g.time = s.time;
+    g.run = s.run;
+    g.notes = s.notes;
+    g.sparks = s.sparks;
+    for (const k of ["buffer", "held", "latched", "scripted"]) Object.assign(input[k], s[k]);
+    g.hold = 0;
+    g.fx.clear();
+    g.word = g.wipe = null;
+  };
+
+  const { path } = g.road;
+  const along = () => p.x * path.dx + p.y * path.dy;
+  const MOVES = [];
+  for (const x of [[], ["left"], ["right"]]) for (const y of [[], ["jump"], ["down", "slash"], ["slash"], ["up", "slash"], ...(dash ? [["dash"]] : []), ...(dash && path.dy ? [[path.dy < 0 ? "up" : "down", "dash"]] : [])]) MOVES.push([...x, ...y]);
+
+  let hurt = false;
+  let done = false;
+  p.hurt = function (...a) {
+    if (this.invuln > 0 || this.dashT > 0) return false;
+    hurt = true;
+    return !!a;
+  };
+  g.arrive = g.reach = () => (done = true);
+  const start = save();
+  let states = [{ s: start, keys: [], score: along() }];
+  let answer = null;
+  let farthest = -Infinity;
+  try {
+    for (let depth = 0; depth < limit && !answer && states.length; depth++) {
+      const next = new Map();
+      for (const from of states) {
+        for (const move of MOVES) {
+          load(from.s);
+          hurt = done = false;
+          let n = 0;
+          for (; n < hold && !hurt && !done; n++) {
+            // Buttons are pressed on the first tick and let go of at the end, except for jump and direction.
+            for (const a of ACTIONS) input.script(a, move.includes(a) && (n < hold - 1 || a === "left" || a === "right"));
+            g.input.poll();
+            g.tick();
+            g.hold = 0;
+          }
+          if (hurt) continue;
+          const keys = [...from.keys, [move, n]];
+          if (done) {
+            answer = keys;
+            break;
+          }
+          const best = along();
+          farthest = Math.max(farthest, best);
+          // A little credit for height and for having a jump in hand; otherwise simply how far.
+          const score = best + (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) + (p.hasDouble ? 60 : 0) + (p.hasDash ? 30 : 0) - (p.ground ? 0 : p.vy * 0.06 * (path.dy > 0 ? 0 : 1));
+          const key = [Math.round(p.x / 34), Math.round(p.y / 34), Math.round(p.vy / 260), p.hasDouble, p.hasDash, p.swingCd > 0.05].join();
+          const seen = next.get(key);
+          if (!seen || seen.score < score) next.set(key, { s: save(), keys, score });
+        }
+        if (answer) break;
+      }
+      states = [...next.values()].sort((a, b) => b.score - a.score).slice(0, beam);
+    }
+  } finally {
+    delete p.hurt;
+    delete g.arrive;
+    delete g.reach;
+    load(start);
+  }
+  return { ok: !!answer, farthest: Math.round(farthest), seconds: answer ? +(answer.reduce((a, [, n]) => a + n, 0) / 60).toFixed(1) : null, pogos: answer ? answer.filter(([m]) => m.includes("slash")).length : null, keys: answer };
+};
+
+/** Press the buttons the solver found. */
+window.replay = (keys) => {
+  const { game: g } = window.__BOX__;
+  g.manual = true;
+  for (const [move, n] of keys) {
+    for (let i = 0; i < n; i++) {
+      for (const a of ["left", "right", "up", "down", "jump", "slash", "dash"]) g.input.script(a, move.includes(a) && (i < n - 1 || a === "left" || a === "right"));
+      g.input.poll();
+      g.tick();
+      g.hold = 0;
+    }
+  }
+};

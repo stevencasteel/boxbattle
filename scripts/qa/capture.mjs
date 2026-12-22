@@ -5,7 +5,10 @@
  */
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import { arg, open } from "./browser.mjs";
+
+const solver = path.join(path.dirname(fileURLToPath(import.meta.url)), "solver.js");
 
 const out = path.resolve(arg("out", "shots"));
 fs.mkdirSync(out, { recursive: true });
@@ -29,10 +32,10 @@ const SCENES = {
     g.begin();
     step(100);
   },
-  "04-phase-one": () => {
+  "04-five": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(11);
-    g.debugPhase(0);
+    g.debugAct(0);
     step(110);
     g.chain = g.lit = 4;
     g.player.edges = [true, true, true, false];
@@ -41,29 +44,50 @@ const SCENES = {
     g.player.face = 1;
     step(5, ["slash"]);
   },
-  "05-chords": () => {
+  "05-one-to-go": () => window.qa.holding(0, 40),
+  "06-the-eighth": () => {
+    window.qa.holding(0, 30);
+    window.qa.finish();
+    window.__BOX__.step(26);
+  },
+  "07-switchbacks": () => window.qa.along(0, 1, 12),
+  "08-clockwork": () => window.qa.along(0, 2, 9),
+  "09-his-rain": () => window.qa.along(0, 3, 8),
+  "10-chords": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(11);
-    g.debugPhase(1);
+    g.debugAct(1);
     for (let i = 0; i < 400 && !g.king.pipes.some((p) => p.t > p.warn + 0.04); i++) step(1, [], false);
     const hot = new Set(g.king.pipes.map((p) => p.lane));
     g.player.place(97 + 115 * [2, 3, 4, 5, 1, 6].find((i) => !hot.has(i)), 520);
     g.chain = g.lit = 3;
     step(3);
   },
-  "05b-thrown-back": () => {
+  "11-the-room-tips": () => {
+    const { step, game: g } = window.__BOX__;
+    g.reseed(2);
+    g.debugAct(2);
+    for (let i = 0; i < 300 && !g.shots.length; i++) step(1, [], false);
+    step(22);
+  },
+  "12-gates": () => window.qa.along(1, 1, 11),
+  "13-in-the-stream": () => window.qa.along(1, 2, 9),
+  "14-eleven": () => {
+    const { step, game: g } = window.__BOX__;
+    g.reseed(3);
+    g.debugAct(3);
+    for (let i = 0; i < 250; i++) {
+      g.player.place(215, 640);
+      step(1, [], false);
+    }
+    step(1);
+  },
+  "15-nothing-to-stand-on": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(4);
-    g.debugPhase(1);
-    step(60);
-    g.king.x = g.king.tx = 640;
-    g.king.y = g.king.ty = 470;
-    g.player.place(250, 520);
-    g.player.invuln = 9;
-    g.king.script = g.king.toss(3, 1);
-    let i = 0;
-    for (; i < 200 && !g.shots.some((s) => s.kind === "point" && s.age > 0.3); i++) {
-      g.player.place(250, 520);
+    g.debugAct(5);
+    for (let i = 0; i < 400 && !g.shots.some((s) => s.kind === "point" && s.age > 0.3); i++) {
+      g.player.place(250, 560);
       step(1, [], false);
     }
     const s = g.shots.find((q) => q.kind === "point");
@@ -73,90 +97,88 @@ const SCENES = {
     step(2, ["slash"]);
     step(9);
   },
-  "05c-he-listens": () => {
+  "16-in-pieces": () => {
     const { step, game: g } = window.__BOX__;
-    g.debugPhase(0);
-    step(60);
-    g.chain = g.lit = 7;
-    g.player.place(g.king.x - 50, g.king.y - 125);
-    g.player.invuln = 1;
-    step(2, ["down", "slash"]);
-    step(75);
-  },
-  "06-spiral": () => {
-    const { step, game: g } = window.__BOX__;
-    g.reseed(3);
-    g.debugPhase(2);
-    for (let i = 0; i < 230; i++) {
-      g.player.place(215, 640);
-      step(1, [], false);
-    }
-    step(1);
-  },
-  "07-octave": () => {
-    const { step, game: g } = window.__BOX__;
-    g.reseed(3);
-    g.debugPhase(2);
-    for (let i = 0; i < 190; i++) {
-      g.player.place(215, 640);
-      step(1, [], false);
-    }
-    g.chain = g.lit = 7;
-    g.player.edges = [true, false, true, true];
-    g.player.place(g.king.x - 50, g.king.y - 135);
-    g.player.invuln = 1;
-    step(2, ["down", "slash"]);
-    step(16);
-  },
-  "08-in-pieces": () => {
-    const { step, game: g } = window.__BOX__;
-    g.debugPhase(1);
+    g.debugAct(1);
     step(60);
     g.player.edges = [false, false, true, false];
     g.player.invuln = 0;
     g.player.hurt(g.player.x + 50, g.player.y);
     step(24);
   },
-  "09-coming-apart": () => {
+  "17-down": () => window.qa.along(2, 0, 9),
+  "18-daylight": () => window.qa.along(2, 2, 3),
+  "19-four": () => {
+    window.qa.landed();
     const { step, game: g } = window.__BOX__;
-    g.debugPhase(2);
-    step(60);
-    g.king.hp = 1;
-    g.player.place(g.king.x - 90, g.king.y - 90);
-    step(2, ["down", "slash"]);
-    step(330);
+    for (let i = 0; i < 900 && !g.word?.text.startsWith("I had"); i++) step(1, window.qa.beside(), false);
+    step(40);
   },
-  "10-four": () => {
+  "20-the-walk": () => {
+    window.qa.landed();
     const { step, game: g } = window.__BOX__;
-    g.debugPhase(2);
-    step(60);
-    g.king.hp = 1;
-    g.player.place(g.king.x - 90, g.king.y - 90);
-    step(2, ["down", "slash"]);
-    for (let i = 0; i < 2000 && !(g.word && g.word.text.startsWith("I had")); i++) step(1, [], false);
-    step(40, ["right"]);
+    for (let i = 0; i < 1500 && g.scene !== "home"; i++) step(1, window.qa.beside(), false);
+    for (let i = 0; i < 1500 && g.player.x > -1480; i++) step(1, i % 80 < 60 ? ["left"] : ["left", "jump"], false);
+    step(1, ["left"]);
   },
-  "11-results": () => {
+  "21-results": () => {
+    window.qa.landed();
     const { step, game: g } = window.__BOX__;
-    g.debugPhase(2);
-    g.run = 171.4;
+    g.run = 291.4;
     g.deaths = 3;
-    g.longest = 21;
-    step(60);
-    g.king.hp = 1;
-    g.player.place(g.king.x - 90, g.king.y - 90);
-    step(2, ["down", "slash"]);
-    for (let i = 0; i < 2000 && g.scene !== "done"; i++) step(1, g.core && Math.abs(g.core.x - g.player.x) > 55 ? [g.core.x > g.player.x ? "right" : "left"] : [], false);
+    g.notes = 164;
+    for (let i = 0; i < 6000 && g.scene !== "done"; i++) step(1, g.scene === "home" ? (g.road ? ["left"] : []) : window.qa.beside(), false);
     step(1);
   },
+};
+
+/** Things several of the scenes need. Runs in the page. */
+const helpers = () => {
+  const { step, game: g } = window.__BOX__;
+  window.qa = {
+    /** Seven notes in hand, `ticks` after getting there. */
+    holding(act, ticks) {
+      g.reseed(11);
+      g.debugAct(act);
+      step(60);
+      g.king.quiet();
+      for (let i = 0; i < ticks; i++) {
+        g.player.place(g.king.x < 500 ? 760 : 240, 470);
+        g.chain = g.lit = 7;
+        step(1, [], false);
+      }
+      step(1);
+    },
+    finish() {
+      g.player.place(g.king.x - 40, g.king.y - g.king.r - 60);
+      g.player.invuln = 1;
+      step(2, ["down", "slash"], false);
+    },
+    /** `n` moves into a way through one stretch of road. */
+    along(side, leg, n) {
+      step(1, [], false);
+      g.debugRoad(side, leg);
+      step(30, [], false);
+      window.replay(window.solve({ hold: 9, beam: 60 }).keys.slice(0, n));
+      step(1);
+    },
+    /** At the bottom, with what is left of him. */
+    landed() {
+      g.debugRoad(2, 2);
+      for (let i = 0; i < 2000 && g.scene === "path"; i++) step(1, g.player.x > 380 && g.player.y < 3400 ? ["left"] : [], false);
+    },
+    beside: () => (g.core && Math.abs(g.core.x - g.player.x) > 60 ? [g.core.x > g.player.x ? "right" : "left"] : []),
+  };
 };
 
 try {
   await Promise.all(
     Object.entries(SCENES).map(async ([name, stage]) => {
       const p = await page();
+      await p.addScriptTag({ path: solver });
+      await p.evaluate(helpers);
       await p.evaluate(stage);
-      await p.waitForTimeout(name === "11-results" ? 900 : 150);
+      await p.waitForTimeout(name === "21-results" ? 900 : 150);
       await p.screenshot({ path: path.join(out, `${name}.png`) });
     }),
   );

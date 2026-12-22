@@ -16,8 +16,11 @@ export const LANES = 8;
 export const LANE_W = (R - L) / LANES;
 export const laneX = (i: number) => L + i * LANE_W;
 export const laneMid = (i: number) => L + (i + 0.5) * LANE_W;
-/** Lowest note shortest: backwards for an organ, but a rising line reads as rising. */
-export const pipeTop = (i: number): number => 640 - i * 62;
+/** The world is a square too. This is the distance from the middle of one corner to the middle of the next. */
+export const SIDE = 4000;
+
+/** Notes in a phrase. The last has to land on him. */
+export const PHRASE = 8;
 
 export const PLAYER = {
   half: 20,
@@ -53,13 +56,8 @@ export const PLAYER = {
 export const FLOAT = [300, 230, 150, 70, 0] as const;
 export const BOUNCE = 600;
 
-/** Damage of the nth note. The eighth is the octave. */
-export const NOTE_DAMAGE = [1, 1, 2, 2, 3, 3, 4, 4] as const;
-export const OCTAVE_DAMAGE = 16;
-
 export interface PhaseTuning {
   points: number;
-  hp: number;
   radius: number;
   /** Seconds he drifts within reach between attacks. */
   rest: number;
@@ -67,19 +65,18 @@ export interface PhaseTuning {
   sun: number;
 }
 
-/** The king grows more sides each time he is broken. */
+/** The king grows more sides at every corner. */
 export const PHASES: readonly PhaseTuning[] = [
-  { points: 5, hp: 96, radius: 70, rest: 1.3, sun: 132 },
-  { points: 7, hp: 128, radius: 74, rest: 1.1, sun: 70 },
-  { points: 11, hp: 156, radius: 80, rest: 1, sun: 22 },
+  { points: 5, radius: 70, rest: 1.5, sun: 132 },
+  { points: 7, radius: 74, rest: 1.3, sun: 70 },
+  { points: 11, radius: 80, rest: 1.2, sun: 22 },
 ];
 
 /** Where the sun hangs: the empty corner above the low pipes. `near` is how big it is when he is home. */
 export const SUN = { x: 236, y: 232, near: 176 } as const;
 
-/** Striking one of his own points back at him. */
-export const RETURN_DAMAGE = 7;
-
-/** Each death in a phase quietly slows the king a little, down to this floor. */
+/** Each fall quietly slows the king a little, down to this floor. */
 export const MERCY_STEP = 0.05;
 export const MERCY_FLOOR = 0.78;
+/** And leaves you a note of the phrase to start from, up to this many. */
+export const MERCY_NOTES = 4;

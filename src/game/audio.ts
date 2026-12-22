@@ -1,41 +1,19 @@
 import { save } from "./save";
+import { SCORE, barLength, tone, type Mode, type Mood, type Zone } from "./score";
 
 /**
- * The whole soundtrack is synthesised and everything in it is in C Dorian, so anything the player
- * strikes, in any order, belongs to the song.
+ * Everything you hear is made here, as it is needed: plucked strings, a kit, an organ, a stone room.
+ * What it plays is in score.ts.
  *
- *   The player is the melody: each strike in the air is the next degree of the scale.
- *   The king is the harmony: his pipes fire in triads.
- *   The band listens: the higher the chain, the more of it plays. Land, and it closes back down.
+ *   The player is the lead guitar: each strike in the air is the next note of the riff.
+ *   The king is the organ: his pipes fire in threes, out of the same eight notes.
+ *   The band listens: the longer you stay up, the more of it plays. Land, and it closes back down.
  */
-const DORIAN = [0, 2, 3, 5, 7, 9, 10, 12] as const;
-const C3 = 130.813;
+const hz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
 
-/** Frequency of a scale degree (0-7) in a given octave above C3. */
-export const degree = (d: number, octave = 0): number => {
-  const wrap = Math.floor(d / 7);
-  const i = ((d % 7) + 7) % 7;
-  return C3 * Math.pow(2, octave + wrap + DORIAN[i] / 12);
-};
-
-export const BPM = 120;
-const STEP = 60 / BPM / 4;
-
-/** One chord per bar, as scale degrees: Cm7, F, Bb, Gm. */
-const CHORDS = [
-  [0, 2, 4, 6],
-  [3, 5, 7, 9],
-  [6, 8, 10, 12],
-  [4, 6, 8, 11],
-] as const;
-const BASS = [0, 3, 6, 4] as const;
-const BASS_RHYTHM = [
-  [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0],
-  [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0],
-  [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1],
-] as const;
-
-export type Mood = "still" | "title" | "one" | "two" | "three";
+/** Where the player's riff starts: just above middle C, where a tapped string rings longest. */
+const LEAD = 62;
+const RHYTHM = 53;
 
 class Audio {
   private ctx: AudioContext | null = null;
@@ -45,13 +23,18 @@ class Audio {
   private bandTone!: BiquadFilterNode;
   private duck!: GainNode;
   private hall!: GainNode;
-  private layers!: Record<"bass" | "drums" | "arp" | "pad", GainNode>;
+  private layers!: Record<"bass" | "drums" | "tap" | "chords", GainNode>;
   private noise!: AudioBuffer;
   private timer = 0;
   private nextStep = 0;
   private step = 0;
-  private mood: Mood = "still";
+  private mood: Mood = "title";
+  private playing = false;
   private chain = 0;
+  /** What key we are in, and what key we will be in shortly. */
+  private modes: { t: number; mode: Mode }[] = [{ t: 0, mode: SCORE.title.bars[0] }];
+  private readonly strings = new Map<number, AudioBuffer>();
+  private lead!: AudioNode;
 
   /** Browsers only allow sound after a gesture; call this from one. */
   unlock = () => {
@@ -120,14 +103,40 @@ class Audio {
     this.hall = gain(1, verb);
     verb.connect(gain(0.5, this.master));
 
-    this.layers = {
-      bass: gain(0, this.bandTone),
-      drums: gain(0, this.duck),
-      arp: gain(0, this.bandTone),
-      pad: gain(0, this.bandTone),
+    // A small clean amplifier: no mud, some bite, barely breaking up.
+    const amp = (to: AudioNode, pan: number) => {
+      const p = ctx.createStereoPanner();
+      p.pan.value = pan;
+      p.connect(to);
+      const warm = ctx.createWaveShaper();
+      const c = new Float32Array(1025);
+      for (let i = 0; i < c.length; i++) c[i] = Math.tanh((i / 512 - 1) * 1.6) / Math.tanh(1.6);
+      warm.curve = c;
+      warm.connect(p);
+      const bite = ctx.createBiquadFilter();
+      bite.type = "peaking";
+      bite.frequency.value = 2300;
+      bite.gain.value = 5;
+      bite.connect(warm);
+      const low = ctx.createBiquadFilter();
+      low.type = "highpass";
+      low.frequency.value = 130;
+      low.connect(bite);
+      return low;
     };
-    this.layers.arp.connect(gain(0.25, this.hall));
-    this.layers.pad.connect(gain(0.35, this.hall));
+    this.layers = {
+      bass: gain(0, this.duck),
+      drums: gain(0, this.duck),
+      tap: gain(0, amp(this.bandTone, -0.45)),
+      chords: gain(0, amp(this.bandTone, 0.45)),
+    };
+    this.layers.tap.connect(gain(0.16, this.hall));
+    this.layers.chords.connect(gain(0.2, this.hall));
+    this.lead = amp(this.sfx, 0);
+
+    // Tune up before anybody has to play: every string in the score, a few at a time.
+    const from = RHYTHM - 25;
+    for (let n = 0; n < 72; n++) window.setTimeout(() => this.ctx && this.string(from + n), 40 + n * 14);
 
     this.nextStep = ctx.currentTime + 0.1;
     this.timer = window.setInterval(() => this.schedule(), 30);
@@ -224,22 +233,115 @@ class Audio {
     this.osc("sine", f * 2, at, decay * 0.5, this.env(vel * 0.22, at, 0.002, decay * 0.45, to));
   }
 
+  /**
+   * A string, by Karplus and Strong: a burst of noise going round and round a delay line as long as the
+   * note is low, losing a little of its edge each time. Each pitch is worked out once and kept.
+   */
+  private string(midi: number): AudioBuffer {
+    const kept = this.strings.get(midi);
+    if (kept) return kept;
+    const ctx = this.ctx!;
+    const rate = ctx.sampleRate;
+    const period = rate / hz(midi);
+    const n = Math.floor(period - 0.51);
+    const frac = period - 0.5 - n;
+    const all = (1 - frac) / (1 + frac);
+    const secs = midi < 50 ? 1.3 : 1.7;
+    const buffer = ctx.createBuffer(1, Math.floor(rate * secs), rate);
+    const out = buffer.getChannelData(0);
+    // Plucked a sixth of the way along, which takes out every sixth harmonic.
+    const line = new Float32Array(n);
+    const pluck = Math.max(1, Math.round(n / 6));
+    let soft = 0;
+    const burst = Array.from({ length: n }, () => (soft += (Math.random() * 2 - 1 - soft) * 0.62));
+    for (let i = 0; i < n; i++) line[i] = burst[i] - burst[(i + n - pluck) % n];
+    const mean = line.reduce((a, b) => a + b, 0) / n;
+    const keep = 0.001 ** (period / rate / (midi < 50 ? 1.6 : 2.4 - (midi - 50) * 0.028));
+    let i = 0;
+    let last = 0;
+    let ax = 0;
+    let ay = 0;
+    let peak = 0;
+    for (let t = 0; t < out.length; t++) {
+      const v = line[i] - (t < n ? mean : 0);
+      out[t] = v;
+      peak = Math.max(peak, Math.abs(v));
+      const damped = (v + last) * 0.5 * keep;
+      last = v;
+      ay = all * damped + ax - all * ay;
+      ax = damped;
+      line[i] = ay;
+      i = (i + 1) % n;
+    }
+    const tail = Math.floor(rate * 0.08);
+    for (let t = 0; t < out.length; t++) out[t] = (out[t] / peak) * Math.min(1, (out.length - t) / tail);
+    this.strings.set(midi, buffer);
+    return buffer;
+  }
+
+  /** `ring` is how long before a finger comes down on it. */
+  private pluck(midi: number, at: number, vel: number, to: AudioNode, ring = 1.6, send = 0): void {
+    const ctx = this.ctx!;
+    const s = ctx.createBufferSource();
+    s.buffer = this.string(midi);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vel, at);
+    g.gain.setTargetAtTime(0, at + ring, 0.04);
+    s.connect(g);
+    g.connect(to);
+    if (send > 0) {
+      const v = ctx.createGain();
+      v.gain.value = send;
+      g.connect(v);
+      v.connect(this.hall);
+    }
+    s.start(at);
+    s.stop(at + ring + 0.3);
+  }
+
+  private modeAt(t: number): Mode {
+    while (this.modes.length > 1 && this.modes[1].t <= t) this.modes.shift();
+    return this.modes[0].mode;
+  }
+
+  /** A note of the mode that is sounding now, for everything that isn't the band. */
+  private deg(d: number, octave = 0): number {
+    return hz(tone(this.modeAt(this.ctx!.currentTime), 48 + 12 * octave, d));
+  }
+
+  private get sixteenth(): number {
+    return 60 / SCORE[this.mood].bpm / 4;
+  }
+
+  /** The next place on the grid that hasn't gone by. */
+  private grid(t: number): number {
+    const s = this.sixteenth;
+    if (!this.playing) return t + s;
+    return this.nextStep - Math.floor((this.nextStep - t - 0.025) / s) * s;
+  }
+
   private now(): number | null {
     return this.ctx && this.ctx.state === "running" ? this.ctx.currentTime : null;
   }
 
   // --- the player's melody ----------------------------------------------------------------------
 
-  /** `n` is the chain length (1-based); it keeps climbing through octaves while the player stays up. */
-  note(n: number, x: number, on: "king" | "bell" | "mote" | "shot" | "point"): void {
+  /** Note `i` of the riff, 0 to 7. Every time round, the whole thing moves a step further up the neck. */
+  note(i: number, round: number, x: number, on: "king" | "bell" | "mote" | "shot" | "point"): void {
     const t = this.now();
     if (t === null) return;
-    const i = n - 1;
-    const oct = 2 + Math.min(1, Math.floor(i / 8));
-    const f = degree(i % 8, oct);
+    const step = SCORE[this.mood].riff[i] + (round % 4) * 2;
+    const mode = this.modeAt(t);
+    const at = (d: number) => tone(mode, LEAD, d);
     const out = this.pan(x, this.sfx);
-    const v = 0.3 + (i % 8) * 0.014;
-    this.mallet(f, t, v, on === "bell" ? 1.5 : 0.8, out, on === "bell" ? 0.5 : 0.28);
+    this.pluck(at(step), t, 0.62, this.lead, 1.3, 0.3);
+    this.mallet(hz(at(step)), t, 0.1, on === "bell" ? 1.1 : 0.4, out, on === "bell" ? 0.5 : 0.15);
+    // The other hand answers on the grid, with more to say the longer you have been up there.
+    const taps = Math.min(3, i >> 1);
+    const s = this.sixteenth;
+    const g = this.grid(t);
+    const tail = [7, 4, 9];
+    for (let k = 0; k < taps; k++) this.pluck(at(step + tail[(k + i) % 3] - (step > 9 ? 7 : 0)), g + k * s, 0.24 - k * 0.04, this.lead, s * 1.7, 0.25);
     if (on === "king") {
       this.osc("sine", 170, t, 0.14, this.env(0.5, t, 0.001, 0.13, out), 52);
       this.hiss("bandpass", 2400, 0.8, 0.22, t, 0.001, 0.05, out);
@@ -252,21 +354,55 @@ class Audio {
     }
   }
 
-  octave(): void {
+  /** All eight. The band stops dead, and one enormous chord is left ringing over the hole. */
+  phrase(): void {
     const t = this.now();
     if (t === null) return;
-    [0, 2, 4, 7, 9, 11, 14].forEach((d, i) => this.mallet(degree(d, 2), t + i * 0.045, 0.2, 1.8, this.sfx, 0.5));
+    const m = this.modeAt(t);
+    this.hush(0.05, 0.9);
+    [0, 4, 8, 9, 13, 18, 22].forEach((d, i) => this.pluck(tone(m, 40, d), t + i * 0.014, 0.4, this.lead, 1.8, 0.6));
+    [14, 18, 20].forEach((d, i) => this.mallet(hz(tone(m, 62, d)), t + 0.14 + i * 0.09, 0.07, 1.6, this.sfx, 0.8));
     this.osc("sine", 110, t, 0.9, this.env(0.6, t, 0.004, 0.8, this.sfx), 41);
-    this.hiss("highpass", 5000, 0.5, 0.09, t, 0.01, 0.7, this.sfx);
+    this.hiss("highpass", 5000, 0.5, 0.1, t, 0.004, 0.9, this.sfx);
+  }
+
+  /** Eight on the way somewhere: the same thing, in passing. */
+  mend(): void {
+    const t = this.now();
+    if (t === null) return;
+    const m = this.modeAt(t);
+    [4, 8, 9, 13, 15].forEach((d, i) => this.pluck(tone(m, 52, d), t + i * 0.02, 0.3, this.lead, 1.2, 0.5));
+    this.hiss("highpass", 6000, 0.5, 0.06, t, 0.004, 0.4, this.sfx);
+  }
+
+  /** Seven down, one to go, and it has to be him. */
+  ready(): void {
+    const t = this.now();
+    if (t === null) return;
+    const m = this.modeAt(t);
+    const g = this.grid(t);
+    const s = this.sixteenth;
+    [11, 14, 11, 14, 16].forEach((d, i) => this.mallet(hz(tone(m, LEAD, d)), g + i * s, 0.07, 0.3, this.sfx, 0.4));
+  }
+
+  private hush(to: number, s: number): void {
+    const t = this.ctx!.currentTime;
+    this.duck.gain.cancelScheduledValues(t);
+    this.duck.gain.setValueAtTime(to, t);
+    this.duck.gain.setValueAtTime(to, t + s * 0.6);
+    this.duck.gain.linearRampToValueAtTime(1, t + s);
   }
 
   /** The melody falls off: two damped steps down from wherever it had got to. */
   dropped(n: number): void {
     const t = this.now();
     if (t === null || n < 2) return;
-    const i = Math.min(7, (n - 1) % 8);
-    this.osc("triangle", degree(i, 1), t, 0.16, this.env(0.1, t, 0.004, 0.14, this.sfx));
-    this.osc("triangle", degree(Math.max(0, i - 2), 1), t + 0.09, 0.25, this.env(0.1, t + 0.09, 0.004, 0.22, this.sfx));
+    // Fingers off the strings: two dead notes on the way down.
+    const { riff } = SCORE[this.mood];
+    const from = riff[(n - 1) % 8];
+    const m = this.modeAt(t);
+    this.pluck(tone(m, LEAD - 12, from), t, 0.24, this.lead, 0.05);
+    this.pluck(tone(m, LEAD - 12, from - 3), t + 0.09, 0.24, this.lead, 0.05);
   }
 
   // --- the player's body --------------------------------------------------------------------------
@@ -301,23 +437,21 @@ class Audio {
     if (t === null) return;
     this.osc("sawtooth", 230, t, 0.3, this.env(0.2, t, 0.002, 0.28, this.sfx), 70);
     this.hiss("lowpass", 1600, 0.7, 0.4, t, 0.001, 0.18, this.sfx, 200);
-    this.duck.gain.cancelScheduledValues(t);
-    this.duck.gain.setValueAtTime(0.15, t);
-    this.duck.gain.linearRampToValueAtTime(1, t + 0.9);
+    this.hush(0.15, 0.9);
   }
 
   shatter(): void {
     const t = this.now();
     if (t === null) return;
-    [7, 5, 2, 0].forEach((d, i) => this.mallet(degree(d, 2), t + i * 0.1, 0.2, 0.7, this.sfx, 0.4));
+    [7, 5, 2, 0].forEach((d, i) => this.mallet(this.deg(d, 2), t + i * 0.1, 0.2, 0.7, this.sfx, 0.4));
     this.hiss("highpass", 3000, 0.7, 0.2, t, 0.001, 0.35, this.sfx);
   }
 
   heal(): void {
     const t = this.now();
     if (t === null) return;
-    this.mallet(degree(4, 3), t + 0.32, 0.12, 0.6, this.sfx, 0.4);
-    this.mallet(degree(7, 3), t + 0.4, 0.14, 0.9, this.sfx, 0.4);
+    this.mallet(this.deg(4, 3), t + 0.32, 0.12, 0.6, this.sfx, 0.4);
+    this.mallet(this.deg(7, 3), t + 0.4, 0.14, 0.9, this.sfx, 0.4);
   }
 
   // --- the king -------------------------------------------------------------------------------------
@@ -331,7 +465,7 @@ class Audio {
     lp.frequency.setValueAtTime(260, t);
     lp.frequency.exponentialRampToValueAtTime(1100, t + 0.4);
     lp.connect(this.env(0.13, t, 0.12, 0.35, this.sfx));
-    for (const det of [0.997, 1.004]) this.osc("sawtooth", degree(d, 0) * det, t, 0.5, lp);
+    for (const det of [0.997, 1.004]) this.osc("sawtooth", this.deg(d, 0) * det, t, 0.5, lp);
   }
 
   /** The pipes speak: the lanes he fires are the chord you hear. */
@@ -345,9 +479,11 @@ class Audio {
     lp.frequency.setValueAtTime(3600, t);
     lp.frequency.exponentialRampToValueAtTime(500, t + 0.5);
     lp.connect(out);
+    const { riff } = SCORE[this.mood];
+    const m = this.modeAt(t);
     for (const l of lanes) {
-      this.osc("square", degree(l, 0), t, 0.6, lp);
-      this.osc("sawtooth", degree(l, 1) * 1.003, t, 0.6, lp);
+      this.osc("square", hz(tone(m, LEAD - 24, riff[l])), t, 0.6, lp);
+      this.osc("sawtooth", hz(tone(m, LEAD - 12, riff[l])) * 1.003, t, 0.6, lp);
     }
     this.osc("sine", 90, t, 0.4, this.env(0.5, t, 0.002, 0.35, this.sfx), 40);
   }
@@ -380,21 +516,21 @@ class Audio {
     this.slam();
     const out = this.env(0.2, t, 0.01, 1.4, this.sfx);
     out.connect(this.hall);
-    for (const d of [0, 1, 4]) this.osc("sawtooth", degree(d, -1), t, 1.5, out, degree(d, -1) * 0.5);
+    for (const d of [0, 1, 4]) this.osc("sawtooth", this.deg(d, -1), t, 1.5, out, this.deg(d, -1) * 0.5);
   }
 
   bell(): void {
     const t = this.now();
     if (t === null) return;
-    this.mallet(degree(0, 0), t, 0.5, 3.2, this.sfx, 0.9);
-    this.mallet(degree(4, 0) * 1.004, t, 0.2, 2.4, this.sfx, 0.6);
+    this.mallet(this.deg(0, 0), t, 0.5, 3.2, this.sfx, 0.9);
+    this.mallet(this.deg(4, 0) * 1.004, t, 0.2, 2.4, this.sfx, 0.6);
   }
 
   /** One of his points breaking away: the scale, coming back down. */
   shed(i: number): void {
     const t = this.now();
     if (t === null) return;
-    this.mallet(degree(10 - i, 2), t, 0.24, 1.3, this.sfx, 0.6);
+    this.mallet(this.deg(10 - i, 2), t, 0.24, 1.3, this.sfx, 0.6);
   }
 
   /** One of his points pushing out: the scale going up, in his voice. */
@@ -408,25 +544,8 @@ class Audio {
     const out = this.env(0.13, t, 0.003, 0.22, this.sfx);
     lp.connect(out);
     out.connect(this.hall);
-    this.osc("sawtooth", degree(i, 0) * 0.94, t, 0.25, lp, degree(i, 0), 0.05);
+    this.osc("sawtooth", this.deg(i, 0) * 0.94, t, 0.25, lp, this.deg(i, 0), 0.05);
     this.hiss("bandpass", 1300, 1.2, 0.16, t, 0.001, 0.05, this.sfx);
-  }
-
-  /** He tries the song over to himself, low and a little late. */
-  echo(): void {
-    const t0 = this.now();
-    if (t0 === null) return;
-    for (let i = 0; i < 8; i++) {
-      const t = t0 + 0.5 + i * 0.15;
-      const lp = this.ctx!.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 1100;
-      const out = this.env(0.12 - i * 0.006, t, 0.03, 0.42, this.sfx);
-      lp.connect(out);
-      out.connect(this.hall);
-      this.osc("square", degree(i, 0) * 0.998, t, 0.5, lp);
-      this.osc("sine", degree(i, 1), t, 0.5, lp);
-    }
   }
 
   toss(): void {
@@ -441,7 +560,7 @@ class Audio {
     const t = this.now();
     if (t === null) return;
     this.slam();
-    for (const d of [0, 4, 9]) this.mallet(degree(d, 1), t, 0.2, 1.1, this.sfx, 0.4);
+    for (const d of [0, 4, 9]) this.mallet(this.deg(d, 1), t, 0.2, 1.1, this.sfx, 0.4);
     for (const m of [1, 2.76, 5.4]) this.osc("triangle", 340 * m, t, 0.6, this.env(0.16 / m, t, 0.001, 0.55, this.sfx));
   }
 
@@ -481,23 +600,42 @@ class Audio {
     this.osc("sine", 150, t, 0.16, this.env(0.4, t, 0.002, 0.14, this.sfx), 60);
   }
 
-  resolve(): void {
+  /** How it ends: the riff from home, all of it, let ring. */
+  resolve(i: number): void {
     const t = this.now();
     if (t === null) return;
-    [0, 4, 7, 9, 11, 14, 16, 21].forEach((d, i) => this.mallet(degree(d, 1), t + i * 0.26, 0.24, 3.2, this.sfx, 0.7));
+    const m = SCORE.home.bars[0];
+    const d = SCORE.home.riff[i];
+    this.pluck(tone(m, LEAD, d), t, 0.5, this.lead, 1.8, 0.7);
+    this.mallet(hz(tone(m, LEAD, d)), t, 0.1, 2.4, this.sfx, 0.7);
+    if (i === 7) [0, 4, 8, 9, 13, 16].forEach((q, k) => this.pluck(tone(m, 41, q), t + 0.02 + k * 0.03, 0.36, this.lead, 1.8, 0.7));
   }
 
   tick(): void {
     const t = this.now();
     if (t === null) return;
-    this.mallet(degree(4, 2), t, 0.08, 0.12, this.sfx, 0);
+    this.mallet(this.deg(4, 2), t, 0.08, 0.12, this.sfx, 0);
   }
 
   // --- the band ----------------------------------------------------------------------------------------
 
-  setMood(m: Mood): void {
-    if (m === this.mood) return;
+  /** Move to another part of the score. It starts from the top, on the beat, `after` seconds from now. */
+  enter(m: Mood, after = 0): void {
+    if (m === this.mood && this.playing) return;
     this.mood = m;
+    this.playing = true;
+    this.step = 0;
+    if (this.ctx) {
+      const t = this.ctx.currentTime + 0.06 + after;
+      this.nextStep = t;
+      this.modes = [this.modes[0], { t, mode: SCORE[m].bars[0] }];
+    }
+    this.applyMood();
+  }
+
+  /** The band stops. Whatever was ringing rings. */
+  still(): void {
+    this.playing = false;
     this.applyMood();
   }
 
@@ -511,69 +649,72 @@ class Audio {
   private applyMood(): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const fight = this.mood === "one" || this.mood === "two" || this.mood === "three";
     const c = Math.min(8, this.chain) / 8;
-    const set = (g: AudioParam, v: number, tau: number) => g.setTargetAtTime(v, t, tau);
+    const quiet = this.mood === "title" || this.mood === "home";
+    const set = (g: AudioParam, v: number, tau: number) => g.setTargetAtTime(this.playing ? v : 0, t, this.playing ? tau : 0.12);
     const up = c > 0 ? 0.08 : 0.25;
-    set(this.layers.bass.gain, fight ? 0.5 : 0, fight ? 0.1 : 0.4);
-    set(this.layers.drums.gain, fight ? 0.42 : 0, fight ? 0.1 : 0.3);
-    set(this.layers.pad.gain, this.mood === "title" ? 1.1 : fight ? 0.28 + 0.2 * c : 0, 0.5);
-    set(this.layers.arp.gain, fight ? 0.05 + 0.34 * c : this.mood === "title" ? 0.28 * c : 0, up);
-    set(this.bandTone.frequency, fight ? 700 + 6500 * c * c : 1400 + 3000 * c, up);
+    set(this.layers.bass.gain, quiet ? 0.5 * c : 0.5, 0.08);
+    set(this.layers.drums.gain, this.mood === "title" ? 0.4 * Math.max(0, c - 0.25) : quiet ? 0.2 : 0.4, 0.08);
+    set(this.layers.tap.gain, quiet ? 0.4 : 0.2 + 0.4 * c, up);
+    set(this.layers.chords.gain, quiet ? 0.42 : 0.4, 0.1);
+    this.bandTone.frequency.setTargetAtTime(quiet ? 3200 : 1500 + 8000 * c * c, t, up);
   }
 
   private schedule(): void {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== "running") return;
+    if (!ctx || ctx.state !== "running" || !this.playing) return;
+    const zone = SCORE[this.mood];
     if (this.nextStep < ctx.currentTime - 0.2) this.nextStep = ctx.currentTime + 0.05;
     while (this.nextStep < ctx.currentTime + 0.12) {
-      if (this.mood !== "still") this.playStep(this.step, this.nextStep);
-      this.step = (this.step + 1) % 64;
-      this.nextStep += STEP;
+      this.playStep(zone, this.step, this.nextStep);
+      this.step++;
+      this.nextStep += this.sixteenth;
     }
   }
 
-  private playStep(step: number, t: number): void {
-    const bar = step >> 4;
-    const s = step & 15;
-    const intensity = this.mood === "three" ? 2 : this.mood === "two" ? 1 : 0;
-    const chord = CHORDS[bar];
+  private playStep(z: Zone, step: number, t: number): void {
+    const len = barLength(z);
+    const bar = Math.floor(step / len);
+    const s = step % len;
+    const mode = z.bars[bar % z.bars.length];
+    if (s === 0 && this.modes[this.modes.length - 1].mode !== mode) this.modes.push({ t, mode });
+    const { bass, drums, tap, chords } = this.layers;
+    const six = this.sixteenth;
 
-    if (s === 0) {
-      const lp = this.ctx!.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 900;
-      const g = this.env(0.09, t, 0.5, 2.2, this.layers.pad);
-      lp.connect(g);
-      for (const d of chord) for (const det of [0.996, 1.004]) this.osc("sawtooth", degree(d, 0) * det, t, 2.7, lp);
+    let group = 0;
+    let at = 0;
+    while (at + z.groups[group] <= s) at += z.groups[group++];
+    const accent = s === at;
+
+    // The second guitar runs in a loop of its own and starts over every fourth bar.
+    const cell = z.tap[(step % (len * 4)) % z.tap.length];
+    if (cell !== null && (this.mood !== "home" || s % 2 === 0)) this.pluck(tone(mode, RHYTHM, cell), t, accent ? 0.42 : 0.28, tap, six * 1.9);
+
+    // Wide chords, strummed on the accents that matter: root, fifth, ninth, tenth, seventh.
+    if (accent && (group === 0 || (group + bar) % 2 === 0)) {
+      const base = mode.root + 12 * Math.ceil((41 - mode.root) / 12);
+      const voice = [0, 4, 8, 9, 13];
+      voice.forEach((d, i) => this.pluck(tone(mode, base, d), t + i * 0.009, i ? 0.24 : 0.3, chords, group === 0 ? 1.3 : 0.3));
     }
 
-    // The arpeggio leans on the chord and rises with the phase.
-    const arpOn = this.mood === "title" ? s % 4 === 0 : intensity > 0 || s % 2 === 0;
-    if (arpOn) {
-      const walk = [0, 1, 2, 3, 2, 1, 3, 2];
-      const d = chord[walk[(intensity > 0 ? s : s >> 1) % 8]];
-      this.osc("triangle", degree(d, 1 + (s >= 8 ? 1 : 0)), t, 0.16, this.env(0.2, t, 0.003, 0.15, this.layers.arp));
-    }
-    if (this.mood === "title") return;
-
-    if (BASS_RHYTHM[intensity][s]) {
-      const lp = this.ctx!.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.Q.value = 3;
-      lp.frequency.setValueAtTime(900, t);
-      lp.frequency.exponentialRampToValueAtTime(160, t + 0.18);
-      lp.connect(this.env(0.42, t, 0.004, 0.22, this.layers.bass));
-      const f = degree(BASS[bar], -1) * (s === 11 || s === 15 ? 2 : 1);
-      this.osc("sawtooth", f, t, 0.26, lp);
-      this.osc("sine", f, t, 0.26, this.env(0.4, t, 0.004, 0.22, this.layers.bass));
+    // Bass and kick are one instrument.
+    const hit = z.kit[s];
+    if (hit === "k" || (accent && hit !== "s")) {
+      const base = mode.root + 12 * Math.ceil((28 - mode.root) / 12);
+      const d = group === 0 ? 0 : group === z.groups.length - 1 ? 6 : accent ? 4 : 0;
+      const f = tone(mode, base, d);
+      this.pluck(f, t, 0.75, bass, six * 2.4);
+      this.osc("sine", hz(f), t, 0.24, this.env(0.5, t, 0.004, 0.22, bass));
     }
 
-    const kick = intensity === 0 ? s === 0 || s === 8 : s % 4 === 0;
-    if (kick) this.osc("sine", 140, t, 0.2, this.env(0.75, t, 0.002, 0.18, this.layers.drums), 44, 0.09);
-    if (s === 4 || s === 12) this.hiss("bandpass", 1900, 0.7, 0.3, t, 0.001, 0.12, this.layers.drums);
-    if (intensity === 2 ? true : s % 2 === 0 && (intensity === 1 || this.chain >= 3))
-      this.hiss("highpass", 8000, 0.6, s % 4 === 2 ? 0.22 : 0.1, t, 0.001, 0.035, this.layers.drums);
+    if (hit === "k") this.osc("sine", 150, t, 0.2, this.env(0.8, t, 0.002, 0.16, drums), 46, 0.07);
+    if (hit === "s") {
+      this.hiss("bandpass", 2100, 0.6, 0.42, t, 0.001, 0.13, drums);
+      this.osc("triangle", 210, t, 0.09, this.env(0.3, t, 0.001, 0.08, drums), 150);
+    }
+    if (hit === "g") this.hiss("bandpass", 1700, 0.8, 0.09, t, 0.001, 0.05, drums);
+    if (accent && group === z.groups.length - 1) this.hiss("highpass", 6500, 0.6, 0.17, t, 0.001, 0.16, drums);
+    else if (s % 2 === 0 || this.chain >= 5) this.hiss("highpass", 8500, 0.6, accent ? 0.2 : s % 2 ? 0.05 : 0.1, t, 0.001, 0.03, drums);
   }
 }
 

@@ -3,20 +3,23 @@
  * they took and what did the damage. Fails if a run cannot be finished or anything throws.
  *
  *   npm run build && npm run qa:play
+ *   npm run qa:play -- --skill 1     (one of 0.5, 1, 2: a third of the work, to run side by side)
  */
 import path from "path";
 import { fileURLToPath } from "url";
-import { open } from "./browser.mjs";
+import { arg, open } from "./browser.mjs";
 
-const bot = path.join(path.dirname(fileURLToPath(import.meta.url)), "bot.js");
+const here = path.dirname(fileURLToPath(import.meta.url));
 const { page, errors, close } = await open();
 let failed = false;
 try {
-  const jobs = [0.5, 1, 2].flatMap((skill) => [1, 2, 3, 4].map((seed) => ({ skill, seed })));
+  const only = Number(arg("skill", 0));
+  const jobs = (only ? [only] : [0.5, 1, 2]).flatMap((skill) => [1, 2, 3].map((seed) => ({ skill, seed })));
   const runs = await Promise.all(
     jobs.map(async (job) => {
       const p = await page();
-      await p.addScriptTag({ path: bot });
+      await p.addScriptTag({ path: path.join(here, "bot.js") });
+      await p.addScriptTag({ path: path.join(here, "solver.js") });
       return p.evaluate(({ skill, seed }) => {
         const box = window.__BOX__;
         const g = box.game;
@@ -24,21 +27,25 @@ try {
         box.step(1);
         g.begin();
         const play = window.makeBot(skill);
-        const phases = [];
-        let from = 0;
-        let phase = 0;
-        const limit = 60 * 60 * 12;
-        let i = 0;
-        for (; i < limit && g.scene !== "done"; i++) {
-          const walk = g.core ? (Math.abs(g.core.x - g.player.x) > 55 ? [g.core.x > g.player.x ? "right" : "left"] : []) : null;
-          box.step(1, walk ?? play(), false);
-          if (g.king.phase !== phase || (g.scene === "ending" && phases.length === phase)) {
-            phases.push(Math.round(g.run - from));
-            from = g.run;
-            phase = g.king.phase;
-          }
+        const spent = {};
+        const deaths = {};
+        const limit = 60 * 60 * 8;
+        let stuck = "";
+        for (let i = 0; i < limit && g.scene !== "done" && !stuck; i++) {
+          const at = g.road ? `${["up", "right", "down", "home"][g.road.side]}` : `act ${g.act + 1}`;
+          const [run, falls] = [g.run, g.deaths];
+          if (g.scene === "path" && (g.player.ground || !g.road.leg)) {
+            const { ok, keys, farthest } = window.solve({ hold: 9, beam: 60 });
+            if (ok) window.replay(keys);
+            else stuck = `${at} ${g.road.leg} at ${farthest}`;
+          } else if (g.scene === "home") box.step(1, i % 90 < 60 ? ["left"] : ["left", "jump"], false);
+          else if (g.core) box.step(1, Math.abs(g.core.x - g.player.x) > 60 ? [g.core.x > g.player.x ? "right" : "left"] : [], false);
+          else box.step(1, g.scene === "fight" ? play() : [], false);
+          spent[at] = (spent[at] ?? 0) + g.run - run;
+          deaths[at] = (deaths[at] ?? 0) + g.deaths - falls;
         }
-        return { skill, seed, finished: g.scene === "done", seconds: Math.round(g.run), phases: phases.slice(0, 3).join("/"), deaths: g.deaths, melody: g.longest };
+        const row = Object.fromEntries(Object.entries(spent).filter(([k]) => k !== "home" && k !== "act 7").map(([k, v]) => [k, `${Math.round(v)}s${deaths[k] ? ` x${deaths[k]}` : ""}`]));
+        return { skill, seed, finished: g.scene === "done", stuck, seconds: Math.round(g.run), falls: g.deaths, notes: g.notes, ...row };
       }, job);
     }),
   );

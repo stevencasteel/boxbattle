@@ -39,7 +39,8 @@ window.makeBot = (skill = 1) => {
 
     // Whatever is nearest to strike.
     let t = k.live ? k : null;
-    let best = t ? Math.hypot(k.x - p.x, k.y - p.y) - 120 : Infinity;
+    // With seven in hand, nobody else will do.
+    let best = t ? Math.hypot(k.x - p.x, k.y - p.y) - (g.lit === 7 ? 420 : 120) : Infinity;
     for (const c of [...g.foes.filter((f) => f.age > 1), ...arena.bells.filter((b) => !b.letter && b.rest <= 0 && b.born >= 1)]) {
       const d = Math.hypot(c.x - p.x, c.y - p.y) + ("kind" in c ? 0 : 160);
       if (d < best) [best, t] = [d, c];

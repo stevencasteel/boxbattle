@@ -71,20 +71,25 @@ const dark = (wall: string, field: string, pipe: string, slab: string, spike: st
   lit: GREEN,
 });
 
-/** The fight goes from light into the dark, and comes back out. */
+/**
+ * It goes from light into the dark, side by side, and comes back out in one long fall. None of the
+ * places is ever red, green or amber: those words are taken.
+ */
 export const THEMES = {
   light: LIGHT,
   one: dark("#141626", "#20243c", "#272c47", "#3b4163", "#5b2136"),
+  up: dark("#12203a", "#1b3355", "#213c62", "#3a5c88", "#5b2136"),
+  upB: dark("#101c3e", "#1a2c60", "#20346d", "#3b5299", "#5b2140"),
+  upC: dark("#16173f", "#24265f", "#2b2d6c", "#484b9b", "#5b2143"),
   two: dark("#150f20", "#261b37", "#2f2243", "#493661", "#5f1d33"),
+  twoB: dark("#1d0f22", "#351b3d", "#40224a", "#613a6d", "#66203b"),
+  right: dark("#1c1a22", "#332f3d", "#3c3747", "#5d566c", "#642638"),
+  rightB: dark("#191722", "#2c293f", "#35314b", "#545073", "#642638"),
   three: dark("#0b080f", "#17111d", "#1f1727", "#3a2b43", "#7a1c2e"),
+  threeB: dark("#070a12", "#0e1422", "#151c2d", "#2c3850", "#7a1c2e"),
+  threeC: dark("#050406", "#0b090d", "#121015", "#2a2630", "#7a1c2e"),
+  down: dark("#1a1626", "#2d2740", "#36304b", "#57507a", "#7a1c2e"),
+  downB: dark("#3a3350", "#574d74", "#625880", "#8a80ab", "#7a1c34"),
+  /** The first light, with thorns still in it. */
+  morning: { ...LIGHT, wall: hex("#d3cad3"), field: hex("#e6dee0"), pipe: hex("#dcd3d8"), slab: hex("#aa9fb2"), spike: hex("#a01d30"), spikeTip: RED },
 } as const;
-
-/** Every colour part of the way from one theme to another. */
-export function blend(a: Theme, b: Theme, t: number): Theme {
-  if (t >= 1) return b;
-  const out = {} as Record<keyof Theme, RGB>;
-  for (const k of Object.keys(a) as (keyof Theme)[]) out[k] = mix(a[k], b[k], t);
-  return out;
-}
-
-export const PHASE_THEMES: readonly Theme[] = [THEMES.one, THEMES.two, THEMES.three];

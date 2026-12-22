@@ -1,7 +1,6 @@
 import type { Game } from "./game";
 import { audio } from "./audio";
-import { FLOOR, L, LANES, R, SPIKE_Y, T, laneMid, pipeTop } from "./tuning";
-import { clampX } from "./arena";
+import { FLOOR, L, LANES, R, SPIKE_Y, SUN, T, laneMid } from "./tuning";
 
 // --- shots ------------------------------------------------------------------------------------------------
 
@@ -9,6 +8,7 @@ import { clampX } from "./arena";
  * orb:   flies straight.
  * wave:  runs along the ground from a slam, and ends where the ground does.
  * point: one of the king's own points. It goes out, it comes home, and it can be sent home early.
+ *        On the way down he has let go of them, and they hang where he left them.
  */
 export interface Shot {
   kind: "orb" | "wave" | "point";
@@ -24,7 +24,7 @@ export interface Shot {
   alive: boolean;
   /** Which of his points this is. */
   index: number;
-  mode: "out" | "orbit" | "home" | "struck";
+  mode: "out" | "orbit" | "home" | "struck" | "loose";
 }
 
 const shot = (kind: Shot["kind"], x: number, y: number, a: number, v: number, r: number): Shot => ({
@@ -56,6 +56,11 @@ export function stepShot(g: Game, s: Shot, dt: number): void {
   }
   s.px = s.x;
   s.py = s.y;
+  if (s.mode === "loose") {
+    s.y += Math.sin(s.age * 2.2 + s.index) * 12 * dt;
+    s.a += 1.6 * dt;
+    return;
+  }
   if (s.kind === "point") return stepPoint(g, s, dt);
   s.x += s.vx * dt;
   s.y += s.vy * dt;
@@ -63,7 +68,8 @@ export function stepShot(g: Game, s: Shot, dt: number): void {
     if (g.arena.groundAt(s.x) === null) s.alive = false;
     else s.y = FLOOR - s.r;
   }
-  if (s.x < L + s.r || s.x > R - s.r || s.y < T + s.r || s.y > SPIKE_Y) {
+  const { l, r, t, bed } = g.bounds;
+  if (s.x < l + s.r || s.x > r - s.r || s.y < t + s.r || s.y > bed || (g.road && g.arena.within(s.x, s.y))) {
     s.alive = false;
     if (s.kind === "orb") g.fx.burst(s.x, s.y, 3, g.red, 160);
   } else if (s.kind === "orb" && s.vy > 0) {
@@ -76,7 +82,8 @@ export function stepShot(g: Game, s: Shot, dt: number): void {
 }
 
 function stepPoint(g: Game, s: Shot, dt: number): void {
-  const k = g.king;
+  // With nobody left to give it back to, it goes to the sun.
+  const k = g.king.live ? g.king : { x: SUN.x + g.cam.x, y: SUN.y + g.cam.y, r: 60 };
   const dx = k.x - s.x;
   const dy = k.y - s.y;
   const d = Math.hypot(dx, dy) || 1;
@@ -95,12 +102,12 @@ function stepPoint(g: Game, s: Shot, dt: number): void {
     s.vy += ((dy / d) * v - s.vy) * Math.min(1, grip * dt);
     if (d < k.r * 0.75) {
       s.alive = false;
-      k.regain(s.index, s.mode === "struck");
+      if (g.king.live) g.king.regain(s.index, s.mode === "struck");
       if (s.mode === "struck") g.returned(s);
     }
   }
-  s.x = clampX(s.x + s.vx * dt, s.r);
-  s.y = Math.max(T + s.r, s.y + s.vy * dt);
+  s.x = clampX(g, s.x + s.vx * dt, s.r);
+  s.y = Math.max(g.bounds.t + s.r, s.y + s.vy * dt);
   s.a += (s.mode === "struck" ? 30 : 15) * dt;
 }
 
@@ -154,34 +161,17 @@ const ARM = 74;
 
 const RADIUS: Record<Kind, number> = { mote: 22, shell: 30, plumb: 23, spitter: 26, twins: 19 };
 
-type Call = readonly [Kind, number];
+export type Call = readonly [Kind, number];
 
-/** What each phase sends, in order, and then round again from `from`. */
-export const COURT: readonly { fixtures: readonly Call[]; waves: readonly (readonly Call[])[]; from: number }[] = [
-  {
-    fixtures: [],
-    waves: [[["mote", 3]], [["mote", 5], ["mote", 1]], [["shell", 3]], [["shell", 5], ["mote", 2]]],
-    from: 1,
-  },
-  {
-    fixtures: [["plumb", 2], ["plumb", 5]],
-    waves: [[["mote", 3]], [["shell", 4], ["mote", 1]], [["spitter", 6], ["mote", 3]], [["shell", 2], ["shell", 5]]],
-    from: 1,
-  },
-  {
-    fixtures: [["plumb", 0], ["plumb", 7]],
-    waves: [[["mote", 2], ["mote", 5]], [["twins", 4]], [["spitter", 6], ["mote", 2]], [["twins", 2], ["mote", 6]]],
-    from: 0,
-  },
-];
+const clampX = (g: Game, x: number, pad: number) => Math.max(g.bounds.l + pad, Math.min(g.bounds.r - pad, x));
 
 export function summon(g: Game, [kind, wanted]: Call): void {
   // Never out of a pipe the player is standing in front of.
   let lane = wanted;
-  if (kind !== "plumb" && Math.abs(laneMid(lane) - g.player.x) < 130 && Math.abs(pipeTop(lane) - g.player.y) < 200) lane = LANES - 1 - lane;
+  if (kind !== "plumb" && Math.abs(laneMid(lane) - g.player.x) < 130 && Math.abs(g.tops[lane] - g.player.y) < 200) lane = LANES - 1 - lane;
   const x = laneMid(lane);
   const hang = kind === "plumb";
-  const y = hang ? T - 30 : pipeTop(lane) + 20;
+  const y = hang ? T - 30 : g.tops[lane] + 20;
   g.foes.push({
     kind,
     x,
@@ -199,7 +189,7 @@ export function summon(g: Game, [kind, wanted]: Call): void {
     alive: true,
     lane,
     homeX: x,
-    homeY: hang ? 168 : Math.max(170, Math.min(430, pipeTop(lane) - 130)),
+    homeY: hang ? 168 : Math.max(170, Math.min(430, g.tops[lane] - 130)),
     mode: 0,
     t: 0,
     sq: 0,
@@ -284,7 +274,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
         f.vy += ((f.y - o.y) / d) * 260 * dt;
       }
     }
-    drift(f, dt);
+    drift(g, f, dt);
   },
 
   /** Paces back and forth, unbothered. On its back it spins down slowly and hates it. */
@@ -307,7 +297,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       f.vy += ((f.homeY + 150 + Math.sin(f.t * 1.7) * 26 - f.y) * 5 - f.vy * 3) * dt;
       f.a += (f.vx * 0.0016 - f.a) * 5 * dt;
     }
-    drift(f, dt);
+    drift(g, f, dt);
     if (g.arena.groundAt(f.x) === null && f.y > FLOOR - 70) f.vy = -120;
   },
 
@@ -372,7 +362,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       f.sqV = 10;
       audio.spit();
     }
-    drift(f, dt);
+    drift(g, f, dt);
   },
 
   /** A slow turning gate that comes to where you are. */
@@ -381,12 +371,12 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
     f.a += f.way * 1.5 * dt;
     f.vx += (Math.sign(p.x - f.x) * 46 - f.vx) * 0.9 * dt;
     f.vy += (Math.sign(p.y - f.y) * 34 - f.vy) * 0.9 * dt;
-    drift(f, dt, ARM + 20);
+    drift(g, f, dt, ARM + 20);
   },
 };
 
-function drift(f: Foe, dt: number, pad = f.r): void {
-  f.x = clampX(f.x + f.vx * dt, pad);
+function drift(g: Game, f: Foe, dt: number, pad = f.r): void {
+  f.x = clampX(g, f.x + f.vx * dt, pad);
   f.y = Math.max(T + pad, Math.min(FLOOR - 34, f.y + f.vy * dt));
 }
 

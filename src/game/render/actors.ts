@@ -1,7 +1,7 @@
 import { BIRTH, ends, spitWarning, type Foe } from "../foes";
 import type { Game } from "../game";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB } from "../palette";
-import { SPIKE_Y, T, laneMid, pipeTop } from "../tuning";
+import { SPIKE_Y, T, laneMid } from "../tuning";
 import { TAU, clamp, disc, easeOut, lerp, overshoot, polygon, stretch, type Ctx } from "./pen";
 
 // --- him ---------------------------------------------------------------------------------------------------
@@ -26,7 +26,7 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
   const { king: k, theme: th } = g;
   const x = lerp(k.px, k.x, alpha);
   const y = lerp(k.py, k.y, alpha);
-  const inner = [0.62, 0.67, 0.74][k.phase] ?? 0.7;
+  const inner = [0.62, 0.67, 0.74][k.phase];
   const r = k.r * 1.2;
   const hot = k.flash > 0;
 
@@ -126,13 +126,13 @@ function eyes(ctx: Ctx, x: number, y: number, s: number, lookX: number, lookY: n
 /** What is left of him: the same size as you, with the same eyes. */
 export function core(ctx: Ctx, g: Game, alpha: number): void {
   const c = g.core!;
-  const w = 40 * (1 + (1 - c.sq) * 0.8);
-  const h = 40 * c.sq;
+  const w = c.size * (1 + (1 - c.sq) * 0.8);
+  const h = c.size * c.sq;
   ctx.save();
   ctx.translate(lerp(c.px, c.x, alpha), lerp(c.py, c.y, alpha) + 20);
   ctx.fillStyle = css(mix(RED, INK, c.calm * 0.12));
   ctx.fillRect(-w / 2, -h, w, h);
-  eyes(ctx, 0, -h / 2, c.sq, c.lookX, c.lookY, c.open, g.theme.field);
+  eyes(ctx, 0, -h / 2, (c.sq * c.size) / 40, c.lookX, c.lookY, c.open, g.theme.field);
   ctx.restore();
 }
 
@@ -188,10 +188,11 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   }
   if (p.dead) return;
   // Hurt: blink, but never vanish.
-  const dim = p.invuln > 0 && p.invuln < 90 && g.scene === "fight" && Math.floor(p.invuln * 14) % 2 === 0;
+  const biting = g.scene === "fight" || g.scene === "path";
+  const dim = p.invuln > 0 && p.invuln < 90 && biting && Math.floor(p.invuln * 14) % 2 === 0;
   const feet = p.ground ? 20 : 0;
   // Down to the last edge, it cannot quite keep still.
-  const shiver = p.edgeCount === 1 && g.scene === "fight" ? Math.sin(g.time * 70) * 0.9 : 0;
+  const shiver = p.edgeCount === 1 && biting ? Math.sin(g.time * 70) * 0.9 : 0;
   ctx.save();
   ctx.translate(lerp(p.px, p.x, alpha) + shiver, lerp(p.py, p.y, alpha) + feet - p.bob);
   ctx.rotate(p.lean);
@@ -250,7 +251,7 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
 
 export function foe(ctx: Ctx, g: Game, f: Foe, alpha: number): void {
   if (f.age < BIRTH) {
-    birth(ctx, f);
+    birth(ctx, g, f);
     return;
   }
   const x = lerp(f.px, f.x, alpha);
@@ -269,10 +270,10 @@ export function foe(ctx: Ctx, g: Game, f: Foe, alpha: number): void {
 }
 
 /** The pipe lights, swells, coughs. */
-function birth(ctx: Ctx, f: Foe): void {
+function birth(ctx: Ctx, g: Game, f: Foe): void {
   const t = clamp(f.age / BIRTH);
   const x = laneMid(f.lane);
-  const y = pipeTop(f.lane);
+  const y = g.tops[f.lane];
   ctx.fillStyle = css(AMBER, 0.35 + 0.65 * t);
   ctx.fillRect(x - 52 * easeOut(t), y, 104 * easeOut(t), 6);
   const wob = Math.sin(t * 34) * 3 * t;

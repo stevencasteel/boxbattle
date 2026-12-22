@@ -13,14 +13,16 @@ physical arcade cabinet.
 2. SPECIFIC EXCLUSIONS
 ----------------------
 
-2.1  EXCLUDED: Dynamic Camera Panning (Auto-Framing)
-     * Description: The camera must never dynamically pan, scroll, or shift 
-       its offset coordinates to follow the player, boss, or average 
-       midpoints.
-     * Reason: The game is played inside a fixed-aspect retro CRT monitor 
-       simulated on a single viewport screen. Viewport scrolling degrades 
-       the physical arcade cabinet illusion and makes spatial awareness 
-       unpredictable on high-speed dashes.
+2.1  LIMITED: Camera Scrolling
+     * Description: During a fight the camera must never pan, scroll, or 
+       shift its offset coordinates to follow the player, the boss, or 
+       average midpoints. On the roads between fights it scrolls with the 
+       player, along the road's own axis, and comes to rest exactly on the 
+       next screen.
+     * Reason: A fixed frame keeps spatial awareness predictable on 
+       high-speed dashes, which matters most in a fight. The roads are 
+       built to be scrolled through. The 1:1 screen itself never changes.
+     * History: Scrolling was excluded entirely until the roads were added.
 
 2.2  EXCLUDED: Dynamic Auto-Zooming
      * Description: The viewport scale matrix must remain flat and static 
@@ -35,4 +37,4 @@ physical arcade cabinet.
 Any future layout adjustments must honor these exclusions. The screen area 
 will remain fully visible at all times, with visual movement limited strictly 
 to screenshakes (cam-tremors) during high-impact events (such as damage, 
-dashes, or boss phase changes).
+dashes, or boss phase changes) and the scrolling described in 2.1.

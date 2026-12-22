@@ -1,6 +1,6 @@
 import type { Slab } from "./arena";
 import type { Game } from "./game";
-import { FLOAT, BOUNCE, L, PLAYER as P, R, SPIKE_Y, T } from "./tuning";
+import { FLOAT, BOUNCE, PLAYER as P, SPIKE_Y } from "./tuning";
 import { audio } from "./audio";
 
 export type Dir = "side" | "up" | "down";
@@ -329,7 +329,7 @@ export class Player {
     fx.shake(12);
     this.g.freeze(0.11);
     audio.hurt();
-    if (this.edgeCount === 0) this.g.playerDied();
+    this.g.playerHurt();
     return true;
   }
 
@@ -343,9 +343,10 @@ export class Player {
     return true;
   }
 
+  /** The thorns along the bottom of everything. */
   private spikes(): void {
-    if (this.y + 20 < SPIKE_Y) return;
-    const over = this.g.arena.groundAt(this.x);
+    if (this.y + 20 < this.g.bounds.bed) return;
+    const over = this.g.road ? null : this.g.arena.groundAt(this.x);
     if (over !== null && over < SPIKE_Y) return;
     if (this.g.safeSpikes) {
       this.vy = -760;
@@ -450,31 +451,43 @@ export class Player {
       this.y = this.ground.y + this.ground.dip - h;
     }
 
+    const { l, r, t } = this.g.bounds;
     this.x += this.vx * dt;
     this.onWall = 0;
     for (const s of slabs) {
-      if (!s.solid || this.y + h <= s.y + 6 || this.y - h >= s.y + s.h) continue;
-      if (this.x + h > s.x && this.x - h < s.x + s.w) {
-        this.x = this.x < s.x + s.w / 2 ? s.x - h : s.x + s.w + h;
-        this.vx = 0;
+      if (!s.solid || this.y + h <= s.y + 6 || this.y - h >= s.y + s.h - 2) continue;
+      if (this.x + h >= s.x && this.x - h <= s.x + s.w) {
+        const side = this.x < s.x + s.w / 2 ? 1 : -1;
+        this.x = side > 0 ? s.x - h : s.x + s.w + h;
+        this.vx = side > 0 ? Math.min(0, this.vx) : Math.max(0, this.vx);
+        if (!this.ground) this.onWall = side;
       }
     }
-    if (this.x - h <= L) {
-      this.x = L + h;
+    if (this.x - h <= l) {
+      this.x = l + h;
       this.vx = Math.max(0, this.vx);
       if (!this.ground) this.onWall = -1;
-    } else if (this.x + h >= R) {
-      this.x = R - h;
+    } else if (this.x + h >= r) {
+      this.x = r - h;
       this.vx = Math.min(0, this.vx);
       if (!this.ground) this.onWall = 1;
     }
 
     const wasFeet = this.y + h;
+    const wasHead = this.y - h;
     const fall = this.vy;
     this.y += this.vy * dt;
-    if (this.y - h < T) {
-      this.y = T + h;
+    let roof = t;
+    if (this.vy < 0) {
+      for (const s of slabs) {
+        const under = s.y + s.h;
+        if (s.solid && this.x + h - 2 > s.x && this.x - h + 2 < s.x + s.w && wasHead >= under - 4 && this.y - h < under) roof = Math.max(roof, under);
+      }
+    }
+    if (this.y - h < roof) {
+      this.y = roof + h;
       this.vy = Math.max(0, this.vy);
+      if (this.dashT > 0 && this.dashY < 0) this.dashT = 0;
     }
     let ground: Slab | null = null;
     if (this.vy >= 0) {

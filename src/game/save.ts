@@ -11,9 +11,10 @@ export interface Save {
   /** Edges never break. For seeing the ending, or just making noise. */
   unbreakable: boolean;
   bindings: Bindings;
+  /** Which game the times below were set in. A best from the single fight can't be raced round the square. */
+  edition: number;
   wins: number;
   bestTime: number | null;
-  bestChain: number;
 }
 
 export const DEFAULT_BINDINGS: Bindings = {
@@ -27,6 +28,7 @@ export const DEFAULT_BINDINGS: Bindings = {
 };
 
 const KEY = "box-battle";
+const EDITION = 2;
 
 const fresh = (): Save => ({
   sound: 0.8,
@@ -34,9 +36,9 @@ const fresh = (): Save => ({
   shake: true,
   unbreakable: false,
   bindings: structuredClone(DEFAULT_BINDINGS),
+  edition: EDITION,
   wins: 0,
   bestTime: null,
-  bestChain: 0,
 });
 
 function load(): Save {
@@ -48,6 +50,7 @@ function load(): Save {
       const keys = raw.bindings?.[a];
       if (Array.isArray(keys) && keys.length > 0 && keys.every((k) => typeof k === "string")) bindings[a] = keys;
     }
+    const same = raw.edition === EDITION;
     const unit = (v: unknown, d: number) => (typeof v === "number" && v >= 0 && v <= 1 ? v : d);
     return {
       sound: unit(raw.sound, base.sound),
@@ -55,9 +58,9 @@ function load(): Save {
       shake: raw.shake ?? base.shake,
       unbreakable: raw.unbreakable ?? base.unbreakable,
       bindings,
-      wins: Number(raw.wins) || 0,
-      bestTime: typeof raw.bestTime === "number" ? raw.bestTime : null,
-      bestChain: Number(raw.bestChain) || 0,
+      edition: EDITION,
+      wins: same ? Number(raw.wins) || 0 : 0,
+      bestTime: same && typeof raw.bestTime === "number" ? raw.bestTime : null,
     };
   } catch {
     return base;

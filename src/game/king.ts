@@ -1,6 +1,7 @@
 import type { Game } from "./game";
 import { audio } from "./audio";
 import { orb, point, wave, type Shot } from "./foes";
+import { ACTS, type Move } from "./acts";
 import { DT, FLOOR, L, LANES, LANE_W, PHASES, R, T, laneMid, laneX } from "./tuning";
 
 /** Everything amber on screen, with how far along it is (0 to 1). */
@@ -41,8 +42,9 @@ const TAU = Math.PI * 2;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
- * His chords, spelled as lanes: Cm, F, Gm, F, Eb, Dm. What you dodge is what you hear. No two
- * neighbours share a note, so a lane that has just sounded is always the next safe place to stand.
+ * His chords, spelled as lanes: three of the eight notes you are playing, always. What you dodge is
+ * what you hear. No two neighbours share a note, so a lane that has just sounded is always the next
+ * safe place to stand.
  */
 const TRIADS = [
   [0, 2, 4],
@@ -64,10 +66,9 @@ export class King {
   tx = 500;
   ty = 400;
   free = true;
+  /** Which corner he is at, and so how many points he has: 0, 1 or 2. */
   phase = 0;
-  hp = 0;
-  /** Where the health bar says he was a moment ago. */
-  ghost = 0;
+  private act = 0;
   r = 70;
   limbs: Limb[] = [];
   spin = 0;
@@ -103,17 +104,18 @@ export class King {
   warning: Warning | null = null;
   pipes: Pipe[] = [];
   private script: Script | null = null;
-  private last = "";
+  private last: Move | "" = "";
   tempo = 1;
   /** Time since he last took a hit. */
   since = 9;
 
   constructor(private readonly g: Game) {}
 
-  setPhase(i: number, tempo: number, grown = true): void {
+  setAct(act: number, tempo: number, grown = true): void {
+    const i = ACTS[act].corner;
     const p = PHASES[i];
+    this.act = act;
     this.phase = i;
-    this.hp = this.ghost = p.hp;
     this.r = p.radius;
     this.tempo = tempo;
     this.last = "";
@@ -170,6 +172,36 @@ export class King {
     }
   }
 
+  /**
+   * He won't stand there and be played like a drum. A few in a row and he is off across the room, and
+   * whatever comes between here and there is the middle of the tune.
+   */
+  private crowded = 0;
+  private darting = 0;
+  crowd(): void {
+    if (++this.crowded < [4, 4, 3, 3, 2, 2][this.act] || !this.free || this.pipes.length) return;
+    this.crowded = 0;
+    this.darting = 0.9;
+    const p = this.g.player;
+    const far = [...ACTS[this.act].spots].sort((a, b) => Math.abs(b[0] - p.x) - Math.abs(a[0] - p.x))[0];
+    this.tx = far[0];
+    this.ty = far[1];
+    this.vx = (this.tx - this.x) * 4.5;
+    this.vy = -260;
+    this.spinV = 9 * Math.sign(this.vx || 1);
+    audio.rush();
+  }
+
+  /** Getting away from you. It is the one time touching him is free: you hit him, he didn't come at you. */
+  get fleeing(): boolean {
+    return this.darting > 0;
+  }
+
+  /** Left alone for a moment. */
+  calm(): void {
+    this.crowded = 0;
+  }
+
   /** A thrown point has come home. */
   regain(i: number, hard: boolean): void {
     const l = this.limbs[i];
@@ -195,20 +227,6 @@ export class King {
         k.spinV *= 0.965;
         yield;
       }
-    });
-  }
-
-  /** Something he had forgotten. He stops, and hears it out. */
-  listen(): void {
-    if (!this.live) return;
-    this.quiet();
-    this.awe = 1.7;
-    this.script = this.then(function* (k) {
-      k.tx = k.x;
-      k.ty = Math.min(k.y, 560);
-      k.spinV = 0.05;
-      k.limbTo = 0.82;
-      yield* wait(1.7);
     });
   }
 
@@ -256,14 +274,18 @@ export class King {
     if (!this.here) return;
     this.flash = Math.max(0, this.flash - dt);
     this.since += dt;
-    if (this.since > 0.45) this.ghost += (this.hp - this.ghost) * Math.min(1, 7 * dt);
     this.wince = Math.max(0, this.wince - dt);
     this.dizzy = Math.max(0, this.dizzy - dt);
     this.awe = Math.max(0, this.awe - dt);
     this.gloat = Math.max(0, this.gloat - dt);
 
     this.script?.next();
+    // Whatever he starts next, he means it.
+    this.darting = this.free && !this.warning ? Math.max(0, this.darting - dt) : 0;
     if (this.free) {
+      if (this.darting > 0) {
+        this.spinV += (0.35 * Math.sign(this.spinV) - this.spinV) * 4 * dt;
+      }
       const bob = Math.sin(this.g.time * 1.9) * 12;
       this.vx += ((this.tx - this.x) * 9 - this.vx * 5) * dt;
       this.vy += ((this.ty + bob - this.y) * 9 - this.vy * 5) * dt;
@@ -341,38 +363,44 @@ export class King {
 
   // --- the mind -----------------------------------------------------------------------------------------
 
+  private readonly moves: Record<Move, () => Script> = {
+    ring: () => this.ring(1),
+    rings: () => this.ring(2),
+    slam: () => this.slam(1),
+    slams: () => this.slam(2),
+    lunge: () => this.lunge(1),
+    lunges: () => this.lunge(3),
+    organ: () => this.organ(4, 0.78),
+    chorale: () => this.organ(5, 0.58),
+    toss: () => this.toss(3, 2),
+    storm: () => this.toss(5, 1),
+    fan: () => this.fan(2),
+    halo: () => this.halo(),
+    spiral: () => this.spiral(),
+  };
+
   private *brain(first: boolean): Script {
-    const { phase } = this;
-    const pool: Record<string, () => Script> = [
-      { ring: () => this.ring(1), slam: () => this.slam(1), lunge: () => this.lunge(1) },
-      { pipes: () => this.organ(4, 0.78), toss: () => this.toss(3, 2), fan: () => this.fan(3), slam: () => this.slam(2) },
-      { spiral: () => this.spiral(), halo: () => this.halo(), pipes: () => this.organ(5, 0.66), lunge: () => this.lunge(3), toss: () => this.toss(5, 1) },
-    ][phase] as Record<string, () => Script>;
-    const names = Object.keys(pool);
-    yield* this.rest(first ? 0.8 : 0.4);
+    const { moves } = ACTS[this.act];
+    yield* this.rest(first ? 0.9 : 0.4);
     for (;;) {
-      // He opens each phase with what is new about it, then never repeats himself.
-      let pick = names[0];
+      // He opens each act with what is new about it, then never repeats himself.
+      let pick = moves[0];
       if (!first) {
-        const others = names.filter((n) => n !== this.last);
+        const others = moves.filter((n) => n !== this.last);
         pick = others[Math.floor(this.g.rand() * others.length)];
       }
       first = false;
       this.last = pick;
-      yield* pool[pick]();
+      yield* this.moves[pick]();
       this.warning = null;
       this.settle();
-      yield* this.rest(PHASES[phase].rest);
+      yield* this.rest(PHASES[this.phase].rest);
     }
   }
 
   /** Drift somewhere the player can get at him. This is their turn. */
   private *rest(s: number): Script {
-    const spots = [
-      [[laneX(1.8), 640], [500, 580], [laneX(6.2), 640]],
-      [[laneX(2), 600], [500, 470], [laneX(6), 600]],
-      [[laneX(2.6), 600], [500, 520], [laneX(5.4), 600]],
-    ][this.phase];
+    const { spots } = ACTS[this.act];
     const p = this.g.player;
     const open = spots.filter(([x]) => Math.abs(x - this.tx) > 60 && Math.abs(x - p.x) > 110);
     const [x, y] = open.length ? open[Math.floor(this.g.rand() * open.length)] : spots[1];
@@ -565,7 +593,8 @@ export class King {
 
   private *fan(volleys: number): Script {
     const { g } = this;
-    const n = 5;
+    // Four, then three: at arm's length the gaps are two of you wide.
+    const n = 4;
     const spread = 0.95;
     for (let v = 0; v < volleys; v++) {
       let a = 0;
@@ -582,7 +611,7 @@ export class King {
       const count = n - (v % 2);
       for (let i = 0; i < count; i++) {
         const b = a + (i / (count - 1) - 0.5) * spread * (count / n);
-        g.shots.push(orb(...this.rim(b), b, 330));
+        g.shots.push(orb(...this.rim(b), b, 290));
       }
       this.stTo = null;
       this.st = 0.22;
@@ -590,7 +619,7 @@ export class King {
       this.vx -= Math.cos(a) * 260;
       this.vy -= Math.sin(a) * 260;
       audio.shot();
-      yield* wait(0.16 / this.tempo);
+      yield* wait(0.34 / this.tempo);
     }
   }
 
@@ -707,7 +736,7 @@ export class King {
         const b = a + (arm / 3) * TAU;
         this.g.shots.push(orb(...this.rim(b), b, 170));
       }
-      a += 0.2 * way;
+      a += 0.16 * way;
       if (i % 2 === 0) audio.shot();
       this.sv += 0.5;
       yield* wait(0.13 / this.tempo);

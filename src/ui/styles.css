@@ -276,34 +276,46 @@ input[type="range"]::-moz-range-thumb {
 
 /* --- results ---------------------------------------------------------------------------------------- */
 
-/* Set in the empty corner above the rising pipes. */
+/* Set around the name, which is standing again. */
 .results {
   position: absolute;
-  top: 9cqh;
-  left: 10cqw;
+  inset: 0;
+  text-align: center;
   color: var(--ink);
+  pointer-events: none;
   animation: arrive 0.7s both;
 }
 
 .results h1 {
-  font-size: 18cqw;
+  position: absolute;
+  top: 8.5cqh;
+  width: 100%;
+  font-size: 13cqw;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
-  margin-left: -0.05em;
   font-variant-numeric: tabular-nums;
 }
 
 .results p {
+  position: absolute;
+  top: 23cqh;
+  width: 100%;
   font-size: max(15px, 2.7cqw);
-  line-height: 1.35;
-  margin-top: 1.4cqh;
+  line-height: 1.4;
 }
 
 .results .row {
+  position: absolute;
+  top: 69cqh;
+  width: 100%;
   display: flex;
+  justify-content: center;
   gap: 12px;
-  margin-top: 2.6cqh;
+}
+
+.results .row button {
+  pointer-events: auto;
 }
 
 .results .row button {
