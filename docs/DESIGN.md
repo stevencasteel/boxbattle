@@ -244,7 +244,7 @@ It is quiet while you stand. The band opens up as the shield comes off, plays ev
 - In a fight, spikes throw you back up, with your jump and dash returned.
 - Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 5%, down to 78%, and after the first, each leaves one more plate off every shield, up to three.
 - Breaking a shield mends one of your edges, and clears the air.
-- A bot fights each of them sixty times. It falls about once in twelve tries at the first, not quite once every other try in the middle, and twice at the last. A fight takes it about half a minute, and the last one a minute and a half.
+- A bot has fought each of them a hundred times or so. Per win, it falls about one time in ten at the first, three to five in ten through the middle, and nearly twice at the last. A fight takes it about half a minute, and the last one a minute and a half.
 - Every stretch of road is proved passable by a search through the real game, twice: once as fast as it can be done, and once with five or six decisions a second and no dash.
 - *Unbreakable*, in Options, lets anyone see the ending.
 
