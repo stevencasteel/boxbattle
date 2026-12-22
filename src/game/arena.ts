@@ -32,6 +32,15 @@ export interface Slab {
   of: Place;
   /** Nowhere on top of it to stand. */
   bare: boolean;
+  /** Not there, or not out of the way, until this opens. */
+  needs: string | null;
+  /** Where a door goes when it does. */
+  way: { dx: number; dy: number } | null;
+  /** How wide a ledge will be, once it is there. */
+  span: number;
+  /** Strikes from above before it breaks, for a floor that will; and how many it started with. */
+  hits: number;
+  whole: number;
 }
 
 type Place = "here" | "road" | "next";
@@ -86,6 +95,15 @@ export interface Bell {
   /** Where the thread is tied. */
   hook: number;
   of: Place;
+  /** Not there until this opens. */
+  needs: string | null;
+  /** Beads still on it, and how many there were. When they have gone, `gives` opens. */
+  beads: number;
+  count: number;
+  gives: string | null;
+  /** Where it goes next, each time it is struck. */
+  rail: [number, number][] | null;
+  at: number;
 }
 
 const bell = (x: number, y: number, size: number, letter: string | null, born: number): Bell => ({
@@ -107,6 +125,12 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   falling: null,
   hook: T,
   of: "here",
+  needs: null,
+  beads: 0,
+  count: 0,
+  gives: null,
+  rail: null,
+  at: 0,
 });
 
 export interface Layout {
@@ -132,6 +156,8 @@ export class Arena {
   wheels: Wheel[] = [];
   /** The wheels' clock. */
   t = 0;
+  /** What has been opened, on this road. */
+  readonly opened = new Set<string>();
 
   /** Move to a layout. Slabs with matching ids travel; the rest leave or arrive. */
   morph(layout: Layout, instant: boolean, bellsIn = 0): void {
@@ -186,6 +212,11 @@ export class Arena {
         dipV: 0,
         of: "here",
         bare: false,
+        needs: null,
+        way: null,
+        span: 0,
+        hits: 0,
+        whole: 0,
       });
     }
     if (instant) {
@@ -203,13 +234,31 @@ export class Arena {
 
   /** Lay the road out of this corner, and the next corner at the end of it. */
   pave(p: Path, next: Layout | null): void {
-    const put = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number, more?: { glide?: number; sinks?: boolean; bare?: boolean; from?: number }) =>
-      this.slabs.push({ id, solid, x, y: more?.from ?? y, w, h, tx: x, ty: y, tw: w, dx: 0, glide: more?.glide ?? 0, sinks: more?.sinks ?? false, sunk: 0, loaded: false, t: 0, delay: 0, leaving: false, dip: 0, dipV: 0, of, bare: more?.bare ?? false });
+    const put = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number, more: Partial<Slab> & { from?: number } = {}) => {
+      const { from = y, ...rest } = more;
+      this.slabs.push({ id, solid, x, y: from, w, h, tx: x, ty: y, tw: w, dx: 0, glide: 0, sinks: false, sunk: 0, loaded: false, t: 0, delay: 0, leaving: false, dip: 0, dipV: 0, of, bare: false, needs: null, way: null, span: 0, hits: 0, whole: 0, ...rest });
+    };
     this.t = 0;
-    for (const b of p.blocks) put("block", "road", true, b.x, b.y, b.w, b.h, { bare: b.thorns?.includes("u"), from: b.from });
-    p.rests.forEach((r, i) => put(`rest${i}`, "road", false, r.x - r.w / 2, r.y, r.w, LEDGE_H));
+    this.opened.clear();
+    for (const b of p.blocks) {
+      const { door } = b;
+      if (door) put("door", "road", true, b.x, b.y, b.w, b.h, { needs: door.when, way: door });
+      else put("block", "road", true, b.x, b.y, b.w, b.h, { bare: b.thorns?.includes("u"), from: b.from });
+    }
+    for (const d of p.drums ?? []) put("drum", "road", true, d.x, d.y, d.w, d.h, { hits: d.hits, whole: d.hits });
+    p.rests.forEach((r, i) => put(`rest${i}`, "road", false, r.needs ? r.x : r.x - r.w / 2, r.y, r.needs ? 0 : r.w, LEDGE_H, { needs: r.needs ?? null, span: r.w }));
     this.bells = this.bells.filter((b) => b.of !== "here" || b.letter);
-    for (const b of p.bells) this.bells.push({ ...bell(b.x, b.y, 46, null, -0.4), hook: b.y - 74, of: "road" });
+    for (const b of p.bells)
+      this.bells.push({
+        ...bell(b.x, b.y, 46, null, -0.4),
+        hook: b.y - 74,
+        of: "road",
+        needs: b.needs ?? null,
+        beads: b.hits ?? 0,
+        count: b.hits ?? 0,
+        gives: b.gives ?? null,
+        rail: b.rail ? b.rail.map(([x, y]) => [x, y]) : null,
+      });
     this.thorns = strips(p);
     this.wheels = p.wheels.map((def) => {
       const [x, y] = wheelAt(def, 0);
@@ -217,8 +266,41 @@ export class Arena {
     });
     if (!next) return;
     const [ox, oy] = [p.dx * SIDE, p.dy * SIDE];
-    for (const s of next.slabs) put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, s);
+    for (const s of next.slabs) put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, { glide: s.glide ?? 0, sinks: s.sinks ?? false });
     for (const b of next.bells) this.bells.push({ ...bell(b.x + ox, b.y + oy, 46, null, 1), hook: T + oy, of: "next" });
+  }
+
+  /** Whatever was waiting for this. */
+  open(id: string): void {
+    this.opened.add(id);
+    for (const s of this.slabs) {
+      if (s.needs !== id) continue;
+      if (s.way) {
+        s.tx += s.way.dx;
+        s.ty += s.way.dy;
+      } else {
+        s.tw = s.span;
+        s.tx = s.x - s.span / 2;
+      }
+    }
+    for (const b of this.bells) if (b.needs === id) b.born = -0.05;
+  }
+
+  /** Everything where it was going. */
+  settle(): void {
+    for (const s of this.slabs) [s.x, s.y, s.w] = [s.tx, s.ty, s.tw];
+  }
+
+  /** Everything that has been struck, as it was before. What is open stays open. */
+  rewind(): void {
+    for (const b of this.bells) {
+      b.rest = 0;
+      if (b.gives && !this.opened.has(b.gives)) b.beads = b.count;
+      if (!b.rail) continue;
+      b.at = 0;
+      [b.x, b.y] = b.rail[0];
+      b.hook = b.y - 74;
+    }
   }
 
   /** We have arrived: the next corner becomes this one. The road is left where it is until nobody can see it. */
@@ -235,6 +317,7 @@ export class Arena {
       b.x += dx;
       b.y += dy;
       b.hook += dy;
+      if (b.rail) b.rail = b.rail.map(([x, y]) => [x + dx, y + dy]);
       b.of = b.of === "next" ? "here" : "road";
     }
     for (const t of this.thorns) {
@@ -258,6 +341,17 @@ export class Arena {
 
   clear(): void {
     this.slabs.length = this.bells.length = this.thorns.length = this.wheels.length = 0;
+  }
+
+  /** Struck. A bell with beads on it loses one; a bell on a rail is off to the next stop. */
+  ring(b: Bell): "gives" | "runs" | "beads" | null {
+    if (b.rail && b.at < b.rail.length - 1) {
+      b.at++;
+      return "runs";
+    }
+    if (!b.beads) return null;
+    b.beads--;
+    return b.beads ? "beads" : "gives";
   }
 
   /** Take down the bells on the road that are no use any more. */
@@ -303,9 +397,11 @@ export class Arena {
       // Ease into the glide so nobody is thrown off when it begins.
       const sway = s.glide ? Math.sin((s.t - 2) * 0.95) * s.glide * Math.max(0, Math.min(1, (s.t - 2) / 1.5)) : 0;
       if (s.sinks) s.sunk = s.loaded ? Math.min(220, s.sunk + (26 + s.sunk * 0.9) * dt) : Math.max(0, s.sunk - 120 * dt);
-      s.x += (s.tx + sway - s.x) * (s.glide && s.t > 2 ? 1 : k);
-      s.y += (s.ty + s.sunk - s.y) * (s.sinks ? Math.min(1, 14 * dt) : k);
-      s.w += (s.tw - s.w) * k;
+      // A door doesn't dawdle.
+      const q = s.needs ? 1 - Math.exp(-8 * dt) : k;
+      s.x += (s.tx + sway - s.x) * (s.glide && s.t > 2 ? 1 : q);
+      s.y += (s.ty + s.sunk - s.y) * (s.sinks ? Math.min(1, 14 * dt) : q);
+      s.w += (s.tw - s.w) * q;
       s.dx = s.x - was;
       s.loaded = false;
     }
@@ -313,7 +409,14 @@ export class Arena {
     for (const b of this.bells) {
       b.rest = Math.max(0, b.rest - dt);
       b.ring = Math.max(0, b.ring - dt * 1.8);
-      b.born = Math.min(1, b.born + dt * 1.8);
+      if (!b.needs || this.opened.has(b.needs)) b.born = Math.min(1, b.born + dt * (b.needs ? 3.4 : 1.8));
+      if (b.rail) {
+        const [x, y] = b.rail[b.at];
+        const go = 1 - Math.exp(-11 * dt);
+        b.x += (x - b.x) * go;
+        b.y += (y - b.y) * go;
+        b.hook = b.y - 74;
+      }
       const stiff = b.letter ? 260 : 26;
       b.av += (-stiff * b.a - (b.letter ? 11 : 1.5) * b.av) * dt;
       b.a += b.av * dt;

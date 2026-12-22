@@ -11,7 +11,7 @@ export const ARRIVES = ["Four sides? How plain.", "I have seven.", "Eleven. ELEV
 /** For someone who has already stood next to him once. */
 export const RETURNS = ["Once more, then?", "You remember seven.", "And this. Show me again."] as const;
 
-/** The end of each phrase stops him where he is. One for each act. */
+/** Beaten, he stops where he is. One for each act. */
 export const LISTENS = ["I know that song.", "Don't play that here.", "Then farther.", "How does it end?", "Stand less straight. Please.", "No. No, no."] as const;
 
 /** After each fall, as the shutters open. By corner, in order; the last two repeat. */
@@ -27,5 +27,8 @@ export const HAD_FOUR = "I had four.";
 export const WALK = ["Is it always this bright?", "I came a long way to be here.", "It was one corner back."] as const;
 export const SO_IT_ENDS = "So that's how it ends.";
 
-/** The rule, once, in plain words. */
-export const RULE = "Eight in the air. The last one on him.";
+/** The rule, once, in plain words, and then the other half of it when it comes true. */
+export const RULE = "Four strikes in the air will break his shield.";
+export const NOW = "Now hit him. Anywhere will do.";
+/** And the first time it comes back. */
+export const AGAIN = "Count again. Six.";

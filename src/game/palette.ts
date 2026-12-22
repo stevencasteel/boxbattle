@@ -29,7 +29,7 @@ export const AMBER = hex("#ffb52e");
 export interface Theme {
   wall: RGB;
   field: RGB;
-  /** Unlit organ pipes. */
+  /** Whatever is waiting to be lit. */
   pipe: RGB;
   slab: RGB;
   /** The bright line you can stand on. */
@@ -39,8 +39,11 @@ export interface Theme {
   text: RGB;
   player: RGB;
   playerEdge: RGB;
-  /** What a lit pipe is mixed towards. */
+  /** Your own light. */
   lit: RGB;
+  /** The air around the sun, and a second ink for the scenery. */
+  haze: RGB;
+  tint: RGB;
 }
 
 const LIGHT: Theme = {
@@ -55,9 +58,11 @@ const LIGHT: Theme = {
   player: hex("#1fae62"),
   playerEdge: hex("#0b5a35"),
   lit: hex("#1fae62"),
+  haze: hex("#fffaf0"),
+  tint: hex("#b9cbd8"),
 };
 
-const dark = (wall: string, field: string, pipe: string, slab: string, spike: string): Theme => ({
+const dark = (wall: string, field: string, pipe: string, slab: string, spike: string, haze: string, tint: string): Theme => ({
   wall: hex(wall),
   field: hex(field),
   pipe: hex(pipe),
@@ -69,6 +74,8 @@ const dark = (wall: string, field: string, pipe: string, slab: string, spike: st
   player: GREEN,
   playerEdge: hex("#e4ffee"),
   lit: GREEN,
+  haze: hex(haze),
+  tint: hex(tint),
 });
 
 /**
@@ -77,19 +84,19 @@ const dark = (wall: string, field: string, pipe: string, slab: string, spike: st
  */
 export const THEMES = {
   light: LIGHT,
-  one: dark("#141626", "#20243c", "#272c47", "#3b4163", "#5b2136"),
-  up: dark("#12203a", "#1b3355", "#213c62", "#3a5c88", "#5b2136"),
-  upB: dark("#101c3e", "#1a2c60", "#20346d", "#3b5299", "#5b2140"),
-  upC: dark("#16173f", "#24265f", "#2b2d6c", "#484b9b", "#5b2143"),
-  two: dark("#150f20", "#261b37", "#2f2243", "#493661", "#5f1d33"),
-  twoB: dark("#1d0f22", "#351b3d", "#40224a", "#613a6d", "#66203b"),
-  right: dark("#1c1a22", "#332f3d", "#3c3747", "#5d566c", "#642638"),
-  rightB: dark("#191722", "#2c293f", "#35314b", "#545073", "#642638"),
-  three: dark("#0b080f", "#17111d", "#1f1727", "#3a2b43", "#7a1c2e"),
-  threeB: dark("#070a12", "#0e1422", "#151c2d", "#2c3850", "#7a1c2e"),
-  threeC: dark("#050406", "#0b090d", "#121015", "#2a2630", "#7a1c2e"),
-  down: dark("#1a1626", "#2d2740", "#36304b", "#57507a", "#7a1c2e"),
-  downB: dark("#3a3350", "#574d74", "#625880", "#8a80ab", "#7a1c34"),
+  one: dark("#12142a", "#212546", "#30365f", "#474e7e", "#5b2136", "#56609a", "#7d6f9f"),
+  up: dark("#0f1d38", "#1a3359", "#27477a", "#416797", "#5b2136", "#4f7fb4", "#9a92c4"),
+  upB: dark("#0d1838", "#19295f", "#263c80", "#4059a5", "#5b2140", "#4d6cc0", "#9d86cf"),
+  upC: dark("#141438", "#23255f", "#34377e", "#5054a6", "#5b2143", "#5f61b8", "#b087c8"),
+  two: dark("#150e24", "#2a1c40", "#3f2c5c", "#59427a", "#5f1d33", "#6c4a94", "#5a7f9c"),
+  twoB: dark("#200f27", "#3b1c44", "#562e60", "#72477f", "#66203b", "#8a4f8f", "#6b7fb0"),
+  right: dark("#1b1825", "#352f43", "#4c455d", "#6c647d", "#642638", "#827798", "#6f8ba6"),
+  rightB: dark("#171526", "#2c2846", "#423d64", "#605b88", "#642638", "#746ca6", "#6f93b4"),
+  three: dark("#0b0712", "#1a1224", "#2b2038", "#44324f", "#7a1c2e", "#4d3966", "#3f5f78"),
+  threeB: dark("#060913", "#0f1729", "#1c2942", "#354566", "#7a1c2e", "#33507a", "#5c5a92"),
+  threeC: dark("#050407", "#0d0a13", "#1c1724", "#352e42", "#7a1c2e", "#2c2440", "#4a5a86"),
+  down: dark("#1a1530", "#30284e", "#463c6a", "#645a8c", "#7a1c2e", "#8877b4", "#b98fae"),
+  downB: dark("#3a3356", "#5b5080", "#73689a", "#968bbd", "#7a1c34", "#c0a6cf", "#e0a9b4"),
   /** The first light, with thorns still in it. */
-  morning: { ...LIGHT, wall: hex("#d3cad3"), field: hex("#e6dee0"), pipe: hex("#dcd3d8"), slab: hex("#aa9fb2"), spike: hex("#a01d30"), spikeTip: RED },
+  morning: { ...LIGHT, wall: hex("#d3cad3"), field: hex("#e6dee0"), pipe: hex("#dcd3d8"), slab: hex("#aa9fb2"), spike: hex("#a01d30"), spikeTip: RED, haze: hex("#fff3e6"), tint: hex("#d9a9b8") },
 } as const;

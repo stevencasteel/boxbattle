@@ -375,7 +375,58 @@ class Audio {
     }
   }
 
-  /** All eight. The band stops dead, and one enormous chord is left ringing over the hole. */
+  /** A plate coming off his shield, or going back on: thin glass, and which one it was is how high. */
+  plate(i: number, off: boolean): void {
+    const t = this.now();
+    if (t === null) return;
+    const f = this.deg(i + 4, 2);
+    this.mallet(f, t, off ? 0.1 : 0.045, off ? 0.5 : 0.16, this.sfx, off ? 0.5 : 0.1);
+    if (off) this.hiss("highpass", 6200, 0.8, 0.11, t, 0.001, 0.07, this.sfx);
+    else this.hiss("bandpass", 1900, 3, 0.05, t, 0.001, 0.03, this.sfx);
+  }
+
+  /** The last of them. It all goes at once, and the whole band comes in through the gap. */
+  breach(): void {
+    const t = this.now();
+    if (t === null) return;
+    const m = this.modeAt(t);
+    this.hush(0.1, 0.42);
+    [0, 4, 7, 11, 14, 16].forEach((d, i) => this.pluck(tone(m, 40, d), t + i * 0.012, 0.36, this.lead, 1.5, 0.5));
+    // Glass, falling: a handful of bright pieces, none of them on the beat.
+    for (let i = 0; i < 9; i++) this.mallet(this.deg(18 - i * 1 + (i % 3) * 2, 2), t + 0.02 + i * 0.038 + Math.random() * 0.02, 0.07, 0.4, this.sfx, 0.6);
+    this.osc("sine", 140, t, 0.5, this.env(0.6, t, 0.002, 0.42, this.sfx), 38);
+    this.hiss("highpass", 3600, 0.6, 0.3, t, 0.001, 0.5, this.sfx, 7800);
+  }
+
+  /** It closes round him again: up to a point, and shut. */
+  guard(n: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.hiss("bandpass", 420, 1.4, 0.3, t, 0.26, 0.08, this.sfx, 3200);
+    for (let i = 0; i < Math.min(n, 11); i++) this.mallet(this.deg(i + 4, 1), t + i * 0.028, 0.06, 0.2, this.sfx, 0.3);
+    const at = t + 0.32;
+    for (const m of [1, 1.5, 2.76]) this.osc("triangle", 196 * m, at, 0.5, this.env(0.15 / m, at, 0.001, 0.42, this.sfx));
+    this.osc("sine", 120, at, 0.3, this.env(0.4, at, 0.002, 0.26, this.sfx), 48);
+  }
+
+  /** Nothing in the way of it this time. */
+  wound(deep: boolean): void {
+    const t = this.now();
+    if (t === null) return;
+    this.osc("sine", deep ? 210 : 160, t, 0.2, this.env(deep ? 0.6 : 0.4, t, 0.001, 0.18, this.sfx), 44);
+    this.osc("sawtooth", deep ? 320 : 240, t, 0.12, this.env(0.12, t, 0.001, 0.11, this.sfx), 90);
+    this.hiss("bandpass", 1100, 0.7, deep ? 0.36 : 0.24, t, 0.001, 0.09, this.sfx, 420);
+  }
+
+  /** Something heavy, moving out of the way. */
+  slide(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.hiss("lowpass", 340, 1.2, 0.5, t + 0.05, 0.05, 0.42, this.sfx, 170);
+    this.osc("sine", 74, t + 0.42, 0.3, this.env(0.5, t + 0.42, 0.002, 0.26, this.sfx), 40);
+  }
+
+  /** He is beaten here. The band stops dead, and one enormous chord is left ringing over the hole. */
   phrase(): void {
     const t = this.now();
     if (t === null) return;
@@ -387,7 +438,7 @@ class Audio {
     this.hiss("highpass", 5000, 0.5, 0.1, t, 0.004, 0.9, this.sfx);
   }
 
-  /** Eight on the way somewhere: the same thing, in passing. */
+  /** What was shut is open: the same thing, in passing. */
   mend(): void {
     const t = this.now();
     if (t === null) return;
@@ -396,14 +447,14 @@ class Audio {
     this.hiss("highpass", 6000, 0.5, 0.06, t, 0.004, 0.4, this.sfx);
   }
 
-  /** Seven down, one to go, and it has to be him. */
+  /** One to go. */
   ready(): void {
     const t = this.now();
     if (t === null) return;
     const m = this.modeAt(t);
     const g = this.grid(t);
     const s = this.sixteenth;
-    [11, 14, 11, 14, 16].forEach((d, i) => this.mallet(hz(tone(m, LEAD, d)), g + i * s, 0.07, 0.3, this.sfx, 0.4));
+    [11, 14, 16].forEach((d, i) => this.mallet(hz(tone(m, LEAD, d)), g + i * s, 0.06, 0.3, this.sfx, 0.4));
   }
 
   private hush(to: number, s: number): void {

@@ -267,7 +267,7 @@ export class Player {
         // Nobody should lose a melody to a missed direction: a swing with no direction held finds what is in
         // reach, and in the air anything you are over is something to bounce on.
         const side = this.g.anythingIn(this.reach("side", this.face));
-        if (!this.ground && this.g.anythingIn(this.beneath())) dir = "down";
+        if (!this.ground && this.g.anythingIn(this.beneath(), true)) dir = "down";
         else if (side) dir = "side";
         else if (!this.ground && this.g.anythingIn(this.reach("down", this.face))) dir = "down";
         else if (this.g.anythingIn(this.reach("up", this.face))) dir = "up";
@@ -326,6 +326,7 @@ export class Player {
     const dy = fromY - this.y;
     const order = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? [1, 0, 2, 3] : [3, 0, 2, 1]) : dy > 0 ? [2, 1, 3, 0] : [0, 1, 3, 2];
     this.g.dropChain();
+    this.g.stumble();
     if (!this.g.unbreakable && !this.g.road) {
       const i = order.find((e) => this.edges[e]);
       if (i !== undefined) this.edges[i] = false;
@@ -348,7 +349,7 @@ export class Player {
     return true;
   }
 
-  /** An octave mends one edge. */
+  /** A broken shield mends one edge. */
   heal(): boolean {
     const i = this.edges.indexOf(false);
     if (i < 0) return false;

@@ -28,7 +28,7 @@ export const DEFAULT_BINDINGS: Bindings = {
 };
 
 const KEY = "box-battle";
-const EDITION = 2;
+const EDITION = 3;
 
 const fresh = (): Save => ({
   sound: 0.8,

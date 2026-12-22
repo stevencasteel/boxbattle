@@ -2,7 +2,7 @@ import type { Game } from "./game";
 import { audio } from "./audio";
 import { orb, point, wave, type Shot } from "./foes";
 import { ACTS, type Move } from "./acts";
-import { DT, FLOOR, L, LANES, LANE_W, PHASES, R, T, laneMid, laneX } from "./tuning";
+import { DT, FLOOR, L, LANE_W, PHASES, R, T, laneMid, laneX } from "./tuning";
 
 /** Everything amber on screen, with how far along it is (0 to 1). */
 export type Warning =
@@ -179,7 +179,8 @@ export class King {
   private crowded = 0;
   private darting = 0;
   crowd(): void {
-    if (++this.crowded < [4, 4, 3, 3, 2, 2][this.act] || !this.free || this.pipes.length) return;
+    if (this.dizzy > 0) return;
+    if (++this.crowded < [4, 4, 3, 3, 3, 2][this.act] || !this.free || this.pipes.length) return;
     this.crowded = 0;
     this.darting = 0.9;
     const p = this.g.player;
@@ -216,17 +217,36 @@ export class King {
     for (const l of this.limbs) if (l.away) l.away = false;
   }
 
-  /** Hit by one of his own points: whatever he was doing, he isn't any more. */
-  stagger(): void {
+  /** Whatever he was doing, he isn't any more. Hit by one of his own points, or with his shield gone. */
+  stagger(s = 1.3): void {
     if (!this.live) return;
     this.quiet();
-    this.dizzy = 1.3;
+    this.dizzy = s;
     this.spinV = 7;
+    this.crowded = 0;
     this.script = this.then(function* (k) {
-      for (let t = 0; t < 1.3; t += DT) {
+      // Low enough to get at.
+      k.ty = Math.min(620, Math.max(k.ty, 480));
+      for (let t = 0; t < s; t += DT) {
         k.spinV *= 0.965;
         yield;
       }
+    });
+  }
+
+  /** He pulls himself in, and it closes round him. */
+  guard(): void {
+    if (!this.live) return;
+    this.quiet();
+    this.dizzy = 0;
+    this.script = this.then(function* (k) {
+      k.sTo = 0.72;
+      k.limbTo = 0.5;
+      k.spinV = 6 * Math.sign(k.spinV);
+      yield* wait(0.34);
+      k.flourish();
+      k.settle();
+      yield* wait(0.25);
     });
   }
 
@@ -368,6 +388,7 @@ export class King {
     rings: () => this.ring(2),
     slam: () => this.slam(1),
     slams: () => this.slam(2),
+    crash: () => this.slam(1, true),
     lunge: () => this.lunge(1),
     lunges: () => this.lunge(3),
     organ: () => this.organ(4, 0.78),
@@ -375,18 +396,19 @@ export class King {
     toss: () => this.toss(3, 2),
     storm: () => this.toss(5, 1),
     fan: () => this.fan(2),
+    feint: () => this.feint(),
     halo: () => this.halo(),
     spiral: () => this.spiral(),
   };
 
   private *brain(first: boolean): Script {
-    const { moves } = ACTS[this.act];
-    yield* this.rest(first ? 0.9 : 0.4);
+    const { moves, fury } = ACTS[this.act];
+    yield* this.rest(first ? 0.8 : 0.35);
     for (;;) {
       // He opens each act with what is new about it, then never repeats himself.
       let pick = moves[0];
       if (!first) {
-        const others = moves.filter((n) => n !== this.last);
+        const others = (this.g.shields ? [...moves, ...fury] : moves).filter((n) => n !== this.last);
         pick = others[Math.floor(this.g.rand() * others.length)];
       }
       first = false;
@@ -402,6 +424,8 @@ export class King {
   private *rest(s: number): Script {
     const { spots } = ACTS[this.act];
     const p = this.g.player;
+    // With nothing between him and you he would rather not stand about.
+    if (this.g.exposed) s *= 0.75;
     const open = spots.filter(([x]) => Math.abs(x - this.tx) > 60 && Math.abs(x - p.x) > 110);
     const [x, y] = open.length ? open[Math.floor(this.g.rand() * open.length)] : spots[1];
     this.tx = x;
@@ -450,8 +474,8 @@ export class King {
     }
   }
 
-  /** Rise, hang over the player, fall. He sticks where he lands, which is an invitation. */
-  private *slam(times: number): Script {
+  /** Rise, hang over the player, fall. He sticks where he lands, which is an invitation. Unless he bursts. */
+  private *slam(times: number, burst = false): Script {
     const { g } = this;
     const { player } = g;
     for (let n = 0; n < times; n++) {
@@ -505,6 +529,14 @@ export class King {
         for (const d of [-1, 1]) g.shots.push(wave(this.x + d * this.r * 0.7, d));
       }
       this.spinV = 0;
+      if (burst) {
+        // Up and out, in a crown. The way through is between any two of them.
+        for (let i = 0; i < 9; i++) {
+          const a = -Math.PI * (0.06 + (0.88 * i) / 8);
+          g.shots.push(orb(...this.rim(a), a, 250));
+        }
+        audio.shot();
+      }
       yield* wait((last ? [1.25, 1.05, 0.9][this.phase] : 0.4) / this.tempo);
       this.settle();
     }
@@ -589,6 +621,15 @@ export class King {
       yield* wait(0.12);
     }
     yield* wait(0.3);
+  }
+
+  /** Shoots to one side of you, and comes down the other. */
+  private *feint(): Script {
+    yield* this.fan(1);
+    this.warning = null;
+    this.settle();
+    yield* wait(0.12 / this.tempo);
+    yield* this.lunge(1);
   }
 
   private *fan(volleys: number): Script {
@@ -753,5 +794,3 @@ export class King {
     return null;
   }
 }
-
-export const laneOf = (x: number): number => clamp(Math.floor((x - L) / LANE_W), 0, LANES - 1);

@@ -13,8 +13,9 @@
  * mode underneath: major to minor to Phrygian and back, over the same home, so the same eight notes keep
  * being looked at in another light. And under every odd bar there is an even beat that doesn't stop.
  *
- * The organ pipes stand as tall as the notes are high, so the skyline behind the fight is the tune you
- * are about to play.
+ * Whatever is lighting up behind you, its pieces stand as high as the notes sound, so the skyline is the
+ * tune you are about to play. When it asks for fewer than eight you play the start of it, and when it asks
+ * for more you go round again, higher.
  */
 export interface Mode {
   /** Pitch class of the home note, C = 0. */
@@ -192,6 +193,3 @@ export function voice(b: Bar, anchor: number, i: number): number {
   const root = tone(b.mode, anchor, b.on);
   return tone(b.mode, anchor, b.on + VOICE[i]) - (root >= anchor + 12 ? 12 : 0);
 }
-
-/** How high each organ pipe stands: as high as the note it is waiting to play. */
-export const skyline = (m: Mood): number[] => SCORE[m].riff.map((s) => 640 - s * 31);

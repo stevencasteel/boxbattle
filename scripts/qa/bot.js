@@ -1,6 +1,6 @@
 /**
  * A middling player. Runs in the page against `window.__BOX__` and returns, each tick, the buttons it
- * would hold. It chases the king, strikes in the air, and dodges with lapses; `skill` (about 0.5 to 2)
+ * would hold. It bounces to break the shield, goes for him when it is down, and dodges with lapses; `skill` (about 0.5 to 2)
  * sets how often it reacts and how quickly it swings.
  */
 window.makeBot = (skill = 1) => {
@@ -39,8 +39,9 @@ window.makeBot = (skill = 1) => {
 
     // Whatever is nearest to strike.
     let t = k.live ? k : null;
-    // With seven in hand, nobody else will do.
-    let best = t ? Math.hypot(k.x - p.x, k.y - p.y) - (g.lit === 7 ? 420 : 120) : Infinity;
+    // With his shield down, nobody else will do. With it up, anything to stay in the air.
+    const now = g.open > 0;
+    let best = t ? Math.hypot(k.x - p.x, k.y - p.y) - (now ? 420 : 90) : Infinity;
     for (const c of [...g.foes.filter((f) => f.age > 1), ...arena.bells.filter((b) => !b.letter && b.rest <= 0 && b.born >= 1)]) {
       const d = Math.hypot(c.x - p.x, c.y - p.y) + ("kind" in c ? 0 : 160);
       if (d < best) [best, t] = [d, c];
@@ -66,7 +67,7 @@ window.makeBot = (skill = 1) => {
       }
       const below = dy > 10 && Math.abs(dx) < r + 30;
       const save = pit && p.y > 880;
-      if (swing <= 0 && ((Math.hypot(dx, dy) < r + 98 && (!p.ground || t !== k)) || (p.vy > 0 && below && dy < r + 90) || save)) {
+      if (swing <= 0 && ((Math.hypot(dx, dy) < r + 98 && (!p.ground || t !== k || now)) || (p.vy > 0 && below && dy < r + 90) || save)) {
         swing = Math.round(13 + (7 * Math.random()) / skill);
         held.push("slash");
         if (below || save) held.push("down");

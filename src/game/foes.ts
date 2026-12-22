@@ -154,10 +154,13 @@ export interface Foe {
   way: number;
 }
 
-/** Everyone but the plumbs comes out of an organ pipe: it glows, coughs, and there they are. */
+/** Everyone but the plumbs comes out of a hole in the scenery: it glows, tears, and there they are. */
 export const BIRTH = 0.85;
 const POP = 0.45;
 const ARM = 74;
+
+/** How high up each lane they come out of the dark. */
+export const NEST = [560, 470, 520, 430, 430, 520, 470, 560] as const;
 
 const RADIUS: Record<Kind, number> = { mote: 22, shell: 30, plumb: 23, spitter: 26, twins: 19 };
 
@@ -166,12 +169,12 @@ export type Call = readonly [Kind, number];
 const clampX = (g: Game, x: number, pad: number) => Math.max(g.bounds.l + pad, Math.min(g.bounds.r - pad, x));
 
 export function summon(g: Game, [kind, wanted]: Call): void {
-  // Never out of a pipe the player is standing in front of.
+  // Never out of a hole the player is standing in front of.
   let lane = wanted;
-  if (kind !== "plumb" && Math.abs(laneMid(lane) - g.player.x) < 130 && Math.abs(g.tops[lane] - g.player.y) < 200) lane = LANES - 1 - lane;
+  if (kind !== "plumb" && Math.abs(laneMid(lane) - g.player.x) < 130 && Math.abs(NEST[lane] - g.player.y) < 200) lane = LANES - 1 - lane;
   const x = laneMid(lane);
   const hang = kind === "plumb";
-  const y = hang ? T - 30 : g.tops[lane] + 20;
+  const y = hang ? T - 30 : NEST[lane] + 20;
   g.foes.push({
     kind,
     x,
@@ -189,7 +192,7 @@ export function summon(g: Game, [kind, wanted]: Call): void {
     alive: true,
     lane,
     homeX: x,
-    homeY: hang ? 168 : Math.max(170, Math.min(430, g.tops[lane] - 130)),
+    homeY: hang ? 168 : Math.max(170, Math.min(430, NEST[lane] - 130)),
     mode: 0,
     t: 0,
     sq: 0,
@@ -231,7 +234,7 @@ export function stepFoe(g: Game, f: Foe, dt: number): void {
     if (f.age >= BIRTH) {
       f.vy = -Math.sqrt(Math.max(90, f.y - f.homeY) * 2 * 1500);
       f.sq = -0.5;
-      g.jolt[f.lane] = 34;
+      g.quake(f.x, 0.25);
       g.fx.burst(f.x, f.y, 6, g.red, 240, -Math.PI / 2, 0.6);
       audio.pop();
     }

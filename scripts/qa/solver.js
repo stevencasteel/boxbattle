@@ -13,7 +13,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
   const { player: p, input } = g;
   const ACTIONS = ["left", "right", "up", "down", "jump", "slash", "dash"];
 
-  // Everything a tick can change, copied by hand. References between slabs and the player are kept by index.
+  // Everything a tick can change, copied by hand.
   const copy = (o) => ({ ...o });
   const save = () => {
     const q = {};
@@ -21,13 +21,14 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     q.edges = [...p.edges];
     q.mend = [...p.mend];
     q.swing = p.swing && copy(p.swing);
-    q.ground = p.ground ? g.arena.slabs.indexOf(p.ground) : -1;
+    q.ground = p.ground;
     return {
       q,
       t: g.arena.t,
-      wheels: g.arena.wheels.map(copy),
-      bells: g.arena.bells.map((b) => [b.rest, b.born]),
-      slabs: g.arena.slabs.map(copy),
+      wheels: g.arena.wheels.map((w) => [w, copy(w)]),
+      bells: g.arena.bells.map((b) => [b, copy(b)]),
+      slabs: g.arena.slabs.map((b) => [b, copy(b)]),
+      opened: [...g.arena.opened],
       shots: g.shots.map(copy),
       cam: copy(g.cam),
       bed: g.bounds.bed,
@@ -39,6 +40,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       core: g.core && copy(g.core),
       chain: g.chain,
       lit: g.lit,
+      organ: g.organ,
       time: g.time,
       run: g.run,
       notes: g.notes,
@@ -55,10 +57,10 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     p.mend = [...s.q.mend];
     p.swing = s.q.swing && copy(s.q.swing);
     g.arena.t = s.t;
-    s.wheels.forEach((w, i) => Object.assign(g.arena.wheels[i], w));
-    s.bells.forEach(([rest, born], i) => Object.assign(g.arena.bells[i], { rest, born }));
-    s.slabs.forEach((b, i) => Object.assign(g.arena.slabs[i], b));
-    p.ground = s.q.ground < 0 ? null : g.arena.slabs[s.q.ground];
+    // Floors break and saws go with them, so it is the lists that are put back, and then what is in them.
+    for (const k of ["wheels", "bells", "slabs"]) g.arena[k] = s[k].map(([it, was]) => Object.assign(it, was));
+    g.arena.opened.clear();
+    for (const id of s.opened) g.arena.opened.add(id);
     g.shots = s.shots.map(copy);
     Object.assign(g.cam, s.cam);
     g.bounds.bed = s.bed;
@@ -70,6 +72,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.core = s.core && copy(s.core);
     g.chain = s.chain;
     g.lit = s.lit;
+    g.organ = s.organ;
     g.time = s.time;
     g.run = s.run;
     g.notes = s.notes;
@@ -82,6 +85,12 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
 
   const { path } = g.road;
   const along = () => p.x * path.dx + p.y * path.dy;
+  // There is nothing to be had from standing at a shut door: what counts is being where the notes are.
+  const near = () => {
+    const { lock } = g;
+    if (!lock?.at || g.unlocked) return along();
+    return Math.min(along(), lock.at.x * path.dx + lock.at.y * path.dy - 260);
+  };
   const MOVES = [];
   for (const x of [[], ["left"], ["right"]]) for (const y of [[], ["jump"], ["down", "slash"], ["slash"], ["up", "slash"], ...(dash ? [["dash"]] : []), ...(dash && path.dy ? [[path.dy < 0 ? "up" : "down", "dash"]] : [])]) MOVES.push([...x, ...y]);
 
@@ -120,9 +129,10 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
           }
           const best = along();
           farthest = Math.max(farthest, best);
-          // A little credit for height and for having a jump in hand; otherwise simply how far.
-          const score = best + (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) + (p.hasDouble ? 60 : 0) + (p.hasDash ? 30 : 0) - (p.ground ? 0 : p.vy * 0.06 * (path.dy > 0 ? 0 : 1));
-          const key = [Math.round(p.x / 34), Math.round(p.y / 34), Math.round(p.vy / 260), p.hasDouble, p.hasDash, p.swingCd > 0.05].join();
+          // A little credit for height and for having a jump in hand, and as much for a note as for a step;
+          // otherwise simply how far.
+          const score = near() + g.lit * 75 + (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) + (p.hasDouble ? 60 : 0) + (p.hasDash ? 30 : 0) - (p.ground ? 0 : p.vy * 0.06 * (path.dy > 0 ? 0 : 1));
+          const key = [Math.round(p.x / 34), Math.round(p.y / 34), Math.round(p.vy / 260), p.hasDouble, p.hasDash, p.swingCd > 0.05, g.lit].join();
           const seen = next.get(key);
           if (!seen || seen.score < score) next.set(key, { s: save(), keys, score });
         }

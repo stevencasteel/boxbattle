@@ -1,19 +1,25 @@
 import { THEMES, type Theme } from "./palette";
 import type { Mood } from "./score";
 import { FLOOR, L, R, SIDE, SIZE, T } from "./tuning";
+import { ward, type Ward } from "./ward";
 
 /**
  * The four sides of the world: up, right, down, left. Coordinates are those of the corner the side
  * leaves from; the corner it arrives at is one SIDE away.
  *
  * A side is a few stretches with a ledge to breathe on between them, and a stretch is about ten seconds.
- * Each road has one thing to teach, and goes about it the same way every time: here it is, with nothing to
- * be afraid of; here it is again, with thorns beside it; here is something you didn't know about it; now
- * all of that at once.
+ * Every stretch is shut, and bouncing is what opens it: so many notes without coming down, and the ledge
+ * is there, or the door is not. The number is on the thing itself, as plates, the same as his shield. Then
+ * each road has something of its own that answers to being struck:
+ *
+ *   up     notes in the air open doors; and a bell with beads on it has to be struck that many times
+ *   right  a bell that runs on ahead of you, a step to a strike
+ *   down   floors that break, and lights that stay lit however often you land
  *
  * The spacing comes from REACH in tuning.ts. From one bell to the next is about half of what a bounce can
- * do and never more than three quarters, so the second jump and the dash are always spare. And nothing
- * sharp hangs where a bounce would throw you if you did nothing: danger is beside the way, not across it.
+ * do and never more than three quarters, so the second jump and the dash are always spare. Nothing sharp
+ * hangs where a bounce would throw you if you did nothing, and wherever you may have to stay and bounce,
+ * nothing sharp comes at all.
  */
 
 /** A face with thorns on it: which way they point. */
@@ -29,6 +35,40 @@ interface Block {
   thorns?: string;
   /** Slides up into place from here when the road opens. */
   from?: number;
+  /** It is a door: what opens it, and which way it goes. */
+  door?: { when: string; dx: number; dy: number };
+}
+
+/** A floor that gives way, after so many strikes from above. */
+export interface Drum {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  hits: number;
+}
+
+/** Something to bounce on. */
+export interface BellDef {
+  x: number;
+  y: number;
+  /** Isn't there until this opens. */
+  needs?: string;
+  /** Has to be struck this many times, and then this opens. */
+  hits?: number;
+  gives?: string;
+  /** Goes on to the next of these every time it is struck. */
+  rail?: readonly (readonly [number, number])[];
+}
+
+/** What is shut on each stretch, and what it takes. */
+export interface Lock {
+  ward: Ward;
+  opens?: string;
+  /** Where its plates hang. */
+  at?: { x: number; y: number };
+  /** Notes are kept, however often you land. */
+  keeps?: boolean;
 }
 
 interface Strip {
@@ -70,6 +110,7 @@ export interface Rest {
   x: number;
   y: number;
   w: number;
+  needs?: string;
 }
 
 export interface Path {
@@ -83,7 +124,10 @@ export interface Path {
   blocks: readonly Block[];
   strips?: readonly Strip[];
   wheels: readonly WheelDef[];
-  bells: readonly { x: number; y: number }[];
+  bells: readonly BellDef[];
+  drums?: readonly Drum[];
+  /** One for each stretch. */
+  locks: readonly Lock[];
   /** Pieces of him, on the way down. */
   shed?: readonly { x: number; y: number }[];
   streams?: readonly Stream[];
@@ -94,7 +138,7 @@ export interface Path {
   lines: readonly (string | null)[];
 }
 
-/** Bounce, and keep going. Then: a saw is only a bell that moves. */
+/** Bounce, and what is shut opens. */
 const UP: Path = {
   dx: 0,
   dy: -1,
@@ -102,61 +146,68 @@ const UP: Path = {
   from: { x: 500, y: 755 },
   themes: [THEMES.up, THEMES.up, THEMES.upB, THEMES.upB, THEMES.upC],
   bells: [
-    // A ladder over solid ground.
+    // A ladder over solid ground. There is nothing at the top of it until you have made four notes.
     { x: 500, y: 650 },
     { x: 640, y: 540 },
     { x: 500, y: 430 },
     { x: 360, y: 320 },
     { x: 480, y: 210 },
     { x: 620, y: 110 },
-    // The same ladder, between thorns. Up through the first gap, across, and up through the second.
+    // The same ladder, between thorns, to a door that wants two more than there are rungs. So stay there. The
+    // door is higher than a bounce, so that nobody hits their head on it while they wait.
     { x: 640, y: -70 },
     { x: 770, y: -170 },
     { x: 780, y: -280 },
     { x: 740, y: -390 },
-    { x: 590, y: -480 },
-    { x: 430, y: -570 },
-    { x: 280, y: -660 },
-    { x: 220, y: -770 },
-    { x: 220, y: -880 },
-    { x: 310, y: -980 },
-    // Every other rung is a saw, right and then left.
+    { x: 590, y: -455 },
+    { x: 430, y: -510 },
+    { x: 260, y: -560 },
+    { x: 200, y: -665, needs: "up1" },
+    { x: 220, y: -775, needs: "up1" },
+    { x: 220, y: -880, needs: "up1" },
+    { x: 310, y: -980, needs: "up1" },
+    // Every other rung is a saw, right and then left. A saw is only a bell that moves.
     { x: 620, y: -1170 },
     { x: 620, y: -1380 },
     { x: 620, y: -1590 },
-    // Both.
-    { x: 640, y: -1790 },
-    { x: 800, y: -1890 },
-    { x: 800, y: -1995 },
-    { x: 580, y: -2180 },
-    { x: 430, y: -2270 },
-    // Eight in a row, and nothing in the way. A phrase, for getting this far.
-    { x: 440, y: -2460 },
-    { x: 590, y: -2550 },
-    { x: 700, y: -2645 },
-    { x: 590, y: -2740 },
-    { x: 440, y: -2830 },
-    { x: 330, y: -2920 },
-    { x: 440, y: -3010 },
-    { x: 570, y: -3080 },
+    // One bell, that won't wait for you.
+    { x: 640, y: -1790, rail: [[640, -1790], [780, -1880], [800, -1985], [700, -2080], [590, -2180], [450, -2270]] },
+    // Beads: once, twice, once, three times. Each brings the next, and all of them the sky.
+    { x: 440, y: -2460, hits: 1, gives: "a" },
+    { x: 590, y: -2550, hits: 2, needs: "a", gives: "b" },
+    { x: 700, y: -2645, hits: 1, needs: "b", gives: "c" },
+    { x: 580, y: -2745, hits: 3, needs: "c", gives: "d" },
+    { x: 440, y: -2835, needs: "up4" },
+    { x: 330, y: -2925, needs: "up4" },
+    { x: 440, y: -3010, needs: "up4" },
+    { x: 570, y: -3080, needs: "up4" },
   ],
   blocks: [
     // Nothing to fall into yet.
     { x: 385, y: FLOOR, w: 230, h: 200, from: FLOOR + 140 },
+    { x: L, y: -890, w: 394, h: 60, door: { when: "up1", dx: -400, dy: 0 } },
     { x: L, y: -290, w: 500, h: 60, thorns: "udr" },
     { x: 460, y: -890, w: 500, h: 60, thorns: "udl" },
     { x: L, y: -2130, w: 440, h: 60, thorns: "udr" },
+    { x: 212, y: -2894, w: 288, h: 30, door: { when: "up4", dx: -290, dy: 0 } },
+    { x: 500, y: -2894, w: 288, h: 30, door: { when: "up4", dx: 290, dy: 0 } },
   ],
   wheels: [
     { x: 780, y: -1275, r: 32, ax: 26, w: 1.1, ph: 0 },
     { x: 450, y: -1485, r: 32, ax: 44, w: 1.1, ph: 2 },
-    { x: 620, y: -2080, r: 32, ax: 34, w: 1.2, ph: 0 },
+  ],
+  locks: [
+    { ward: ward("moons", 4, "moon"), opens: "up0", at: { x: 420, y: 20 } },
+    { ward: ward("windows", 9, "ice"), opens: "up1", at: { x: 236, y: -860 } },
+    { ward: ward("chimes", 6, "sky"), opens: "up2", at: { x: 440, y: -1690 } },
+    { ward: ward("moons", 6, "lilac"), opens: "up3", at: { x: 290, y: -2370 } },
+    { ward: ward("stars", 7, "moon"), opens: "up4", at: { x: 500, y: -2879 } },
   ],
   rests: [
-    { x: 420, y: 20, w: 260 },
+    { x: 420, y: 20, w: 260, needs: "up0" },
     { x: 480, y: -1080, w: 250 },
-    { x: 440, y: -1690, w: 250 },
-    { x: 290, y: -2370, w: 250 },
+    { x: 440, y: -1690, w: 250, needs: "up2" },
+    { x: 290, y: -2370, w: 250, needs: "up3" },
   ],
   perches: [
     { x: 300, y: -480 },
@@ -175,7 +226,7 @@ const gate = (x: number, top: number, bottom: number): Block[] => [
   { x, y: bottom, w: 56, h: SIZE + 60 - bottom, thorns: "ulr" },
 ];
 
-/** The same bounce, sideways. Then: what he throws at you is a bell that comes to meet you. */
+/** The same bounce, sideways, after a bell that runs. Then: what he throws at you is a bell that comes to meet you. */
 const RIGHT: Path = {
   dx: 1,
   dy: 0,
@@ -183,13 +234,9 @@ const RIGHT: Path = {
   from: { x: 900, y: FLOOR - 20 },
   themes: [THEMES.right, THEMES.rightB, THEMES.right],
   bells: [
-    // Stepping stones. The first few have the ground still under them.
-    { x: 1060, y: 780 },
-    { x: 1220, y: 760 },
-    { x: 1385, y: 780 },
-    { x: 1550, y: 760 },
-    { x: 1710, y: 780 },
-    // Through three gates.
+    // The first few steps of it have the ground still under them.
+    { x: 1060, y: 780, rail: [[1060, 780], [1220, 760], [1385, 780], [1550, 760], [1710, 780]] },
+    // Through three gates, and the second is shut.
     { x: 2050, y: 710 },
     { x: 2240, y: 690 },
     { x: 2390, y: 590 },
@@ -197,14 +244,19 @@ const RIGHT: Path = {
     // Out over nothing, and then in under the ceiling.
     { x: 3200, y: 760 },
     { x: 3700, y: 770 },
-    { x: 3880, y: 740 },
-    { x: 4060, y: 760 },
+    { x: 3880, y: 740, needs: "right2" },
+    { x: 4060, y: 760, needs: "right2" },
   ],
-  blocks: [{ x: R, y: FLOOR, w: 480, h: 200, from: FLOOR + 140 }, ...gate(2130, 330, 800), ...gate(2470, 230, 700), ...gate(2690, 230, 840), { x: 3300, y: T, w: 340, h: 320, thorns: "dlr" }],
+  locks: [
+    { ward: ward("harp", 5, "rose"), opens: "right0", at: { x: 1850, y: 800 } },
+    { ward: ward("windows", 5, "moon"), opens: "right1", at: { x: 2498, y: 465 } },
+    { ward: ward("lanterns", 7, "lilac"), opens: "right2", at: { x: 3880, y: 740 } },
+  ],
+  blocks: [{ x: R, y: FLOOR, w: 480, h: 200, from: FLOOR + 140 }, { x: 2482, y: 226, w: 32, h: 480, door: { when: "right1", dx: 0, dy: -486 } }, ...gate(2130, 330, 800), ...gate(2470, 230, 700), ...gate(2690, 230, 840), { x: 3300, y: T, w: 340, h: 320, thorns: "dlr" }],
   wheels: [{ x: 2600, y: 640, r: 32, ay: 40, w: 1.2, ph: 0 }],
   streams: [{ x: 3780, y: 750, vx: -170, vy: 0, every: 0.8, ph: 0, leg: 2 }],
   rests: [
-    { x: 1850, y: 800, w: 240 },
+    { x: 1850, y: 800, w: 240, needs: "right0" },
     { x: 2980, y: 800, w: 230 },
   ],
   perches: [
@@ -216,7 +268,7 @@ const RIGHT: Path = {
   lines: ["There is always farther.", "Why are you still in tune?"],
 };
 
-/** Falling, slowly enough to look around. The ground is not what hurts any more. */
+/** Falling, slowly enough to look around, and breaking whatever is in the way. */
 const DOWN: Path = {
   dx: 0,
   dy: 1,
@@ -225,13 +277,21 @@ const DOWN: Path = {
   themes: [THEMES.down, THEMES.downB, THEMES.morning],
   bells: [],
   blocks: [
-    // Shelves you can stand on, with something to jump before the way down.
+    // Shelves you can stand on, with something to jump before the way down. The last way down is a door.
     { x: 340, y: 1340, w: 620, h: 60 },
     { x: L, y: 1760, w: 620, h: 60 },
+    { x: L, y: 2192, w: 306, h: 36, door: { when: "down0", dx: -310, dy: 0 } },
     { x: 340, y: 2180, w: 620, h: 60 },
     // The chute.
-    { x: L, y: 2800, w: 230, h: 680, thorns: "u" },
-    { x: R - 230, y: 2800, w: 230, h: 680, thorns: "u" },
+    { x: L, y: 2800, w: 230, h: 720, thorns: "u" },
+    { x: R - 230, y: 2800, w: 230, h: 720, thorns: "u" },
+  ],
+  drums: [
+    { x: L, y: 1352, w: 300, h: 34, hits: 2 },
+    { x: 660, y: 1772, w: 300, h: 34, hits: 3 },
+    { x: 270, y: 2960, w: 460, h: 34, hits: 2 },
+    { x: 270, y: 3220, w: 460, h: 34, hits: 3 },
+    { x: 270, y: 3480, w: 460, h: 34, hits: 2 },
   ],
   strips: [
     { x: 450, y: 1340 - THORN, w: 110, h: THORN, way: "u" },
@@ -239,9 +299,13 @@ const DOWN: Path = {
   ],
   wheels: [
     { x: 600, y: 2150, r: 32, ax: 110, w: 1.3, ph: 0 },
-    { x: 390, y: 2900, r: 32, ax: 96, w: 1.5, ph: 0 },
-    { x: 610, y: 3130, r: 32, ax: 96, w: 1.5, ph: 2 },
-    { x: 390, y: 3360, r: 32, ax: 96, w: 1.5, ph: 4 },
+    { x: 610, y: 3190, r: 32, ax: 84, w: 1.4, ph: 0 },
+    { x: 390, y: 3450, r: 32, ax: 84, w: 1.4, ph: 2 },
+  ],
+  locks: [
+    { ward: ward("lanterns", 8, "lilac"), opens: "down0", at: { x: 190, y: 2210 }, keeps: true },
+    { ward: ward("rose", 7, "rose"), opens: "down1", at: { x: 500, y: 3640 }, keeps: true },
+    { ward: ward("blooms", 8, "sky"), opens: "down2", keeps: true },
   ],
   shed: [
     { x: 260, y: 1600 },
@@ -274,6 +338,7 @@ const HOME: Path = {
   blocks: [{ x: R - SIDE, y: FLOOR, w: SIDE - R + L, h: 200 }],
   wheels: [],
   rests: [],
+  locks: [{ ward: ward("square", 4, "sky") }],
   perches: [],
   lines: [],
 };
@@ -299,7 +364,8 @@ export function way(p: Path, leg: number): { x: number; y: number }[] {
   const along = (q: { x: number; y: number }) => q.x * p.dx + q.y * p.dy;
   const from = leg ? p.rests[leg - 1] : p.from;
   const to = p.rests[leg];
-  const between = [...p.bells, ...p.wheels].filter((q) => along(q) > along(from) + 20 && (!to || along(q) < along(to) + 10));
+  const stones = p.bells.flatMap((b) => (b.rail ? b.rail.map(([x, y]) => ({ x, y })) : [b]));
+  const between = [...stones, ...p.wheels].filter((q) => along(q) > along(from) + 20 && (!to || along(q) < along(to) + 10));
   return [from, ...between.sort((a, b) => along(a) - along(b)), ...(to ? [to] : [])];
 }
 

@@ -11,7 +11,7 @@ export const FLOOR = 900;
 /** Feet below this line are in the spikes. */
 export const SPIKE_Y = 946;
 
-/** The arena is an eight-note instrument: eight lanes, one per degree of the scale. */
+/** The arena is measured out in eight lanes, one for each degree of the scale. His pipes sound in them. */
 export const LANES = 8;
 export const LANE_W = (R - L) / LANES;
 export const laneX = (i: number) => L + i * LANE_W;
@@ -19,8 +19,31 @@ export const laneMid = (i: number) => L + (i + 0.5) * LANE_W;
 /** The world is a square too. This is the distance from the middle of one corner to the middle of the next. */
 export const SIDE = 4000;
 
-/** Notes in a phrase. The last has to land on him. */
+/** Notes in a riff. A shield can take fewer than this, or more; the tune goes round. */
 export const PHRASE = 8;
+/** The most any shield or lock ever asks for. He has eleven points. */
+export const MAX_NOTES = 11;
+
+/**
+ * The fight, in numbers. Strikes in the air take his shield apart, a plate to a note. Then he is only a
+ * king, and anything hurts him: from the ground a little, from the air twice as much.
+ */
+export const FIGHT = {
+  /** Health in each of his bars. A shield always comes back between one bar and the next. */
+  bar: 14,
+  ground: 1,
+  air: 2,
+  /** One of his own points, sent home. */
+  point: 5,
+  /** Seconds he is on his heels when a shield goes, and how much longer before it has grown back. */
+  reel: 1.15,
+  open: 6.4,
+  /** Stand on something and the plates mend: seconds before the first, and then between each. */
+  grace: 0.1,
+  mend: 0.17,
+  /** How much quicker he gets with every shield. */
+  haste: 0.07,
+} as const;
 
 /**
  * How the square moves. Measured in bodies (40 units) and set beside Celeste's released numbers, because
@@ -90,9 +113,9 @@ export interface PhaseTuning {
 
 /** The king grows more sides at every corner. */
 export const PHASES: readonly PhaseTuning[] = [
-  { points: 5, radius: 70, rest: 1.5, sun: 132 },
-  { points: 7, radius: 74, rest: 1.3, sun: 70 },
-  { points: 11, radius: 80, rest: 1.2, sun: 22 },
+  { points: 5, radius: 70, rest: 1.15, sun: 132 },
+  { points: 7, radius: 74, rest: 0.95, sun: 70 },
+  { points: 11, radius: 80, rest: 0.8, sun: 22 },
 ];
 
 /** Where the sun hangs: the empty corner above the low pipes. `near` is how big it is when he is home. */
@@ -101,5 +124,5 @@ export const SUN = { x: 236, y: 232, near: 176 } as const;
 /** Each fall quietly slows the king a little, down to this floor. */
 export const MERCY_STEP = 0.05;
 export const MERCY_FLOOR = 0.78;
-/** And leaves you a note of the phrase to start from, up to this many. */
-export const MERCY_NOTES = 4;
+/** And leaves a plate off every shield, up to this many. Never more than half. */
+export const MERCY_NOTES = 3;

@@ -1,24 +1,70 @@
-import { BIRTH, ends, spitWarning, type Foe } from "../foes";
+import { BIRTH, NEST, ends, spitWarning, type Foe } from "../foes";
 import type { Game } from "../game";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB } from "../palette";
 import { SPIKE_Y, T, laneMid } from "../tuning";
+import { boil, halo, ink, over, wander } from "./ink";
 import { TAU, clamp, disc, easeOut, lerp, overshoot, polygon, stretch, type Ctx } from "./pen";
+import { plate } from "./stage";
+
+/** The light is up and to the left, wherever the sun has got to. */
+const LIGHT = -2.36;
+/** A face of folded paper: brighter towards the light, darker away from it. */
+const face = (color: RGB, a: number): RGB => {
+  const k = Math.cos(a - LIGHT);
+  return k > 0 ? mix(color, BONE, k * 0.24) : mix(color, BLOOD, -k * 0.62);
+};
+/** Its shadow on the scene behind. */
+function cast(ctx: Ctx, trace: () => void, x: number, y: number, dx = 9, dy = 14): void {
+  ctx.save();
+  ctx.translate(x + dx, y + dy);
+  trace();
+  ctx.fillStyle = "rgb(0 0 0 / 0.3)";
+  ctx.fill();
+  ctx.restore();
+}
+/** A shape with `n` sides, creased from the middle to each corner. `turn` is how it is lying. */
+function folded(ctx: Ctx, r: number, n: number, color: RGB, turn: number, a = 0): void {
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [a + (i / n) * TAU, a + ((i + 1) / n) * TAU];
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(p) * r, Math.sin(p) * r);
+    ctx.lineTo(Math.cos(q) * r, Math.sin(q) * r);
+    ctx.closePath();
+    const c = face(color, (p + q) / 2 + turn);
+    ctx.fillStyle = css(c);
+    ctx.fill();
+    // Closes the hairline between two faces.
+    ctx.strokeStyle = css(c);
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+  polygon(ctx, r, n, a);
+  over(ctx, "worn", 0.36);
+}
 
 // --- him ---------------------------------------------------------------------------------------------------
 
-/** His outline: a valley either side of every point, and each point as long and as bent as its limb is. */
-function crown(ctx: Ctx, g: Game, r: number, inner: number, grow: number): void {
+/** The ends and the valleys of him: a valley either side of every point, each point as long and as bent as its limb is. */
+function corners(g: Game, r: number, inner: number, grow: number): [number, number][] {
   const { king: k } = g;
-  const n = k.limbs.length;
-  const step = Math.PI / n;
-  ctx.beginPath();
-  k.limbs.forEach((l, i) => {
+  const step = Math.PI / k.limbs.length;
+  const b0 = boil(g.time);
+  return k.limbs.flatMap((l, i): [number, number][] => {
     const b = k.angle(i);
     const root = r * inner;
     const tip = l.len <= 0.02 ? root * Math.cos(step) : root + (r - root) * l.len + grow * 1.5 * clamp(l.len * 2);
-    ctx.lineTo(Math.cos(b - step) * (root + grow), Math.sin(b - step) * (root + grow));
-    ctx.lineTo(Math.cos(b + l.bend) * (tip + grow), Math.sin(b + l.bend) * (tip + grow));
+    // Cut out again every few frames, and never quite the same.
+    const e = wander(i * 3.1 + b0) * 1.6;
+    return [
+      [Math.cos(b - step) * (root + grow + e), Math.sin(b - step) * (root + grow + e)],
+      [Math.cos(b + l.bend) * (tip + grow - e), Math.sin(b + l.bend) * (tip + grow - e)],
+    ];
   });
+}
+function crown(ctx: Ctx, pts: readonly [number, number][]): void {
+  ctx.beginPath();
+  for (const [x, y] of pts) ctx.lineTo(x, y);
   ctx.closePath();
 }
 
@@ -30,22 +76,69 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
   const r = k.r * 1.2;
   const hot = k.flash > 0;
 
+  const pts = corners(g, r, inner, 0);
+  const color = hot ? BONE : RED;
+  halo(ctx, x, y, r * 2.4, RED, hot ? 0.5 : 0.2);
+  ctx.save();
+  ctx.translate(x + 12, y + 18);
+  stretch(ctx, k.axis, k.st);
+  ctx.scale(k.s, k.s);
+  crown(ctx, pts);
+  ctx.fillStyle = "rgb(0 0 0 / 0.3)";
+  ctx.fill();
+  ctx.restore();
   ctx.save();
   ctx.translate(x, y);
   stretch(ctx, k.axis, k.st);
   ctx.scale(k.s, k.s);
   // A gap of darkness keeps him clear of anything behind him.
-  crown(ctx, g, r, inner, 9);
-  ctx.fillStyle = css(th.field);
+  crown(ctx, corners(g, r, inner, 8));
+  ctx.fillStyle = css(mix(th.field, th.wall, 0.6));
   ctx.fill();
-  crown(ctx, g, r, inner, 0);
-  ctx.fillStyle = css(hot ? BONE : RED);
-  ctx.fill();
+  // One sheet of red paper, folded along every line from the middle to an edge.
+  pts.forEach(([ax, ay], i) => {
+    const [bx, by] = pts[(i + 1) % pts.length];
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.closePath();
+    // Which way this face leans: up out of the valley, on one side of a point or the other.
+    const lean = Math.atan2(ax + bx, -(ay + by)) - Math.PI / 2 + (i % 2 ? 1 : -1) * 0.95;
+    const c = hot ? color : face(color, lean);
+    ctx.fillStyle = css(c);
+    ctx.fill();
+    ctx.strokeStyle = css(c);
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  });
+  crown(ctx, pts);
+  over(ctx, "worn", 0.42);
   if (k.warning || k.pipes.some((p) => p.t < p.warn)) {
     ctx.strokeStyle = css(AMBER);
     ctx.lineWidth = 6;
     ctx.lineJoin = "miter";
     ctx.stroke();
+  }
+  // It tears, the more of this he has had.
+  const hurt = g.scene === "fight" ? 1 - g.hp / g.hpMax : 0;
+  if (hurt > 0.04 && !hot) {
+    ctx.strokeStyle = css(mix(BLOOD, INK, 0.65));
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    const n = Math.ceil(hurt * 8);
+    for (let i = 0; i < n; i++) {
+      const [vx, vy] = pts[((i * 5) % k.limbs.length) * 2];
+      ctx.lineWidth = 2.2 + hurt * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(vx * 1.01, vy * 1.01);
+      for (let q = 1; q <= 4; q++) {
+        const u = 1 - q * 0.115;
+        const o = (q % 2 ? 1 : -1) * r * 0.05;
+        ctx.lineTo(vx * u - (vy / r) * o, vy * u + (vx / r) * o);
+      }
+      ctx.stroke();
+    }
   }
   // An inner ruff, turning the other way.
   const n = k.limbs.length;
@@ -57,9 +150,76 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
     ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q);
   }
   ctx.closePath();
-  ctx.fillStyle = css(hot ? RED : BLOOD);
-  ctx.fill();
+  ink(ctx, hot ? RED : BLOOD, 0.4);
   glare(ctx, g, k.r * 0.38, hot);
+  ctx.restore();
+}
+
+/**
+ * What is between you and him: a plate to a note, in the shape of the thing that is lighting up behind
+ * you. When there are none left there is only him.
+ */
+export function shield(ctx: Ctx, g: Game, alpha: number): void {
+  const { king: k, ward: w, theme: th } = g;
+  const x = lerp(k.px, k.x, alpha);
+  const y = lerp(k.py, k.y, alpha);
+  const step = TAU / w.n;
+  const turn = k.spin * 0.4 - Math.PI / 2;
+  if (g.exposed) {
+    // It is coming back. What you can see of it is how long you have left.
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = css(w.hue, 0.5);
+    ctx.setLineDash([3, 9]);
+    for (let i = g.shown; i < w.n; i++) {
+      ctx.beginPath();
+      ctx.arc(x, y, k.r * 1.6, turn + (i + 0.12) * step, turn + (i + 0.88) * step);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    return;
+  }
+  const s = g.shield;
+  if (s < 0.02) return;
+  const R = k.r * lerp(3.4, 1.6, easeOut(s)) * (1 + Math.sin(g.time * 2.2) * 0.012);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = clamp(s * 1.5);
+  halo(ctx, 0, 0, R * 1.5, w.hue, 0.26);
+  ctx.lineCap = "butt";
+  const size = Math.min(40, (R * step) * 0.62);
+  for (let i = 0; i < w.n; i++) {
+    const a = turn + (i + 0.5) * step;
+    if (i < g.lit) {
+      // Off. The place where it was.
+      ctx.strokeStyle = css(w.hue, 0.24);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, a - step * 0.3, a + step * 0.3);
+      ctx.stroke();
+      continue;
+    }
+    const next = i === g.lit ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
+    const c = mix(face(w.hue, a), BONE, next * 0.4);
+    const arc = (from: number, wide: number, color: string) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = wide;
+      ctx.beginPath();
+      ctx.arc(0, 0, from, a - step * 0.41, a + step * 0.41);
+      ctx.stroke();
+    };
+    arc(R, 15, css(mix(th.field, th.wall, 0.6)));
+    arc(R, 8, css(mix(c, mix(th.wall, w.hue, 0.4), Math.cos(a - LIGHT) > 0 ? 0 : 0.28)));
+    arc(R - 2.4, 2, css(BONE, 0.5));
+    ctx.save();
+    ctx.rotate(a + Math.PI / 2);
+    ctx.translate(0, -R);
+    plate(ctx, w.shape, size + 9);
+    ctx.fillStyle = css(mix(th.field, th.wall, 0.6));
+    ctx.fill();
+    plate(ctx, w.shape, size);
+    ink(ctx, c, 0.34);
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -130,8 +290,19 @@ export function core(ctx: Ctx, g: Game, alpha: number): void {
   const h = c.size * c.sq;
   ctx.save();
   ctx.translate(lerp(c.px, c.x, alpha), lerp(c.py, c.y, alpha) + 20);
-  ctx.fillStyle = css(mix(RED, INK, c.calm * 0.12));
-  ctx.fillRect(-w / 2, -h, w, h);
+  ctx.fillStyle = "rgb(0 0 0 / 0.16)";
+  ctx.fillRect(-w / 2 + 6, -h + 9, w, h);
+  ctx.beginPath();
+  ctx.rect(-w / 2, -h, w, h);
+  ink(ctx, mix(RED, INK, c.calm * 0.12), 0.34);
+  // Folded the way you are.
+  ctx.beginPath();
+  ctx.moveTo(w / 2, -h);
+  ctx.lineTo(w / 2, 0);
+  ctx.lineTo(-w / 2, 0);
+  ctx.closePath();
+  ctx.fillStyle = css(BLOOD, 0.3);
+  ctx.fill();
   eyes(ctx, 0, -h / 2, (c.sq * c.size) / 40, c.lookX, c.lookY, c.open, g.theme.field);
   ctx.restore();
 }
@@ -145,7 +316,6 @@ export function core(ctx: Ctx, g: Game, alpha: number): void {
 export function square(ctx: Ctx, edges: readonly boolean[], mend: readonly number[], fill: RGB, line: RGB, size: number): void {
   const h = size / 2;
   const bite = size * 0.13;
-  ctx.fillStyle = css(fill);
   ctx.beginPath();
   ctx.moveTo(-h, -h);
   for (let e = 0; e < 4; e++) {
@@ -164,7 +334,19 @@ export function square(ctx: Ctx, edges: readonly boolean[], mend: readonly numbe
     at(h, -h);
   }
   ctx.closePath();
+  ink(ctx, fill, 0.3);
+  // Folded once, corner to corner.
+  ctx.save();
+  ctx.clip();
+  ctx.beginPath();
+  ctx.moveTo(h, -h);
+  ctx.lineTo(h, h);
+  ctx.lineTo(-h, h);
+  ctx.closePath();
+  ctx.fillStyle = css(line === BONE ? INK : mix(fill, INK, 0.6), 0.2);
   ctx.fill();
+  over(ctx, "shade", 0.3);
+  ctx.restore();
   const w = size * 0.115;
   for (let e = 0; e < 4; e++) {
     if (!edges[e]) continue;
@@ -193,6 +375,16 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   const feet = p.ground ? 20 : 0;
   // Down to the last edge, it cannot quite keep still.
   const shiver = p.edgeCount === 1 && biting ? Math.sin(g.time * 70) * 0.9 : 0;
+  halo(ctx, p.x, p.y, 96, th.player, 0.2);
+  ctx.save();
+  ctx.translate(lerp(p.px, p.x, alpha) + 6, lerp(p.py, p.y, alpha) + feet - p.bob + 9);
+  ctx.rotate(p.lean);
+  ctx.scale(p.sx, p.sy);
+  ctx.translate(0, -feet);
+  ctx.rotate(p.roll);
+  ctx.fillStyle = "rgb(0 0 0 / 0.3)";
+  ctx.fillRect(-20, -20, 40, 40);
+  ctx.restore();
   ctx.save();
   ctx.translate(lerp(p.px, p.x, alpha) + shiver, lerp(p.py, p.y, alpha) + feet - p.bob);
   ctx.rotate(p.lean);
@@ -200,8 +392,8 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   ctx.translate(0, -feet);
   ctx.rotate(p.roll);
   ctx.globalAlpha = dim ? 0.45 : 1;
-  ctx.fillStyle = css(th.field, 0.9);
-  ctx.fillRect(-25, -25, 50, 50);
+  ctx.fillStyle = css(mix(th.field, th.wall, 0.4), 0.9);
+  ctx.fillRect(-24, -24, 48, 48);
   square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40);
   eyes(ctx, 0, 0, 1, p.lookX, p.lookY, p.open, INK);
   ctx.restore();
@@ -220,7 +412,7 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   const to = 1.25;
   const head = base + way * lerp(from, to, easeOut(t));
   const tail = base + way * lerp(from, to, clamp(t * 1.5 - 0.5) ** 1.5);
-  const power = g.lit / 8;
+  const power = g.shown / g.ward.n;
   const r = 98 + power * 14;
   const blade = (color: RGB, thick: number, reach: number) => {
     ctx.fillStyle = css(color);
@@ -239,10 +431,12 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
     }
     ctx.closePath();
     ctx.fill();
+    // Dry at the edges, the way a brush is when it moves that fast.
+    over(ctx, "drag", 0.4);
   };
   ctx.save();
   ctx.translate(lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
-  if (power > 0) blade(g.theme.lit, 44 + power * 16, r + 5);
+  if (power > 0) blade(mix(g.theme.lit, g.ward.hue, power), 44 + power * 16, r + 5);
   blade(g.theme.text, 34 + power * 8, r);
   ctx.restore();
 }
@@ -251,7 +445,7 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
 
 export function foe(ctx: Ctx, g: Game, f: Foe, alpha: number): void {
   if (f.age < BIRTH) {
-    birth(ctx, g, f);
+    birth(ctx, f);
     return;
   }
   const x = lerp(f.px, f.x, alpha);
@@ -264,16 +458,20 @@ export function foe(ctx: Ctx, g: Game, f: Foe, alpha: number): void {
   const look: [number, number] = [dx / d, dy / d];
   ctx.save();
   if (f.kind === "plumb") plumbLine(ctx, g, f, x, y);
+  if (f.kind !== "twins") {
+    halo(ctx, x, y, f.r * 3, RED, 0.16);
+    cast(ctx, () => disc(ctx, 0, 0, f.r * 0.95), x, y, 6, 10);
+  }
   ctx.translate(x, y);
   DRAW[f.kind](ctx, f, body, dark, look, alpha);
   ctx.restore();
 }
 
-/** The pipe lights, swells, coughs. */
-function birth(ctx: Ctx, g: Game, f: Foe): void {
+/** The air lights, swells, coughs. */
+function birth(ctx: Ctx, f: Foe): void {
   const t = clamp(f.age / BIRTH);
   const x = laneMid(f.lane);
-  const y = g.tops[f.lane];
+  const y = NEST[f.lane];
   ctx.fillStyle = css(AMBER, 0.35 + 0.65 * t);
   ctx.fillRect(x - 52 * easeOut(t), y, 104 * easeOut(t), 6);
   const wob = Math.sin(t * 34) * 3 * t;
@@ -313,9 +511,7 @@ const DRAW: Record<Foe["kind"], Paint> = {
       ctx.fill();
     }
     ctx.scale(1 - f.sq * 0.8, 1 + f.sq * 0.7);
-    polygon(ctx, f.r * 1.12, 3);
-    ctx.fillStyle = css(body);
-    ctx.fill();
+    folded(ctx, f.r * 1.12, 3, body, f.a);
     ctx.restore();
     bead(ctx, Math.cos(f.a) * 2, Math.sin(f.a) * 2, 7.5, look, f.sq > 0.12 ? 0.5 : 1, BONE);
   },
@@ -336,14 +532,25 @@ const DRAW: Record<Foe["kind"], Paint> = {
     }
     ctx.beginPath();
     ctx.arc(0, 8, r, Math.PI, TAU);
-    ctx.fillStyle = css(body);
-    ctx.fill();
+    ink(ctx, body, 0.4);
     // A plate over the top of it. This is the hard part.
     ctx.beginPath();
     ctx.arc(0, 8, r, Math.PI * 1.08, Math.PI * 1.92);
     ctx.arc(0, 16, r * 0.98, Math.PI * 1.86, Math.PI * 1.14, true);
-    ctx.fillStyle = css(dark);
-    ctx.fill();
+    ink(ctx, dark, 0.4);
+    // Scored, plate over plate.
+    ctx.strokeStyle = css(mix(dark, INK, 0.5), 0.6);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const a of [1.3, 1.5, 1.7]) {
+      ctx.moveTo(Math.cos(Math.PI * a) * r, 8 + Math.sin(Math.PI * a) * r);
+      ctx.lineTo(Math.cos(Math.PI * a) * r * 0.86, 12 + Math.sin(Math.PI * a) * r * 0.86);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = css(mix(body, BONE, 0.4), 0.7);
+    ctx.beginPath();
+    ctx.arc(0, 8, r - 2, Math.PI * 1.12, Math.PI * 1.42);
+    ctx.stroke();
     // Its underneath is soft, and harmless.
     ctx.fillStyle = css(mix(body, BONE, f.flip));
     ctx.fillRect(-r, 4, r * 2, 5 + f.flip * 5);
@@ -355,14 +562,16 @@ const DRAW: Record<Foe["kind"], Paint> = {
     ctx.scale(1 + f.sq * 0.7, 1 - f.sq * 0.7);
     if (f.mode === 1) ctx.translate(Math.sin(f.t * 70) * 2.4, 0);
     const r = f.r;
-    ctx.fillStyle = css(body);
+    for (const [d, c] of [[-1, face(body, -2.6)], [1, face(body, 0.5)]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(-d * 0.4, -r * 0.55);
+      ctx.lineTo(d * r * 0.95, -r * 0.55);
+      ctx.lineTo(-d * 0.4, r * 1.75);
+      ink(ctx, c, 0.36);
+    }
     ctx.beginPath();
-    ctx.moveTo(-r * 0.95, -r * 0.55);
-    ctx.lineTo(r * 0.95, -r * 0.55);
-    ctx.lineTo(0, r * 1.75);
-    ctx.fill();
-    ctx.fillStyle = css(dark);
-    ctx.fillRect(-r * 0.95, -r * 0.95, r * 1.9, r * 0.42);
+    ctx.rect(-r * 0.95, -r * 0.95, r * 1.9, r * 0.42);
+    ink(ctx, dark, 0.4);
     const awake = f.mode === 1 || f.mode === 2 ? 1.1 : f.mode === 3 ? 0.6 : 0.1;
     bead(ctx, 0, 0, 7, look, awake, f.mode === 1 ? AMBER : BONE);
   },
@@ -378,9 +587,7 @@ const DRAW: Record<Foe["kind"], Paint> = {
     ctx.scale((1 - f.sq * 0.9) * fat, (1 + f.sq * 0.7) * fat);
     ctx.fillStyle = css(dark);
     ctx.fillRect(f.r * 0.6, -8 - w * 3, f.r * 0.72 - w * 7, 16 + w * 6);
-    polygon(ctx, f.r, 6);
-    ctx.fillStyle = css(body);
-    ctx.fill();
+    folded(ctx, f.r, 6, body, f.a);
     ctx.restore();
     if (w > 0) {
       ctx.strokeStyle = css(AMBER, 0.25 + w * 0.6);
@@ -416,11 +623,8 @@ const DRAW: Record<Foe["kind"], Paint> = {
       ctx.rotate(a + (i ? Math.PI : 0));
       ctx.scale(1 + f.sq * 0.5, 1 - f.sq * 0.5);
       polygon(ctx, f.r * 1.45, 3);
-      ctx.fillStyle = css(dark);
-      ctx.fill();
-      polygon(ctx, f.r * 1.05, 3);
-      ctx.fillStyle = css(body);
-      ctx.fill();
+      ink(ctx, dark, 0.4);
+      folded(ctx, f.r * 1.05, 3, body, a + (i ? Math.PI : 0));
       ctx.restore();
       // They blink in turn, never together.
       bead(ctx, x, y, 6.5, look, (f.age + i * 1.1) % 2.2 < 0.1 ? 0.1 : 1, BONE);
@@ -470,16 +674,17 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
       ctx.restore();
     }
     const size = overshoot(clamp(s.age / 0.16)) * s.r;
+    halo(ctx, 0, 0, size * 3, yours ? g.theme.player : RED, 0.3);
     ctx.rotate(s.a);
     polygon(ctx, size * 1.42 + 5, 3);
-    ctx.fillStyle = css(g.theme.field);
+    ctx.fillStyle = css(mix(g.theme.field, g.theme.wall, 0.5));
     ctx.fill();
-    polygon(ctx, size * 1.42, 3);
-    ctx.fillStyle = css(yours ? g.theme.player : RED);
-    ctx.fill();
+    if (yours) {
+      polygon(ctx, size * 1.42, 3);
+      ink(ctx, g.theme.player, 0.3);
+    } else folded(ctx, size * 1.42, 3, RED, s.a);
     polygon(ctx, size * 0.72, 3, Math.PI);
-    ctx.fillStyle = css(yours ? BONE : BLOOD);
-    ctx.fill();
+    ink(ctx, yours ? BONE : BLOOD, 0.3);
     ctx.restore();
   }
 }

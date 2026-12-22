@@ -15,7 +15,8 @@ window.HANDS = {
 
 /**
  * `route` is what a person would mean to do: bells and saws to bounce on, points to go round, orbs to pick
- * from, a ledge to finish on. Returns how many of `tries` got there, and where the rest came to grief.
+ * from, floors to break, a ledge to finish on. Anything with `needs` is shut to begin with, so they stay on
+ * whatever they are on until it isn't. Returns how many of `tries` got there, and where the rest came to grief.
  */
 window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit = 40 }) => {
   const { game: g } = window.__BOX__;
@@ -24,6 +25,8 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0), s / 4294967296);
   const bell = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
   const ACTIONS = ["left", "right", "up", "down", "jump", "slash", "dash"];
+  const floorAt = (q) => g.arena.slabs.find((b) => b.hits > 0 && Math.abs(b.y - q.y) < 30);
+  const bellAt = (q) => g.arena.bells.find((b) => Math.hypot(b.x - q.x, b.y - q.y) < 40);
   const lost = {};
   let won = 0;
   let ticks = 0;
@@ -97,18 +100,23 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
 
       const top = goal.ledge ? spot.y - 48 : spot.y - 62;
       const lift = (v) => (v * v) / (2 * 2600);
+      if (goal.drum && !floorAt(goal)) {
+        at++;
+        next();
+        continue;
+      }
       if (goal.drop && p.y > spot.y - 30) {
         at++;
         next();
         continue;
       }
-      if (path.dy > 0 && goal.wheel === undefined && !goal.drop && !goal.ledge && p.y > spot.y + 40) {
+      if (path.dy > 0 && goal.wheel === undefined && !goal.drop && !goal.drum && !goal.ledge && p.y > spot.y + 40) {
         // Past it. There is no going back up.
         at++;
         next();
         continue;
       }
-      const lip = goal.jumpAt === undefined || Math.abs(p.x - goal.jumpAt) < 26;
+      const lip = goal.jumpAt === undefined || Math.abs(p.x - goal.jumpAt) < 26 || (goal.drum && p.ground?.id === "drum");
       if (p.ground && idle <= 0 && jumpFor <= 0 && !press && lip && (!goal.drop || goal.jumpAt !== undefined)) {
         press = { a: "jump", in: Math.abs(bell()) * H.press * 60 };
         doubled = false;
@@ -156,6 +164,10 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
           continue;
         }
         const hop = route[at + 1];
+        if ((hop?.needs && !g.arena.opened.has(hop.needs)) || (goal.drum && floorAt(goal)) || (goal.beads && bellAt(goal)?.beads > 0)) {
+          next();
+          continue;
+        }
         // Something in the way of the next one: stay on this one and let it pass.
         const saw = hop?.mind !== undefined ? g.arena.wheels[hop.mind] : null;
         if (saw && waited < 4 && Math.abs(saw.x + (saw.x - saw.px) * 60 * (hop.lead ?? 0.35) - hop.x) < 75 + H.aim) waited++;

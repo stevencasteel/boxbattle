@@ -1,56 +1,40 @@
 import { ACTS } from "../acts";
 import type { Game } from "../game";
-import { THORN, way } from "../path";
-import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "../palette";
-import { save } from "../save";
-import { FLOOR, L, LANES, LANE_W, PHRASE, R, SIDE, SIZE, SPIKE_Y, SUN, T, laneX } from "../tuning";
-import { core, foe, king, player, points, slash, sleeper, square } from "./actors";
-import { TAU, clamp, disc, easeOut, lerp, overshoot, type Ctx } from "./pen";
-import { traceLetter } from "./wordmark";
+import { AMBER, BONE, RED, THEMES, css, mix, type RGB, type Theme } from "../palette";
+import { PATHS } from "../path";
+import { FLOOR, L, LANES, LANE_W, R, SIZE, SPIKE_Y, SUN, T, laneX } from "../tuning";
+import { core, foe, king, player, points, shield, slash, square } from "./actors";
+import { blob, halo, ink, over, print, sheet, wander } from "./ink";
+import { drawOrgan } from "./instruments";
+import { TAU, clamp, disc, easeOut, lerp, type Ctx } from "./pen";
+import { drawSheet, drawSky, isDay, prepare, printNext, type Look } from "./scenery";
+import { bells, slabs, spikes, thorns, trail, wheels, type View } from "./stage";
 
-const PIPE_W = LANE_W - 10;
-const pipeX = (i: number): number => laneX(i) + 5;
 const FONT = '"Jost Variable", Futura, "Century Gothic", sans-serif';
-
-interface View {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-const seen = (v: View, x: number, y: number, w: number, h: number): boolean => x < v.x1 && x + w > v.x0 && y < v.y1 && y + h > v.y0;
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx, theme } = g;
+  ready(g);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = css(g.wall);
   ctx.fillRect(0, 0, SIZE, SIZE);
   ctx.translate(fx.shakeX, fx.shakeY);
 
-  if (g.wipe) {
-    room(ctx, g, g.wipe.from);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(g.wipe.x, g.wipe.y, g.wipe.r, 0, TAU);
-    ctx.clip();
-    room(ctx, g, theme);
-    ctx.restore();
-  } else room(ctx, g, theme);
-
+  const cx = lerp(g.cam.px, g.cam.x, alpha);
+  const cy = lerp(g.cam.py, g.cam.y, alpha);
+  const look: Look = { cx, cy, time: g.time, sx: fx.shakeX, sy: fx.shakeY };
   ctx.save();
   ctx.beginPath();
-  ctx.rect(L, T, R - L, SIZE - T);
+  ctx.rect(L - 6, T - 6, R - L + 12, SIZE);
   ctx.clip();
+  through(ctx, g, (th) => room(ctx, g, th, look));
   // The flash is behind everyone: the world whites out and the figures stay sharp against it.
   if (fx.flash > 0) {
     ctx.fillStyle = css(theme.text, Math.min(1, fx.flash * 1.4));
-    ctx.fillRect(L, T, R - L, SIZE);
+    ctx.fillRect(0, 0, SIZE, SIZE);
   }
   // The window stays where it is. The world goes past behind it.
-  const cx = lerp(g.cam.px, g.cam.x, alpha);
-  const cy = lerp(g.cam.py, g.cam.y, alpha);
-  distance(ctx, g, cx, cy);
   if (g.word && !g.road) word(ctx, g);
   pipesOfWar(ctx, g);
   ctx.save();
@@ -69,9 +53,11 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   for (const f of g.foes) foe(ctx, g, f, alpha);
   // His shots come out from under him.
   shots(ctx, g, alpha);
-  if (g.king.here && !away) king(ctx, g, alpha);
+  if (g.king.here && !away) {
+    king(ctx, g, alpha);
+    if (g.scene === "fight") shield(ctx, g, alpha);
+  }
   if (g.core) core(ctx, g, alpha);
-  if (g.mark > 0.02) mark(ctx, g, alpha);
   points(ctx, g, alpha);
   streaks(ctx, g);
   player(ctx, g, alpha);
@@ -79,108 +65,169 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   effects(ctx, g);
   ctx.restore();
   flyers(ctx, g);
+  through(ctx, g, (th) => drawSheet(ctx, th, "front", look));
+  motes(ctx, g, cx, cy, true);
   if (g.word && g.road) word(ctx, g);
   if (g.shutter > 0) shutters(ctx, g);
   ctx.restore();
+  surround(ctx, g);
 
   if (g.scene !== "title") hud(ctx, g);
 }
 
-/** The field and its eight pipes. The pipes are the score: lit ones are the notes you are holding. */
-function room(ctx: Ctx, g: Game, th: Theme): void {
-  ctx.fillStyle = css(th.field);
-  ctx.fillRect(L, T, R - L, SIZE - T);
-  sun(ctx, g, th);
-  for (let i = 0; i < LANES; i++) {
-    const glow = g.glow[i];
-    const hit = g.pulse[i];
-    const top = g.tops[i] - hit * 26 + g.jolt[i];
-    const x = pipeX(i);
-    ctx.fillStyle = css(mix(th.pipe, th.lit, glow * 0.2 + hit * 0.42));
-    ctx.fillRect(x, top, PIPE_W, SIZE - top);
-    // The mouth of an organ pipe.
-    ctx.fillStyle = css(mix(th.field, th.lit, glow * 0.12 + hit * 0.25));
-    ctx.beginPath();
-    ctx.moveTo(x + PIPE_W * 0.3, 800);
-    ctx.lineTo(x + PIPE_W * 0.7, 800);
-    ctx.lineTo(x + PIPE_W * 0.62, 778);
-    ctx.lineTo(x + PIPE_W * 0.38, 778);
-    ctx.fill();
-    if (glow > 0.02) {
-      ctx.fillStyle = css(mix(th.lit, BONE, hit * 0.7), glow);
-      ctx.fillRect(x, top, PIPE_W, 5 + hit * 5);
-    }
-    if (i === PHRASE - 1 && g.mark > 0.02) {
-      // One pipe left to fill.
-      ctx.strokeStyle = css(th.lit, g.mark * (0.45 + 0.35 * Math.sin(g.time * 9)));
-      ctx.lineWidth = 5;
-      ctx.strokeRect(x + 2.5, top + 2.5, PIPE_W - 5, SIZE);
-    }
+/** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
+function through(ctx: Ctx, g: Game, paint: (th: Theme) => void): void {
+  if (!g.wipe) {
+    paint(g.theme);
+    return;
   }
-}
-
-/** Far off, hollow squares: somebody else's corners. They only go by when you do. */
-function distance(ctx: Ctx, g: Game, cx: number, cy: number): void {
-  const along = Math.abs(cx) + Math.abs(cy);
-  const a = 0.075 * clamp(Math.min(along, SIDE - along) / 260);
-  if (a <= 0.002) return;
-  const cell = 330;
-  const ox = cx * 0.42;
-  const oy = cy * 0.42;
-  ctx.strokeStyle = css(g.theme.text, a);
-  ctx.lineWidth = 5;
-  for (let i = Math.floor(ox / cell) - 1; i <= (ox + SIZE) / cell; i++) {
-    for (let j = Math.floor(oy / cell) - 1; j <= (oy + SIZE) / cell; j++) {
-      const h = Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5) % 1;
-      const s = 60 + h * 150;
-      ctx.strokeRect(i * cell - ox + h * 160, j * cell - oy + ((h * 7) % 1) * 160, s, s);
-    }
-  }
-}
-
-/** Seven down. A square closes round him, and it is yours. */
-function mark(ctx: Ctx, g: Game, alpha: number): void {
-  const { king: k } = g;
-  const t = clamp(g.mark);
-  const h = lerp(300, k.r * 1.62, overshoot(t)) + Math.sin(g.time * 9) * 4;
+  const { x, y, r, from } = g.wipe;
+  paint(from);
   ctx.save();
-  ctx.translate(lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha));
-  ctx.strokeStyle = css(g.theme.lit, t * 0.4);
-  ctx.lineWidth = 3;
-  ctx.strokeRect(-h, -h, h * 2, h * 2);
-  ctx.strokeStyle = css(g.theme.lit, t);
-  ctx.lineWidth = 9;
   ctx.beginPath();
-  for (const x of [-1, 1]) {
-    for (const y of [-1, 1]) {
-      ctx.moveTo(x * h, y * h * 0.62);
-      ctx.lineTo(x * h, y * h);
-      ctx.lineTo(x * h * 0.62, y * h);
-    }
-  }
-  ctx.stroke();
+  if (r > 0) blob(ctx, x, y, r, 9, 3);
+  ctx.clip();
+  paint(g.theme);
   ctx.restore();
 }
+
+/** Scenery is printed before anyone needs it, one sheet a frame, while there is something else to look at. */
+let printed: Theme | null = null;
+function ready(g: Game): void {
+  if (g.theme !== printed) {
+    printed = g.theme;
+    prepare(g.theme, ...next(g.theme));
+  }
+  if (g.scene !== "fight") printNext();
+}
+const ORDER: readonly Theme[] = [THEMES.light, ...ACTS.flatMap((a, i) => [a.theme, ...(ACTS[i + 1]?.corner === a.corner ? [] : PATHS[a.corner].themes)])];
+const next = (th: Theme): Theme[] => {
+  const i = ORDER.indexOf(th);
+  return i < 0 ? [] : [...new Set(ORDER.slice(i + 1, i + 3))].filter((t) => t !== th);
+};
+
+/** Everything behind the fight, from the sky forward. */
+function room(ctx: Ctx, g: Game, th: Theme, look: Look): void {
+  ctx.save();
+  // The sky is too far away to be shaken.
+  ctx.translate(-look.sx, -look.sy);
+  drawSky(ctx, th);
+  sun(ctx, g, th);
+  ctx.restore();
+  drawSheet(ctx, th, "far", look);
+  shafts(ctx, g, th);
+  drawSheet(ctx, th, "mid", look);
+  motes(ctx, g, look.cx, look.cy, false);
+  ctx.save();
+  ctx.translate(-look.sx * 0.45, -look.sy * 0.45);
+  if (g.organWas) drawOrgan(ctx, g.organWas, th, g.time, NONE, NONE);
+  drawOrgan(ctx, g.organ, th, g.time, g.pulse, g.jolt);
+  ctx.restore();
+  drawSheet(ctx, th, "near", look);
+}
+const NONE = new Array<number>(16).fill(0);
 
 /** What he has been getting farther away from. */
 function sun(ctx: Ctx, g: Game, th: Theme): void {
   const r = g.sun * (1 + Math.sin(g.time * 0.8) * 0.012);
   // By day it is paper; by night it is only a paler piece of the dark.
-  const day = clamp((th.field[1] - 60) / 150);
-  const glow = mix(mix(th.slab, BONE, 0.06), SUNLIT, day);
-  ctx.save();
+  const day = isDay(th);
+  const glow = day ? SUNLIT : mix(mix(th.slab, th.haze, 0.5), BONE, 0.2);
+  halo(ctx, SUN.x, SUN.y, r * 2.4 + 120, glow, day ? 0.8 : 0.5);
   ctx.beginPath();
-  ctx.rect(L, T, R - L, SIZE - T);
-  ctx.clip();
-  ctx.fillStyle = css(mix(th.field, glow, 0.35));
-  disc(ctx, SUN.x, SUN.y, r * 1.32 + 6);
-  ctx.fill();
-  ctx.fillStyle = css(glow);
-  disc(ctx, SUN.x, SUN.y, r);
-  ctx.fill();
-  ctx.restore();
+  blob(ctx, SUN.x, SUN.y, r, 2.4, 2);
+  ink(ctx, glow, day ? 0.1 : 0.34);
+  if (day) return;
+  ctx.beginPath();
+  ctx.arc(SUN.x, SUN.y, r - 2, -0.5, 1.9);
+  ctx.quadraticCurveTo(SUN.x + r * 0.4, SUN.y + r * 0.4, SUN.x + Math.cos(-0.5) * r, SUN.y + Math.sin(-0.5) * r);
+  over(ctx, "shade", 0.26);
 }
 const SUNLIT: RGB = [255, 251, 242];
+
+/** Light from it, falling across everything that isn't close. */
+function shafts(ctx: Ctx, g: Game, th: Theme): void {
+  const day = isDay(th);
+  const strength = (day ? 0.2 : 0.085) * clamp(g.sun / 120 + 0.25);
+  ctx.save();
+  ctx.translate(SUN.x, SUN.y);
+  for (let i = 0; i < 5; i++) {
+    const a = 0.34 + i * 0.27 + Math.sin(g.time * 0.11 + i * 2.2) * 0.04;
+    const w = 0.035 + 0.03 * ((i * 7) % 3);
+    ctx.fillStyle = css(day ? SUNLIT : mix(th.haze, BONE, 0.3), strength * (0.7 + 0.3 * Math.sin(g.time * 0.5 + i * 1.9)));
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a - w) * 1500, Math.sin(a - w) * 1500);
+    ctx.lineTo(Math.cos(a + w) * 1500, Math.sin(a + w) * 1500);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Dust, near and far. The near ones are out of focus and go by faster. */
+function motes(ctx: Ctx, g: Game, cx: number, cy: number, front: boolean): void {
+  const { theme: th } = g;
+  const wrap = (v: number) => ((v % 1080) + 1080) % 1080 - 40;
+  const color = isDay(th) ? mix(th.slab, BONE, 0.3) : mix(th.haze, BONE, 0.5);
+  const n = front ? 9 : 30;
+  for (let i = 0; i < n; i++) {
+    const a = Math.abs(Math.sin(i * 12.9 + (front ? 4 : 1)) * 9973) % 1;
+    const b = Math.abs(Math.sin(i * 78.2 + (front ? 9 : 2)) * 6151) % 1;
+    const p = front ? 1.2 + a * 0.35 : 0.35 + b * 0.5;
+    const x = wrap(a * 1080 + g.time * (6 + b * 12) + wander(g.time * 0.23 + i * 7) * 34 - cx * p);
+    const y = wrap(b * 1080 - g.time * (5 + a * 9) + wander(g.time * 0.19 + i * 5) * 26 - cy * p);
+    const s = front ? 15 + a * 17 : 1.3 + a * 2.1;
+    const alpha = front ? 0.13 : 0.24 + 0.24 * Math.sin(g.time * 1.3 + i);
+    if (front) halo(ctx, x, y, s, color, alpha);
+    else {
+      ctx.fillStyle = css(color, Math.max(0.03, alpha));
+      disc(ctx, x, y, s);
+      ctx.fill();
+    }
+  }
+}
+
+/** The window: a hole cut in a thick board, so everything in it is inside something. */
+let depth: HTMLCanvasElement | null = null;
+let hole: Path2D | null = null;
+function surround(ctx: Ctx, g: Game): void {
+  if (!hole) {
+    hole = new Path2D();
+    hole.rect(-60, -60, SIZE + 120, SIZE + 120);
+    const e = (q: number, k: number) => wander(q / 27 + k * 31) * 2.3;
+    hole.moveTo(L + e(1100, 0), SIZE + 60);
+    for (let y = SIZE + 40; y > T; y -= 24) hole.lineTo(L + e(y, 0), y);
+    for (let x = L; x < R; x += 24) hole.lineTo(x, T + e(x, 1));
+    for (let y = T; y < SIZE + 60; y += 24) hole.lineTo(R + e(y, 2), y);
+    hole.lineTo(R, SIZE + 60);
+    hole.closePath();
+    const [c, q] = sheet(SIZE, SIZE);
+    // Its shadow, thickest under the edges the light comes over.
+    for (const [blur, dx, dy, a] of [[26, 10, 16, 0.7], [90, 0, 0, 0.5]] as const) {
+      q.save();
+      q.clip(hole, "nonzero");
+      q.shadowColor = `rgb(0 0 0 / ${a})`;
+      q.shadowBlur = blur;
+      // Drawn from off to one side, so that only the shadow of it lands here.
+      q.shadowOffsetX = 3000 + dx;
+      q.shadowOffsetY = dy;
+      q.translate(-3000, 0);
+      q.fill(hole, "evenodd");
+      q.restore();
+    }
+    q.globalCompositeOperation = "destination-out";
+    q.fill(hole, "evenodd");
+    depth = c;
+  }
+  ctx.globalAlpha = isDay(g.theme) ? 0.3 : 0.8;
+  ctx.drawImage(depth!, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = css(g.wall);
+  ctx.fill(hole, "evenodd");
+  ctx.strokeStyle = css(mix(g.wall, g.theme.text, 0.2), 0.8);
+  ctx.lineWidth = 2;
+  ctx.stroke(hole);
+}
 
 function word(ctx: Ctx, g: Game): void {
   const w = g.word!;
@@ -200,6 +247,11 @@ function word(ctx: Ctx, g: Game): void {
     ctx.strokeText(w.text, x, w.y);
   }
   ctx.fillText(w.text, x, w.y);
+  // Set in wood, inked once too few times.
+  ctx.globalAlpha = a * 0.34;
+  ctx.fillStyle = print(ctx, isDay(g.theme) ? "bare" : "worn");
+  ctx.fillText(w.text, x, w.y);
+  ctx.globalAlpha = 1;
   if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
 }
 
@@ -283,245 +335,6 @@ function warnings(ctx: Ctx, g: Game): void {
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.stroke();
-  }
-}
-
-/** One row of thorns, from (0, 0) along x, pointing up. */
-function row(ctx: Ctx, th: Theme, len: number, tall: number, body: RGB = th.spike): void {
-  const n = Math.max(2, Math.round(len / 23));
-  const w = len / n;
-  ctx.fillStyle = css(body);
-  ctx.beginPath();
-  for (let i = 0; i < n; i++) {
-    ctx.moveTo(i * w, 1);
-    ctx.lineTo((i + 0.5) * w, -tall);
-    ctx.lineTo((i + 1) * w, 1);
-  }
-  ctx.fill();
-  ctx.fillStyle = css(th.spikeTip);
-  ctx.beginPath();
-  const k = Math.min(0.62, 19 / tall);
-  for (let i = 0; i < n; i++) {
-    const x = (i + 0.5) * w;
-    ctx.moveTo(x, -tall);
-    ctx.lineTo(x + (w / 2) * k, -tall * (1 - k));
-    ctx.lineTo(x - (w / 2) * k, -tall * (1 - k));
-  }
-  ctx.fill();
-}
-
-/** The thorns along the bottom of everything. */
-function spikes(ctx: Ctx, g: Game, v: View): void {
-  if (g.rise < 0.01) return;
-  const { theme: th } = g;
-  const y = g.thorny + (1 - g.rise) * 90;
-  if (y - 20 > v.y1) return;
-  const x = Math.floor((v.x0 + L) / 23) * 23;
-  ctx.fillStyle = css(th.spike);
-  ctx.fillRect(v.x0, y + 40, SIZE, 62);
-  // Thorns grow on something. Red all the way down would be a wall of danger where there is only a roof.
-  ctx.fillStyle = css(th.slab);
-  ctx.fillRect(v.x0, y + 102, SIZE, SIZE + 200);
-  ctx.save();
-  ctx.translate(x, y + 41);
-  row(ctx, th, 23 * 42, 51);
-  ctx.restore();
-}
-
-const TURN = { u: 0, r: Math.PI / 2, d: Math.PI, l: -Math.PI / 2 } as const;
-
-function thorns(ctx: Ctx, g: Game, v: View): void {
-  for (const t of g.arena.thorns) {
-    if (!seen(v, t.x - 10, t.y - 10, t.w + 20, t.h + 20)) continue;
-    ctx.save();
-    // Rooted in the face behind them.
-    if (t.way === "u") ctx.translate(t.x, t.y + t.h);
-    else if (t.way === "d") ctx.translate(t.x + t.w, t.y);
-    else if (t.way === "r") ctx.translate(t.x, t.y);
-    else ctx.translate(t.x + t.w, t.y + t.h);
-    ctx.rotate(TURN[t.way]);
-    row(ctx, g.theme, t.way === "u" || t.way === "d" ? t.w : t.h, THORN + 4);
-    ctx.restore();
-  }
-}
-
-/** Stuck? This is the way: your own arc from one thing to the next, in your colour. */
-function trail(ctx: Ctx, g: Game, v: View): void {
-  const { path, leg } = g.road!;
-  if (path.dy > 0) return;
-  const stops = way(path, leg);
-  ctx.fillStyle = css(g.theme.lit, 0.5);
-  for (let i = 1; i < stops.length; i++) {
-    const [a, b] = [stops[i - 1], stops[i]];
-    if (Math.hypot(b.x - a.x, b.y - a.y) > 330 || !seen(v, Math.min(a.x, b.x), b.y - 200, Math.abs(b.x - a.x), 400)) continue;
-    const rise = Math.max(40, 120 - Math.max(0, a.y - b.y) / 2);
-    for (let k = 1; k < 9; k++) {
-      const t = k / 9;
-      // They run along it, so you can see which way.
-      const near = 1 - Math.abs((((g.time * 1.1 - i - t) % 3) + 3) % 3 - 0.5);
-      disc(ctx, lerp(a.x, b.x, t), lerp(a.y, b.y, t) - 58 - 4 * rise * t * (1 - t), 3 + 2.5 * Math.max(0, near));
-      ctx.fill();
-    }
-  }
-}
-
-/** Saws. Round, because they turn; toothed, because they bite. */
-function wheels(ctx: Ctx, g: Game, v: View, alpha: number): void {
-  const { theme: th } = g;
-  for (const w of g.arena.wheels) {
-    const x = lerp(w.px, w.x, alpha);
-    const y = lerp(w.py, w.y, alpha);
-    const { ax = 0, ay = 0, orbit = 0 } = w.def;
-    const span = Math.max(ax, ay, orbit * 2) + w.r + 20;
-    const hx = w.def.x + w.ox;
-    const hy = w.def.y + w.oy;
-    if (!seen(v, hx - span, hy - span, span * 2, span * 2)) continue;
-    ctx.strokeStyle = css(th.text, 0.16);
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    if (orbit) ctx.arc(hx, hy, orbit, 0, TAU);
-    else {
-      ctx.moveTo(hx - ax, hy - ay);
-      ctx.lineTo(hx + ax, hy + ay);
-      for (const d of [-1, 1]) {
-        ctx.moveTo(hx + d * ax - (ay ? 9 : 0), hy + d * ay - (ax ? 9 : 0));
-        ctx.lineTo(hx + d * ax + (ay ? 9 : 0), hy + d * ay + (ax ? 9 : 0));
-      }
-    }
-    ctx.stroke();
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(w.a);
-    const teeth = 9;
-    const saw = (r: number, deep: number) => {
-      ctx.beginPath();
-      for (let i = 0; i < teeth; i++) {
-        const a = (i / teeth) * TAU;
-        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.lineTo(Math.cos(a + 0.16) * (r - deep), Math.sin(a + 0.16) * (r - deep));
-      }
-      ctx.closePath();
-    };
-    const r = w.r * (1.18 + w.kick * 0.12);
-    saw(r + 7, 9);
-    ctx.fillStyle = css(th.field);
-    ctx.fill();
-    saw(r, 11);
-    ctx.fillStyle = css(mix(RED, BONE, clamp(w.kick * 3 - 2.2)));
-    ctx.fill();
-    disc(ctx, 0, 0, w.r * 0.52);
-    ctx.fillStyle = css(BLOOD);
-    ctx.fill();
-    disc(ctx, 0, 0, w.r * 0.17);
-    ctx.fillStyle = css(BONE);
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-function slabs(ctx: Ctx, g: Game, v: View): void {
-  const { theme: th } = g;
-  for (const s of g.arena.slabs) {
-    const y = s.y + s.dip;
-    if (!seen(v, s.x - 80, y - 10, s.w + 160, s.h + (s.sinks ? SIZE : 10))) continue;
-    if (s.glide && !s.leaving) {
-      // The rail it runs on.
-      const home = s.tx + s.tw / 2;
-      const reach = Math.abs(s.glide) + s.tw / 2;
-      ctx.fillStyle = css(th.text, 0.13);
-      ctx.fillRect(home - reach, y + 6, reach * 2, 2);
-      ctx.fillRect(home - reach - 1, y, 2, 14);
-      ctx.fillRect(home + reach - 1, y, 2, 14);
-    }
-    if (s.sinks && !s.leaving) {
-      // A piston: anything on a post like this is going down.
-      ctx.fillStyle = css(th.slab, 0.55);
-      ctx.fillRect(s.x + s.w / 2 - 7, y + s.h, 14, SIZE);
-      ctx.fillStyle = css(th.edge, 0.4 + 0.5 * clamp(s.sunk / 60));
-      ctx.beginPath();
-      ctx.moveTo(s.x + s.w / 2 - 9, y + s.h + 9);
-      ctx.lineTo(s.x + s.w / 2 + 9, y + s.h + 9);
-      ctx.lineTo(s.x + s.w / 2, y + s.h + 19);
-      ctx.fill();
-    }
-    ctx.fillStyle = css(th.slab);
-    ctx.fillRect(s.x, y, s.w, s.h);
-    if (s.id === "block") {
-      // The case of the organ: grooves, so you can see how fast it goes by.
-      ctx.fillStyle = css(mix(th.slab, th.field, 0.3));
-      const n = Math.max(1, Math.round(s.w / 48));
-      const m = Math.max(1, Math.round(s.h / 160));
-      if (s.w > 100 && s.w < 900 && s.h > 100) for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) ctx.fillRect(s.x + ((i + 0.5) * s.w) / n - 7, y + (j * s.h) / m + 16, 14, s.h / m - 32);
-      if (s.bare) continue;
-    }
-    ctx.fillStyle = css(th.edge);
-    ctx.fillRect(s.x, y, s.w, 4);
-  }
-}
-
-function bells(ctx: Ctx, g: Game, v: View): void {
-  const { theme: th } = g;
-  for (const b of g.arena.bells) {
-    if (b.born <= 0 || !seen(v, b.x - 120, b.y - 800, 240, 1600)) continue;
-    if (b.letter) {
-      ctx.save();
-      ctx.translate(b.x, b.y - b.lift + b.h / 2);
-      ctx.rotate(b.a);
-      // Falling letters stretch; landed ones squash from the foot up.
-      const fall = b.lift > 0 ? Math.min(0.22, -b.liftV / 9000) : 0;
-      ctx.scale(1 + b.sq * 0.8 - fall * 0.6, 1 - b.sq + fall);
-      ctx.translate(0, -b.h / 2);
-      ctx.fillStyle = css(mix(INK, th.lit, b.falling ? 0 : b.ring));
-      ctx.beginPath();
-      traceLetter(ctx, b.letter, -b.w / 2, -b.h / 2, b.w);
-      ctx.fill("evenodd");
-      if (b.letter === "O" && b.w > 100 && !b.falling) {
-        const c = b.w * 0.34;
-        ctx.fillStyle = css(th.field);
-        ctx.fillRect(-c / 2, -c / 2, c, c);
-        sleeper(ctx, c, g.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1), g.player.x - b.x, g.player.y - b.y, save.wins > 0);
-      }
-      ctx.restore();
-      continue;
-    }
-    // Hung on a thread from the ceiling; a circle, because circles are safe.
-    const y = lerp(b.hook, b.y, easeOut(b.born));
-    ctx.save();
-    ctx.translate(b.x, b.hook);
-    ctx.rotate(b.a);
-    ctx.strokeStyle = css(th.text, 0.2);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, y - b.hook - 20);
-    if (b.hook !== T) {
-      ctx.moveTo(-11, 0);
-      ctx.lineTo(11, 0);
-    }
-    ctx.stroke();
-    ctx.translate(0, y - b.hook);
-    ctx.scale(1 + b.sq, 1 - b.sq);
-    const r = 20 + b.ring * 5;
-    if (b.rest > 0) {
-      // Spent. It fills again from the bottom.
-      const full = 1 - b.rest / b.spent;
-      disc(ctx, 0, 0, r);
-      ctx.fillStyle = css(th.field);
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = css(th.text, 0.45);
-      ctx.fillRect(-30, r - full * r * 2, 60, 80);
-      ctx.restore();
-      ctx.strokeStyle = css(th.text, 0.6);
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    } else {
-      disc(ctx, 0, 0, r);
-      ctx.fillStyle = css(th.text);
-      ctx.fill();
-    }
-    ctx.restore();
   }
 }
 
@@ -612,8 +425,10 @@ function flyers(ctx: Ctx, g: Game): void {
   const { theme: th } = g;
   for (const f of g.fx.flyers) {
     if (f.delay > 0) continue;
-    ctx.fillStyle = css(f.lane === null ? mix(th.lit, BONE, 0.4) : th.lit);
-    disc(ctx, f.x, f.y, f.lane === null ? 10 - f.t * 3 : 6);
+    const c = f.lane === null ? mix(g.ward.hue, BONE, 0.5) : mix(g.ward.hue, th.lit, 0.25);
+    halo(ctx, f.x, f.y, 44, c, 0.5);
+    ctx.fillStyle = css(c);
+    disc(ctx, f.x, f.y, f.lane === null ? 10 - f.t * 3 : 7);
     ctx.fill();
   }
 }
@@ -623,7 +438,7 @@ function shutters(ctx: Ctx, g: Game): void {
   const h = SIZE - T;
   for (let i = 0; i < LANES; i++) {
     const t = clamp(g.shutter * 1.8 - (i / LANES) * 0.8);
-    if (t > 0) ctx.fillRect(laneX(i) - 1, T, LANE_W + 2, h * easeOut(t));
+    if (t > 0) ctx.fillRect(laneX(i) - 1, T - 8, LANE_W + 2, (h + 8) * easeOut(t));
   }
 }
 
@@ -660,16 +475,47 @@ function hud(ctx: Ctx, g: Game): void {
   ctx.fillRect(x - 5, y - 5, 10, 10);
   ctx.restore();
 
-  // How many more times he needs to hear it before he runs.
-  if (g.road) return;
-  const here = ACTS.flatMap((a, i) => (a.corner === g.stop ? [i] : []));
-  here.forEach((n, i) => {
-    disc(ctx, R - 46 - (here.length - 1 - i) * 19, 20, 5.5);
-    ctx.strokeStyle = css(mix(g.wall, th.text, 0.6));
-    ctx.lineWidth = 2.5;
+  if (g.scene === "fight" && !g.road) health(ctx, g);
+}
+
+/** What he has left, in as many pieces as he has shields. Under glass until you break it. */
+function health(ctx: Ctx, g: Game): void {
+  const { theme: th } = g;
+  const { bars } = ACTS[g.act];
+  const { hue } = g.ward;
+  const gap = 10;
+  const w = (400 - gap * (bars - 1)) / bars;
+  const h = 13;
+  const y = 20 - h / 2;
+  const per = g.hpMax / bars;
+  const solid = g.exposed ? 0 : g.shield;
+  const shape = (x: number, a: number, b: number) => {
+    // Cut on the slant, like the ends of a ribbon.
+    ctx.beginPath();
+    ctx.moveTo(x + a * w + 3, y);
+    ctx.lineTo(x + b * w + 3, y);
+    ctx.lineTo(x + b * w - 3, y + h);
+    ctx.lineTo(x + a * w - 3, y + h);
+    ctx.closePath();
+  };
+  for (let i = 0; i < bars; i++) {
+    const x = 300 + i * (w + gap);
+    const full = (v: number) => clamp((v - i * per) / per);
+    shape(x, 0, 1);
+    ink(ctx, mix(g.wall, th.text, 0.16), 0.3);
+    const [now, was] = [full(g.hp), full(g.hpWas)];
+    if (was > now + 0.002) {
+      shape(x, now, was);
+      ctx.fillStyle = css(BONE);
+      ctx.fill();
+    }
+    if (now > 0) {
+      shape(x, 0, now);
+      ink(ctx, mix(RED, mix(g.wall, hue, 0.22), solid * 0.5), 0.45);
+    }
+    shape(x, 0, 1);
+    ctx.strokeStyle = css(mix(mix(g.wall, th.text, 0.4), hue, solid), 0.5 + solid * 0.5);
+    ctx.lineWidth = 1.5 + solid * 1.2;
     ctx.stroke();
-    if (n >= g.act) return;
-    ctx.fillStyle = css(th.lit);
-    ctx.fill();
-  });
+  }
 }
