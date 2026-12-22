@@ -1,0 +1,25 @@
+import type { Game } from "./game";
+import { ACTIONS, type Action } from "./save";
+
+/**
+ * With `?qa=1` (or in development) the game is reachable as `window.__BOX__`: stop the clock, press
+ * buttons, step the simulation a tick at a time and look. Nothing here runs otherwise.
+ */
+export function exposeForTests(game: Game): void {
+  if (!import.meta.env.DEV && !new URLSearchParams(location.search).has("qa")) return;
+  const box = {
+    game,
+    /** Run `ticks` steps with exactly these buttons held, honouring hit-stop, then draw. */
+    step(ticks: number, held: readonly Action[] = [], paint = true): void {
+      game.manual = true;
+      for (const a of ACTIONS) game.input.script(a, held.includes(a));
+      for (let i = 0; i < ticks; i++) game.advance(1 / 60);
+      if (paint) game.redraw();
+    },
+    live(): void {
+      for (const a of ACTIONS) game.input.script(a, false);
+      game.manual = false;
+    },
+  };
+  (window as unknown as { __BOX__: typeof box }).__BOX__ = box;
+}

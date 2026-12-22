@@ -12,25 +12,19 @@
     "preview": "vite preview",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{js,ts,html,json,md}\"",
     "check": "tsc -b && eslint .",
+    "qa:play": "node scripts/qa/play.mjs",
     "qa:capture": "node scripts/qa/capture.mjs"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.3.0",
-    "framer-motion": "^12.39.0",
-    "lucide-react": "^1.16.0",
+    "@fontsource-variable/jost": "^5.3.1",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6",
-    "react-syntax-highlighter": "^15.6.1",
-    "tailwindcss": "^4.3.0",
-    "tone": "^15.1.22",
-    "zustand": "^5.0.13"
+    "react-dom": "^19.2.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.12.4",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@types/react-syntax-highlighter": "^15.5.13",
     "@vitejs/plugin-react": "^6.0.1",
     "eslint": "^10.3.0",
     "eslint-plugin-react-hooks": "^7.1.1",

@@ -31,3 +31,4 @@ dist/
 node_modules/
 .tmp/
 .DS_Store
+shots/

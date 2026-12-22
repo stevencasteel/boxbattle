@@ -1,31 +1,48 @@
-# BOX BATTLE
+# Box Battle
 
-Mega Man / Hollow Knight precision traversal gauntlet prototype.
+![Box Battle](public/cover.png)
 
-Ported over from a Gemini 2.5 Pro in Godot to React + TypeScript + Vite + Zustand using Gemini 3.5 Flash
+**Strike in the air, and every hit is the next note. Touch the floor, and the music stops.**
 
-Play the game here:
-👉 **[GitHub.io](https://stevencasteel.github.io/boxbattle/)**
-👉 **[Itch.io](https://stevencasteel.itch.io/boxbattle)**
+You are a square. He has more sides than you, and keeps growing them. One fight, three phases, about five minutes.
 
----
+Play it on [GitHub Pages](https://stevencasteel.github.io/boxbattle/) or [itch.io](https://stevencasteel.itch.io/boxbattle).
 
-## Player Controls
+## How to play
 
-- **Move Left / Right**: `Left Arrow` / `Right Arrow` or `A` / `D`
-- **Look / Move Up**: `Up Arrow` or `W`
-- **Crouch / Move Down**: `Down Arrow` or `S`
-- **Jump**: `X` or `.` (Period) or `Space`
-- **Melee Attack**: `C` or `,` (Comma)
-- **Dash**: `Z` or `/` (Slash)
-- **Determination Heal**: Hold `Move Down` + Press `Jump` (Requires 1 active Heal Charge)
+|        | Keyboard                | Gamepad      |
+| ------ | ----------------------- | ------------ |
+| Move   | Arrows or WASD          | Stick or pad |
+| Jump   | X, Space or `.` (twice) | A            |
+| Strike | C, J or `,`             | X            |
+| Dash   | Z, Shift or `/`         | B            |
+| Pause  | Esc                     | Start        |
 
-_Key bindings are fully customizable inside the Options menu._
+Touch controls appear on phones. Every key can be changed in Options.
 
----
+- **Every strike gives back your jump and your dash.** Hit something and you can keep going up.
+- **Strike downward to bounce**: off the king, his court, his shots, the bells, even the spikes.
+- **Eight notes is an octave.** It hits hard, clears the air and mends one of your edges.
+- **Your four edges are your health.** When a side is hit, that side breaks.
+- **Red hurts and can be struck. Amber is about to hurt. Bone is safe.**
 
-## Technical Architecture
+If you fall, you start again at the phase you reached, and he is a little more tired each time.
 
-- **Presentation & UI**: React 19, TypeScript 6, Vite 8, Zustand 5
-- **Physics Simulation**: Custom 60Hz Semi-Implicit Euler accumulator loop with swept collision checks and corner-nudging
-- **Sound Design**: Pure procedural waveform synthesis utilizing native Web Audio API oscillators, filters, and envelope gains (zero external binary audio assets)
+## Working on it
+
+```bash
+npm install
+npm run dev
+```
+
+```bash
+npm run build
+npm run qa:play      # a bot plays twelve whole runs and reports times, deaths and errors
+npm run qa:capture   # photographs every scene into ./shots
+```
+
+The QA scripts need Playwright available globally. [docs/DESIGN.md](docs/DESIGN.md) explains why the game is the way it is; [src/game/tuning.ts](src/game/tuning.ts) is where to change how it feels.
+
+React and TypeScript for the shell, Canvas 2D for the picture, raw Web Audio for the sound. No image or audio files: everything is drawn and synthesised as you play.
+
+By [Steven Casteel](https://www.stevencasteel.com).
