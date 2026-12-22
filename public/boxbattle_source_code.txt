@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/22/2026, 9:17:32 PM
+ [SYSTEM] Generated: 12/22/2026, 9:53:44 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -280,7 +280,7 @@ jobs:
 
 ![Box Battle](public/cover.png)
 
-**Strike in the air, and every hit is the next note. Touch the floor, and the music stops.**
+**Ring the bells, and each is the next note. Touch the floor, and the music stops.**
 
 You are a square. He has more sides than you, and keeps growing them. Ring every bell in the room and his shield comes apart; hit him while it is down, before it grows back. Beat him and the whole place changes: up through the roof after him, along, and then the other way. Six fights and four roads, once round a square.
 
@@ -300,7 +300,7 @@ Touch controls appear on phones. Every key can be changed in Options.
 
 - **Every strike gives back your jump and your dash.** Hit something and you can keep going up.
 - **Strike downward to bounce**: off the king, his court, his shots, the bells, even the spikes.
-- **Bells break his shield.** Each one lights a shape in the scene behind you and takes a plate off him. The bright ones are the ones you still need. After the first fight they fall quiet if you stand about, so stay in the air.
+- **Bells break his shield.** Each one is the next note up, lights a shape in the scene behind you, and takes a plate off him. The bright ones are the ones you still need. After the first fight they fall quiet if you stand about, so stay in the air.
 - **Then hit him.** You have a few seconds before it grows back, and it hurts him twice as much from the air.
 - **Between fights there are roads**: thorns, saws, bells, floors that break, and doors and ledges that open to bells too. Miss, and you are back on the last ledge, no worse off. Miss twice, and it shows you the way.
 - **He throws parts of himself.** Strike one and it goes back and stops him cold.
@@ -523,7 +523,7 @@ protocol based on scope:
 
 ## One idea
 
-Every hit you land in the air is the next note of a tune. Touch the floor and the music stops.
+Every bell you ring is the next note up. Touch the floor and the music stops.
 
 Everything in the game is there because it serves that sentence. If something new doesn't, it shouldn't go in.
 
@@ -540,17 +540,17 @@ Everything in the game is there because it serves that sentence. If something ne
 
 He has a shield. It is a ring of plates, and there is a bell to every plate, and a shape in the scene behind you to every bell. Ring the bell, the shape lights up, the plate comes off. That is the whole rule, and there is nothing to count: the bells you still need are the bright ones, each with its own shape cut into it.
 
-Everything else will hold you up, and sounds its note, and that is all it does for you. Hitting him while he has a shield is only a noise. So there is somewhere to go, and getting there without touching the floor is the game.
+Everything else will hold you up, and that is all it does for you. Bells are the only things with a note in them; him, his court, his shots and the saws are a thud, a knock or a clang. So what you hear is how far you have got. So there is somewhere to go, and getting there without touching the floor is the game.
 
-When the last one goes he is on his heels, and for about seven seconds he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points five times. Then it grows back.
+When the last one goes he is on his heels, and for ten seconds in the first fight, down to about seven and a half in the last, he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points four times. Bumping into him is free then, unless he is coming at you. Then it grows back.
 
 Each shield brings its own bells. The ones already hanging slide to their new places, more come down or some go up, and it is never the same number twice running, nor the same thing that fills up:
 
 | Fight | Shields, in order, and round again                       |
 | ----- | -------------------------------------------------------- |
-| 1     | four organ pipes; five lanterns                          |
-| 2     | six moons, which wax; five chimes                        |
-| 3     | five windows, with somebody home; a harp with seven strings |
+| 1     | three organ pipes; four lanterns                         |
+| 2     | five moons, which wax; four chimes                       |
+| 3     | five windows, with somebody home; a harp with six strings |
 | 4     | six flowers; a rose window with five petals              |
 | 5     | six chimes; seven moons                                  |
 | 6     | five stars; seven; eight                                 |
@@ -639,18 +639,20 @@ Nobody else speaks. Every line is in [words.ts](../src/game/words.ts), and the f
 
 Six fights, and each has its own set. He brings none of them to the next place.
 
+The first is where you find out what bells are for, so it asks for one thing at a time. All the floor is there, the bells can be reached from it, nobody else is, he has one slow attack until he has lost a bar, and with his shield down he doesn't fight back. He doesn't in the second either.
+
 | Fight | Attacks             | Once he has lost a bar  | What they ask                                                                      |
 | ----- | ------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
-| 1     | Ring, Slam          | Lunge, Fan              | find the gap; jump the wave, then punish; leave the line after it locks            |
-| 2     | Chords, Toss        | Feint, Rings            | stand in the lanes that sounded last; strike his thrown points back into him       |
-| 3     | Fan, Slams, Rings   | Feint, Crash            | alternate volleys fill each other's gaps, and now there are stairs to do it on     |
+| 1     | Ring                | Slam                    | find the gap; leave the shadow, and jump the wave                                  |
+| 2     | Chords, Toss        | Lunge, Rings            | stand in the lanes that sounded last; strike his thrown points back into him       |
+| 3     | Fan, Slam           | Rings, Feint            | alternate volleys fill each other's gaps, and now there are stairs to do it on     |
 | 4     | Spiral, Halo        | Toss, Rings             | two arms, one every few bounces; the ring breathes, in is a wall and out is a door |
 | 5     | Chorale, Lunges     | Crash, Storm            | chords and lines together, from the two sides of a room with no middle             |
 | 6     | Storm, Halo, Spiral | Lunges, Chorale, Feint  | everything he has, over one ledge that sinks                                       |
 
 A crash is a slam that throws up a crown of shots. A feint is a fan, and then the lunge you had stopped expecting.
 
-He opens each fight with what is new about it, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it. Touching him while he is getting away is free.
+He opens each fight with what is new about it, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
 
 ## His court
 
@@ -666,7 +668,7 @@ Plumbs don't wake while the king is winding up or his pipes are sounding. One th
 
 ## The stage
 
-The ground goes, and what replaces it is less reliable each time: a hole in the floor; then ledges on rails; then stairs; then ledges on pistons that sink while you stand on them; then one of those. Bells hang where a climb wants one, no farther apart than three quarters of a bounce, and refill from the bottom so you can see when.
+The ground goes, and what replaces it is less reliable each time: all of it; then half of it, and ledges on rails; then stairs; then ledges on pistons that sink while you stand on them; then one of those. Bells hang where a climb wants one, no farther apart than three quarters of a bounce, and refill from the bottom so you can see when.
 
 ## How it moves
 
@@ -743,7 +745,9 @@ It is a small math rock band: two tapped guitars, a bass and drums. The strings 
 
 **He counts it in.** Five points is 5/4, seven is 7/8, eleven is 11/8. When he is a square again it is in four, for the first and only time.
 
-**There is one tune, and you play it.** Eight notes: four, then nearly the same four again. The title teaches it, the first fight is it in five, the last fight is it in the minor, and at the end it comes home. The places between have tunes of their own made the same way, small enough to know by the second time round. A strike sounds the moment it lands; its echo, and an answer from the other hand, come back in time with the band.
+**You have the bells.** Ring them in whatever order you like: each is higher than the last, from home to home two octaves above, so you can hear how many are left and the last one always sounds like the last one. A bell you have rung already says its own note again, quietly. When one falls quiet you hear it go, a step back down. Nothing else you strike has a note in it.
+
+**The band has the tune, and you let it in.** Eight notes: four, then nearly the same four again. It comes in over everything when his shield breaks and stops when it is back. The first fight has it in five, the last fight has it in the minor, and at the end it comes home. The places between have tunes of their own made the same way, small enough to know by the second time round.
 
 **The home note stays put. The light on it changes.** A place never leaves its key, or the tune would stop being one. What moves is the chord and the mode underneath, borrowed from other modes on the same home note, voiced wide: root, fifth, ninth, tenth, seventh.
 
@@ -769,15 +773,18 @@ It is quiet while you stand. The band opens up as the shield comes off, plays ev
 - The hurtbox is smaller than the square; reaches are longer than the blade looks.
 - Presses are buffered in game time, so hit-stop never eats one.
 - In a fight, spikes throw you back up, with your jump and dash returned.
-- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 6%, down to 64%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After three, bells stay rung. After five, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
-- Breaking a shield mends one of your edges, and clears the air.
-- `npm run qa:fights` sends four bots at every fight, from somebody's first evening to somebody good. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
+- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung. After four, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
+- Breaking a shield mends one of your edges, and clears the air. So does taking a bar off him. In the first fight a broken shield mends all of you.
+- `npm run qa:fights` sends bots of four abilities at every fight, from somebody who has only just put a hand on the keys to somebody comfortable. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
 
 | Bot            | 1   | 2   | 3   | 4   | 5   | 6   |
 | -------------- | --- | --- | --- | --- | --- | --- |
-| First evening  | 2   | 5   | 6   | 5   | 6   | 7   |
-| Has the hang   | 0.5 | 1   | 1   | 1   | 1   | 1.5 |
-| Comfortable    | 0   | 0.5 | 0.5 | 0   | 0   | 1.5 |
+| First minutes  | 0   | 3   | 4   | 5.5 | 8   | 6.5 |
+| First evening  | 0   | 1   | 2   | 3   | 4.5 | 5   |
+| Has the hang   | 0   | 0   | 0   | 0.5 | 0.5 | 1.5 |
+| Comfortable    | 0   | 0   | 0   | 0.5 | 0.5 | 0.5 |
+
+The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.
 
 - Every stretch of road is proved passable by a search through the real game, twice: once as fast as it can be done, and once with five or six decisions a second and no dash.
 - *Unbreakable*, in Options, lets anyone see the ending.
@@ -914,9 +921,9 @@ export default defineConfig([
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#e9dfc9" />
-    <meta name="description" content="Strike in the air, and every hit is the next note. Touch the floor, and the music stops." />
+    <meta name="description" content="Ring the bells, and each is the next note. Touch the floor, and the music stops." />
     <meta property="og:title" content="Box Battle" />
-    <meta property="og:description" content="Strike in the air, and every hit is the next note. Touch the floor, and the music stops." />
+    <meta property="og:description" content="Ring the bells, and each is the next note. Touch the floor, and the music stops." />
     <meta property="og:image" content="https://stevencasteel.github.io/boxbattle/cover.png" />
     <title>Box Battle</title>
   </head>
@@ -1292,13 +1299,15 @@ console.log('Successfully generated src/core/sourceCodeManifest.ts');
  * lapses.
  *
  * `skill` is about how often it notices, how quickly it swings, how well it aims, and how long ago everything
- * it can see really was: 0.25 is somebody on their first evening with it, 0.5 has the hang of it, 1 is
+ * it can see really was: 0.12 has only just put a hand on the keys, 0.25 is somebody on their first evening with it, 0.5 has the hang of it, 1 is
  * comfortable, 2 is good. It is a model, not a person.
  */
 window.makeBot = (skill = 1) => {
   const g = window.__BOX__.game;
-  const LATE = { 0.25: 19, 0.5: 14, 1: 9, 2: 5 }[skill] ?? 9;
-  const OFF = { 0.25: 26, 0.5: 18, 1: 11, 2: 6 }[skill] ?? 11;
+  const LATE = { 0.12: 26, 0.25: 19, 0.5: 14, 1: 9, 2: 5 }[skill] ?? 9;
+  const OFF = { 0.12: 36, 0.25: 26, 0.5: 18, 1: 11, 2: 6 }[skill] ?? 11;
+  // Nobody dozes off, or gives up swinging, however new they are.
+  skill = Math.max(skill, 0.2);
   let swing = 0;
   let jump = 0;
   let dash = 0;
@@ -1406,8 +1415,8 @@ window.makeBot = (skill = 1) => {
         else if (hy < -hr) held.push("up");
       }
     }
-    if (g.notes !== last) {
-      last = g.notes;
+    if (g.notes + g.chain !== last) {
+      last = g.notes + g.chain;
       aim = off();
     }
     if (dodge && dash <= 0) {
@@ -1578,9 +1587,9 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         hold.push("down");
         downFor--;
       }
-      const notes = g.notes;
+      const { chain } = g;
       tick(hold);
-      if (g.notes > notes) {
+      if (g.chain > chain) {
         bounces++;
         jumpFor = 0;
         press = null;
@@ -1882,6 +1891,10 @@ export interface Act {
   /** How many times he has to be beaten down before he has had enough of the place, and what each of them takes. */
   bars: number;
   hp: number;
+  /** Seconds his shield stays down, once he is off his heels. */
+  open: number;
+  /** With it down, does he only try to keep away? Farther on he goes for you all the harder. */
+  meek: boolean;
   /** He opens with the first, then never does the same thing twice running. */
   moves: readonly Move[];
   /** And what he adds to that once he has lost a bar. */
@@ -1894,53 +1907,57 @@ export interface Act {
 }
 
 export const ACTS: readonly Act[] = [
-  // Five points. There is still plenty of floor.
+  // Five points, and all of the floor. This is where you find out what bells are for, so there is one thing to
+  // learn at a time: bells you can reach from the ground, one slow attack, nobody else, and when his shield is
+  // down he doesn't fight back. The slam comes when he has lost a bar.
   {
     corner: 0,
     layout: {
       slabs: [
-        { id: "fl", solid: true, lane: 0, lanes: 3, y: FLOOR },
-        { id: "fr", solid: true, lane: 5, lanes: 3, y: FLOOR },
-        { id: "a", lane: 0, lanes: 1, y: 650 },
-        { id: "b", lane: 7, lanes: 1, y: 650 },
-        { id: "c", lane: 3, lanes: 2, y: 775 },
+        { id: "fl", solid: true, lane: 0, lanes: 8, y: FLOOR },
+        { id: "a", lane: 0, lanes: 1, y: 700 },
+        { id: "b", lane: 7, lanes: 1, y: 700 },
       ],
       start: { x: 212, y: FLOOR - 20 },
     },
-    court: { fixtures: [], waves: [[["mote", 3]], [["shell", 5]], [["mote", 5]]], from: 0, lull: 6 },
-    wards: [shield("pipes", "ice", [212, 690], [405, 590], [595, 590], [788, 690]), shield("lanterns", "moon", [200, 600], [350, 680], [500, 560], [650, 680], [800, 600])],
+    court: { fixtures: [], waves: [], from: 0, lull: 0 },
+    wards: [shield("pipes", "ice", [290, 780], [500, 705], [710, 780]), shield("lanterns", "moon", [235, 720], [412, 780], [588, 780], [765, 720])],
     hush: null,
-    pace: 0.8,
+    pace: 0.75,
     bars: 2,
-    hp: 8,
-    moves: ["ring", "slam"],
-    fury: ["lunge", "fan"],
+    hp: 6,
+    open: 9,
+    meek: true,
+    moves: ["ring"],
+    fury: ["slam"],
     aloof: [[300, 270], [500, 250], [700, 270]],
-    spots: [[laneX(1.8), 640], [500, 580], [laneX(6.2), 640]],
+    spots: [[laneX(2), 730], [500, 700], [laneX(6), 730]],
     mood: "one",
     theme: THEMES.one,
   },
-  // Seven. The floor is mostly hole, the ledges won't keep still, and he has found the organ.
+  // Seven. Half the floor is hole, the ledges won't keep still, and he has found the organ.
   {
     corner: 1,
     layout: {
       slabs: [
-        { id: "fl", solid: true, lane: 0, lanes: 1.5, y: FLOOR },
-        { id: "fr", solid: true, lane: 6.5, lanes: 1.5, y: FLOOR },
-        { id: "a", lane: 2, lanes: 1, y: 775, glide: 58 },
-        { id: "b", lane: 5, lanes: 1, y: 775, glide: -58 },
+        { id: "fl", solid: true, lane: 0, lanes: 2, y: FLOOR },
+        { id: "fr", solid: true, lane: 6, lanes: 2, y: FLOOR },
+        { id: "a", lane: 2.4, lanes: 1, y: 775, glide: 46 },
+        { id: "b", lane: 4.6, lanes: 1, y: 775, glide: -46 },
         { id: "c", lane: 3.5, lanes: 1, y: 650 },
       ],
       start: { x: 126, y: FLOOR - 20 },
     },
-    court: { fixtures: [["plumb", 2], ["plumb", 5]], waves: [[["mote", 3]], [["shell", 4], ["mote", 1]], [["mote", 6], ["mote", 1]]], from: 1, lull: 3 },
-    wards: [shield("moons", "lilac", [110, 680], [265, 610], [415, 520], [585, 520], [735, 610], [890, 680]), shield("chimes", "teal", [126, 560], [313, 640], [500, 500], [687, 640], [874, 560])],
-    hush: [2, 1.2],
-    pace: 0.84,
+    court: { fixtures: [], waves: [[["mote", 3]], [["shell", 5]], [["mote", 6], ["mote", 1]]], from: 0, lull: 4 },
+    wards: [shield("moons", "lilac", [130, 720], [310, 640], [500, 540], [690, 640], [870, 720]), shield("chimes", "teal", [170, 670], [390, 590], [610, 590], [830, 670])],
+    hush: [2.4, 1.4],
+    pace: 0.76,
     bars: 2,
-    hp: 8,
+    hp: 7,
+    open: 8,
+    meek: true,
     moves: ["organ", "toss"],
-    fury: ["feint", "rings"],
+    fury: ["lunge", "rings"],
     aloof: [[260, 300], [500, 260], [740, 300]],
     spots: [[laneX(2), 600], [500, 470], [laneX(6), 600]],
     mood: "two",
@@ -1960,13 +1977,15 @@ export const ACTS: readonly Act[] = [
       start: { x: 126, y: FLOOR - 20 },
     },
     court: { fixtures: [], waves: [[["shell", 3], ["mote", 5]], [["spitter", 7], ["mote", 1]], [["shell", 2], ["shell", 5]]], from: 0, lull: 2.5 },
-    wards: [shield("windows", "moon", [150, 690], [330, 640], [500, 560], [680, 470], [885, 600]), shield("harp", "rose", [100, 640], [235, 560], [372, 640], [500, 550], [630, 460], [770, 420], [900, 550])],
-    hush: [1.7, 1],
-    pace: 0.8,
+    wards: [shield("windows", "moon", [150, 690], [330, 640], [500, 560], [680, 470], [885, 600]), shield("harp", "rose", [100, 650], [240, 560], [390, 640], [540, 540], [690, 450], [880, 550])],
+    hush: [2.1, 1.2],
+    pace: 0.74,
     bars: 2,
-    hp: 8,
-    moves: ["fan", "slams", "rings"],
-    fury: ["feint", "crash"],
+    hp: 7,
+    open: 7,
+    meek: false,
+    moves: ["fan", "slam"],
+    fury: ["rings", "feint"],
     aloof: [[250, 300], [450, 260], [700, 230]],
     spots: [[laneX(2), 620], [laneX(3.9), 540], [laneX(5.6), 480]],
     mood: "twoB",
@@ -1985,10 +2004,12 @@ export const ACTS: readonly Act[] = [
     },
     court: { fixtures: [], waves: [[["mote", 2], ["mote", 5]], [["twins", 4]], [["mote", 6], ["mote", 1]]], from: 0, lull: 2 },
     wards: [shield("blooms", "orchid", [100, 640], [265, 560], [420, 650], [580, 650], [735, 560], [900, 640]), shield("rose", "sky", [120, 610], [310, 680], [500, 560], [690, 680], [880, 610])],
-    hush: [1.5, 0.9],
-    pace: 0.92,
+    hush: [1.8, 1.1],
+    pace: 0.82,
     bars: 2,
-    hp: 9,
+    hp: 7,
+    open: 7,
+    meek: false,
     moves: ["spiral", "halo"],
     fury: ["toss", "rings"],
     aloof: [[270, 300], [500, 270], [730, 300]],
@@ -2009,10 +2030,12 @@ export const ACTS: readonly Act[] = [
     },
     court: { fixtures: [["plumb", 0], ["plumb", 7]], waves: [[["mote", 3]], [["spitter", 6], ["mote", 2]], [["shell", 3], ["mote", 5]]], from: 1, lull: 2 },
     wards: [shield("chimes", "ice", [200, 590], [330, 690], [440, 570], [560, 570], [670, 690], [800, 590]), shield("moons", "teal", [110, 540], [235, 620], [365, 690], [500, 600], [635, 690], [765, 620], [890, 540])],
-    hush: [1.3, 0.8],
-    pace: 0.88,
+    hush: [1.6, 1],
+    pace: 0.8,
     bars: 2,
-    hp: 9,
+    hp: 7,
+    open: 6.4,
+    meek: false,
     moves: ["chorale", "lunges"],
     fury: ["crash", "storm"],
     aloof: [[260, 290], [500, 260], [740, 290]],
@@ -2033,10 +2056,12 @@ export const ACTS: readonly Act[] = [
       shield("stars", "lilac", [120, 600], [240, 690], [370, 600], [500, 700], [630, 600], [760, 690], [880, 600]),
       shield("stars", "rose", [110, 580], [215, 670], [325, 590], [440, 690], [560, 690], [675, 590], [785, 670], [890, 580]),
     ],
-    hush: [1.1, 0.8],
-    pace: 0.8,
+    hush: [1.4, 0.9],
+    pace: 0.74,
     bars: 3,
-    hp: 8,
+    hp: 6,
+    open: 6.4,
+    meek: false,
     moves: ["storm", "halo", "spiral"],
     fury: ["lunges", "chorale", "feint"],
     aloof: [[260, 290], [500, 260], [740, 290]],
@@ -2339,6 +2364,7 @@ export class Arena {
       if (door) put("door", "road", true, b.x, b.y, b.w, b.h, { needs: door.when, way: door });
       else put("block", "road", true, b.x, b.y, b.w, b.h, { bare: b.thorns?.includes("u"), from: b.from });
     }
+    if (p.step) put("step", "road", false, p.step.x, p.step.y, p.step.w, LEDGE_H, { from: FLOOR });
     p.drums?.forEach((d, i) => put("drum", "road", true, d.x, d.y, d.w, d.h, { hits: d.hits, whole: d.hits, marks: count.drums[i] }));
     p.rests.forEach((r, i) => put(`rest${i}`, "road", false, r.needs ? r.x : r.x - r.w / 2, r.y, r.needs ? 0 : r.w, LEDGE_H, { needs: r.needs ?? null, span: r.w }));
     this.bells = this.bells.filter((b) => b.of !== "here" || b.letter);
@@ -2577,13 +2603,13 @@ export class Arena {
 ● ./src/game/audio.ts
 ────────────────────────────────────────────────────
 import { save } from "./save";
-import { SCORE, barLength, tone, voice, type Bar, type Mode, type Mood, type Zone } from "./score";
+import { SCORE, barLength, climb, tone, voice, type Bar, type Mode, type Mood, type Zone } from "./score";
 
 /**
  * Everything you hear is made here, as it is needed: plucked strings, a kit, an organ, a stone room.
  * What it plays is in score.ts.
  *
- *   The player is the lead guitar: each strike in the air is the next note of the riff.
+ *   The player has the bells: each is the next note up, and nothing else they strike has one.
  *   The king is the organ: his pipes fire in threes, out of the same eight notes.
  *   The band listens: the longer you stay up, the more of it plays. Land, and it closes back down.
  */
@@ -2611,6 +2637,8 @@ class Audio {
   private mood: Mood = "title";
   private playing = false;
   private chain = 0;
+  /** The step the tune came in on; -1 if it is about to, -2 if it hasn't been let. */
+  private tune = -2;
   /** What chord we are on, and what chord we will be on shortly. */
   private bars: { t: number; bar: Bar }[] = [{ t: 0, bar: SCORE.title.bars[0] }];
   private echo!: DelayNode;
@@ -2909,58 +2937,67 @@ class Audio {
     return 60 / SCORE[this.mood].bpm / 4;
   }
 
-  /** The next place on the grid that hasn't gone by. */
-  private grid(t: number): number {
-    const s = this.sixteenth;
-    if (!this.playing) return t + s;
-    return this.nextStep - Math.floor((this.nextStep - t - 0.025) / s) * s;
-  }
-
   private now(): number | null {
     return this.ctx && this.ctx.state === "running" ? this.ctx.currentTime : null;
   }
 
   // --- the player's melody ----------------------------------------------------------------------
 
-  /** Note `i` of the riff, 0 to 7. The second time round, the answer comes an octave up. */
-  note(i: number, round: number, x: number, on: "king" | "bell" | "mote" | "shot" | "point"): void {
+  /**
+   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before. One
+   * that has been rung already only says its own again, quietly.
+   */
+  ring(k: number, n: number, x: number, fresh: boolean): void {
     const t = this.now();
     if (t === null) return;
-    const step = SCORE[this.mood].riff[i] + (round % 2 && i > 3 ? 7 : 0);
-    const bar = this.barAt(t);
-    const at = (d: number) => tone(bar.mode, LEAD, d);
+    const m = this.modeAt(t);
+    const step = climb(this.mood, k, n);
+    const f = tone(m, LEAD, step);
     const out = this.pan(x, this.sfx);
-    // Two strings, a hair apart, for the shimmer. The last note of each half has its octave under it.
-    this.pluck(at(step), t, 0.5, this.lead, 1.3, 0.3);
-    this.pluck(at(step), t + 0.011, 0.2, this.lead, 1.1, 0.2, 1.0035);
-    if (i % 4 === 3) this.pluck(at(step - 7), t, 0.34, this.lead, 1.3, 0.2);
-    if (on === "bell") this.mallet(hz(at(step)), t, 0.09, 1.1, out, 0.5);
-    // The other hand answers on the beat, out of whatever chord the band is on: more of it the longer you
-    // have been up there, and always falling, to leave room for the next one.
-    const answers = Math.min(3, i >> 1);
-    const s = this.sixteenth;
-    const g = this.grid(t);
-    for (let k = 0; k < answers; k++) this.pluck(voice(bar, RHYTHM, 5 - k), g + (k + 1) * 2 * s, 0.17 - k * 0.03, this.lead, s * 1.9, 0.25);
+    if (!fresh) {
+      this.mallet(hz(f), t, 0.07, 0.7, out, 0.3);
+      return;
+    }
+    // Two strings, a hair apart, for the shimmer, and the bell itself on top.
+    this.pluck(f, t, 0.5, this.lead, 1.5, 0.3);
+    this.pluck(f, t + 0.011, 0.2, this.lead, 1.2, 0.2, 1.0035);
+    this.mallet(hz(f), t, 0.16, 1.6, out, 0.5);
+    // Home again. It has its octave under it.
+    if (k === n - 1) this.pluck(tone(m, LEAD, step - 7), t, 0.36, this.lead, 1.6, 0.3);
+  }
+
+  /** Anything else you strike: skin, steel or grit, and no note in it at all. */
+  knock(on: "king" | "mote" | "shot" | "steel", x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
     if (on === "king") {
       this.osc("sine", 170, t, 0.14, this.env(0.5, t, 0.001, 0.13, out), 52);
       this.hiss("bandpass", 2400, 0.8, 0.22, t, 0.001, 0.05, out);
-    } else if (on === "mote") {
-      this.hiss("bandpass", 1500, 1, 0.16, t, 0.001, 0.07, out);
-    } else if (on === "point") {
+    } else if (on === "steel") {
       // Steel on steel.
-      for (const m of [1, 2.76, 5.4]) this.osc("triangle", 620 * m, t, 0.3, this.env(0.13 / m, t, 0.001, 0.28, out));
-      this.hiss("highpass", 3600, 0.7, 0.2, t, 0.001, 0.06, out);
+      for (const m of [1, 2.76, 5.4]) this.osc("triangle", 620 * m, t, 0.12, this.env(0.12 / m, t, 0.001, 0.11, out));
+      this.hiss("highpass", 3600, 0.7, 0.24, t, 0.001, 0.06, out);
+    } else {
+      this.osc("sine", on === "mote" ? 210 : 260, t, 0.1, this.env(on === "mote" ? 0.4 : 0.24, t, 0.001, 0.09, out), 80);
+      this.hiss("bandpass", 1500, 1, on === "mote" ? 0.24 : 0.16, t, 0.001, 0.06, out);
     }
   }
 
-  /** A plate coming off his shield, or going back on: thin glass, and which one it was is how high. */
-  plate(i: number, off: boolean): void {
+  /** A plate coming off his shield. Thin glass. */
+  chip(): void {
     const t = this.now();
     if (t === null) return;
-    const f = this.deg(i + 4, 2);
-    this.mallet(f, t, off ? 0.1 : 0.045, off ? 0.5 : 0.16, this.sfx, off ? 0.5 : 0.1);
-    if (off) this.hiss("highpass", 6200, 0.8, 0.11, t, 0.001, 0.07, this.sfx);
-    else this.hiss("bandpass", 1900, 3, 0.05, t, 0.001, 0.03, this.sfx);
+    this.hiss("highpass", 6200, 0.8, 0.13, t, 0.001, 0.07, this.sfx);
+    this.hiss("bandpass", 4100, 9, 0.12, t + 0.03, 0.001, 0.12, this.sfx);
+  }
+
+  /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out. Always one lower than the last. */
+  quiet(k: number, n: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.mallet(hz(tone(this.modeAt(t), LEAD, climb(this.mood, k, n))), t, 0.05, 0.16, this.sfx, 0.1);
+    this.hiss("bandpass", 1900, 3, 0.05, t, 0.001, 0.03, this.sfx);
   }
 
   /** The last of them. It all goes at once, and the whole band comes in through the gap. */
@@ -2976,12 +3013,12 @@ class Audio {
     this.hiss("highpass", 3600, 0.6, 0.3, t, 0.001, 0.5, this.sfx, 7800);
   }
 
-  /** It closes round him again: up to a point, and shut. */
+  /** It closes round him again: down, and shut. */
   guard(n: number): void {
     const t = this.now();
     if (t === null) return;
     this.hiss("bandpass", 420, 1.4, 0.3, t, 0.26, 0.08, this.sfx, 3200);
-    for (let i = 0; i < Math.min(n, 11); i++) this.mallet(this.deg(i + 4, 1), t + i * 0.028, 0.06, 0.2, this.sfx, 0.3);
+    for (let i = 0; i < Math.min(n, 11); i++) this.mallet(this.deg(Math.min(n, 11) - i + 3, 1), t + i * 0.028, 0.06, 0.2, this.sfx, 0.3);
     const at = t + 0.32;
     for (const m of [1, 1.5, 2.76]) this.osc("triangle", 196 * m, at, 0.5, this.env(0.15 / m, at, 0.001, 0.42, this.sfx));
     this.osc("sine", 120, at, 0.3, this.env(0.4, at, 0.002, 0.26, this.sfx), 48);
@@ -3025,16 +3062,6 @@ class Audio {
     this.hiss("highpass", 6000, 0.5, 0.06, t, 0.004, 0.4, this.sfx);
   }
 
-  /** One to go. */
-  ready(): void {
-    const t = this.now();
-    if (t === null) return;
-    const m = this.modeAt(t);
-    const g = this.grid(t);
-    const s = this.sixteenth;
-    [11, 14, 16].forEach((d, i) => this.mallet(hz(tone(m, LEAD, d)), g + i * s, 0.06, 0.3, this.sfx, 0.4));
-  }
-
   private hush(to: number, s: number): void {
     const t = this.ctx!.currentTime;
     this.duck.gain.cancelScheduledValues(t);
@@ -3043,16 +3070,14 @@ class Audio {
     this.duck.gain.linearRampToValueAtTime(1, t + s);
   }
 
-  /** The melody falls off: two damped steps down from wherever it had got to. */
-  dropped(n: number): void {
+  /** `k` bells, and you came down, and they have all to be rung again: two damped steps from wherever it had got to. */
+  dropped(k: number, n: number): void {
     const t = this.now();
-    if (t === null || n < 2) return;
-    // Fingers off the strings: two dead notes on the way down.
-    const { riff } = SCORE[this.mood];
-    const from = riff[(n - 1) % 8];
+    if (t === null || k < 2) return;
+    const from = climb(this.mood, k - 1, n);
     const m = this.modeAt(t);
-    this.pluck(tone(m, LEAD, from - 7), t, 0.24, this.lead, 0.05);
-    this.pluck(tone(m, LEAD, from - 9), t + 0.09, 0.24, this.lead, 0.05);
+    this.pluck(tone(m, LEAD, from - 2), t, 0.24, this.lead, 0.05);
+    this.pluck(tone(m, LEAD, from - 4), t + 0.09, 0.24, this.lead, 0.05);
   }
 
   // --- the player's body --------------------------------------------------------------------------
@@ -3289,6 +3314,12 @@ class Audio {
     this.applyMood();
   }
 
+  /** His shield is down, and the band has the tune until it is up again. */
+  solo(on: boolean): void {
+    if (on === this.tune >= -1) return;
+    this.tune = on ? -1 : -2;
+  }
+
   /** The band opens up as the chain climbs and closes when it breaks. */
   setChain(n: number): void {
     if (n === this.chain) return;
@@ -3343,6 +3374,14 @@ class Audio {
     const cell = z.tap[eighth];
     if (s % 2 === 0 && cell !== null) this.pluck(voice(bar, RHYTHM, cell), t, accent ? 0.42 : 0.3, tap, six * (z.tap[eighth + 1] === null ? 4 : 2.6));
     else if (s % 2 === 1 && high && cell !== null && this.mood !== "home") this.pluck(voice(bar, RHYTHM, (cell + 2) % 6), t, 0.16, tap, six * 0.9);
+
+    // The tune, over all of it, on the beat your foot is on.
+    if (this.tune > -2 && step % 4 === 0) {
+      if (this.tune < 0 || this.tune > step) this.tune = step;
+      const f = tone(bar.mode, LEAD, z.riff[((step - this.tune) / 4) % 8]);
+      this.pluck(f, t, 0.34, this.lead, six * 4.5, 0.3);
+      this.pluck(f, t + 0.011, 0.14, this.lead, six * 4, 0.2, 1.0035);
+    }
 
     // The chord, once, let ring. Then one push on the way out of the bar.
     if (s === 0) {
@@ -4062,6 +4101,8 @@ export class Game {
   chain = 0;
   /** The pieces that are alight, in the order they were rung. */
   rung: number[] = [];
+  /** Bells since then, in one go, that had nothing left to open. */
+  private over = 0;
   /** Plates that are off to begin with. He is not a monster. */
   private kept = 0;
   /** Seconds spent standing on something, which is what plates need to mend. */
@@ -4297,8 +4338,9 @@ export class Game {
   /** How much of the band is playing. */
   private hum(): void {
     // As far as you have got, if you are playing; and half of that while you aren't.
-    const far = this.unlocked ? 0 : (PHRASE * this.lit) / this.ward.n;
-    audio.setChain(this.exposed ? PHRASE : Math.round(this.chain ? Math.min(PHRASE, Math.max(far, this.chain)) : far / 2));
+    const far = this.unlocked ? PHRASE : (PHRASE * this.lit) / this.ward.n;
+    audio.setChain(this.exposed ? PHRASE : Math.round(this.chain ? far : far / 2));
+    audio.solo(this.scene === "fight" && this.exposed);
   }
 
   /** The sun hangs in the window, not in the world. */
@@ -4419,7 +4461,7 @@ export class Game {
     const was = this.shown;
     this.open -= DT;
     if (this.open > 0) {
-      if (this.shown < was) audio.plate(this.ward.n - this.shown, false);
+      if (this.shown < was) audio.quiet(this.shown, this.ward.n);
       return;
     }
     this.open = 0;
@@ -4469,7 +4511,7 @@ export class Game {
 
   private quieten(): void {
     this.rung.pop();
-    audio.plate(this.lit, false);
+    audio.quiet(this.lit, this.ward.n);
     this.hum();
   }
 
@@ -4562,11 +4604,8 @@ export class Game {
     const fighting = this.scene === "fight";
     const { exposed } = this;
     const { n } = this.ward;
-    if (flying) {
-      this.chain++;
-      this.notes++;
-    }
-    // Everything sings. Only what has a piece of its own lights it.
+    if (flying) this.chain++;
+    // Everything holds you up. Only what has a piece of its own lights it.
     const i = Math.max(0, this.chain - 1) % PHRASE;
     if (this.lit >= n && !fighting && this.scene !== "path") this.rung = [];
     const tolled = [
@@ -4640,15 +4679,16 @@ export class Game {
     fx.burst(cx, cy, hitKing ? 7 + i : 5, this.theme.text, 420, out + Math.PI, 0.9);
     if (this.scene !== "title") fx.ring(cx, cy, 6, 30 + i * 3, this.theme.text, 4, 0.16);
     for (const q of tolled) this.fly(q.x, q.y, q.i);
-    // The second time round, and past the eighth, the answer comes from higher up.
-    const round = Math.floor(Math.max(0, this.chain - 1) / PHRASE);
-    audio.note(i, round, main.x - this.cam.x, hitKing ? "king" : points.length || wheels.length ? "point" : foes.length ? "mote" : bells.length ? "bell" : "shot");
+    this.sound(tolled.length > 0, bells[0], main.x - this.cam.x);
+    if (hitKing) {
+      if (!hurts) audio.knock("king", main.x - this.cam.x);
+    } else if (points.length || wheels.length) audio.knock("steel", main.x - this.cam.x);
+    else if (foes.length || (shots.length && !tolled.length)) audio.knock(foes.length ? "mote" : "shot", main.x - this.cam.x);
     p.recoilFrom(dir, hitKing);
     this.anchor = { x: p.x, y: main.y - 60 };
     this.freeze(hurts ? 0.075 : hitKing ? 0.045 : drum ? 0.05 : points.length ? 0.075 : wheels.length ? 0.045 : 0.03);
 
     if (hurts) this.wound(flying ? FIGHT.air : FIGHT.ground, out);
-    if (tolled.length && this.lit === n - 1 && this.scene !== "title") audio.ready();
     if (done) {
       if (fighting) this.breach();
       else if (this.lock?.opens) this.unlock(this.lock);
@@ -4659,6 +4699,17 @@ export class Game {
     }
     if ((this.scene === "title" || this.scene === "done") && this.eye > 0.6 && bells.some((b) => b.letter === "O")) this.begin();
     return true;
+  }
+
+  /** Bells are the only things with notes in them. A new one is the next note up. */
+  private sound(tolled: boolean, b: Bell | undefined, x: number): void {
+    const { n } = this.ward;
+    if (!tolled && !b) return;
+    this.notes++;
+    if (tolled) audio.ring(this.lit - 1, n, x, true);
+    // One that has been rung says its own again. One with nothing left to open just goes on up, for the way out.
+    else if (b!.marks.length) audio.ring(Math.max(0, this.rung.indexOf(b!.marks[0])), n, x, false);
+    else audio.ring(this.over++ % PHRASE, PHRASE, x, true);
   }
 
   /** A note leaves for its place in the scene. That is in the window, so the note is too. */
@@ -4674,7 +4725,7 @@ export class Game {
     const [x, y] = [king.x + Math.cos(a) * king.r * 1.6, king.y + Math.sin(a) * king.r * 1.6];
     fx.chunk(x, y, a, 380, 30, 18, w.hue);
     fx.burst(x, y, 4, w.hue, 260, a, 0.8);
-    audio.plate(i, true);
+    audio.chip();
   }
 
   /** A bell on the road has been struck, and some of those are waiting to be. */
@@ -4752,7 +4803,7 @@ export class Game {
   /** The last plate. For a few seconds he is only a king. */
   private breach(): void {
     const { fx, king, player: p, ward: w } = this;
-    this.open = this.openFor = FIGHT.reel + FIGHT.open;
+    this.open = this.openFor = FIGHT.reel + ACTS[this.act].open;
     this.spent = false;
     this.shield = 0;
     audio.breach();
@@ -4771,9 +4822,9 @@ export class Game {
     this.slow(0.3, 0.26);
     this.clearShots();
     king.stagger(FIGHT.reel);
-    // Something back for your trouble; and all of it, if you have had enough of that already.
+    // Something back for your trouble; and all of it, if you are new to this, or have had enough of it already.
     let healed = p.heal();
-    while (this.deathsHere >= MERCY_WHOLE && p.heal()) healed = true;
+    while ((!this.act || this.deathsHere >= MERCY_WHOLE) && p.heal()) healed = true;
     if (healed) audio.heal();
     if (this.told === 1) {
       this.told = 2;
@@ -4797,6 +4848,7 @@ export class Game {
     this.spent = true;
     this.open = Math.min(this.open, 1);
     king.stagger(1.2);
+    if (this.player.heal()) audio.heal();
     this.clearShots();
     fx.ring(king.x, king.y, king.r, 380, RED, 12, 0.5);
     for (let i = 0; i < 7; i++) fx.chunk(king.x, king.y, out + (Math.random() - 0.5) * 2, 480, 34, 26, RED);
@@ -4892,9 +4944,11 @@ export class Game {
   dropChain(): void {
     if (this.chain === 0) return;
     this.king.calm();
-    if (this.scene !== "fight" && this.scene !== "path" && this.blaze <= 0) this.rung = [];
-    if (!this.exposed && this.road?.side !== 2) audio.dropped(this.chain);
-    this.chain = 0;
+    if (this.scene !== "fight" && this.scene !== "path" && this.blaze <= 0) {
+      audio.dropped(this.lit, this.ward.n);
+      this.rung = [];
+    }
+    this.chain = this.over = 0;
     this.hum();
   }
 
@@ -4917,7 +4971,7 @@ export class Game {
       }
     });
     this.foeTimer -= DT;
-    if (this.foeTimer > 0 || this.king.pipes.length || this.foes.some((f) => f.kind !== "plumb")) return;
+    if (!court.waves.length || this.foeTimer > 0 || this.king.pipes.length || this.foes.some((f) => f.kind !== "plumb")) return;
     for (const call of court.waves[this.waveN]) summon(this, call);
     this.waveN = this.waveN + 1 < court.waves.length ? this.waveN + 1 : court.from;
     this.foeTimer = court.lull;
@@ -4944,7 +4998,7 @@ export class Game {
     const thorn = this.arena.pricks(p.x - 17, p.y - 17, p.x + 17, p.y + 17, 10);
     const into = thorn && { u: p.vy >= 0, d: p.vy <= 0, l: p.vx >= 0, r: p.vx <= 0 }[thorn.way];
     if (thorn && into && p.hurt(thorn.way === "l" ? p.x + 40 : thorn.way === "r" ? p.x - 40 : p.x, thorn.way === "u" ? p.y + 60 : thorn.way === "d" ? p.y - 60 : p.y)) return;
-    if (king.live && !king.fleeing && near(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
+    if (king.live && !king.harmless && near(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
     const pipe = king.pipeHits(box.x0, box.x1);
     if (pipe && p.hurt(p.x, p.y - 60)) return;
     for (const f of this.foes) if (stings(f, p.x, p.y, h) && p.hurt(f.x, f.y)) return;
@@ -6128,9 +6182,9 @@ export class King {
     return this.g.exposed ? spots : aloof;
   }
 
-  /** Getting away from you. It is the one time touching him is free: you hit him, he didn't come at you. */
-  get fleeing(): boolean {
-    return this.darting > 0;
+  /** Getting away from you, or with his shield down and not coming at you. You can't hurt yourself on him then. */
+  get harmless(): boolean {
+    return this.darting > 0 || (this.g.exposed && this.free);
   }
 
   /** Left alone for a moment. */
@@ -6327,7 +6381,7 @@ export class King {
     lunge: () => this.lunge(1),
     lunges: () => this.lunge(this.act < 5 ? 2 : 3),
     organ: () => this.organ(4, 0.78),
-    chorale: () => this.organ(4, 0.66),
+    chorale: () => this.organ(3, 0.74),
     toss: () => this.toss(3, 2),
     storm: () => this.toss(5, 1),
     fan: () => this.fan(2),
@@ -6337,14 +6391,19 @@ export class King {
   };
 
   private *brain(first: boolean): Script {
-    const { moves, fury } = ACTS[this.act];
-    yield* this.rest(first ? 0.8 : 0.35);
+    const { moves, fury, meek } = ACTS[this.act];
+    // The first time you ever meet him he gives you a moment to look around.
+    yield* this.rest(first ? (this.act ? 0.8 : 2.4) : 0.35);
     for (;;) {
+      if (meek && this.g.exposed) {
+        yield* this.rest(1.4);
+        continue;
+      }
       // He opens each act with what is new about it, then never repeats himself.
       let pick = moves[0];
       if (!first) {
         const others = (this.g.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== this.last);
-        pick = others[Math.floor(this.g.rand() * others.length)];
+        pick = others[Math.floor(this.g.rand() * others.length)] ?? pick;
       }
       first = false;
       this.last = pick;
@@ -6395,13 +6454,13 @@ export class King {
     this.sTo = 0.8;
     this.limbTo = 0.55;
     yield* this.warn(0.75, (t) => ({ kind: "gather", t }));
-    const n = [10, 15, 18][this.phase];
+    const n = [8, 15, 18][this.phase];
     const offset = this.g.rand() * TAU;
     for (let w = 0; w < waves; w++) {
       this.burst();
       for (let i = 0; i < n; i++) {
         const a = offset + ((i + (w % 2) * 0.5) / n) * TAU;
-        this.g.shots.push(orb(...this.rim(a), a, [185, 210, 215][this.phase]));
+        this.g.shots.push(orb(...this.rim(a), a, [150, 210, 215][this.phase]));
       }
       this.g.fx.shake(4);
       audio.shot();
@@ -6587,7 +6646,7 @@ export class King {
       const count = n - (v % 2);
       for (let i = 0; i < count; i++) {
         const b = a + (i / (count - 1) - 0.5) * spread * (count / n);
-        g.shots.push(orb(...this.rim(b), b, 290));
+        g.shots.push(orb(...this.rim(b), b, 255));
       }
       this.stTo = null;
       this.st = 0.22;
@@ -6707,7 +6766,7 @@ export class King {
     const way = this.g.rand() < 0.5 ? 1 : -1;
     this.spinV = 2.4 * way;
     let a = this.g.rand() * TAU;
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 20; i++) {
       // Two arms: at arm's length one goes by every two and a half seconds, which is three bounces.
       for (let arm = 0; arm < 2; arm++) {
         const b = a + (arm / 2) * TAU;
@@ -7048,6 +7107,8 @@ export interface Path {
   mood: Mood;
   /** Where you start again if you haven't reached the first ledge. */
   from: { x: number; y: number };
+  /** Something to start from, up out of the floor of the place before, if the first bell is out of reach. */
+  step?: { x: number; y: number; w: number };
   /** One for each stretch. */
   themes: readonly Theme[];
   blocks: readonly Block[];
@@ -7073,6 +7134,7 @@ const UP: Path = {
   dy: -1,
   mood: "up",
   from: { x: 500, y: 755 },
+  step: { x: 385, y: 775, w: 230 },
   themes: [THEMES.up, THEMES.up, THEMES.upB, THEMES.upB, THEMES.upC],
   bells: [
     // A ladder over solid ground. There is nothing at the top of it until you have rung every rung.
@@ -7111,8 +7173,6 @@ const UP: Path = {
     { x: 570, y: -3080, needs: "up4" },
   ],
   blocks: [
-    // Nothing to fall into yet.
-    { x: 385, y: FLOOR, w: 230, h: 200, from: FLOOR + 140 },
     { x: L, y: -890, w: 394, h: 60, door: { when: "up1", dx: -400, dy: 0 } },
     { x: L, y: -290, w: 500, h: 60, thorns: "udr" },
     { x: 460, y: -890, w: 500, h: 60, thorns: "udl" },
@@ -12027,18 +12087,20 @@ export const keyName = (code: string): string => NAMES[code] ?? code.replace(/^(
  * He counts in his points: five of them is 5/4, seven is 7/8, eleven is 11/8. When he is a square again
  * the music is in four, in one plain key, for the first and only time.
  *
- * There is one tune in the game. You play it: eight notes, four and then nearly the same four again, and
- * every strike is the next one. The title teaches it, the first fight is it in five, the last fight is it
- * in the minor, and at the end it is let come home. Between those, each place has a tune of its own made
- * the same way, small enough to know by the second time round.
+ * You have the bells, and nothing else you can strike has a note in it. Whichever order you ring them in
+ * they go up, each higher than the last, from home to home two octaves above: so you can hear how far
+ * there is to go, and the last one always sounds like the last one.
+ *
+ * The band has the tune: eight notes, four and then nearly the same four again. It has to wait for you to
+ * let it in, which is when his shield is down. The first fight has it in five, the last fight has it in the
+ * minor, and at the end it is let come home. Between those, each place has a tune of its own made the same
+ * way, small enough to know by the second time round.
  *
  * So that it stays a tune, a place has one home note and never leaves it. What moves is the chord and the
- * mode underneath: major to minor to Phrygian and back, over the same home, so the same eight notes keep
- * being looked at in another light. And under every odd bar there is an even beat that doesn't stop.
+ * mode underneath: major to minor to Phrygian and back, over the same home, so the same notes keep being
+ * looked at in another light. And under every odd bar there is an even beat that doesn't stop.
  *
- * Whatever is lighting up behind you, its pieces stand as high as the notes sound, so the skyline is the
- * tune you are about to play. When it asks for fewer than eight you play the start of it, and when it asks
- * for more you go round again, higher.
+ * Whatever is lighting up behind you, its pieces stand as high as the notes of the tune.
  */
 export interface Mode {
   /** Pitch class of the home note, C = 0. */
@@ -12069,8 +12131,10 @@ export interface Zone {
   groups: readonly number[];
   /** One chord to a bar. */
   bars: readonly Bar[];
-  /** The player's eight notes, in steps of the mode from the home note. */
+  /** The tune, in steps of the mode from the home note. */
   riff: readonly number[];
+  /** Your bells, in the same steps: always up, and always from home to home. */
+  climb: readonly number[];
   /**
    * The second guitar, one bar in eighths: which note of the chord, low to high, or a rest. The same shape
    * every bar. The gaps are where the player goes.
@@ -12082,12 +12146,19 @@ export interface Zone {
 
 const _ = null;
 const THEME = [4, 7, 9, 8, 4, 7, 11, 9] as const;
+/** Root, third, fifth, and round again with a ninth in it. */
+const PLAIN = [0, 2, 4, 7, 8, 9, 11, 14] as const;
+/** The same with the third left out for as long as it can be: fourths, and seconds rubbing. */
+const HUNG = [0, 3, 4, 7, 8, 10, 11, 14] as const;
+/** Leaning on the seventh. */
+const KEEN = [0, 2, 4, 6, 8, 9, 13, 14] as const;
 
 const TITLE: Zone = {
   bpm: 126,
   groups: [6, 6, 4],
   bars: bars(F, [0, lydian], [6, mixolydian], [5, lydian], [3, ionian]),
   riff: THEME,
+  climb: PLAIN,
   tap: [0, 1, 3, 4, 3, 1, 5, 3],
   kit: "k..g..kgs..gk.g.",
 };
@@ -12098,6 +12169,7 @@ const ONE: Zone = {
   groups: [6, 6, 4, 4],
   bars: bars(F, [0, lydian], [5, lydian], [6, mixolydian], [3, ionian]),
   riff: THEME,
+  climb: PLAIN,
   tap: [0, 1, 3, 4, 3, 1, 5, 3, 4, _],
   kit: "k..gs.kg.gk.s.g.k.gg",
 };
@@ -12108,6 +12180,7 @@ const UP: Zone = {
   groups: [4, 4, 4, 4, 4],
   bars: bars(G, [0, ionian], [2, aeolian], [3, ionian], [5, aeolian]),
   riff: [2, 4, 7, 4, 2, 4, 8, 9],
+  climb: HUNG,
   tap: [0, 3, 1, 4, 3, 5, 4, _, 3, 1],
   kit: "k.g.s.gkk.g.s.g.k.gs",
 };
@@ -12118,6 +12191,7 @@ const TWO: Zone = {
   groups: [4, 6, 4],
   bars: bars(D, [0, dorian], [3, dorian], [6, dorian], [5, aeolian]),
   riff: [7, 4, 5, 3, 7, 4, 9, 8],
+  climb: HUNG,
   tap: [0, 3, 1, 4, _, 3, 5],
   kit: "k..gs..gk.s.gg",
 };
@@ -12125,6 +12199,7 @@ const TWO_B: Zone = {
   ...TWO,
   bars: bars(D, [5, aeolian], [6, dorian], [0, dorian], [3, dorian]),
   riff: [4, 5, 7, 4, 4, 5, 9, 8],
+  climb: KEEN,
   tap: [5, 3, 4, 1, _, 3, 0],
 };
 
@@ -12134,6 +12209,7 @@ const RIGHT: Zone = {
   groups: [4, 4, 6],
   bars: bars(A, [0, mixolydian], [6, mixolydian], [3, ionian], [5, aeolian]),
   riff: [4, 5, 7, 4, 4, 5, 9, 7],
+  climb: KEEN,
   tap: [0, 1, 3, 1, 4, 3, 1],
   kit: "k.g.s.k.k.s.g.",
 };
@@ -12144,6 +12220,7 @@ const THREE: Zone = {
   groups: [4, 4, 4, 4, 6],
   bars: bars(E, [0, aeolian], [5, aeolian], [3, aeolian], [0, mixolydianFlat6]),
   riff: [0, 4, 8, 7, 0, 4, 9, 8],
+  climb: PLAIN,
   tap: [0, 1, 3, 4, _, 3, 1, 5, 4, 3, 1],
   kit: "k..gs.kg.gk.s.g.k.gs.g",
 };
@@ -12152,6 +12229,7 @@ const THREE_B: Zone = {
   ...THREE,
   bars: bars(E, [5, aeolian], [2, aeolian], [0, aeolian], [3, dorian]),
   riff: [9, 8, 4, 7, 9, 8, 4, 0],
+  climb: HUNG,
   tap: [5, 4, 3, 1, _, 4, 3, 0, 1, 3, 4],
 };
 /** The tune from the title, in the minor, as fast as he can stand. */
@@ -12160,6 +12238,7 @@ const THREE_C: Zone = {
   bpm: 164,
   bars: bars(E, [0, dorian], [5, aeolian], [3, dorian], [1, phrygian]),
   riff: THEME,
+  climb: PLAIN,
   tap: [0, 1, 3, 4, 3, 1, 5, 3, 4, 3, _],
 };
 
@@ -12169,6 +12248,7 @@ const DOWN: Zone = {
   groups: [4, 4, 4, 4, 6],
   bars: bars(E, [0, ionian], [6, mixolydian], [5, aeolian], [4, mixolydian]),
   riff: [11, 9, 8, 7, 9, 8, 7, 4],
+  climb: KEEN,
   tap: [5, 4, 3, 1, _, 5, 4, 3, _, 1, 0],
   kit: "k...s.g.k...s.g.k.gs..",
 };
@@ -12179,6 +12259,7 @@ const HOME: Zone = {
   groups: [6, 6, 4],
   bars: bars(F, [0, ionian], [5, ionian], [3, ionian], [0, ionian]),
   riff: [4, 7, 9, 8, 4, 7, 11, 14],
+  climb: PLAIN,
   tap: [0, 1, 3, 4, 3, 1, 5, 4],
   kit: "k.......s..g..g.",
 };
@@ -12198,6 +12279,9 @@ export const SCORE = {
 } as const;
 
 export type Mood = keyof typeof SCORE;
+
+/** Where the `k`th bell of `n` comes in that. The first is always home, and so is the last. */
+export const climb = (m: Mood, k: number, n: number): number => SCORE[m].climb[n < 2 ? 7 : Math.round((7 * Math.min(k, n - 1)) / (n - 1))];
 
 export const barLength = (z: Zone): number => z.groups.reduce((a, b) => a + b, 0);
 
@@ -12257,9 +12341,8 @@ export const FIGHT = {
   air: 2,
   /** One of his own points, sent home. */
   point: 4,
-  /** Seconds he is on his heels when a shield goes, and how much longer before it has grown back. */
+  /** Seconds he is on his heels when a shield goes. How much longer before it has grown back is in acts.ts. */
   reel: 1.15,
-  open: 6.4,
   /** How much quicker he gets with every bar he loses. */
   haste: 0.05,
 } as const;
@@ -12332,7 +12415,7 @@ export interface PhaseTuning {
 
 /** The king grows more sides at every corner. */
 export const PHASES: readonly PhaseTuning[] = [
-  { points: 5, radius: 70, rest: 1.4, sun: 132 },
+  { points: 5, radius: 70, rest: 2, sun: 132 },
   { points: 7, radius: 74, rest: 1.25, sun: 70 },
   { points: 11, radius: 80, rest: 1.1, sun: 22 },
 ];
@@ -12341,14 +12424,14 @@ export const PHASES: readonly PhaseTuning[] = [
 export const SUN = { x: 236, y: 232, near: 176 } as const;
 
 /** Each fall quietly slows the king a little, down to this floor. */
-export const MERCY_STEP = 0.06;
-export const MERCY_FLOOR = 0.64;
+export const MERCY_STEP = 0.08;
+export const MERCY_FLOOR = 0.6;
 /** And leaves one bell already rung on every shield, up to this many. Never more than half. */
 export const MERCY_NOTES = 4;
 /** And after this many, bells stay rung. */
-export const MERCY_HUSH = 3;
+export const MERCY_HUSH = 2;
 /** And after this many, breaking a shield mends all of you, and a bar he has lost stays lost. */
-export const MERCY_WHOLE = 5;
+export const MERCY_WHOLE = 4;
 
 
 
@@ -12466,7 +12549,7 @@ export const LISTENS = ["I know that song.", "Don't play that here.", "Then fart
 
 /** After each fall, as the shutters open. By corner, in order; the last two repeat. */
 export const AFTER_FALL = [
-  ["Count again. Four.", "You lack a point.", "Plain things break plainly.", "Grow a side. It only hurts once."],
+  ["Count your sides. Four.", "You lack a point.", "Plain things break plainly.", "Grow a side. It only hurts once."],
   ["Seven, and you brought four.", "It stopped hurting after five.", "The room was brighter, before.", "Why do you keep standing up?"],
   ["Nothing can reach me here.", "I can hardly see it now.", "Eleven, and still so cold.", "What is there to stand on?"],
 ] as const;
@@ -12478,10 +12561,10 @@ export const WALK = ["Is it always this bright?", "I came a long way to be here.
 export const SO_IT_ENDS = "So that's how it ends.";
 
 /** The rule, once, in plain words, and then the other half of it when it comes true. */
-export const RULE = "Ring all four bells, and his shield will break.";
+export const RULE = "Ring all three bells, and his shield will break.";
 export const NOW = "Now hit him. Anywhere will do.";
 /** And the first time it comes back. */
-export const AGAIN = "Count again. Five.";
+export const AGAIN = "Count again. Four.";
 /** From the second corner on. */
 export const HUSH = "Here, they fall quiet while you stand.";
 
@@ -12628,7 +12711,7 @@ function Title() {
   return (
     <>
       <p className="premise">
-        Strike in the air, and every hit is the next note.
+        Ring the bells, and each is the next note.
         <br />
         Touch the floor, and the music stops.
       </p>

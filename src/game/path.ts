@@ -117,6 +117,8 @@ export interface Path {
   mood: Mood;
   /** Where you start again if you haven't reached the first ledge. */
   from: { x: number; y: number };
+  /** Something to start from, up out of the floor of the place before, if the first bell is out of reach. */
+  step?: { x: number; y: number; w: number };
   /** One for each stretch. */
   themes: readonly Theme[];
   blocks: readonly Block[];
@@ -142,6 +144,7 @@ const UP: Path = {
   dy: -1,
   mood: "up",
   from: { x: 500, y: 755 },
+  step: { x: 385, y: 775, w: 230 },
   themes: [THEMES.up, THEMES.up, THEMES.upB, THEMES.upB, THEMES.upC],
   bells: [
     // A ladder over solid ground. There is nothing at the top of it until you have rung every rung.
@@ -180,8 +183,6 @@ const UP: Path = {
     { x: 570, y: -3080, needs: "up4" },
   ],
   blocks: [
-    // Nothing to fall into yet.
-    { x: 385, y: FLOOR, w: 230, h: 200, from: FLOOR + 140 },
     { x: L, y: -890, w: 394, h: 60, door: { when: "up1", dx: -400, dy: 0 } },
     { x: L, y: -290, w: 500, h: 60, thorns: "udr" },
     { x: 460, y: -890, w: 500, h: 60, thorns: "udl" },

@@ -34,9 +34,8 @@ export const FIGHT = {
   air: 2,
   /** One of his own points, sent home. */
   point: 4,
-  /** Seconds he is on his heels when a shield goes, and how much longer before it has grown back. */
+  /** Seconds he is on his heels when a shield goes. How much longer before it has grown back is in acts.ts. */
   reel: 1.15,
-  open: 6.4,
   /** How much quicker he gets with every bar he loses. */
   haste: 0.05,
 } as const;
@@ -109,7 +108,7 @@ export interface PhaseTuning {
 
 /** The king grows more sides at every corner. */
 export const PHASES: readonly PhaseTuning[] = [
-  { points: 5, radius: 70, rest: 1.4, sun: 132 },
+  { points: 5, radius: 70, rest: 2, sun: 132 },
   { points: 7, radius: 74, rest: 1.25, sun: 70 },
   { points: 11, radius: 80, rest: 1.1, sun: 22 },
 ];
@@ -118,11 +117,11 @@ export const PHASES: readonly PhaseTuning[] = [
 export const SUN = { x: 236, y: 232, near: 176 } as const;
 
 /** Each fall quietly slows the king a little, down to this floor. */
-export const MERCY_STEP = 0.06;
-export const MERCY_FLOOR = 0.64;
+export const MERCY_STEP = 0.08;
+export const MERCY_FLOOR = 0.6;
 /** And leaves one bell already rung on every shield, up to this many. Never more than half. */
 export const MERCY_NOTES = 4;
 /** And after this many, bells stay rung. */
-export const MERCY_HUSH = 3;
+export const MERCY_HUSH = 2;
 /** And after this many, breaking a shield mends all of you, and a bar he has lost stays lost. */
-export const MERCY_WHOLE = 5;
+export const MERCY_WHOLE = 4;

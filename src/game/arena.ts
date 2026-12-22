@@ -287,6 +287,7 @@ export class Arena {
       if (door) put("door", "road", true, b.x, b.y, b.w, b.h, { needs: door.when, way: door });
       else put("block", "road", true, b.x, b.y, b.w, b.h, { bare: b.thorns?.includes("u"), from: b.from });
     }
+    if (p.step) put("step", "road", false, p.step.x, p.step.y, p.step.w, LEDGE_H, { from: FLOOR });
     p.drums?.forEach((d, i) => put("drum", "road", true, d.x, d.y, d.w, d.h, { hits: d.hits, whole: d.hits, marks: count.drums[i] }));
     p.rests.forEach((r, i) => put(`rest${i}`, "road", false, r.needs ? r.x : r.x - r.w / 2, r.y, r.needs ? 0 : r.w, LEDGE_H, { needs: r.needs ?? null, span: r.w }));
     this.bells = this.bells.filter((b) => b.of !== "here" || b.letter);

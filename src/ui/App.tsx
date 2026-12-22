@@ -126,7 +126,7 @@ function Title() {
   return (
     <>
       <p className="premise">
-        Strike in the air, and every hit is the next note.
+        Ring the bells, and each is the next note.
         <br />
         Touch the floor, and the music stops.
       </p>

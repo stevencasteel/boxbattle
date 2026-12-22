@@ -151,9 +151,9 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         hold.push("down");
         downFor--;
       }
-      const notes = g.notes;
+      const { chain } = g;
       tick(hold);
-      if (g.notes > notes) {
+      if (g.chain > chain) {
         bounces++;
         jumpFor = 0;
         press = null;

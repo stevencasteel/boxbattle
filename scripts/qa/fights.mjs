@@ -2,7 +2,7 @@
  * How hard is each fight? Bots of four different abilities have several goes at every one, and this says how
  * often they fall, how long it takes them, and what it was that hurt.
  *
- *   npm run build && npm run qa:fights        [--acts 1,2,3] [--seeds 12] [--skill 0.25,0.5,1,2]
+ *   npm run build && npm run qa:fights        [--acts 1,2,3] [--seeds 12] [--skill 0.12,0.25,0.5,1]
  *
  * Fails if anybody is still there after ten minutes, or if anything throws.
  */
@@ -12,7 +12,7 @@ import { arg, open } from "./browser.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const acts = arg("acts", "1,2,3,4,5,6").split(",").map(Number);
-const skills = arg("skill", "0.25,0.5,1,2").split(",").map(Number);
+const skills = arg("skill", "0.12,0.25,0.5,1").split(",").map(Number);
 const seeds = Number(arg("seeds", "12"));
 const { page, errors, close } = await open();
 const rows = await Promise.all(

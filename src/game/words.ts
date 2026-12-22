@@ -16,7 +16,7 @@ export const LISTENS = ["I know that song.", "Don't play that here.", "Then fart
 
 /** After each fall, as the shutters open. By corner, in order; the last two repeat. */
 export const AFTER_FALL = [
-  ["Count again. Four.", "You lack a point.", "Plain things break plainly.", "Grow a side. It only hurts once."],
+  ["Count your sides. Four.", "You lack a point.", "Plain things break plainly.", "Grow a side. It only hurts once."],
   ["Seven, and you brought four.", "It stopped hurting after five.", "The room was brighter, before.", "Why do you keep standing up?"],
   ["Nothing can reach me here.", "I can hardly see it now.", "Eleven, and still so cold.", "What is there to stand on?"],
 ] as const;
@@ -28,9 +28,9 @@ export const WALK = ["Is it always this bright?", "I came a long way to be here.
 export const SO_IT_ENDS = "So that's how it ends.";
 
 /** The rule, once, in plain words, and then the other half of it when it comes true. */
-export const RULE = "Ring all four bells, and his shield will break.";
+export const RULE = "Ring all three bells, and his shield will break.";
 export const NOW = "Now hit him. Anywhere will do.";
 /** And the first time it comes back. */
-export const AGAIN = "Count again. Five.";
+export const AGAIN = "Count again. Four.";
 /** From the second corner on. */
 export const HUSH = "Here, they fall quiet while you stand.";

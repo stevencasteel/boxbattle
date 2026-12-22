@@ -200,9 +200,9 @@ export class King {
     return this.g.exposed ? spots : aloof;
   }
 
-  /** Getting away from you. It is the one time touching him is free: you hit him, he didn't come at you. */
-  get fleeing(): boolean {
-    return this.darting > 0;
+  /** Getting away from you, or with his shield down and not coming at you. You can't hurt yourself on him then. */
+  get harmless(): boolean {
+    return this.darting > 0 || (this.g.exposed && this.free);
   }
 
   /** Left alone for a moment. */
@@ -399,7 +399,7 @@ export class King {
     lunge: () => this.lunge(1),
     lunges: () => this.lunge(this.act < 5 ? 2 : 3),
     organ: () => this.organ(4, 0.78),
-    chorale: () => this.organ(4, 0.66),
+    chorale: () => this.organ(3, 0.74),
     toss: () => this.toss(3, 2),
     storm: () => this.toss(5, 1),
     fan: () => this.fan(2),
@@ -409,14 +409,19 @@ export class King {
   };
 
   private *brain(first: boolean): Script {
-    const { moves, fury } = ACTS[this.act];
-    yield* this.rest(first ? 0.8 : 0.35);
+    const { moves, fury, meek } = ACTS[this.act];
+    // The first time you ever meet him he gives you a moment to look around.
+    yield* this.rest(first ? (this.act ? 0.8 : 2.4) : 0.35);
     for (;;) {
+      if (meek && this.g.exposed) {
+        yield* this.rest(1.4);
+        continue;
+      }
       // He opens each act with what is new about it, then never repeats himself.
       let pick = moves[0];
       if (!first) {
         const others = (this.g.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== this.last);
-        pick = others[Math.floor(this.g.rand() * others.length)];
+        pick = others[Math.floor(this.g.rand() * others.length)] ?? pick;
       }
       first = false;
       this.last = pick;
@@ -467,13 +472,13 @@ export class King {
     this.sTo = 0.8;
     this.limbTo = 0.55;
     yield* this.warn(0.75, (t) => ({ kind: "gather", t }));
-    const n = [10, 15, 18][this.phase];
+    const n = [8, 15, 18][this.phase];
     const offset = this.g.rand() * TAU;
     for (let w = 0; w < waves; w++) {
       this.burst();
       for (let i = 0; i < n; i++) {
         const a = offset + ((i + (w % 2) * 0.5) / n) * TAU;
-        this.g.shots.push(orb(...this.rim(a), a, [185, 210, 215][this.phase]));
+        this.g.shots.push(orb(...this.rim(a), a, [150, 210, 215][this.phase]));
       }
       this.g.fx.shake(4);
       audio.shot();
@@ -659,7 +664,7 @@ export class King {
       const count = n - (v % 2);
       for (let i = 0; i < count; i++) {
         const b = a + (i / (count - 1) - 0.5) * spread * (count / n);
-        g.shots.push(orb(...this.rim(b), b, 290));
+        g.shots.push(orb(...this.rim(b), b, 255));
       }
       this.stTo = null;
       this.st = 0.22;
@@ -779,7 +784,7 @@ export class King {
     const way = this.g.rand() < 0.5 ? 1 : -1;
     this.spinV = 2.4 * way;
     let a = this.g.rand() * TAU;
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 20; i++) {
       // Two arms: at arm's length one goes by every two and a half seconds, which is three bounces.
       for (let arm = 0; arm < 2; arm++) {
         const b = a + (arm / 2) * TAU;

@@ -1,11 +1,11 @@
 import { save } from "./save";
-import { SCORE, barLength, tone, voice, type Bar, type Mode, type Mood, type Zone } from "./score";
+import { SCORE, barLength, climb, tone, voice, type Bar, type Mode, type Mood, type Zone } from "./score";
 
 /**
  * Everything you hear is made here, as it is needed: plucked strings, a kit, an organ, a stone room.
  * What it plays is in score.ts.
  *
- *   The player is the lead guitar: each strike in the air is the next note of the riff.
+ *   The player has the bells: each is the next note up, and nothing else they strike has one.
  *   The king is the organ: his pipes fire in threes, out of the same eight notes.
  *   The band listens: the longer you stay up, the more of it plays. Land, and it closes back down.
  */
@@ -33,6 +33,8 @@ class Audio {
   private mood: Mood = "title";
   private playing = false;
   private chain = 0;
+  /** The step the tune came in on; -1 if it is about to, -2 if it hasn't been let. */
+  private tune = -2;
   /** What chord we are on, and what chord we will be on shortly. */
   private bars: { t: number; bar: Bar }[] = [{ t: 0, bar: SCORE.title.bars[0] }];
   private echo!: DelayNode;
@@ -331,58 +333,67 @@ class Audio {
     return 60 / SCORE[this.mood].bpm / 4;
   }
 
-  /** The next place on the grid that hasn't gone by. */
-  private grid(t: number): number {
-    const s = this.sixteenth;
-    if (!this.playing) return t + s;
-    return this.nextStep - Math.floor((this.nextStep - t - 0.025) / s) * s;
-  }
-
   private now(): number | null {
     return this.ctx && this.ctx.state === "running" ? this.ctx.currentTime : null;
   }
 
   // --- the player's melody ----------------------------------------------------------------------
 
-  /** Note `i` of the riff, 0 to 7. The second time round, the answer comes an octave up. */
-  note(i: number, round: number, x: number, on: "king" | "bell" | "mote" | "shot" | "point"): void {
+  /**
+   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before. One
+   * that has been rung already only says its own again, quietly.
+   */
+  ring(k: number, n: number, x: number, fresh: boolean): void {
     const t = this.now();
     if (t === null) return;
-    const step = SCORE[this.mood].riff[i] + (round % 2 && i > 3 ? 7 : 0);
-    const bar = this.barAt(t);
-    const at = (d: number) => tone(bar.mode, LEAD, d);
+    const m = this.modeAt(t);
+    const step = climb(this.mood, k, n);
+    const f = tone(m, LEAD, step);
     const out = this.pan(x, this.sfx);
-    // Two strings, a hair apart, for the shimmer. The last note of each half has its octave under it.
-    this.pluck(at(step), t, 0.5, this.lead, 1.3, 0.3);
-    this.pluck(at(step), t + 0.011, 0.2, this.lead, 1.1, 0.2, 1.0035);
-    if (i % 4 === 3) this.pluck(at(step - 7), t, 0.34, this.lead, 1.3, 0.2);
-    if (on === "bell") this.mallet(hz(at(step)), t, 0.09, 1.1, out, 0.5);
-    // The other hand answers on the beat, out of whatever chord the band is on: more of it the longer you
-    // have been up there, and always falling, to leave room for the next one.
-    const answers = Math.min(3, i >> 1);
-    const s = this.sixteenth;
-    const g = this.grid(t);
-    for (let k = 0; k < answers; k++) this.pluck(voice(bar, RHYTHM, 5 - k), g + (k + 1) * 2 * s, 0.17 - k * 0.03, this.lead, s * 1.9, 0.25);
+    if (!fresh) {
+      this.mallet(hz(f), t, 0.07, 0.7, out, 0.3);
+      return;
+    }
+    // Two strings, a hair apart, for the shimmer, and the bell itself on top.
+    this.pluck(f, t, 0.5, this.lead, 1.5, 0.3);
+    this.pluck(f, t + 0.011, 0.2, this.lead, 1.2, 0.2, 1.0035);
+    this.mallet(hz(f), t, 0.16, 1.6, out, 0.5);
+    // Home again. It has its octave under it.
+    if (k === n - 1) this.pluck(tone(m, LEAD, step - 7), t, 0.36, this.lead, 1.6, 0.3);
+  }
+
+  /** Anything else you strike: skin, steel or grit, and no note in it at all. */
+  knock(on: "king" | "mote" | "shot" | "steel", x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
     if (on === "king") {
       this.osc("sine", 170, t, 0.14, this.env(0.5, t, 0.001, 0.13, out), 52);
       this.hiss("bandpass", 2400, 0.8, 0.22, t, 0.001, 0.05, out);
-    } else if (on === "mote") {
-      this.hiss("bandpass", 1500, 1, 0.16, t, 0.001, 0.07, out);
-    } else if (on === "point") {
+    } else if (on === "steel") {
       // Steel on steel.
-      for (const m of [1, 2.76, 5.4]) this.osc("triangle", 620 * m, t, 0.3, this.env(0.13 / m, t, 0.001, 0.28, out));
-      this.hiss("highpass", 3600, 0.7, 0.2, t, 0.001, 0.06, out);
+      for (const m of [1, 2.76, 5.4]) this.osc("triangle", 620 * m, t, 0.12, this.env(0.12 / m, t, 0.001, 0.11, out));
+      this.hiss("highpass", 3600, 0.7, 0.24, t, 0.001, 0.06, out);
+    } else {
+      this.osc("sine", on === "mote" ? 210 : 260, t, 0.1, this.env(on === "mote" ? 0.4 : 0.24, t, 0.001, 0.09, out), 80);
+      this.hiss("bandpass", 1500, 1, on === "mote" ? 0.24 : 0.16, t, 0.001, 0.06, out);
     }
   }
 
-  /** A plate coming off his shield, or going back on: thin glass, and which one it was is how high. */
-  plate(i: number, off: boolean): void {
+  /** A plate coming off his shield. Thin glass. */
+  chip(): void {
     const t = this.now();
     if (t === null) return;
-    const f = this.deg(i + 4, 2);
-    this.mallet(f, t, off ? 0.1 : 0.045, off ? 0.5 : 0.16, this.sfx, off ? 0.5 : 0.1);
-    if (off) this.hiss("highpass", 6200, 0.8, 0.11, t, 0.001, 0.07, this.sfx);
-    else this.hiss("bandpass", 1900, 3, 0.05, t, 0.001, 0.03, this.sfx);
+    this.hiss("highpass", 6200, 0.8, 0.13, t, 0.001, 0.07, this.sfx);
+    this.hiss("bandpass", 4100, 9, 0.12, t + 0.03, 0.001, 0.12, this.sfx);
+  }
+
+  /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out. Always one lower than the last. */
+  quiet(k: number, n: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.mallet(hz(tone(this.modeAt(t), LEAD, climb(this.mood, k, n))), t, 0.05, 0.16, this.sfx, 0.1);
+    this.hiss("bandpass", 1900, 3, 0.05, t, 0.001, 0.03, this.sfx);
   }
 
   /** The last of them. It all goes at once, and the whole band comes in through the gap. */
@@ -398,12 +409,12 @@ class Audio {
     this.hiss("highpass", 3600, 0.6, 0.3, t, 0.001, 0.5, this.sfx, 7800);
   }
 
-  /** It closes round him again: up to a point, and shut. */
+  /** It closes round him again: down, and shut. */
   guard(n: number): void {
     const t = this.now();
     if (t === null) return;
     this.hiss("bandpass", 420, 1.4, 0.3, t, 0.26, 0.08, this.sfx, 3200);
-    for (let i = 0; i < Math.min(n, 11); i++) this.mallet(this.deg(i + 4, 1), t + i * 0.028, 0.06, 0.2, this.sfx, 0.3);
+    for (let i = 0; i < Math.min(n, 11); i++) this.mallet(this.deg(Math.min(n, 11) - i + 3, 1), t + i * 0.028, 0.06, 0.2, this.sfx, 0.3);
     const at = t + 0.32;
     for (const m of [1, 1.5, 2.76]) this.osc("triangle", 196 * m, at, 0.5, this.env(0.15 / m, at, 0.001, 0.42, this.sfx));
     this.osc("sine", 120, at, 0.3, this.env(0.4, at, 0.002, 0.26, this.sfx), 48);
@@ -447,16 +458,6 @@ class Audio {
     this.hiss("highpass", 6000, 0.5, 0.06, t, 0.004, 0.4, this.sfx);
   }
 
-  /** One to go. */
-  ready(): void {
-    const t = this.now();
-    if (t === null) return;
-    const m = this.modeAt(t);
-    const g = this.grid(t);
-    const s = this.sixteenth;
-    [11, 14, 16].forEach((d, i) => this.mallet(hz(tone(m, LEAD, d)), g + i * s, 0.06, 0.3, this.sfx, 0.4));
-  }
-
   private hush(to: number, s: number): void {
     const t = this.ctx!.currentTime;
     this.duck.gain.cancelScheduledValues(t);
@@ -465,16 +466,14 @@ class Audio {
     this.duck.gain.linearRampToValueAtTime(1, t + s);
   }
 
-  /** The melody falls off: two damped steps down from wherever it had got to. */
-  dropped(n: number): void {
+  /** `k` bells, and you came down, and they have all to be rung again: two damped steps from wherever it had got to. */
+  dropped(k: number, n: number): void {
     const t = this.now();
-    if (t === null || n < 2) return;
-    // Fingers off the strings: two dead notes on the way down.
-    const { riff } = SCORE[this.mood];
-    const from = riff[(n - 1) % 8];
+    if (t === null || k < 2) return;
+    const from = climb(this.mood, k - 1, n);
     const m = this.modeAt(t);
-    this.pluck(tone(m, LEAD, from - 7), t, 0.24, this.lead, 0.05);
-    this.pluck(tone(m, LEAD, from - 9), t + 0.09, 0.24, this.lead, 0.05);
+    this.pluck(tone(m, LEAD, from - 2), t, 0.24, this.lead, 0.05);
+    this.pluck(tone(m, LEAD, from - 4), t + 0.09, 0.24, this.lead, 0.05);
   }
 
   // --- the player's body --------------------------------------------------------------------------
@@ -711,6 +710,12 @@ class Audio {
     this.applyMood();
   }
 
+  /** His shield is down, and the band has the tune until it is up again. */
+  solo(on: boolean): void {
+    if (on === this.tune >= -1) return;
+    this.tune = on ? -1 : -2;
+  }
+
   /** The band opens up as the chain climbs and closes when it breaks. */
   setChain(n: number): void {
     if (n === this.chain) return;
@@ -765,6 +770,14 @@ class Audio {
     const cell = z.tap[eighth];
     if (s % 2 === 0 && cell !== null) this.pluck(voice(bar, RHYTHM, cell), t, accent ? 0.42 : 0.3, tap, six * (z.tap[eighth + 1] === null ? 4 : 2.6));
     else if (s % 2 === 1 && high && cell !== null && this.mood !== "home") this.pluck(voice(bar, RHYTHM, (cell + 2) % 6), t, 0.16, tap, six * 0.9);
+
+    // The tune, over all of it, on the beat your foot is on.
+    if (this.tune > -2 && step % 4 === 0) {
+      if (this.tune < 0 || this.tune > step) this.tune = step;
+      const f = tone(bar.mode, LEAD, z.riff[((step - this.tune) / 4) % 8]);
+      this.pluck(f, t, 0.34, this.lead, six * 4.5, 0.3);
+      this.pluck(f, t + 0.011, 0.14, this.lead, six * 4, 0.2, 1.0035);
+    }
 
     // The chord, once, let ring. Then one push on the way out of the bar.
     if (s === 0) {

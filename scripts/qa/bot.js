@@ -4,13 +4,15 @@
  * lapses.
  *
  * `skill` is about how often it notices, how quickly it swings, how well it aims, and how long ago everything
- * it can see really was: 0.25 is somebody on their first evening with it, 0.5 has the hang of it, 1 is
+ * it can see really was: 0.12 has only just put a hand on the keys, 0.25 is somebody on their first evening with it, 0.5 has the hang of it, 1 is
  * comfortable, 2 is good. It is a model, not a person.
  */
 window.makeBot = (skill = 1) => {
   const g = window.__BOX__.game;
-  const LATE = { 0.25: 19, 0.5: 14, 1: 9, 2: 5 }[skill] ?? 9;
-  const OFF = { 0.25: 26, 0.5: 18, 1: 11, 2: 6 }[skill] ?? 11;
+  const LATE = { 0.12: 26, 0.25: 19, 0.5: 14, 1: 9, 2: 5 }[skill] ?? 9;
+  const OFF = { 0.12: 36, 0.25: 26, 0.5: 18, 1: 11, 2: 6 }[skill] ?? 11;
+  // Nobody dozes off, or gives up swinging, however new they are.
+  skill = Math.max(skill, 0.2);
   let swing = 0;
   let jump = 0;
   let dash = 0;
@@ -118,8 +120,8 @@ window.makeBot = (skill = 1) => {
         else if (hy < -hr) held.push("up");
       }
     }
-    if (g.notes !== last) {
-      last = g.notes;
+    if (g.notes + g.chain !== last) {
+      last = g.notes + g.chain;
       aim = off();
     }
     if (dodge && dash <= 0) {
