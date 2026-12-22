@@ -6,8 +6,14 @@ import { FLOOR, L, R, SIDE, SIZE, T } from "./tuning";
  * The four sides of the world: up, right, down, left. Coordinates are those of the corner the side
  * leaves from; the corner it arrives at is one SIDE away.
  *
- * Three stretches to a side, a ledge to breathe on between them. Each stretch has one idea in it, and
- * the ideas are all the same idea: the thing that would hurt you is the thing you stand on.
+ * A side is a few stretches with a ledge to breathe on between them, and a stretch is about ten seconds.
+ * Each road has one thing to teach, and goes about it the same way every time: here it is, with nothing to
+ * be afraid of; here it is again, with thorns beside it; here is something you didn't know about it; now
+ * all of that at once.
+ *
+ * The spacing comes from REACH in tuning.ts. From one bell to the next is about half of what a bounce can
+ * do and never more than three quarters, so the second jump and the dash are always spare. And nothing
+ * sharp hangs where a bounce would throw you if you did nothing: danger is beside the way, not across it.
  */
 
 /** A face with thorns on it: which way they point. */
@@ -21,6 +27,8 @@ interface Block {
   h: number;
   /** Which of its faces are covered. */
   thorns?: string;
+  /** Slides up into place from here when the road opens. */
+  from?: number;
 }
 
 interface Strip {
@@ -45,7 +53,7 @@ export interface WheelDef {
   ph: number;
 }
 
-/** He is up ahead, dropping things. */
+/** He is up ahead, dropping things: one to a bounce, so if you keep going there is always another. */
 export interface Stream {
   x: number;
   y: number;
@@ -86,68 +94,79 @@ export interface Path {
   lines: readonly (string | null)[];
 }
 
+/** Bounce, and keep going. Then: a saw is only a bell that moves. */
 const UP: Path = {
   dx: 0,
   dy: -1,
   mood: "up",
-  from: { x: 212, y: FLOOR - 20 },
-  themes: [THEMES.up, THEMES.upB, THEMES.upC, THEMES.up],
+  from: { x: 500, y: 755 },
+  themes: [THEMES.up, THEMES.up, THEMES.upB, THEMES.upB, THEMES.upC],
   bells: [
-    // A ladder, and nothing on it bites.
-    { x: 610, y: 560 },
-    { x: 440, y: 370 },
-    { x: 600, y: 180 },
-    { x: 400, y: -10 },
-    { x: 560, y: -180 },
-    // Switchbacks.
-    { x: 740, y: -500 },
-    { x: 580, y: -760 },
-    { x: 270, y: -790 },
-    { x: 420, y: -1040 },
-    { x: 730, y: -1070 },
-    // Through the middle of the clockwork.
-    { x: 500, y: -1650 },
-    { x: 500, y: -1840 },
-    { x: 500, y: -2020 },
-    // The way in.
-    { x: 500, y: -3060 },
+    // A ladder over solid ground.
+    { x: 500, y: 650 },
+    { x: 640, y: 540 },
+    { x: 500, y: 430 },
+    { x: 360, y: 320 },
+    { x: 480, y: 210 },
+    { x: 620, y: 110 },
+    // The same ladder, between thorns. Up through the first gap, across, and up through the second.
+    { x: 640, y: -70 },
+    { x: 770, y: -170 },
+    { x: 780, y: -280 },
+    { x: 740, y: -390 },
+    { x: 590, y: -480 },
+    { x: 430, y: -570 },
+    { x: 280, y: -660 },
+    { x: 220, y: -770 },
+    { x: 220, y: -880 },
+    { x: 310, y: -980 },
+    // Every other rung is a saw, right and then left.
+    { x: 620, y: -1170 },
+    { x: 620, y: -1380 },
+    { x: 620, y: -1590 },
+    // Both.
+    { x: 640, y: -1790 },
+    { x: 800, y: -1890 },
+    { x: 800, y: -1995 },
+    { x: 580, y: -2180 },
+    { x: 430, y: -2270 },
+    // Eight in a row, and nothing in the way. A phrase, for getting this far.
+    { x: 440, y: -2460 },
+    { x: 590, y: -2550 },
+    { x: 700, y: -2645 },
+    { x: 590, y: -2740 },
+    { x: 440, y: -2830 },
+    { x: 330, y: -2920 },
+    { x: 440, y: -3010 },
+    { x: 570, y: -3080 },
   ],
   blocks: [
-    { x: L, y: -660, w: 600, h: 60, thorns: "udr" },
-    { x: 360, y: -930, w: 600, h: 60, thorns: "udl" },
-    { x: L, y: -1200, w: 600, h: 60, thorns: "udr" },
-    // The clock case.
-    { x: L, y: -2190, w: 190, h: 730, thorns: "r" },
-    { x: R - 190, y: -2190, w: 190, h: 730, thorns: "l" },
-    // Two lanes. Pick one.
-    { x: 465, y: -2900, w: 70, h: 330, thorns: "udlr" },
-    { x: L, y: -2880, w: 150, h: 330, thorns: "ur" },
-    { x: R - 150, y: -2880, w: 150, h: 330, thorns: "ul" },
+    // Nothing to fall into yet.
+    { x: 385, y: FLOOR, w: 230, h: 200, from: FLOOR + 140 },
+    { x: L, y: -290, w: 500, h: 60, thorns: "udr" },
+    { x: 460, y: -890, w: 500, h: 60, thorns: "udl" },
+    { x: L, y: -2130, w: 440, h: 60, thorns: "udr" },
   ],
   wheels: [
-    { x: 810, y: -630, r: 32, ax: 95, w: 2, ph: 0 },
-    { x: 190, y: -900, r: 32, ax: 95, w: 2, ph: 1.6 },
-    { x: 810, y: -1170, r: 32, ax: 95, w: 2, ph: 3.2 },
-    ...[0, 1, 2].map((i) => ({ x: 500, y: -1650, r: 30, orbit: 160, w: 1.15, ph: (i / 3) * Math.PI * 2 })),
-    ...[0, 1, 2].map((i) => ({ x: 500, y: -2020, r: 30, orbit: 160, w: -1.15, ph: (i / 3) * Math.PI * 2 + 0.5 })),
-  ],
-  streams: [
-    { x: 330, y: -3010, vx: 0, vy: 175, every: 1.15, ph: 0, leg: 3 },
-    { x: 670, y: -3010, vx: 0, vy: 175, every: 1.15, ph: 0.57, leg: 3 },
+    { x: 780, y: -1275, r: 32, ax: 26, w: 1.1, ph: 0 },
+    { x: 450, y: -1485, r: 32, ax: 44, w: 1.1, ph: 2 },
+    { x: 620, y: -2080, r: 32, ax: 34, w: 1.2, ph: 0 },
   ],
   rests: [
-    { x: 500, y: -340, w: 230 },
-    { x: 500, y: -1350, w: 230 },
-    { x: 500, y: -2300, w: 230 },
+    { x: 420, y: 20, w: 260 },
+    { x: 480, y: -1080, w: 250 },
+    { x: 440, y: -1690, w: 250 },
+    { x: 290, y: -2370, w: 250 },
   ],
   perches: [
-    { x: 700, y: -60 },
-    { x: 500, y: -1240 },
-    { x: 500, y: -2200 },
-    { x: 500, y: -3100 },
+    { x: 300, y: -480 },
+    { x: 240, y: -1420 },
+    { x: 200, y: -1700 },
+    { x: 300, y: -2060 },
+    { x: 760, y: -2900 },
     { x: 500, y: -3660 },
   ],
-  lines: ["You can't follow me up here.", null, "I said you can't."],
+  lines: ["You can't follow me up here.", null, "I said you can't.", null],
 };
 
 /** A pair of teeth with a gap between them, from `top` to `bottom`. */
@@ -156,6 +175,7 @@ const gate = (x: number, top: number, bottom: number): Block[] => [
   { x, y: bottom, w: 56, h: SIZE + 60 - bottom, thorns: "ulr" },
 ];
 
+/** The same bounce, sideways. Then: what he throws at you is a bell that comes to meet you. */
 const RIGHT: Path = {
   dx: 1,
   dy: 0,
@@ -163,45 +183,40 @@ const RIGHT: Path = {
   from: { x: 900, y: FLOOR - 20 },
   themes: [THEMES.right, THEMES.rightB, THEMES.right],
   bells: [
-    { x: 1080, y: 720 },
-    { x: 1290, y: 690 },
-    { x: 1500, y: 660 },
-    { x: 3760, y: 690 },
-    { x: 3970, y: 690 },
+    // Stepping stones. The first few have the ground still under them.
+    { x: 1060, y: 780 },
+    { x: 1220, y: 760 },
+    { x: 1385, y: 780 },
+    { x: 1550, y: 760 },
+    { x: 1710, y: 780 },
+    // Through three gates.
+    { x: 2050, y: 710 },
+    { x: 2240, y: 690 },
+    { x: 2390, y: 590 },
+    { x: 2790, y: 720 },
+    // Out over nothing, and then in under the ceiling.
+    { x: 3200, y: 760 },
+    { x: 3700, y: 770 },
+    { x: 3880, y: 740 },
+    { x: 4060, y: 760 },
   ],
-  blocks: [
-    { x: 1150, y: T, w: 90, h: 460, thorns: "dlr" },
-    ...gate(1370, 330, 610),
-    { x: 1600, y: T, w: 90, h: 460, thorns: "dlr" },
-    ...gate(2010, 440, 690),
-    ...gate(2250, 280, 530),
-    ...gate(2490, 480, 730),
-    ...gate(2730, 300, 550),
-    // A low ceiling.
-    { x: 3260, y: T, w: 460, h: 330, thorns: "dlr" },
-  ],
-  wheels: [
-    { x: 2158, y: 560, r: 32, ay: 130, w: 1.8, ph: 0 },
-    { x: 2398, y: 510, r: 32, ay: 130, w: 1.8, ph: 2.1 },
-    { x: 2638, y: 520, r: 32, ay: 130, w: 1.8, ph: 4.2 },
-  ],
-  streams: [
-    { x: 3900, y: 720, vx: -250, vy: 0, every: 1.2, ph: 0, leg: 2 },
-    { x: 3900, y: 630, vx: -250, vy: 0, every: 1.2, ph: 0.6, leg: 2 },
-  ],
+  blocks: [{ x: R, y: FLOOR, w: 480, h: 200, from: FLOOR + 140 }, ...gate(2130, 330, 800), ...gate(2470, 230, 700), ...gate(2690, 230, 840), { x: 3300, y: T, w: 340, h: 320, thorns: "dlr" }],
+  wheels: [{ x: 2600, y: 640, r: 32, ay: 40, w: 1.2, ph: 0 }],
+  streams: [{ x: 3780, y: 750, vx: -170, vy: 0, every: 0.8, ph: 0, leg: 2 }],
   rests: [
-    { x: 1810, y: 770, w: 170 },
-    { x: 2990, y: 770, w: 170 },
+    { x: 1850, y: 800, w: 240 },
+    { x: 2980, y: 800, w: 230 },
   ],
   perches: [
-    { x: 1820, y: 480 },
-    { x: 2990, y: 500 },
-    { x: 3950, y: 560 },
+    { x: 1850, y: 430 },
+    { x: 2990, y: 460 },
+    { x: 3950, y: 520 },
     { x: 4500, y: 420 },
   ],
   lines: ["There is always farther.", "Why are you still in tune?"],
 };
 
+/** Falling, slowly enough to look around. The ground is not what hurts any more. */
 const DOWN: Path = {
   dx: 0,
   dy: 1,
@@ -210,42 +225,40 @@ const DOWN: Path = {
   themes: [THEMES.down, THEMES.downB, THEMES.morning],
   bells: [],
   blocks: [
-    // Shelves.
-    { x: L, y: 1380, w: 600, h: 60, thorns: "ud" },
-    { x: 360, y: 1700, w: 600, h: 60, thorns: "ud" },
-    { x: L, y: 2020, w: 600, h: 60, thorns: "ud" },
+    // Shelves you can stand on, with something to jump before the way down.
+    { x: 340, y: 1340, w: 620, h: 60 },
+    { x: L, y: 1760, w: 620, h: 60 },
+    { x: 340, y: 2180, w: 620, h: 60 },
     // The chute.
-    { x: L, y: 2500, w: 300, h: 640, thorns: "u" },
-    { x: R - 300, y: 2500, w: 300, h: 640, thorns: "u" },
+    { x: L, y: 2800, w: 230, h: 680, thorns: "u" },
+    { x: R - 230, y: 2800, w: 230, h: 680, thorns: "u" },
   ],
   strips: [
-    { x: L + 300, y: 2600, w: THORN, h: 160, way: "r" },
-    { x: R - 300 - THORN, y: 2760, w: THORN, h: 160, way: "l" },
-    { x: L + 300, y: 2920, w: THORN, h: 160, way: "r" },
+    { x: 450, y: 1340 - THORN, w: 110, h: THORN, way: "u" },
+    { x: 440, y: 1760 - THORN, w: 110, h: THORN, way: "u" },
   ],
   wheels: [
-    { x: 810, y: 2050, r: 32, ax: 95, w: 1.9, ph: 0 },
-    { x: 500, y: 2590, r: 32, ax: 100, w: 2, ph: 0 },
-    { x: 500, y: 2750, r: 32, ax: 100, w: 2, ph: 2.1 },
-    { x: 500, y: 2910, r: 32, ax: 100, w: 2, ph: 4.2 },
-    { x: 500, y: 3070, r: 32, ax: 100, w: 2, ph: 6.3 },
+    { x: 600, y: 2150, r: 32, ax: 110, w: 1.3, ph: 0 },
+    { x: 390, y: 2900, r: 32, ax: 96, w: 1.5, ph: 0 },
+    { x: 610, y: 3130, r: 32, ax: 96, w: 1.5, ph: 2 },
+    { x: 390, y: 3360, r: 32, ax: 96, w: 1.5, ph: 4 },
   ],
   shed: [
-    { x: 620, y: 1570 },
-    { x: 400, y: 1890 },
-    // All the rest of him: eight, which is a phrase.
-    { x: 610, y: 3560 },
-    { x: 390, y: 3700 },
-    { x: 640, y: 3850 },
-    { x: 360, y: 3990 },
-    { x: 600, y: 4140 },
-    { x: 400, y: 4280 },
-    { x: 620, y: 4430 },
-    { x: 440, y: 4580 },
+    { x: 260, y: 1600 },
+    { x: 740, y: 2020 },
+    // All the rest of him: eight, which is a phrase. There is a way straight down between them.
+    { x: 610, y: 3950 },
+    { x: 390, y: 4050 },
+    { x: 610, y: 4150 },
+    { x: 390, y: 4250 },
+    { x: 610, y: 4350 },
+    { x: 390, y: 4450 },
+    { x: 610, y: 4550 },
+    { x: 390, y: 4650 },
   ],
   rests: [
-    { x: 660, y: 2280, w: 230 },
-    { x: 500, y: 3320, w: 190 },
+    { x: 190, y: 2480, w: 270 },
+    { x: 500, y: 3640, w: 240 },
   ],
   perches: [],
   lines: ["I thought more would be warmer.", "It wasn't."],
@@ -257,7 +270,7 @@ const HOME: Path = {
   mood: "home",
   from: { x: 500, y: FLOOR - 20 },
   themes: [THEMES.light],
-  bells: Array.from({ length: 13 }, (_, i) => ({ x: 560 - i * 250, y: 720 - (i % 4) * 34 })),
+  bells: Array.from({ length: 13 }, (_, i) => ({ x: 560 - i * 250, y: 770 - (i % 4) * 28 })),
   blocks: [{ x: R - SIDE, y: FLOOR, w: SIDE - R + L, h: 200 }],
   wheels: [],
   rests: [],
@@ -280,6 +293,15 @@ export const strips = (p: Path): Strip[] => [
     }),
   ),
 ];
+
+/** What there is to stand on or bounce off on one stretch of a road, in the order you come to it. */
+export function way(p: Path, leg: number): { x: number; y: number }[] {
+  const along = (q: { x: number; y: number }) => q.x * p.dx + q.y * p.dy;
+  const from = leg ? p.rests[leg - 1] : p.from;
+  const to = p.rests[leg];
+  const between = [...p.bells, ...p.wheels].filter((q) => along(q) > along(from) + 20 && (!to || along(q) < along(to) + 10));
+  return [from, ...between.sort((a, b) => along(a) - along(b)), ...(to ? [to] : [])];
+}
 
 /** Where a wheel is, `t` seconds in. */
 export function wheelAt(w: WheelDef, t: number): [number, number] {

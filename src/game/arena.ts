@@ -70,6 +70,8 @@ export interface Bell {
   ring: number;
   /** Seconds until it can ring again. */
   rest: number;
+  /** How long that was to begin with. */
+  spent: number;
   /** 0 to 1 as it arrives; below zero it is still waiting to. */
   born: number;
   /** Pendulum for bells, wobble for letters. */
@@ -94,6 +96,7 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   letter,
   ring: 0,
   rest: 0,
+  spent: 1,
   born,
   a: 0,
   av: 0,
@@ -200,10 +203,10 @@ export class Arena {
 
   /** Lay the road out of this corner, and the next corner at the end of it. */
   pave(p: Path, next: Layout | null): void {
-    const put = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number, more?: { glide?: number; sinks?: boolean; bare?: boolean }) =>
-      this.slabs.push({ id, solid, x, y, w, h, tx: x, ty: y, tw: w, dx: 0, glide: more?.glide ?? 0, sinks: more?.sinks ?? false, sunk: 0, loaded: false, t: 0, delay: 0, leaving: false, dip: 0, dipV: 0, of, bare: more?.bare ?? false });
+    const put = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number, more?: { glide?: number; sinks?: boolean; bare?: boolean; from?: number }) =>
+      this.slabs.push({ id, solid, x, y: more?.from ?? y, w, h, tx: x, ty: y, tw: w, dx: 0, glide: more?.glide ?? 0, sinks: more?.sinks ?? false, sunk: 0, loaded: false, t: 0, delay: 0, leaving: false, dip: 0, dipV: 0, of, bare: more?.bare ?? false });
     this.t = 0;
-    for (const b of p.blocks) put("block", "road", true, b.x, b.y, b.w, b.h, { bare: b.thorns?.includes("u") });
+    for (const b of p.blocks) put("block", "road", true, b.x, b.y, b.w, b.h, { bare: b.thorns?.includes("u"), from: b.from });
     p.rests.forEach((r, i) => put(`rest${i}`, "road", false, r.x - r.w / 2, r.y, r.w, LEDGE_H));
     this.bells = this.bells.filter((b) => b.of !== "here" || b.letter);
     for (const b of p.bells) this.bells.push({ ...bell(b.x, b.y, 46, null, -0.4), hook: b.y - 74, of: "road" });
@@ -255,6 +258,11 @@ export class Arena {
 
   clear(): void {
     this.slabs.length = this.bells.length = this.thorns.length = this.wheels.length = 0;
+  }
+
+  /** Take down the bells on the road that are no use any more. */
+  leave(done: (b: Bell) => boolean): void {
+    this.bells = this.bells.filter((b) => b.of !== "road" || !done(b));
   }
 
   /** Forget the road. */

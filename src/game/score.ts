@@ -4,143 +4,158 @@
  * He counts in his points: five of them is 5/4, seven is 7/8, eleven is 11/8. When he is a square again
  * the music is in four, in one plain key, for the first and only time.
  *
- * Nothing here rises just because you do. Each place has a riff of eight notes, wide and crooked, the
- * kind that is tapped on a guitar neck with both hands; every strike plays the next one, in whatever
- * mode the band has just moved to. The organ pipes stand as tall as those notes are high, so the
- * skyline behind the fight is the tune you are about to play.
+ * There is one tune in the game. You play it: eight notes, four and then nearly the same four again, and
+ * every strike is the next one. The title teaches it, the first fight is it in five, the last fight is it
+ * in the minor, and at the end it is let come home. Between those, each place has a tune of its own made
+ * the same way, small enough to know by the second time round.
+ *
+ * So that it stays a tune, a place has one home note and never leaves it. What moves is the chord and the
+ * mode underneath: major to minor to Phrygian and back, over the same home, so the same eight notes keep
+ * being looked at in another light. And under every odd bar there is an even beat that doesn't stop.
+ *
+ * The organ pipes stand as tall as the notes are high, so the skyline behind the fight is the tune you
+ * are about to play.
  */
 export interface Mode {
-  /** Pitch class of the root, C = 0. */
+  /** Pitch class of the home note, C = 0. */
   root: number;
   scale: readonly number[];
 }
 
-const [C, Db, D, Eb, E, F, , G, Ab, A, Bb] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const [D, E, F, G, A] = [2, 4, 5, 7, 9];
 
-const on = (scale: readonly number[]) => (root: number): Mode => ({ root, scale });
-const lydian = on([0, 2, 4, 6, 7, 9, 11]);
-const lydianDominant = on([0, 2, 4, 6, 7, 9, 10]);
-const lydianAugmented = on([0, 2, 4, 6, 8, 9, 11]);
-const dorianSharp4 = on([0, 2, 3, 6, 7, 9, 10]);
-const mixolydianFlat6 = on([0, 2, 4, 5, 7, 8, 10]);
-const dorian = on([0, 2, 3, 5, 7, 9, 10]);
-const ionian = on([0, 2, 4, 5, 7, 9, 11]);
-const mixolydian = on([0, 2, 4, 5, 7, 9, 10]);
-const aeolian = on([0, 2, 3, 5, 7, 8, 10]);
+const lydian = [0, 2, 4, 6, 7, 9, 11];
+const ionian = [0, 2, 4, 5, 7, 9, 11];
+const mixolydian = [0, 2, 4, 5, 7, 9, 10];
+const mixolydianFlat6 = [0, 2, 4, 5, 7, 8, 10];
+const dorian = [0, 2, 3, 5, 7, 9, 10];
+const aeolian = [0, 2, 3, 5, 7, 8, 10];
+const phrygian = [0, 1, 3, 5, 7, 8, 10];
+
+/** A bar: which step of which mode its chord is built on. */
+export interface Bar {
+  mode: Mode;
+  on: number;
+}
+const bars = (root: number, ...list: [number, readonly number[]][]): Bar[] => list.map(([on, scale]) => ({ on, mode: { root, scale } }));
 
 export interface Zone {
   bpm: number;
   /** One bar in sixteenths, cut where the accents fall. */
   groups: readonly number[];
-  /** One mode to a bar. */
-  bars: readonly Mode[];
-  /** The player's eight notes, in steps of whatever mode is sounding. */
+  /** One chord to a bar. */
+  bars: readonly Bar[];
+  /** The player's eight notes, in steps of the mode from the home note. */
   riff: readonly number[];
-  /** The second guitar. Its length never divides the bar, so it lands somewhere new every time. */
+  /**
+   * The second guitar, one bar in eighths: which note of the chord, low to high, or a rest. The same shape
+   * every bar. The gaps are where the player goes.
+   */
   tap: readonly (number | null)[];
   /** Kick, snare, ghost. */
   kit: string;
 }
 
+const _ = null;
+const THEME = [4, 7, 9, 8, 4, 7, 11, 9] as const;
+
 const TITLE: Zone = {
   bpm: 126,
   groups: [6, 6, 4],
-  bars: [lydian(F), dorian(D), lydian(Ab), lydian(Bb)],
-  riff: [0, 4, 2, 6, 4, 9, 7, 11],
-  tap: [0, 4, 7, 9, 4, 7],
-  kit: "k..g..k.s..g..g.",
+  bars: bars(F, [0, lydian], [6, mixolydian], [5, lydian], [3, ionian]),
+  riff: THEME,
+  tap: [0, 1, 3, 4, 3, 1, 5, 3],
+  kit: "k..g..kgs..gk.g.",
 };
 
-/** Five. Lydian, sliding down in whole steps, with a crooked turnaround. */
+/** Five: a bar of four that takes one more step. */
 const ONE: Zone = {
   bpm: 148,
   groups: [6, 6, 4, 4],
-  bars: [lydian(F), lydian(Eb), lydian(Db), lydianDominant(C)],
-  riff: [0, 4, 8, 5, 2, 6, 10, 7],
-  tap: [0, 4, 6, 8, null, 9, 6],
-  kit: "k..g..k..g..s..gk.s.",
+  bars: bars(F, [0, lydian], [5, lydian], [6, mixolydian], [3, ionian]),
+  riff: THEME,
+  tap: [0, 1, 3, 4, 3, 1, 5, 3, 4, _],
+  kit: "k..gs.kg.gk.s.g.k.gg",
 };
 
-/** Five again, and every bar a minor third higher than the last. It never gets there. */
+/** Five again. The chords climb, and each one is borrowed from somewhere darker than the last. */
 const UP: Zone = {
-  bpm: 152,
-  groups: [4, 6, 4, 6],
-  bars: [lydian(Db), lydian(E), lydian(G), lydian(Bb)],
-  riff: [0, 3, 7, 4, 8, 5, 9, 13],
-  tap: [0, 4, 2, 6, 4, 8, null],
-  kit: "k..gs..k.gk..gs.gk.g",
+  bpm: 148,
+  groups: [4, 4, 4, 4, 4],
+  bars: bars(G, [0, ionian], [2, aeolian], [3, ionian], [5, aeolian]),
+  riff: [2, 4, 7, 4, 2, 4, 8, 9],
+  tap: [0, 3, 1, 4, 3, 5, 4, _, 3, 1],
+  kit: "k.g.s.gkk.g.s.g.k.gs",
 };
 
-/** Seven. Modes of the melodic and harmonic minor, none of which will say if they are happy. */
+/** Seven, in Dorian: four and a bit less than four. */
 const TWO: Zone = {
-  bpm: 156,
-  groups: [4, 4, 6],
-  bars: [dorianSharp4(D), lydianAugmented(Bb), mixolydianFlat6(G), lydianDominant(A)],
-  riff: [7, 2, 9, 4, 1, 8, 5, 11],
-  tap: [0, 6, 4, 9, 1],
-  kit: "k.gks..gk.s.gg",
+  bpm: 152,
+  groups: [4, 6, 4],
+  bars: bars(D, [0, dorian], [3, dorian], [6, dorian], [5, aeolian]),
+  riff: [7, 4, 5, 3, 7, 4, 9, 8],
+  tap: [0, 3, 1, 4, _, 3, 5],
+  kit: "k..gs..gk.s.gg",
 };
 const TWO_B: Zone = {
   ...TWO,
-  groups: [6, 4, 4],
-  bars: [mixolydianFlat6(E), dorianSharp4(G), lydianAugmented(Eb), lydianDominant(Db)],
-  riff: [4, 11, 2, 8, 5, 12, 6, 1],
-  tap: [4, 0, 8, 4, 11, 6, 9, 2, 5],
-  kit: "k..k.gs.gk.gs.",
+  bars: bars(D, [5, aeolian], [6, dorian], [0, dorian], [3, dorian]),
+  riff: [4, 5, 7, 4, 4, 5, 9, 8],
+  tap: [5, 3, 4, 1, _, 3, 0],
 };
 
-/** Seven, falling by minor thirds: the way up, turned round, at a run. */
+/** Seven, at a run. */
 const RIGHT: Zone = {
-  bpm: 160,
-  groups: [6, 4, 4],
-  bars: [lydian(Bb), lydian(G), lydian(E), lydian(Db)],
-  riff: [5, 9, 4, 8, 3, 10, 6, 12],
-  tap: [7, 4, 9, 4, 11, 4, 8, 4, 6],
-  kit: "k..k.gs.gk..s.",
+  bpm: 148,
+  groups: [4, 4, 6],
+  bars: bars(A, [0, mixolydian], [6, mixolydian], [3, ionian], [5, aeolian]),
+  riff: [4, 5, 7, 4, 4, 5, 9, 7],
+  tap: [0, 1, 3, 1, 4, 3, 1],
+  kit: "k.g.s.k.k.s.g.",
 };
 
-/** Eleven. Lydian augmented in major thirds: three roots, equally far apart, and no way home from any. */
+/** Eleven: four, four and three. Minor, until the last bar turns its face to the light and is no happier. */
 const THREE: Zone = {
-  bpm: 160,
-  groups: [6, 6, 4, 6],
-  bars: [lydianAugmented(E), lydianAugmented(C), lydianAugmented(Ab), dorianSharp4(F)],
-  riff: [11, 4, 9, 2, 12, 5, 8, 0],
-  tap: [0, 5, 10, 3, 8],
-  kit: "k..g.ks..k.gk.gks.g.sg",
+  bpm: 154,
+  groups: [4, 4, 4, 4, 6],
+  bars: bars(E, [0, aeolian], [5, aeolian], [3, aeolian], [0, mixolydianFlat6]),
+  riff: [0, 4, 8, 7, 0, 4, 9, 8],
+  tap: [0, 1, 3, 4, _, 3, 1, 5, 4, 3, 1],
+  kit: "k..gs.kg.gk.s.g.k.gs.g",
 };
+/** The same shape, upside down. */
 const THREE_B: Zone = {
   ...THREE,
-  groups: [4, 6, 6, 6],
-  bars: [lydianAugmented(Eb), dorianSharp4(A), lydianAugmented(G), dorianSharp4(Db)],
-  riff: [3, 10, 0, 7, 13, 6, 9, 4],
-  tap: [8, 3, 10, 5, 0, 6, 11],
+  bars: bars(E, [5, aeolian], [2, aeolian], [0, aeolian], [3, dorian]),
+  riff: [9, 8, 4, 7, 9, 8, 4, 0],
+  tap: [5, 4, 3, 1, _, 4, 3, 0, 1, 3, 4],
 };
+/** The tune from the title, in the minor, as fast as he can stand. */
 const THREE_C: Zone = {
   ...THREE,
-  bpm: 168,
-  groups: [6, 4, 6, 6],
-  bars: [dorianSharp4(E), dorianSharp4(G), dorianSharp4(Bb), dorianSharp4(Db)],
-  riff: [13, 2, 11, 4, 9, 0, 12, 6],
-  tap: [0, 7, 3, 10, 5, 12, 8, 1, 6],
+  bpm: 164,
+  bars: bars(E, [0, dorian], [5, aeolian], [3, dorian], [1, phrygian]),
+  riff: THEME,
+  tap: [0, 1, 3, 4, 3, 1, 5, 3, 4, 3, _],
 };
 
-/** Eleven, and the floor goes out from under it a semitone at a time. */
+/** Eleven, and the bass goes down the stairs. */
 const DOWN: Zone = {
-  bpm: 172,
-  groups: [4, 6, 6, 6],
-  bars: [lydian(E), lydian(Eb), lydian(D), lydian(Db)],
-  riff: [13, 9, 11, 7, 10, 5, 7, 2],
-  tap: [12, 9, 7, 4, 11, 8, 6],
-  kit: "k.k.s.g.k.k.g.s.g.k.sg",
+  bpm: 148,
+  groups: [4, 4, 4, 4, 6],
+  bars: bars(E, [0, ionian], [6, mixolydian], [5, aeolian], [4, mixolydian]),
+  riff: [11, 9, 8, 7, 9, 8, 7, 4],
+  tap: [5, 4, 3, 1, _, 5, 4, 3, _, 1, 0],
+  kit: "k...s.g.k...s.g.k.gs..",
 };
 
 /** Four. F, and nothing but F. */
 const HOME: Zone = {
   bpm: 100,
   groups: [6, 6, 4],
-  bars: [ionian(F), mixolydian(C), aeolian(D), lydian(Bb)],
-  riff: [2, 6, 4, 9, 6, 11, 13, 16],
-  tap: [0, 4, 7, 9, 4, 11, 9, 7],
+  bars: bars(F, [0, ionian], [5, ionian], [3, ionian], [0, ionian]),
+  riff: [4, 7, 9, 8, 4, 7, 11, 14],
+  tap: [0, 1, 3, 4, 3, 1, 5, 4],
   kit: "k.......s..g..g.",
 };
 
@@ -162,13 +177,20 @@ export type Mood = keyof typeof SCORE;
 
 export const barLength = (z: Zone): number => z.groups.reduce((a, b) => a + b, 0);
 
-/** The `step`th note of a mode, counting from the first one at or above `anchor` (a MIDI number). */
+/** The `step`th note of a mode, counting from the first home note at or above `anchor` (a MIDI number). */
 export function tone(m: Mode, anchor: number, step: number): number {
   const n = m.scale.length;
-  let first = 0;
-  while (m.root + m.scale[first % n] + 12 * Math.floor(first / n) < anchor) first++;
-  const i = first + step;
-  return m.root + m.scale[((i % n) + n) % n] + 12 * Math.floor(i / n);
+  const home = m.root + 12 * Math.ceil((anchor - m.root) / 12);
+  return home + m.scale[((step % n) + n) % n] + 12 * Math.floor(step / n);
+}
+
+/** Root, fifth, octave, ninth, tenth, twelfth, seventh over the top: wide apart, no two next to each other low down. */
+const VOICE = [0, 4, 7, 8, 9, 11, 13] as const;
+
+/** Note `i` of a bar's chord, its root within an octave of `anchor`. */
+export function voice(b: Bar, anchor: number, i: number): number {
+  const root = tone(b.mode, anchor, b.on);
+  return tone(b.mode, anchor, b.on + VOICE[i]) - (root >= anchor + 12 ? 12 : 0);
 }
 
 /** How high each organ pipe stands: as high as the note it is waiting to play. */

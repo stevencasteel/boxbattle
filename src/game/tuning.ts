@@ -22,30 +22,38 @@ export const SIDE = 4000;
 /** Notes in a phrase. The last has to land on him. */
 export const PHRASE = 8;
 
+/**
+ * How the square moves. Measured in bodies (40 units) and set beside Celeste's released numbers, because
+ * hands already know them: a full jump hangs for 0.76 s and crosses 7.5 bodies (theirs: 0.68 s, 7.7), and
+ * running reaches full speed in a tenth of a second.
+ */
 export const PLAYER = {
   half: 20,
   /** Forgiving hurtbox: grazes don't count. */
   hurtHalf: 13,
-  speed: 360,
-  accel: 12,
-  decel: 16,
-  jump: 560,
+  speed: 400,
+  accel: 22,
+  decel: 26,
+  jump: 860,
+  double: 790,
   jumpCut: 0.4,
-  gravity: 1250,
-  apexGravity: 0.62,
-  apexSpeed: 120,
-  fastFall: 1.4,
-  maxFall: 900,
-  coyote: 0.12,
+  gravity: 2600,
+  /** Half weight at the top of an arc, where the aiming is done. */
+  apexGravity: 0.5,
+  apexSpeed: 130,
+  maxFall: 860,
+  coyote: 0.1,
   buffer: 0.13,
-  wallSlide: 96,
-  wallKick: 900,
+  /** Catch the edge of something overhead by this much and you go round it. */
+  corner: 14,
+  wallSlide: 110,
+  wallKick: 560,
   wallCoyote: 0.1,
   dashSpeed: 1120,
   dashTime: 0.15,
   dashCooldown: 0.28,
-  swingTime: 0.1,
-  swingCooldown: 0.24,
+  swingTime: 0.12,
+  swingCooldown: 0.2,
   invulnerable: 1.3,
 } as const;
 
@@ -53,8 +61,23 @@ export const PLAYER = {
  * Air strikes hold you up, but each side strike in a row holds a little less.
  * Bouncing off something (a downward strike) resets the count.
  */
-export const FLOAT = [300, 230, 150, 70, 0] as const;
-export const BOUNCE = 600;
+export const FLOAT = [430, 330, 215, 100, 0] as const;
+/** Up and back to where you struck in 0.8 s: with the hit-stop, two beats of the road. */
+export const BOUNCE = 910;
+
+/**
+ * What that adds up to. Every gap in the game is written against these, never by eye.
+ * A bounce alone has to be enough. The second jump and the dash are for putting mistakes right,
+ * except where a stretch says it is about one of them.
+ */
+export const REACH = {
+  /** How far up a full jump, a second jump, and a bounce carry the middle of you. */
+  jump: 138,
+  double: 128,
+  bounce: 155,
+  /** How far along a level bounce carries you. */
+  along: 308,
+} as const;
 
 export interface PhaseTuning {
   points: number;

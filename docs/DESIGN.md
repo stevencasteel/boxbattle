@@ -47,14 +47,31 @@ A small square in the corner of the screen draws itself as you go.
 
 ## The roads
 
-These are the hard, exact part: thorns, saws, and a bell exactly where you will need one. Each road has one thing to say, says it alone, then says it with something in the way.
+A road is a few stretches of about five to ten seconds with a ledge between them. Each road has one thing to teach, and always goes about it in the same order: here it is, with nothing to be afraid of; here it is again, with thorns beside it; here is something you didn't know about it; now all of that at once.
 
-- **Up.** A ladder of bells. Then thorned switchbacks with a saw on each turn. Then two clockworks, where the saws are the ladder. Then two lanes with nothing in them but what he is dropping on you.
-- **Right.** Bells through hanging blocks. Then four gates, each tight, with a saw keeping time in the gaps. Then a low roof, no floor, and the stream of what he is firing back at you.
-- **Down.** Shelves with thorns on both faces. Then a chute with four saws. Then nothing at all, in more and more light, past the points he has lost.
+- **Up: bounce, and keep going.** A ladder of bells over solid ground. The same ladder between thorns. Then every other rung is a saw, because a saw is only a bell that moves. Then both. Then eight in a row with nothing in the way.
+- **Right: what he throws at you is a bell that comes to meet you.** Stepping stones, the first few with the ground still under them. Three gates. Then no floor, and the stream of what he is firing, one shot to a bounce.
+- **Down: the ground isn't what hurts any more.** Shelves, with something to jump and one of his lost points under each drop. A chute. Then nothing at all, in more and more light, past everything he has left.
 - **Left.** A flat floor and thirteen bells. Nothing can hurt you.
 
-Falling costs an edge and puts you on the last ledge in under a second. Losing the last edge costs nothing more than that. Ledges mend one edge, and so does a whole phrase.
+### The rules they are built on
+
+Measured against `REACH` in [tuning.ts](../src/game/tuning.ts), not by eye. An earlier version was proved passable by a search with perfect timing, and the first person to play it was stuck at the first turn: the first bell wanted nine tenths of the longest jump there is, and a saw swept the whole of the gap after it.
+
+1. **A bounce alone is enough.** Bells are about half to three quarters of a bounce apart. The second jump and the dash are for putting mistakes right.
+2. **Danger is beside the way, never across it.** Nothing sharp hangs where a bounce would throw you if you did nothing.
+3. **You can stop and look.** Bells on a road recover before you come down, so you can bounce on the spot and wait. Nothing he throws reaches a ledge.
+4. **You can see the next two or three things**, and nothing left over from the last stretch.
+5. **A mistake costs a few seconds and nothing else.** You are back on the last ledge in about half a second, with all your edges.
+6. **Stuck twice, and the way lights up**: your own arc, dotted from one thing to the next, in your colour.
+
+`npm run qa:hands` sends three modelled pairs of hands down every stretch. They see late, aim off, and press early or late. They are a model, not people, and good for catching a stretch nobody would enjoy, not for saying which ones they would.
+
+| Chance of getting through on one try | First time | Warmed up | Practised |
+| ------------------------------------ | ---------- | --------- | --------- |
+| Up                                   | 73–92%     | 90–98%    | 97–100%   |
+| Right                                | 45–90%     | 85–100%   | 85–100%   |
+| Down                                 | 75–98%     | 93–100%   | 98–100%   |
 
 ## You and him
 
@@ -80,7 +97,7 @@ Six fights, and each has its own set. He brings none of them to the next place.
 | 1      | Ring, Slam, Lunge    | find the gap; jump the wave, then punish; leave the line after it locks            |
 | 2      | Chords, Toss         | stand in the lanes that sounded last; strike his thrown points back into him       |
 | 3      | Fan, Slams, Rings    | alternate volleys fill each other's gaps, and now there are stairs to do it on     |
-| 4      | Spiral, Halo         | turn with it; the ring breathes, in is a wall and out is a door                    |
+| 4      | Spiral, Halo         | two arms, one every few bounces; the ring breathes, in is a wall and out is a door |
 | 5      | Chorale, Lunges      | chords and lines together, from the two sides of a room with no middle             |
 | 6      | Storm, Halo, Spiral  | everything he has, over one ledge that sinks                                       |
 
@@ -102,7 +119,30 @@ Plumbs don't wake while the king is winding up or his pipes are sounding. One th
 
 The ground goes, and what replaces it is less reliable each time: a hole in the floor; then ledges on rails; then stairs; then ledges on pistons that sink while you stand on them; then one of those. Bells hang where the next phase of a climb wants one, and refill from the bottom so you can see when.
 
-## Movement
+## How it moves
+
+Set beside the released numbers for Celeste, in bodies, because hands already know them:
+
+|                         | Here          | Celeste       |
+| ----------------------- | ------------- | ------------- |
+| A full jump rises       | 3.5 in 0.37 s | 2.6 in 0.35 s |
+| It comes level again in | 0.75 s        | 0.68 s        |
+| Having gone             | 7.2           | 7.7           |
+| To full speed           | 0.10 s        | 0.09 s        |
+| Running, per second     | 10            | 11.25         |
+
+A bounce goes a little higher than a jump, and comes back down in 0.8 seconds: two beats of the road's music, so climbing well sounds like playing well.
+
+What is quietly on your side:
+
+- You can still jump a tenth of a second after leaving a ledge, and a press up to an eighth of a second early still counts.
+- Hold jump and you hang at the top of the arc, where the aiming is done. After a bounce you hang whether you hold it or not.
+- Down is how you aim, so it never makes you fall faster.
+- Clip the corner of something overhead and you slide round it.
+- The downward strike is wider than it looks: you needn't be over the middle of a thing to bounce off it. In the air with no direction held, it goes down if there is anything under you.
+- Thorns only bite what is moving towards them.
+
+## Animation
 
 The twelve principles, as they are used here:
 
@@ -138,37 +178,39 @@ It is a small math rock band: two tapped guitars, a bass and drums. The strings 
 
 **He counts it in.** Five points is 5/4, seven is 7/8, eleven is 11/8. When he is a square again it is in four, for the first and only time.
 
-**You are the lead.** A hit does not go up a scale. Each place has its own riff of eight notes, wide and crooked, and each strike plays the next one in whatever mode the band has just moved to. So the same eight strikes make a different tune in every bar, and the end of a phrase is the end of a phrase. A strike sounds the moment it lands; echoes of it are tapped in time with the band.
+**There is one tune, and you play it.** Eight notes: four, then nearly the same four again. The title teaches it, the first fight is it in five, the last fight is it in the minor, and at the end it comes home. The places between have tunes of their own made the same way, small enough to know by the second time round. A strike sounds the moment it lands; its echo, and an answer from the other hand, come back in time with the band.
 
-**The chords never settle.** One mode to a bar, chosen so that neighbours pull:
+**The home note stays put. The light on it changes.** A place never leaves its key, or the tune would stop being one. What moves is the chord and the mode underneath, borrowed from other modes on the same home note, voiced wide: root, fifth, ninth, tenth, seventh.
 
-| Place         | Bar          | Modes                                                                             |
-| ------------- | ------------ | --------------------------------------------------------------------------------- |
-| Title         | 4/4          | F Lydian, D Dorian, A♭ Lydian, B♭ Lydian                                          |
-| Five          | 5/4, 148     | Lydian sliding down in whole steps (F, E♭, D♭), then C Lydian dominant             |
-| Up            | 5/4, 152     | Lydian, each bar a minor third higher (D♭, E, G, B♭). It never arrives            |
-| Seven         | 7/8, 156     | the modes of the melodic and harmonic minor, which won't say if they are happy    |
-| Right         | 7/8, 160     | the way up, falling instead: B♭, G, E, D♭                                         |
-| Eleven        | 11/8, 160–168 | Lydian augmented in major thirds: three roots equally far apart, no way home     |
-| Down          | 11/8, 172    | Lydian, dropping a semitone a bar: E, E♭, D, D♭                                   |
-| Home          | 4/4, 100     | F, and nothing but F                                                              |
+| Place    | Bar             | Home, and what it is seen through                                          |
+| -------- | --------------- | -------------------------------------------------------------------------- |
+| Title    | 4/4, 126        | F Lydian, with an E♭ out of Mixolydian                                     |
+| Five     | 5/4, 148        | the same, reordered                                                        |
+| Up       | 5/4, 148        | G major, every other chord borrowed from the minor                         |
+| Seven    | 7/8, 152        | D Dorian, with a dark sixth out of the plain minor                         |
+| Right    | 7/8, 148        | A Mixolydian, the same trick                                               |
+| Eleven   | 11/8, 154       | E minor, until the last bar turns major with a flat sixth and is no happier |
+| The last | 11/8, 164       | the title's tune in E Dorian, falling onto a Phrygian second               |
+| Down     | 11/8, 148       | E major, and the bass goes down the stairs                                 |
+| Home     | 4/4, 100        | F, and nothing but F                                                       |
 
-The second guitar's pattern is never the length of the bar, so it lands somewhere new each time round. Drums, bass and chords come in as the phrase fills, and drop out when you touch the floor.
+**However odd the bar, there is a beat to nod to.** The cymbal counts straight through the bar lines and never starts over. Bass and kick are one instrument, and the last note of each bar steps towards the next chord. The second guitar plays the same shape every bar, with holes in it where you go.
+
+It is quiet while you stand. The band opens up as the phrase fills, and closes when you touch the floor.
 
 ## Fairness
 
 - Nothing hurts without an amber warning and a low organ breath first.
 - The hurtbox is smaller than the square; reaches are longer than the blade looks.
-- A strike with no direction held picks whichever way has something to hit.
 - Presses are buffered in game time, so hit-stop never eats one.
-- Spikes throw you back up, with your jump and dash returned.
+- In a fight, spikes throw you back up, with your jump and dash returned.
 - Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 5%, down to 78%, and after the first, each leaves you one note of the phrase to start from, up to four.
 - Every stretch of road is proved passable by a search through the real game, twice: once as fast as it can be done, and once with five or six decisions a second and no dash.
 - *Unbreakable*, in Options, lets anyone see the ending.
 
 ## The camera
 
-In a fight it does not move. On a road it goes where the road goes, looks a little ahead, and settles square on the next corner. It never zooms, and the window never changes shape (see [DESIGN_EXCLUSIONS.txt](DESIGN_EXCLUSIONS.txt)). It shakes, along the direction of the blow, and that can be turned off.
+In a fight it does not move. On a road it goes where the road goes and looks ahead. Going up, it holds on the last thing you stood on or bounced off instead of bobbing with you, so what you are aiming at keeps still. It never zooms, and the window never changes shape (see [DESIGN_EXCLUSIONS.txt](DESIGN_EXCLUSIONS.txt)). It shakes, along the direction of the blow, and that can be turned off.
 
 ## Where things are
 
@@ -186,7 +228,7 @@ src/game/audio.ts      the synthesiser and the band
 src/game/words.ts      everything he says
 src/game/render/       the room, the actors and the wordmark
 src/ui/                options, credits, results, touch, source viewer
-scripts/qa/            the bot that plays it, the search that proves the roads, the camera
+scripts/qa/            the bot that plays it, the search that proves the roads, the hands that judge them, the camera
 ```
 
 `docs/archive` holds notes from earlier versions. The game as it was before this one is at commit `22be310`.

@@ -1,5 +1,5 @@
 import { save } from "./save";
-import { SCORE, barLength, tone, type Mode, type Mood, type Zone } from "./score";
+import { SCORE, barLength, tone, voice, type Bar, type Mode, type Mood, type Zone } from "./score";
 
 /**
  * Everything you hear is made here, as it is needed: plucked strings, a kit, an organ, a stone room.
@@ -11,9 +11,11 @@ import { SCORE, barLength, tone, type Mode, type Mood, type Zone } from "./score
  */
 const hz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
 
-/** Where the player's riff starts: just above middle C, where a tapped string rings longest. */
-const LEAD = 62;
-const RHYTHM = 53;
+/** The lowest home note each of them will use. The tune sits above it, around and over middle C. */
+const LEAD = 50;
+const RHYTHM = 50;
+const CHORDS = 38;
+const BASS = 28;
 
 class Audio {
   private ctx: AudioContext | null = null;
@@ -31,8 +33,9 @@ class Audio {
   private mood: Mood = "title";
   private playing = false;
   private chain = 0;
-  /** What key we are in, and what key we will be in shortly. */
-  private modes: { t: number; mode: Mode }[] = [{ t: 0, mode: SCORE.title.bars[0] }];
+  /** What chord we are on, and what chord we will be on shortly. */
+  private bars: { t: number; bar: Bar }[] = [{ t: 0, bar: SCORE.title.bars[0] }];
+  private echo!: DelayNode;
   private readonly strings = new Map<number, AudioBuffer>();
   private lead!: AudioNode;
 
@@ -132,11 +135,21 @@ class Audio {
     };
     this.layers.tap.connect(gain(0.16, this.hall));
     this.layers.chords.connect(gain(0.2, this.hall));
+    this.layers.drums.connect(gain(0.07, this.hall));
     this.lead = amp(this.sfx, 0);
 
+    // The lead comes back three sixteenths later, darker each time, so one note at a time still keeps time.
+    this.echo = ctx.createDelay(1);
+    const dark = ctx.createBiquadFilter();
+    dark.type = "lowpass";
+    dark.frequency.value = 2400;
+    this.lead.connect(gain(0.3, this.echo));
+    this.echo.connect(dark);
+    dark.connect(gain(0.36, this.echo));
+    dark.connect(this.sfx);
+
     // Tune up before anybody has to play: every string in the score, a few at a time.
-    const from = RHYTHM - 25;
-    for (let n = 0; n < 72; n++) window.setTimeout(() => this.ctx && this.string(from + n), 40 + n * 14);
+    for (let n = 0; n < 72; n++) window.setTimeout(() => this.ctx && this.string(BASS + n), 40 + n * 14);
 
     this.nextStep = ctx.currentTime + 0.1;
     this.timer = window.setInterval(() => this.schedule(), 30);
@@ -280,10 +293,11 @@ class Audio {
   }
 
   /** `ring` is how long before a finger comes down on it. */
-  private pluck(midi: number, at: number, vel: number, to: AudioNode, ring = 1.6, send = 0): void {
+  private pluck(midi: number, at: number, vel: number, to: AudioNode, ring = 1.6, send = 0, bend = 1): void {
     const ctx = this.ctx!;
     const s = ctx.createBufferSource();
     s.buffer = this.string(midi);
+    s.playbackRate.value = bend;
     const g = ctx.createGain();
     g.gain.setValueAtTime(vel, at);
     g.gain.setTargetAtTime(0, at + ring, 0.04);
@@ -299,9 +313,13 @@ class Audio {
     s.stop(at + ring + 0.3);
   }
 
+  private barAt(t: number): Bar {
+    while (this.bars.length > 1 && this.bars[1].t <= t) this.bars.shift();
+    return this.bars[0].bar;
+  }
+
   private modeAt(t: number): Mode {
-    while (this.modes.length > 1 && this.modes[1].t <= t) this.modes.shift();
-    return this.modes[0].mode;
+    return this.barAt(t).mode;
   }
 
   /** A note of the mode that is sounding now, for everything that isn't the band. */
@@ -326,22 +344,25 @@ class Audio {
 
   // --- the player's melody ----------------------------------------------------------------------
 
-  /** Note `i` of the riff, 0 to 7. Every time round, the whole thing moves a step further up the neck. */
+  /** Note `i` of the riff, 0 to 7. The second time round, the answer comes an octave up. */
   note(i: number, round: number, x: number, on: "king" | "bell" | "mote" | "shot" | "point"): void {
     const t = this.now();
     if (t === null) return;
-    const step = SCORE[this.mood].riff[i] + (round % 4) * 2;
-    const mode = this.modeAt(t);
-    const at = (d: number) => tone(mode, LEAD, d);
+    const step = SCORE[this.mood].riff[i] + (round % 2 && i > 3 ? 7 : 0);
+    const bar = this.barAt(t);
+    const at = (d: number) => tone(bar.mode, LEAD, d);
     const out = this.pan(x, this.sfx);
-    this.pluck(at(step), t, 0.62, this.lead, 1.3, 0.3);
-    this.mallet(hz(at(step)), t, 0.1, on === "bell" ? 1.1 : 0.4, out, on === "bell" ? 0.5 : 0.15);
-    // The other hand answers on the grid, with more to say the longer you have been up there.
-    const taps = Math.min(3, i >> 1);
+    // Two strings, a hair apart, for the shimmer. The last note of each half has its octave under it.
+    this.pluck(at(step), t, 0.5, this.lead, 1.3, 0.3);
+    this.pluck(at(step), t + 0.011, 0.2, this.lead, 1.1, 0.2, 1.0035);
+    if (i % 4 === 3) this.pluck(at(step - 7), t, 0.34, this.lead, 1.3, 0.2);
+    if (on === "bell") this.mallet(hz(at(step)), t, 0.09, 1.1, out, 0.5);
+    // The other hand answers on the beat, out of whatever chord the band is on: more of it the longer you
+    // have been up there, and always falling, to leave room for the next one.
+    const answers = Math.min(3, i >> 1);
     const s = this.sixteenth;
     const g = this.grid(t);
-    const tail = [7, 4, 9];
-    for (let k = 0; k < taps; k++) this.pluck(at(step + tail[(k + i) % 3] - (step > 9 ? 7 : 0)), g + k * s, 0.24 - k * 0.04, this.lead, s * 1.7, 0.25);
+    for (let k = 0; k < answers; k++) this.pluck(voice(bar, RHYTHM, 5 - k), g + (k + 1) * 2 * s, 0.17 - k * 0.03, this.lead, s * 1.9, 0.25);
     if (on === "king") {
       this.osc("sine", 170, t, 0.14, this.env(0.5, t, 0.001, 0.13, out), 52);
       this.hiss("bandpass", 2400, 0.8, 0.22, t, 0.001, 0.05, out);
@@ -360,8 +381,8 @@ class Audio {
     if (t === null) return;
     const m = this.modeAt(t);
     this.hush(0.05, 0.9);
-    [0, 4, 8, 9, 13, 18, 22].forEach((d, i) => this.pluck(tone(m, 40, d), t + i * 0.014, 0.4, this.lead, 1.8, 0.6));
-    [14, 18, 20].forEach((d, i) => this.mallet(hz(tone(m, 62, d)), t + 0.14 + i * 0.09, 0.07, 1.6, this.sfx, 0.8));
+    [0, 4, 8, 9, 13, 16, 18].forEach((d, i) => this.pluck(tone(m, 40, d), t + i * 0.014, 0.4, this.lead, 1.8, 0.6));
+    [14, 18, 20].forEach((d, i) => this.mallet(hz(tone(m, LEAD, d)), t + 0.14 + i * 0.09, 0.07, 1.6, this.sfx, 0.8));
     this.osc("sine", 110, t, 0.9, this.env(0.6, t, 0.004, 0.8, this.sfx), 41);
     this.hiss("highpass", 5000, 0.5, 0.1, t, 0.004, 0.9, this.sfx);
   }
@@ -401,8 +422,8 @@ class Audio {
     const { riff } = SCORE[this.mood];
     const from = riff[(n - 1) % 8];
     const m = this.modeAt(t);
-    this.pluck(tone(m, LEAD - 12, from), t, 0.24, this.lead, 0.05);
-    this.pluck(tone(m, LEAD - 12, from - 3), t + 0.09, 0.24, this.lead, 0.05);
+    this.pluck(tone(m, LEAD, from - 7), t, 0.24, this.lead, 0.05);
+    this.pluck(tone(m, LEAD, from - 9), t + 0.09, 0.24, this.lead, 0.05);
   }
 
   // --- the player's body --------------------------------------------------------------------------
@@ -479,12 +500,11 @@ class Audio {
     lp.frequency.setValueAtTime(3600, t);
     lp.frequency.exponentialRampToValueAtTime(500, t + 0.5);
     lp.connect(out);
-    const { riff } = SCORE[this.mood];
-    const m = this.modeAt(t);
-    for (const l of lanes) {
-      this.osc("square", hz(tone(m, LEAD - 24, riff[l])), t, 0.6, lp);
-      this.osc("sawtooth", hz(tone(m, LEAD - 12, riff[l])) * 1.003, t, 0.6, lp);
-    }
+    const bar = this.barAt(t);
+    lanes.forEach((_, i) => {
+      this.osc("square", hz(voice(bar, CHORDS, i)), t, 0.6, lp);
+      this.osc("sawtooth", hz(voice(bar, CHORDS + 12, i + 2)) * 1.003, t, 0.6, lp);
+    });
     this.osc("sine", 90, t, 0.4, this.env(0.5, t, 0.002, 0.35, this.sfx), 40);
   }
 
@@ -604,7 +624,7 @@ class Audio {
   resolve(i: number): void {
     const t = this.now();
     if (t === null) return;
-    const m = SCORE.home.bars[0];
+    const m = SCORE.home.bars[0].mode;
     const d = SCORE.home.riff[i];
     this.pluck(tone(m, LEAD, d), t, 0.5, this.lead, 1.8, 0.7);
     this.mallet(hz(tone(m, LEAD, d)), t, 0.1, 2.4, this.sfx, 0.7);
@@ -628,7 +648,8 @@ class Audio {
     if (this.ctx) {
       const t = this.ctx.currentTime + 0.06 + after;
       this.nextStep = t;
-      this.modes = [this.modes[0], { t, mode: SCORE[m].bars[0] }];
+      this.bars = [this.bars[0], { t, bar: SCORE[m].bars[0] }];
+      this.echo.delayTime.setTargetAtTime(this.sixteenth * 3, t, 0.05);
     }
     this.applyMood();
   }
@@ -654,10 +675,10 @@ class Audio {
     const set = (g: AudioParam, v: number, tau: number) => g.setTargetAtTime(this.playing ? v : 0, t, this.playing ? tau : 0.12);
     const up = c > 0 ? 0.08 : 0.25;
     set(this.layers.bass.gain, quiet ? 0.5 * c : 0.5, 0.08);
-    set(this.layers.drums.gain, this.mood === "title" ? 0.4 * Math.max(0, c - 0.25) : quiet ? 0.2 : 0.4, 0.08);
-    set(this.layers.tap.gain, quiet ? 0.4 : 0.2 + 0.4 * c, up);
-    set(this.layers.chords.gain, quiet ? 0.42 : 0.4, 0.1);
-    this.bandTone.frequency.setTargetAtTime(quiet ? 3200 : 1500 + 8000 * c * c, t, up);
+    set(this.layers.drums.gain, this.mood === "title" ? 0.4 * Math.max(0, c - 0.25) : quiet ? 0.2 : 0.28 + 0.16 * c, 0.08);
+    set(this.layers.tap.gain, quiet ? 0.4 : 0.26 + 0.3 * c, up);
+    set(this.layers.chords.gain, quiet ? 0.42 : 0.3 + 0.16 * c, 0.1);
+    this.bandTone.frequency.setTargetAtTime(quiet ? 3200 : 2200 + 7000 * c * c, t, up);
   }
 
   private schedule(): void {
@@ -674,47 +695,55 @@ class Audio {
 
   private playStep(z: Zone, step: number, t: number): void {
     const len = barLength(z);
-    const bar = Math.floor(step / len);
+    const n = Math.floor(step / len);
     const s = step % len;
-    const mode = z.bars[bar % z.bars.length];
-    if (s === 0 && this.modes[this.modes.length - 1].mode !== mode) this.modes.push({ t, mode });
+    const bar = z.bars[n % z.bars.length];
+    const next = z.bars[(n + 1) % z.bars.length];
+    if (s === 0 && this.bars[this.bars.length - 1].bar !== bar) this.bars.push({ t, bar });
     const { bass, drums, tap, chords } = this.layers;
     const six = this.sixteenth;
+    const high = this.chain >= 4;
 
     let group = 0;
     let at = 0;
     while (at + z.groups[group] <= s) at += z.groups[group++];
     const accent = s === at;
 
-    // The second guitar runs in a loop of its own and starts over every fourth bar.
-    const cell = z.tap[(step % (len * 4)) % z.tap.length];
-    if (cell !== null && (this.mood !== "home" || s % 2 === 0)) this.pluck(tone(mode, RHYTHM, cell), t, accent ? 0.42 : 0.28, tap, six * 1.9);
+    // The second guitar: a shape in eighths. Once you are well up, the other hand fills in between.
+    const eighth = s >> 1;
+    const cell = z.tap[eighth];
+    if (s % 2 === 0 && cell !== null) this.pluck(voice(bar, RHYTHM, cell), t, accent ? 0.42 : 0.3, tap, six * (z.tap[eighth + 1] === null ? 4 : 2.6));
+    else if (s % 2 === 1 && high && cell !== null && this.mood !== "home") this.pluck(voice(bar, RHYTHM, (cell + 2) % 6), t, 0.16, tap, six * 0.9);
 
-    // Wide chords, strummed on the accents that matter: root, fifth, ninth, tenth, seventh.
-    if (accent && (group === 0 || (group + bar) % 2 === 0)) {
-      const base = mode.root + 12 * Math.ceil((41 - mode.root) / 12);
-      const voice = [0, 4, 8, 9, 13];
-      voice.forEach((d, i) => this.pluck(tone(mode, base, d), t + i * 0.009, i ? 0.24 : 0.3, chords, group === 0 ? 1.3 : 0.3));
-    }
+    // The chord, once, let ring. Then one push on the way out of the bar.
+    if (s === 0) {
+      [0, 1, 3, 4, 6].forEach((k, i) => this.pluck(voice(bar, CHORDS, k), t + i * 0.011, i ? 0.24 : 0.3, chords, six * (len - 4)));
+      for (const k of [1, 3, 4]) this.osc("triangle", hz(voice(bar, CHORDS + 12, k)), t, six * len, this.env(0.05, t, six * 3, six * (len - 3), chords));
+    } else if (accent && group === z.groups.length - 1) [1, 3, 4].forEach((k, i) => this.pluck(voice(bar, CHORDS, k), t + i * 0.008, 0.2, chords, six * 1.6));
 
-    // Bass and kick are one instrument.
+    // Bass and kick are one instrument: root, fifth, octave, and then a step away from wherever it is going.
     const hit = z.kit[s];
-    if (hit === "k" || (accent && hit !== "s")) {
-      const base = mode.root + 12 * Math.ceil((28 - mode.root) / 12);
-      const d = group === 0 ? 0 : group === z.groups.length - 1 ? 6 : accent ? 4 : 0;
-      const f = tone(mode, base, d);
-      this.pluck(f, t, 0.75, bass, six * 2.4);
-      this.osc("sine", hz(f), t, 0.24, this.env(0.5, t, 0.004, 0.22, bass));
+    if (hit === "k") {
+      const nth = z.kit.slice(0, s).split("k").length - 1;
+      const last = z.kit.indexOf("k", s + 1) < 0;
+      const from = voice(bar, BASS, 0);
+      const to = voice(next, BASS, 0);
+      const f = nth === 0 ? from : last ? to + (from > to ? 2 : -2) : voice(bar, BASS, nth % 2 ? 1 : 2);
+      this.pluck(f, t, 0.75, bass, six * 3.4);
+      this.osc("sine", hz(f), t, 0.3, this.env(0.5, t, 0.004, 0.28, bass));
+      this.osc("sine", 150, t, 0.2, this.env(0.8, t, 0.002, 0.16, drums), 46, 0.07);
     }
-
-    if (hit === "k") this.osc("sine", 150, t, 0.2, this.env(0.8, t, 0.002, 0.16, drums), 46, 0.07);
     if (hit === "s") {
-      this.hiss("bandpass", 2100, 0.6, 0.42, t, 0.001, 0.13, drums);
-      this.osc("triangle", 210, t, 0.09, this.env(0.3, t, 0.001, 0.08, drums), 150);
+      this.hiss("bandpass", 1900, 0.5, 0.4, t, 0.001, 0.15, drums);
+      this.hiss("highpass", 5200, 0.6, 0.12, t, 0.001, 0.09, drums);
+      this.osc("triangle", 200, t, 0.1, this.env(0.36, t, 0.001, 0.09, drums), 150);
     }
-    if (hit === "g") this.hiss("bandpass", 1700, 0.8, 0.09, t, 0.001, 0.05, drums);
-    if (accent && group === z.groups.length - 1) this.hiss("highpass", 6500, 0.6, 0.17, t, 0.001, 0.16, drums);
-    else if (s % 2 === 0 || this.chain >= 5) this.hiss("highpass", 8500, 0.6, accent ? 0.2 : s % 2 ? 0.05 : 0.1, t, 0.001, 0.03, drums);
+    if (hit === "g") this.hiss("bandpass", 1700, 0.8, 0.08, t, 0.001, 0.05, drums);
+    // The cymbal counts straight through the bar lines. Whatever the bar is, this is where your foot goes.
+    if (step % 4 === 0) this.hiss("highpass", 7400, 0.7, 0.2, t, 0.001, 0.06, drums);
+    else if (step % 2 === 0) this.hiss("highpass", 8600, 0.6, 0.1, t, 0.001, 0.03, drums);
+    else if (high) this.hiss("highpass", 9200, 0.6, 0.04, t, 0.001, 0.025, drums);
+    if (s === 0 && n % z.bars.length === 0 && high) this.hiss("highpass", 5200, 0.4, 0.16, t, 0.002, 0.9, drums);
   }
 }
 

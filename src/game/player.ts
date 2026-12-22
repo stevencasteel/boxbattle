@@ -160,7 +160,7 @@ export class Player {
       this.dashT -= dt;
       if (this.dashT <= 0) {
         this.vx = this.dashX * P.speed * 1.15;
-        this.vy = this.dashY * (this.dashY < 0 ? 330 : 420);
+        this.vy = this.dashY * (this.dashY < 0 ? 470 : 600);
       }
       this.trySwing();
       this.move(dt);
@@ -174,9 +174,10 @@ export class Player {
 
     const sliding = !this.ground && this.vy > 0 && this.wallT > 0 && ax !== 0 && ax === -this.wallN;
     let g: number = P.gravity;
-    if (!this.ground && Math.abs(this.vy) < P.apexSpeed) g *= P.apexGravity;
-    else if (this.vy > 0 && input.held.down) g *= P.fastFall;
-    this.vy = Math.min(P.maxFall, this.vy + g * dt);
+    // Holding jump, or on the way up from a bounce, you hang at the top. Holding down never drops you faster:
+    // down is how you aim.
+    if (!this.ground && Math.abs(this.vy) < P.apexSpeed && (input.held.jump || this.hang)) g *= P.apexGravity;
+    this.vy = Math.min(this.g.falling, this.vy + g * dt);
     if (sliding) this.vy = Math.min(this.vy, P.wallSlide);
 
     if (input.take("dash")) this.tryDash(ax);
@@ -217,7 +218,7 @@ export class Player {
     if (input.released.jump && this.vy < 0 && !this.bounced) this.vy *= P.jumpCut;
     if (input.held.down && this.ground && !this.ground.solid && input.take("jump")) {
       this.dropT = 0.2;
-      this.vy = 180;
+      this.vy = 260;
       this.ground = null;
       this.coyote = 0;
       return;
@@ -227,9 +228,11 @@ export class Player {
     const wasGround = this.coyote > 0;
     const wall = !wasGround && this.wallT > 0;
     const double = !wasGround && !wall;
-    this.vy = -P.jump;
+    this.vy = double ? -P.double : -P.jump;
+    this.hang = false;
     if (wall) {
       this.vx = this.wallN * P.wallKick;
+      this.recoil = 0.13;
       this.wallT = 0;
     }
     if (double) {
@@ -249,6 +252,8 @@ export class Player {
 
   /** While rising from a bounce, letting go of jump must not cut it short. */
   private bounced = false;
+  /** Rising or falling from a bounce, which floats at the top whether or not jump is held. */
+  private hang = false;
 
   // --- striking ---------------------------------------------------------------------------------------
 
@@ -258,9 +263,13 @@ export class Player {
       let dir: Dir = "side";
       if (input.held.down && !this.ground) dir = "down";
       else if (input.held.up) dir = "up";
-      else if (!this.g.anythingIn(this.reach("side", this.face))) {
-        // Nobody should lose a melody to a missed direction: an idle swing finds what is in reach.
-        if (!this.ground && this.g.anythingIn(this.reach("down", this.face))) dir = "down";
+      else {
+        // Nobody should lose a melody to a missed direction: a swing with no direction held finds what is in
+        // reach, and in the air anything you are over is something to bounce on.
+        const side = this.g.anythingIn(this.reach("side", this.face));
+        if (!this.ground && this.g.anythingIn(this.beneath())) dir = "down";
+        else if (side) dir = "side";
+        else if (!this.ground && this.g.anythingIn(this.reach("down", this.face))) dir = "down";
         else if (this.g.anythingIn(this.reach("up", this.face))) dir = "up";
       }
       this.flip = !this.flip;
@@ -276,8 +285,14 @@ export class Player {
   reach(dir: Dir, face: number): Box {
     const { x, y } = this;
     if (dir === "up") return { x0: x - 50, x1: x + 50, y0: y - 108, y1: y - 6 };
-    if (dir === "down") return { x0: x - 46, x1: x + 46, y0: y + 6, y1: y + 94 };
+    // Wider than it looks. You needn't be over the middle of a thing to bounce off it.
+    if (dir === "down") return { x0: x - 54, x1: x + 54, y0: y + 6, y1: y + 94 };
     return face > 0 ? { x0: x + 2, x1: x + 112, y0: y - 46, y1: y + 46 } : { x0: x - 112, x1: x - 2, y0: y - 46, y1: y + 46 };
+  }
+
+  /** Close under your feet, and more below you than beside you. */
+  private beneath(): Box {
+    return { x0: this.x - 30, x1: this.x + 30, y0: this.y + 34, y1: this.y + 94 };
   }
 
   /** The blade met something. Bodies react before eyes do, so this is where the game is felt. */
@@ -286,13 +301,13 @@ export class Player {
     this.dashT = 0;
     if (dir === "down") {
       this.vy = -BOUNCE;
-      this.bounced = true;
+      this.bounced = this.hang = true;
       this.floats = 0;
       this.squash(0.78, 1.26);
     } else if (!this.ground) {
       const lift = FLOAT[Math.min(this.floats, FLOAT.length - 1)];
       this.vy = Math.min(this.vy, -lift);
-      this.bounced = true;
+      this.bounced = this.hang = true;
       this.floats++;
     }
     if (dir === "side") {
@@ -311,13 +326,13 @@ export class Player {
     const dy = fromY - this.y;
     const order = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? [1, 0, 2, 3] : [3, 0, 2, 1]) : dy > 0 ? [2, 1, 3, 0] : [0, 1, 3, 2];
     this.g.dropChain();
-    if (!this.g.unbreakable) {
+    if (!this.g.unbreakable && !this.g.road) {
       const i = order.find((e) => this.edges[e]);
       if (i !== undefined) this.edges[i] = false;
     }
     const away = dx === 0 ? -this.face : -Math.sign(dx);
     this.vx = away * 420;
-    this.vy = -330;
+    this.vy = -470;
     this.ground = null;
     this.stun = 0.18;
     this.invuln = P.invulnerable;
@@ -349,12 +364,12 @@ export class Player {
     const over = this.g.road ? null : this.g.arena.groundAt(this.x);
     if (over !== null && over < SPIKE_Y) return;
     if (this.g.safeSpikes) {
-      this.vy = -760;
+      this.vy = -1090;
       return;
     }
     this.hurt(this.x, this.y + 60);
     // Spikes always throw you back up, toward the middle, with everything you need to recover.
-    this.vy = -820;
+    this.vy = -1165;
     this.vx = (500 - this.x) * 0.5;
     this.bounced = true;
     this.refresh();
@@ -484,6 +499,16 @@ export class Player {
         if (s.solid && this.x + h - 2 > s.x && this.x - h + 2 < s.x + s.w && wasHead >= under - 4 && this.y - h < under) roof = Math.max(roof, under);
       }
     }
+    if (this.y - h < roof && roof > t) {
+      // Clipped the corner of something overhead: slip round it rather than stop dead.
+      for (let i = 2; i <= P.corner; i += 2) {
+        const side = [-i, i].find((d) => this.vx * d >= 0 && this.clear(this.x + d));
+        if (side === undefined) continue;
+        this.x += side;
+        roof = t;
+        break;
+      }
+    }
     if (this.y - h < roof) {
       this.y = roof + h;
       this.vy = Math.max(0, this.vy);
@@ -501,12 +526,19 @@ export class Player {
       }
     }
     if (ground) {
+      this.hang = false;
       this.y = ground.y + ground.dip - h;
       if (!this.ground) this.landed(ground, fall);
       this.vy = 0;
       this.bounced = false;
     }
     this.ground = ground;
+  }
+
+  /** Nothing solid where the square would be, `x` along. */
+  private clear(x: number): boolean {
+    const h = P.half - 2;
+    return !this.g.arena.slabs.some((s) => s.solid && x + h > s.x && x - h < s.x + s.w && this.y + h > s.y && this.y - h < s.y + s.h);
   }
 
   private landed(s: Slab, speed: number): void {

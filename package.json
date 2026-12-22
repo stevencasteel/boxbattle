@@ -13,6 +13,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{js,ts,html,json,md}\"",
     "check": "tsc -b && eslint .",
     "qa:roads": "node scripts/qa/roads.mjs",
+    "qa:hands": "node scripts/qa/hands.mjs",
     "qa:play": "node scripts/qa/play.mjs",
     "qa:capture": "node scripts/qa/capture.mjs"
   },

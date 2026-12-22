@@ -1,6 +1,6 @@
 import { ACTS } from "../acts";
 import type { Game } from "../game";
-import { THORN } from "../path";
+import { THORN, way } from "../path";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "../palette";
 import { save } from "../save";
 import { FLOOR, L, LANES, LANE_W, PHRASE, R, SIDE, SIZE, SPIKE_Y, SUN, T, laneX } from "../tuning";
@@ -65,6 +65,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   thorns(ctx, g, view);
   wheels(ctx, g, view, alpha);
   bells(ctx, g, view);
+  if (g.road && g.slips > 1) trail(ctx, g, view);
   for (const f of g.foes) foe(ctx, g, f, alpha);
   // His shots come out from under him.
   shots(ctx, g, alpha);
@@ -190,7 +191,15 @@ function word(ctx: Ctx, g: Game): void {
   ctx.font = `${w.title ? 600 : 400} ${w.size}px ${FONT}`;
   // Capitals set wide for a name; plain sentence case for speech.
   if ("letterSpacing" in ctx) ctx.letterSpacing = w.title ? `${lerp(26, 14, easeOut(clamp(w.t / 0.6)))}px` : "0px";
-  ctx.fillText(w.text, 500 + (w.title ? 7 : 0), w.y);
+  const x = 500 + (w.title ? 7 : 0);
+  if (g.road) {
+    // Out here things go by behind the words, some of them the same colour.
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = css(g.theme.field, a);
+    ctx.strokeText(w.text, x, w.y);
+  }
+  ctx.fillText(w.text, x, w.y);
   if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
 }
 
@@ -336,6 +345,26 @@ function thorns(ctx: Ctx, g: Game, v: View): void {
   }
 }
 
+/** Stuck? This is the way: your own arc from one thing to the next, in your colour. */
+function trail(ctx: Ctx, g: Game, v: View): void {
+  const { path, leg } = g.road!;
+  if (path.dy > 0) return;
+  const stops = way(path, leg);
+  ctx.fillStyle = css(g.theme.lit, 0.5);
+  for (let i = 1; i < stops.length; i++) {
+    const [a, b] = [stops[i - 1], stops[i]];
+    if (Math.hypot(b.x - a.x, b.y - a.y) > 330 || !seen(v, Math.min(a.x, b.x), b.y - 200, Math.abs(b.x - a.x), 400)) continue;
+    const rise = Math.max(40, 120 - Math.max(0, a.y - b.y) / 2);
+    for (let k = 1; k < 9; k++) {
+      const t = k / 9;
+      // They run along it, so you can see which way.
+      const near = 1 - Math.abs((((g.time * 1.1 - i - t) % 3) + 3) % 3 - 0.5);
+      disc(ctx, lerp(a.x, b.x, t), lerp(a.y, b.y, t) - 58 - 4 * rise * t * (1 - t), 3 + 2.5 * Math.max(0, near));
+      ctx.fill();
+    }
+  }
+}
+
 /** Saws. Round, because they turn; toothed, because they bite. */
 function wheels(ctx: Ctx, g: Game, v: View, alpha: number): void {
   const { theme: th } = g;
@@ -475,7 +504,7 @@ function bells(ctx: Ctx, g: Game, v: View): void {
     const r = 20 + b.ring * 5;
     if (b.rest > 0) {
       // Spent. It fills again from the bottom.
-      const full = 1 - b.rest / 1.1;
+      const full = 1 - b.rest / b.spent;
       disc(ctx, 0, 0, r);
       ctx.fillStyle = css(th.field);
       ctx.fill();

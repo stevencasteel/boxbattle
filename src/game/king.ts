@@ -732,8 +732,9 @@ export class King {
     this.spinV = 2.4 * way;
     let a = this.g.rand() * TAU;
     for (let i = 0; i < 26; i++) {
-      for (let arm = 0; arm < 3; arm++) {
-        const b = a + (arm / 3) * TAU;
+      // Two arms: at arm's length one goes by every two and a half seconds, which is three bounces.
+      for (let arm = 0; arm < 2; arm++) {
+        const b = a + (arm / 2) * TAU;
         this.g.shots.push(orb(...this.rim(b), b, 170));
       }
       a += 0.16 * way;

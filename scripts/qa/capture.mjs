@@ -50,9 +50,9 @@ const SCENES = {
     window.qa.finish();
     window.__BOX__.step(26);
   },
-  "07-switchbacks": () => window.qa.along(0, 1, 12),
-  "08-clockwork": () => window.qa.along(0, 2, 9),
-  "09-his-rain": () => window.qa.along(0, 3, 8),
+  "07-between-thorns": () => window.qa.along(0, 1, 6),
+  "08-saw-ladder": () => window.qa.along(0, 2, 4),
+  "09-both": () => window.qa.along(0, 3, 4),
   "10-chords": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(11);
