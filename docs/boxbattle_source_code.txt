@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/22/2026, 5:13:04 AM
+ [SYSTEM] Generated: 12/22/2026, 8:25:06 AM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -143,7 +143,9 @@
 │   │   └── sourceCodeManifest.ts
 │   ├── game/
 │   │   ├── render/
+│   │   │   ├── actors.ts
 │   │   │   ├── draw.ts
+│   │   │   ├── pen.ts
 │   │   │   └── wordmark.ts
 │   │   ├── arena.ts
 │   │   ├── audio.ts
@@ -157,7 +159,8 @@
 │   │   ├── player.ts
 │   │   ├── qa.ts
 │   │   ├── save.ts
-│   │   └── tuning.ts
+│   │   ├── tuning.ts
+│   │   └── words.ts
 │   ├── ui/
 │   │   ├── App.tsx
 │   │   ├── Credits.tsx
@@ -261,6 +264,7 @@ Touch controls appear on phones. Every key can be changed in Options.
 - **Every strike gives back your jump and your dash.** Hit something and you can keep going up.
 - **Strike downward to bounce**: off the king, his court, his shots, the bells, even the spikes.
 - **Eight notes is an octave.** It hits hard, clears the air and mends one of your edges.
+- **He throws parts of himself.** Strike one and it goes back harder than it came.
 - **Your four edges are your health.** When a side is hit, that side breaks.
 - **Red hurts and can be struck. Amber is about to hurt. Bone is safe.**
 
@@ -494,13 +498,65 @@ Everything in the game is there because it serves that sentence. If something ne
 
 You are the only square, and your four edges are your health. The edge that breaks is the one that was hit.
 
-Aphelion has five points, then seven, then eleven, and is vain about it. There is a square in his eye the whole time. When he falls, the points drop off one by one and a square your size is what's left. He had four. The game ends when you walk over and stand next to him.
+Aphelion has five points, then seven, then eleven, and is vain about it. An aphelion is the farthest a thing gets from its sun, and the sun is behind the arena the whole time: large on the title, smaller each time he grows. He was a square once. He added a side to be more than that, and has been getting farther from the light ever since.
 
-He speaks five times and never more than four words at once. Nobody else speaks.
+- The first octave he hears in each phase stops him mid-attack. *I know that song.* *Don't play that here.* *How does it end?*
+- Each time you fall he says one line. In order, they stop being taunts.
+- When he falls, his points drop off one by one, and each one lets some of the light back in. What is left is a square your size with your eyes.
+- The game ends when you walk over and stand next to him, and he finds out how it ends.
+- After that, the thing in the O of the title has a face, and he greets you as someone he has met.
+
+Nobody else speaks. Every line is in [words.ts](../src/game/words.ts).
+
+## His attacks
+
+| Attack  | Phase | What it asks                                                                  |
+| ------- | ----- | ----------------------------------------------------------------------------- |
+| Ring    | 1     | find a gap and go through it, or strike your way in                           |
+| Slam    | 1, 2  | be elsewhere, jump the wave, then punish: he is stuck where he landed         |
+| Lunge   | 1, 3  | leave the line after it locks, not before                                     |
+| Chords  | 2, 3  | stand in the lanes that sounded last                                          |
+| Toss    | 2, 3  | his own points go out and come back; strike one into him and he is staggered  |
+| Fan     | 2     | alternate volleys fill each other's gaps                                      |
+| Spiral  | 3     | turn with it                                                                  |
+| Halo    | 3     | the ring breathes: in is a wall, out is a door                                |
+
+He opens each phase with what is new about it, never repeats himself, and drifts within reach after every attack.
+
+## His court
+
+They come out of the organ pipes, in acts; the next act waits until this one is finished with. Each is a stepping stone with a catch.
+
+- **Mote** (three sides): gathers, shoves, glides. It comes to you.
+- **Shell** (half a circle): the first strike only tips it over. On its back it is soft and harmless, so it is worth two notes.
+- **Plumb** (long, three sides): asleep on a thread, over somewhere you would like to stand.
+- **Spitter** (six sides): keeps away, fills up, spits.
+- **Twins** (three and three): a turning wire with a weak point at each end.
+
+Plumbs don't wake while the king is winding up or his pipes are sounding. One thing at a time.
+
+## The stage
+
+The ground goes, and what replaces it is less reliable each time: a hole in the floor; then ledges on rails; then ledges on pistons that sink while you stand on them. Bells hang where the next phase of a climb wants one, and refill from the bottom so you can see when.
+
+## Movement
+
+The twelve principles, as they are used here:
+
+- **Squash and stretch, volume, exaggeration.** Everything alive is on springs that roughly keep its volume. The king is drawn out on the way down and flat for a moment when he lands.
+- **Anticipation.** The king always draws away from where he is about to go. The player never does: input is answered on the same frame, so its preparation is replaced by follow-through.
+- **Follow-through and overlap.** Each of his points has its own two springs (length and bend), so they trail his movement, crumple on the side that was hit, and settle at different times.
+- **Eyes first.** Every character looks before it moves. The player's eyes lead its turns, look at the king when idle, squint into a swing and shut on a heavy landing.
+- **Secondary action.** The square runs in little hops, corner to corner, breathes at rest, somersaults on the second jump and shivers on its last edge. The organ pipes rock in their sockets when something heavy lands, nearest first.
+- **Arcs.** Struck notes fly from the hit to the pipe they light, so cause and effect are one movement.
+- **Timing.** Hit-stop grows with the melody. Octaves and killing blows are followed by a moment of slow time that catches up with itself.
+- **Staging.** One idea on screen at a time; the brightest thing is the thing that matters.
+
+None of this moves a hitbox.
 
 ## Colour
 
-Four words, and nothing decorative may use them:
+Four words, and nothing decorative may use them. One of his points turns green when you strike it, because now it is yours.
 
 - **green**: you, and the notes you are holding
 - **red**: hurts, and can be struck
@@ -511,7 +567,7 @@ The title is light, the fight gets darker with each phase, and the ending is lig
 
 ## Shape
 
-Circles are safe. Motes have three sides, spitters six, the king an odd number. Debris is slivers. Only the player, and in the end the king, is a square. The wordmark is nine squares with as little cut away as will read: three letters at twice the size of six are exactly as wide.
+Circles are safe. His court is triangles and hexagons, and he has an odd number of points. Debris is slivers. Only the player, and in the end the king, is a square. The wordmark is nine squares with as little cut away as will read: three letters at twice the size of six are exactly as wide.
 
 ## Sound
 
@@ -542,10 +598,11 @@ src/game/tuning.ts     every number that shapes the feel
 src/game/game.ts       the world, the melody, and the scenes from title to last word
 src/game/player.ts     movement, striking, edges
 src/game/king.ts       his mind: each attack is a short generator that reads as choreography
-src/game/foes.ts       shots, motes, spitters
+src/game/foes.ts       his shots, his thrown points, his court
 src/game/arena.ts      layouts, and how one becomes the next
 src/game/audio.ts      the synthesiser and the band
-src/game/render/       the picture and the wordmark
+src/game/words.ts      everything he says
+src/game/render/       the room, the actors and the wordmark
 src/ui/                options, credits, results, touch, source viewer
 scripts/qa/            the bot that plays it and the camera that photographs it
 ```
@@ -1067,7 +1124,7 @@ window.makeBot = (skill = 1) => {
     // Whatever is nearest to strike.
     let t = k.live ? k : null;
     let best = t ? Math.hypot(k.x - p.x, k.y - p.y) - 120 : Infinity;
-    for (const c of [...g.foes.filter((f) => f.age > 0.8), ...arena.bells.filter((b) => !b.letter && b.rest <= 0 && b.born >= 1)]) {
+    for (const c of [...g.foes.filter((f) => f.age > 1), ...arena.bells.filter((b) => !b.letter && b.rest <= 0 && b.born >= 1)]) {
       const d = Math.hypot(c.x - p.x, c.y - p.y) + ("kind" in c ? 0 : 160);
       if (d < best) [best, t] = [d, c];
     }
@@ -1124,9 +1181,19 @@ export interface Slab {
   y: number;
   w: number;
   h: number;
+  /** Where it belongs. */
   tx: number;
   ty: number;
   tw: number;
+  /** How far it moved sideways this tick, so it can carry whoever is on it. */
+  dx: number;
+  /** Slides back and forth this far either side of home. */
+  glide: number;
+  /** Sinks under weight, and climbs back without it. */
+  sinks: boolean;
+  sunk: number;
+  loaded: boolean;
+  t: number;
   /** Seconds before it starts moving to its target. */
   delay: number;
   leaving: boolean;
@@ -1142,23 +1209,51 @@ export interface Bell {
   w: number;
   h: number;
   letter: string | null;
-  /** The note it last rang, for the wobble. */
+  /** Fades after it is struck; colours the letters. */
   ring: number;
-  swing: number;
   /** Seconds until it can ring again. */
   rest: number;
   /** 0 to 1 as it arrives; below zero it is still waiting to. */
   born: number;
-  falling: { vx: number; vy: number; a: number; va: number } | null;
+  /** Pendulum for bells, wobble for letters. */
+  a: number;
+  av: number;
+  /** Letters: height above where they belong, as they drop in, and how squashed the landing left them. */
+  lift: number;
+  liftV: number;
+  sq: number;
+  sqV: number;
+  falling: { vx: number; vy: number; va: number } | null;
 }
 
+const bell = (x: number, y: number, size: number, letter: string | null, born: number): Bell => ({
+  x,
+  y,
+  w: size,
+  h: size,
+  letter,
+  ring: 0,
+  rest: 0,
+  born,
+  a: 0,
+  av: 0,
+  lift: 0,
+  liftV: 0,
+  sq: 0,
+  sqV: 0,
+  falling: null,
+});
+
 interface Layout {
-  slabs: { id: string; solid?: boolean; lane: number; lanes: number; y: number }[];
+  slabs: { id: string; solid?: boolean; lane: number; lanes: number; y: number; glide?: number; sinks?: boolean }[];
   bells: { x: number; y: number }[];
   start: { x: number; y: number };
 }
 
-/** The ground is taken away a lane at a time until there is none. */
+/**
+ * The ground is taken away. First there is a hole in it; then most of it is hole and the ledges won't
+ * keep still; then there is none, and what's left goes under if you stay.
+ */
 export const PHASE_LAYOUTS: readonly Layout[] = [
   {
     slabs: [
@@ -1178,8 +1273,8 @@ export const PHASE_LAYOUTS: readonly Layout[] = [
     slabs: [
       { id: "fl", solid: true, lane: 0, lanes: 1.5, y: FLOOR },
       { id: "fr", solid: true, lane: 6.5, lanes: 1.5, y: FLOOR },
-      { id: "a", lane: 2, lanes: 1, y: 760 },
-      { id: "b", lane: 5, lanes: 1, y: 760 },
+      { id: "a", lane: 2, lanes: 1, y: 770, glide: 58 },
+      { id: "b", lane: 5, lanes: 1, y: 770, glide: -58 },
       { id: "c", lane: 3.5, lanes: 1, y: 610 },
     ],
     bells: [
@@ -1191,9 +1286,9 @@ export const PHASE_LAYOUTS: readonly Layout[] = [
   },
   {
     slabs: [
-      { id: "a", lane: 1, lanes: 1, y: 790 },
-      { id: "b", lane: 6, lanes: 1, y: 790 },
-      { id: "c", lane: 3.5, lanes: 1, y: 860 },
+      { id: "a", lane: 1, lanes: 1, y: 780, sinks: true },
+      { id: "b", lane: 6, lanes: 1, y: 780, sinks: true },
+      { id: "c", lane: 3.5, lanes: 1, y: 850, sinks: true },
     ],
     bells: [
       { x: laneX(1), y: 560 },
@@ -1201,7 +1296,7 @@ export const PHASE_LAYOUTS: readonly Layout[] = [
       { x: laneX(3), y: 690 },
       { x: laneX(5), y: 690 },
     ],
-    start: { x: laneX(1.5), y: 770 },
+    start: { x: laneX(1.5), y: 760 },
   },
 ];
 
@@ -1216,6 +1311,8 @@ const LEDGE_H = 14;
 export class Arena {
   slabs: Slab[] = [];
   bells: Bell[] = [];
+  /** Letters that hit home this tick. */
+  landed: Bell[] = [];
 
   /** Move to a layout. Slabs with matching ids travel; the rest leave or arrive. */
   morph(layout: Layout, instant: boolean, bellsIn = 0): void {
@@ -1226,12 +1323,17 @@ export class Arena {
         s.tx = laneX(to.lane);
         s.tw = to.lanes * LANE_W;
         s.ty = to.y;
+        s.glide = to.glide ?? 0;
+        s.sinks = to.sinks ?? false;
+        s.sunk = 0;
+        s.t = 0;
         s.delay = 0;
         next.delete(s.id);
       } else if (!s.leaving) {
         // Solid ground sinks last, so there is time to be somewhere else.
         s.leaving = true;
-        s.delay = s.solid ? 1.1 : 0;
+        s.glide = 0;
+        s.delay = s.solid ? 1.2 : 0;
         if (s.solid) s.ty = 1060;
         else {
           s.tx = s.x + s.w / 2;
@@ -1253,6 +1355,12 @@ export class Arena {
         tx: x,
         ty: to.y,
         tw: w,
+        dx: 0,
+        glide: to.glide ?? 0,
+        sinks: to.sinks ?? false,
+        sunk: 0,
+        loaded: false,
+        t: 0,
         delay: 0,
         leaving: false,
         dip: 0,
@@ -1266,40 +1374,70 @@ export class Arena {
         s.y = s.ty;
         s.w = s.tw;
         s.delay = 0;
+        s.t = 9;
       }
     }
-    this.bells = layout.bells.map((b) => ({ x: b.x, y: b.y, w: 46, h: 46, letter: null, ring: 0, swing: 0, rest: 0, born: instant ? 1 : -bellsIn * 1.8, falling: null }));
+    this.bells = layout.bells.map((b) => bell(b.x, b.y, 46, null, instant ? 1 : -bellsIn * 1.8));
+  }
+
+  /** The title drops in a letter at a time. */
+  spell(letters: readonly { c: string; x: number; y: number; s: number }[]): void {
+    this.bells = letters.map((l, i) => ({ ...bell(l.x + l.s / 2, l.y + l.s / 2, l.s, l.c, 1), lift: 620 + i * 95 }));
   }
 
   update(dt: number): void {
     const k = 1 - Math.exp(-4.2 * dt);
+    this.landed.length = 0;
     for (const s of this.slabs) {
+      s.dx = 0;
+      s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
+      s.dip += s.dipV * dt;
       if (s.delay > 0) {
         s.delay -= dt;
         continue;
       }
-      s.x += (s.tx - s.x) * k;
-      s.y += (s.ty - s.y) * k;
+      s.t += dt;
+      const was = s.x;
+      // Ease into the glide so nobody is thrown off when it begins.
+      const sway = s.glide ? Math.sin((s.t - 2) * 0.95) * s.glide * Math.max(0, Math.min(1, (s.t - 2) / 1.5)) : 0;
+      if (s.sinks) s.sunk = s.loaded ? Math.min(220, s.sunk + (26 + s.sunk * 0.9) * dt) : Math.max(0, s.sunk - 120 * dt);
+      s.x += (s.tx + sway - s.x) * (s.glide && s.t > 2 ? 1 : k);
+      s.y += (s.ty + s.sunk - s.y) * (s.sinks ? Math.min(1, 14 * dt) : k);
       s.w += (s.tw - s.w) * k;
-      s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
-      s.dip += s.dipV * dt;
+      s.dx = s.x - was;
+      s.loaded = false;
     }
     this.slabs = this.slabs.filter((s) => !(s.leaving && s.delay <= 0 && (s.solid ? s.y > 1040 : s.w < 6)));
     for (const b of this.bells) {
       b.rest = Math.max(0, b.rest - dt);
-      b.ring = Math.max(0, b.ring - dt * 1.6);
-      b.swing += dt;
+      b.ring = Math.max(0, b.ring - dt * 1.8);
       b.born = Math.min(1, b.born + dt * 1.8);
+      const stiff = b.letter ? 260 : 26;
+      b.av += (-stiff * b.a - (b.letter ? 11 : 1.5) * b.av) * dt;
+      b.a += b.av * dt;
+      b.sqV += (-520 * b.sq - 16 * b.sqV) * dt;
+      b.sq += b.sqV * dt;
+      if (b.lift > 0) {
+        b.liftV -= 5200 * dt;
+        b.lift += b.liftV * dt;
+        if (b.lift <= 0) {
+          b.lift = 0;
+          b.sqV = Math.min(5, -b.liftV / 420);
+          b.liftV = 0;
+          this.landed.push(b);
+        }
+      }
       if (b.falling) {
-        b.falling.vy += 1500 * dt;
+        b.falling.vy += 1700 * dt;
         b.x += b.falling.vx * dt;
         b.y += b.falling.vy * dt;
-        b.falling.a += b.falling.va * dt;
+        b.a += b.falling.va * dt;
+        b.av = 0;
       }
     }
   }
 
-  /** The highest thing to stand on at this x, or null over open spikes. */
+  /** The highest solid ground at this x, or null over open spikes. */
   groundAt(x: number): number | null {
     for (const s of this.slabs) if (s.solid && x >= s.x && x <= s.x + s.w && s.y < 940) return s.y;
     return null;
@@ -1391,7 +1529,17 @@ class Audio {
     limiter.ratio.value = 12;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.12;
-    limiter.connect(ctx.destination);
+    // The limiter lets the first milliseconds of a hit through; this rounds them off instead of clipping.
+    const ceiling = ctx.createWaveShaper();
+    const curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / 1024 - 1) * 2;
+      const a = Math.abs(x);
+      curve[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.36 * Math.tanh((a - 0.6) / 0.36));
+    }
+    ceiling.curve = curve;
+    ceiling.connect(ctx.destination);
+    limiter.connect(gain(0.8 / 2, ceiling));
 
     this.master = gain(1.15, limiter);
     this.sfx = gain(save.sound, this.master);
@@ -1535,7 +1683,7 @@ class Audio {
   // --- the player's melody ----------------------------------------------------------------------
 
   /** `n` is the chain length (1-based); it keeps climbing through octaves while the player stays up. */
-  note(n: number, x: number, on: "king" | "bell" | "mote" | "shot"): void {
+  note(n: number, x: number, on: "king" | "bell" | "mote" | "shot" | "point"): void {
     const t = this.now();
     if (t === null) return;
     const i = n - 1;
@@ -1549,6 +1697,10 @@ class Audio {
       this.hiss("bandpass", 2400, 0.8, 0.22, t, 0.001, 0.05, out);
     } else if (on === "mote") {
       this.hiss("bandpass", 1500, 1, 0.16, t, 0.001, 0.07, out);
+    } else if (on === "point") {
+      // Steel on steel.
+      for (const m of [1, 2.76, 5.4]) this.osc("triangle", 620 * m, t, 0.3, this.env(0.13 / m, t, 0.001, 0.28, out));
+      this.hiss("highpass", 3600, 0.7, 0.2, t, 0.001, 0.06, out);
     }
   }
 
@@ -1658,9 +1810,12 @@ class Audio {
     this.osc("triangle", 520, t, 0.12, this.env(0.14, t, 0.002, 0.11, this.sfx), 160);
   }
 
+  private lastSlam = -1;
   slam(): void {
     const t = this.now();
-    if (t === null) return;
+    // Two at once are one, not twice as loud.
+    if (t === null || t - this.lastSlam < 0.07) return;
+    this.lastSlam = t;
     this.osc("sine", 130, t, 0.6, this.env(0.75, t, 0.002, 0.5, this.sfx), 32);
     this.hiss("lowpass", 900, 0.6, 0.55, t, 0.001, 0.32, this.sfx, 120);
   }
@@ -1692,6 +1847,84 @@ class Audio {
     const t = this.now();
     if (t === null) return;
     this.mallet(degree(10 - i, 2), t, 0.24, 1.3, this.sfx, 0.6);
+  }
+
+  /** One of his points pushing out: the scale going up, in his voice. */
+  grow(i: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const lp = this.ctx!.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(3200, t);
+    lp.frequency.exponentialRampToValueAtTime(500, t + 0.2);
+    const out = this.env(0.13, t, 0.003, 0.22, this.sfx);
+    lp.connect(out);
+    out.connect(this.hall);
+    this.osc("sawtooth", degree(i, 0) * 0.94, t, 0.25, lp, degree(i, 0), 0.05);
+    this.hiss("bandpass", 1300, 1.2, 0.16, t, 0.001, 0.05, this.sfx);
+  }
+
+  /** He tries the song over to himself, low and a little late. */
+  echo(): void {
+    const t0 = this.now();
+    if (t0 === null) return;
+    for (let i = 0; i < 8; i++) {
+      const t = t0 + 0.5 + i * 0.15;
+      const lp = this.ctx!.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1100;
+      const out = this.env(0.12 - i * 0.006, t, 0.03, 0.42, this.sfx);
+      lp.connect(out);
+      out.connect(this.hall);
+      this.osc("square", degree(i, 0) * 0.998, t, 0.5, lp);
+      this.osc("sine", degree(i, 1), t, 0.5, lp);
+    }
+  }
+
+  toss(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.hiss("bandpass", 900, 1.6, 0.34, t, 0.01, 0.3, this.sfx, 3400);
+    this.osc("triangle", 420, t, 0.24, this.env(0.12, t, 0.004, 0.22, this.sfx), 980);
+  }
+
+  /** His own point, put back where it came from. */
+  returned(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.slam();
+    for (const d of [0, 4, 9]) this.mallet(degree(d, 1), t, 0.2, 1.1, this.sfx, 0.4);
+    for (const m of [1, 2.76, 5.4]) this.osc("triangle", 340 * m, t, 0.6, this.env(0.16 / m, t, 0.001, 0.55, this.sfx));
+  }
+
+  // --- his court --------------------------------------------------------------------------------------
+
+  pop(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.osc("sine", 190, t, 0.12, this.env(0.24, t, 0.002, 0.1, this.sfx), 520);
+    this.hiss("bandpass", 700, 1.4, 0.16, t, 0.001, 0.08, this.sfx);
+  }
+
+  /** A shell going over. */
+  clank(): void {
+    const t = this.now();
+    if (t === null) return;
+    for (const m of [1, 1.52, 2.4]) this.osc("triangle", 290 * m, t, 0.2, this.env(0.12 / m, t, 0.001, 0.18, this.sfx));
+  }
+
+  creak(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.osc("sawtooth", 82, t, 0.36, this.env(0.09, t, 0.05, 0.3, this.sfx), 128);
+    this.hiss("bandpass", 420, 6, 0.3, t, 0.04, 0.3, this.sfx, 760);
+  }
+
+  spit(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.osc("triangle", 300, t, 0.14, this.env(0.18, t, 0.002, 0.12, this.sfx), 90);
+    this.hiss("bandpass", 1200, 1, 0.14, t, 0.001, 0.06, this.sfx);
   }
 
   thud(): void {
@@ -1804,10 +2037,18 @@ export const audio = new Audio();
 ────────────────────────────────────────────────────
 import type { Game } from "./game";
 import { audio } from "./audio";
-import { FLOOR, L, R, SPIKE_Y, T, laneX } from "./tuning";
+import { FLOOR, L, LANES, R, SPIKE_Y, T, laneMid, pipeTop } from "./tuning";
 import { clampX } from "./arena";
 
+// --- shots ------------------------------------------------------------------------------------------------
+
+/**
+ * orb:   flies straight.
+ * wave:  runs along the ground from a slam, and ends where the ground does.
+ * point: one of the king's own points. It goes out, it comes home, and it can be sent home early.
+ */
 export interface Shot {
+  kind: "orb" | "wave" | "point";
   x: number;
   y: number;
   px: number;
@@ -1815,13 +2056,16 @@ export interface Shot {
   vx: number;
   vy: number;
   r: number;
-  /** Waves run along the ground; orbs fly. */
-  wave: boolean;
+  a: number;
   age: number;
   alive: boolean;
+  /** Which of his points this is. */
+  index: number;
+  mode: "out" | "orbit" | "home" | "struck";
 }
 
-export const orb = (x: number, y: number, a: number, v: number, r = 10): Shot => ({
+const shot = (kind: Shot["kind"], x: number, y: number, a: number, v: number, r: number): Shot => ({
+  kind,
   x,
   y,
   px: x,
@@ -1829,26 +2073,37 @@ export const orb = (x: number, y: number, a: number, v: number, r = 10): Shot =>
   vx: Math.cos(a) * v,
   vy: Math.sin(a) * v,
   r,
-  wave: false,
+  a,
   age: 0,
   alive: true,
+  index: -1,
+  mode: "out",
 });
 
+export const orb = (x: number, y: number, a: number, v: number): Shot => shot("orb", x, y, a, v, 10);
+export const wave = (x: number, dir: number): Shot => shot("wave", x, FLOOR - 15, dir > 0 ? 0 : Math.PI, 430, 15);
+export const point = (x: number, y: number, a: number, v: number, index: number, mode: Shot["mode"]): Shot => ({ ...shot("point", x, y, a, v, 21), index, mode });
+
 export function stepShot(g: Game, s: Shot, dt: number): void {
+  s.age += dt;
+  if (s.mode === "orbit") {
+    // The king carries these himself; see King.halo.
+    s.a += 5 * dt;
+    return;
+  }
   s.px = s.x;
   s.py = s.y;
+  if (s.kind === "point") return stepPoint(g, s, dt);
   s.x += s.vx * dt;
   s.y += s.vy * dt;
-  s.age += dt;
-  if (s.wave) {
-    // A ripple ends where the ground does.
+  if (s.kind === "wave") {
     if (g.arena.groundAt(s.x) === null) s.alive = false;
     else s.y = FLOOR - s.r;
   }
   if (s.x < L + s.r || s.x > R - s.r || s.y < T + s.r || s.y > SPIKE_Y) {
     s.alive = false;
-    if (!s.wave) g.fx.burst(s.x, s.y, 3, g.red, 160);
-  } else if (!s.wave && s.vy > 0) {
+    if (s.kind === "orb") g.fx.burst(s.x, s.y, 3, g.red, 160);
+  } else if (s.kind === "orb" && s.vy > 0) {
     const top = g.arena.groundAt(s.x);
     if (top !== null && s.y + s.r > top) {
       s.alive = false;
@@ -1857,12 +2112,50 @@ export function stepShot(g: Game, s: Shot, dt: number): void {
   }
 }
 
+function stepPoint(g: Game, s: Shot, dt: number): void {
+  const k = g.king;
+  const dx = k.x - s.x;
+  const dy = k.y - s.y;
+  const d = Math.hypot(dx, dy) || 1;
+  if (s.mode === "out") {
+    // Thrown hard, slowing, hanging for a moment at the far end of its arc.
+    const drag = Math.exp(-2.9 * dt);
+    s.vx *= drag;
+    s.vy *= drag;
+    if (s.age > 1.05) s.mode = "home";
+    if (s.x < L + s.r || s.x > R - s.r) s.vx *= -0.6;
+    if (s.y < T + s.r || s.y > FLOOR + 20) s.vy *= -0.6;
+  } else {
+    const v = s.mode === "struck" ? 1350 : 620;
+    const grip = s.mode === "struck" ? 14 : 4;
+    s.vx += ((dx / d) * v - s.vx) * Math.min(1, grip * dt);
+    s.vy += ((dy / d) * v - s.vy) * Math.min(1, grip * dt);
+    if (d < k.r * 0.75) {
+      s.alive = false;
+      k.regain(s.index, s.mode === "struck");
+      if (s.mode === "struck") g.returned(s);
+    }
+  }
+  s.x = clampX(s.x + s.vx * dt, s.r);
+  s.y = Math.max(T + s.r, s.y + s.vy * dt);
+  s.a += (s.mode === "struck" ? 30 : 15) * dt;
+}
+
+// --- the court ----------------------------------------------------------------------------------------------
+
 /**
- * The court. Motes (three sides) drift after you and break in one hit: they are stepping stones with
- * bad intentions. Spitters (six sides) keep their distance and shoot.
+ * Five performers, each asking something different of someone who won't come down.
+ *
+ * mote (3 sides)    swims after you in pulses. The stepping stone that comes to you.
+ * shell (half a circle)  hard on top. Strike it and it tips over: soft, harmless, and worth another note.
+ * plumb (3, long)   sleeps on a thread over the best place to stand. Don't stand there.
+ * spitter (6)       keeps its distance, breathes in, spits.
+ * twins (3 and 3)   turn about each other on a wire. Break either one and the wire goes.
  */
+export type Kind = "mote" | "shell" | "plumb" | "spitter" | "twins";
+
 export interface Foe {
-  kind: "mote" | "spitter";
+  kind: Kind;
   x: number;
   y: number;
   px: number;
@@ -1871,99 +2164,271 @@ export interface Foe {
   vy: number;
   hp: number;
   r: number;
+  /** Facing, or for twins the turn of the wire. */
   a: number;
+  pa: number;
   age: number;
   flash: number;
-  /** Spitter: seconds until it fires. */
-  aim: number;
+  alive: boolean;
+  lane: number;
   homeX: number;
   homeY: number;
-  alive: boolean;
+  /** What it is doing, and for how long it has been. */
+  mode: number;
+  t: number;
+  /** Squash (positive is flat and wide), on a spring. */
+  sq: number;
+  sqV: number;
+  /** Shell: 0 upright, 1 belly up. */
+  flip: number;
+  way: number;
 }
 
-const SPAWNS = [
-  { x: laneX(1.5), y: 300 },
-  { x: laneX(6.5), y: 300 },
-  { x: laneX(3), y: 200 },
-  { x: laneX(5), y: 200 },
-  { x: laneX(0.8), y: 440 },
-  { x: laneX(7.2), y: 440 },
+/** Everyone but the plumbs comes out of an organ pipe: it glows, coughs, and there they are. */
+export const BIRTH = 0.85;
+const POP = 0.45;
+const ARM = 74;
+
+const RADIUS: Record<Kind, number> = { mote: 22, shell: 30, plumb: 23, spitter: 26, twins: 19 };
+
+type Call = readonly [Kind, number];
+
+/** What each phase sends, in order, and then round again from `from`. */
+export const COURT: readonly { fixtures: readonly Call[]; waves: readonly (readonly Call[])[]; from: number }[] = [
+  {
+    fixtures: [],
+    waves: [[["mote", 3]], [["mote", 5], ["mote", 1]], [["shell", 3]], [["shell", 5], ["mote", 2]]],
+    from: 1,
+  },
+  {
+    fixtures: [["plumb", 2], ["plumb", 5]],
+    waves: [[["mote", 3]], [["shell", 4], ["mote", 1]], [["spitter", 6], ["mote", 3]], [["shell", 2], ["shell", 5]]],
+    from: 1,
+  },
+  {
+    fixtures: [["plumb", 0], ["plumb", 7]],
+    waves: [[["mote", 2], ["mote", 5]], [["twins", 4]], [["spitter", 6], ["mote", 2]], [["twins", 2], ["mote", 6]]],
+    from: 0,
+  },
 ];
 
-export const SPAWN_TIME = 0.8;
-
-export function spawnFoe(g: Game, kind: Foe["kind"]): void {
-  const p = g.player;
-  const far = SPAWNS.filter((s) => Math.hypot(s.x - p.x, s.y - p.y) > 240 && Math.hypot(s.x - g.king.x, s.y - g.king.y) > 170);
-  const s = far[Math.floor(g.rand() * far.length)] ?? SPAWNS[0];
+export function summon(g: Game, [kind, wanted]: Call): void {
+  // Never out of a pipe the player is standing in front of.
+  let lane = wanted;
+  if (kind !== "plumb" && Math.abs(laneMid(lane) - g.player.x) < 130 && Math.abs(pipeTop(lane) - g.player.y) < 200) lane = LANES - 1 - lane;
+  const x = laneMid(lane);
+  const hang = kind === "plumb";
+  const y = hang ? T - 30 : pipeTop(lane) + 20;
   g.foes.push({
     kind,
-    x: s.x,
-    y: s.y,
-    px: s.x,
-    py: s.y,
+    x,
+    y,
+    px: x,
+    py: y,
     vx: 0,
     vy: 0,
-    hp: kind === "mote" ? 1 : 3,
-    r: kind === "mote" ? 21 : 25,
-    a: g.rand() * 6,
-    age: 0,
+    hp: kind === "spitter" ? 3 : 1,
+    r: RADIUS[kind],
+    a: kind === "mote" ? -Math.PI / 2 : 0,
+    pa: 0,
+    age: hang ? BIRTH : 0,
     flash: 0,
-    aim: 2.2,
-    homeX: s.x,
-    homeY: s.y,
     alive: true,
+    lane,
+    homeX: x,
+    homeY: hang ? 168 : Math.max(170, Math.min(430, pipeTop(lane) - 130)),
+    mode: 0,
+    t: 0,
+    sq: 0,
+    sqV: 0,
+    flip: 0,
+    way: lane < LANES / 2 ? 1 : -1,
   });
+}
+
+/** The two ends of a wire. */
+export const ends = (f: Foe, a = f.a): [number, number][] => [
+  [f.x + Math.cos(a) * ARM, f.y + Math.sin(a) * ARM],
+  [f.x - Math.cos(a) * ARM, f.y - Math.sin(a) * ARM],
+];
+
+/** Every circle of it that can be struck. */
+export const bodies = (f: Foe): [number, number][] => (f.kind === "twins" ? ends(f) : [[f.x, f.y]]);
+
+/** Whether touching this point would hurt. */
+export function stings(f: Foe, x: number, y: number, pad: number): boolean {
+  if (f.age < BIRTH || (f.kind === "shell" && f.mode === 1)) return false;
+  if (bodies(f).some(([bx, by]) => Math.hypot(bx - x, by - y) < f.r * 0.72 + pad)) return true;
+  if (f.kind !== "twins") return false;
+  const [[ax, ay], [bx, by]] = ends(f);
+  const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (4 * ARM * ARM)));
+  return Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y) < pad * 0.7;
 }
 
 export function stepFoe(g: Game, f: Foe, dt: number): void {
   f.px = f.x;
   f.py = f.y;
-  f.age += dt;
+  f.pa = f.a;
   f.flash = Math.max(0, f.flash - dt);
-  if (f.age < SPAWN_TIME) return;
-  const p = g.player;
-  const dx = p.x - f.x;
-  const dy = p.y - f.y;
-  const d = Math.hypot(dx, dy) || 1;
-  if (f.kind === "mote") {
-    // Lazy enough to dance around, stubborn enough to come to you. Motes keep out of each other's way.
-    let ax = (dx / d) * 95;
-    let ay = (dy / d) * 95 + Math.sin(f.age * 2.6) * 60;
-    for (const o of g.foes) {
-      if (o === f) continue;
-      const ox = f.x - o.x;
-      const oy = f.y - o.y;
-      const od = Math.hypot(ox, oy) || 1;
-      if (od < 90) {
-        ax += (ox / od) * 120;
-        ay += (oy / od) * 120;
-      }
+  f.sqV += (-300 * f.sq - 13 * f.sqV) * dt;
+  f.sq += f.sqV * dt;
+  const newborn = f.age < BIRTH;
+  f.age += dt;
+  if (newborn) {
+    if (f.age >= BIRTH) {
+      f.vy = -Math.sqrt(Math.max(90, f.y - f.homeY) * 2 * 1500);
+      f.sq = -0.5;
+      g.jolt[f.lane] = 34;
+      g.fx.burst(f.x, f.y, 6, g.red, 240, -Math.PI / 2, 0.6);
+      audio.pop();
     }
-    f.vx += (ax - f.vx) * 1.6 * dt;
-    f.vy += (ay - f.vy) * 1.6 * dt;
-    f.a += (Math.atan2(f.vy, f.vx) - f.a) * 3 * dt;
-  } else {
-    const hx = f.homeX + Math.sin(f.age * 0.9) * 50;
-    const hy = f.homeY + Math.cos(f.age * 1.3) * 26;
-    f.vx += ((hx - f.x) * 4 - f.vx * 3) * dt;
-    f.vy += ((hy - f.y) * 4 - f.vy * 3) * dt;
-    f.a = Math.atan2(dy, dx);
-    f.aim -= dt;
-    if (f.aim <= 0) {
-      f.aim = 2.8;
-      g.shots.push(orb(f.x + Math.cos(f.a) * f.r, f.y + Math.sin(f.a) * f.r, f.a, 300));
-      f.vx -= Math.cos(f.a) * 220;
-      f.vy -= Math.sin(f.a) * 220;
-      audio.shot();
-    }
+    return;
   }
-  f.x = clampX(f.x + f.vx * dt, f.r);
-  f.y = Math.max(T + f.r, Math.min(FLOOR - 40, f.y + f.vy * dt));
+  f.t += dt;
+  if (f.kind !== "plumb" && f.age < BIRTH + POP) {
+    f.vy += 1500 * dt;
+    f.y += f.vy * dt;
+    if (f.vy > 0) f.age = BIRTH + POP;
+    return;
+  }
+  MINDS[f.kind](g, f, dt);
 }
 
-/** How far into its warning a spitter is, 0 to 1. */
-export const spitWarning = (f: Foe): number => (f.kind === "spitter" && f.age > SPAWN_TIME ? Math.max(0, 1 - f.aim / 0.6) : 0);
+const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
+  /** Swims like a jellyfish: gather, shove, glide. The gather is your warning. */
+  mote(g, f, dt) {
+    const p = g.player;
+    const beat = 1.15;
+    const t = f.t % beat;
+    const want = Math.atan2(p.y - f.y, p.x - f.x);
+    if (t < 0.3) {
+      f.a += Math.atan2(Math.sin(want - f.a), Math.cos(want - f.a)) * Math.min(1, 9 * dt);
+      f.sqV += 26 * dt;
+      f.mode = 1;
+    } else if (f.mode === 1) {
+      f.mode = 0;
+      f.vx += Math.cos(f.a) * 330;
+      f.vy += Math.sin(f.a) * 330;
+      f.sqV = -9;
+    }
+    const drag = Math.exp(-2.4 * dt);
+    f.vx *= drag;
+    f.vy = f.vy * drag + 22 * dt;
+    for (const o of g.foes) {
+      const d = Math.hypot(f.x - o.x, f.y - o.y);
+      if (o !== f && d < 80 && d > 0) {
+        f.vx += ((f.x - o.x) / d) * 260 * dt;
+        f.vy += ((f.y - o.y) / d) * 260 * dt;
+      }
+    }
+    drift(f, dt);
+  },
+
+  /** Paces back and forth, unbothered. On its back it spins down slowly and hates it. */
+  shell(g, f, dt) {
+    if (f.mode === 1) {
+      f.flip += (1 - f.flip) * Math.min(1, 14 * dt);
+      f.vx *= Math.exp(-2.5 * dt);
+      f.vy += (34 - f.vy) * 3 * dt;
+      f.a = Math.sin(f.t * 13) * 0.16 * Math.max(0, 1 - f.t / 3);
+      if (f.t > 3.2) {
+        f.mode = 0;
+        f.t = 0;
+        f.sqV = 6;
+      }
+    } else {
+      f.flip += (0 - f.flip) * Math.min(1, 12 * dt);
+      if (f.x < L + 90) f.way = 1;
+      if (f.x > R - 90) f.way = -1;
+      f.vx += (f.way * 92 - f.vx) * 2.2 * dt;
+      f.vy += ((f.homeY + 150 + Math.sin(f.t * 1.7) * 26 - f.y) * 5 - f.vy * 3) * dt;
+      f.a += (f.vx * 0.0016 - f.a) * 5 * dt;
+    }
+    drift(f, dt);
+    if (g.arena.groundAt(f.x) === null && f.y > FLOOR - 70) f.vy = -120;
+  },
+
+  /** Asleep until you are underneath. Opens an eye, shrugs upward, and falls. */
+  plumb(g, f, dt) {
+    const p = g.player;
+    const go = (m: number) => {
+      f.mode = m;
+      f.t = 0;
+    };
+    if (f.mode === 0) {
+      f.y += (f.homeY - f.y) * Math.min(1, 3.2 * dt);
+      f.vy = 0;
+      // One thing at a time: never while the pipes are sounding, or he is on his way down.
+      const live = g.scene === "fight" && f.t > 1.2 && !p.dead && !g.king.pipes.length && !g.king.warning;
+      if (live && Math.abs(p.x - f.x) < 52 && p.y > f.y + 60) {
+        go(1);
+        f.sqV = 5;
+        audio.creak();
+      }
+    } else if (f.mode === 1) {
+      f.y += (f.homeY - 20 - f.y) * Math.min(1, 9 * dt);
+      if (f.t > 0.42) {
+        go(2);
+        f.vy = 240;
+        f.sq = -0.35;
+      }
+    } else if (f.mode === 2) {
+      f.vy = Math.min(1500, f.vy + 5200 * dt);
+      f.y += f.vy * dt;
+      const stop = (g.arena.groundAt(f.x) ?? SPIKE_Y + 6) - f.r;
+      if (f.y >= stop) {
+        f.y = stop;
+        f.sqV = 11;
+        go(3);
+        g.fx.shake(6, 0, 1);
+        g.dust(f.x, stop + f.r, 6);
+        audio.thud();
+      }
+    } else if (f.mode === 3) {
+      if (f.t > 0.7) go(4);
+    } else {
+      f.y -= 260 * dt;
+      if (f.y <= f.homeY) go(0);
+    }
+  },
+
+  spitter(g, f, dt) {
+    const p = g.player;
+    const hx = f.homeX + Math.sin(f.age * 0.9) * 46;
+    const hy = f.homeY + Math.cos(f.age * 1.3) * 24;
+    f.vx += ((hx - f.x) * 4 - f.vx * 3) * dt;
+    f.vy += ((hy - f.y) * 4 - f.vy * 3) * dt;
+    const breath = spitWarning(f);
+    if (breath < 0.75) f.a = Math.atan2(p.y - f.y, p.x - f.x);
+    if (breath > 0) f.sq = breath * 0.1 * Math.sin(f.t * 40);
+    if (f.t > 2.9) {
+      f.t = 0;
+      g.shots.push(orb(f.x + Math.cos(f.a) * f.r, f.y + Math.sin(f.a) * f.r, f.a, 320));
+      f.vx -= Math.cos(f.a) * 260;
+      f.vy -= Math.sin(f.a) * 260;
+      f.sqV = 10;
+      audio.spit();
+    }
+    drift(f, dt);
+  },
+
+  /** A slow turning gate that comes to where you are. */
+  twins(g, f, dt) {
+    const p = g.player;
+    f.a += f.way * 1.5 * dt;
+    f.vx += (Math.sign(p.x - f.x) * 46 - f.vx) * 0.9 * dt;
+    f.vy += (Math.sign(p.y - f.y) * 34 - f.vy) * 0.9 * dt;
+    drift(f, dt, ARM + 20);
+  },
+};
+
+function drift(f: Foe, dt: number, pad = f.r): void {
+  f.x = clampX(f.x + f.vx * dt, pad);
+  f.y = Math.max(T + pad, Math.min(FLOOR - 34, f.y + f.vy * dt));
+}
+
+/** How far into its breath a spitter is, 0 to 1. */
+export const spitWarning = (f: Foe): number => (f.kind === "spitter" && f.age > BIRTH + POP ? Math.max(0, (f.t - 2.2) / 0.7) : 0);
 
 
 
@@ -2009,7 +2474,7 @@ export interface Streak {
   color: RGB;
 }
 
-/** A note that flies from its pipe to the king when an octave completes. */
+/** A note in the air: from what was struck to the pipe it lights, or from a pipe to the king. */
 export interface Flyer {
   x: number;
   y: number;
@@ -2018,6 +2483,17 @@ export interface Flyer {
   t: number;
   delay: number;
   bend: number;
+  /** The pipe it is going to, or null for the king. */
+  lane: number | null;
+}
+
+/** Where the body was, a moment ago, mid-dash. */
+export interface Ghost {
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  life: number;
 }
 
 const MAX_SHARDS = 260;
@@ -2027,6 +2503,7 @@ export class Fx {
   rings: Ring[] = [];
   streaks: Streak[] = [];
   flyers: Flyer[] = [];
+  ghosts: Ghost[] = [];
   flash = 0;
   shakeX = 0;
   shakeY = 0;
@@ -2036,7 +2513,7 @@ export class Fx {
   private phase = 0;
 
   clear(): void {
-    this.shards.length = this.rings.length = this.streaks.length = this.flyers.length = 0;
+    this.shards.length = this.rings.length = this.streaks.length = this.flyers.length = this.ghosts.length = 0;
     this.amp = this.flash = this.shakeX = this.shakeY = 0;
   }
 
@@ -2068,6 +2545,11 @@ export class Fx {
   }
 
   /** Directional when given a direction: the frame lurches along the blow instead of wobbling. */
+  /** One large piece of something, tumbling away. */
+  chunk(x: number, y: number, a: number, v: number, len: number, wide: number, color: RGB): void {
+    this.shards.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, a, va: (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 7), len, wide, g: 1100, life: 0.8, max: 0.8, color });
+  }
+
   shake(amp: number, dx = 0, dy = 0): void {
     if (!save.shake || amp < this.amp) return;
     this.amp = Math.min(16, amp);
@@ -2093,6 +2575,8 @@ export class Fx {
     this.rings = this.rings.filter((r) => r.life > 0);
     for (const s of this.streaks) s.life -= dt / 0.14;
     this.streaks = this.streaks.filter((s) => s.life > 0);
+    for (const s of this.ghosts) s.life -= dt / 0.2;
+    this.ghosts = this.ghosts.filter((s) => s.life > 0);
     this.flash = Math.max(0, this.flash - dt * 6);
   }
 
@@ -2121,15 +2605,16 @@ export class Fx {
 ────────────────────────────────────────────────────
 import { Arena, OPEN_FLOOR, PHASE_LAYOUTS, type Bell } from "./arena";
 import { audio } from "./audio";
-import { spawnFoe, stepFoe, stepShot, SPAWN_TIME, type Foe, type Shot } from "./foes";
+import { BIRTH, COURT, bodies, ends, stepFoe, stepShot, stings, summon, type Foe, type Shot } from "./foes";
 import { Fx } from "./fx";
 import { Input } from "./input";
 import { King } from "./king";
-import { BLOOD, BONE, PHASE_THEMES, RED, THEMES, mix, type RGB, type Theme } from "./palette";
+import { BLOOD, BONE, PHASE_THEMES, RED, THEMES, blend, mix, type RGB, type Theme } from "./palette";
 import { Player, type Box, type Dir } from "./player";
 import { persist, save } from "./save";
-import { DT, FLOOR, LANES, LANE_W, MERCY_FLOOR, MERCY_STEP, NOTE_DAMAGE, OCTAVE_DAMAGE, PHASES, SPIKE_Y, laneMid, laneX } from "./tuning";
+import { DT, FLOOR, LANES, MERCY_FLOOR, MERCY_STEP, NOTE_DAMAGE, OCTAVE_DAMAGE, PHASES, RETURN_DAMAGE, SPIKE_Y, SUN, laneMid, pipeTop } from "./tuning";
 import { WORDMARK } from "./render/wordmark";
+import { AFTER_FALL, ARRIVES, FOUR, HAD_FOUR, KEPT, LISTENS, RETURNS, SO_IT_ENDS } from "./words";
 
 export type Scene = "title" | "intro" | "fight" | "break" | "dead" | "ending" | "done";
 
@@ -2150,6 +2635,24 @@ export interface Word {
   life: number;
   /** Display lettering for the king's name; otherwise it is speech. */
   title: boolean;
+}
+
+export interface Core {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  vy: number;
+  sq: number;
+  sqV: number;
+  calm: number;
+  landed: boolean;
+  /** His eyes, which are the same as yours. */
+  open: number;
+  openTo: number;
+  blink: number;
+  lookX: number;
+  lookY: number;
 }
 
 type Script = Generator<void, void, void>;
@@ -2187,6 +2690,14 @@ export class Game {
   lit = 0;
   readonly glow = new Array<number>(LANES).fill(0);
   readonly pulse = new Array<number>(LANES).fill(0);
+  /** The pipes are loose in their sockets: anything heavy sets them rocking, nearest first. */
+  readonly jolt = new Array<number>(LANES).fill(0);
+  private readonly joltV = new Array<number>(LANES).fill(0);
+  private quakes: { x: number; t: number; amp: number }[] = [];
+  /** Radius of the sun. It is as far away as he is. */
+  sun: number = SUN.near;
+  /** How much of the light has come back, during the ending. */
+  private dawn = 0;
   private blaze = 0;
 
   time = 0;
@@ -2195,15 +2706,22 @@ export class Game {
   private deathsHere = 0;
   longest = 0;
   private foeTimer = 0;
+  private waveN = 0;
+  /** Seconds until each fixture is hung again. */
+  private rehang: number[] = [];
+  /** Phases in which he has already stopped to listen. */
+  private readonly heard = new Set<number>();
   private hold = 0;
   private rate = 1;
+  private slowT = 0;
   /** Lane shutters for the retry: 0 open, 1 shut. */
   shutter = 0;
   /** The title's eye: 0 closed, 1 open. */
   eye = 0;
   /** The king with everything taken off him. */
-  core: { x: number; y: number; px: number; py: number; vy: number; sq: number; calm: number; landed: boolean } | null = null;
-  readonly shed = new Set<number>();
+  core: Core | null = null;
+  /** When both of them are looking at the same thing. */
+  gaze: { x: number; y: number } | null = null;
 
   private show: Script | null = null;
   private seed = 1;
@@ -2270,6 +2788,24 @@ export class Game {
     this.hold = Math.max(this.hold, s);
   }
 
+  /** Time runs thick for a moment, then catches up with itself. */
+  private slow(rate: number, s: number): void {
+    this.rate = Math.min(this.rate, rate);
+    this.slowT = Math.max(this.slowT, s);
+  }
+
+  /** A blow to the room, spreading out from x. */
+  quake(x: number, amp: number): void {
+    this.quakes.push({ x, t: 0, amp });
+  }
+
+  /** What there is to look at. */
+  get focus(): { x: number; y: number } {
+    if (this.core) return this.core;
+    if (this.king.here) return this.king;
+    return this.scene === "title" ? { x: 500, y: WORDMARK.eyeY } : SUN;
+  }
+
   dust(x: number, y: number, n: number): void {
     this.fx.burst(x, y, n, this.theme.slab, 200, -Math.PI / 2, 1.3, 500);
   }
@@ -2301,6 +2837,8 @@ export class Game {
       this.hold -= dt;
       return 1;
     }
+    if (this.slowT > 0) this.slowT -= dt;
+    else this.rate += (1 - this.rate) * (1 - Math.exp(-8 * dt));
     this.acc = Math.min(this.acc + dt * this.rate, 0.1);
     while (this.acc >= DT) {
       this.acc -= DT;
@@ -2319,7 +2857,16 @@ export class Game {
     this.input.tick();
     this.show?.next();
     this.arena.update(DT);
+    for (const b of this.arena.landed) {
+      this.fx.shake(b.w > 100 ? 5 : 3, 0, 1);
+      this.dust(b.x, b.y + b.h / 2, 4);
+      audio.land(b.w > 100 ? 1 : 0.5);
+    }
     this.player.update(DT);
+    if (this.player.dashing && !this.player.dead) {
+      const { x, y, sx, sy } = this.player;
+      this.fx.ghosts.push({ x, y, sx, sy, life: 1 });
+    }
     this.king.update(DT);
 
     for (const s of this.shots) stepShot(this, s, DT);
@@ -2341,7 +2888,18 @@ export class Game {
       const on = i < this.lit ? 1 : 0;
       this.glow[i] += (on - this.glow[i]) * (1 - Math.exp(-(on ? 24 : 7) * DT));
       this.pulse[i] *= Math.exp(-7 * DT);
+      for (const q of this.quakes) {
+        const d = Math.abs(laneMid(i) - q.x) / 1500;
+        if (d >= q.t && d < q.t + DT) this.joltV[i] += 620 * q.amp * Math.exp(-d * 2.4);
+      }
+      this.joltV[i] += (-300 * this.jolt[i] - 9 * this.joltV[i]) * DT;
+      this.jolt[i] += this.joltV[i] * DT;
     }
+    for (const q of this.quakes) q.t += DT;
+    this.quakes = this.quakes.filter((q) => q.t < 0.8);
+    const near = this.scene === "title" || this.scene === "done" ? 1 : this.dawn;
+    const sun = this.scene === "intro" && !this.king.here ? SUN.near : PHASES[this.king.phase].sun;
+    this.sun += (sun + (SUN.near - sun) * near - this.sun) * (1 - Math.exp(-2.6 * DT));
     if (this.word && (this.word.t += DT) > this.word.life) this.word = null;
     if (this.wipe) {
       this.wipe.r += (500 + this.wipe.r * 3.2) * DT;
@@ -2361,21 +2919,22 @@ export class Game {
 
   anythingIn(b: Box): boolean {
     if (this.king.live && near(this.king.x, this.king.y, this.king.r * 0.9, b)) return true;
-    if (this.foes.some((f) => f.age > SPAWN_TIME && near(f.x, f.y, f.r, b))) return true;
+    if (this.foes.some((f) => f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r, b)))) return true;
+    if (this.shots.some((s) => s.kind === "point" && s.mode !== "struck" && near(s.x, s.y, s.r, b))) return true;
     return this.arena.bells.some((c) => this.bellIn(c, b));
   }
 
   private bellIn(c: Bell, b: Box): boolean {
-    return !c.falling && c.rest <= 0 && c.born > 0.6 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 && b.y0 < c.y + c.h / 2;
+    return !c.falling && c.rest <= 0 && c.born > 0.6 && c.lift < 20 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 && b.y0 < c.y + c.h / 2;
   }
 
   /** The blade's box this tick. One swing is one note, however much it meets. */
   strike(box: Box, dir: Dir): boolean {
     const { king, player: p, fx } = this;
     const hitKing = king.live && near(king.x, king.y, king.r * 0.9, box);
-    const foes = this.foes.filter((f) => f.alive && f.age > SPAWN_TIME && near(f.x, f.y, f.r + 4, box));
+    const foes = this.foes.filter((f) => f.alive && f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r + 4, box)));
     const bells = this.arena.bells.filter((b) => this.bellIn(b, box));
-    const shots = this.shots.filter((s) => s.alive && near(s.x, s.y, s.r + 4, box));
+    const shots = this.shots.filter((s) => s.alive && s.mode !== "struck" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 4), box));
 
     if (!hitKing && !foes.length && !bells.length && !shots.length) {
       // The spikes will hold you up, but they don't sing.
@@ -2402,25 +2961,44 @@ export class Game {
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
     const damage = flying ? NOTE_DAMAGE[i] : 1;
-    const main = hitKing ? king : (foes[0] ?? bells[0] ?? shots[0]);
+    const points = shots.filter((s) => s.kind === "point");
+    const main = hitKing ? king : (points[0] ?? foes[0] ?? bells[0] ?? shots[0]);
     const size = hitKing ? king.r : 18;
     const cx = Math.max(box.x0, Math.min(box.x1, main.x)) - Math.cos(out) * size * 0.4;
     const cy = Math.max(box.y0, Math.min(box.y1, main.y)) - Math.sin(out) * size * 0.4;
 
     for (const s of shots) {
+      if (s.kind === "point") {
+        // It is yours now.
+        s.mode = "struck";
+        s.age = 0;
+        s.vx = Math.cos(out) * 900;
+        s.vy = Math.sin(out) * 900;
+        fx.ring(s.x, s.y, 14, 74, this.theme.player, 6, 0.28);
+        fx.shake(6, Math.cos(out), Math.sin(out));
+        continue;
+      }
       s.alive = false;
       fx.burst(s.x, s.y, 4, RED, 240, out);
     }
     for (const f of foes) {
-      f.hp -= Math.max(1, damage);
       f.flash = 0.09;
+      f.sqV += dir === "side" ? -7 : 9;
       f.vx += Math.cos(out) * 260;
       f.vy += Math.sin(out) * 260;
+      if (f.kind === "shell" && f.mode === 0) {
+        f.mode = 1;
+        f.t = 0;
+        audio.clank();
+        continue;
+      }
+      f.hp -= Math.max(1, damage);
       if (f.hp <= 0) this.slay(f, out);
     }
     for (const b of bells) {
       b.ring = 1;
-      b.swing = 0;
+      b.av += (b.letter ? 2.6 : 0.34) * (dir === "side" ? p.face : b.x > p.x ? 1 : -1);
+      b.sqV = dir === "side" ? -4.5 : 4.5;
       b.rest = b.letter ? 0.2 : 1.1;
     }
     if (bells.length && !bells[0].letter) fx.ring(bells[0].x, bells[0].y, 20, 62, this.theme.text, 3, 0.4);
@@ -2430,9 +3008,10 @@ export class Game {
     }
     fx.burst(cx, cy, hitKing ? 7 + i : 5, this.theme.text, 420, out + Math.PI, 0.9);
     if (this.scene !== "title") fx.ring(cx, cy, 6, 30 + i * 3, this.theme.text, 4, 0.16);
-    audio.note(n, main.x, hitKing ? "king" : foes.length ? "mote" : bells.length ? "bell" : "shot");
+    if (flying) fx.flyers.push({ x: cx, y: cy, sx: cx, sy: cy, t: 0, delay: 0, bend: (cx - laneMid(i)) * 0.25, lane: i });
+    audio.note(n, main.x, hitKing ? "king" : points.length ? "point" : foes.length ? "mote" : bells.length ? "bell" : "shot");
     p.recoilFrom(dir, hitKing);
-    this.freeze(hitKing ? 0.045 + i * 0.006 : 0.03);
+    this.freeze(hitKing ? 0.045 + i * 0.006 : points.length ? 0.075 : 0.03);
 
     if (flying && i === LANES - 1) this.octave();
     if (hitKing) this.wound(damage);
@@ -2442,21 +3021,45 @@ export class Game {
 
   /** Eight notes without touching the ground: the pipes empty themselves into the king. */
   private octave(): void {
-    const { fx, player: p } = this;
+    const { fx, king, player: p } = this;
     audio.octave();
     fx.flash = 0.55;
     fx.ring(p.x, p.y, 20, 420, this.theme.text, 14, 0.6);
     fx.shake(9);
     this.freeze(0.14);
+    this.slow(0.28, 0.16);
+    this.quake(p.x, 0.8);
     if (p.heal()) audio.heal();
     this.pulse.fill(1);
     this.clearShots();
     if (this.king.live) {
       for (let i = 0; i < LANES; i++) {
         const y = pipeTop(i);
-        fx.flyers.push({ x: laneMid(i), y, sx: laneMid(i), sy: y, t: 0, delay: 0.1 + i * 0.045, bend: (i - 3.5) * 40 });
+        fx.flyers.push({ x: laneMid(i), y, sx: laneMid(i), sy: y, t: 0, delay: 0.1 + i * 0.045, bend: (i - 3.5) * 40, lane: null });
+      }
+      // The first one he hears in each phase, he stops for.
+      if (!this.heard.has(king.phase) && king.hp > OCTAVE_DAMAGE + 6) {
+        this.heard.add(king.phase);
+        king.listen();
+        audio.echo();
+        this.say(LISTENS[king.phase], 2, 50, 210);
       }
     }
+  }
+
+  /** One of his own points, sent home. */
+  returned(s: Shot): void {
+    const { king, fx } = this;
+    if (!king.live) return;
+    const a = Math.atan2(s.vy, s.vx);
+    king.struck(Math.cos(a), Math.sin(a), 5);
+    king.stagger();
+    fx.shake(12, Math.cos(a), Math.sin(a));
+    fx.burst(s.x, s.y, 18, this.theme.player, 620, a + Math.PI, 1);
+    fx.ring(king.x, king.y, king.r * 0.6, king.r * 2.6, this.theme.player, 9, 0.35);
+    this.freeze(0.09);
+    audio.returned();
+    this.wound(RETURN_DAMAGE);
   }
 
   private stepFlyers(): void {
@@ -2466,8 +3069,20 @@ export class Game {
         f.delay -= DT;
         continue;
       }
-      f.t = Math.min(1, f.t + DT / 0.32);
+      const home = f.lane !== null;
+      f.t = Math.min(1, f.t + DT / (home ? 0.22 : 0.32));
       const e = f.t * f.t;
+      if (home) {
+        const i = f.lane as number;
+        f.x = f.sx + (laneMid(i) - f.sx) * e + Math.sin(f.t * Math.PI) * f.bend;
+        f.y = f.sy + (pipeTop(i) - f.sy) * e - Math.sin(f.t * Math.PI) * 50;
+        if (f.t >= 1) {
+          this.joltV[i] += 190;
+          this.pulse[i] = Math.max(this.pulse[i], 0.55);
+          fx.burst(f.x, f.y, 3, this.theme.lit, 200, -Math.PI / 2, 0.9);
+        }
+        continue;
+      }
       f.x = f.sx + (king.x - f.sx) * e + Math.sin(f.t * Math.PI) * f.bend;
       f.y = f.sy + (king.y - f.sy) * e - Math.sin(f.t * Math.PI) * 60;
       if (f.t >= 1 && king.live) {
@@ -2492,22 +3107,32 @@ export class Game {
 
   // --- the fight ---------------------------------------------------------------------------------------------------
 
+  /** The court comes on in acts: never the next until this one is finished with. */
   private muster(): void {
+    const court = COURT[this.king.phase];
+    court.fixtures.forEach((call, i) => {
+      this.rehang[i] = (this.rehang[i] ?? 0) - DT;
+      if (this.rehang[i] <= 0 && !this.foes.some((f) => f.kind === call[0] && f.lane === call[1])) {
+        summon(this, call);
+        this.rehang[i] = 9;
+      }
+    });
     this.foeTimer -= DT;
-    if (this.foeTimer > 0) return;
-    const p = PHASES[this.king.phase];
-    const count = (k: Foe["kind"]) => this.foes.filter((f) => f.kind === k).length;
-    if (count("mote") < p.motes) spawnFoe(this, "mote");
-    else if (count("spitter") < p.spitters) spawnFoe(this, "spitter");
-    else return;
-    this.foeTimer = 2.6;
+    if (this.foeTimer > 0 || this.king.pipes.length || this.foes.some((f) => f.kind !== "plumb")) return;
+    for (const call of court.waves[this.waveN]) summon(this, call);
+    this.waveN = this.waveN + 1 < court.waves.length ? this.waveN + 1 : court.from;
+    this.foeTimer = 1.5;
   }
 
   private slay(f: Foe, out: number): void {
     f.alive = false;
-    this.foeTimer = Math.max(this.foeTimer, 1.8);
-    this.fx.burst(f.x, f.y, 10, RED, 380, out, 1);
-    this.fx.ring(f.x, f.y, f.r, f.r * 2.2, RED, 5, 0.25);
+    this.foeTimer = Math.max(this.foeTimer, 2.2);
+    if (f.kind === "plumb") this.rehang = this.rehang.map(() => 9);
+    for (const [x, y] of f.kind === "twins" ? ends(f) : [[f.x, f.y]]) {
+      this.fx.burst(x, y, 8, RED, 380, out, 1);
+      this.fx.chunk(x, y, out + (Math.random() - 0.5) * 0.5, 520, f.r * 1.9, f.r * 1.7, RED);
+      this.fx.ring(x, y, f.r, f.r * 2.4, RED, 5, 0.25);
+    }
   }
 
   private contacts(): void {
@@ -2518,10 +3143,12 @@ export class Game {
     if (king.live && near(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
     const pipe = king.pipeHits(box.x0, box.x1);
     if (pipe && p.hurt(p.x, p.y - 60)) return;
-    for (const f of this.foes) if (f.age > SPAWN_TIME && near(f.x, f.y, f.r * 0.72, box) && p.hurt(f.x, f.y)) return;
+    for (const f of this.foes) if (stings(f, p.x, p.y, h) && p.hurt(f.x, f.y)) return;
     for (const s of this.shots) {
+      if (s.mode === "struck") continue;
       if (near(s.x, s.y, s.r * 0.75, box) && p.hurt(s.x, s.y)) {
-        s.alive = false;
+        // His points go on their way; they are still his.
+        if (s.kind !== "point") s.alive = false;
         return;
       }
     }
@@ -2530,6 +3157,7 @@ export class Game {
   private clearShots(): void {
     for (const s of this.shots) this.fx.burst(s.x, s.y, 2, RED, 200);
     this.shots.length = 0;
+    this.king.recall();
   }
 
   private clearFoes(): void {
@@ -2556,7 +3184,8 @@ export class Game {
     this.snapTheme(THEMES.light);
     this.arena.slabs.length = 0;
     this.arena.morph(OPEN_FLOOR, true);
-    this.arena.bells = WORDMARK.letters.map((l) => ({ x: l.x + l.s / 2, y: l.y + l.s / 2, w: l.s, h: l.s, letter: l.c, ring: 0, swing: 0, rest: 0, born: 1, falling: null }));
+    this.arena.spell(WORDMARK.letters);
+    this.sun = SUN.near;
     this.player.place(OPEN_FLOOR.start.x, OPEN_FLOOR.start.y);
     this.player.edges = [true, true, true, true];
     this.eye = 0;
@@ -2572,7 +3201,15 @@ export class Game {
     this.wipe = null;
     this.word = null;
     this.core = null;
-    this.shed.clear();
+    this.gaze = null;
+    this.dawn = 0;
+    this.heard.clear();
+    this.quakes.length = 0;
+    this.jolt.fill(0);
+    this.joltV.fill(0);
+    this.waveN = 0;
+    this.rehang = [];
+    this.slowT = 0;
     this.chain = this.lit = 0;
     this.glow.fill(0);
     this.pulse.fill(0);
@@ -2587,44 +3224,59 @@ export class Game {
   /** From the title: the eye is struck and he wakes up. */
   begin(): void {
     if (this.scene !== "title") return;
-    this.show = this.intro();
+    this.show = this.intro(500, WORDMARK.eyeY);
     this.go("intro");
   }
 
-  /** From the results: straight back in. */
+  /** From the results: the small square gets up and does it all over again. */
   again(): void {
+    const from = this.core ?? { x: 500, y: WORDMARK.eyeY };
     this.reset();
     this.snapTheme(THEMES.light);
     this.player.edges = [true, true, true, true];
-    this.show = this.intro();
+    this.show = this.intro(from.x, from.y);
     this.go("intro");
   }
 
-  private *intro(): Script {
+  private line(phase: number): string {
+    return (save.wins > 0 ? RETURNS : ARRIVES)[phase];
+  }
+
+  private *intro(x: number, y: number): Script {
     const { king, arena, fx } = this;
     audio.bell();
     audio.setMood("still");
     fx.shake(12);
     this.freeze(0.2);
     for (const b of arena.bells) {
-      if (b.letter) b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, a: 0, va: (Math.random() - 0.5) * 7 };
+      if (b.letter) b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, va: (Math.random() - 0.5) * 7 };
     }
-    this.setTheme(PHASE_THEMES[0], 500, WORDMARK.eyeY);
-    king.setPhase(0, 1);
+    this.setTheme(PHASE_THEMES[0], x, y);
+    king.setPhase(0, 1, false);
     king.here = true;
-    king.x = king.px = 500;
-    king.y = king.py = WORDMARK.eyeY;
+    king.x = king.px = x;
+    king.y = king.py = y;
     king.vx = king.vy = 0;
     king.tx = 500;
-    king.ty = 400;
-    king.s = 0.15;
-    yield* wait(0.9);
+    king.ty = 390;
+    king.s = 0.2;
+    king.sTo = 0.72;
+    king.awe = 0.7;
+    yield* wait(0.62);
+    // One point at a time, up to five; then all of them together.
+    king.sTo = 1;
+    yield* king.unfurl(0.13);
+    fx.shake(9);
+    fx.ring(king.x, king.y, king.r, 330, this.theme.text, 10, 0.5);
+    this.quake(500, 0.8);
+    audio.slam();
     // The bells come down once he has finished talking.
-    arena.morph(PHASE_LAYOUTS[0], false, 3);
-    this.say("APHELION", 2.5, 104, 205, true);
-    yield* wait(1.5);
-    this.say(PHASES[0].line, 1.9);
-    yield* wait(1);
+    arena.morph(PHASE_LAYOUTS[0], false, 2.6);
+    this.say("APHELION", 2.1, 104, 205, true);
+    yield* wait(1.35);
+    king.gloat = 0.9;
+    this.say(this.line(0), 1.9);
+    yield* wait(1.1);
     audio.setMood("one");
     this.chain = 0;
     this.lit = 0;
@@ -2643,34 +3295,56 @@ export class Game {
     audio.break();
     audio.setMood("still");
     this.freeze(0.24);
+    this.slow(0.22, 0.45);
     fx.flash = 1;
     fx.shake(16);
+    this.quake(king.x, 1.2);
     this.clearShots();
     this.clearFoes();
-    fx.burst(king.x, king.y, 40, RED, 760, null, 1, 700);
+    fx.burst(king.x, king.y, 34, RED, 760, null, 1, 700);
+    // Every point he had goes with it.
+    king.limbs.forEach((l, i) => {
+      const a = king.angle(i);
+      fx.chunk(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a, 420, 44, 30, RED);
+      l.out = false;
+      l.len = 0;
+    });
     fx.ring(king.x, king.y, king.r, 520, BONE, 16, 0.7);
-    player.invuln = 4;
+    player.invuln = 5;
     while (player.heal());
     king.tx = 500;
-    king.ty = 330;
-    king.sTo = 0.7;
-    yield* wait(0.9);
+    king.ty = 400;
+    king.sTo = 0.66;
+    king.dizzy = 0.55;
+    yield* wait(0.6);
+    // He holds his breath.
+    for (let t = 0; t < 0.45; t += DT) {
+      king.sTo = 0.66 - t * 0.3;
+      king.x += (Math.random() - 0.5) * 7 * (t / 0.45);
+      yield;
+    }
     this.setTheme(PHASE_THEMES[next], king.x, king.y);
     arena.morph(PHASE_LAYOUTS[next], false, 1.9);
-    king.setPhase(next, 1);
-    king.s = 1.9;
+    king.setPhase(next, 1, false);
+    king.awe = 0.35;
+    king.s = 0.6;
     audio.slam();
     fx.shake(10);
-    this.say(PHASES[next].line, 2.1, 60);
-    yield* wait(1.9);
+    this.quake(500, 1);
+    yield* king.unfurl(next === 1 ? 0.075 : 0.055);
+    king.gloat = 1;
+    this.say(this.line(next), 2, 60);
+    yield* wait(1.15);
     audio.setMood(next === 1 ? "two" : "three");
-    this.foeTimer = 1.5;
+    this.foeTimer = 2.5;
+    this.waveN = 0;
+    this.rehang = [];
     player.invuln = Math.min(player.invuln, 1);
     this.go("fight");
     king.wake();
   }
 
-  /** He comes apart one side at a time, and what is left is what he used to be. */
+  /** He comes apart one point at a time, each one letting some of the light back in. */
   private *fall(): Script {
     const { king, fx, arena, player } = this;
     king.live = false;
@@ -2679,46 +3353,84 @@ export class Game {
     audio.setMood("still");
     audio.break();
     this.freeze(0.5);
+    this.slow(0.2, 0.7);
     fx.flash = 1;
     fx.shake(16);
+    this.quake(king.x, 1.4);
     this.clearShots();
     this.clearFoes();
     player.invuln = 99;
     // Come to rest somewhere the player will have to choose to walk to.
-    king.tx = player.x > 500 ? 280 : 720;
+    king.tx = player.x > 500 ? 300 : 700;
     king.ty = 380;
     king.spinV = 0.12;
+    king.awe = 99;
     arena.morph(OPEN_FLOOR, false);
-    yield* wait(1.5);
-    for (let i = 0; i < king.points; i++) {
-      this.shed.add(i);
-      const a = king.spin + (i / king.points) * Math.PI * 2 - Math.PI / 2;
-      fx.shards.push({ x: king.x + Math.cos(a) * king.r * 0.85, y: king.y + Math.sin(a) * king.r * 0.85, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120 - 60, a, va: (Math.random() - 0.5) * 5, len: 40, wide: 24, g: 900, life: 2.4, max: 2.4, color: RED });
-      king.s = 0.92;
+    yield* wait(1.4);
+    const n = king.limbs.length;
+    for (let i = 0; i < n; i++) {
+      const { x, y, a } = king.lose(i);
+      fx.shards.push({ x, y, vx: Math.cos(a) * 130, vy: Math.sin(a) * 130 - 90, a, va: (Math.random() - 0.5) * 6, len: 44, wide: 30, g: 900, life: 2.4, max: 2.4, color: RED });
+      fx.burst(x, y, 3, RED, 160, a);
       audio.shed(i);
-      yield* wait(Math.max(0.13, 0.42 - i * 0.03));
+      const from = this.dawn;
+      const to = ((i + 1) / n) ** 2;
+      const gap = Math.max(0.14, 0.44 - i * 0.03);
+      for (let t = 0; t < gap; t += DT) {
+        this.dawn = from + (to - from) * Math.min(1, t / gap);
+        this.theme = blend(THEMES.three, THEMES.light, this.dawn);
+        yield;
+      }
     }
-    yield* wait(0.7);
-    this.setTheme(THEMES.light, king.x, king.y);
-    fx.ring(king.x, king.y, 20, 300, RED, 8, 0.7);
+    this.dawn = 1;
+    this.theme = THEMES.light;
+    // What is left draws itself in, and in, and is a square.
+    for (let t = 0; t < 0.75; t += DT) {
+      king.sTo = 1 - 0.62 * (t / 0.75);
+      king.x += (Math.random() - 0.5) * 4 * (t / 0.75);
+      yield;
+    }
+    fx.ring(king.x, king.y, 20, 260, RED, 8, 0.6);
+    fx.burst(king.x, king.y, 10, RED, 300);
     king.here = false;
-    this.core = { x: king.x, y: king.y, px: king.x, py: king.y, vy: -120, sq: 1, calm: 0, landed: false };
-    while (!this.core.landed) yield;
+    king.awe = 0;
+    const side = Math.sign(player.x - king.x) || 1;
+    const c: Core = { x: king.x, y: king.y, px: king.x, py: king.y, vy: -260, sq: 0.5, sqV: 0, calm: 0, landed: false, open: 0, openTo: 0, blink: 3, lookX: 0, lookY: 0.4 };
+    this.core = c;
+    audio.pop();
+    while (!c.landed) yield;
+    yield* wait(1);
+    // The first thing he sees is himself.
+    c.openTo = 1;
+    yield* wait(0.75);
+    this.say(FOUR, 1.7, 60, 330);
     yield* wait(1.1);
-    this.say("Four.", 1.7, 60, 330);
-    yield* wait(2);
-    this.say("I had four.", 4, 60, 330);
+    c.lookX = side;
+    c.lookY = 0;
+    yield* wait(0.9);
+    this.say(HAD_FOUR, 4, 60, 330);
     // Walk over to him. Or don't; he will understand.
-    for (let t = 0; t < 14 && Math.abs(player.x - this.core.x) > 62; t += DT) yield;
+    for (let t = 0; t < 14 && Math.abs(player.x - c.x) > 62; t += DT) {
+      c.lookX = Math.sign(player.x - c.x);
+      yield;
+    }
+    c.sqV = -7;
+    yield* wait(0.3);
     audio.resolve();
-    if (this.word) this.word.life = this.word.t + 0.5;
+    if (this.word) this.word.life = this.word.t + 0.35;
     for (let i = 0; i < LANES; i++) {
       this.lit = i + 1;
       this.blaze = 99;
       this.pulse[i] = 1;
+      this.joltV[i] += 260;
+      // They both look up as it climbs.
+      this.gaze = { x: laneMid(i), y: pipeTop(i) };
       yield* wait(0.26);
     }
-    yield* wait(1.6);
+    yield* wait(0.5);
+    this.gaze = SUN;
+    this.say(this.heard.has(2) ? SO_IT_ENDS : KEPT, 2.6, 54, 176);
+    yield* wait(3);
     this.finish();
   }
 
@@ -2727,8 +3439,17 @@ export class Game {
     if (!c) return;
     c.px = c.x;
     c.py = c.y;
-    c.sq += (1 - c.sq) * Math.min(1, 10 * DT);
+    c.sqV += ((1 - c.sq) * 300 - c.sqV * 13) * DT;
+    c.sq = Math.max(0.4, c.sq + c.sqV * DT);
     if (this.lit > 0) c.calm = Math.min(1, c.calm + DT * 0.7);
+    c.blink -= DT;
+    if (c.blink < -0.11) c.blink = 1.8 + Math.random() * 3;
+    c.open += ((c.blink < 0 ? 0.1 : c.openTo) - c.open) * Math.min(1, (c.openTo && c.open < 0.7 && c.blink > 0 ? 7 : 26) * DT);
+    if (this.gaze) {
+      const d = Math.hypot(this.gaze.x - c.x, this.gaze.y - c.y) || 1;
+      c.lookX += ((this.gaze.x - c.x) / d - c.lookX) * 10 * DT;
+      c.lookY += ((this.gaze.y - c.y) / d - c.lookY) * 10 * DT;
+    }
     if (c.landed) {
       // Two squares can stand together, but not in the same place.
       const p = this.player;
@@ -2744,7 +3465,9 @@ export class Game {
     if (c.y >= FLOOR - 20) {
       c.y = FLOOR - 20;
       if (c.vy > 260) {
-        c.sq = 0.6;
+        c.sq = 0.58;
+        c.sqV = 0;
+        this.fx.shake(4, 0, 1);
         audio.thud();
         this.dust(c.x, FLOOR, 8);
         c.vy *= -0.28;
@@ -2772,9 +3495,11 @@ export class Game {
     this.dropChain();
     king.quiet();
     king.live = false;
+    king.gloat = 1.1;
     audio.setMood("still");
     audio.shatter();
-    this.freeze(0.22);
+    this.freeze(0.26);
+    this.slow(0.35, 0.3);
     fx.shake(14);
     // The square comes apart into its four edges.
     for (let i = 0; i < 4; i++) {
@@ -2797,6 +3522,8 @@ export class Game {
     this.shutter = 1;
     const layout = PHASE_LAYOUTS[king.phase];
     this.shots.length = this.foes.length = 0;
+    this.waveN = 0;
+    this.rehang = [];
     this.fx.clear();
     arena.morph(layout, true);
     player.place(layout.start.x, layout.start.y);
@@ -2810,6 +3537,9 @@ export class Game {
     king.ty = 400;
     king.s = 1;
     this.word = null;
+    const lines = AFTER_FALL[king.phase];
+    const n = this.deathsHere - 1;
+    this.say(lines[n < lines.length ? n : lines.length - 2 + (n % 2)], 2.1, 46);
     yield* wait(0.1);
     for (let t = 0; t < 0.36; t += DT) {
       this.shutter = 1 - t / 0.36;
@@ -2817,7 +3547,7 @@ export class Game {
     }
     this.shutter = 0;
     audio.setMood((["one", "two", "three"] as const)[king.phase]);
-    this.foeTimer = 1.5;
+    this.foeTimer = 2.5;
     this.go("fight");
     king.wake();
   }
@@ -2835,6 +3565,7 @@ export class Game {
     this.king.x = this.king.px = 500;
     this.king.y = this.king.py = 330;
     this.king.s = 1;
+    this.sun = PHASES[i].sun;
     this.show = null;
     this.foeTimer = 1;
     this.go("fight");
@@ -2845,11 +3576,6 @@ export class Game {
     this.input.destroy();
   }
 }
-
-/** Organ pipes: lowest note tallest on the left would be honest, but a rising line reads as rising. */
-export const pipeTop = (i: number): number => 640 - i * 62;
-export const pipeX = (i: number): number => laneX(i) + 5;
-export const PIPE_W = LANE_W - 10;
 
 
 
@@ -2991,15 +3717,16 @@ export class Input {
 ────────────────────────────────────────────────────
 import type { Game } from "./game";
 import { audio } from "./audio";
-import { orb } from "./foes";
-import { DT, FLOOR, L, LANES, LANE_W, PHASES, R, T, laneX } from "./tuning";
+import { orb, point, wave, type Shot } from "./foes";
+import { DT, FLOOR, L, LANES, LANE_W, PHASES, R, T, laneMid, laneX } from "./tuning";
 
 /** Everything amber on screen, with how far along it is (0 to 1). */
 export type Warning =
   | { kind: "gather"; t: number }
   | { kind: "drop"; x: number; w: number; t: number }
   | { kind: "aim"; a: number; t: number; locked: boolean }
-  | { kind: "fan"; a: number; spread: number; t: number };
+  | { kind: "fan"; a: number; spread: number; t: number }
+  | { kind: "toss"; angles: readonly number[]; t: number };
 
 /** An organ pipe about to sound, or sounding. */
 export interface Pipe {
@@ -3009,6 +3736,18 @@ export interface Pipe {
   fire: number;
 }
 
+/** One of his points. Each is on its own springs, so he never moves all at once. */
+export interface Limb {
+  len: number;
+  v: number;
+  bend: number;
+  bv: number;
+  /** Has it grown yet? */
+  out: boolean;
+  /** Thrown, or lost. */
+  away: boolean;
+}
+
 type Script = Generator<void, void, void>;
 
 function* wait(s: number): Script {
@@ -3016,6 +3755,7 @@ function* wait(s: number): Script {
 }
 
 const TAU = Math.PI * 2;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
  * His chords, spelled as lanes: Cm, F, Gm, F, Eb, Dm. What you dodge is what you hear. No two
@@ -3043,17 +3783,37 @@ export class King {
   free = true;
   phase = 0;
   hp = 0;
-  points = 5;
+  /** Where the health bar says he was a moment ago. */
+  ghost = 0;
   r = 70;
+  limbs: Limb[] = [];
   spin = 0;
   spinV = 0.35;
-  /** Presentation scale, sprung. */
+
+  // The body: overall size, and stretch along an axis. All springs, so everything he does carries through.
   s = 1;
   private sv = 0;
   sTo = 1;
+  axis = 0;
+  st = 0;
+  private stV = 0;
+  /** What his stretch is held at; null lets speed decide. */
+  private stTo: number | null = null;
+  private limbTo = 1;
+
+  // The face.
+  lid = 0.12;
+  tilt = 0;
+  pupil = 1;
+  lookX = 0;
+  lookY = 0;
+  private blink = 2;
+  private wince = 0;
+  dizzy = 0;
+  awe = 0;
+  gloat = 0;
+
   flash = 0;
-  blink = 0;
-  lid = 1;
   here = false;
   /** Can be struck and can hurt. */
   live = false;
@@ -3062,19 +3822,20 @@ export class King {
   private script: Script | null = null;
   private last = "";
   tempo = 1;
-  /** Time since he last took a hit, for the health bar's trailing edge. */
+  /** Time since he last took a hit. */
   since = 9;
 
   constructor(private readonly g: Game) {}
 
-  setPhase(i: number, tempo: number): void {
+  setPhase(i: number, tempo: number, grown = true): void {
     const p = PHASES[i];
     this.phase = i;
-    this.hp = p.hp;
-    this.points = p.points;
+    this.hp = this.ghost = p.hp;
     this.r = p.radius;
     this.tempo = tempo;
     this.last = "";
+    this.limbs = Array.from({ length: p.points }, () => ({ len: grown ? 1 : 0, v: 0, bend: 0, bv: 0, out: grown, away: false }));
+    this.dizzy = this.awe = this.gloat = this.wince = 0;
     this.quiet();
   }
 
@@ -3083,23 +3844,127 @@ export class King {
     this.script = null;
     this.warning = null;
     this.pipes.length = 0;
+    this.settle();
+    for (const s of this.g.shots) if (s.mode === "orbit") s.mode = "home";
+  }
+
+  private settle(): void {
     this.free = true;
-    this.sTo = 1;
+    this.sTo = this.limbTo = 1;
+    this.stTo = null;
+    this.spinV = 0.35 * (this.spinV < 0 ? -1 : 1);
   }
 
   wake(): void {
     this.live = true;
-    this.script = this.brain();
+    this.script = this.brain(true);
   }
 
+  angle(i: number): number {
+    return this.spin + (i / this.limbs.length) * TAU - Math.PI / 2;
+  }
+
+  // --- what is done to him ----------------------------------------------------------------------------------
+
   struck(dx: number, dy: number, damage: number): void {
-    this.flash = 0.09;
+    this.flash = 0.07;
     this.since = 0;
-    this.sv -= 2.2 + damage * 0.25;
+    this.wince = 0.16;
+    this.sv -= 1.2 + damage * 0.2;
+    if (dx || dy) {
+      this.axis = Math.atan2(dy, dx);
+      this.stV -= 3.4 + damage * 0.5;
+    }
+    // The near points crumple; the far ones are thrown out by it.
+    this.limbs.forEach((l, i) => {
+      const d = Math.cos(this.angle(i)) * -dx + Math.sin(this.angle(i)) * -dy;
+      l.v += d > 0 ? -d * 9 : -d * 4;
+      l.bv += (Math.cos(this.angle(i)) * dy - Math.sin(this.angle(i)) * dx) * 5;
+    });
     if (this.free) {
       this.vx += dx * 90;
       this.vy += dy * 90;
     }
+  }
+
+  /** A thrown point has come home. */
+  regain(i: number, hard: boolean): void {
+    const l = this.limbs[i];
+    if (!l) return;
+    l.away = false;
+    l.len = 0.1;
+    l.v = hard ? 14 : 8;
+  }
+
+  /** All of them, at once. */
+  recall(): void {
+    for (const l of this.limbs) if (l.away) l.away = false;
+  }
+
+  /** Hit by one of his own points: whatever he was doing, he isn't any more. */
+  stagger(): void {
+    if (!this.live) return;
+    this.quiet();
+    this.dizzy = 1.3;
+    this.spinV = 7;
+    this.script = this.then(function* (k) {
+      for (let t = 0; t < 1.3; t += DT) {
+        k.spinV *= 0.965;
+        yield;
+      }
+    });
+  }
+
+  /** Something he had forgotten. He stops, and hears it out. */
+  listen(): void {
+    if (!this.live) return;
+    this.quiet();
+    this.awe = 1.7;
+    this.script = this.then(function* (k) {
+      k.tx = k.x;
+      k.ty = Math.min(k.y, 560);
+      k.spinV = 0.05;
+      k.limbTo = 0.82;
+      yield* wait(1.7);
+    });
+  }
+
+  private *then(first: (k: King) => Script): Script {
+    yield* first(this);
+    this.settle();
+    yield* this.brain(false);
+  }
+
+  /** His points come out one after another, each a step up the scale. */
+  *unfurl(gap: number): Script {
+    for (let i = 0; i < this.limbs.length; i++) {
+      const l = this.limbs[i];
+      l.out = true;
+      l.v = 15;
+      this.sv += 0.9;
+      audio.grow(i);
+      yield* wait(gap);
+    }
+    yield* wait(0.12);
+    this.flourish();
+  }
+
+  flourish(): void {
+    for (const l of this.limbs) l.v += 6;
+    this.sv += 3;
+  }
+
+  /** One point falls off him for good. Returns where it was. */
+  lose(i: number): { x: number; y: number; a: number } {
+    const a = this.angle(i);
+    const l = this.limbs[i];
+    l.away = true;
+    l.len = 0;
+    this.sv -= 2.4;
+    this.axis = a;
+    this.stV += 2.2;
+    this.wince = 0.12;
+    return { x: this.x + Math.cos(a) * this.r * 0.95, y: this.y + Math.sin(a) * this.r * 0.95, a };
   }
 
   update(dt: number): void {
@@ -3108,13 +3973,11 @@ export class King {
     if (!this.here) return;
     this.flash = Math.max(0, this.flash - dt);
     this.since += dt;
-    this.spin += this.spinV * dt;
-    this.sv += ((this.sTo - this.s) * 260 - this.sv * 16) * dt;
-    this.s += this.sv * dt;
-    this.blink -= dt;
-    if (this.blink < -0.12) this.blink = 1.6 + Math.random() * 3;
-    const lid = this.blink < 0 ? 0.05 : this.warning ? 0.55 : 1;
-    this.lid += (lid - this.lid) * Math.min(1, 22 * dt);
+    if (this.since > 0.45) this.ghost += (this.hp - this.ghost) * Math.min(1, 7 * dt);
+    this.wince = Math.max(0, this.wince - dt);
+    this.dizzy = Math.max(0, this.dizzy - dt);
+    this.awe = Math.max(0, this.awe - dt);
+    this.gloat = Math.max(0, this.gloat - dt);
 
     this.script?.next();
     if (this.free) {
@@ -3125,22 +3988,85 @@ export class King {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
 
+    this.body(dt);
+    this.face(dt);
     for (const p of this.pipes) p.t += dt;
     this.pipes = this.pipes.filter((p) => p.t < p.warn + p.fire + 0.16);
   }
 
+  private body(dt: number): void {
+    this.spin += this.spinV * dt;
+    this.sv += ((this.sTo - this.s) * 260 - this.sv * 15) * dt;
+    this.s += this.sv * dt;
+    const v = Math.hypot(this.vx, this.vy);
+    let to = this.stTo;
+    if (to === null) {
+      to = Math.min(0.34, v / 4000);
+      if (v > 160) this.axis = Math.atan2(this.vy, this.vx);
+    }
+    // Laughing is all shoulders.
+    if (this.gloat > 0) {
+      this.axis = Math.PI / 2;
+      to = Math.sin(this.gloat * 26) * 0.09 * Math.min(1, this.gloat);
+    }
+    this.stV += ((to - this.st) * 330 - this.stV * 15) * dt;
+    this.st = clamp(this.st + this.stV * dt, -0.5, 0.6);
+
+    this.limbs.forEach((l, i) => {
+      const a = this.angle(i);
+      // Drag: a point trails behind whichever way he is going, and behind his turning.
+      const across = -Math.sin(a) * this.vx + Math.cos(a) * this.vy;
+      const drag = clamp(-across * 0.0007 - this.spinV * 0.025, -0.42, 0.42);
+      l.bv += ((drag - l.bend) * 190 - l.bv * 9) * dt;
+      l.bend += l.bv * dt;
+      const breath = Math.sin(this.g.time * 2.3 + i * 1.7) * 0.035;
+      const len = l.out && !l.away ? this.limbTo + breath : 0;
+      l.v += ((len - l.len) * 300 - l.v * 12) * dt;
+      l.len = Math.max(-0.1, l.len + l.v * dt);
+    });
+  }
+
+  private face(dt: number): void {
+    const { player: p } = this.g;
+    this.blink -= dt;
+    if (this.blink < -0.11) this.blink = 1.4 + Math.random() * 3.2;
+    const planning = this.warning !== null || this.pipes.some((q) => q.t < q.warn);
+    const dx = p.x - this.x;
+    const dy = p.y - this.y;
+    const d = Math.hypot(dx, dy) || 1;
+
+    let lid = 0.14;
+    let tilt = 0;
+    let pupil = 1;
+    if (planning) [lid, tilt, pupil] = [0.34, Math.sign(dx) * 0.34, 0.86];
+    if (this.gloat > 0) [lid, tilt] = [0.5, 0];
+    if (this.dizzy > 0) [lid, tilt, pupil] = [0.1, 0, 0.7];
+    if (this.awe > 0) [lid, tilt, pupil] = [-0.1, 0, 0.62];
+    if (this.awe <= 0 && (this.wince > 0 || this.blink < 0)) lid = 0.97;
+    const k = Math.min(1, 26 * dt);
+    this.lid += (lid - this.lid) * k;
+    this.tilt += (tilt - this.tilt) * k * 0.6;
+    this.pupil += (pupil - this.pupil) * k * 0.6;
+
+    const roll = this.dizzy > 0 ? this.g.time * 13 : 0;
+    const lx = roll ? Math.cos(roll) : dx / d;
+    const ly = roll ? Math.sin(roll) : dy / d;
+    // The eye goes first, and the body follows.
+    this.lookX += (lx - this.lookX) * Math.min(1, 14 * dt);
+    this.lookY += (ly - this.lookY) * Math.min(1, 14 * dt);
+  }
+
   // --- the mind -----------------------------------------------------------------------------------------
 
-  private *brain(): Script {
+  private *brain(first: boolean): Script {
     const { phase } = this;
     const pool: Record<string, () => Script> = [
-      { ring: () => this.ring(1), slam: () => this.slam(), lunge: () => this.lunge(1) },
-      { pipes: () => this.organ(4, 0.78), fan: () => this.fan(3), slam: () => this.slam(), ring: () => this.ring(2) },
-      { spiral: () => this.spiral(), pipes: () => this.organ(5, 0.66), lunge: () => this.lunge(3), ring: () => this.ring(3) },
+      { ring: () => this.ring(1), slam: () => this.slam(1), lunge: () => this.lunge(1) },
+      { pipes: () => this.organ(4, 0.78), toss: () => this.toss(3, 2), fan: () => this.fan(3), slam: () => this.slam(2) },
+      { spiral: () => this.spiral(), halo: () => this.halo(), pipes: () => this.organ(5, 0.66), lunge: () => this.lunge(3), toss: () => this.toss(5, 1) },
     ][phase] as Record<string, () => Script>;
     const names = Object.keys(pool);
-    let first = true;
-    yield* this.rest(0.7);
+    yield* this.rest(first ? 0.8 : 0.4);
     for (;;) {
       // He opens each phase with what is new about it, then never repeats himself.
       let pick = names[0];
@@ -3152,8 +4078,7 @@ export class King {
       this.last = pick;
       yield* pool[pick]();
       this.warning = null;
-      this.free = true;
-      this.sTo = 1;
+      this.settle();
       yield* this.rest(PHASES[phase].rest);
     }
   }
@@ -3161,8 +4086,8 @@ export class King {
   /** Drift somewhere the player can get at him. This is their turn. */
   private *rest(s: number): Script {
     const spots = [
-      [[laneX(1.8), 640], [500, 590], [laneX(6.2), 640]],
-      [[laneX(2), 600], [500, 520], [laneX(6), 600]],
+      [[laneX(1.8), 640], [500, 580], [laneX(6.2), 640]],
+      [[laneX(2), 600], [500, 470], [laneX(6), 600]],
       [[laneX(2.6), 600], [500, 520], [laneX(5.4), 600]],
     ][this.phase];
     const p = this.g.player;
@@ -3184,18 +4109,29 @@ export class King {
     this.warning = null;
   }
 
+  /** The end of any effort: everything flung outward, then caught. */
+  private burst(): void {
+    this.sv += 4.5;
+    this.sTo = this.limbTo = 1;
+    for (const l of this.limbs) l.v += 9;
+  }
+
+  private rim(a: number): [number, number] {
+    return [this.x + Math.cos(a) * this.r * 0.8, this.y + Math.sin(a) * this.r * 0.8];
+  }
+
   /** Breathe in, then burst into evenly spaced shots. */
   private *ring(waves: number): Script {
     this.sTo = 0.8;
+    this.limbTo = 0.55;
     yield* this.warn(0.75, (t) => ({ kind: "gather", t }));
-    this.sTo = 1;
     const n = [14, 16, 18][this.phase];
     const offset = this.g.rand() * TAU;
     for (let w = 0; w < waves; w++) {
-      this.s = 1.3;
+      this.burst();
       for (let i = 0; i < n; i++) {
         const a = offset + ((i + (w % 2) * 0.5) / n) * TAU;
-        this.g.shots.push(orb(this.x + Math.cos(a) * this.r * 0.8, this.y + Math.sin(a) * this.r * 0.8, a, 215));
+        this.g.shots.push(orb(...this.rim(a), a, 215));
       }
       this.g.fx.shake(4);
       audio.shot();
@@ -3204,44 +4140,63 @@ export class King {
   }
 
   /** Rise, hang over the player, fall. He sticks where he lands, which is an invitation. */
-  private *slam(): Script {
+  private *slam(times: number): Script {
     const { g } = this;
     const { player } = g;
-    this.ty = 210;
-    for (let t = 0; t < 0.55 / this.tempo; t += DT) {
-      this.tx = Math.max(L + this.r, Math.min(R - this.r, player.x));
-      yield;
+    for (let n = 0; n < times; n++) {
+      const last = n === times - 1;
+      this.free = true;
+      this.stTo = null;
+      this.ty = 210;
+      for (let t = 0; t < (n ? 0.4 : 0.55) / this.tempo; t += DT) {
+        this.tx = clamp(player.x, L + this.r, R - this.r);
+        yield;
+      }
+      this.free = false;
+      const x = clamp(player.x, L + this.r, R - this.r);
+      this.axis = Math.PI / 2;
+      yield* this.warn(
+        n ? 0.44 : 0.5,
+        (t) => ({ kind: "drop", x, w: this.r * 1.9, t }),
+        (t) => {
+          this.vx = (x - this.x) * 14;
+          // He draws himself up and gathers before he lets go.
+          this.vy = (180 - 34 * t - this.y) * 10;
+          this.stTo = -0.24 * t;
+          this.limbTo = 1 - 0.3 * t;
+        },
+      );
+      this.vx = 0;
+      this.vy = 700;
+      this.stTo = 0.42;
+      this.limbTo = 1.1;
+      audio.rush();
+      const stop = (g.arena.groundAt(this.x) ?? FLOOR + 26) - this.r * 0.72;
+      while (this.y + this.vy * DT < stop) {
+        this.vy = Math.min(2100, this.vy + 9000 * DT);
+        yield;
+      }
+      this.y = stop;
+      this.vy = 0;
+      this.st = -0.46;
+      this.stTo = 0;
+      this.limbTo = 1;
+      for (const l of this.limbs) {
+        l.v += 8;
+        l.bv += (Math.random() - 0.5) * 14;
+      }
+      g.fx.shake(14, 0, 1);
+      g.freeze(0.06);
+      g.quake(this.x, 1);
+      audio.slam();
+      if (g.arena.groundAt(this.x) !== null) {
+        g.dust(this.x, stop + this.r * 0.72, 16);
+        for (const d of [-1, 1]) g.shots.push(wave(this.x + d * this.r * 0.7, d));
+      }
+      this.spinV = 0;
+      yield* wait((last ? [1.25, 1.05, 0.9][this.phase] : 0.4) / this.tempo);
+      this.settle();
     }
-    this.free = false;
-    const x = Math.max(L + this.r, Math.min(R - this.r, player.x));
-    yield* this.warn(
-      0.5,
-      (t) => ({ kind: "drop", x, w: this.r * 1.9, t }),
-      () => {
-        this.vx = (x - this.x) * 14;
-        this.vy = (180 - this.y) * 10;
-      },
-    );
-    this.vx = 0;
-    this.vy = 1700;
-    audio.rush();
-    this.s = 0.9;
-    const stop = (g.arena.groundAt(this.x) ?? FLOOR + 26) - this.r * 0.72;
-    while (this.y + this.vy * DT < stop) yield;
-    this.y = stop;
-    this.vy = 0;
-    this.s = 1.35;
-    g.fx.shake(14, 0, 1);
-    g.freeze(0.05);
-    audio.slam();
-    if (g.arena.groundAt(this.x) !== null) {
-      g.dust(this.x, stop + this.r * 0.72, 14);
-      for (const d of [-1, 1]) g.shots.push({ ...orb(this.x + d * this.r * 0.7, FLOOR - 15, d > 0 ? 0 : Math.PI, 430, 15), wave: true });
-    }
-    const spin = this.spinV;
-    this.spinV = 0;
-    yield* wait([1.25, 1.0, 0.9][this.phase] / this.tempo);
-    this.spinV = spin;
   }
 
   /** Look at the player, commit to the line, go. The line stops moving before he does not. */
@@ -3250,22 +4205,26 @@ export class King {
     for (let n = 0; n < times; n++) {
       this.free = false;
       let a = 0;
-      const span = n === 0 ? 0.72 : 0.5;
       yield* this.warn(
-        span,
+        n === 0 ? 0.72 : 0.5,
         (t) => ({ kind: "aim", a, t, locked: t > 0.62 }),
         (t) => {
           if (t <= 0.62) a = Math.atan2(g.player.y - this.y, g.player.x - this.x);
-          this.vx = -Math.cos(a) * 70 * t;
-          this.vy = -Math.sin(a) * 70 * t;
+          // Back, back, and flat, like something pulled on a string.
+          this.vx = -Math.cos(a) * 120 * t;
+          this.vy = -Math.sin(a) * 120 * t;
+          this.axis = a;
+          this.stTo = -0.26 * t;
+          this.limbTo = 1 - 0.25 * t;
         },
       );
       const v = 1250;
       this.vx = Math.cos(a) * v;
       this.vy = Math.sin(a) * v;
-      this.s = 1.2;
-      const spin = this.spinV;
-      this.spinV = 14;
+      this.stTo = null;
+      this.st = 0.3;
+      this.limbTo = 1.08;
+      this.spinV = 14 * (Math.cos(a) < 0 ? -1 : 1);
       audio.rush();
       const pad = this.r * 0.75;
       for (let t = 0; t < 0.62; t += DT) {
@@ -3273,15 +4232,21 @@ export class King {
         const ny = this.y + this.vy * DT;
         if (nx < L + pad || nx > R - pad || ny < T + pad || ny > FLOOR - pad) {
           g.fx.shake(10, Math.cos(a), Math.sin(a));
+          g.fx.burst(clamp(nx, L, R), clamp(ny, T, FLOOR), 9, g.theme.slab, 360, a + Math.PI, 1);
+          g.quake(this.x, 0.6);
+          // Flat against whatever stopped him.
+          this.axis = ny > FLOOR - pad || ny < T + pad ? Math.PI / 2 : 0;
+          this.st = -0.42;
           audio.slam();
           break;
         }
         yield;
       }
-      this.vx *= -0.12;
-      this.vy *= -0.12;
-      this.spinV = spin;
-      yield* wait((n < times - 1 ? 0.22 : 0.55) / this.tempo);
+      this.vx *= -0.16;
+      this.vy *= -0.16;
+      this.stTo = 0;
+      this.spinV = 1.4 * Math.sign(this.spinV);
+      yield* wait((n < times - 1 ? 0.24 : 0.6) / this.tempo);
     }
   }
 
@@ -3296,11 +4261,19 @@ export class King {
       const lanes = TRIADS[(from + i) % TRIADS.length];
       for (const lane of lanes) this.pipes.push({ lane, t: 0, warn: step, fire: 0.3 });
       audio.warn(lanes[0]);
-      this.sTo = 0.86;
+      // He conducts: up on the breath, down on the beat, leaning toward the chord.
+      this.sTo = 0.88;
+      this.limbTo = 0.72;
+      this.ty = 168;
+      this.tx = 500 + (laneMid(lanes[1]) - 500) * 0.16;
       yield* wait(step);
-      this.s = 1.2;
-      this.sTo = 1;
+      this.burst();
+      this.vy = 420;
+      this.ty = 200;
+      this.axis = Math.PI / 2;
+      this.st = -0.2;
       this.g.fx.shake(6, 0, 1);
+      for (const lane of lanes) this.g.quake(laneMid(lane), 0.4);
       audio.chord(lanes);
       yield* wait(0.12);
     }
@@ -3318,18 +4291,120 @@ export class King {
         (t) => ({ kind: "fan", a, spread, t }),
         (t) => {
           if (t < 0.7) a = Math.atan2(g.player.y - this.y, g.player.x - this.x);
+          this.axis = a;
+          this.stTo = -0.18 * t;
         },
       );
-      this.s = 1.2;
       // Alternate volleys split the gaps of the last.
       const count = n - (v % 2);
       for (let i = 0; i < count; i++) {
-        const b = a + (count === 1 ? 0 : (i / (count - 1) - 0.5) * spread * (count / n));
-        g.shots.push(orb(this.x + Math.cos(b) * this.r * 0.8, this.y + Math.sin(b) * this.r * 0.8, b, 330));
+        const b = a + (i / (count - 1) - 0.5) * spread * (count / n);
+        g.shots.push(orb(...this.rim(b), b, 330));
       }
+      this.stTo = null;
+      this.st = 0.22;
+      this.burst();
+      this.vx -= Math.cos(a) * 260;
+      this.vy -= Math.sin(a) * 260;
       audio.shot();
       yield* wait(0.16 / this.tempo);
     }
+  }
+
+  /** The limb that points nearest this way and is still attached. */
+  private limbAt(a: number, taken: ReadonlySet<number>): number {
+    let best = -1;
+    let near = 9;
+    this.limbs.forEach((l, i) => {
+      const d = Math.abs(Math.atan2(Math.sin(this.angle(i) - a), Math.cos(this.angle(i) - a)));
+      if (!l.away && !taken.has(i) && d < near) [near, best] = [d, i];
+    });
+    return best;
+  }
+
+  /** He throws parts of himself. They come back, and so can you make them. */
+  private *toss(count: number, rounds: number): Script {
+    const { g } = this;
+    for (let n = 0; n < rounds; n++) {
+      const angles = new Array<number>(count).fill(0);
+      const spin = this.spinV;
+      yield* this.warn(
+        n === 0 ? 0.72 : 0.55,
+        (t) => ({ kind: "toss", angles, t }),
+        (t) => {
+          if (t > 0.7) return;
+          const a = Math.atan2(g.player.y - this.y, g.player.x - this.x);
+          for (let i = 0; i < count; i++) angles[i] = a + (i - (count - 1) / 2) * 0.52;
+          this.axis = a;
+          this.stTo = -0.2 * t;
+          this.spinV = -3 * t * Math.sign(spin);
+        },
+      );
+      const taken = new Set<number>();
+      const flung: Shot[] = [];
+      for (const a of angles) {
+        const i = this.limbAt(a, taken);
+        if (i < 0) continue;
+        taken.add(i);
+        this.limbs[i].away = true;
+        this.limbs[i].len = 0;
+        flung.push(point(...this.rim(a), a, 1250, i, "out"));
+      }
+      g.shots.push(...flung);
+      this.stTo = null;
+      this.st = 0.28;
+      this.spinV = 9 * Math.sign(spin);
+      this.sv += 3;
+      audio.toss();
+      for (let t = 0; t < 3 && flung.some((s) => s.alive); t += DT) {
+        this.spinV += (0.35 * Math.sign(spin) - this.spinV) * 3 * DT;
+        yield;
+      }
+      this.spinV = spin;
+      yield* wait(0.18 / this.tempo);
+    }
+  }
+
+  /** Half of him steps off and circles. The ring breathes: in is a wall, out is a door. */
+  private *halo(): Script {
+    const { g } = this;
+    this.tx = 500;
+    this.ty = 470;
+    this.limbTo = 0.7;
+    yield* this.warn(0.85, (t) => ({ kind: "gather", t }));
+    const way = this.spinV < 0 ? -1 : 1;
+    const mine: Shot[] = [];
+    this.burst();
+    for (let i = 0; i < 10; i += 2) {
+      const a = this.angle(i);
+      this.limbs[i].away = true;
+      this.limbs[i].len = 0;
+      const s = point(...this.rim(a), a, 0, i, "orbit");
+      mine.push(s);
+      g.shots.push(s);
+    }
+    audio.toss();
+    const base = this.angle(0);
+    const span = 4.6;
+    for (let t = 0; t < span; t += DT) {
+      const u = t * this.tempo;
+      const open = Math.min(1, t / 0.4) * (0.5 - 0.5 * Math.cos(u * 2.6));
+      const reach = this.r * 0.9 + 26 + open * 158;
+      this.tx += clamp(g.player.x - this.tx, -70, 70) * DT;
+      this.ty += clamp(Math.min(600, g.player.y) - this.ty, -50, 50) * DT;
+      mine.forEach((s, i) => {
+        if (s.mode !== "orbit") return;
+        const a = base + way * u * 1.75 + (i / mine.length) * TAU;
+        s.px = s.x;
+        s.py = s.y;
+        s.x = this.x + Math.cos(a) * reach;
+        s.y = this.y + Math.sin(a) * reach;
+      });
+      if (!mine.some((s) => s.alive)) break;
+      yield;
+    }
+    for (const s of mine) if (s.mode === "orbit") s.mode = "home";
+    for (let t = 0; t < 1.5 && mine.some((s) => s.alive); t += DT) yield;
   }
 
   /** Three slow arms, turning. The way through is to turn with them. */
@@ -3337,22 +4412,23 @@ export class King {
     this.tx = 500;
     this.ty = 430;
     this.sTo = 0.85;
+    this.limbTo = 0.6;
     yield* this.warn(1, (t) => ({ kind: "gather", t }));
     this.sTo = 1.06;
-    const spin = this.spinV;
+    this.limbTo = 1.12;
     const way = this.g.rand() < 0.5 ? 1 : -1;
     this.spinV = 2.4 * way;
     let a = this.g.rand() * TAU;
     for (let i = 0; i < 26; i++) {
       for (let arm = 0; arm < 3; arm++) {
         const b = a + (arm / 3) * TAU;
-        this.g.shots.push(orb(this.x + Math.cos(b) * this.r * 0.8, this.y + Math.sin(b) * this.r * 0.8, b, 170));
+        this.g.shots.push(orb(...this.rim(b), b, 170));
       }
       a += 0.2 * way;
       if (i % 2 === 0) audio.shot();
+      this.sv += 0.5;
       yield* wait(0.13 / this.tempo);
     }
-    this.spinV = spin;
   }
 
   /** Is a sounding pipe over this stretch of x? */
@@ -3365,7 +4441,7 @@ export class King {
   }
 }
 
-export const laneOf = (x: number): number => Math.max(0, Math.min(LANES - 1, Math.floor((x - L) / LANE_W)));
+export const laneOf = (x: number): number => clamp(Math.floor((x - L) / LANE_W), 0, LANES - 1);
 
 
 
@@ -3500,6 +4576,14 @@ export const THEMES = {
   three: dark("#0b080f", "#17111d", "#1f1727", "#3a2b43", "#7a1c2e"),
 } as const;
 
+/** Every colour part of the way from one theme to another. */
+export function blend(a: Theme, b: Theme, t: number): Theme {
+  if (t >= 1) return b;
+  const out = {} as Record<keyof Theme, RGB>;
+  for (const k of Object.keys(a) as (keyof Theme)[]) out[k] = mix(a[k], b[k], t);
+  return out;
+}
+
 export const PHASE_THEMES: readonly Theme[] = [THEMES.one, THEMES.two, THEMES.three];
 
 
@@ -3556,12 +4640,25 @@ export class Player {
   private swingCd = 0;
   private flip = false;
 
-  // Presentation: a spring on the body's proportions, and a lean.
+  // Presentation only. Nothing below changes where the body is or what it can do.
   sx = 1;
   sy = 1;
   private svx = 0;
   private svy = 0;
   lean = 0;
+  /** A second jump is a somersault. */
+  roll = 0;
+  private rollV = 0;
+  private stride = 0;
+  bob = 0;
+  /** The eyes lead every movement; the body catches up. */
+  lookX = 0.6;
+  lookY = 0;
+  /** 0 shut, 1 open, more when frightened. */
+  open = 1;
+  private blink = 2;
+  private shut = 0;
+  private idle = 0;
   dead = false;
 
   constructor(private readonly g: Game) {}
@@ -3576,7 +4673,8 @@ export class Player {
     this.swingCd = 0;
     this.sx = this.sy = 1;
     this.svx = this.svy = 0;
-    this.lean = 0;
+    this.lean = this.roll = this.bob = 0;
+    this.shut = this.idle = 0;
     this.dead = false;
     this.refresh();
   }
@@ -3610,8 +4708,8 @@ export class Player {
     this.px = this.x;
     this.py = this.y;
     for (let i = 0; i < 4; i++) this.mend[i] += dt;
-    this.springs(dt);
     if (this.dead) return;
+    this.animate(dt);
 
     this.invuln = Math.max(0, this.invuln - dt);
     this.swingCd = Math.max(0, this.swingCd - dt);
@@ -3700,6 +4798,7 @@ export class Player {
     if (Math.abs(dx) > Math.abs(dy)) this.squash(1.4, 0.68);
     else this.squash(0.7, 1.36);
     fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.theme.player });
+    this.roll = 0;
     this.g.freeze(0.035);
     audio.dash();
   }
@@ -3727,6 +4826,8 @@ export class Player {
     }
     if (double) {
       this.hasDouble = false;
+      this.rollV = this.face;
+      this.roll = -Math.PI * 2 * this.face;
       this.g.fx.ring(this.x, this.y + 20, 8, 34, this.g.theme.text, 3, 0.22);
     } else {
       this.g.dust(this.x - (wall ? this.wallN * 20 : 0), this.y + (wall ? 0 : 20), 5);
@@ -3757,8 +4858,8 @@ export class Player {
       this.flip = !this.flip;
       this.swing = { dir, face: this.face, t: 0, hit: false, flip: this.flip };
       this.swingCd = P.swingCooldown;
-      if (dir === "side") this.squash(1.14, 0.9);
-      else this.squash(0.9, 1.14);
+      if (dir === "side") this.squash(1.2, 0.86);
+      else this.squash(0.86, 1.2);
       audio.swing();
     }
     if (this.swing && !this.swing.hit && this.swing.t <= P.swingTime) this.swing.hit = this.g.strike(this.reach(this.swing.dir, this.swing.face), this.swing.dir);
@@ -3813,7 +4914,9 @@ export class Player {
     this.stun = 0.18;
     this.invuln = P.invulnerable;
     this.swing = null;
-    this.squash(1.25, 0.75);
+    this.squash(1.4, 0.62);
+    this.shut = 0.45;
+    this.roll = 0;
     fx.burst(this.x, this.y, 12, this.g.theme.playerEdge, 460);
     fx.shake(12);
     this.g.freeze(0.11);
@@ -3828,6 +4931,7 @@ export class Player {
     if (i < 0) return false;
     this.edges[i] = true;
     this.mend[i] = 0;
+    this.squash(1.3, 1.3);
     return true;
   }
 
@@ -3849,24 +4953,94 @@ export class Player {
 
   // --- the body -------------------------------------------------------------------------------------------
 
-  private springs(dt: number): void {
-    const k = 340;
-    const c = 20;
-    const wall = this.onWall && !this.ground ? 0.12 : 0;
-    this.svx += ((1 - wall - this.sx) * k - this.svx * c) * dt;
-    this.svy += ((1 + wall - this.sy) * k - this.svy * c) * dt;
-    this.sx += this.svx * dt;
-    this.sy += this.svy * dt;
-    const want = this.ground || this.onWall ? 0 : Math.max(-0.16, Math.min(0.16, this.vx * 0.0004));
-    this.lean += (want - this.lean) * Math.min(1, 14 * dt);
+  private animate(dt: number): void {
+    const { g } = this;
+    const pace = Math.min(1, Math.abs(this.vx) / P.speed);
+    const ax = this.stun > 0 ? 0 : g.input.x;
+    this.idle = pace > 0.1 || !this.ground || this.swing ? 0 : this.idle + dt;
+
+    // At rest it breathes; falling or rising it draws out thin; on a wall it flattens.
+    let tx = 1;
+    let ty = 1;
+    if (this.onWall && !this.ground) [tx, ty] = [0.86, 1.13];
+    else if (!this.ground) {
+      const k = Math.min(1, Math.abs(this.vy) / 850) ** 2;
+      [tx, ty] = [1 - 0.13 * k, 1 + 0.15 * k];
+    } else if (this.idle > 0) {
+      const breath = Math.sin(this.idle * 2.7) * 0.022;
+      [tx, ty] = [1 - breath, 1 + breath];
+    }
+    const k = 360;
+    const c = 16;
+    this.svx += ((tx - this.sx) * k - this.svx * c) * dt;
+    this.svy += ((ty - this.sy) * k - this.svy * c) * dt;
+    this.sx = Math.max(0.5, this.sx + this.svx * dt);
+    this.sy = Math.max(0.5, this.sy + this.svy * dt);
+
+    // A square runs in little hops, corner to corner.
+    let bob = 0;
+    let tip = 0;
+    if (this.ground && pace > 0.12) {
+      const was = Math.floor(this.stride);
+      this.stride += (Math.abs(this.vx) * dt) / 62;
+      const foot = Math.floor(this.stride);
+      bob = Math.abs(Math.sin(this.stride * Math.PI)) * 5.5 * pace;
+      tip = Math.sin(this.stride * Math.PI) * 0.06 * pace;
+      if (foot !== was) {
+        this.svy -= 1.9 * pace;
+        this.svx += 1.5 * pace;
+        g.dust(this.x - this.face * 14, this.y + 20, 1);
+      }
+    }
+    this.bob += (bob - this.bob) * Math.min(1, 30 * dt);
+
+    // Lean into a run, back out of a turn.
+    let want = 0;
+    if (this.ground) want = ax * this.vx < -40 ? -Math.sign(this.vx) * 0.24 : this.vx * 0.00034 + tip;
+    else if (!this.onWall) want = Math.max(-0.2, Math.min(0.2, this.vx * 0.0005));
+    this.lean += (want - this.lean) * Math.min(1, 16 * dt);
+    if (this.ground && ax * this.vx < -80 && Math.random() < 0.4) g.dust(this.x + Math.sign(this.vx) * 16, this.y + 20, 1);
+    if (this.onWall && this.vy > 40 && Math.random() < 0.2) g.fx.burst(this.x + this.onWall * 20, this.y - 14, 1, g.theme.slab, 90, -Math.PI / 2, 0.6, 300);
+
+    if (this.roll) {
+      this.roll += this.rollV * 17 * dt;
+      if (this.ground || this.roll * this.rollV >= 0) this.roll = 0;
+    }
+
+    // Where it is looking: at what it is doing, or, given a moment, at him.
+    let lx = this.face * 0.75;
+    let ly = Math.max(-1, Math.min(1, this.vy / 420)) * 0.9;
+    if (this.onWall) lx = -this.onWall;
+    if (this.swing) [lx, ly] = this.swing.dir === "side" ? [this.face, 0] : [this.face * 0.4, this.swing.dir === "up" ? -1 : 1];
+    const at = g.gaze ?? (this.idle > 0.5 ? g.focus : null);
+    if (at) {
+      const d = Math.hypot(at.x - this.x, at.y - this.y) || 1;
+      lx = (at.x - this.x) / d;
+      ly = (at.y - this.y) / d;
+    }
+    this.lookX += (lx - this.lookX) * Math.min(1, 20 * dt);
+    this.lookY += (ly - this.lookY) * Math.min(1, 20 * dt);
+
+    this.blink -= dt;
+    if (this.blink < -0.1) this.blink = 1.2 + Math.random() * 3.4;
+    this.shut = Math.max(0, this.shut - dt);
+    let open = 1;
+    if (this.edgeCount === 1 || (this.vy > 620 && !this.ground)) open = 1.25;
+    if (this.swing && this.swing.t < 0.14) open = 0.55;
+    if (this.shut > 0 || this.blink < 0) open = 0.12;
+    this.open += (open - this.open) * Math.min(1, 34 * dt);
   }
 
   private move(dt: number): void {
     const { slabs } = this.g.arena;
     const h = P.half;
 
-    // Ride the slab underfoot.
-    if (this.ground) this.y = this.ground.y + this.ground.dip - h;
+    // Ride the slab underfoot, wherever it is going.
+    if (this.ground) {
+      this.ground.loaded = true;
+      this.x += this.ground.dx;
+      this.y = this.ground.y + this.ground.dip - h;
+    }
 
     this.x += this.vx * dt;
     this.onWall = 0;
@@ -3917,7 +5091,8 @@ export class Player {
   private landed(s: Slab, speed: number): void {
     if (this.airT < 0.06) return;
     const hard = Math.min(1, speed / 700);
-    this.squash(1 + 0.28 * hard, 1 - 0.26 * hard);
+    this.squash(1 + 0.42 * hard, 1 - 0.38 * hard);
+    if (hard > 0.7) this.shut = 0.12;
     if (!s.solid) s.dipV += 40 + 160 * hard;
     if (hard > 0.25) this.g.dust(this.x, this.y + 20, 3 + Math.round(hard * 5));
     audio.land(hard);
@@ -3956,21 +5131,507 @@ export function exposeForTests(game: Game): void {
 
 
 
+● ./src/game/render/actors.ts
+────────────────────────────────────────────────────
+import { BIRTH, ends, spitWarning, type Foe } from "../foes";
+import type { Game } from "../game";
+import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB } from "../palette";
+import { SPIKE_Y, T, laneMid, pipeTop } from "../tuning";
+import { TAU, clamp, disc, easeOut, lerp, overshoot, polygon, stretch, type Ctx } from "./pen";
+
+// --- him ---------------------------------------------------------------------------------------------------
+
+/** His outline: a valley either side of every point, and each point as long and as bent as its limb is. */
+function crown(ctx: Ctx, g: Game, r: number, inner: number, grow: number): void {
+  const { king: k } = g;
+  const n = k.limbs.length;
+  const step = Math.PI / n;
+  ctx.beginPath();
+  k.limbs.forEach((l, i) => {
+    const b = k.angle(i);
+    const root = r * inner;
+    const tip = l.len <= 0.02 ? root * Math.cos(step) : root + (r - root) * l.len + grow * 1.5 * clamp(l.len * 2);
+    ctx.lineTo(Math.cos(b - step) * (root + grow), Math.sin(b - step) * (root + grow));
+    ctx.lineTo(Math.cos(b + l.bend) * (tip + grow), Math.sin(b + l.bend) * (tip + grow));
+  });
+  ctx.closePath();
+}
+
+export function king(ctx: Ctx, g: Game, alpha: number): void {
+  const { king: k, theme: th } = g;
+  const x = lerp(k.px, k.x, alpha);
+  const y = lerp(k.py, k.y, alpha);
+  const inner = [0.62, 0.67, 0.74][k.phase] ?? 0.7;
+  const r = k.r * 1.2;
+  const hot = k.flash > 0;
+
+  ctx.save();
+  ctx.translate(x, y);
+  stretch(ctx, k.axis, k.st);
+  ctx.scale(k.s, k.s);
+  // A gap of darkness keeps him clear of anything behind him.
+  crown(ctx, g, r, inner, 9);
+  ctx.fillStyle = css(th.field);
+  ctx.fill();
+  crown(ctx, g, r, inner, 0);
+  ctx.fillStyle = css(hot ? BONE : RED);
+  ctx.fill();
+  if (k.warning || k.pipes.some((p) => p.t < p.warn)) {
+    ctx.strokeStyle = css(AMBER);
+    ctx.lineWidth = 6;
+    ctx.lineJoin = "miter";
+    ctx.stroke();
+  }
+  // An inner ruff, turning the other way.
+  const n = k.limbs.length;
+  const ruff = 0.56 + 0.1 * clamp(k.limbs.reduce((s, l) => s + l.len, 0) / n);
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const a = -k.spin * 0.6 + (i / (n * 2)) * TAU;
+    const q = r * (i % 2 ? inner * 0.66 : ruff + 0.04);
+    ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+  }
+  ctx.closePath();
+  ctx.fillStyle = css(hot ? RED : BLOOD);
+  ctx.fill();
+  glare(ctx, g, k.r * 0.38, hot);
+  ctx.restore();
+}
+
+/** One eye with a square in it. The lid does all the acting. */
+function glare(ctx: Ctx, g: Game, r: number, hot: boolean): void {
+  const { king: k } = g;
+  if (k.lid > 0.86) {
+    // Shut tight.
+    ctx.save();
+    ctx.rotate(k.tilt);
+    ctx.fillStyle = css(hot ? BONE : INK);
+    ctx.fillRect(-r * 0.95, -r * 0.02, r * 1.9, r * 0.2);
+    ctx.restore();
+    return;
+  }
+  ctx.save();
+  disc(ctx, 0, 0, r);
+  ctx.fillStyle = css(hot ? RED : BONE);
+  ctx.fill();
+  ctx.clip();
+  const p = r * 0.92 * k.pupil;
+  ctx.fillStyle = css(hot ? BONE : INK);
+  ctx.fillRect(k.lookX * r * 0.36 - p / 2, k.lookY * r * 0.36 - p / 2, p, p);
+  ctx.rotate(k.tilt);
+  ctx.fillStyle = css(hot ? RED : BLOOD);
+  const lid = clamp(k.lid);
+  ctx.fillRect(-r * 1.5, -r * 1.6, r * 3, r * 0.6 + r * 1.75 * lid);
+  if (lid > 0.4) ctx.fillRect(-r * 1.5, r * (1.05 - (lid - 0.4) * 0.5), r * 3, r);
+  ctx.restore();
+  // Trim the hairline of white the lid would leave round its edge.
+  ctx.strokeStyle = css(hot ? RED : BLOOD);
+  ctx.lineWidth = 2;
+  disc(ctx, 0, 0, r);
+  ctx.stroke();
+}
+
+/** The eye in the O, before there is anyone around it. */
+export function sleeper(ctx: Ctx, size: number, open: number, lookX: number, lookY: number, met: boolean): void {
+  if (open < 0.03) return;
+  const d = Math.hypot(lookX, lookY) || 1;
+  const p = size * 0.44;
+  const w = p * (1 + (1 - open) * 0.5);
+  const h = p * open;
+  const x = (lookX / d) * size * 0.16;
+  const y = (lookY / d) * size * 0.16;
+  ctx.fillStyle = css(RED);
+  ctx.fillRect(x - w / 2, y - h / 2, w, h);
+  // Once you have met him, you know what this is.
+  if (met) eyes(ctx, x, y, p / 40, lookX / d, lookY / d, open, BONE);
+}
+
+/** Two upright marks. You have them, and so did he. */
+function eyes(ctx: Ctx, x: number, y: number, s: number, lookX: number, lookY: number, open: number, color: RGB): void {
+  const h = Math.max(2.6, 12 * open) * s;
+  const w = (open < 0.3 ? 7.5 : 5.2) * s;
+  ctx.fillStyle = css(color);
+  for (const d of [-1, 1]) {
+    // The far eye tucks in as the head turns.
+    const ex = x + (d * (6.6 - Math.abs(lookX) * 0.9) + lookX * 6) * s;
+    ctx.fillRect(ex - w / 2, y + (lookY * 5.5 - 1.5) * s - h / 2, w, h);
+  }
+}
+
+/** What is left of him: the same size as you, with the same eyes. */
+export function core(ctx: Ctx, g: Game, alpha: number): void {
+  const c = g.core!;
+  const w = 40 * (1 + (1 - c.sq) * 0.8);
+  const h = 40 * c.sq;
+  ctx.save();
+  ctx.translate(lerp(c.px, c.x, alpha), lerp(c.py, c.y, alpha) + 20);
+  ctx.fillStyle = css(mix(RED, INK, c.calm * 0.12));
+  ctx.fillRect(-w / 2, -h, w, h);
+  eyes(ctx, 0, -h / 2, c.sq, c.lookX, c.lookY, c.open, g.theme.field);
+  ctx.restore();
+}
+
+// --- you ----------------------------------------------------------------------------------------------------
+
+/**
+ * One square, four edges. An edge that has been lost is a side that has been bitten.
+ * This is the health bar.
+ */
+export function square(ctx: Ctx, edges: readonly boolean[], mend: readonly number[], fill: RGB, line: RGB, size: number): void {
+  const h = size / 2;
+  const bite = size * 0.13;
+  ctx.fillStyle = css(fill);
+  ctx.beginPath();
+  ctx.moveTo(-h, -h);
+  for (let e = 0; e < 4; e++) {
+    // Walk the outline clockwise from the top left.
+    const a = (e * Math.PI) / 2;
+    const cos = Math.round(Math.cos(a));
+    const sin = Math.round(Math.sin(a));
+    const at = (u: number, v: number) => ctx.lineTo(cos * u - sin * v, sin * u + cos * v);
+    if (!edges[e]) {
+      at(-h * 0.62, -h + bite * 0.9);
+      at(-h * 0.3, -h + bite * 0.25);
+      at(h * 0.02, -h + bite * 1.35);
+      at(h * 0.38, -h + bite * 0.35);
+      at(h * 0.66, -h + bite);
+    }
+    at(h, -h);
+  }
+  ctx.closePath();
+  ctx.fill();
+  const w = size * 0.115;
+  for (let e = 0; e < 4; e++) {
+    if (!edges[e]) continue;
+    const fresh = clamp(1 - mend[e] / 0.5);
+    ctx.save();
+    ctx.rotate((e * Math.PI) / 2);
+    ctx.fillStyle = css(mix(line, BONE, fresh));
+    const out = fresh * size * 0.15;
+    ctx.fillRect(-h - out, -h - out, size + out * 2, w + out);
+    ctx.restore();
+  }
+}
+
+export function player(ctx: Ctx, g: Game, alpha: number): void {
+  const { player: p, theme: th } = g;
+  for (const s of g.fx.ghosts) {
+    const w = 40 * s.sx * (0.5 + 0.5 * s.life);
+    const h = 40 * s.sy * (0.5 + 0.5 * s.life);
+    ctx.fillStyle = css(th.player, 0.34 * s.life);
+    ctx.fillRect(s.x - w / 2, s.y - h / 2, w, h);
+  }
+  if (p.dead) return;
+  // Hurt: blink, but never vanish.
+  const dim = p.invuln > 0 && p.invuln < 90 && g.scene === "fight" && Math.floor(p.invuln * 14) % 2 === 0;
+  const feet = p.ground ? 20 : 0;
+  // Down to the last edge, it cannot quite keep still.
+  const shiver = p.edgeCount === 1 && g.scene === "fight" ? Math.sin(g.time * 70) * 0.9 : 0;
+  ctx.save();
+  ctx.translate(lerp(p.px, p.x, alpha) + shiver, lerp(p.py, p.y, alpha) + feet - p.bob);
+  ctx.rotate(p.lean);
+  ctx.scale(p.sx, p.sy);
+  ctx.translate(0, -feet);
+  ctx.rotate(p.roll);
+  ctx.globalAlpha = dim ? 0.45 : 1;
+  ctx.fillStyle = css(th.field, 0.9);
+  ctx.fillRect(-25, -25, 50, 50);
+  square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40);
+  eyes(ctx, 0, 0, 1, p.lookX, p.lookY, p.open, INK);
+  ctx.restore();
+}
+
+/** One bone crescent, sweeping. Alternate swings alternate direction, and it grows with the melody. */
+export function slash(ctx: Ctx, g: Game, alpha: number): void {
+  const { player: p } = g;
+  const s = p.swing;
+  if (!s) return;
+  const t = clamp((s.t + alpha / 60) / 0.17);
+  if (t >= 1) return;
+  const base = s.dir === "up" ? -Math.PI / 2 : s.dir === "down" ? Math.PI / 2 : s.face > 0 ? 0 : Math.PI;
+  const way = s.flip ? 1 : -1;
+  const from = -1.35;
+  const to = 1.25;
+  const head = base + way * lerp(from, to, easeOut(t));
+  const tail = base + way * lerp(from, to, clamp(t * 1.5 - 0.5) ** 1.5);
+  const power = g.lit / 8;
+  const r = 98 + power * 14;
+  const blade = (color: RGB, thick: number, reach: number) => {
+    ctx.fillStyle = css(color);
+    ctx.beginPath();
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const a = lerp(tail, head, i / steps);
+      ctx.lineTo(Math.cos(a) * reach, Math.sin(a) * reach);
+    }
+    // Thin at the tail, full at the head.
+    for (let i = steps; i >= 0; i--) {
+      const u = i / steps;
+      const a = lerp(tail, head, u);
+      const w = thick * Math.sin(Math.min(1, u * 1.08) * Math.PI * 0.62) * (1 - t * 0.55) * u;
+      ctx.lineTo(Math.cos(a) * (reach - w), Math.sin(a) * (reach - w));
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
+  ctx.save();
+  ctx.translate(lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
+  if (power > 0) blade(g.theme.lit, 44 + power * 16, r + 5);
+  blade(g.theme.text, 34 + power * 8, r);
+  ctx.restore();
+}
+
+// --- his court ------------------------------------------------------------------------------------------------
+
+export function foe(ctx: Ctx, g: Game, f: Foe, alpha: number): void {
+  if (f.age < BIRTH) {
+    birth(ctx, f);
+    return;
+  }
+  const x = lerp(f.px, f.x, alpha);
+  const y = lerp(f.py, f.y, alpha);
+  const body = f.flash > 0 ? BONE : RED;
+  const dark = f.flash > 0 ? RED : BLOOD;
+  const dx = g.player.x - x;
+  const dy = g.player.y - y;
+  const d = Math.hypot(dx, dy) || 1;
+  const look: [number, number] = [dx / d, dy / d];
+  ctx.save();
+  if (f.kind === "plumb") plumbLine(ctx, g, f, x, y);
+  ctx.translate(x, y);
+  DRAW[f.kind](ctx, f, body, dark, look, alpha);
+  ctx.restore();
+}
+
+/** The pipe lights, swells, coughs. */
+function birth(ctx: Ctx, f: Foe): void {
+  const t = clamp(f.age / BIRTH);
+  const x = laneMid(f.lane);
+  const y = pipeTop(f.lane);
+  ctx.fillStyle = css(AMBER, 0.35 + 0.65 * t);
+  ctx.fillRect(x - 52 * easeOut(t), y, 104 * easeOut(t), 6);
+  const wob = Math.sin(t * 34) * 3 * t;
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.max(0, 24 * easeOut(t) + wob), Math.max(0, 26 * t ** 2 - wob), 0, Math.PI, TAU);
+  ctx.fill();
+}
+
+/** A round white with a dot that follows you. Closed, it is a line. */
+function bead(ctx: Ctx, x: number, y: number, r: number, look: readonly [number, number], open: number, white: RGB): void {
+  ctx.fillStyle = css(white);
+  ctx.beginPath();
+  ctx.ellipse(x, y, r, Math.max(1.6, r * open), 0, 0, TAU);
+  ctx.fill();
+  if (open < 0.4) return;
+  ctx.fillStyle = css(INK);
+  disc(ctx, x + look[0] * r * 0.4, y + look[1] * r * 0.4, r * 0.48);
+  ctx.fill();
+}
+
+type Paint = (ctx: Ctx, f: Foe, body: RGB, dark: RGB, look: [number, number], alpha: number) => void;
+
+const DRAW: Record<Foe["kind"], Paint> = {
+  mote(ctx, f, body, dark, look) {
+    const v = Math.hypot(f.vx, f.vy);
+    ctx.save();
+    ctx.rotate(f.a);
+    // Two fins, streaming out behind when it shoves off and flaring when it gathers.
+    const flare = clamp(f.sq * 2.4 + 0.25);
+    const trail = Math.min(26, v * 0.07);
+    ctx.fillStyle = css(dark);
+    for (const d of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(-4, d * 4);
+      ctx.lineTo(-8, d * 17);
+      ctx.lineTo(-22 - trail + flare * 10, d * (11 + flare * 14));
+      ctx.fill();
+    }
+    ctx.scale(1 - f.sq * 0.8, 1 + f.sq * 0.7);
+    polygon(ctx, f.r * 1.12, 3);
+    ctx.fillStyle = css(body);
+    ctx.fill();
+    ctx.restore();
+    bead(ctx, Math.cos(f.a) * 2, Math.sin(f.a) * 2, 7.5, look, f.sq > 0.12 ? 0.5 : 1, BONE);
+  },
+
+  shell(ctx, f, body, dark, look) {
+    ctx.rotate(f.a + f.flip * Math.PI);
+    ctx.scale(1 + f.sq * 0.6, 1 - f.sq * 0.8);
+    const r = f.r * 1.12;
+    // Feet, paddling; faster when there is nothing under them.
+    ctx.fillStyle = css(dark);
+    for (let i = -1; i <= 1; i++) {
+      const k = Math.sin(f.age * (f.mode ? 26 : 11) + i * 2) * 5;
+      ctx.beginPath();
+      ctx.moveTo(i * 15 - 7, 7);
+      ctx.lineTo(i * 15 + 7, 7);
+      ctx.lineTo(i * 15 + k, 22);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 8, r, Math.PI, TAU);
+    ctx.fillStyle = css(body);
+    ctx.fill();
+    // A plate over the top of it. This is the hard part.
+    ctx.beginPath();
+    ctx.arc(0, 8, r, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.arc(0, 16, r * 0.98, Math.PI * 1.86, Math.PI * 1.14, true);
+    ctx.fillStyle = css(dark);
+    ctx.fill();
+    // Its underneath is soft, and harmless.
+    ctx.fillStyle = css(mix(body, BONE, f.flip));
+    ctx.fillRect(-r, 4, r * 2, 5 + f.flip * 5);
+    const up = f.flip > 0.5 ? -1 : 1;
+    bead(ctx, f.way * 11, -3, 6.5, [look[0] * up, look[1] * up], f.mode ? 1 : 0.62, BONE);
+  },
+
+  plumb(ctx, f, body, dark, look) {
+    ctx.scale(1 + f.sq * 0.7, 1 - f.sq * 0.7);
+    if (f.mode === 1) ctx.translate(Math.sin(f.t * 70) * 2.4, 0);
+    const r = f.r;
+    ctx.fillStyle = css(body);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.95, -r * 0.55);
+    ctx.lineTo(r * 0.95, -r * 0.55);
+    ctx.lineTo(0, r * 1.75);
+    ctx.fill();
+    ctx.fillStyle = css(dark);
+    ctx.fillRect(-r * 0.95, -r * 0.95, r * 1.9, r * 0.42);
+    const awake = f.mode === 1 || f.mode === 2 ? 1.1 : f.mode === 3 ? 0.6 : 0.1;
+    bead(ctx, 0, 0, 7, look, awake, f.mode === 1 ? AMBER : BONE);
+  },
+
+  spitter(ctx, f, body, dark, look) {
+    const w = spitWarning(f);
+    const c = Math.cos(f.a);
+    const s = Math.sin(f.a);
+    // Fills like a cheek, then empties.
+    ctx.save();
+    ctx.rotate(f.a);
+    const fat = 1 + w * 0.24;
+    ctx.scale((1 - f.sq * 0.9) * fat, (1 + f.sq * 0.7) * fat);
+    ctx.fillStyle = css(dark);
+    ctx.fillRect(f.r * 0.6, -8 - w * 3, f.r * 0.72 - w * 7, 16 + w * 6);
+    polygon(ctx, f.r, 6);
+    ctx.fillStyle = css(body);
+    ctx.fill();
+    ctx.restore();
+    if (w > 0) {
+      ctx.strokeStyle = css(AMBER, 0.25 + w * 0.6);
+      ctx.lineWidth = 1 + 2 * w;
+      ctx.beginPath();
+      ctx.moveTo(c * f.r * 1.5, s * f.r * 1.5);
+      ctx.lineTo(c * 1300, s * 1300);
+      ctx.stroke();
+    }
+    bead(ctx, -c * 3, -s * 3, 9, look, 1 - w * 0.55, w > 0 ? AMBER : BONE);
+  },
+
+  twins(ctx, f, body, dark, look, alpha) {
+    ctx.translate(-f.x, -f.y);
+    const a = lerp(f.pa, f.a, alpha);
+    const [p, q] = ends(f, a);
+    // The wire hums.
+    ctx.strokeStyle = css(body);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    const nx = -Math.sin(a);
+    const ny = Math.cos(a);
+    const steps = 14;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const h = Math.sin(f.age * 46 + i * 2.1) * 4.5 * Math.sin(t * Math.PI);
+      ctx.lineTo(lerp(p[0], q[0], t) + nx * h, lerp(p[1], q[1], t) + ny * h);
+    }
+    ctx.stroke();
+    [p, q].forEach(([x, y], i) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a + (i ? Math.PI : 0));
+      ctx.scale(1 + f.sq * 0.5, 1 - f.sq * 0.5);
+      polygon(ctx, f.r * 1.45, 3);
+      ctx.fillStyle = css(dark);
+      ctx.fill();
+      polygon(ctx, f.r * 1.05, 3);
+      ctx.fillStyle = css(body);
+      ctx.fill();
+      ctx.restore();
+      // They blink in turn, never together.
+      bead(ctx, x, y, 6.5, look, (f.age + i * 1.1) % 2.2 < 0.1 ? 0.1 : 1, BONE);
+    });
+  },
+};
+
+function plumbLine(ctx: Ctx, g: Game, f: Foe, x: number, y: number): void {
+  if (f.mode === 1) {
+    const floor = g.arena.groundAt(x) ?? SPIKE_Y;
+    ctx.fillStyle = css(AMBER, 0.13 + f.t * 0.3);
+    ctx.fillRect(x - f.r, y, f.r * 2, floor - y);
+    ctx.fillStyle = css(AMBER);
+    ctx.fillRect(x - f.r, y, 2.5, floor - y);
+    ctx.fillRect(x + f.r - 2.5, y, 2.5, floor - y);
+  }
+  ctx.strokeStyle = css(g.theme.text, 0.34);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, T);
+  // Slack while it falls, taut while it climbs.
+  if (f.mode === 2) ctx.quadraticCurveTo(x + 16, (T + y) / 2, x, y - f.r);
+  else ctx.lineTo(x, y - f.r);
+  ctx.stroke();
+}
+
+// --- what he throws ---------------------------------------------------------------------------------------------
+
+export function points(ctx: Ctx, g: Game, alpha: number): void {
+  for (const s of g.shots) {
+    if (s.kind !== "point") continue;
+    const x = lerp(s.px, s.x, alpha);
+    const y = lerp(s.py, s.y, alpha);
+    const yours = s.mode === "struck";
+    const v = Math.hypot(s.vx, s.vy);
+    ctx.save();
+    ctx.translate(x, y);
+    if (s.mode !== "orbit" && v > 200) {
+      ctx.save();
+      ctx.rotate(Math.atan2(s.vy, s.vx));
+      ctx.fillStyle = css(yours ? g.theme.player : RED, 0.4);
+      ctx.beginPath();
+      ctx.moveTo(0, -s.r * 0.7);
+      ctx.lineTo(-Math.min(120, v * 0.1), 0);
+      ctx.lineTo(0, s.r * 0.7);
+      ctx.fill();
+      ctx.restore();
+    }
+    const size = overshoot(clamp(s.age / 0.16)) * s.r;
+    ctx.rotate(s.a);
+    polygon(ctx, size * 1.42 + 5, 3);
+    ctx.fillStyle = css(g.theme.field);
+    ctx.fill();
+    polygon(ctx, size * 1.42, 3);
+    ctx.fillStyle = css(yours ? g.theme.player : RED);
+    ctx.fill();
+    polygon(ctx, size * 0.72, 3, Math.PI);
+    ctx.fillStyle = css(yours ? BONE : BLOOD);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+
+
 ● ./src/game/render/draw.ts
 ────────────────────────────────────────────────────
-import { SPAWN_TIME, spitWarning, type Foe } from "../foes";
-import { PIPE_W, pipeTop, pipeX, type Game } from "../game";
-import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "../palette";
-import type { Player } from "../player";
-import { FLOOR, L, LANES, LANE_W, PHASES, R, SIZE, SPIKE_Y, T, laneX } from "../tuning";
+import type { Game } from "../game";
+import { AMBER, BONE, INK, RED, css, mix, type RGB, type Theme } from "../palette";
+import { save } from "../save";
+import { FLOOR, L, LANES, LANE_W, PHASES, R, SIZE, SPIKE_Y, SUN, T, laneX, pipeTop } from "../tuning";
+import { core, foe, king, player, points, slash, sleeper, square } from "./actors";
+import { TAU, clamp, disc, easeOut, lerp, type Ctx } from "./pen";
 import { traceLetter } from "./wordmark";
 
-const TAU = Math.PI * 2;
-type Ctx = CanvasRenderingContext2D;
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
-const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const PIPE_W = LANE_W - 10;
+const pipeX = (i: number): number => laneX(i) + 5;
 const FONT = '"Jost Variable", Futura, "Century Gothic", sans-serif';
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
@@ -4006,13 +5667,14 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   spikes(ctx, g);
   slabs(ctx, g);
   bells(ctx, g);
-  for (const f of g.foes) foe(ctx, f, alpha);
+  for (const f of g.foes) foe(ctx, g, f, alpha);
   // His shots come out from under him.
   shots(ctx, g, alpha);
   if (g.king.here) king(ctx, g, alpha);
   if (g.core) core(ctx, g, alpha);
+  points(ctx, g, alpha);
   streaks(ctx, g);
-  player(ctx, g, g.player, alpha);
+  player(ctx, g, alpha);
   slash(ctx, g, alpha);
   effects(ctx, g);
   if (g.shutter > 0) shutters(ctx, g);
@@ -4025,10 +5687,11 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
 function room(ctx: Ctx, g: Game, th: Theme): void {
   ctx.fillStyle = css(th.field);
   ctx.fillRect(L, T, R - L, SIZE - T);
+  sun(ctx, g, th);
   for (let i = 0; i < LANES; i++) {
     const glow = g.glow[i];
     const hit = g.pulse[i];
-    const top = pipeTop(i) - hit * 26;
+    const top = pipeTop(i) - hit * 26 + g.jolt[i];
     const x = pipeX(i);
     ctx.fillStyle = css(mix(th.pipe, th.lit, glow * 0.2 + hit * 0.42));
     ctx.fillRect(x, top, PIPE_W, SIZE - top);
@@ -4046,6 +5709,26 @@ function room(ctx: Ctx, g: Game, th: Theme): void {
     }
   }
 }
+
+/** What he has been getting farther away from. */
+function sun(ctx: Ctx, g: Game, th: Theme): void {
+  const r = g.sun * (1 + Math.sin(g.time * 0.8) * 0.012);
+  // By day it is paper; by night it is only a paler piece of the dark.
+  const day = clamp((th.field[1] - 60) / 150);
+  const glow = mix(mix(th.slab, BONE, 0.06), SUNLIT, day);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L, T, R - L, SIZE - T);
+  ctx.clip();
+  ctx.fillStyle = css(mix(th.field, glow, 0.35));
+  disc(ctx, SUN.x, SUN.y, r * 1.32 + 6);
+  ctx.fill();
+  ctx.fillStyle = css(glow);
+  disc(ctx, SUN.x, SUN.y, r);
+  ctx.fill();
+  ctx.restore();
+}
+const SUNLIT: RGB = [255, 251, 242];
 
 function word(ctx: Ctx, g: Game): void {
   const w = g.word!;
@@ -4117,6 +5800,21 @@ function warnings(ctx: Ctx, g: Game): void {
     ctx.fillRect(0, -wide / 2, 1500, line);
     ctx.fillRect(0, wide / 2 - line, 1500, line);
     ctx.restore();
+  } else if (w.kind === "toss") {
+    // How far each one will go before it turns round.
+    for (const a of w.angles) {
+      const reach = k.r + 410 * easeOut(w.t);
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      ctx.lineWidth = 2 + 3 * w.t;
+      ctx.beginPath();
+      ctx.moveTo(k.x + c * k.r, k.y + s * k.r);
+      ctx.lineTo(k.x + c * reach, k.y + s * reach);
+      ctx.moveTo(k.x + c * (reach - 18) - s * 16, k.y + s * (reach - 18) + c * 16);
+      ctx.lineTo(k.x + c * reach, k.y + s * reach);
+      ctx.lineTo(k.x + c * (reach - 18) + s * 16, k.y + s * (reach - 18) - c * 16);
+      ctx.stroke();
+    }
   } else {
     ctx.beginPath();
     ctx.moveTo(k.x, k.y);
@@ -4158,6 +5856,26 @@ function slabs(ctx: Ctx, g: Game): void {
   const { theme: th } = g;
   for (const s of g.arena.slabs) {
     const y = s.y + s.dip;
+    if (s.glide && !s.leaving) {
+      // The rail it runs on.
+      const home = s.tx + s.tw / 2;
+      const reach = Math.abs(s.glide) + s.tw / 2;
+      ctx.fillStyle = css(th.text, 0.13);
+      ctx.fillRect(home - reach, y + 6, reach * 2, 2);
+      ctx.fillRect(home - reach - 1, y, 2, 14);
+      ctx.fillRect(home + reach - 1, y, 2, 14);
+    }
+    if (s.sinks && !s.leaving) {
+      // A piston: anything on a post like this is going down.
+      ctx.fillStyle = css(th.slab, 0.55);
+      ctx.fillRect(s.x + s.w / 2 - 7, y + s.h, 14, SIZE);
+      ctx.fillStyle = css(th.edge, 0.4 + 0.5 * clamp(s.sunk / 60));
+      ctx.beginPath();
+      ctx.moveTo(s.x + s.w / 2 - 9, y + s.h + 9);
+      ctx.lineTo(s.x + s.w / 2 + 9, y + s.h + 9);
+      ctx.lineTo(s.x + s.w / 2, y + s.h + 19);
+      ctx.fill();
+    }
     ctx.fillStyle = css(th.slab);
     ctx.fillRect(s.x, y, s.w, s.h);
     ctx.fillStyle = css(th.edge);
@@ -4169,13 +5887,14 @@ function bells(ctx: Ctx, g: Game): void {
   const { theme: th } = g;
   for (const b of g.arena.bells) {
     if (b.born <= 0) continue;
-    const wob = Math.sin(b.swing * 22) * b.ring * 0.16;
     if (b.letter) {
       ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(b.falling ? b.falling.a : wob * 0.45);
-      const s = 1 + b.ring * 0.05;
-      ctx.scale(s, s);
+      ctx.translate(b.x, b.y - b.lift + b.h / 2);
+      ctx.rotate(b.a);
+      // Falling letters stretch; landed ones squash from the foot up.
+      const fall = b.lift > 0 ? Math.min(0.22, -b.liftV / 9000) : 0;
+      ctx.scale(1 + b.sq * 0.8 - fall * 0.6, 1 - b.sq + fall);
+      ctx.translate(0, -b.h / 2);
       ctx.fillStyle = css(mix(INK, th.lit, b.falling ? 0 : b.ring));
       ctx.beginPath();
       traceLetter(ctx, b.letter, -b.w / 2, -b.h / 2, b.w);
@@ -4184,151 +5903,46 @@ function bells(ctx: Ctx, g: Game): void {
         const c = b.w * 0.34;
         ctx.fillStyle = css(th.field);
         ctx.fillRect(-c / 2, -c / 2, c, c);
-        eye(ctx, 0, 0, c / 2, g.eye, g.player.x - b.x, g.player.y - b.y, RED, th.field);
+        sleeper(ctx, c, g.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1), g.player.x - b.x, g.player.y - b.y, save.wins > 0);
       }
       ctx.restore();
       continue;
     }
     // Hung on a thread from the ceiling; a circle, because circles are safe.
     const y = lerp(T, b.y, easeOut(b.born));
-    const live = b.rest <= 0;
     ctx.save();
     ctx.translate(b.x, T);
-    ctx.rotate(wob * 0.35);
+    ctx.rotate(b.a);
     ctx.strokeStyle = css(th.text, 0.2);
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(0, y - T - 20);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, y - T, 20 + b.ring * 5, 0, TAU);
-    if (live || b.ring > 0.5) {
-      ctx.fillStyle = css(th.text);
+    ctx.translate(0, y - T);
+    ctx.scale(1 + b.sq, 1 - b.sq);
+    const r = 20 + b.ring * 5;
+    if (b.rest > 0) {
+      // Spent. It fills again from the bottom.
+      const full = 1 - b.rest / 1.1;
+      disc(ctx, 0, 0, r);
+      ctx.fillStyle = css(th.field);
       ctx.fill();
-    } else {
-      ctx.strokeStyle = css(th.text, 0.5);
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = css(th.text, 0.45);
+      ctx.fillRect(-30, r - full * r * 2, 60, 80);
+      ctx.restore();
+      ctx.strokeStyle = css(th.text, 0.6);
       ctx.lineWidth = 3;
       ctx.stroke();
+    } else {
+      disc(ctx, 0, 0, r);
+      ctx.fillStyle = css(th.text);
+      ctx.fill();
     }
     ctx.restore();
   }
-}
-
-function polygon(ctx: Ctx, x: number, y: number, r: number, n: number, a: number): void {
-  ctx.beginPath();
-  for (let i = 0; i < n; i++) {
-    const b = a + (i / n) * TAU;
-    ctx.lineTo(x + Math.cos(b) * r, y + Math.sin(b) * r);
-  }
-  ctx.closePath();
-}
-
-function foe(ctx: Ctx, f: Foe, alpha: number): void {
-  const x = lerp(f.px, f.x, alpha);
-  const y = lerp(f.py, f.y, alpha);
-  const sides = f.kind === "mote" ? 3 : 6;
-  if (f.age < SPAWN_TIME) {
-    const t = f.age / SPAWN_TIME;
-    ctx.strokeStyle = css(AMBER, t);
-    ctx.lineWidth = 3;
-    polygon(ctx, x, y, lerp(f.r * 2.4, f.r, easeOut(t)), sides, f.a + (1 - t) * 3);
-    ctx.stroke();
-    return;
-  }
-  const warn = spitWarning(f);
-  polygon(ctx, x, y, f.r * (1 + warn * 0.16), sides, f.a);
-  ctx.fillStyle = css(f.flash > 0 ? BONE : RED);
-  ctx.fill();
-  ctx.fillStyle = css(warn > 0 ? AMBER : BONE);
-  ctx.beginPath();
-  ctx.arc(x + Math.cos(f.a) * 4, y + Math.sin(f.a) * 4, f.r * (0.24 + warn * 0.2), 0, TAU);
-  ctx.fill();
-  if (warn > 0) {
-    ctx.strokeStyle = css(AMBER, warn * 0.6);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + Math.cos(f.a) * f.r * 1.4, y + Math.sin(f.a) * f.r * 1.4);
-    ctx.lineTo(x + Math.cos(f.a) * 900, y + Math.sin(f.a) * 900);
-    ctx.stroke();
-  }
-}
-
-/** An eye with a square in it. It is in every form he takes, and it is all that is left at the end. */
-function eye(ctx: Ctx, x: number, y: number, r: number, open: number, lookX: number, lookY: number, pupil: RGB, white: RGB): void {
-  if (open < 0.04) return;
-  const d = Math.hypot(lookX, lookY) || 1;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = css(white);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, r, r * open, 0, 0, TAU);
-  ctx.fill();
-  ctx.clip();
-  const p = r * 0.86;
-  ctx.fillStyle = css(pupil);
-  ctx.fillRect((lookX / d) * r * 0.3 - p / 2, (lookY / d) * r * 0.3 - p / 2, p, p);
-  ctx.restore();
-}
-
-function star(ctx: Ctx, r: number, inner: number, n: number, a: number, shed: ReadonlySet<number>): void {
-  ctx.beginPath();
-  for (let i = 0; i < n; i++) {
-    const b = a + (i / n) * TAU - Math.PI / 2;
-    const step = Math.PI / n;
-    const tip = shed.has(i) ? inner : r;
-    ctx.lineTo(Math.cos(b - step) * inner, Math.sin(b - step) * inner);
-    ctx.lineTo(Math.cos(b) * tip, Math.sin(b) * tip);
-  }
-  ctx.closePath();
-}
-
-function king(ctx: Ctx, g: Game, alpha: number): void {
-  const { king: k, theme: th } = g;
-  const x = lerp(k.px, k.x, alpha);
-  const y = lerp(k.py, k.y, alpha);
-  const v = Math.hypot(k.vx, k.vy);
-  const stretch = Math.min(0.32, v / 4200);
-  const dir = Math.atan2(k.vy, k.vx);
-  const inner = [0.64, 0.68, 0.74][k.phase] ?? 0.7;
-  const R0 = k.r * 1.16;
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(dir);
-  ctx.scale(k.s * (1 + stretch), k.s * (1 - stretch * 0.7));
-  ctx.rotate(-dir);
-  // A gap of darkness keeps him clear of anything behind him.
-  star(ctx, R0 + 13, inner * R0 + 11, k.points, k.spin, g.shed);
-  ctx.fillStyle = css(th.field);
-  ctx.fill();
-  star(ctx, R0, inner * R0, k.points, k.spin, g.shed);
-  ctx.fillStyle = css(k.flash > 0 ? BONE : RED);
-  ctx.fill();
-  if (k.warning || k.pipes.some((p) => p.t < p.warn)) {
-    ctx.strokeStyle = css(AMBER);
-    ctx.lineWidth = 6;
-    ctx.lineJoin = "miter";
-    ctx.stroke();
-  }
-  if (g.shed.size < k.points) {
-    star(ctx, R0 * 0.7, inner * R0 * 0.66, k.points, -k.spin * 0.6, new Set());
-    ctx.fillStyle = css(k.flash > 0 ? RED : BLOOD);
-    ctx.fill();
-  }
-  eye(ctx, 0, 0, k.r * 0.36, k.lid, g.player.x - x, g.player.y - y, k.flash > 0 ? BONE : INK, k.flash > 0 ? RED : BONE);
-  ctx.restore();
-}
-
-/** The same size as you. */
-function core(ctx: Ctx, g: Game, alpha: number): void {
-  const c = g.core!;
-  const x = lerp(c.px, c.x, alpha);
-  const y = lerp(c.py, c.y, alpha);
-  const w = 40 * (2 - c.sq);
-  const h = 40 * c.sq;
-  ctx.fillStyle = css(mix(RED, INK, c.calm));
-  ctx.fillRect(x - w / 2, y + 20 - h, w, h);
 }
 
 function shots(ctx: Ctx, g: Game, alpha: number): void {
@@ -4338,21 +5952,30 @@ function shots(ctx: Ctx, g: Game, alpha: number): void {
     ctx.fillStyle = css(color);
     ctx.beginPath();
     for (const s of g.shots) {
+      if (s.kind === "point") continue;
       const x = lerp(s.px, s.x, alpha);
       const y = lerp(s.py, s.y, alpha);
-      const born = Math.min(1, s.age / 0.08 + 0.3);
-      if (s.wave) {
+      if (s.kind === "wave") {
         if (!waves) continue;
+        // Three crests, the first the tallest, the others hurrying after it.
         const d = Math.sign(s.vx);
-        const h = (46 + Math.sin(s.age * 30) * 5) * born + grow;
-        ctx.moveTo(x + d * (18 + grow), FLOOR);
-        ctx.lineTo(x + d * 8, FLOOR - h);
-        ctx.lineTo(x - d * (34 + grow), FLOOR);
-        ctx.closePath();
+        for (let i = 0; i < 3; i++) {
+          const born = clamp(s.age / 0.1 - i * 0.7);
+          const h = (50 - i * 15 + Math.sin(s.age * 30 + i * 2) * 5) * born;
+          const cx = x - d * i * 23;
+          if (h <= 0 || g.arena.groundAt(cx) === null) continue;
+          ctx.moveTo(cx + d * 17, FLOOR);
+          ctx.lineTo(cx + d * 9, FLOOR - h);
+          ctx.lineTo(cx - d * 21, FLOOR);
+          ctx.closePath();
+        }
       } else {
+        const born = Math.min(1, s.age / 0.08 + 0.3);
         const r = Math.max(0, s.r * born + grow);
-        ctx.moveTo(x + r, y);
-        ctx.arc(x, y, r, 0, TAU);
+        const a = Math.atan2(s.vy, s.vx);
+        const k = 1.06 + Math.min(0.2, Math.hypot(s.vx, s.vy) / 2600) + (1 - born) * 0.5;
+        ctx.moveTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k);
+        ctx.ellipse(x, y, r * k, r / k, a, 0, TAU);
       }
     }
     ctx.fill();
@@ -4380,97 +6003,6 @@ function streaks(ctx: Ctx, g: Game): void {
   }
 }
 
-/**
- * The player: one square, four edges. An edge that has been lost is a side that has been bitten.
- * This is the health bar.
- */
-export function square(ctx: Ctx, edges: readonly boolean[], mend: readonly number[], fill: RGB, line: RGB, size: number): void {
-  const h = size / 2;
-  const bite = size * 0.13;
-  ctx.fillStyle = css(fill);
-  ctx.beginPath();
-  ctx.moveTo(-h, -h);
-  for (let e = 0; e < 4; e++) {
-    // Walk the outline clockwise from the top left.
-    const a = (e * Math.PI) / 2;
-    const cos = Math.round(Math.cos(a));
-    const sin = Math.round(Math.sin(a));
-    const at = (u: number, v: number) => ctx.lineTo(cos * u - sin * v, sin * u + cos * v);
-    if (!edges[e]) {
-      at(-h * 0.62, -h + bite * 0.9);
-      at(-h * 0.3, -h + bite * 0.25);
-      at(h * 0.02, -h + bite * 1.35);
-      at(h * 0.38, -h + bite * 0.35);
-      at(h * 0.66, -h + bite);
-    }
-    at(h, -h);
-  }
-  ctx.closePath();
-  ctx.fill();
-  const w = size * 0.115;
-  for (let e = 0; e < 4; e++) {
-    if (!edges[e]) continue;
-    const fresh = clamp(1 - mend[e] / 0.5);
-    ctx.save();
-    ctx.rotate((e * Math.PI) / 2);
-    ctx.fillStyle = css(mix(line, BONE, fresh));
-    const out = fresh * size * 0.15;
-    ctx.fillRect(-h - out, -h - out, size + out * 2, w + out);
-    ctx.restore();
-  }
-}
-
-function player(ctx: Ctx, g: Game, p: Player, alpha: number): void {
-  if (p.dead) return;
-  const { theme: th } = g;
-  // Hurt: blink, but never vanish.
-  const dim = p.invuln > 0 && p.invuln < 90 && g.scene === "fight" && Math.floor(p.invuln * 14) % 2 === 0;
-  const feet = p.ground ? 20 : 0;
-  ctx.save();
-  ctx.translate(lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha) + feet);
-  ctx.rotate(p.lean);
-  ctx.scale(p.sx, p.sy);
-  ctx.translate(0, -feet);
-  ctx.globalAlpha = dim ? 0.45 : 1;
-  ctx.fillStyle = css(th.field, 0.9);
-  ctx.fillRect(-25, -25, 50, 50);
-  square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40);
-  ctx.restore();
-}
-
-/** One bone crescent, sweeping. Alternate swings alternate direction. */
-function slash(ctx: Ctx, g: Game, alpha: number): void {
-  const s = g.player.swing;
-  if (!s) return;
-  const p = g.player;
-  const t = clamp((s.t + alpha / 60) / 0.17);
-  if (t >= 1) return;
-  const base = s.dir === "up" ? -Math.PI / 2 : s.dir === "down" ? Math.PI / 2 : s.face > 0 ? 0 : Math.PI;
-  const way = s.flip ? 1 : -1;
-  const head = base + way * lerp(-1.25, 1.15, easeOut(t));
-  const tail = base + way * lerp(-1.25, 1.15, clamp(t * 1.5 - 0.5) ** 1.5);
-  const r = 98;
-  ctx.save();
-  ctx.translate(lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
-  ctx.fillStyle = css(g.theme.text);
-  ctx.beginPath();
-  const steps = 14;
-  for (let i = 0; i <= steps; i++) {
-    const a = lerp(tail, head, i / steps);
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  // Thin at the tail, full at the head.
-  for (let i = steps; i >= 0; i--) {
-    const u = i / steps;
-    const a = lerp(tail, head, u);
-    const w = 36 * Math.sin(Math.min(1, u * 1.08) * Math.PI * 0.62) * (1 - t * 0.55) * u;
-    ctx.lineTo(Math.cos(a) * (r - w), Math.sin(a) * (r - w));
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
 function effects(ctx: Ctx, g: Game): void {
   const { fx, theme: th } = g;
   for (const r of fx.rings) {
@@ -4496,9 +6028,8 @@ function effects(ctx: Ctx, g: Game): void {
   }
   for (const f of fx.flyers) {
     if (f.delay > 0) continue;
-    ctx.fillStyle = css(mix(th.lit, BONE, 0.4));
-    ctx.beginPath();
-    ctx.arc(f.x, f.y, 9 - f.t * 3, 0, TAU);
+    ctx.fillStyle = css(f.lane === null ? mix(th.lit, BONE, 0.4) : th.lit);
+    disc(ctx, f.x, f.y, f.lane === null ? 10 - f.t * 3 : 6);
     ctx.fill();
   }
 }
@@ -4530,9 +6061,44 @@ function hud(ctx: Ctx, g: Game): void {
     const full = phase > k.phase ? 1 : phase < k.phase ? 0 : k.hp / PHASES[phase].hp;
     ctx.fillStyle = css(mix(g.wall, BONE, 0.14));
     ctx.fillRect(x, 16, w, 8);
-    ctx.fillStyle = css(phase === k.phase && k.since < 0.08 ? BONE : RED);
+    const now = phase === k.phase;
+    if (now) {
+      ctx.fillStyle = css(BONE);
+      ctx.fillRect(x, 16, (w * k.ghost) / PHASES[phase].hp, 8);
+    }
+    ctx.fillStyle = css(now && k.since < 0.07 ? BONE : RED);
     ctx.fillRect(x, 16, w * full, 8);
   }
+}
+
+
+
+● ./src/game/render/pen.ts
+────────────────────────────────────────────────────
+export type Ctx = CanvasRenderingContext2D;
+export const TAU = Math.PI * 2;
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const clamp = (v: number) => Math.max(0, Math.min(1, v));
+export const easeOut = (t: number) => 1 - (1 - t) ** 3;
+/** Past the mark, then back to it. */
+export const overshoot = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+
+export function polygon(ctx: Ctx, r: number, n: number, a = 0): void {
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) ctx.lineTo(Math.cos(a + (i / n) * TAU) * r, Math.sin(a + (i / n) * TAU) * r);
+  ctx.closePath();
+}
+
+export function disc(ctx: Ctx, x: number, y: number, r: number): void {
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0, r), 0, TAU);
+}
+
+/** Stretch along an axis without changing how much of it there is. */
+export function stretch(ctx: Ctx, axis: number, k: number): void {
+  ctx.rotate(axis);
+  ctx.scale(1 + k, 1 / (1 + k * 0.85));
+  ctx.rotate(-axis);
 }
 
 
@@ -4741,6 +6307,8 @@ export const LANES = 8;
 export const LANE_W = (R - L) / LANES;
 export const laneX = (i: number) => L + i * LANE_W;
 export const laneMid = (i: number) => L + (i + 0.5) * LANE_W;
+/** Lowest note shortest: backwards for an organ, but a rising line reads as rising. */
+export const pipeTop = (i: number): number => 640 - i * 62;
 
 export const PLAYER = {
   half: 20,
@@ -4784,22 +6352,61 @@ export interface PhaseTuning {
   points: number;
   hp: number;
   radius: number;
+  /** Seconds he drifts within reach between attacks. */
   rest: number;
-  motes: number;
-  spitters: number;
-  line: string;
+  /** Radius of the sun behind the arena. It gets farther away. */
+  sun: number;
 }
 
 /** The king grows more sides each time he is broken. */
 export const PHASES: readonly PhaseTuning[] = [
-  { points: 5, hp: 84, radius: 70, rest: 1.25, motes: 1, spitters: 0, line: "Four sides? How plain." },
-  { points: 7, hp: 104, radius: 74, rest: 1.05, motes: 2, spitters: 0, line: "I have seven." },
-  { points: 11, hp: 124, radius: 80, rest: 0.95, motes: 2, spitters: 1, line: "Eleven. ELEVEN." },
+  { points: 5, hp: 96, radius: 70, rest: 1.3, sun: 132 },
+  { points: 7, hp: 128, radius: 74, rest: 1.1, sun: 70 },
+  { points: 11, hp: 156, radius: 80, rest: 1, sun: 22 },
 ];
+
+/** Where the sun hangs: the empty corner above the low pipes. `near` is how big it is when he is home. */
+export const SUN = { x: 236, y: 232, near: 176 } as const;
+
+/** Striking one of his own points back at him. */
+export const RETURN_DAMAGE = 7;
 
 /** Each death in a phase quietly slows the king a little, down to this floor. */
 export const MERCY_STEP = 0.05;
 export const MERCY_FLOOR = 0.78;
+
+
+
+● ./src/game/words.ts
+────────────────────────────────────────────────────
+/**
+ * Everything the king says. He is the only one who speaks, never for long, and never while you need to
+ * be looking at something else.
+ *
+ * He was a square. He added a side to be more than that, then another, and each one took him farther
+ * from the light; an aphelion is the farthest a thing gets from its sun. He is proud of how far he has
+ * come. He does not remember why he started.
+ */
+export const ARRIVES = ["Four sides? How plain.", "I have seven.", "Eleven. ELEVEN."] as const;
+
+/** For someone who has already stood next to him once. */
+export const RETURNS = ["Once more, then?", "You remember seven.", "And this. Show me again."] as const;
+
+/** The first octave he hears in each phase stops him where he is. */
+export const LISTENS = ["I know that song.", "Don't play that here.", "How does it end?"] as const;
+
+/** After each fall, as the shutters open. In order; the last two repeat. */
+export const AFTER_FALL = [
+  ["Count again. Four.", "You lack a point.", "Plain things break plainly.", "Grow a side. It only hurts once."],
+  ["Seven, and you brought four.", "It stopped hurting after five.", "The room was brighter, before.", "Why do you keep standing up?"],
+  ["Nothing can reach me here.", "I can hardly see it now.", "Eleven, and still so cold.", "Stand less straight. Please."],
+] as const;
+
+export const FOUR = "Four.";
+export const HAD_FOUR = "I had four.";
+/** Once you are beside him: the answer, if he ever got to ask; otherwise what he noticed about you. */
+export const SO_IT_ENDS = "So that's how it ends.";
+export const KEPT = "You kept yours.";
 
 
 

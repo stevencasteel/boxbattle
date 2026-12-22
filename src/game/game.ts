@@ -1,14 +1,15 @@
 import { Arena, OPEN_FLOOR, PHASE_LAYOUTS, type Bell } from "./arena";
 import { audio } from "./audio";
-import { spawnFoe, stepFoe, stepShot, SPAWN_TIME, type Foe, type Shot } from "./foes";
+import { BIRTH, COURT, bodies, ends, stepFoe, stepShot, stings, summon, type Foe, type Shot } from "./foes";
 import { Fx } from "./fx";
 import { Input } from "./input";
 import { King } from "./king";
-import { BLOOD, BONE, PHASE_THEMES, RED, THEMES, mix, type RGB, type Theme } from "./palette";
+import { BLOOD, BONE, PHASE_THEMES, RED, THEMES, blend, mix, type RGB, type Theme } from "./palette";
 import { Player, type Box, type Dir } from "./player";
 import { persist, save } from "./save";
-import { DT, FLOOR, LANES, LANE_W, MERCY_FLOOR, MERCY_STEP, NOTE_DAMAGE, OCTAVE_DAMAGE, PHASES, SPIKE_Y, laneMid, laneX } from "./tuning";
+import { DT, FLOOR, LANES, MERCY_FLOOR, MERCY_STEP, NOTE_DAMAGE, OCTAVE_DAMAGE, PHASES, RETURN_DAMAGE, SPIKE_Y, SUN, laneMid, pipeTop } from "./tuning";
 import { WORDMARK } from "./render/wordmark";
+import { AFTER_FALL, ARRIVES, FOUR, HAD_FOUR, KEPT, LISTENS, RETURNS, SO_IT_ENDS } from "./words";
 
 export type Scene = "title" | "intro" | "fight" | "break" | "dead" | "ending" | "done";
 
@@ -29,6 +30,24 @@ export interface Word {
   life: number;
   /** Display lettering for the king's name; otherwise it is speech. */
   title: boolean;
+}
+
+export interface Core {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  vy: number;
+  sq: number;
+  sqV: number;
+  calm: number;
+  landed: boolean;
+  /** His eyes, which are the same as yours. */
+  open: number;
+  openTo: number;
+  blink: number;
+  lookX: number;
+  lookY: number;
 }
 
 type Script = Generator<void, void, void>;
@@ -66,6 +85,14 @@ export class Game {
   lit = 0;
   readonly glow = new Array<number>(LANES).fill(0);
   readonly pulse = new Array<number>(LANES).fill(0);
+  /** The pipes are loose in their sockets: anything heavy sets them rocking, nearest first. */
+  readonly jolt = new Array<number>(LANES).fill(0);
+  private readonly joltV = new Array<number>(LANES).fill(0);
+  private quakes: { x: number; t: number; amp: number }[] = [];
+  /** Radius of the sun. It is as far away as he is. */
+  sun: number = SUN.near;
+  /** How much of the light has come back, during the ending. */
+  private dawn = 0;
   private blaze = 0;
 
   time = 0;
@@ -74,15 +101,22 @@ export class Game {
   private deathsHere = 0;
   longest = 0;
   private foeTimer = 0;
+  private waveN = 0;
+  /** Seconds until each fixture is hung again. */
+  private rehang: number[] = [];
+  /** Phases in which he has already stopped to listen. */
+  private readonly heard = new Set<number>();
   private hold = 0;
   private rate = 1;
+  private slowT = 0;
   /** Lane shutters for the retry: 0 open, 1 shut. */
   shutter = 0;
   /** The title's eye: 0 closed, 1 open. */
   eye = 0;
   /** The king with everything taken off him. */
-  core: { x: number; y: number; px: number; py: number; vy: number; sq: number; calm: number; landed: boolean } | null = null;
-  readonly shed = new Set<number>();
+  core: Core | null = null;
+  /** When both of them are looking at the same thing. */
+  gaze: { x: number; y: number } | null = null;
 
   private show: Script | null = null;
   private seed = 1;
@@ -149,6 +183,24 @@ export class Game {
     this.hold = Math.max(this.hold, s);
   }
 
+  /** Time runs thick for a moment, then catches up with itself. */
+  private slow(rate: number, s: number): void {
+    this.rate = Math.min(this.rate, rate);
+    this.slowT = Math.max(this.slowT, s);
+  }
+
+  /** A blow to the room, spreading out from x. */
+  quake(x: number, amp: number): void {
+    this.quakes.push({ x, t: 0, amp });
+  }
+
+  /** What there is to look at. */
+  get focus(): { x: number; y: number } {
+    if (this.core) return this.core;
+    if (this.king.here) return this.king;
+    return this.scene === "title" ? { x: 500, y: WORDMARK.eyeY } : SUN;
+  }
+
   dust(x: number, y: number, n: number): void {
     this.fx.burst(x, y, n, this.theme.slab, 200, -Math.PI / 2, 1.3, 500);
   }
@@ -180,6 +232,8 @@ export class Game {
       this.hold -= dt;
       return 1;
     }
+    if (this.slowT > 0) this.slowT -= dt;
+    else this.rate += (1 - this.rate) * (1 - Math.exp(-8 * dt));
     this.acc = Math.min(this.acc + dt * this.rate, 0.1);
     while (this.acc >= DT) {
       this.acc -= DT;
@@ -198,7 +252,16 @@ export class Game {
     this.input.tick();
     this.show?.next();
     this.arena.update(DT);
+    for (const b of this.arena.landed) {
+      this.fx.shake(b.w > 100 ? 5 : 3, 0, 1);
+      this.dust(b.x, b.y + b.h / 2, 4);
+      audio.land(b.w > 100 ? 1 : 0.5);
+    }
     this.player.update(DT);
+    if (this.player.dashing && !this.player.dead) {
+      const { x, y, sx, sy } = this.player;
+      this.fx.ghosts.push({ x, y, sx, sy, life: 1 });
+    }
     this.king.update(DT);
 
     for (const s of this.shots) stepShot(this, s, DT);
@@ -220,7 +283,18 @@ export class Game {
       const on = i < this.lit ? 1 : 0;
       this.glow[i] += (on - this.glow[i]) * (1 - Math.exp(-(on ? 24 : 7) * DT));
       this.pulse[i] *= Math.exp(-7 * DT);
+      for (const q of this.quakes) {
+        const d = Math.abs(laneMid(i) - q.x) / 1500;
+        if (d >= q.t && d < q.t + DT) this.joltV[i] += 620 * q.amp * Math.exp(-d * 2.4);
+      }
+      this.joltV[i] += (-300 * this.jolt[i] - 9 * this.joltV[i]) * DT;
+      this.jolt[i] += this.joltV[i] * DT;
     }
+    for (const q of this.quakes) q.t += DT;
+    this.quakes = this.quakes.filter((q) => q.t < 0.8);
+    const near = this.scene === "title" || this.scene === "done" ? 1 : this.dawn;
+    const sun = this.scene === "intro" && !this.king.here ? SUN.near : PHASES[this.king.phase].sun;
+    this.sun += (sun + (SUN.near - sun) * near - this.sun) * (1 - Math.exp(-2.6 * DT));
     if (this.word && (this.word.t += DT) > this.word.life) this.word = null;
     if (this.wipe) {
       this.wipe.r += (500 + this.wipe.r * 3.2) * DT;
@@ -240,21 +314,22 @@ export class Game {
 
   anythingIn(b: Box): boolean {
     if (this.king.live && near(this.king.x, this.king.y, this.king.r * 0.9, b)) return true;
-    if (this.foes.some((f) => f.age > SPAWN_TIME && near(f.x, f.y, f.r, b))) return true;
+    if (this.foes.some((f) => f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r, b)))) return true;
+    if (this.shots.some((s) => s.kind === "point" && s.mode !== "struck" && near(s.x, s.y, s.r, b))) return true;
     return this.arena.bells.some((c) => this.bellIn(c, b));
   }
 
   private bellIn(c: Bell, b: Box): boolean {
-    return !c.falling && c.rest <= 0 && c.born > 0.6 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 && b.y0 < c.y + c.h / 2;
+    return !c.falling && c.rest <= 0 && c.born > 0.6 && c.lift < 20 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 && b.y0 < c.y + c.h / 2;
   }
 
   /** The blade's box this tick. One swing is one note, however much it meets. */
   strike(box: Box, dir: Dir): boolean {
     const { king, player: p, fx } = this;
     const hitKing = king.live && near(king.x, king.y, king.r * 0.9, box);
-    const foes = this.foes.filter((f) => f.alive && f.age > SPAWN_TIME && near(f.x, f.y, f.r + 4, box));
+    const foes = this.foes.filter((f) => f.alive && f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r + 4, box)));
     const bells = this.arena.bells.filter((b) => this.bellIn(b, box));
-    const shots = this.shots.filter((s) => s.alive && near(s.x, s.y, s.r + 4, box));
+    const shots = this.shots.filter((s) => s.alive && s.mode !== "struck" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 4), box));
 
     if (!hitKing && !foes.length && !bells.length && !shots.length) {
       // The spikes will hold you up, but they don't sing.
@@ -281,25 +356,44 @@ export class Game {
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
     const damage = flying ? NOTE_DAMAGE[i] : 1;
-    const main = hitKing ? king : (foes[0] ?? bells[0] ?? shots[0]);
+    const points = shots.filter((s) => s.kind === "point");
+    const main = hitKing ? king : (points[0] ?? foes[0] ?? bells[0] ?? shots[0]);
     const size = hitKing ? king.r : 18;
     const cx = Math.max(box.x0, Math.min(box.x1, main.x)) - Math.cos(out) * size * 0.4;
     const cy = Math.max(box.y0, Math.min(box.y1, main.y)) - Math.sin(out) * size * 0.4;
 
     for (const s of shots) {
+      if (s.kind === "point") {
+        // It is yours now.
+        s.mode = "struck";
+        s.age = 0;
+        s.vx = Math.cos(out) * 900;
+        s.vy = Math.sin(out) * 900;
+        fx.ring(s.x, s.y, 14, 74, this.theme.player, 6, 0.28);
+        fx.shake(6, Math.cos(out), Math.sin(out));
+        continue;
+      }
       s.alive = false;
       fx.burst(s.x, s.y, 4, RED, 240, out);
     }
     for (const f of foes) {
-      f.hp -= Math.max(1, damage);
       f.flash = 0.09;
+      f.sqV += dir === "side" ? -7 : 9;
       f.vx += Math.cos(out) * 260;
       f.vy += Math.sin(out) * 260;
+      if (f.kind === "shell" && f.mode === 0) {
+        f.mode = 1;
+        f.t = 0;
+        audio.clank();
+        continue;
+      }
+      f.hp -= Math.max(1, damage);
       if (f.hp <= 0) this.slay(f, out);
     }
     for (const b of bells) {
       b.ring = 1;
-      b.swing = 0;
+      b.av += (b.letter ? 2.6 : 0.34) * (dir === "side" ? p.face : b.x > p.x ? 1 : -1);
+      b.sqV = dir === "side" ? -4.5 : 4.5;
       b.rest = b.letter ? 0.2 : 1.1;
     }
     if (bells.length && !bells[0].letter) fx.ring(bells[0].x, bells[0].y, 20, 62, this.theme.text, 3, 0.4);
@@ -309,9 +403,10 @@ export class Game {
     }
     fx.burst(cx, cy, hitKing ? 7 + i : 5, this.theme.text, 420, out + Math.PI, 0.9);
     if (this.scene !== "title") fx.ring(cx, cy, 6, 30 + i * 3, this.theme.text, 4, 0.16);
-    audio.note(n, main.x, hitKing ? "king" : foes.length ? "mote" : bells.length ? "bell" : "shot");
+    if (flying) fx.flyers.push({ x: cx, y: cy, sx: cx, sy: cy, t: 0, delay: 0, bend: (cx - laneMid(i)) * 0.25, lane: i });
+    audio.note(n, main.x, hitKing ? "king" : points.length ? "point" : foes.length ? "mote" : bells.length ? "bell" : "shot");
     p.recoilFrom(dir, hitKing);
-    this.freeze(hitKing ? 0.045 + i * 0.006 : 0.03);
+    this.freeze(hitKing ? 0.045 + i * 0.006 : points.length ? 0.075 : 0.03);
 
     if (flying && i === LANES - 1) this.octave();
     if (hitKing) this.wound(damage);
@@ -321,21 +416,45 @@ export class Game {
 
   /** Eight notes without touching the ground: the pipes empty themselves into the king. */
   private octave(): void {
-    const { fx, player: p } = this;
+    const { fx, king, player: p } = this;
     audio.octave();
     fx.flash = 0.55;
     fx.ring(p.x, p.y, 20, 420, this.theme.text, 14, 0.6);
     fx.shake(9);
     this.freeze(0.14);
+    this.slow(0.28, 0.16);
+    this.quake(p.x, 0.8);
     if (p.heal()) audio.heal();
     this.pulse.fill(1);
     this.clearShots();
     if (this.king.live) {
       for (let i = 0; i < LANES; i++) {
         const y = pipeTop(i);
-        fx.flyers.push({ x: laneMid(i), y, sx: laneMid(i), sy: y, t: 0, delay: 0.1 + i * 0.045, bend: (i - 3.5) * 40 });
+        fx.flyers.push({ x: laneMid(i), y, sx: laneMid(i), sy: y, t: 0, delay: 0.1 + i * 0.045, bend: (i - 3.5) * 40, lane: null });
+      }
+      // The first one he hears in each phase, he stops for.
+      if (!this.heard.has(king.phase) && king.hp > OCTAVE_DAMAGE + 6) {
+        this.heard.add(king.phase);
+        king.listen();
+        audio.echo();
+        this.say(LISTENS[king.phase], 2, 50, 210);
       }
     }
+  }
+
+  /** One of his own points, sent home. */
+  returned(s: Shot): void {
+    const { king, fx } = this;
+    if (!king.live) return;
+    const a = Math.atan2(s.vy, s.vx);
+    king.struck(Math.cos(a), Math.sin(a), 5);
+    king.stagger();
+    fx.shake(12, Math.cos(a), Math.sin(a));
+    fx.burst(s.x, s.y, 18, this.theme.player, 620, a + Math.PI, 1);
+    fx.ring(king.x, king.y, king.r * 0.6, king.r * 2.6, this.theme.player, 9, 0.35);
+    this.freeze(0.09);
+    audio.returned();
+    this.wound(RETURN_DAMAGE);
   }
 
   private stepFlyers(): void {
@@ -345,8 +464,20 @@ export class Game {
         f.delay -= DT;
         continue;
       }
-      f.t = Math.min(1, f.t + DT / 0.32);
+      const home = f.lane !== null;
+      f.t = Math.min(1, f.t + DT / (home ? 0.22 : 0.32));
       const e = f.t * f.t;
+      if (home) {
+        const i = f.lane as number;
+        f.x = f.sx + (laneMid(i) - f.sx) * e + Math.sin(f.t * Math.PI) * f.bend;
+        f.y = f.sy + (pipeTop(i) - f.sy) * e - Math.sin(f.t * Math.PI) * 50;
+        if (f.t >= 1) {
+          this.joltV[i] += 190;
+          this.pulse[i] = Math.max(this.pulse[i], 0.55);
+          fx.burst(f.x, f.y, 3, this.theme.lit, 200, -Math.PI / 2, 0.9);
+        }
+        continue;
+      }
       f.x = f.sx + (king.x - f.sx) * e + Math.sin(f.t * Math.PI) * f.bend;
       f.y = f.sy + (king.y - f.sy) * e - Math.sin(f.t * Math.PI) * 60;
       if (f.t >= 1 && king.live) {
@@ -371,22 +502,32 @@ export class Game {
 
   // --- the fight ---------------------------------------------------------------------------------------------------
 
+  /** The court comes on in acts: never the next until this one is finished with. */
   private muster(): void {
+    const court = COURT[this.king.phase];
+    court.fixtures.forEach((call, i) => {
+      this.rehang[i] = (this.rehang[i] ?? 0) - DT;
+      if (this.rehang[i] <= 0 && !this.foes.some((f) => f.kind === call[0] && f.lane === call[1])) {
+        summon(this, call);
+        this.rehang[i] = 9;
+      }
+    });
     this.foeTimer -= DT;
-    if (this.foeTimer > 0) return;
-    const p = PHASES[this.king.phase];
-    const count = (k: Foe["kind"]) => this.foes.filter((f) => f.kind === k).length;
-    if (count("mote") < p.motes) spawnFoe(this, "mote");
-    else if (count("spitter") < p.spitters) spawnFoe(this, "spitter");
-    else return;
-    this.foeTimer = 2.6;
+    if (this.foeTimer > 0 || this.king.pipes.length || this.foes.some((f) => f.kind !== "plumb")) return;
+    for (const call of court.waves[this.waveN]) summon(this, call);
+    this.waveN = this.waveN + 1 < court.waves.length ? this.waveN + 1 : court.from;
+    this.foeTimer = 1.5;
   }
 
   private slay(f: Foe, out: number): void {
     f.alive = false;
-    this.foeTimer = Math.max(this.foeTimer, 1.8);
-    this.fx.burst(f.x, f.y, 10, RED, 380, out, 1);
-    this.fx.ring(f.x, f.y, f.r, f.r * 2.2, RED, 5, 0.25);
+    this.foeTimer = Math.max(this.foeTimer, 2.2);
+    if (f.kind === "plumb") this.rehang = this.rehang.map(() => 9);
+    for (const [x, y] of f.kind === "twins" ? ends(f) : [[f.x, f.y]]) {
+      this.fx.burst(x, y, 8, RED, 380, out, 1);
+      this.fx.chunk(x, y, out + (Math.random() - 0.5) * 0.5, 520, f.r * 1.9, f.r * 1.7, RED);
+      this.fx.ring(x, y, f.r, f.r * 2.4, RED, 5, 0.25);
+    }
   }
 
   private contacts(): void {
@@ -397,10 +538,12 @@ export class Game {
     if (king.live && near(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
     const pipe = king.pipeHits(box.x0, box.x1);
     if (pipe && p.hurt(p.x, p.y - 60)) return;
-    for (const f of this.foes) if (f.age > SPAWN_TIME && near(f.x, f.y, f.r * 0.72, box) && p.hurt(f.x, f.y)) return;
+    for (const f of this.foes) if (stings(f, p.x, p.y, h) && p.hurt(f.x, f.y)) return;
     for (const s of this.shots) {
+      if (s.mode === "struck") continue;
       if (near(s.x, s.y, s.r * 0.75, box) && p.hurt(s.x, s.y)) {
-        s.alive = false;
+        // His points go on their way; they are still his.
+        if (s.kind !== "point") s.alive = false;
         return;
       }
     }
@@ -409,6 +552,7 @@ export class Game {
   private clearShots(): void {
     for (const s of this.shots) this.fx.burst(s.x, s.y, 2, RED, 200);
     this.shots.length = 0;
+    this.king.recall();
   }
 
   private clearFoes(): void {
@@ -435,7 +579,8 @@ export class Game {
     this.snapTheme(THEMES.light);
     this.arena.slabs.length = 0;
     this.arena.morph(OPEN_FLOOR, true);
-    this.arena.bells = WORDMARK.letters.map((l) => ({ x: l.x + l.s / 2, y: l.y + l.s / 2, w: l.s, h: l.s, letter: l.c, ring: 0, swing: 0, rest: 0, born: 1, falling: null }));
+    this.arena.spell(WORDMARK.letters);
+    this.sun = SUN.near;
     this.player.place(OPEN_FLOOR.start.x, OPEN_FLOOR.start.y);
     this.player.edges = [true, true, true, true];
     this.eye = 0;
@@ -451,7 +596,15 @@ export class Game {
     this.wipe = null;
     this.word = null;
     this.core = null;
-    this.shed.clear();
+    this.gaze = null;
+    this.dawn = 0;
+    this.heard.clear();
+    this.quakes.length = 0;
+    this.jolt.fill(0);
+    this.joltV.fill(0);
+    this.waveN = 0;
+    this.rehang = [];
+    this.slowT = 0;
     this.chain = this.lit = 0;
     this.glow.fill(0);
     this.pulse.fill(0);
@@ -466,44 +619,59 @@ export class Game {
   /** From the title: the eye is struck and he wakes up. */
   begin(): void {
     if (this.scene !== "title") return;
-    this.show = this.intro();
+    this.show = this.intro(500, WORDMARK.eyeY);
     this.go("intro");
   }
 
-  /** From the results: straight back in. */
+  /** From the results: the small square gets up and does it all over again. */
   again(): void {
+    const from = this.core ?? { x: 500, y: WORDMARK.eyeY };
     this.reset();
     this.snapTheme(THEMES.light);
     this.player.edges = [true, true, true, true];
-    this.show = this.intro();
+    this.show = this.intro(from.x, from.y);
     this.go("intro");
   }
 
-  private *intro(): Script {
+  private line(phase: number): string {
+    return (save.wins > 0 ? RETURNS : ARRIVES)[phase];
+  }
+
+  private *intro(x: number, y: number): Script {
     const { king, arena, fx } = this;
     audio.bell();
     audio.setMood("still");
     fx.shake(12);
     this.freeze(0.2);
     for (const b of arena.bells) {
-      if (b.letter) b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, a: 0, va: (Math.random() - 0.5) * 7 };
+      if (b.letter) b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, va: (Math.random() - 0.5) * 7 };
     }
-    this.setTheme(PHASE_THEMES[0], 500, WORDMARK.eyeY);
-    king.setPhase(0, 1);
+    this.setTheme(PHASE_THEMES[0], x, y);
+    king.setPhase(0, 1, false);
     king.here = true;
-    king.x = king.px = 500;
-    king.y = king.py = WORDMARK.eyeY;
+    king.x = king.px = x;
+    king.y = king.py = y;
     king.vx = king.vy = 0;
     king.tx = 500;
-    king.ty = 400;
-    king.s = 0.15;
-    yield* wait(0.9);
+    king.ty = 390;
+    king.s = 0.2;
+    king.sTo = 0.72;
+    king.awe = 0.7;
+    yield* wait(0.62);
+    // One point at a time, up to five; then all of them together.
+    king.sTo = 1;
+    yield* king.unfurl(0.13);
+    fx.shake(9);
+    fx.ring(king.x, king.y, king.r, 330, this.theme.text, 10, 0.5);
+    this.quake(500, 0.8);
+    audio.slam();
     // The bells come down once he has finished talking.
-    arena.morph(PHASE_LAYOUTS[0], false, 3);
-    this.say("APHELION", 2.5, 104, 205, true);
-    yield* wait(1.5);
-    this.say(PHASES[0].line, 1.9);
-    yield* wait(1);
+    arena.morph(PHASE_LAYOUTS[0], false, 2.6);
+    this.say("APHELION", 2.1, 104, 205, true);
+    yield* wait(1.35);
+    king.gloat = 0.9;
+    this.say(this.line(0), 1.9);
+    yield* wait(1.1);
     audio.setMood("one");
     this.chain = 0;
     this.lit = 0;
@@ -522,34 +690,56 @@ export class Game {
     audio.break();
     audio.setMood("still");
     this.freeze(0.24);
+    this.slow(0.22, 0.45);
     fx.flash = 1;
     fx.shake(16);
+    this.quake(king.x, 1.2);
     this.clearShots();
     this.clearFoes();
-    fx.burst(king.x, king.y, 40, RED, 760, null, 1, 700);
+    fx.burst(king.x, king.y, 34, RED, 760, null, 1, 700);
+    // Every point he had goes with it.
+    king.limbs.forEach((l, i) => {
+      const a = king.angle(i);
+      fx.chunk(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a, 420, 44, 30, RED);
+      l.out = false;
+      l.len = 0;
+    });
     fx.ring(king.x, king.y, king.r, 520, BONE, 16, 0.7);
-    player.invuln = 4;
+    player.invuln = 5;
     while (player.heal());
     king.tx = 500;
-    king.ty = 330;
-    king.sTo = 0.7;
-    yield* wait(0.9);
+    king.ty = 400;
+    king.sTo = 0.66;
+    king.dizzy = 0.55;
+    yield* wait(0.6);
+    // He holds his breath.
+    for (let t = 0; t < 0.45; t += DT) {
+      king.sTo = 0.66 - t * 0.3;
+      king.x += (Math.random() - 0.5) * 7 * (t / 0.45);
+      yield;
+    }
     this.setTheme(PHASE_THEMES[next], king.x, king.y);
     arena.morph(PHASE_LAYOUTS[next], false, 1.9);
-    king.setPhase(next, 1);
-    king.s = 1.9;
+    king.setPhase(next, 1, false);
+    king.awe = 0.35;
+    king.s = 0.6;
     audio.slam();
     fx.shake(10);
-    this.say(PHASES[next].line, 2.1, 60);
-    yield* wait(1.9);
+    this.quake(500, 1);
+    yield* king.unfurl(next === 1 ? 0.075 : 0.055);
+    king.gloat = 1;
+    this.say(this.line(next), 2, 60);
+    yield* wait(1.15);
     audio.setMood(next === 1 ? "two" : "three");
-    this.foeTimer = 1.5;
+    this.foeTimer = 2.5;
+    this.waveN = 0;
+    this.rehang = [];
     player.invuln = Math.min(player.invuln, 1);
     this.go("fight");
     king.wake();
   }
 
-  /** He comes apart one side at a time, and what is left is what he used to be. */
+  /** He comes apart one point at a time, each one letting some of the light back in. */
   private *fall(): Script {
     const { king, fx, arena, player } = this;
     king.live = false;
@@ -558,46 +748,84 @@ export class Game {
     audio.setMood("still");
     audio.break();
     this.freeze(0.5);
+    this.slow(0.2, 0.7);
     fx.flash = 1;
     fx.shake(16);
+    this.quake(king.x, 1.4);
     this.clearShots();
     this.clearFoes();
     player.invuln = 99;
     // Come to rest somewhere the player will have to choose to walk to.
-    king.tx = player.x > 500 ? 280 : 720;
+    king.tx = player.x > 500 ? 300 : 700;
     king.ty = 380;
     king.spinV = 0.12;
+    king.awe = 99;
     arena.morph(OPEN_FLOOR, false);
-    yield* wait(1.5);
-    for (let i = 0; i < king.points; i++) {
-      this.shed.add(i);
-      const a = king.spin + (i / king.points) * Math.PI * 2 - Math.PI / 2;
-      fx.shards.push({ x: king.x + Math.cos(a) * king.r * 0.85, y: king.y + Math.sin(a) * king.r * 0.85, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120 - 60, a, va: (Math.random() - 0.5) * 5, len: 40, wide: 24, g: 900, life: 2.4, max: 2.4, color: RED });
-      king.s = 0.92;
+    yield* wait(1.4);
+    const n = king.limbs.length;
+    for (let i = 0; i < n; i++) {
+      const { x, y, a } = king.lose(i);
+      fx.shards.push({ x, y, vx: Math.cos(a) * 130, vy: Math.sin(a) * 130 - 90, a, va: (Math.random() - 0.5) * 6, len: 44, wide: 30, g: 900, life: 2.4, max: 2.4, color: RED });
+      fx.burst(x, y, 3, RED, 160, a);
       audio.shed(i);
-      yield* wait(Math.max(0.13, 0.42 - i * 0.03));
+      const from = this.dawn;
+      const to = ((i + 1) / n) ** 2;
+      const gap = Math.max(0.14, 0.44 - i * 0.03);
+      for (let t = 0; t < gap; t += DT) {
+        this.dawn = from + (to - from) * Math.min(1, t / gap);
+        this.theme = blend(THEMES.three, THEMES.light, this.dawn);
+        yield;
+      }
     }
-    yield* wait(0.7);
-    this.setTheme(THEMES.light, king.x, king.y);
-    fx.ring(king.x, king.y, 20, 300, RED, 8, 0.7);
+    this.dawn = 1;
+    this.theme = THEMES.light;
+    // What is left draws itself in, and in, and is a square.
+    for (let t = 0; t < 0.75; t += DT) {
+      king.sTo = 1 - 0.62 * (t / 0.75);
+      king.x += (Math.random() - 0.5) * 4 * (t / 0.75);
+      yield;
+    }
+    fx.ring(king.x, king.y, 20, 260, RED, 8, 0.6);
+    fx.burst(king.x, king.y, 10, RED, 300);
     king.here = false;
-    this.core = { x: king.x, y: king.y, px: king.x, py: king.y, vy: -120, sq: 1, calm: 0, landed: false };
-    while (!this.core.landed) yield;
+    king.awe = 0;
+    const side = Math.sign(player.x - king.x) || 1;
+    const c: Core = { x: king.x, y: king.y, px: king.x, py: king.y, vy: -260, sq: 0.5, sqV: 0, calm: 0, landed: false, open: 0, openTo: 0, blink: 3, lookX: 0, lookY: 0.4 };
+    this.core = c;
+    audio.pop();
+    while (!c.landed) yield;
+    yield* wait(1);
+    // The first thing he sees is himself.
+    c.openTo = 1;
+    yield* wait(0.75);
+    this.say(FOUR, 1.7, 60, 330);
     yield* wait(1.1);
-    this.say("Four.", 1.7, 60, 330);
-    yield* wait(2);
-    this.say("I had four.", 4, 60, 330);
+    c.lookX = side;
+    c.lookY = 0;
+    yield* wait(0.9);
+    this.say(HAD_FOUR, 4, 60, 330);
     // Walk over to him. Or don't; he will understand.
-    for (let t = 0; t < 14 && Math.abs(player.x - this.core.x) > 62; t += DT) yield;
+    for (let t = 0; t < 14 && Math.abs(player.x - c.x) > 62; t += DT) {
+      c.lookX = Math.sign(player.x - c.x);
+      yield;
+    }
+    c.sqV = -7;
+    yield* wait(0.3);
     audio.resolve();
-    if (this.word) this.word.life = this.word.t + 0.5;
+    if (this.word) this.word.life = this.word.t + 0.35;
     for (let i = 0; i < LANES; i++) {
       this.lit = i + 1;
       this.blaze = 99;
       this.pulse[i] = 1;
+      this.joltV[i] += 260;
+      // They both look up as it climbs.
+      this.gaze = { x: laneMid(i), y: pipeTop(i) };
       yield* wait(0.26);
     }
-    yield* wait(1.6);
+    yield* wait(0.5);
+    this.gaze = SUN;
+    this.say(this.heard.has(2) ? SO_IT_ENDS : KEPT, 2.6, 54, 176);
+    yield* wait(3);
     this.finish();
   }
 
@@ -606,8 +834,17 @@ export class Game {
     if (!c) return;
     c.px = c.x;
     c.py = c.y;
-    c.sq += (1 - c.sq) * Math.min(1, 10 * DT);
+    c.sqV += ((1 - c.sq) * 300 - c.sqV * 13) * DT;
+    c.sq = Math.max(0.4, c.sq + c.sqV * DT);
     if (this.lit > 0) c.calm = Math.min(1, c.calm + DT * 0.7);
+    c.blink -= DT;
+    if (c.blink < -0.11) c.blink = 1.8 + Math.random() * 3;
+    c.open += ((c.blink < 0 ? 0.1 : c.openTo) - c.open) * Math.min(1, (c.openTo && c.open < 0.7 && c.blink > 0 ? 7 : 26) * DT);
+    if (this.gaze) {
+      const d = Math.hypot(this.gaze.x - c.x, this.gaze.y - c.y) || 1;
+      c.lookX += ((this.gaze.x - c.x) / d - c.lookX) * 10 * DT;
+      c.lookY += ((this.gaze.y - c.y) / d - c.lookY) * 10 * DT;
+    }
     if (c.landed) {
       // Two squares can stand together, but not in the same place.
       const p = this.player;
@@ -623,7 +860,9 @@ export class Game {
     if (c.y >= FLOOR - 20) {
       c.y = FLOOR - 20;
       if (c.vy > 260) {
-        c.sq = 0.6;
+        c.sq = 0.58;
+        c.sqV = 0;
+        this.fx.shake(4, 0, 1);
         audio.thud();
         this.dust(c.x, FLOOR, 8);
         c.vy *= -0.28;
@@ -651,9 +890,11 @@ export class Game {
     this.dropChain();
     king.quiet();
     king.live = false;
+    king.gloat = 1.1;
     audio.setMood("still");
     audio.shatter();
-    this.freeze(0.22);
+    this.freeze(0.26);
+    this.slow(0.35, 0.3);
     fx.shake(14);
     // The square comes apart into its four edges.
     for (let i = 0; i < 4; i++) {
@@ -676,6 +917,8 @@ export class Game {
     this.shutter = 1;
     const layout = PHASE_LAYOUTS[king.phase];
     this.shots.length = this.foes.length = 0;
+    this.waveN = 0;
+    this.rehang = [];
     this.fx.clear();
     arena.morph(layout, true);
     player.place(layout.start.x, layout.start.y);
@@ -689,6 +932,9 @@ export class Game {
     king.ty = 400;
     king.s = 1;
     this.word = null;
+    const lines = AFTER_FALL[king.phase];
+    const n = this.deathsHere - 1;
+    this.say(lines[n < lines.length ? n : lines.length - 2 + (n % 2)], 2.1, 46);
     yield* wait(0.1);
     for (let t = 0; t < 0.36; t += DT) {
       this.shutter = 1 - t / 0.36;
@@ -696,7 +942,7 @@ export class Game {
     }
     this.shutter = 0;
     audio.setMood((["one", "two", "three"] as const)[king.phase]);
-    this.foeTimer = 1.5;
+    this.foeTimer = 2.5;
     this.go("fight");
     king.wake();
   }
@@ -714,6 +960,7 @@ export class Game {
     this.king.x = this.king.px = 500;
     this.king.y = this.king.py = 330;
     this.king.s = 1;
+    this.sun = PHASES[i].sun;
     this.show = null;
     this.foeTimer = 1;
     this.go("fight");
@@ -724,8 +971,3 @@ export class Game {
     this.input.destroy();
   }
 }
-
-/** Organ pipes: lowest note tallest on the left would be honest, but a rising line reads as rising. */
-export const pipeTop = (i: number): number => 640 - i * 62;
-export const pipeX = (i: number): number => laneX(i) + 5;
-export const PIPE_W = LANE_W - 10;

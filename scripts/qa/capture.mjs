@@ -12,10 +12,10 @@ fs.mkdirSync(out, { recursive: true });
 const { page, errors, close } = await open();
 
 const SCENES = {
-  "01-title": () => window.__BOX__.step(2),
+  "01-title": () => window.__BOX__.step(80),
   "02-first-notes": () => {
     const { step, game: g } = window.__BOX__;
-    step(1);
+    step(80);
     g.player.place(330, 700);
     step(3);
     step(2, ["up", "slash"]);
@@ -25,9 +25,9 @@ const SCENES = {
   },
   "03-he-wakes": () => {
     const { step, game: g } = window.__BOX__;
-    step(1);
+    step(80);
     g.begin();
-    step(34);
+    step(100);
   },
   "04-phase-one": () => {
     const { step, game: g } = window.__BOX__;
@@ -50,6 +50,38 @@ const SCENES = {
     g.player.place(97 + 115 * [2, 3, 4, 5, 1, 6].find((i) => !hot.has(i)), 520);
     g.chain = g.lit = 3;
     step(3);
+  },
+  "05b-thrown-back": () => {
+    const { step, game: g } = window.__BOX__;
+    g.reseed(4);
+    g.debugPhase(1);
+    step(60);
+    g.king.x = g.king.tx = 640;
+    g.king.y = g.king.ty = 470;
+    g.player.place(250, 520);
+    g.player.invuln = 9;
+    g.king.script = g.king.toss(3, 1);
+    let i = 0;
+    for (; i < 200 && !g.shots.some((s) => s.kind === "point" && s.age > 0.3); i++) {
+      g.player.place(250, 520);
+      step(1, [], false);
+    }
+    const s = g.shots.find((q) => q.kind === "point");
+    g.chain = g.lit = 5;
+    g.player.place(s.x - 70, s.y);
+    g.player.face = 1;
+    step(2, ["slash"]);
+    step(9);
+  },
+  "05c-he-listens": () => {
+    const { step, game: g } = window.__BOX__;
+    g.debugPhase(0);
+    step(60);
+    g.chain = g.lit = 7;
+    g.player.place(g.king.x - 50, g.king.y - 125);
+    g.player.invuln = 1;
+    step(2, ["down", "slash"]);
+    step(75);
   },
   "06-spiral": () => {
     const { step, game: g } = window.__BOX__;
@@ -92,7 +124,7 @@ const SCENES = {
     g.king.hp = 1;
     g.player.place(g.king.x - 90, g.king.y - 90);
     step(2, ["down", "slash"]);
-    step(215);
+    step(330);
   },
   "10-four": () => {
     const { step, game: g } = window.__BOX__;
@@ -102,7 +134,7 @@ const SCENES = {
     g.player.place(g.king.x - 90, g.king.y - 90);
     step(2, ["down", "slash"]);
     for (let i = 0; i < 2000 && !(g.word && g.word.text.startsWith("I had")); i++) step(1, [], false);
-    step(40);
+    step(40, ["right"]);
   },
   "11-results": () => {
     const { step, game: g } = window.__BOX__;

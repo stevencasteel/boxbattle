@@ -23,6 +23,7 @@ Touch controls appear on phones. Every key can be changed in Options.
 - **Every strike gives back your jump and your dash.** Hit something and you can keep going up.
 - **Strike downward to bounce**: off the king, his court, his shots, the bells, even the spikes.
 - **Eight notes is an octave.** It hits hard, clears the air and mends one of your edges.
+- **He throws parts of himself.** Strike one and it goes back harder than it came.
 - **Your four edges are your health.** When a side is hit, that side breaks.
 - **Red hurts and can be struck. Amber is about to hurt. Bone is safe.**
 

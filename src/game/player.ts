@@ -48,12 +48,25 @@ export class Player {
   private swingCd = 0;
   private flip = false;
 
-  // Presentation: a spring on the body's proportions, and a lean.
+  // Presentation only. Nothing below changes where the body is or what it can do.
   sx = 1;
   sy = 1;
   private svx = 0;
   private svy = 0;
   lean = 0;
+  /** A second jump is a somersault. */
+  roll = 0;
+  private rollV = 0;
+  private stride = 0;
+  bob = 0;
+  /** The eyes lead every movement; the body catches up. */
+  lookX = 0.6;
+  lookY = 0;
+  /** 0 shut, 1 open, more when frightened. */
+  open = 1;
+  private blink = 2;
+  private shut = 0;
+  private idle = 0;
   dead = false;
 
   constructor(private readonly g: Game) {}
@@ -68,7 +81,8 @@ export class Player {
     this.swingCd = 0;
     this.sx = this.sy = 1;
     this.svx = this.svy = 0;
-    this.lean = 0;
+    this.lean = this.roll = this.bob = 0;
+    this.shut = this.idle = 0;
     this.dead = false;
     this.refresh();
   }
@@ -102,8 +116,8 @@ export class Player {
     this.px = this.x;
     this.py = this.y;
     for (let i = 0; i < 4; i++) this.mend[i] += dt;
-    this.springs(dt);
     if (this.dead) return;
+    this.animate(dt);
 
     this.invuln = Math.max(0, this.invuln - dt);
     this.swingCd = Math.max(0, this.swingCd - dt);
@@ -192,6 +206,7 @@ export class Player {
     if (Math.abs(dx) > Math.abs(dy)) this.squash(1.4, 0.68);
     else this.squash(0.7, 1.36);
     fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.theme.player });
+    this.roll = 0;
     this.g.freeze(0.035);
     audio.dash();
   }
@@ -219,6 +234,8 @@ export class Player {
     }
     if (double) {
       this.hasDouble = false;
+      this.rollV = this.face;
+      this.roll = -Math.PI * 2 * this.face;
       this.g.fx.ring(this.x, this.y + 20, 8, 34, this.g.theme.text, 3, 0.22);
     } else {
       this.g.dust(this.x - (wall ? this.wallN * 20 : 0), this.y + (wall ? 0 : 20), 5);
@@ -249,8 +266,8 @@ export class Player {
       this.flip = !this.flip;
       this.swing = { dir, face: this.face, t: 0, hit: false, flip: this.flip };
       this.swingCd = P.swingCooldown;
-      if (dir === "side") this.squash(1.14, 0.9);
-      else this.squash(0.9, 1.14);
+      if (dir === "side") this.squash(1.2, 0.86);
+      else this.squash(0.86, 1.2);
       audio.swing();
     }
     if (this.swing && !this.swing.hit && this.swing.t <= P.swingTime) this.swing.hit = this.g.strike(this.reach(this.swing.dir, this.swing.face), this.swing.dir);
@@ -305,7 +322,9 @@ export class Player {
     this.stun = 0.18;
     this.invuln = P.invulnerable;
     this.swing = null;
-    this.squash(1.25, 0.75);
+    this.squash(1.4, 0.62);
+    this.shut = 0.45;
+    this.roll = 0;
     fx.burst(this.x, this.y, 12, this.g.theme.playerEdge, 460);
     fx.shake(12);
     this.g.freeze(0.11);
@@ -320,6 +339,7 @@ export class Player {
     if (i < 0) return false;
     this.edges[i] = true;
     this.mend[i] = 0;
+    this.squash(1.3, 1.3);
     return true;
   }
 
@@ -341,24 +361,94 @@ export class Player {
 
   // --- the body -------------------------------------------------------------------------------------------
 
-  private springs(dt: number): void {
-    const k = 340;
-    const c = 20;
-    const wall = this.onWall && !this.ground ? 0.12 : 0;
-    this.svx += ((1 - wall - this.sx) * k - this.svx * c) * dt;
-    this.svy += ((1 + wall - this.sy) * k - this.svy * c) * dt;
-    this.sx += this.svx * dt;
-    this.sy += this.svy * dt;
-    const want = this.ground || this.onWall ? 0 : Math.max(-0.16, Math.min(0.16, this.vx * 0.0004));
-    this.lean += (want - this.lean) * Math.min(1, 14 * dt);
+  private animate(dt: number): void {
+    const { g } = this;
+    const pace = Math.min(1, Math.abs(this.vx) / P.speed);
+    const ax = this.stun > 0 ? 0 : g.input.x;
+    this.idle = pace > 0.1 || !this.ground || this.swing ? 0 : this.idle + dt;
+
+    // At rest it breathes; falling or rising it draws out thin; on a wall it flattens.
+    let tx = 1;
+    let ty = 1;
+    if (this.onWall && !this.ground) [tx, ty] = [0.86, 1.13];
+    else if (!this.ground) {
+      const k = Math.min(1, Math.abs(this.vy) / 850) ** 2;
+      [tx, ty] = [1 - 0.13 * k, 1 + 0.15 * k];
+    } else if (this.idle > 0) {
+      const breath = Math.sin(this.idle * 2.7) * 0.022;
+      [tx, ty] = [1 - breath, 1 + breath];
+    }
+    const k = 360;
+    const c = 16;
+    this.svx += ((tx - this.sx) * k - this.svx * c) * dt;
+    this.svy += ((ty - this.sy) * k - this.svy * c) * dt;
+    this.sx = Math.max(0.5, this.sx + this.svx * dt);
+    this.sy = Math.max(0.5, this.sy + this.svy * dt);
+
+    // A square runs in little hops, corner to corner.
+    let bob = 0;
+    let tip = 0;
+    if (this.ground && pace > 0.12) {
+      const was = Math.floor(this.stride);
+      this.stride += (Math.abs(this.vx) * dt) / 62;
+      const foot = Math.floor(this.stride);
+      bob = Math.abs(Math.sin(this.stride * Math.PI)) * 5.5 * pace;
+      tip = Math.sin(this.stride * Math.PI) * 0.06 * pace;
+      if (foot !== was) {
+        this.svy -= 1.9 * pace;
+        this.svx += 1.5 * pace;
+        g.dust(this.x - this.face * 14, this.y + 20, 1);
+      }
+    }
+    this.bob += (bob - this.bob) * Math.min(1, 30 * dt);
+
+    // Lean into a run, back out of a turn.
+    let want = 0;
+    if (this.ground) want = ax * this.vx < -40 ? -Math.sign(this.vx) * 0.24 : this.vx * 0.00034 + tip;
+    else if (!this.onWall) want = Math.max(-0.2, Math.min(0.2, this.vx * 0.0005));
+    this.lean += (want - this.lean) * Math.min(1, 16 * dt);
+    if (this.ground && ax * this.vx < -80 && Math.random() < 0.4) g.dust(this.x + Math.sign(this.vx) * 16, this.y + 20, 1);
+    if (this.onWall && this.vy > 40 && Math.random() < 0.2) g.fx.burst(this.x + this.onWall * 20, this.y - 14, 1, g.theme.slab, 90, -Math.PI / 2, 0.6, 300);
+
+    if (this.roll) {
+      this.roll += this.rollV * 17 * dt;
+      if (this.ground || this.roll * this.rollV >= 0) this.roll = 0;
+    }
+
+    // Where it is looking: at what it is doing, or, given a moment, at him.
+    let lx = this.face * 0.75;
+    let ly = Math.max(-1, Math.min(1, this.vy / 420)) * 0.9;
+    if (this.onWall) lx = -this.onWall;
+    if (this.swing) [lx, ly] = this.swing.dir === "side" ? [this.face, 0] : [this.face * 0.4, this.swing.dir === "up" ? -1 : 1];
+    const at = g.gaze ?? (this.idle > 0.5 ? g.focus : null);
+    if (at) {
+      const d = Math.hypot(at.x - this.x, at.y - this.y) || 1;
+      lx = (at.x - this.x) / d;
+      ly = (at.y - this.y) / d;
+    }
+    this.lookX += (lx - this.lookX) * Math.min(1, 20 * dt);
+    this.lookY += (ly - this.lookY) * Math.min(1, 20 * dt);
+
+    this.blink -= dt;
+    if (this.blink < -0.1) this.blink = 1.2 + Math.random() * 3.4;
+    this.shut = Math.max(0, this.shut - dt);
+    let open = 1;
+    if (this.edgeCount === 1 || (this.vy > 620 && !this.ground)) open = 1.25;
+    if (this.swing && this.swing.t < 0.14) open = 0.55;
+    if (this.shut > 0 || this.blink < 0) open = 0.12;
+    this.open += (open - this.open) * Math.min(1, 34 * dt);
   }
 
   private move(dt: number): void {
     const { slabs } = this.g.arena;
     const h = P.half;
 
-    // Ride the slab underfoot.
-    if (this.ground) this.y = this.ground.y + this.ground.dip - h;
+    // Ride the slab underfoot, wherever it is going.
+    if (this.ground) {
+      this.ground.loaded = true;
+      this.x += this.ground.dx;
+      this.y = this.ground.y + this.ground.dip - h;
+    }
 
     this.x += this.vx * dt;
     this.onWall = 0;
@@ -409,7 +499,8 @@ export class Player {
   private landed(s: Slab, speed: number): void {
     if (this.airT < 0.06) return;
     const hard = Math.min(1, speed / 700);
-    this.squash(1 + 0.28 * hard, 1 - 0.26 * hard);
+    this.squash(1 + 0.42 * hard, 1 - 0.38 * hard);
+    if (hard > 0.7) this.shut = 0.12;
     if (!s.solid) s.dipV += 40 + 160 * hard;
     if (hard > 0.25) this.g.dust(this.x, this.y + 20, 3 + Math.round(hard * 5));
     audio.land(hard);

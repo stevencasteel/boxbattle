@@ -79,4 +79,12 @@ export const THEMES = {
   three: dark("#0b080f", "#17111d", "#1f1727", "#3a2b43", "#7a1c2e"),
 } as const;
 
+/** Every colour part of the way from one theme to another. */
+export function blend(a: Theme, b: Theme, t: number): Theme {
+  if (t >= 1) return b;
+  const out = {} as Record<keyof Theme, RGB>;
+  for (const k of Object.keys(a) as (keyof Theme)[]) out[k] = mix(a[k], b[k], t);
+  return out;
+}
+
 export const PHASE_THEMES: readonly Theme[] = [THEMES.one, THEMES.two, THEMES.three];

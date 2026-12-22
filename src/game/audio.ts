@@ -77,7 +77,17 @@ class Audio {
     limiter.ratio.value = 12;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.12;
-    limiter.connect(ctx.destination);
+    // The limiter lets the first milliseconds of a hit through; this rounds them off instead of clipping.
+    const ceiling = ctx.createWaveShaper();
+    const curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / 1024 - 1) * 2;
+      const a = Math.abs(x);
+      curve[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.36 * Math.tanh((a - 0.6) / 0.36));
+    }
+    ceiling.curve = curve;
+    ceiling.connect(ctx.destination);
+    limiter.connect(gain(0.8 / 2, ceiling));
 
     this.master = gain(1.15, limiter);
     this.sfx = gain(save.sound, this.master);
@@ -221,7 +231,7 @@ class Audio {
   // --- the player's melody ----------------------------------------------------------------------
 
   /** `n` is the chain length (1-based); it keeps climbing through octaves while the player stays up. */
-  note(n: number, x: number, on: "king" | "bell" | "mote" | "shot"): void {
+  note(n: number, x: number, on: "king" | "bell" | "mote" | "shot" | "point"): void {
     const t = this.now();
     if (t === null) return;
     const i = n - 1;
@@ -235,6 +245,10 @@ class Audio {
       this.hiss("bandpass", 2400, 0.8, 0.22, t, 0.001, 0.05, out);
     } else if (on === "mote") {
       this.hiss("bandpass", 1500, 1, 0.16, t, 0.001, 0.07, out);
+    } else if (on === "point") {
+      // Steel on steel.
+      for (const m of [1, 2.76, 5.4]) this.osc("triangle", 620 * m, t, 0.3, this.env(0.13 / m, t, 0.001, 0.28, out));
+      this.hiss("highpass", 3600, 0.7, 0.2, t, 0.001, 0.06, out);
     }
   }
 
@@ -344,9 +358,12 @@ class Audio {
     this.osc("triangle", 520, t, 0.12, this.env(0.14, t, 0.002, 0.11, this.sfx), 160);
   }
 
+  private lastSlam = -1;
   slam(): void {
     const t = this.now();
-    if (t === null) return;
+    // Two at once are one, not twice as loud.
+    if (t === null || t - this.lastSlam < 0.07) return;
+    this.lastSlam = t;
     this.osc("sine", 130, t, 0.6, this.env(0.75, t, 0.002, 0.5, this.sfx), 32);
     this.hiss("lowpass", 900, 0.6, 0.55, t, 0.001, 0.32, this.sfx, 120);
   }
@@ -378,6 +395,84 @@ class Audio {
     const t = this.now();
     if (t === null) return;
     this.mallet(degree(10 - i, 2), t, 0.24, 1.3, this.sfx, 0.6);
+  }
+
+  /** One of his points pushing out: the scale going up, in his voice. */
+  grow(i: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const lp = this.ctx!.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(3200, t);
+    lp.frequency.exponentialRampToValueAtTime(500, t + 0.2);
+    const out = this.env(0.13, t, 0.003, 0.22, this.sfx);
+    lp.connect(out);
+    out.connect(this.hall);
+    this.osc("sawtooth", degree(i, 0) * 0.94, t, 0.25, lp, degree(i, 0), 0.05);
+    this.hiss("bandpass", 1300, 1.2, 0.16, t, 0.001, 0.05, this.sfx);
+  }
+
+  /** He tries the song over to himself, low and a little late. */
+  echo(): void {
+    const t0 = this.now();
+    if (t0 === null) return;
+    for (let i = 0; i < 8; i++) {
+      const t = t0 + 0.5 + i * 0.15;
+      const lp = this.ctx!.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1100;
+      const out = this.env(0.12 - i * 0.006, t, 0.03, 0.42, this.sfx);
+      lp.connect(out);
+      out.connect(this.hall);
+      this.osc("square", degree(i, 0) * 0.998, t, 0.5, lp);
+      this.osc("sine", degree(i, 1), t, 0.5, lp);
+    }
+  }
+
+  toss(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.hiss("bandpass", 900, 1.6, 0.34, t, 0.01, 0.3, this.sfx, 3400);
+    this.osc("triangle", 420, t, 0.24, this.env(0.12, t, 0.004, 0.22, this.sfx), 980);
+  }
+
+  /** His own point, put back where it came from. */
+  returned(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.slam();
+    for (const d of [0, 4, 9]) this.mallet(degree(d, 1), t, 0.2, 1.1, this.sfx, 0.4);
+    for (const m of [1, 2.76, 5.4]) this.osc("triangle", 340 * m, t, 0.6, this.env(0.16 / m, t, 0.001, 0.55, this.sfx));
+  }
+
+  // --- his court --------------------------------------------------------------------------------------
+
+  pop(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.osc("sine", 190, t, 0.12, this.env(0.24, t, 0.002, 0.1, this.sfx), 520);
+    this.hiss("bandpass", 700, 1.4, 0.16, t, 0.001, 0.08, this.sfx);
+  }
+
+  /** A shell going over. */
+  clank(): void {
+    const t = this.now();
+    if (t === null) return;
+    for (const m of [1, 1.52, 2.4]) this.osc("triangle", 290 * m, t, 0.2, this.env(0.12 / m, t, 0.001, 0.18, this.sfx));
+  }
+
+  creak(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.osc("sawtooth", 82, t, 0.36, this.env(0.09, t, 0.05, 0.3, this.sfx), 128);
+    this.hiss("bandpass", 420, 6, 0.3, t, 0.04, 0.3, this.sfx, 760);
+  }
+
+  spit(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.osc("triangle", 300, t, 0.14, this.env(0.18, t, 0.002, 0.12, this.sfx), 90);
+    this.hiss("bandpass", 1200, 1, 0.14, t, 0.001, 0.06, this.sfx);
   }
 
   thud(): void {

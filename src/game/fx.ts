@@ -38,7 +38,7 @@ export interface Streak {
   color: RGB;
 }
 
-/** A note that flies from its pipe to the king when an octave completes. */
+/** A note in the air: from what was struck to the pipe it lights, or from a pipe to the king. */
 export interface Flyer {
   x: number;
   y: number;
@@ -47,6 +47,17 @@ export interface Flyer {
   t: number;
   delay: number;
   bend: number;
+  /** The pipe it is going to, or null for the king. */
+  lane: number | null;
+}
+
+/** Where the body was, a moment ago, mid-dash. */
+export interface Ghost {
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  life: number;
 }
 
 const MAX_SHARDS = 260;
@@ -56,6 +67,7 @@ export class Fx {
   rings: Ring[] = [];
   streaks: Streak[] = [];
   flyers: Flyer[] = [];
+  ghosts: Ghost[] = [];
   flash = 0;
   shakeX = 0;
   shakeY = 0;
@@ -65,7 +77,7 @@ export class Fx {
   private phase = 0;
 
   clear(): void {
-    this.shards.length = this.rings.length = this.streaks.length = this.flyers.length = 0;
+    this.shards.length = this.rings.length = this.streaks.length = this.flyers.length = this.ghosts.length = 0;
     this.amp = this.flash = this.shakeX = this.shakeY = 0;
   }
 
@@ -97,6 +109,11 @@ export class Fx {
   }
 
   /** Directional when given a direction: the frame lurches along the blow instead of wobbling. */
+  /** One large piece of something, tumbling away. */
+  chunk(x: number, y: number, a: number, v: number, len: number, wide: number, color: RGB): void {
+    this.shards.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, a, va: (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 7), len, wide, g: 1100, life: 0.8, max: 0.8, color });
+  }
+
   shake(amp: number, dx = 0, dy = 0): void {
     if (!save.shake || amp < this.amp) return;
     this.amp = Math.min(16, amp);
@@ -122,6 +139,8 @@ export class Fx {
     this.rings = this.rings.filter((r) => r.life > 0);
     for (const s of this.streaks) s.life -= dt / 0.14;
     this.streaks = this.streaks.filter((s) => s.life > 0);
+    for (const s of this.ghosts) s.life -= dt / 0.2;
+    this.ghosts = this.ghosts.filter((s) => s.life > 0);
     this.flash = Math.max(0, this.flash - dt * 6);
   }
 

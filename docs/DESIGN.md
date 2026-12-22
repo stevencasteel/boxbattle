@@ -19,13 +19,65 @@ Everything in the game is there because it serves that sentence. If something ne
 
 You are the only square, and your four edges are your health. The edge that breaks is the one that was hit.
 
-Aphelion has five points, then seven, then eleven, and is vain about it. There is a square in his eye the whole time. When he falls, the points drop off one by one and a square your size is what's left. He had four. The game ends when you walk over and stand next to him.
+Aphelion has five points, then seven, then eleven, and is vain about it. An aphelion is the farthest a thing gets from its sun, and the sun is behind the arena the whole time: large on the title, smaller each time he grows. He was a square once. He added a side to be more than that, and has been getting farther from the light ever since.
 
-He speaks five times and never more than four words at once. Nobody else speaks.
+- The first octave he hears in each phase stops him mid-attack. *I know that song.* *Don't play that here.* *How does it end?*
+- Each time you fall he says one line. In order, they stop being taunts.
+- When he falls, his points drop off one by one, and each one lets some of the light back in. What is left is a square your size with your eyes.
+- The game ends when you walk over and stand next to him, and he finds out how it ends.
+- After that, the thing in the O of the title has a face, and he greets you as someone he has met.
+
+Nobody else speaks. Every line is in [words.ts](../src/game/words.ts).
+
+## His attacks
+
+| Attack  | Phase | What it asks                                                                  |
+| ------- | ----- | ----------------------------------------------------------------------------- |
+| Ring    | 1     | find a gap and go through it, or strike your way in                           |
+| Slam    | 1, 2  | be elsewhere, jump the wave, then punish: he is stuck where he landed         |
+| Lunge   | 1, 3  | leave the line after it locks, not before                                     |
+| Chords  | 2, 3  | stand in the lanes that sounded last                                          |
+| Toss    | 2, 3  | his own points go out and come back; strike one into him and he is staggered  |
+| Fan     | 2     | alternate volleys fill each other's gaps                                      |
+| Spiral  | 3     | turn with it                                                                  |
+| Halo    | 3     | the ring breathes: in is a wall, out is a door                                |
+
+He opens each phase with what is new about it, never repeats himself, and drifts within reach after every attack.
+
+## His court
+
+They come out of the organ pipes, in acts; the next act waits until this one is finished with. Each is a stepping stone with a catch.
+
+- **Mote** (three sides): gathers, shoves, glides. It comes to you.
+- **Shell** (half a circle): the first strike only tips it over. On its back it is soft and harmless, so it is worth two notes.
+- **Plumb** (long, three sides): asleep on a thread, over somewhere you would like to stand.
+- **Spitter** (six sides): keeps away, fills up, spits.
+- **Twins** (three and three): a turning wire with a weak point at each end.
+
+Plumbs don't wake while the king is winding up or his pipes are sounding. One thing at a time.
+
+## The stage
+
+The ground goes, and what replaces it is less reliable each time: a hole in the floor; then ledges on rails; then ledges on pistons that sink while you stand on them. Bells hang where the next phase of a climb wants one, and refill from the bottom so you can see when.
+
+## Movement
+
+The twelve principles, as they are used here:
+
+- **Squash and stretch, volume, exaggeration.** Everything alive is on springs that roughly keep its volume. The king is drawn out on the way down and flat for a moment when he lands.
+- **Anticipation.** The king always draws away from where he is about to go. The player never does: input is answered on the same frame, so its preparation is replaced by follow-through.
+- **Follow-through and overlap.** Each of his points has its own two springs (length and bend), so they trail his movement, crumple on the side that was hit, and settle at different times.
+- **Eyes first.** Every character looks before it moves. The player's eyes lead its turns, look at the king when idle, squint into a swing and shut on a heavy landing.
+- **Secondary action.** The square runs in little hops, corner to corner, breathes at rest, somersaults on the second jump and shivers on its last edge. The organ pipes rock in their sockets when something heavy lands, nearest first.
+- **Arcs.** Struck notes fly from the hit to the pipe they light, so cause and effect are one movement.
+- **Timing.** Hit-stop grows with the melody. Octaves and killing blows are followed by a moment of slow time that catches up with itself.
+- **Staging.** One idea on screen at a time; the brightest thing is the thing that matters.
+
+None of this moves a hitbox.
 
 ## Colour
 
-Four words, and nothing decorative may use them:
+Four words, and nothing decorative may use them. One of his points turns green when you strike it, because now it is yours.
 
 - **green**: you, and the notes you are holding
 - **red**: hurts, and can be struck
@@ -36,7 +88,7 @@ The title is light, the fight gets darker with each phase, and the ending is lig
 
 ## Shape
 
-Circles are safe. Motes have three sides, spitters six, the king an odd number. Debris is slivers. Only the player, and in the end the king, is a square. The wordmark is nine squares with as little cut away as will read: three letters at twice the size of six are exactly as wide.
+Circles are safe. His court is triangles and hexagons, and he has an odd number of points. Debris is slivers. Only the player, and in the end the king, is a square. The wordmark is nine squares with as little cut away as will read: three letters at twice the size of six are exactly as wide.
 
 ## Sound
 
@@ -67,10 +119,11 @@ src/game/tuning.ts     every number that shapes the feel
 src/game/game.ts       the world, the melody, and the scenes from title to last word
 src/game/player.ts     movement, striking, edges
 src/game/king.ts       his mind: each attack is a short generator that reads as choreography
-src/game/foes.ts       shots, motes, spitters
+src/game/foes.ts       his shots, his thrown points, his court
 src/game/arena.ts      layouts, and how one becomes the next
 src/game/audio.ts      the synthesiser and the band
-src/game/render/       the picture and the wordmark
+src/game/words.ts      everything he says
+src/game/render/       the room, the actors and the wordmark
 src/ui/                options, credits, results, touch, source viewer
 scripts/qa/            the bot that plays it and the camera that photographs it
 ```

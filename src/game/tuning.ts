@@ -16,6 +16,8 @@ export const LANES = 8;
 export const LANE_W = (R - L) / LANES;
 export const laneX = (i: number) => L + i * LANE_W;
 export const laneMid = (i: number) => L + (i + 0.5) * LANE_W;
+/** Lowest note shortest: backwards for an organ, but a rising line reads as rising. */
+export const pipeTop = (i: number): number => 640 - i * 62;
 
 export const PLAYER = {
   half: 20,
@@ -59,18 +61,24 @@ export interface PhaseTuning {
   points: number;
   hp: number;
   radius: number;
+  /** Seconds he drifts within reach between attacks. */
   rest: number;
-  motes: number;
-  spitters: number;
-  line: string;
+  /** Radius of the sun behind the arena. It gets farther away. */
+  sun: number;
 }
 
 /** The king grows more sides each time he is broken. */
 export const PHASES: readonly PhaseTuning[] = [
-  { points: 5, hp: 84, radius: 70, rest: 1.25, motes: 1, spitters: 0, line: "Four sides? How plain." },
-  { points: 7, hp: 104, radius: 74, rest: 1.05, motes: 2, spitters: 0, line: "I have seven." },
-  { points: 11, hp: 124, radius: 80, rest: 0.95, motes: 2, spitters: 1, line: "Eleven. ELEVEN." },
+  { points: 5, hp: 96, radius: 70, rest: 1.3, sun: 132 },
+  { points: 7, hp: 128, radius: 74, rest: 1.1, sun: 70 },
+  { points: 11, hp: 156, radius: 80, rest: 1, sun: 22 },
 ];
+
+/** Where the sun hangs: the empty corner above the low pipes. `near` is how big it is when he is home. */
+export const SUN = { x: 236, y: 232, near: 176 } as const;
+
+/** Striking one of his own points back at him. */
+export const RETURN_DAMAGE = 7;
 
 /** Each death in a phase quietly slows the king a little, down to this floor. */
 export const MERCY_STEP = 0.05;
