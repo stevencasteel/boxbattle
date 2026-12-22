@@ -5,7 +5,9 @@ import { SCORE, barLength, climb, tone, voice, type Bar, type Mode, type Mood, t
  * Everything you hear is made here, as it is needed: plucked strings, a kit, an organ, a stone room.
  * What it plays is in score.ts.
  *
- *   The player has the bells: each is the next note up, and nothing else they strike has one.
+ *   The player has the bells: each is the next note up, with a jingle after it. Everything else they strike
+ *   is a muted string and a drum, on the root of whatever chord the band is on: in tune, and going nowhere.
+ *   Every stroke starts with the same small tick, whatever it lands on, so that it is always their stroke.
  *   The king is the organ: his pipes fire in threes, out of the same eight notes.
  *   The band listens: the longer you stay up, the more of it plays. Land, and it closes back down.
  */
@@ -268,7 +270,10 @@ class Audio {
     const line = new Float32Array(n);
     const pluck = Math.max(1, Math.round(n / 6));
     let soft = 0;
-    const burst = Array.from({ length: n }, () => (soft += (Math.random() * 2 - 1 - soft) * 0.62));
+    // The same noise every time, so a note is the same note tomorrow.
+    let seed = midi * 7919 + 17;
+    const dice = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    const burst = Array.from({ length: n }, () => (soft += (dice() - soft) * 0.62));
     for (let i = 0; i < n; i++) line[i] = burst[i] - burst[(i + n - pluck) % n];
     const mean = line.reduce((a, b) => a + b, 0) / n;
     const keep = 0.001 ** (period / rate / (midi < 50 ? 1.6 : 2.4 - (midi - 50) * 0.028));
@@ -289,7 +294,12 @@ class Audio {
       i = (i + 1) % n;
     }
     const tail = Math.floor(rate * 0.08);
-    for (let t = 0; t < out.length; t++) out[t] = (out[t] / peak) * Math.min(1, (out.length - t) / tail);
+    // As loud as its neighbours, going by the first fifth of a second and not by its one highest point.
+    let power = 0;
+    const early = Math.floor(rate * 0.2);
+    for (let t = 0; t < early; t++) power += out[t] ** 2;
+    const level = Math.min(1.25 / peak, 0.2 / Math.sqrt(power / early));
+    for (let t = 0; t < out.length; t++) out[t] *= level * Math.min(1, (out.length - t) / tail);
     this.strings.set(midi, buffer);
     return buffer;
   }
@@ -313,6 +323,38 @@ class Audio {
     }
     s.start(at);
     s.stop(at + ring + 0.3);
+  }
+
+  /** A drum with a pitch: it starts sharp, as skins do, and settles on the note. */
+  private skin(f: number, at: number, vel: number, decay: number, to: AudioNode): void {
+    this.osc("sine", f * 2.1, at, decay, this.env(vel, at, 0.001, decay, to), f, 0.045);
+    this.osc("sine", f * 3.2, at, decay * 0.4, this.env(vel * 0.3, at, 0.001, decay * 0.35, to), f * 1.5, 0.04);
+  }
+
+  /** A wooden bar. The second of its two notes is two octaves up, and gone almost at once. */
+  private wood(f: number, at: number, vel: number, decay: number, to: AudioNode): void {
+    this.osc("sine", f, at, decay, this.env(vel, at, 0.001, decay, to));
+    this.osc("sine", f * 4, at, decay * 0.3, this.env(vel * 0.42, at, 0.001, decay * 0.28, to));
+    this.osc("sine", f * 9.8, at, 0.03, this.env(vel * 0.14, at, 0.001, 0.024, to));
+  }
+
+  /** The edge of a stroke. */
+  private edge(at: number, vel: number, to: AudioNode): void {
+    this.hiss("bandpass", 3100, 0.8, vel, at, 0.001, 0.022, to);
+    this.hiss("bandpass", 1500, 1.2, vel * 0.7, at, 0.001, 0.04, to);
+  }
+
+  /** Strings stopped with the side of the hand: these notes of the chord, from `low` up. */
+  private chug(low: number, notes: readonly number[], at: number, vel: number, ring: number, send = 0.12): void {
+    const bar = this.barAt(at);
+    // No two strokes are quite the same.
+    const lean = vel * (0.94 + Math.random() * 0.12);
+    notes.forEach((k, i) => this.pluck(voice(bar, low, k), at + i * 0.006, lean * (1 - i * 0.16), this.lead, ring, send, 1 + (Math.random() - 0.5) * 0.004));
+  }
+
+  /** The root of the chord that is sounding, or another note of it, for things that aren't strings. */
+  private chordal(low: number, k = 0): number {
+    return hz(voice(this.barAt(this.ctx!.currentTime), low, k));
   }
 
   private barAt(t: number): Bar {
@@ -340,43 +382,58 @@ class Audio {
   // --- the player's melody ----------------------------------------------------------------------
 
   /**
-   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before. One
-   * that has been rung already only says its own again, quietly.
+   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before. A
+   * jingle runs up off the top of it, and it is a longer one the nearer you are to the last. One that has
+   * been rung already says its own again, with a shorter jingle; and one that hasn't had its rest is a hand
+   * laid on a ringing bell, the more so the less of a bounce there was in it (`give`).
    */
-  ring(k: number, n: number, x: number, fresh: boolean): void {
+  ring(k: number, n: number, x: number, fresh: boolean, give = 1): void {
     const t = this.now();
     if (t === null) return;
     const m = this.modeAt(t);
     const step = climb(this.mood, k, n);
     const f = tone(m, LEAD, step);
     const out = this.pan(x, this.sfx);
+    const jingle = (d: number, i: number, vel: number) => this.mallet(hz(tone(m, LEAD, step + d)), t + 0.055 + i * 0.062, vel, 0.5, out, 0.5);
+    this.edge(t, 0.12, out);
     if (!fresh) {
-      this.mallet(hz(f), t, 0.07, 0.7, out, 0.3);
+      const open = Math.max(0, give * 1.8 - 0.8);
+      this.pluck(f, t, 0.24 + 0.16 * open, this.lead, 0.1 + 0.9 * open, 0.25 * open);
+      this.mallet(hz(f), t, 0.08 + 0.1 * open, 0.2 + open, out, 0.4 * open);
+      if (open > 0.5) [4, 7].forEach((d, i) => jingle(d, i, 0.09 * open));
       return;
     }
     // Two strings, a hair apart, for the shimmer, and the bell itself on top.
-    this.pluck(f, t, 0.5, this.lead, 1.5, 0.3);
+    this.pluck(f, t, 0.56, this.lead, 1.5, 0.3);
     this.pluck(f, t + 0.011, 0.2, this.lead, 1.2, 0.2, 1.0035);
-    this.mallet(hz(f), t, 0.16, 1.6, out, 0.5);
+    this.mallet(hz(f), t, 0.2, 1.6, out, 0.5);
+    [4, 7, 9, 11].slice(0, 2 + Math.round((2 * k) / Math.max(1, n - 1))).forEach((d, i) => jingle(d, i, 0.12 - i * 0.012));
     // Home again. It has its octave under it.
     if (k === n - 1) this.pluck(tone(m, LEAD, step - 7), t, 0.36, this.lead, 1.6, 0.3);
   }
 
-  /** Anything else you strike: skin, steel or grit, and no note in it at all. */
-  knock(on: "king" | "mote" | "shot" | "steel", x: number): void {
+  /** Anything else you strike: in tune with the band, and always the same, so it never sounds like getting anywhere. */
+  knock(on: "king" | "shield" | "mote" | "shot" | "steel", x: number): void {
     const t = this.now();
     if (t === null) return;
     const out = this.pan(x, this.sfx);
+    this.edge(t, 0.4, out);
     if (on === "king") {
-      this.osc("sine", 170, t, 0.14, this.env(0.5, t, 0.001, 0.13, out), 52);
-      this.hiss("bandpass", 2400, 0.8, 0.22, t, 0.001, 0.05, out);
+      this.chug(CHORDS, [0, 1, 2], t, 0.33, 0.13);
+      this.skin(this.chordal(CHORDS), t, 0.42, 0.18, out);
+    } else if (on === "shield") {
+      // Glass in the way: shorter, and with a chink to it.
+      this.chug(CHORDS, [0, 2], t, 0.3, 0.06);
+      this.mallet(this.chordal(CHORDS + 36, 1), t, 0.1, 0.2, out, 0.3);
+      this.skin(this.chordal(CHORDS), t, 0.3, 0.1, out);
     } else if (on === "steel") {
-      // Steel on steel.
-      for (const m of [1, 2.76, 5.4]) this.osc("triangle", 620 * m, t, 0.12, this.env(0.12 / m, t, 0.001, 0.11, out));
-      this.hiss("highpass", 3600, 0.7, 0.24, t, 0.001, 0.06, out);
+      this.chug(RHYTHM, [0, 2], t, 0.31, 0.09);
+      const f = this.chordal(RHYTHM + 12);
+      for (const p of [1, 2.76, 5.4]) this.osc("triangle", f * p, t, 0.26, this.env(0.17 / p, t, 0.001, 0.24, out));
     } else {
-      this.osc("sine", on === "mote" ? 210 : 260, t, 0.1, this.env(on === "mote" ? 0.4 : 0.24, t, 0.001, 0.09, out), 80);
-      this.hiss("bandpass", 1500, 1, on === "mote" ? 0.24 : 0.16, t, 0.001, 0.06, out);
+      const big = on === "mote";
+      this.chug(RHYTHM, [0, 2], t, big ? 0.34 : 0.28, 0.08);
+      this.wood(this.chordal(RHYTHM + (big ? 0 : 12), big ? 0 : 1), t, big ? 0.42 : 0.3, 0.2, out);
     }
   }
 
@@ -384,16 +441,44 @@ class Audio {
   chip(): void {
     const t = this.now();
     if (t === null) return;
-    this.hiss("highpass", 6200, 0.8, 0.13, t, 0.001, 0.07, this.sfx);
-    this.hiss("bandpass", 4100, 9, 0.12, t + 0.03, 0.001, 0.12, this.sfx);
+    this.hiss("highpass", 5200, 0.7, 0.2, t, 0.001, 0.09, this.sfx);
+    [0, 0.034, 0.081].forEach((d, i) => this.hiss("bandpass", 3600 + i * 900, 7, 0.34 - i * 0.07, t + d, 0.001, 0.09, this.sfx));
+  }
+
+  /** Away along its rail. */
+  zip(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.hiss("bandpass", 1300, 3, 0.8, t + 0.03, 0.03, 0.2, out, 3600);
+    for (let i = 0; i < 5; i++) this.wood(this.chordal(RHYTHM + 24), t + 0.05 + i * 0.034, 0.24, 0.04, out);
+  }
+
+  /** One layer off something that takes a few strikes. A shell, cracking. */
+  husk(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    [0, 0.022, 0.051, 0.094].forEach((d, i) => this.hiss("bandpass", 1400 + ((i * 37) % 5) * 420, 2.4, 1.1 - i * 0.2, t + d, 0.001, 0.035, out));
+    this.wood(this.chordal(RHYTHM, 1), t, 0.5, 0.14, out);
+  }
+
+  /** A floor with a hole under it: a big drum, and it is tighter the less of it there is left. */
+  drum(left: number, x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.edge(t, 0.4, this.pan(x, this.sfx));
+    this.chug(CHORDS, [0, 1], t, 0.4, 0.12);
+    this.skin(this.chordal(CHORDS, Math.max(0, 2 - left)), t, 0.6, 0.34, this.sfx);
+    this.husk(x);
   }
 
   /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out. Always one lower than the last. */
   quiet(k: number, n: number): void {
     const t = this.now();
     if (t === null) return;
-    this.mallet(hz(tone(this.modeAt(t), LEAD, climb(this.mood, k, n))), t, 0.05, 0.16, this.sfx, 0.1);
-    this.hiss("bandpass", 1900, 3, 0.05, t, 0.001, 0.03, this.sfx);
+    this.mallet(hz(tone(this.modeAt(t), LEAD, climb(this.mood, k, n))), t, 0.12, 0.2, this.sfx, 0.2);
+    this.hiss("bandpass", 1900, 2, 0.12, t, 0.001, 0.035, this.sfx);
   }
 
   /** The last of them. It all goes at once, and the whole band comes in through the gap. */
@@ -420,13 +505,15 @@ class Audio {
     this.osc("sine", 120, at, 0.3, this.env(0.4, at, 0.002, 0.26, this.sfx), 48);
   }
 
-  /** Nothing in the way of it this time. */
+  /** Nothing in the way of it this time. The whole chord, low down, and let go of. */
   wound(deep: boolean): void {
     const t = this.now();
     if (t === null) return;
-    this.osc("sine", deep ? 210 : 160, t, 0.2, this.env(deep ? 0.6 : 0.4, t, 0.001, 0.18, this.sfx), 44);
-    this.osc("sawtooth", deep ? 320 : 240, t, 0.12, this.env(0.12, t, 0.001, 0.11, this.sfx), 90);
-    this.hiss("bandpass", 1100, 0.7, deep ? 0.36 : 0.24, t, 0.001, 0.09, this.sfx, 420);
+    this.edge(t, 0.55, this.sfx);
+    this.chug(CHORDS, deep ? [0, 1, 2, 4] : [0, 1, 2], t, deep ? 0.5 : 0.4, deep ? 0.42 : 0.24, 0.25);
+    this.skin(this.chordal(BASS + 5), t, deep ? 0.75 : 0.55, deep ? 0.3 : 0.2, this.sfx);
+    this.hiss("bandpass", 900, 0.8, deep ? 0.5 : 0.36, t, 0.001, 0.09, this.sfx, 380);
+    if (deep) this.mallet(this.chordal(CHORDS + 24, 0), t, 0.12, 0.5, this.sfx, 0.5);
   }
 
   /** Something heavy, moving out of the way. */
@@ -478,36 +565,44 @@ class Audio {
 
   // --- the player's body --------------------------------------------------------------------------
 
+  /** Breath, and a finger drawn up a string: home to the fifth, or from there to the octave. */
   jump(double: boolean): void {
     const t = this.now();
     if (t === null) return;
-    const f = double ? 330 : 220;
-    this.osc("sine", f, t, 0.12, this.env(0.12, t, 0.004, 0.11, this.sfx), f * 1.7);
+    const [from, to] = double ? [this.deg(4, 1), this.deg(7, 1)] : [this.deg(0, 1), this.deg(4, 1)];
+    this.osc("sine", from, t, 0.13, this.env(0.24, t, 0.006, 0.12, this.sfx), to, 0.07);
+    this.hiss("bandpass", 900, 0.8, 0.12, t, 0.008, 0.08, this.sfx, 2200);
   }
 
   land(hard: number): void {
     const t = this.now();
     if (t === null) return;
-    this.osc("sine", 120, t, 0.1, this.env(0.12 + hard * 0.16, t, 0.002, 0.09, this.sfx), 55);
+    this.skin(this.chordal(CHORDS), t, 0.16 + hard * 0.2, 0.12, this.sfx);
+    this.hiss("bandpass", 700, 0.8, 0.12 + hard * 0.12, t, 0.001, 0.05, this.sfx, 420);
   }
 
   dash(): void {
     const t = this.now();
     if (t === null) return;
-    this.hiss("bandpass", 700, 1.1, 0.3, t, 0.01, 0.16, this.sfx, 2600);
+    this.hiss("bandpass", 600, 0.9, 0.62, t, 0.012, 0.17, this.sfx, 2800);
+    this.osc("sine", this.deg(7, 1), t, 0.16, this.env(0.12, t, 0.01, 0.14, this.sfx), this.deg(0, 1));
   }
 
+  /** Air. If it lands there will be something to hear, so this is only as loud as a miss. */
   swing(): void {
     const t = this.now();
     if (t === null) return;
-    this.hiss("bandpass", 3200, 1.4, 0.13, t, 0.004, 0.07, this.sfx, 1300);
+    this.hiss("bandpass", 2600, 1, 0.34, t, 0.012, 0.085, this.sfx, 900);
   }
 
+  /** Two strings that don't agree, and the wind knocked out of you. */
   hurt(): void {
     const t = this.now();
     if (t === null) return;
-    this.osc("sawtooth", 230, t, 0.3, this.env(0.2, t, 0.002, 0.28, this.sfx), 70);
-    this.hiss("lowpass", 1600, 0.7, 0.4, t, 0.001, 0.18, this.sfx, 200);
+    const root = voice(this.barAt(t), RHYTHM, 0);
+    [0, 1, 6].forEach((d, i) => this.pluck(root - 12 + d, t + i * 0.012, 0.24, this.lead, 0.2, 0.3, 0.985));
+    this.skin(hz(root - 13), t, 0.6, 0.3, this.sfx);
+    this.hiss("lowpass", 1500, 0.7, 0.5, t, 0.001, 0.16, this.sfx, 220);
     this.hush(0.15, 0.9);
   }
 
@@ -561,7 +656,53 @@ class Audio {
   shot(): void {
     const t = this.now();
     if (t === null) return;
-    this.osc("triangle", 520, t, 0.12, this.env(0.14, t, 0.002, 0.11, this.sfx), 160);
+    this.osc("triangle", this.chordal(RHYTHM + 12, 1), t, 0.14, this.env(0.32, t, 0.002, 0.12, this.sfx), this.chordal(RHYTHM, 0), 0.09);
+    this.hiss("bandpass", 1300, 1, 0.2, t, 0.001, 0.05, this.sfx);
+  }
+
+  /** The moment he stops choosing. Whatever is amber now is where it will be. */
+  lock(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.wood(this.chordal(RHYTHM + 24), t, 0.26, 0.07, this.sfx);
+    this.wood(this.chordal(RHYTHM + 24, 1), t + 0.07, 0.22, 0.07, this.sfx);
+  }
+
+  /** Something very heavy going past on the end of a string, loudest half way. */
+  swoop(s: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.hiss("bandpass", 240, 0.8, 0.6, t, s * 0.5, s * 0.42, this.sfx, 900);
+    const f = this.chordal(CHORDS);
+    this.osc("sine", f * 0.75, t, s, this.env(0.18, t, s * 0.5, s * 0.45, this.sfx), f * 1.5, s * 0.5);
+  }
+
+  /** Your own jump, an octave down and a good deal heavier. */
+  spring(): void {
+    const t = this.now();
+    if (t === null) return;
+    this.osc("sine", this.deg(0, 0), t, 0.24, this.env(0.5, t, 0.01, 0.22, this.sfx), this.deg(4, 0), 0.12);
+    this.osc("triangle", this.deg(0, 1), t, 0.16, this.env(0.14, t, 0.01, 0.14, this.sfx), this.deg(4, 1), 0.1);
+    this.hiss("bandpass", 500, 0.8, 0.4, t, 0.01, 0.16, this.sfx, 1500);
+  }
+
+  /** One turn of a wheel over boards. */
+  rumble(hard: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.skin(this.chordal(BASS + 5), t, 0.2 + 0.24 * hard, 0.1, this.sfx);
+    this.hiss("bandpass", 520, 0.9, 0.2 + 0.24 * hard, t, 0.004, 0.06, this.sfx, 300);
+  }
+
+  /** One of his points, going into the floor, and shivering there. */
+  stake(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.edge(t, 0.5, out);
+    this.skin(this.chordal(CHORDS), t, 0.6, 0.16, out);
+    this.wood(this.chordal(RHYTHM), t, 0.34, 0.2, out);
+    for (let i = 0; i < 4; i++) this.osc("triangle", this.chordal(RHYTHM, 2) * (i % 2 ? 1.03 : 0.98), t + 0.03 + i * 0.05, 0.05, this.env(0.1 - i * 0.02, t + 0.03 + i * 0.05, 0.002, 0.045, out));
   }
 
   private lastSlam = -1;
@@ -577,7 +718,8 @@ class Audio {
   rush(): void {
     const t = this.now();
     if (t === null) return;
-    this.hiss("bandpass", 300, 0.8, 0.5, t, 0.03, 0.4, this.sfx, 1600);
+    this.hiss("bandpass", 300, 0.7, 0.95, t, 0.03, 0.4, this.sfx, 1700);
+    this.osc("sine", this.chordal(BASS + 5), t, 0.4, this.env(0.24, t, 0.04, 0.34, this.sfx), this.chordal(CHORDS));
   }
 
   break(): void {
@@ -611,18 +753,18 @@ class Audio {
     lp.type = "lowpass";
     lp.frequency.setValueAtTime(3200, t);
     lp.frequency.exponentialRampToValueAtTime(500, t + 0.2);
-    const out = this.env(0.13, t, 0.003, 0.22, this.sfx);
+    const out = this.env(0.24, t, 0.003, 0.22, this.sfx);
     lp.connect(out);
     out.connect(this.hall);
     this.osc("sawtooth", this.deg(i, 0) * 0.94, t, 0.25, lp, this.deg(i, 0), 0.05);
-    this.hiss("bandpass", 1300, 1.2, 0.16, t, 0.001, 0.05, this.sfx);
+    this.hiss("bandpass", 1300, 1.2, 0.26, t, 0.001, 0.05, this.sfx);
   }
 
   toss(): void {
     const t = this.now();
     if (t === null) return;
-    this.hiss("bandpass", 900, 1.6, 0.34, t, 0.01, 0.3, this.sfx, 3400);
-    this.osc("triangle", 420, t, 0.24, this.env(0.12, t, 0.004, 0.22, this.sfx), 980);
+    this.hiss("bandpass", 900, 1.3, 0.5, t, 0.01, 0.3, this.sfx, 3000);
+    this.osc("triangle", this.chordal(RHYTHM + 12), t, 0.24, this.env(0.26, t, 0.004, 0.22, this.sfx), this.chordal(RHYTHM + 12, 1));
   }
 
   /** His own point, put back where it came from. */
@@ -631,7 +773,8 @@ class Audio {
     if (t === null) return;
     this.slam();
     for (const d of [0, 4, 9]) this.mallet(this.deg(d, 1), t, 0.2, 1.1, this.sfx, 0.4);
-    for (const m of [1, 2.76, 5.4]) this.osc("triangle", 340 * m, t, 0.6, this.env(0.16 / m, t, 0.001, 0.55, this.sfx));
+    this.edge(t, 0.5, this.sfx);
+    this.chug(CHORDS, [0, 1, 2, 4], t, 0.5, 0.4, 0.3);
   }
 
   // --- his court --------------------------------------------------------------------------------------
@@ -639,15 +782,16 @@ class Audio {
   pop(): void {
     const t = this.now();
     if (t === null) return;
-    this.osc("sine", 190, t, 0.12, this.env(0.24, t, 0.002, 0.1, this.sfx), 520);
-    this.hiss("bandpass", 700, 1.4, 0.16, t, 0.001, 0.08, this.sfx);
+    this.osc("sine", this.chordal(RHYTHM), t, 0.13, this.env(0.4, t, 0.002, 0.11, this.sfx), this.chordal(RHYTHM, 2), 0.07);
+    this.hiss("bandpass", 900, 1.2, 0.26, t, 0.001, 0.07, this.sfx);
   }
 
   /** A shell going over. */
   clank(): void {
     const t = this.now();
     if (t === null) return;
-    for (const m of [1, 1.52, 2.4]) this.osc("triangle", 290 * m, t, 0.2, this.env(0.12 / m, t, 0.001, 0.18, this.sfx));
+    this.wood(this.chordal(RHYTHM + 12), t, 0.3, 0.16, this.sfx);
+    this.wood(this.chordal(RHYTHM + 12, 1), t + 0.06, 0.2, 0.16, this.sfx);
   }
 
   creak(): void {
@@ -660,14 +804,15 @@ class Audio {
   spit(): void {
     const t = this.now();
     if (t === null) return;
-    this.osc("triangle", 300, t, 0.14, this.env(0.18, t, 0.002, 0.12, this.sfx), 90);
-    this.hiss("bandpass", 1200, 1, 0.14, t, 0.001, 0.06, this.sfx);
+    this.osc("triangle", this.chordal(RHYTHM, 1), t, 0.14, this.env(0.32, t, 0.002, 0.12, this.sfx), this.chordal(CHORDS, 0), 0.1);
+    this.hiss("bandpass", 1200, 1, 0.24, t, 0.001, 0.06, this.sfx);
   }
 
   thud(): void {
     const t = this.now();
     if (t === null) return;
-    this.osc("sine", 150, t, 0.16, this.env(0.4, t, 0.002, 0.14, this.sfx), 60);
+    this.skin(this.chordal(CHORDS), t, 0.5, 0.18, this.sfx);
+    this.hiss("bandpass", 700, 0.8, 0.24, t, 0.001, 0.05, this.sfx, 420);
   }
 
   /** How it ends: the riff from home, all of it, let ring. */
@@ -684,7 +829,7 @@ class Audio {
   tick(): void {
     const t = this.now();
     if (t === null) return;
-    this.mallet(this.deg(4, 2), t, 0.08, 0.12, this.sfx, 0);
+    this.mallet(this.deg(4, 2), t, 0.16, 0.16, this.sfx, 0.2);
   }
 
   // --- the band ----------------------------------------------------------------------------------------

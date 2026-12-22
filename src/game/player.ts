@@ -296,14 +296,15 @@ export class Player {
   }
 
   /** The blade met something. Bodies react before eyes do, so this is where the game is felt. */
-  recoilFrom(dir: Dir, heavy: boolean): void {
+  /** `give` is how much spring there is in it: 1, unless it is a bell that has had no time to settle. */
+  recoilFrom(dir: Dir, heavy: boolean, give = 1): void {
     this.refresh();
     this.dashT = 0;
     if (dir === "down") {
-      this.vy = -BOUNCE;
+      this.vy = -BOUNCE * give;
       this.bounced = this.hang = true;
       this.floats = 0;
-      this.squash(0.78, 1.26);
+      this.squash(1 - 0.22 * give, 1 + 0.26 * give);
     } else if (!this.ground) {
       const lift = FLOAT[Math.min(this.floats, FLOAT.length - 1)];
       this.vy = Math.min(this.vy, -lift);

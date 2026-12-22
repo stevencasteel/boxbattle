@@ -18,6 +18,8 @@ export const laneX = (i: number) => L + i * LANE_W;
 export const laneMid = (i: number) => L + (i + 0.5) * LANE_W;
 /** The world is a square too. This is the distance from the middle of one corner to the middle of the next. */
 export const SIDE = 4000;
+/** How much of the window's own movement the farthest scenery makes. */
+export const FAR = 0.25;
 
 /** Notes in a riff. A shield can take fewer than this, or more; the tune goes round. */
 export const PHRASE = 8;
@@ -82,6 +84,11 @@ export const PLAYER = {
 export const FLOAT = [430, 330, 215, 100, 0] as const;
 /** Up and back to where you struck in 0.8 s: with the hit-stop, two beats of the road. */
 export const BOUNCE = 910;
+/**
+ * A bell in a fight wants a moment to itself after each strike. Strike it before then and it holds you up,
+ * but not so high, and it wants longer: `least` of a bounce, when it has had no rest at all.
+ */
+export const REST = { fight: 1.1, road: 0.3, letter: 0.2, most: 1.9, least: 0.45 } as const;
 
 /**
  * What that adds up to. Every gap in the game is written against these, never by eye.

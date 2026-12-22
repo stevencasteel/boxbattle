@@ -5,7 +5,11 @@ import type { Mood } from "./score";
 import { FLOOR, laneX } from "./tuning";
 import { shield, type At, type Ward } from "./ward";
 
-export type Move = "ring" | "rings" | "slam" | "slams" | "crash" | "lunge" | "lunges" | "organ" | "chorale" | "toss" | "storm" | "fan" | "feint" | "halo" | "spiral";
+/**
+ * What he can do. None of it is a spray of anything: each is one big thing, all of which you are shown before
+ * it happens, and each leaves you something to bounce on, which is usually him.
+ */
+export type Move = "swing" | "swings" | "skip" | "skips" | "roll" | "stakes" | "slam" | "lunge" | "lunges" | "organ" | "chorale" | "toss" | "volley" | "feint" | "halo";
 
 /** What each act sends, in order, and then round again from `from`. Fixtures are always there. */
 export interface Court {
@@ -74,7 +78,7 @@ export const ACTS: readonly Act[] = [
     hp: 6,
     open: 9,
     meek: true,
-    moves: ["ring"],
+    moves: ["swing"],
     fury: ["slam"],
     aloof: [[300, 270], [500, 250], [700, 270]],
     spots: [[laneX(2), 730], [500, 700], [laneX(6), 730]],
@@ -102,8 +106,8 @@ export const ACTS: readonly Act[] = [
     hp: 7,
     open: 8,
     meek: true,
-    moves: ["organ", "toss"],
-    fury: ["lunge", "rings"],
+    moves: ["organ", "skip"],
+    fury: ["lunge", "toss"],
     aloof: [[260, 300], [500, 260], [740, 300]],
     spots: [[laneX(2), 600], [500, 470], [laneX(6), 600]],
     mood: "two",
@@ -130,8 +134,8 @@ export const ACTS: readonly Act[] = [
     hp: 7,
     open: 7,
     meek: false,
-    moves: ["fan", "slam"],
-    fury: ["rings", "feint"],
+    moves: ["stakes", "slam"],
+    fury: ["roll", "swings"],
     aloof: [[250, 300], [450, 260], [700, 230]],
     spots: [[laneX(2), 620], [laneX(3.9), 540], [laneX(5.6), 480]],
     mood: "twoB",
@@ -151,13 +155,13 @@ export const ACTS: readonly Act[] = [
     court: { fixtures: [], waves: [[["mote", 2], ["mote", 5]], [["twins", 4]], [["mote", 6], ["mote", 1]]], from: 0, lull: 2 },
     wards: [shield("blooms", "orchid", [100, 640], [265, 560], [420, 650], [580, 650], [735, 560], [900, 640]), shield("rose", "sky", [120, 610], [310, 680], [500, 560], [690, 680], [880, 610])],
     hush: [1.8, 1.1],
-    pace: 0.82,
+    pace: 0.76,
     bars: 2,
     hp: 7,
     open: 7,
     meek: false,
-    moves: ["spiral", "halo"],
-    fury: ["toss", "rings"],
+    moves: ["halo", "swings"],
+    fury: ["toss", "feint"],
     aloof: [[270, 300], [500, 270], [730, 300]],
     spots: [[laneX(2.6), 600], [500, 520], [laneX(5.4), 600]],
     mood: "three",
@@ -177,13 +181,13 @@ export const ACTS: readonly Act[] = [
     court: { fixtures: [["plumb", 0], ["plumb", 7]], waves: [[["mote", 3]], [["spitter", 6], ["mote", 2]], [["shell", 3], ["mote", 5]]], from: 1, lull: 2 },
     wards: [shield("chimes", "ice", [200, 590], [330, 690], [440, 570], [560, 570], [670, 690], [800, 590]), shield("moons", "teal", [110, 540], [235, 620], [365, 690], [500, 600], [635, 690], [765, 620], [890, 540])],
     hush: [1.6, 1],
-    pace: 0.8,
+    pace: 0.7,
     bars: 2,
     hp: 7,
     open: 6.4,
     meek: false,
-    moves: ["chorale", "lunges"],
-    fury: ["crash", "storm"],
+    moves: ["stakes", "chorale", "skips"],
+    fury: ["lunges"],
     aloof: [[260, 290], [500, 260], [740, 290]],
     spots: [[laneX(2.4), 580], [500, 500], [laneX(5.6), 580]],
     mood: "threeB",
@@ -208,8 +212,8 @@ export const ACTS: readonly Act[] = [
     hp: 6,
     open: 6.4,
     meek: false,
-    moves: ["storm", "halo", "spiral"],
-    fury: ["lunges", "chorale", "feint"],
+    moves: ["volley", "halo", "skips"],
+    fury: ["swings", "chorale", "feint"],
     aloof: [[260, 290], [500, 260], [740, 290]],
     spots: [[laneX(2.6), 560], [500, 640], [laneX(5.4), 560]],
     mood: "threeC",

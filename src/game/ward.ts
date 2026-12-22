@@ -33,6 +33,14 @@ export const HUES = {
   orchid: [226, 140, 255],
 } as const satisfies Record<string, RGB>;
 
+/**
+ * How many more strikes a thing will take, by colour: white for one, like any other bell, then violet, then
+ * blue. Bells and floors both wear one layer of paper for each.
+ */
+export const LEFT: readonly RGB[] = [HUES.moon, HUES.orchid, HUES.sky];
+/** And how many petals there are to each of those layers. The one in the middle is only a bell. */
+export const PETALS = [0, 6, 9] as const;
+
 export const ward = (shape: Shape, n: number, hue: keyof typeof HUES): Ward => ({ shape, n, hue: HUES[hue], bells: [] });
 /** One of his: as many pieces as there are bells, because that is how many there are. */
 export const shield = (shape: Shape, hue: keyof typeof HUES, ...bells: At[]): Ward => ({ shape, n: bells.length, hue: HUES[hue], bells });

@@ -26,11 +26,12 @@ window.makeBot = (skill = 1) => {
     const { player: p, king: k, arena } = g;
     // Everybody else, as they were a moment ago.
     seen.push({
-      king: { x: k.x, y: k.y, r: k.r, live: k.live },
+      king: { x: k.x, y: k.y, vx: k.vx, r: k.r, live: k.live },
+      hanging: g.shots.filter((s) => s.mode === "hang" && s.age > 0.2).map((s) => ({ pts: [[s.x, 40], [s.x, 900]], w: 58 })),
       warning: k.warning && { ...k.warning },
       pipes: k.pipes.filter((q) => q.t < q.warn + q.fire).map((q) => q.lane),
       foes: g.foes.filter((f) => f.age > 1).map((f) => ({ x: f.x, y: f.y, r: f.r, kind: f.kind })),
-      shots: g.shots.map((s) => ({ x: s.x + s.vx * LATE * 0.014, y: s.y + s.vy * LATE * 0.014, s })),
+      shots: g.shots.filter((s) => s.mode !== "hang" && s.mode !== "stuck").map((s) => ({ x: s.x + s.vx * LATE * 0.014, y: s.y + s.vy * LATE * 0.014, s })),
     });
     if (seen.length > LATE + 1) seen.shift();
     const now = seen[0];
@@ -49,18 +50,25 @@ window.makeBot = (skill = 1) => {
       const free = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => !busy.has(i)).map((i) => 97 + i * 115);
       flee = Math.sign(free.sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x))[0] - p.x);
     }
-    const w = now.warning;
-    if (!flee && w?.kind === "drop" && Math.abs(w.x - p.x) < w.w / 2 + 40) flee = p.x < 140 ? 1 : p.x > 860 ? -1 : p.x > w.x ? 1 : -1;
-    if (!flee && w?.kind === "aim" && w.locked) {
-      const nx = -Math.sin(w.a);
-      const ny = Math.cos(w.a);
-      const d = (p.x - now.king.x) * nx + (p.y - now.king.y) * ny;
-      if (Math.abs(d) < now.king.r + 34) {
-        if (Math.abs(ny) > 0.6) hop = true;
-        else flee = Math.sign(d * nx) || 1;
-        dodge = Math.random() < 0.05 * skill;
+    // Wherever he is about to go: off it, the shorter way.
+    const ways = [...(now.warning?.t > 0.25 ? now.warning.ways : []), ...now.hanging];
+    for (const { pts, w } of ways) {
+      if (flee || hop) break;
+      let [near, nx, ny, dirX] = [1e9, 0, 0, 0];
+      for (let i = 1; i < pts.length; i++) {
+        const [[ax, ay], [bx, by]] = [pts[i - 1], pts[i]];
+        const l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+        const u = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / l2));
+        const d = Math.hypot(ax + (bx - ax) * u - p.x, ay + (by - ay) * u - p.y);
+        if (d < near) [near, nx, ny, dirX] = [d, p.x - ax - (bx - ax) * u, p.y - ay - (by - ay) * u, Math.abs(bx - ax) / Math.sqrt(l2)];
       }
+      if (near > w / 2 + 34) continue;
+      if (dirX > 0.7) hop = true;
+      else flee = p.x < 140 ? 1 : p.x > 860 ? -1 : Math.sign(nx) || 1;
+      dodge = Math.random() < 0.05 * skill;
     }
+    // And him, on his way: over the top.
+    if (!flee && now.king.live && p.ground && Math.abs(now.king.y - p.y) < 130 && Math.abs(now.king.x - p.x) < 260 && (now.king.x - p.x) * now.king.vx < -50) hop = true;
     // Something coming. They see each one, or they don't.
     for (const { x, y, s } of now.shots) {
       if (missed.has(s) || Math.hypot(x - p.x, y - p.y) > 120) continue;
@@ -108,7 +116,7 @@ window.makeBot = (skill = 1) => {
         held.push("jump");
       }
       // The blade goes to whatever is in reach; down if it is underneath.
-      const near = [t, now.king.live ? now.king : null, ...now.foes, ...hung.filter((b) => b.rest <= 0).map((b) => ({ x: b.x, y: b.y, r: 22 }))].filter(Boolean);
+      const near = [t, now.king.live ? now.king : null, ...now.foes, ...hung.filter((b) => b.rest <= 0.3).map((b) => ({ x: b.x, y: b.y, r: 22 }))].filter(Boolean);
       const hit = near.map((q) => ({ q, d: Math.hypot(q.x - p.x, q.y - p.y) - (q.r || 22) })).sort((a, b) => a.d - b.d)[0];
       const [hx, hy, hr] = [hit.q.x - p.x, hit.q.y - p.y, hit.q.r || 22];
       const below = hy > 10 && Math.abs(hx) < hr + 30;

@@ -8,6 +8,8 @@ import { FLOOR, L, LANES, R, SPIKE_Y, SUN, T, laneMid } from "./tuning";
  * orb:   flies straight.
  * wave:  runs along the ground from a slam, and ends where the ground does.
  * point: one of the king's own points. It goes out, it comes home, and it can be sent home early.
+ *        Or he drops it from the ceiling and it sticks in the floor, or in the thorns. Then he has no hold on it: it has gone
+ *        pale, it can't hurt, and it is a step, and a strike sends it back to him.
  *        On the way down he has let go of them, and they hang where he left them.
  */
 export interface Shot {
@@ -24,8 +26,13 @@ export interface Shot {
   alive: boolean;
   /** Which of his points this is. */
   index: number;
-  mode: "out" | "orbit" | "home" | "struck" | "loose";
+  mode: "out" | "orbit" | "home" | "struck" | "loose" | "hang" | "drop" | "stuck";
+  /** For one that hangs, how long before it drops. */
+  wait: number;
 }
+
+/** How long one stays in the floor before he gets it back. */
+export const STUCK = 3.6;
 
 const shot = (kind: Shot["kind"], x: number, y: number, a: number, v: number, r: number): Shot => ({
   kind,
@@ -41,10 +48,12 @@ const shot = (kind: Shot["kind"], x: number, y: number, a: number, v: number, r:
   alive: true,
   index: -1,
   mode: "out",
+  wait: 0,
 });
 
 export const orb = (x: number, y: number, a: number, v: number): Shot => shot("orb", x, y, a, v, 10);
 export const wave = (x: number, dir: number): Shot => shot("wave", x, FLOOR - 15, dir > 0 ? 0 : Math.PI, 430, 15);
+export const stake = (x: number, wait: number, index: number): Shot => ({ ...shot("point", x, T - 30, Math.PI / 2, 0, 21), a: Math.PI / 6, index, mode: "hang", wait });
 export const point = (x: number, y: number, a: number, v: number, index: number, mode: Shot["mode"]): Shot => ({ ...shot("point", x, y, a, v, 21), index, mode });
 
 export function stepShot(g: Game, s: Shot, dt: number): void {
@@ -61,6 +70,7 @@ export function stepShot(g: Game, s: Shot, dt: number): void {
     s.a += 1.6 * dt;
     return;
   }
+  if (s.mode === "hang" || s.mode === "drop" || s.mode === "stuck") return stepStake(g, s, dt);
   if (s.kind === "point") return stepPoint(g, s, dt);
   s.x += s.vx * dt;
   s.y += s.vy * dt;
@@ -78,6 +88,38 @@ export function stepShot(g: Game, s: Shot, dt: number): void {
       s.alive = false;
       g.fx.burst(s.x, top, 3, g.red, 160);
     }
+  }
+}
+
+/** It looks out of the ceiling, and shakes, and falls, and stays there. */
+function stepStake(g: Game, s: Shot, dt: number): void {
+  if (s.mode === "hang") {
+    const t = Math.min(1, s.age / s.wait);
+    s.y = T - 30 + 62 * (1 - (1 - Math.min(1, t * 3)) ** 3) - 16 * Math.max(0, t - 0.75) * 4;
+    s.a = Math.PI / 6 + (t > 0.4 ? Math.sin(s.age * 62) * 0.09 * t : 0);
+    if (s.age < s.wait) return;
+    s.mode = "drop";
+    s.age = 0.2;
+    s.vy = 420;
+    s.a = Math.PI / 6;
+  } else if (s.mode === "drop") {
+    s.vy = Math.min(1700, s.vy + 7600 * dt);
+    s.y += s.vy * dt;
+    // Thorns will do as well as a floor. It makes a way across them.
+    const floor = g.arena.groundAt(s.x) ?? FLOOR + 14;
+    if (s.y < floor - 20) return;
+    s.y = floor - 20;
+    s.vy = 0;
+    s.mode = "stuck";
+    s.age = 0;
+    g.dust(s.x, floor, 7);
+    g.quake(s.x, 0.45);
+    g.fx.shake(5, 0, 1);
+    audio.stake(s.x);
+  } else {
+    // It goes on shivering for a while.
+    s.a = Math.PI / 6 + Math.sin(s.age * 46) * 0.32 * Math.exp(-s.age * 6) + (s.age > STUCK - 0.6 ? Math.sin(s.age * 60) * 0.07 : 0);
+    if (s.age > STUCK) [s.mode, s.age, s.vy] = ["home", 0.2, -420];
   }
 }
 

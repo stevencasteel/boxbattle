@@ -1,5 +1,5 @@
 import { BONE, INK, THEMES, css, mix, type RGB, type Theme } from "../palette";
-import { SIZE, SUN } from "../tuning";
+import { FAR, SIZE, SUN } from "../tuning";
 import { blob, box, cut, gouge, halo, ink, over, rng, sheet, wander } from "./ink";
 import { TAU, type Ctx } from "./pen";
 
@@ -17,7 +17,7 @@ import { TAU, type Ctx } from "./pen";
 type Rand = () => number;
 
 /** How fast each sheet goes by. */
-const SPEED = { far: 0.25, mid: 0.5, near: 0.75, front: 1.25 } as const;
+const SPEED = { far: FAR, mid: 0.5, near: 0.75, front: 1.25 } as const;
 type Depth = keyof typeof SPEED;
 /** And how much each of them stirs in the draught. */
 const DRIFT = { far: 2, mid: 4, near: 7, front: 13 } as const;
@@ -1122,7 +1122,7 @@ export function reprint(): boolean {
 }
 
 /** Whole pixels only. */
-const snap = (v: number) => Math.round(v * wanted) / wanted;
+export const snap = (v: number) => Math.round(v * wanted) / wanted;
 
 function stamp(ctx: Ctx, { img, parts }: Print, x: number, y: number): void {
   const k = SIZE / img.width;

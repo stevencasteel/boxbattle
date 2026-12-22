@@ -4,7 +4,7 @@ import { BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "../palett
 import { THORN, way } from "../path";
 import { save } from "../save";
 import { L, SIZE, T } from "../tuning";
-import type { Shape, Ward } from "../ward";
+import { LEFT, PETALS, type Shape, type Ward } from "../ward";
 import { sleeper } from "./actors";
 import { blob, box, cut, gouge, halo, ink, over, wander } from "./ink";
 import { TAU, clamp, disc, easeOut, lerp, type Ctx } from "./pen";
@@ -336,8 +336,29 @@ function promise(ctx: Ctx, th: Theme, hue: RGB, x: number, y: number, w: number,
 /** A skin stretched over a hole, and how much more of this it will take. */
 function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
   const { theme: th } = g;
-  const { hue } = g.ward;
-  board(ctx, th, s.x, y, s.w, s.h, mix(th.slab, hue, 0.2), 5, v);
+  const hue = LEFT[s.hits - 1];
+  // One more layer hanging under it for each strike after the next, with a scalloped edge.
+  for (let i = s.hits - 1; i > 0; i--) {
+    const drop = s.h + i * 13;
+    const w = 38;
+    const edge = (dy: number) => {
+      ctx.beginPath();
+      ctx.moveTo(s.x + 3, y + 8);
+      const n = Math.round((s.w - 6) / w);
+      const each = (s.w - 6) / n;
+      ctx.lineTo(s.x + 3, y + drop - 7 + dy);
+      for (let k = 0; k < n; k++) ctx.quadraticCurveTo(s.x + 3 + (k + 0.5) * each, y + drop + 9 + dy, s.x + 3 + (k + 1) * each, y + drop - 7 + dy);
+      ctx.lineTo(s.x + s.w - 3, y + 8);
+      ctx.closePath();
+    };
+    edge(6);
+    ctx.fillStyle = "rgb(0 0 0 / .26)";
+    ctx.fill();
+    edge(0);
+    ink(ctx, mix(LEFT[i], th.slab, 0.12), 0.34);
+  }
+  halo(ctx, s.x + s.w / 2, y + s.h, s.w * 0.42, hue, 0.2 + 0.06 * Math.sin(g.time * 3.4));
+  board(ctx, th, s.x, y, s.w, s.h, mix(th.slab, hue, 0.42), 5, v);
   ctx.beginPath();
   ctx.rect(s.x, y + 5, s.w, s.h - 5);
   over(ctx, "shine", 0.24);
@@ -365,7 +386,7 @@ function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
     ctx.save();
     ctx.translate(x, y + s.h / 2 + 3);
     plate(ctx, g.ward.shape, 24);
-    if (i < s.hits) ink(ctx, hue, 0.25);
+    if (i < s.hits) ink(ctx, LEFT[i], 0.25);
     else {
       ctx.strokeStyle = css(INK, 0.5);
       ctx.lineWidth = 2;
@@ -514,6 +535,51 @@ function rail(ctx: Ctx, g: Game, b: Bell): void {
   });
 }
 
+/** How far out layer `i` of a bell comes. The one in the middle is the bell. */
+const REACH = [21, 31, 41] as const;
+
+/**
+ * One layer of paper petals, folded shut round what is inside. There is one for each strike it will take
+ * after the next, each its own colour and size; they go round slowly, each the other way from the last.
+ */
+function petals(ctx: Ctx, i: number, turn: number, flash: number, dull: number, th: Theme): void {
+  const n = PETALS[i];
+  const [r, color] = [REACH[i], mix(mix(LEFT[i], th.field, dull * 0.45), BONE, flash * 0.6)];
+  const half = Math.PI / n;
+  const trace = () => {
+    for (let k = 0; k < n; k++) {
+      const a = turn + k * half * 2;
+      if (!k) ctx.moveTo(Math.cos(a - half) * r * 0.8, Math.sin(a - half) * r * 0.8);
+      ctx.bezierCurveTo(Math.cos(a - half * 0.8) * r * 1.16, Math.sin(a - half * 0.8) * r * 1.16, Math.cos(a + half * 0.8) * r * 1.16, Math.sin(a + half * 0.8) * r * 1.16, Math.cos(a + half) * r * 0.8, Math.sin(a + half) * r * 0.8);
+    }
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.translate(4, 7);
+  ctx.beginPath();
+  trace();
+  ctx.fillStyle = "rgb(0 0 0 / .3)";
+  ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  trace();
+  ink(ctx, color, 0.3);
+  // Folds, and the dark it is folded round.
+  ctx.strokeStyle = css(mix(color, INK, 0.5), 0.75);
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let k = 0; k < n; k++) {
+    const a = turn + (k * 2 + 1) * half;
+    ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
+    ctx.lineTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5);
+  }
+  ctx.stroke();
+  disc(ctx, 0, 0, REACH[i - 1] + 2.5);
+  ctx.fillStyle = css(mix(color, INK, 0.72));
+  ctx.fill();
+}
+
 export function bells(ctx: Ctx, g: Game, v: View): void {
   const { theme: th } = g;
   const { hue } = g.ward;
@@ -528,14 +594,18 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     }
     // Hung on a thread from the ceiling; a circle, because circles are safe.
     const y = lerp(b.hook, b.y, easeOut(b.born));
-    const r = 20 + b.ring * 5;
+    // How many layers there are round it, and how much of its spring it has got back.
+    const layers = b.beads > 1 ? b.beads - 1 : 0;
+    const full = b.rest > 0 ? 1 - b.rest / b.spent : 1;
+    const r = (layers ? 15 : b.beads ? 23 : 20) + b.ring * 5;
     // One with a piece of its own wears the mark of it, and is the brightest thing about until it has been rung.
     const counts = !counted && b.marks.length > 0;
     const rung = counts && b.marks.every((i) => g.alight(i));
     const due = counts && !rung;
     const flicker = rung && b.marks.includes(g.waning) ? 0.5 + 0.5 * Math.sin(g.time * 26) : 0;
     const beat = due ? 0.5 + 0.5 * Math.sin(g.time * 3.4 - b.x * 0.01) : 0;
-    halo(ctx, b.x, y, 74 + b.ring * 70 + beat * 16, rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12), (due ? 0.34 + beat * 0.14 : rung ? 0.12 : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
+    if (b.beads) halo(ctx, b.x, y, 84 + layers * 26 + b.ring * 60 + beat * 14, LEFT[layers], 0.5 + beat * 0.16);
+    else halo(ctx, b.x, y, 74 + b.ring * 70 + beat * 16, rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12), (due ? 0.34 + beat * 0.14 : rung ? 0.12 : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
     ctx.save();
     ctx.translate(b.x, b.hook);
     ctx.rotate(b.a);
@@ -553,12 +623,19 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     ctx.stroke();
     ctx.translate(0, y - b.hook);
     ctx.scale(1 + b.sq, 1 - b.sq);
+    for (let i = layers; i > 0; i--) {
+      // Those that are left jump when one goes.
+      const pop = 1 + b.ring * 0.16 + beat * 0.03;
+      ctx.save();
+      ctx.scale(pop, pop);
+      petals(ctx, i, g.time * (i % 2 ? 0.5 : -0.36) + i, b.ring, 1 - full, th);
+      ctx.restore();
+    }
     disc(ctx, 6, 9, r);
     ctx.fillStyle = `rgb(0 0 0 / ${isDay(th) ? 0.14 : 0.3})`;
     ctx.fill();
     if (b.rest > 0) {
       // Spent. It fills again from the bottom.
-      const full = 1 - b.rest / b.spent;
       disc(ctx, 0, 0, r);
       ctx.fillStyle = css(mix(th.field, th.wall, 0.4));
       ctx.fill();
@@ -581,7 +658,7 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
       ctx.arc(0, 0, r, -0.9, 2.3);
       ctx.quadraticCurveTo(r * 0.36, r * 0.36, Math.cos(-0.9) * r, Math.sin(-0.9) * r);
       ctx.fill();
-      if (counts && !b.count && !b.rail) {
+      if (counts && !b.beads && !b.rail) {
         // Its mark: cut into it, and full of light once it has been rung.
         ctx.beginPath();
         plate(ctx, g.ward.shape, r * 1.15);
@@ -612,16 +689,16 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     if (b.count) {
       // Beads: this many more.
       for (let i = 0; i < b.count; i++) {
-        const a = Math.PI / 2 + (i - (b.count - 1) / 2) * 0.62;
-        const [px, py] = [b.x + Math.cos(a) * 38, y + Math.sin(a) * 38];
+        const a = Math.PI / 2 - (i - (b.count - 1) / 2) * 0.4;
+        const [px, py] = [b.x + Math.cos(a) * 56, y + Math.sin(a) * 56];
         disc(ctx, px, py, 7.5);
         ctx.fillStyle = css(mix(th.field, th.wall, 0.5));
         ctx.fill();
         if (i < b.beads) {
           disc(ctx, px, py, 6.5);
-          ink(ctx, hue, 0.2);
+          ink(ctx, LEFT[i], 0.2);
         } else {
-          ctx.strokeStyle = css(hue, 0.4);
+          ctx.strokeStyle = css(LEFT[i], 0.4);
           ctx.lineWidth = 2;
           ctx.stroke();
         }

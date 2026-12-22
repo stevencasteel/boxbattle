@@ -1,13 +1,14 @@
 import { ACTS } from "../acts";
 import type { Game } from "../game";
-import { AMBER, BONE, RED, THEMES, css, mix, type RGB, type Theme } from "../palette";
+import { AMBER, BONE, INK, RED, THEMES, css, mix, type RGB, type Theme } from "../palette";
+import type { Way } from "../king";
 import { PATHS } from "../path";
-import { FLOOR, L, LANES, LANE_W, R, SIZE, SPIKE_Y, SUN, T, laneX } from "../tuning";
+import { FAR, FLOOR, L, LANES, LANE_W, R, SIZE, SPIKE_Y, SUN, T, laneX } from "../tuning";
 import { core, foe, king, player, points, shield, slash, square } from "./actors";
 import { blob, halo, ink, over, print, sheet, wander } from "./ink";
 import { drawOrgan } from "./instruments";
 import { TAU, clamp, disc, easeOut, lerp, type Ctx } from "./pen";
-import { drawSheet, drawSky, fit, isDay, prepare, printNext, reprint, type Look } from "./scenery";
+import { drawSheet, drawSky, fit, isDay, prepare, printNext, reprint, snap, type Look } from "./scenery";
 import { bells, slabs, spikes, thorns, trail, wheels, type View } from "./stage";
 
 const FONT = '"Jost Variable", Futura, "Century Gothic", sans-serif';
@@ -53,6 +54,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   // His shots come out from under him.
   shots(ctx, g, alpha);
   if (g.king.here && !away) {
+    thread(ctx, g, alpha);
     king(ctx, g, alpha);
     if (g.scene === "fight") shield(ctx, g, alpha);
   }
@@ -120,15 +122,25 @@ function room(ctx: Ctx, g: Game, th: Theme, look: Look): void {
   drawSky(ctx, th, g.sun);
   ctx.restore();
   drawSheet(ctx, th, "far", look);
+  organs(ctx, g, th, look, true);
   shafts(ctx, g, th);
   drawSheet(ctx, th, "mid", look);
   motes(ctx, g, look.cx, look.cy, false);
-  ctx.save();
-  ctx.translate(-look.sx * 0.45, -look.sy * 0.45);
-  if (g.organWas) drawOrgan(ctx, g.organWas, th, g.time, NONE, NONE);
-  drawOrgan(ctx, g.organ, th, g.time, g.pulse, g.jolt);
-  ctx.restore();
+  organs(ctx, g, th, look, false);
   drawSheet(ctx, th, "near", look);
+}
+
+/** What fills up as you play. On the road it is a part of the distance, and goes by as slowly as that does. */
+function organs(ctx: Ctx, g: Game, th: Theme, look: Look, far: boolean): void {
+  for (const o of [g.organWas, g.organ]) {
+    if (!o || o.far !== far) continue;
+    const [x, y] = [snap((o.home.x - look.cx) * FAR), snap((o.home.y - look.cy) * FAR)];
+    ctx.save();
+    ctx.translate(x - look.sx * 0.45, y - look.sy * 0.45);
+    if (o === g.organ) drawOrgan(ctx, o, th, g.time, g.pulse, g.jolt, x, y);
+    else drawOrgan(ctx, o, th, g.time, NONE, NONE, x, y);
+    ctx.restore();
+  }
 }
 const NONE = new Array<number>(16).fill(0);
 
@@ -285,60 +297,110 @@ function pipesOfWar(ctx: Ctx, g: Game): void {
   }
 }
 
-function warnings(ctx: Ctx, g: Game): void {
+/** What he is swinging on. It is only thread, and he is not light. */
+function thread(ctx: Ctx, g: Game, alpha: number): void {
   const { king: k } = g;
-  const w = k.warning;
-  if (!w) return;
-  ctx.strokeStyle = css(AMBER);
-  ctx.fillStyle = css(AMBER, w.t > 0.86 ? 0.42 : 0.13);
-  ctx.lineCap = "butt";
-  if (w.kind === "gather") {
-    ctx.lineWidth = 3 + 5 * w.t;
+  if (!k.thread) return;
+  const [x, y] = [lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha)];
+  const give = clamp(Math.abs(k.vx) / 900) * 26 * -Math.sign(k.vx);
+  for (const [w, c, a] of [[8, INK, 0.3], [3.5, g.theme.text, 0.85]] as const) {
+    ctx.strokeStyle = css(c, a);
+    ctx.lineWidth = w;
     ctx.beginPath();
-    ctx.arc(k.x, k.y, lerp(250, k.r * 0.95, easeOut(w.t)), 0, TAU);
-    ctx.stroke();
-  } else if (w.kind === "drop") {
-    const floor = g.arena.groundAt(w.x) ?? SPIKE_Y;
-    ctx.fillRect(w.x - w.w / 2, k.y, w.w, floor - k.y);
-    ctx.fillStyle = css(AMBER);
-    ctx.fillRect(w.x - w.w / 2, k.y, 3, floor - k.y);
-    ctx.fillRect(w.x + w.w / 2 - 3, k.y, 3, floor - k.y);
-    ctx.fillRect(w.x - (w.w / 2) * w.t, floor - 8, w.w * w.t, 8);
-  } else if (w.kind === "aim") {
-    ctx.save();
-    ctx.translate(k.x, k.y);
-    ctx.rotate(w.a);
-    const wide = k.r * 1.5;
-    ctx.fillRect(0, -wide / 2, 1500, wide);
-    ctx.fillStyle = css(AMBER);
-    const line = w.locked ? 7 : 3;
-    ctx.fillRect(0, -wide / 2, 1500, line);
-    ctx.fillRect(0, wide / 2 - line, 1500, line);
-    ctx.restore();
-  } else if (w.kind === "toss") {
-    // How far each one will go before it turns round.
-    for (const a of w.angles) {
-      const reach = k.r + 410 * easeOut(w.t);
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      ctx.lineWidth = 2 + 3 * w.t;
-      ctx.beginPath();
-      ctx.moveTo(k.x + c * k.r, k.y + s * k.r);
-      ctx.lineTo(k.x + c * reach, k.y + s * reach);
-      ctx.moveTo(k.x + c * (reach - 18) - s * 16, k.y + s * (reach - 18) + c * 16);
-      ctx.lineTo(k.x + c * reach, k.y + s * reach);
-      ctx.lineTo(k.x + c * (reach - 18) + s * 16, k.y + s * (reach - 18) - c * 16);
-      ctx.stroke();
-    }
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(k.x, k.y);
-    ctx.arc(k.x, k.y, 1500, w.a - w.spread / 2 - 0.05, w.a + w.spread / 2 + 0.05);
-    ctx.closePath();
-    ctx.fill();
-    ctx.lineWidth = 3;
+    ctx.moveTo(k.thread.x, k.thread.y);
+    ctx.quadraticCurveTo((k.thread.x + x) / 2 + give, (k.thread.y + y) / 2, x, y);
     ctx.stroke();
   }
+  ctx.fillStyle = css(g.theme.text);
+  disc(ctx, k.thread.x, k.thread.y + 5, 9);
+  ctx.fill();
+}
+
+/**
+ * Where he is about to go: all of it, as wide as he is. It fills from his end, with arrows running along the
+ * part that is full. When it clicks it has stopped moving, and when it is full he goes.
+ */
+function warnings(ctx: Ctx, g: Game): void {
+  const w = g.king.warning;
+  if (w) for (const way of w.ways) lane(ctx, g, way, w.t, w.locked);
+  for (const s of g.shots) {
+    if (s.mode !== "hang") continue;
+    const t = clamp(s.age / s.wait);
+    lane(ctx, g, { pts: [[s.x, T], [s.x, g.arena.groundAt(s.x) ?? SPIKE_Y]], w: 58 }, t, t > 0.7);
+  }
+}
+
+function lane(ctx: Ctx, g: Game, { pts, w }: Way, t: number, locked: boolean): void {
+  const n = pts.length;
+  const at: number[] = [0];
+  for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const long = at[n - 1];
+  if (long < 2) return;
+  const loop = Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) < 2;
+  /** So far along it, and which way it is going there. */
+  const point = (d: number): [number, number, number] => {
+    let i = 1;
+    while (i < n - 1 && at[i] < d) i++;
+    const u = (d - at[i - 1]) / (at[i] - at[i - 1] || 1);
+    const [a, b] = [pts[i - 1], pts[i]];
+    return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), Math.atan2(b[1] - a[1], b[0] - a[0])];
+  };
+  const trace = (to: number) => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => at[i] <= to && ctx.lineTo(x, y));
+    const [x, y] = point(to);
+    ctx.lineTo(x, y);
+  };
+  const kick = locked ? Math.exp(-Math.max(0, t - 0.62) * 9) : 0;
+  const flash = t > 0.88 ? 0.5 + 0.5 * Math.sin(g.time * 70) : 0;
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = loop ? "butt" : "round";
+  trace(long);
+  ctx.strokeStyle = css(AMBER, locked ? 0.2 : 0.11);
+  ctx.lineWidth = w;
+  ctx.stroke();
+  trace(long * easeOut(clamp(t / 0.94)));
+  ctx.strokeStyle = css(mix(AMBER, BONE, flash * 0.7), (locked ? 0.34 : 0.2) + flash * 0.25);
+  ctx.lineWidth = w - 8;
+  ctx.stroke();
+  // Both sides of it, drawn by hand.
+  ctx.strokeStyle = css(mix(AMBER, BONE, kick * 0.6));
+  ctx.lineWidth = (locked ? 6 : 3) + kick * 7;
+  ctx.lineCap = "round";
+  const steps = Math.max(2, Math.ceil(long / 26));
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const [x, y, a] = point((i / steps) * long);
+      const o = side * (w / 2 + wander(i * 1.7 + side) * 1.6 + kick * 9);
+      ctx.lineTo(x - Math.sin(a) * o, y + Math.cos(a) * o);
+    }
+    ctx.stroke();
+  }
+  if (!loop) {
+    // This is where he stops.
+    const [x, y, a] = point(long);
+    ctx.beginPath();
+    ctx.arc(x, y, w / 2 + kick * 9, a - Math.PI / 2, a + Math.PI / 2);
+    ctx.stroke();
+  }
+  // Arrows, hurrying.
+  const size = Math.min(17, w * 0.24);
+  ctx.lineWidth = Math.max(4, size * 0.42);
+  ctx.lineJoin = "miter";
+  const gap = Math.max(58, size * 5);
+  for (let d = (g.time * (locked ? 420 : 150)) % gap; d < long * easeOut(clamp(t / 0.94)) - size; d += gap) {
+    const [x, y, a] = point(d);
+    const [c, q] = [Math.cos(a), Math.sin(a)];
+    ctx.strokeStyle = css(mix(AMBER, BONE, 0.35), locked ? 0.95 : 0.7);
+    ctx.beginPath();
+    ctx.moveTo(x - c * size - q * size, y - q * size + c * size);
+    ctx.lineTo(x + c * size * 0.4, y + q * size * 0.4);
+    ctx.lineTo(x - c * size + q * size, y - q * size - c * size);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function shots(ctx: Ctx, g: Game, alpha: number): void {

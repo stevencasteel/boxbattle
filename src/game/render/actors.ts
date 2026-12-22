@@ -1,4 +1,4 @@
-import { BIRTH, NEST, ends, spitWarning, type Foe } from "../foes";
+import { BIRTH, NEST, STUCK, ends, spitWarning, type Foe } from "../foes";
 import type { Game } from "../game";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB } from "../palette";
 import { SPIKE_Y, T, laneMid } from "../tuning";
@@ -675,6 +675,8 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
     const x = lerp(s.px, s.x, alpha);
     const y = lerp(s.py, s.y, alpha);
     const yours = s.mode === "struck";
+    // Stuck in the floor it has gone the colour of everything else that is safe; and it comes back to him red.
+    const spent = s.mode === "stuck" ? clamp(s.age / 0.25) * (1 - clamp((s.age - STUCK + 0.6) / 0.5)) : 0;
     const v = Math.hypot(s.vx, s.vy);
     ctx.save();
     ctx.translate(x, y);
@@ -689,8 +691,8 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
       ctx.fill();
       ctx.restore();
     }
-    const size = overshoot(clamp(s.age / 0.16)) * s.r;
-    halo(ctx, 0, 0, size * 3, yours ? g.theme.player : RED, 0.3);
+    const size = (s.mode === "stuck" ? 1.22 : overshoot(clamp(s.age / 0.16))) * s.r;
+    halo(ctx, 0, 0, size * 3, yours ? g.theme.player : mix(RED, BONE, spent), 0.3);
     ctx.rotate(s.a);
     polygon(ctx, size * 1.42 + 5, 3);
     ctx.fillStyle = css(mix(g.theme.field, g.theme.wall, 0.5));
@@ -698,9 +700,9 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
     if (yours) {
       polygon(ctx, size * 1.42, 3);
       ink(ctx, g.theme.player, 0.3);
-    } else folded(ctx, size * 1.42, 3, RED, s.a);
+    } else folded(ctx, size * 1.42, 3, mix(RED, BONE, spent * 0.92), s.a);
     polygon(ctx, size * 0.72, 3, Math.PI);
-    ink(ctx, yours ? BONE : BLOOD, 0.3);
+    ink(ctx, yours ? BONE : mix(BLOOD, mix(BONE, INK, 0.45), spent), 0.3);
     ctx.restore();
   }
 }

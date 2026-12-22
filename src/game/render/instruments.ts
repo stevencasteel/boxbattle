@@ -224,15 +224,15 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
     const board = (x: number) => 640 + (x - 60) * 0.3 + (1 - t) * 520;
     ctx.save();
     const bow = (dy: number) => {
-      for (let x = 40; x <= 960; x += 40) ctx.lineTo(x, neck(x) - 22 + dy);
-      for (let x = 960; x >= 40; x -= 40) ctx.lineTo(x, neck(x) + 20 + dy + wander(x) * 2);
+      for (let x = -240; x <= 1240; x += 40) ctx.lineTo(x, neck(x) - 22 + dy);
+      for (let x = 1240; x >= -240; x -= 40) ctx.lineTo(x, neck(x) + 20 + dy + wander(x) * 2);
       ctx.closePath();
     };
     part(k, () => bow(0), k.body);
     const sound = () => {
-      for (let x = 30; x <= 970; x += 47) ctx.lineTo(x, board(x) + wander(x * 0.7) * 2);
-      ctx.lineTo(970, board(970) + 74);
-      ctx.lineTo(30, board(30) + 46);
+      for (let x = -252; x <= 1252; x += 47) ctx.lineTo(x, board(x) + wander(x * 0.7) * 2);
+      ctx.lineTo(1252, board(1252) + 80);
+      ctx.lineTo(-252, board(-252) + 40);
       ctx.closePath();
     };
     part(k, sound, k.body);
@@ -479,7 +479,7 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
   },
 };
 
-export function drawOrgan(ctx: Ctx, o: Organ, th: Theme, time: number, pulse: readonly number[], jolt: readonly number[]): void {
+export function drawOrgan(ctx: Ctx, o: Organ, th: Theme, time: number, pulse: readonly number[], jolt: readonly number[], x = 0, y = 0): void {
   const { ward: w } = o;
   if (o.in <= 0.01) return;
   const day = isDay(th);
@@ -500,7 +500,7 @@ export function drawOrgan(ctx: Ctx, o: Organ, th: Theme, time: number, pulse: re
   });
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, SIZE, FLOOR + 140);
+  ctx.rect(-x, -y, SIZE, FLOOR + 140);
   ctx.clip();
   SHAPES[w.shape](kit, pieces);
   ctx.restore();

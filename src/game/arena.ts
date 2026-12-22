@@ -80,10 +80,12 @@ export interface Bell {
   letter: string | null;
   /** Fades after it is struck; colours the letters. */
   ring: number;
-  /** Seconds until it can ring again. */
+  /** Seconds until it is itself again. Until then it will still hold you up, but not as far. */
   rest: number;
   /** How long that was to begin with. */
   spent: number;
+  /** Which note it has, from the first time it was struck; -1 before that. */
+  tone: number;
   /** 0 to 1 as it arrives; below zero it is still waiting to. */
   born: number;
   /** Pendulum for bells, wobble for letters. */
@@ -123,6 +125,7 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   ring: 0,
   rest: 0,
   spent: 1,
+  tone: -1,
   born,
   a: 0,
   av: 0,
@@ -264,6 +267,7 @@ export class Arena {
       if (b) {
         b.to = [h.x, h.y];
         b.marks = h.marks;
+        b.tone = -1;
         b.rest = Math.min(b.rest, 0.3);
       } else this.bells.push({ ...bell(h.x, h.y, 46, null, instant ? 1 : -delay * 1.8), marks: h.marks });
     }
@@ -455,6 +459,7 @@ export class Arena {
     }
     this.slabs = this.slabs.filter((s) => !(s.leaving && s.delay <= 0 && (s.solid ? s.y > 1040 : s.w < 6)));
     for (const b of this.bells) {
+      if (b.rest > 0 && b.rest <= dt && b.spent > 0.5) b.sqV -= 2.4;
       b.rest = Math.max(0, b.rest - dt);
       b.ring = Math.max(0, b.ring - dt * 1.8);
       if (b.going) b.born -= dt * 2.6;
@@ -508,6 +513,14 @@ export class Arena {
   groundAt(x: number): number | null {
     for (const s of this.slabs) if (s.solid && s.of === "here" && x >= s.x && x <= s.x + s.w && s.y < 940) return s.y;
     return null;
+  }
+
+  /** Something big has gone by, close enough to set the bells swinging. It takes a stroke to ring one. */
+  brush(x: number, y: number, r: number, vx: number): void {
+    for (const b of this.bells) {
+      if (b.of !== "here" || Math.hypot(b.x - x, b.y - y) > r) continue;
+      b.av += Math.max(-0.05, Math.min(0.05, vx * 0.00008));
+    }
   }
 
   /** Is this inside something? */

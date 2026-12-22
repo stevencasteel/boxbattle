@@ -10,8 +10,8 @@ import { PATHS, tally, type Lock, type Path } from "./path";
 import { Player, type Box, type Dir } from "./player";
 import { persist, save } from "./save";
 import type { Mood } from "./score";
-import { DT, FIGHT, FLOOR, L, MAX_NOTES, MERCY_FLOOR, MERCY_HUSH, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, PHRASE, R, SIDE, SIZE, SPIKE_Y, SUN, T } from "./tuning";
-import { NUMBER, perNote, rack, spots, ward, type Ward } from "./ward";
+import { DT, FAR, FIGHT, FLOOR, L, MAX_NOTES, MERCY_FLOOR, MERCY_HUSH, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, PHRASE, R, REST, SIDE, SIZE, SPIKE_Y, SUN, T } from "./tuning";
+import { LEFT, NUMBER, PETALS, perNote, rack, spots, ward, type Ward } from "./ward";
 import { WORDMARK } from "./render/wordmark";
 import { AFTER_FALL, AGAIN, ARRIVES, FOUR, HAD_FOUR, HUSH, LISTENS, NOW, RETURNS, RULE, SO_IT_ENDS, WALK } from "./words";
 
@@ -80,6 +80,12 @@ const EIGHT = ward("pipes", 8, "sky");
 export interface Organ {
   ward: Ward;
   spots: [number, number][];
+  /** Where the window would have to be to see it square on, and how far off that it is now. */
+  home: { x: number; y: number };
+  dx: number;
+  dy: number;
+  /** On the road it is as far away as the farthest of the scenery, and goes by with it. */
+  far: boolean;
   glow: number[];
   /** 0 before it has arrived, 1 in place. */
   in: number;
@@ -119,12 +125,14 @@ export class Game {
   rung: number[] = [];
   /** Bells since then, in one go, that had nothing left to open. */
   private over = 0;
+  /** Bells that have been given a note, this time round. */
+  private sung = 0;
   /** Plates that are off to begin with. He is not a monster. */
   private kept = 0;
   /** Seconds spent standing on something, which is what plates need to mend. */
   private rested = 0;
   /** What it takes, and what in the scene is counting. The one before it is still on its way out. */
-  organ: Organ = { ward: EIGHT, spots: spots(EIGHT, "title"), glow: perNote(), in: 1 };
+  organ: Organ = { ward: EIGHT, spots: spots(EIGHT, "title"), home: { x: 0, y: 0 }, dx: 0, dy: 0, far: false, glow: perNote(), in: 1 };
   organWas: Organ | null = null;
   readonly pulse = perNote();
   /** All of it is loose in its sockets: anything heavy sets it rocking, nearest first. */
@@ -343,7 +351,24 @@ export class Game {
   private raise(w: Ward, mood: Mood, instant = false): void {
     if (w === this.organ.ward && !instant) return;
     this.organWas = instant ? null : this.organ;
-    this.organ = { ward: w, spots: spots(w, mood), glow: perNote(), in: instant ? 1 : 0 };
+    const { road } = this;
+    const at = spots(w, mood);
+    const home = { x: 0, y: 0 };
+    if (road) {
+      // Square on half way along the stretch. Closer together, too, so that none of it is ever out of sight.
+      const { rests, from } = road.path;
+      const [a, b] = [this.seeFrom(rests[road.leg - 1] ?? from), this.seeFrom(rests[road.leg] ?? from)];
+      home.x = (a.x + b.x) / 2;
+      home.y = (a.y + b.y) / 2;
+      const slip = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)].map((d) => 1 - Math.min(0.4, (d * FAR) / 2 / 440));
+      // A wheel is one thing, and stays round.
+      if (w.shape !== "rose") for (const q of at) {
+        q[0] = 500 + (q[0] - 500) * slip[0];
+        q[1] = 430 + (q[1] - 430) * slip[1];
+      }
+    }
+    this.organ = { ward: w, spots: at, home, dx: 0, dy: 0, far: !!road, glow: perNote(), in: instant ? 1 : 0 };
+    this.sung = 0;
     this.rung = [];
     this.rested = 0;
     this.pulse.fill(0);
@@ -504,7 +529,10 @@ export class Game {
   private headStart(): number[] {
     const { n } = this.ward;
     const across = rack(this.ward, ACTS[this.act].mood).map((h) => h.marks[0]);
-    return Array.from({ length: Math.min(this.kept, n >> 1) }, (_, j) => across[j % 2 ? n - 1 - (j >> 1) : j >> 1]);
+    const rung = Array.from({ length: Math.min(this.kept, n >> 1) }, (_, j) => across[j % 2 ? n - 1 - (j >> 1) : j >> 1]);
+    for (const b of this.arena.bells) b.tone = rung.indexOf(b.marks[0]);
+    this.sung = rung.length;
+    return rung;
   }
 
   /** Stand on something, and what you have rung falls quiet again, the last of it first. */
@@ -526,8 +554,9 @@ export class Game {
   }
 
   private quieten(): void {
-    this.rung.pop();
-    audio.quiet(this.lit, this.ward.n);
+    const i = this.rung.pop();
+    const b = this.arena.bells.find((q) => q.marks.includes(i!));
+    audio.quiet(b && b.tone >= 0 ? b.tone : this.lit, this.ward.n);
     this.hum();
   }
 
@@ -575,7 +604,7 @@ export class Game {
   }
 
   private bellIn(c: Bell, b: Box): boolean {
-    return !c.falling && c.rest <= 0 && c.born > 0.6 && c.lift < 20 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 && b.y0 < c.y + c.h / 2;
+    return !c.falling && c.born > 0.6 && c.lift < 20 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 && b.y0 < c.y + c.h / 2;
   }
 
   private drumIn(b: Box): Slab | undefined {
@@ -600,7 +629,7 @@ export class Game {
     const foes = this.foes.filter((f) => f.alive && f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r + 4, box)));
     const bells = this.arena.bells.filter((b) => this.bellIn(b, box));
     const wheels = this.arena.wheels.filter((w) => near(w.x, w.y, w.r + 4, box));
-    const shots = this.shots.filter((s) => s.alive && s.mode !== "struck" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box));
+    const shots = this.shots.filter((s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box));
 
     const drum = dir === "down" && !hitKing ? this.drumIn(box) : undefined;
 
@@ -625,11 +654,13 @@ export class Game {
     const i = Math.max(0, this.chain - 1) % PHRASE;
     if (this.lit >= n && !fighting && this.scene !== "path") this.rung = [];
     const tolled = [
-      ...bells.map((b) => ({ x: b.x, y: b.y, i: this.toll(b.marks) })),
+      ...bells.map((b) => ({ x: b.x, y: b.y, i: this.toll(b.marks), b })),
       ...(drum ? [{ x: p.x, y: drum.y, i: this.toll(drum.marks) }] : []),
       ...shots.map((s) => ({ x: s.x, y: s.y, i: s.mode === "loose" ? this.toll(this.shedMarks[s.index] ?? []) : -1 })),
     ].filter((q) => q.i >= 0);
     const done = tolled.length > 0 && this.lit === n;
+    // Before they are tired out by this one.
+    const give = hitKing || foes.length || wheels.length || shots.length || drum ? 1 : Math.max(...bells.map((b) => this.spring(b)));
     this.hum();
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
@@ -674,7 +705,8 @@ export class Game {
       b.av += (b.letter ? 2.6 : 0.34) * (dir === "side" ? p.face : b.x > p.x ? 1 : -1);
       b.sqV = dir === "side" ? -4.5 : 4.5;
       // On the road you may stay on one as long as you like, and wait for your moment. In a fight you have to move.
-      b.rest = b.spent = b.letter ? 0.2 : b.of === "road" ? 0.3 : 1.1;
+      const rest = b.letter ? REST.letter : b.of === "road" ? REST.road : REST.fight;
+      b.rest = b.spent = Math.min(REST.most, b.rest * 0.8 + rest);
       this.answer(b);
     }
     if (drum) this.crack(drum);
@@ -687,7 +719,6 @@ export class Game {
       fx.shake(hurts ? 8 : 3 + Math.min(4, i * 0.6), Math.cos(out), Math.sin(out));
       if (fighting && !hurts) {
         // Off the shield. It will hold you up, and that is all it will do.
-        audio.clank();
         fx.ring(king.x, king.y, king.r * 1.45, king.r * 1.75, this.ward.hue, 5, 0.22);
       }
     }
@@ -695,12 +726,12 @@ export class Game {
     fx.burst(cx, cy, hitKing ? 7 + i : 5, this.theme.text, 420, out + Math.PI, 0.9);
     if (this.scene !== "title") fx.ring(cx, cy, 6, 30 + i * 3, this.theme.text, 4, 0.16);
     for (const q of tolled) this.fly(q.x, q.y, q.i);
-    this.sound(tolled.length > 0, bells[0], main.x - this.cam.x);
+    this.sound(tolled.length > 0, bells.find((b) => tolled.some((q) => "b" in q && q.b === b)) ?? bells[0], give, main.x - this.cam.x);
     if (hitKing) {
-      if (!hurts) audio.knock("king", main.x - this.cam.x);
+      if (!hurts) audio.knock(fighting ? "shield" : "king", main.x - this.cam.x);
     } else if (points.length || wheels.length) audio.knock("steel", main.x - this.cam.x);
     else if (foes.length || (shots.length && !tolled.length)) audio.knock(foes.length ? "mote" : "shot", main.x - this.cam.x);
-    p.recoilFrom(dir, hitKing);
+    p.recoilFrom(dir, hitKing, give);
     this.anchor = { x: p.x, y: main.y - 60 };
     this.freeze(hurts ? 0.075 : hitKing ? 0.045 : drum ? 0.05 : points.length ? 0.075 : wheels.length ? 0.045 : 0.03);
 
@@ -717,21 +748,31 @@ export class Game {
     return true;
   }
 
-  /** Bells are the only things with notes in them. A new one is the next note up. */
-  private sound(tolled: boolean, b: Bell | undefined, x: number): void {
-    const { n } = this.ward;
+  /**
+   * Bells are the only things with notes in them. A new one is the next note up, and that is its note from
+   * then on, however often you come back to it. One with several strikes in it goes up at each, and keeps the last.
+   */
+  private sound(tolled: boolean, b: Bell | undefined, give: number, x: number): void {
     if (!tolled && !b) return;
     this.notes++;
-    if (tolled) audio.ring(this.lit - 1, n, x, true);
-    // One that has been rung says its own again. One with nothing left to open just goes on up, for the way out.
-    else if (b!.marks.length) audio.ring(Math.max(0, this.rung.indexOf(b!.marks[0])), n, x, false);
-    else audio.ring(this.over++ % PHRASE, PHRASE, x, true);
+    // With nothing left to open they just go on up, for the way out.
+    const n = b && !b.marks.length ? PHRASE : this.ward.n;
+    const fresh = tolled ? !b || b.tone < 0 || b.marks.length > 1 : b!.tone < 0;
+    const k = !fresh ? b!.tone : tolled ? Math.min(n - 1, this.sung++) : this.over++ % PHRASE;
+    if (b) b.tone = k;
+    audio.ring(k, n, x, tolled || fresh, give);
+  }
+
+  /** How much of a bounce there is in a bell: all of it, once it has had its rest. */
+  private spring(b: Bell): number {
+    if (b.rest <= 0 || b.letter || b.of === "road") return 1;
+    return Math.max(REST.least, 1 - 0.55 * Math.min(1, b.rest / REST.fight));
   }
 
   /** A note leaves for its place in the scene. That is in the window, so the note is too. */
   private fly(x: number, y: number, i: number): void {
     const [sx, sy] = [x - this.cam.x, y - this.cam.y];
-    this.fx.flyers.push({ x: sx, y: sy, sx, sy, t: 0, delay: 0, bend: (sx - this.organ.spots[i][0]) * 0.25, lane: i });
+    this.fx.flyers.push({ x: sx, y: sy, sx, sy, t: 0, delay: 0, bend: (sx - this.organ.spots[i][0] - this.organ.dx) * 0.25, lane: i });
   }
 
   /** One plate off him. */
@@ -751,7 +792,19 @@ export class Game {
       this.arena.open(b.gives!);
       this.fx.ring(b.x, b.y, 24, 130, this.ward.hue, 6, 0.4);
       this.fx.burst(b.x, b.y, 8, this.ward.hue, 360);
-    } else if (did === "beads") this.fx.burst(b.x, b.y + 30, 3, this.ward.hue, 200, Math.PI / 2, 0.8);
+    } else if (did === "runs") audio.zip(b.x - this.cam.x);
+    else if (did === "beads") {
+      // The outermost layer goes, a petal at a time, and there is the next one.
+      const hue = LEFT[b.beads];
+      const n = PETALS[b.beads];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + 0.3;
+        this.fx.chunk(b.x + Math.cos(a) * 30, b.y + Math.sin(a) * 30, a, 260 + (i % 3) * 70, 22, 17, hue);
+      }
+      this.fx.ring(b.x, b.y, 30, 96, hue, 6, 0.3);
+      this.fx.shake(3, 0, 1);
+      audio.husk(b.x - this.cam.x);
+    }
   }
 
   /** A floor that will not take much more of this. */
@@ -761,7 +814,9 @@ export class Game {
     s.dipV += 220;
     fx.burst(p.x, s.y, 8, this.theme.slab, 420, -Math.PI / 2, 1.2);
     fx.shake(5, 0, 1);
-    audio.thud();
+    audio.drum(s.hits, p.x - this.cam.x);
+    // The lowest layer of it.
+    if (s.hits) for (let x = s.x + 20; x < s.x + s.w; x += 38) fx.chunk(x, s.y + s.h + s.hits * 11, Math.PI / 2 + (Math.random() - 0.5), 60 + Math.random() * 160, 30, 12, LEFT[s.hits]);
     if (s.hits) return;
     this.arena.slabs = this.arena.slabs.filter((q) => q !== s);
     // And whatever was running about on it.
@@ -936,7 +991,8 @@ export class Game {
       const e = f.t * f.t;
       if (home) {
         const i = f.lane as number;
-        const [hx, hy] = this.organ.spots[i] ?? [500, 400];
+        const { spots: at, dx, dy } = this.organ;
+        const [hx, hy] = at[i] ? [at[i][0] + dx, at[i][1] + dy] : [500, 400];
         f.x = f.sx + (hx - f.sx) * e + Math.sin(f.t * Math.PI) * f.bend;
         f.y = f.sy + (hy - f.sy) * e - Math.sin(f.t * Math.PI) * 50;
         if (f.t >= 1) {
@@ -1019,7 +1075,8 @@ export class Game {
     if (pipe && p.hurt(p.x, p.y - 60)) return;
     for (const f of this.foes) if (stings(f, p.x, p.y, h) && p.hurt(f.x, f.y)) return;
     for (const s of this.shots) {
-      if (s.mode === "struck") continue;
+      // Yours, or not down yet, or stuck fast.
+      if (s.mode === "struck" || s.mode === "hang" || s.mode === "stuck") continue;
       if (near(s.x, s.y, s.r * 0.75, box) && p.hurt(s.x, s.y)) {
         // His points go on their way; they are still his.
         if (s.kind !== "point") s.alive = false;
@@ -1207,10 +1264,25 @@ export class Game {
     }
     fx.streaks.length = 0;
     this.arena.shift(dx, dy);
+    for (const o of [this.organ, this.organWas]) {
+      if (!o) continue;
+      o.home.x += dx;
+      o.home.y += dy;
+    }
   }
 
   /** The window follows along the road and nowhere else. It never zooms, and it never turns. */
   private anchor = { x: 0, y: 0 };
+  /** Where the window goes on the road, for somebody at `q` who last touched something at `foot`. */
+  private seeFrom(q: { x: number; y: number }, foot = q.y): { x: number; y: number } {
+    const { dx, dy } = this.road!.path;
+    let [x, y] = [0, 0];
+    if (dx) x = dx > 0 ? Math.max(0, Math.min(SIDE, q.x - 360)) : Math.min(0, Math.max(-SIDE, q.x - 600));
+    if (dy < 0) y = Math.min(0, Math.max(-SIDE, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
+    if (dy > 0) y = Math.max(0, Math.min(SIDE, q.y - 300));
+    return { x, y };
+  }
+
   private stepCam(): void {
     const { cam, player: p, road } = this;
     cam.px = cam.x;
@@ -1218,18 +1290,19 @@ export class Game {
     let x = 0;
     let y = 0;
     if (road) {
-      const { dx, dy } = road.path;
       // Hold on the last thing they stood on or bounced off, not on them: a window that bobs is a window you
       // can't aim through. It only follows the body itself when that is about to leave.
       if (p.ground) this.anchor = { x: p.x, y: p.y };
-      const a = this.anchor;
-      if (dx) x = dx > 0 ? Math.max(0, Math.min(SIDE, p.x - 360)) : Math.min(0, Math.max(-SIDE, p.x - 600));
-      if (dy < 0) y = Math.min(0, Math.max(-SIDE, Math.max(p.y - 760, Math.min(p.y - 260, a.y - 690))));
-      if (dy > 0) y = Math.max(0, Math.min(SIDE, p.y - 300));
+      ({ x, y } = this.seeFrom(p, this.anchor.y));
     }
     const k = 1 - Math.exp(-(road ? 7 : 4.5) * DT);
     cam.x += (x - cam.x) * k;
     cam.y += (y - cam.y) * k;
+    for (const o of [this.organ, this.organWas]) {
+      if (!o) continue;
+      o.dx = (o.home.x - cam.x) * FAR;
+      o.dy = (o.home.y - cam.y) * FAR;
+    }
     if (road || !this.littered) return;
     if (Math.hypot(cam.x, cam.y) < 0.6) {
       cam.x = cam.y = 0;
