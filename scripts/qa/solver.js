@@ -49,7 +49,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       time: g.time,
       run: g.run,
       notes: g.notes,
-      sparks: g.sparks,
+      sparks: g.backdrop.sparks,
       buffer: copy(input.buffer),
       held: copy(input.held),
       latched: copy(input.latched),
@@ -86,11 +86,11 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.time = s.time;
     g.run = s.run;
     g.notes = s.notes;
-    g.sparks = s.sparks;
+    g.backdrop.sparks = s.sparks;
     for (const k of ["buffer", "held", "latched", "scripted"]) Object.assign(input[k], s[k]);
     g.clock.hold = 0;
     g.fx.clear();
-    g.word = g.wipe = null;
+    g.word = g.backdrop.wipe = null;
   };
 
   const { plan: path } = g.road;

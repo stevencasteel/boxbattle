@@ -239,7 +239,7 @@ export class Shears implements Hazard {
 
   struck(at: Pt): void {
     this.kick = 1;
-    this.g.fx.burst(at.x, at.y, 6, this.g.theme.text, 480, -Math.PI / 2, 1);
+    this.g.fx.burst(at.x, at.y, 6, this.g.backdrop.theme.text, 480, -Math.PI / 2, 1);
   }
 
   shift(dx: number, dy: number): void {
@@ -345,7 +345,7 @@ export class Punch implements Hazard {
     g.wind.push(x, y, 0, 900, 300);
     if (!g.pierce(x, y, PUNCH.half)) return;
     this.chad = { x, y: y + 14, vy: 60, a: 0 };
-    for (const d of [-1, 1]) g.fx.burst(x + d * PUNCH.half, y, 7, g.theme.text, 360, -Math.PI / 2 + d * 0.7, 0.5);
+    for (const d of [-1, 1]) g.fx.burst(x + d * PUNCH.half, y, 7, g.backdrop.theme.text, 360, -Math.PI / 2 + d * 0.7, 0.5);
   }
 
   /** The part of it that comes down. */

@@ -190,8 +190,8 @@ export class Bowstring {
     this.shiver(0.45 + 0.55 * draw);
     p.fling(nx * v, ny * v);
     const [x, y] = this.at(this.u, this.sag);
-    fx.burst(x, y, 4 + Math.round(draw * 6), g.theme.text, 420, Math.atan2(ny, nx), 0.5);
-    fx.ring(x, y, 10, 60 + 70 * draw, g.theme.lit, 5, 0.3);
+    fx.burst(x, y, 4 + Math.round(draw * 6), g.backdrop.theme.text, 420, Math.atan2(ny, nx), 0.5);
+    fx.ring(x, y, 10, 60 + 70 * draw, g.backdrop.theme.lit, 5, 0.3);
     fx.shake(4 + 7 * draw, nx, ny);
     g.clock.freeze(0.035 + 0.045 * draw);
     g.wind.push(p.x, p.y, nx * 1000, ny * 1000, 260);

@@ -10,7 +10,8 @@ import { stretch, type Ctx } from "@/art/paper/pen";
 
 /** How he is standing, this instant. */
 function posed(g: Game): Figure {
-  const { king: k, theme: th } = g;
+  const { king: k } = g;
+  const { theme: th } = g.backdrop;
   const planning = k.warning !== null || k.pipes.some((p) => p.t < p.warn);
   return {
     form: k.form,
@@ -52,7 +53,8 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
 
 /** The bits of thread and tape that he trails about. Behind him, so that they only show where they stick out. */
 function dangling(ctx: Ctx, g: Game): void {
-  const { king: k, theme: th } = g;
+  const { king: k } = g;
+  const { theme: th } = g.backdrop;
   ctx.lineCap = "round";
   for (const [j, { strand: q }] of k.scraps.entries()) {
     ctx.strokeStyle = css(th.field);
@@ -117,6 +119,6 @@ export function core(ctx: Ctx, g: Game, alpha: number): void {
   ctx.closePath();
   ctx.fillStyle = css(BLOOD, 0.3);
   ctx.fill();
-  eyes(ctx, 0, -h / 2, (c.sq * c.size) / 40, c.lookX, c.lookY, c.open, g.theme.field);
+  eyes(ctx, 0, -h / 2, (c.sq * c.size) / 40, c.lookX, c.lookY, c.open, g.backdrop.theme.field);
   ctx.restore();
 }

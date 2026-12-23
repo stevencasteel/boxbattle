@@ -119,7 +119,8 @@ export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t:
 
 /** Off, along whatever that was. */
 export function launch(k: King, a: number): void {
-  const { fx, theme, wind } = k.g;
+  const { fx, wind } = k.g;
+  const { theme } = k.g.backdrop;
   k.steer = null;
   wind.push(k.x, k.y, Math.cos(a) * 1100, Math.sin(a) * 1100, 300);
   // Everything that isn't stuck down is left behind for a moment.
@@ -335,7 +336,8 @@ export function* roll(k: King): Script {
       if (beat < 1) return;
       beat = 0;
       audio.rumble(t * 0.5);
-      if (g.arena.groundAt(k.x) !== null) g.fx.burst(k.x - way * 20, FLOOR, 4, g.theme.text, 260 + 240 * t, Math.PI / 2 + way * 1.35, 0.4);
+      if (g.arena.groundAt(k.x) !== null)
+        g.fx.burst(k.x - way * 20, FLOOR, 4, g.backdrop.theme.text, 260 + 240 * t, Math.PI / 2 + way * 1.35, 0.4);
     },
     0.7
   );
@@ -356,7 +358,7 @@ export function* roll(k: King): Script {
     if (beat >= 1) {
       beat = 0;
       audio.rumble(1);
-      if (g.arena.groundAt(x) !== null) g.fx.burst(x - way * k.r * 0.4, FLOOR, 4, g.theme.text, 380, Math.PI / 2 + way * 1.3, 0.5);
+      if (g.arena.groundAt(x) !== null) g.fx.burst(x - way * k.r * 0.4, FLOOR, 4, g.backdrop.theme.text, 380, Math.PI / 2 + way * 1.3, 0.5);
     }
     yield;
   }
@@ -366,7 +368,7 @@ export function* roll(k: King): Script {
   k.stTo = 0;
   k.spinV = -way * 5;
   g.fx.shake(12, way, 0);
-  g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
+  g.fx.burst(way > 0 ? R : L, k.y, 11, g.backdrop.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
   g.quake(k.x, 0.8);
   g.clock.freeze(0.05);
   audio.slam();
@@ -391,7 +393,7 @@ export function* saw(k: King): Script {
     if (beat < 1) return;
     beat = 0;
     audio.grind(hard);
-    g.fx.burst(x, y, 3 + Math.round(3 * hard), g.theme.text, 300 + 320 * hard, a, 0.35);
+    g.fx.burst(x, y, 3 + Math.round(3 * hard), g.backdrop.theme.text, 300 + 320 * hard, a, 0.35);
   };
   yield* warn(
     k,
@@ -440,7 +442,7 @@ export function* saw(k: King): Script {
   k.axis = 0;
   k.st = -0.3;
   g.fx.shake(12, way, 0);
-  g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
+  g.fx.burst(way > 0 ? R : L, k.y, 11, g.backdrop.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
   g.quake(k.x, 0.7);
   g.clock.freeze(0.05);
   audio.slam();
@@ -627,7 +629,7 @@ export function* lunge(k: King, times: number): Script {
       const ny = k.y + k.vy * DT;
       if (nx < L + pad || nx > R - pad || ny < T + pad || ny > FLOOR - pad) {
         g.fx.shake(10, Math.cos(a), Math.sin(a));
-        g.fx.burst(clamp(nx, L, R), clamp(ny, T, FLOOR), 9, g.theme.slab, 360, a + Math.PI, 1);
+        g.fx.burst(clamp(nx, L, R), clamp(ny, T, FLOOR), 9, g.backdrop.theme.slab, 360, a + Math.PI, 1);
         g.quake(k.x, 0.6);
         // Flat against whatever stopped him.
         k.axis = ny > FLOOR - pad || ny < T + pad ? Math.PI / 2 : 0;

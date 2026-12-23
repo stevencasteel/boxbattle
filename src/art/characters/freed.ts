@@ -11,7 +11,7 @@ import { isDay } from "@/art/scenery/scenery";
 
 /** Little squares, just let out of whatever they had been folded into. Drawn in front of the king. */
 export function kin(ctx: Ctx, g: Game, alpha: number): void {
-  const gap = mix(g.theme.field, g.theme.wall, 0.6);
+  const gap = mix(g.backdrop.theme.field, g.backdrop.theme.wall, 0.6);
   // The late one is the last to be drawn, and the first of them is in front.
   for (let i = g.freed.all.length; i--; ) {
     const k = g.freed.all[i];
@@ -34,7 +34,7 @@ function opening(ctx: Ctx, k: Little, alpha: number, gap: RGB): void {
 
 /** One of them, and the creases it will always have. */
 function square(ctx: Ctx, g: Game, k: Little, alpha: number, gap: RGB): void {
-  const day = isDay(g.theme);
+  const day = isDay(g.backdrop.theme);
   const back = k.doing === "walking" && k.place % 2 === 1;
   const h = HALF * (back ? 0.88 : 1);
   ctx.save();

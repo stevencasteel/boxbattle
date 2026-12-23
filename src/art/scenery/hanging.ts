@@ -914,7 +914,7 @@ function step(g: Game, th: Theme, v: Look): Thing[] {
   let rig = rigs.get(th);
   if (!rig) {
     // As if it had been hanging there for a while.
-    for (const old of rigs.keys()) if (old !== g.theme && old !== g.wipe?.from) rigs.delete(old);
+    for (const old of rigs.keys()) if (old !== g.backdrop.theme && old !== g.backdrop.wipe?.from) rigs.delete(old);
     rig = { things: RIGS.get(th)!(), time: g.time - 3, cx: v.cx, cy: v.cy };
     rigs.set(th, rig);
   }

@@ -16,7 +16,7 @@ import { traceLetter } from "@/game/story/wordmark";
 /** Bells, and the letters, which are bells. */
 
 function letter(ctx: Ctx, g: Game, b: Bell): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   ctx.save();
   ctx.translate(b.x, b.y - b.lift + b.h / 2);
   ctx.rotate(b.a);
@@ -72,7 +72,7 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
 
 /** Somewhere it goes next, and after that. */
 function rail(ctx: Ctx, g: Game, b: Bell): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const { hue } = g.ward;
   const stops = b.rail!;
   ctx.lineCap = "round";
@@ -173,7 +173,7 @@ interface Coat {
 }
 
 function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full, ebb }: Coat): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const day = isDay(th);
   const low = day ? BONE : INK;
   ctx.save();
@@ -425,7 +425,7 @@ function arc(ctx: Ctx, th: Theme, b: Bell): void {
 
 export function bells(ctx: Ctx, g: Game, v: View): void {
   rigs(ctx, g, v);
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const { hue } = g.ward;
   const day = isDay(th);
   for (const b of g.arena.bells) {

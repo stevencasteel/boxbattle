@@ -9,12 +9,13 @@ import { type Ctx } from "@/art/paper/pen";
 
 /** In the wall above the window: your four edges, and the four sides of the world. No words. */
 export function hud(ctx: Ctx, g: Game): void {
-  if (g.scene === "ending" || g.scene === "home" || g.scene === "done" || (g.scene === "intro" && g.wipe)) return;
-  const { theme: th, player: p } = g;
+  if (g.scene === "ending" || g.scene === "home" || g.scene === "done" || (g.scene === "intro" && g.backdrop.wipe)) return;
+  const { player: p } = g;
+  const { theme: th } = g.backdrop;
   ctx.save();
   ctx.translate(L + 13, 20);
   // On a nail and a thread, like the rest of it.
-  const string = css(mix(g.wall, th.text, 0.5));
+  const string = css(mix(g.backdrop.wall, th.text, 0.5));
   ctx.fillStyle = string;
   ctx.fillRect(-0.75, -24, 1.5, 14);
   ctx.rotate(p.invuln > 0.6 && p.invuln < 9 ? Math.sin(g.time * 22) * 0.16 : Math.sin(g.time * 1.1) * 0.02);
@@ -41,7 +42,7 @@ export function hud(ctx: Ctx, g: Game): void {
   ctx.fillRect(-0.75, -24, 1.5, 14);
   ctx.lineWidth = 3;
   ctx.lineCap = "square";
-  ctx.strokeStyle = css(mix(g.wall, th.text, 0.22));
+  ctx.strokeStyle = css(mix(g.backdrop.wall, th.text, 0.22));
   ctx.strokeRect(-h, -h, h * 2, h * 2);
   ctx.strokeStyle = css(th.text);
   ctx.beginPath();
@@ -65,7 +66,7 @@ const DROP = 1;
  * and one that is finished with breaks across the middle and comes down.
  */
 function health(ctx: Ctx, g: Game): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const { bars } = FIGHTS[g.fight];
   const { hue } = g.ward;
   const gap = 12;
@@ -75,7 +76,7 @@ function health(ctx: Ctx, g: Game): void {
   const solid = g.exposed ? 0 : g.shield;
   const lost = g.snapped < DROP ? Math.ceil(g.hp / per - 0.01) : -1;
   const knock = Math.exp(-g.snapped * 3.2) * Math.sin(g.snapped * 21);
-  const thread = css(mix(g.wall, th.text, 0.5));
+  const thread = css(mix(g.backdrop.wall, th.text, 0.5));
   const shape = (a: number, b: number) => {
     // Cut on the slant, like the ends of a ribbon.
     ctx.beginPath();
@@ -102,16 +103,16 @@ function health(ctx: Ctx, g: Game): void {
     for (const u of [0.12, 0.88]) ctx.fillRect(u * w - 0.75, -30, 1.5, cut + 4);
     if (now > 0) {
       shape(0, 1);
-      ink(ctx, mix(g.wall, th.text, 0.16), 0.3);
+      ink(ctx, mix(g.backdrop.wall, th.text, 0.16), 0.3);
       if (was > now + 0.002) {
         shape(now, was);
         ctx.fillStyle = css(BONE);
         ctx.fill();
       }
       shape(0, now);
-      ink(ctx, mix(RED, mix(g.wall, hue, 0.22), solid * 0.42), 0.45);
+      ink(ctx, mix(RED, mix(g.backdrop.wall, hue, 0.22), solid * 0.42), 0.45);
       shape(0, 1);
-      ctx.strokeStyle = css(mix(mix(g.wall, th.text, 0.4), hue, solid), 0.5 + solid * 0.5);
+      ctx.strokeStyle = css(mix(mix(g.backdrop.wall, th.text, 0.4), hue, solid), 0.5 + solid * 0.5);
       ctx.lineWidth = 1.5 + solid * 1.2;
       ctx.stroke();
     }

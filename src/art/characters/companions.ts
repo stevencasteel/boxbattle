@@ -7,7 +7,8 @@ import { scraps } from "@/art/overlay/scraps";
 
 /** The six: on a thread behind you, on their way to it, and what they were for. Drawn just behind you. */
 export function faces(ctx: Ctx, g: Game, _alpha: number): void {
-  const { companions: f, theme: th } = g;
+  const { companions: f } = g;
+  const { theme: th } = g.backdrop;
   scraps(ctx, g);
   carton(ctx, g, f.carton);
   const { tail } = f;

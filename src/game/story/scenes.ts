@@ -32,7 +32,7 @@ export function* intro(g: Game, x: number, y: number): Script {
     if (b.letter)
       b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, va: (Math.random() - 0.5) * 7 };
   }
-  g.setTheme(act.theme, x, y);
+  g.backdrop.change(act.theme, x, y);
   // Up into the roof, to put something on.
   fx.streaks.push({ x0: x, y0: y, x1: x, y1: T - 60, life: 1.6, color: RED });
   fx.burst(x, y, 7, RED, 260, -Math.PI / 2, 0.6);
@@ -97,7 +97,7 @@ function* unfold(g: Game, gap: number): Script {
   king.spin = 0;
   king.s = king.sTo = 1;
   king.sv = 1.2;
-  fx.burst(x, FLOOR, 5, g.theme.slab, 200, -Math.PI / 2, 1.3);
+  fx.burst(x, FLOOR, 5, g.backdrop.theme.slab, 200, -Math.PI / 2, 1.3);
 }
 
 function thump(g: Game, x: number, i: number): void {
@@ -168,7 +168,7 @@ export function* change(g: Game): Script {
   const act = FIGHTS[g.fight];
   yield* reel(g);
   yield* REMAKING[g.fight]!(g);
-  g.setTheme(act.theme, king.x, king.y);
+  g.backdrop.change(act.theme, king.x, king.y);
   arena.morph(act.layout, false);
   arena.hang(rack(act.wards[0], act.mood), false, 0.7);
   king.setFight(g.fight, 1);
@@ -176,7 +176,7 @@ export function* change(g: Game): Script {
   king.flourish();
   if (transformation.skin) transformation.skin.fade = 0.01;
   transformation.dimTo = 0;
-  fx.ring(king.x, king.y, king.r, 520, g.theme.text, 14, 0.7);
+  fx.ring(king.x, king.y, king.r, 520, g.backdrop.theme.text, 14, 0.7);
   fx.shake(12);
   g.quake(500, 1);
   audio.slam();
@@ -276,7 +276,7 @@ export function* flee(g: Game): Script {
   g.clock.freeze(0.09);
   audio.slam();
   g.quake(king.x, 1.2);
-  fx.burst(king.x, king.y, 26, g.theme.slab, 620, Math.atan2(-dy, -dx), 1.3);
+  fx.burst(king.x, king.y, 26, g.backdrop.theme.slab, 620, Math.atan2(-dy, -dx), 1.3);
   for (let i = 0; i < 7; i++)
     fx.chunk(
       king.x + (Math.random() - 0.5) * 160 * Math.abs(dy),
@@ -285,11 +285,11 @@ export function* flee(g: Game): Script {
       420,
       46,
       34,
-      g.theme.slab
+      g.backdrop.theme.slab
     );
-  fx.ring(king.x, king.y, 30, 380, g.theme.text, 14, 0.6);
+  fx.ring(king.x, king.y, 30, 380, g.backdrop.theme.text, 14, 0.6);
   g.lay(side);
-  g.setTheme(themes[0], king.x, king.y);
+  g.backdrop.change(themes[0], king.x, king.y);
   g.player.invuln = 0.6;
   king.free = true;
   king.spinV = 0.35;
@@ -316,7 +316,7 @@ export function* corner(g: Game): Script {
 function* presents(g: Game): Script {
   const { king, fx } = g;
   yield* wait(0.5);
-  g.setTheme(FIGHTS[g.fight].theme, king.x, king.y);
+  g.backdrop.change(FIGHTS[g.fight].theme, king.x, king.y);
   audio.slam();
   fx.shake(10);
   g.quake(500, 1);
@@ -358,7 +358,7 @@ function* waits(g: Game): Script {
   king.y = king.py = king.ty;
   king.vx = king.vy = 0;
   king.spinV = 13;
-  g.setTheme(FIGHTS[g.fight].theme, king.x, king.y);
+  g.backdrop.change(FIGHTS[g.fight].theme, king.x, king.y);
   transformation.dimTo = 0.62;
   for (let t = 0; t < 2.1; t += DT) {
     king.spinV += (4 - king.spinV) * 0.012;
@@ -403,7 +403,7 @@ export function* collapse(g: Game): Script {
   fx.burst(king.x, SPIKE_Y, 26, BLOOD, 700, -Math.PI / 2, 1.1);
   // And there is nothing under you either.
   g.lay(2);
-  g.setTheme(DOWNWARD, king.x, SPIKE_Y);
+  g.backdrop.change(DOWNWARD, king.x, SPIKE_Y);
   p.invuln = 0.8;
   g.go("road");
 }
@@ -413,7 +413,7 @@ export function* ending(g: Game): Script {
   const { player: p, king, arena } = g;
   if (!g.core) g.square(king.x, Math.min(king.y, 700));
   const c = g.core!;
-  g.setTheme(THEMES.light, p.x, p.y);
+  g.backdrop.change(THEMES.light, p.x, p.y);
   audio.still();
   p.invuln = 99;
   while (p.heal());

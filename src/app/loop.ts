@@ -68,7 +68,7 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
 
   let painted = "";
   const page = () => {
-    const wall = css(game.wall);
+    const wall = css(game.backdrop.wall);
     if (wall === painted) return;
     painted = wall;
     document.documentElement.style.setProperty("--wall", wall);

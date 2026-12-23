@@ -137,7 +137,8 @@ export class Hypercube {
 
   private land(): void {
     const { g } = this;
-    const { king, fx, theme } = g;
+    const { king, fx } = g;
+    const { theme } = g.backdrop;
     if (!king.live) return;
     king.stagger(UNDER);
     king.axis = Math.PI / 2;

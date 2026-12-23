@@ -214,7 +214,7 @@ export class Freed {
       const b = k.bell;
       k.bell = null;
       // It may have been taken down while they were on their way.
-      if (this.g.arena.bells.includes(b) && this.g.chime(b)) this.g.fx.ring(b.x, b.y, 18, 46, this.g.theme.text, 3, 0.3);
+      if (this.g.arena.bells.includes(b) && this.g.chime(b)) this.g.fx.ring(b.x, b.y, 18, 46, this.g.backdrop.theme.text, 3, 0.3);
       this.sit(k);
     } else if (k.seat) {
       const [x, y] = this.at(k.seat);

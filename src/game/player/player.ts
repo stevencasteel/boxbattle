@@ -281,7 +281,7 @@ export class Player {
     if (dy > 0) this.dropT = P.dashTime;
     if (Math.abs(dx) > Math.abs(dy)) this.squash(1.4, 0.68);
     else this.squash(0.7, 1.36);
-    fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.theme.player });
+    fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.backdrop.theme.player });
     this.roll = 0;
     this.g.clock.freeze(0.035);
     this.g.wind.push(this.x - dx * 40, this.y - dy * 40, dx * 900, dy * 900, 200);
@@ -318,7 +318,7 @@ export class Player {
       this.hasDouble = false;
       this.rollV = this.face;
       this.roll = -TAU * this.face;
-      this.g.fx.ring(this.x, this.y + 20, 8, 34, this.g.theme.text, 3, 0.22);
+      this.g.fx.ring(this.x, this.y + 20, 8, 34, this.g.backdrop.theme.text, 3, 0.22);
     } else {
       this.g.dust(this.x - (wall ? this.wallN * 20 : 0), this.y + (wall ? 0 : 20), 5);
     }
@@ -427,7 +427,7 @@ export class Player {
     this.wince = 0.34;
     this.shut = 0.45;
     this.roll = 0;
-    fx.burst(this.x, this.y, 12, this.g.theme.playerEdge, 460);
+    fx.burst(this.x, this.y, 12, this.g.backdrop.theme.playerEdge, 460);
     fx.shake(12);
     this.g.clock.freeze(0.11);
     audio.hurt();
@@ -540,7 +540,7 @@ export class Player {
     this.lean += (want - this.lean) * Math.min(1, 16 * dt);
     if (this.ground && ax * this.vx < -80 && Math.random() < 0.4) g.dust(this.x + Math.sign(this.vx) * 16, this.y + 20, 1);
     if (this.onWall && this.vy > 40 && Math.random() < 0.2)
-      g.fx.burst(this.x + this.onWall * 20, this.y - 14, 1, g.theme.slab, 90, -Math.PI / 2, 0.6, 300);
+      g.fx.burst(this.x + this.onWall * 20, this.y - 14, 1, g.backdrop.theme.slab, 90, -Math.PI / 2, 0.6, 300);
 
     if (this.roll) {
       this.roll += this.rollV * 17 * dt;

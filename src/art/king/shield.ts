@@ -63,7 +63,8 @@ function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
 
 /** One of them, its middle at (0, 0) and its outside upwards. */
 function piece(ctx: Ctx, { g, far, half, size }: Ring, a: number, c: RGB, k = 1): void {
-  const { theme: th, ward: w } = g;
+  const { ward: w } = g;
+  const { theme: th } = g.backdrop;
   const dark = mix(th.field, th.wall, 0.6);
   const [y, wide] = [far * k, half * lerp(0.8, 1, k)];
   const arc = (from: number, thick: number, color: string) => {
@@ -119,7 +120,7 @@ function lying(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.translate(x + shiver * 1.6, y - sag - Math.abs(shiver) * 3);
   ctx.rotate(p.a + turn * p.creep ** 2 + shiver * 0.06);
   if (p.rattle) halo(ctx, 0, 0, 90, g.ward.hue, 0.3);
-  piece(ctx, ring, a, mix(g.ward.hue, g.theme.field, p.rattle ? 0.05 : 0.38));
+  piece(ctx, ring, a, mix(g.ward.hue, g.backdrop.theme.field, p.rattle ? 0.05 : 0.38));
   ctx.restore();
 }
 
@@ -133,7 +134,7 @@ function creeping(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.globalAlpha *= clamp(0.25 + p.creep * 0.75) * clamp(p.creep * 6);
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2 + Math.sin(g.time * 24) * 0.05 * p.creep);
-  piece(ctx, ring, a, mix(g.ward.hue, g.theme.field, 0.4 * (1 - p.creep)), near);
+  piece(ctx, ring, a, mix(g.ward.hue, g.backdrop.theme.field, 0.4 * (1 - p.creep)), near);
   ctx.restore();
 }
 

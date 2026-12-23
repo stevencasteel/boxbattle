@@ -159,7 +159,8 @@ function opening(ctx: Ctx, at: (a: number, b: number, h: number) => [number, num
 
 /** Whoever is in there, as far down as the front of it lets you see. */
 function head(ctx: Ctx, g: Game, c: Carton, q: Guest, mine: boolean): void {
-  const { theme: th, player: p } = g;
+  const { player: p } = g;
+  const { theme: th } = g.backdrop;
   ctx.save();
   const k = c.size / 94;
   ctx.translate((q.x - 2) * k, -c.size * 0.9 - (easeOut(clamp(q.up)) * 43 + (q.up - clamp(q.up)) * 60 - 24) * k);

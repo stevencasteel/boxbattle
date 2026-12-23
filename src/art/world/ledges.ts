@@ -15,7 +15,7 @@ import { isDay } from "@/art/scenery/scenery";
 
 /** What is left to do, hung on the thing it will open. They go out as the scene fills up. */
 function ring(ctx: Ctx, g: Game, x: number, y: number, w: Ward, r: number): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   halo(ctx, x, y, r * 2.6, w.hue, 0.26 + 0.05 * Math.sin(g.time * 2.4));
   const size = Math.min(26, (r * 5.4) / w.n);
   for (let i = 0; i < w.n; i++) {
@@ -121,7 +121,7 @@ function promise(ctx: Ctx, th: Theme, hue: RGB, x: number, y: number, w: number,
 
 /** A skin stretched over a hole, and how much more of this it will take. */
 function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const hue = LEFT[s.hits - 1];
   // One more layer hanging under it for each strike after the next, with a scalloped edge.
   for (let i = s.hits - 1; i > 0; i--) {
@@ -206,7 +206,8 @@ function sheet(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
 }
 
 export function slabs(ctx: Ctx, g: Game, v: View): void {
-  const { theme: th, lock } = g;
+  const { lock } = g;
+  const { theme: th } = g.backdrop;
   for (const s of g.arena.slabs) {
     // Drawn with what turns it.
     if (s.id === "page" || s.id === "net") continue;
@@ -288,7 +289,7 @@ export function trail(ctx: Ctx, g: Game, v: View): void {
   const { plan, leg } = g.road!;
   if (plan.dy > 0) return;
   const stops = way(plan, leg);
-  ctx.fillStyle = css(g.theme.lit, 0.5);
+  ctx.fillStyle = css(g.backdrop.theme.lit, 0.5);
   for (let i = 1; i < stops.length; i++) {
     const [a, b] = [stops[i - 1], stops[i]];
     if (Math.hypot(b.x - a.x, b.y - a.y) > 330 || !seen(v, Math.min(a.x, b.x), b.y - 200, Math.abs(b.x - a.x), 400)) continue;

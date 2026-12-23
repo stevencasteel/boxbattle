@@ -39,7 +39,7 @@ function trace(ctx: Ctx, s: Bowstring, late = 0): void {
 
 /** A tuning peg in a cut-out bracket, leaning the way it is pulled. */
 function peg(ctx: Ctx, g: Game, s: Bowstring, end: 0 | 1, hue: RGB): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const [x, y] = s.at(end);
   const wall = x < L + 90 ? -1 : x > R - 90 && x < R + 60 ? 1 : 0;
   const pull = s.on ? s.sag / 74 : s.hum * Math.exp(-4 * s.since) * Math.cos(s.since * 62) * 0.5;
@@ -114,7 +114,8 @@ function aim(ctx: Ctx, th: Theme, dots: readonly [number, number][], k: number, 
 }
 
 function one(ctx: Ctx, g: Game, s: Bowstring): void {
-  const { theme: th, player: p } = g;
+  const { player: p } = g;
+  const { theme: th } = g.backdrop;
   const { hue } = g.ward;
   const lively = s.hum * Math.exp(-2.2 * s.since);
   const tight = s.on ? s.draw : 0;

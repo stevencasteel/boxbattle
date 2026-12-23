@@ -30,12 +30,13 @@ import { word } from "@/art/overlay/speech";
 import { sparklight, workshop } from "@/art/king/workshop";
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
-  const { fx, theme } = g;
+  const { fx } = g;
+  const { theme } = g.backdrop;
   fit(scale, theme);
   ready(g);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = css(g.wall);
+  ctx.fillStyle = css(g.backdrop.wall);
   ctx.fillRect(0, 0, SIZE, SIZE);
   const [sx, sy] = [fx.shakeX, fx.shakeY].map((v) => Math.round(v * scale) / scale);
   ctx.translate(sx, sy);
@@ -51,10 +52,10 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     ctx.fillRect(0, 0, SIZE, SIZE);
   }
   // With his shield off he is the only thing there is to look at.
-  if (g.dusk > 0.01) {
-    ctx.fillStyle = css(mix(theme.wall, INK, 0.6), 0.42 * g.dusk);
+  if (g.backdrop.dusk > 0.01) {
+    ctx.fillStyle = css(mix(theme.wall, INK, 0.6), 0.42 * g.backdrop.dusk);
     ctx.fillRect(0, 0, SIZE, SIZE);
-    if (g.king.here && !g.road) halo(ctx, g.king.x - cx, g.king.y - cy, 330, RED, 0.34 * g.dusk);
+    if (g.king.here && !g.road) halo(ctx, g.king.x - cx, g.king.y - cy, 330, RED, 0.34 * g.backdrop.dusk);
   }
   dimmed(ctx, g);
   // The window stays where it is. The world goes past behind it.
@@ -130,34 +131,34 @@ function looking(g: Game, cx: number, cy: number, sx: number, sy: number): Look 
   leanX += ((road ? 0 : (p.x - 500) / 460) - leanX) * k;
   leanY += ((road ? 0 : (p.y - 600) / 460) - leanY) * k;
   const long = road ? road.plan.long * (road.plan.dx + road.plan.dy) : 0;
-  return { cx, cy, ox: g.cam.gone.x, oy: g.cam.gone.y, time, sx, sy, nx: leanX, ny: leanY, up: g.staged, leaving: false, long };
+  return { cx, cy, ox: g.cam.gone.x, oy: g.cam.gone.y, time, sx, sy, nx: leanX, ny: leanY, up: g.backdrop.age, leaving: false, long };
 }
 /** The place being left folds away again. Not at the end: there the light only changes. */
 const from = (g: Game, th: Theme, v: Look): Look =>
-  g.wipe?.from !== th ? v : g.theme === THEMES.light ? { ...v, up: 99 } : { ...v, leaving: true };
+  g.backdrop.wipe?.from !== th ? v : g.backdrop.theme === THEMES.light ? { ...v, up: 99 } : { ...v, leaving: true };
 
 /** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
 function through(ctx: Ctx, g: Game, paint: (th: Theme) => void): void {
-  if (!g.wipe) {
-    paint(g.theme);
+  if (!g.backdrop.wipe) {
+    paint(g.backdrop.theme);
     return;
   }
-  const { x, y, r, from } = g.wipe;
+  const { x, y, r, from } = g.backdrop.wipe;
   paint(from);
   ctx.save();
   ctx.beginPath();
   if (r > 0) blob(ctx, x, y, r, 9, 3);
   ctx.clip();
-  paint(g.theme);
+  paint(g.backdrop.theme);
   ctx.restore();
 }
 
 /** Scenery is printed before anyone needs it, one sheet a frame, while there is something else to look at. */
 let printed: Theme | null = null;
 function ready(g: Game): void {
-  if (g.theme !== printed) {
-    printed = g.theme;
-    prepare(g.theme, ...next(g.theme));
+  if (g.backdrop.theme !== printed) {
+    printed = g.backdrop.theme;
+    prepare(g.backdrop.theme, ...next(g.backdrop.theme));
   }
   beat++;
   if (beat % 3 === 0 && reprint()) {
@@ -183,7 +184,7 @@ function room(ctx: Ctx, g: Game, th: Theme, look: Look): void {
   ctx.save();
   // The sky is too far away to be shaken.
   ctx.translate(-look.sx, -look.sy);
-  drawSky(ctx, th, g.sun);
+  drawSky(ctx, th, g.backdrop.sun);
   ctx.restore();
   drawSheet(ctx, th, "deep", look);
   drawSheet(ctx, th, "far", look);
@@ -217,7 +218,7 @@ const SUNLIT: RGB = [255, 251, 242];
 /** Light from it, falling across everything that isn't close. */
 function shafts(ctx: Ctx, g: Game, th: Theme): void {
   const day = isDay(th);
-  const strength = (day ? 0.2 : 0.085) * clamp(g.sun / 120 + 0.25);
+  const strength = (day ? 0.2 : 0.085) * clamp(g.backdrop.sun / 120 + 0.25);
   ctx.save();
   ctx.translate(SUN.x, SUN.y);
   for (let i = 0; i < 5; i++) {
@@ -235,7 +236,7 @@ function shafts(ctx: Ctx, g: Game, th: Theme): void {
 
 /** Dust, near and far. The near ones are out of focus and go by faster. */
 function motes(ctx: Ctx, g: Game, cx: number, cy: number, front: boolean): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const wrap = (v: number) => (((v % 1080) + 1080) % 1080) - 40;
   const color = isDay(th) ? mix(th.slab, BONE, 0.3) : mix(th.haze, BONE, 0.5);
   const n = front ? 9 : 30;
@@ -292,7 +293,7 @@ function surround(ctx: Ctx, g: Game, scale: number): void {
     q.fill(hole, "evenodd");
     depth = c;
   }
-  ctx.globalAlpha = isDay(g.theme) ? 0.3 : 0.8;
+  ctx.globalAlpha = isDay(g.backdrop.theme) ? 0.3 : 0.8;
   // There is none of it in the middle.
   const [e, k] = [Math.round(150 * scale), 1 / scale];
   const [w, h] = [depth.width, depth.height];
@@ -303,9 +304,9 @@ function surround(ctx: Ctx, g: Game, scale: number): void {
   ])
     ctx.drawImage(depth, x, y, dw, dh, x * k, y * k, dw * k, dh * k);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = css(g.wall);
+  ctx.fillStyle = css(g.backdrop.wall);
   ctx.fill(hole, "evenodd");
-  ctx.strokeStyle = css(mix(g.wall, g.theme.text, 0.2), 0.8);
+  ctx.strokeStyle = css(mix(g.backdrop.wall, g.backdrop.theme.text, 0.2), 0.8);
   ctx.lineWidth = 2;
   ctx.stroke(hole);
 }
@@ -354,7 +355,7 @@ function effects(ctx: Ctx, g: Game): void {
 }
 
 function flyers(ctx: Ctx, g: Game): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   for (const f of g.fx.flyers) {
     if (f.delay > 0) continue;
     if (f.hits) {
@@ -381,7 +382,7 @@ function flyers(ctx: Ctx, g: Game): void {
 }
 
 function shutters(ctx: Ctx, g: Game): void {
-  ctx.fillStyle = css(g.wall);
+  ctx.fillStyle = css(g.backdrop.wall);
   const h = SIZE - T;
   for (let i = 0; i < LANES; i++) {
     const t = clamp(g.shutter * 1.8 - (i / LANES) * 0.8);

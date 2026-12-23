@@ -10,12 +10,13 @@ import { Hazards } from "@/game/world/hazards";
 import { Freed } from "@/game/story/freed";
 import { Solids } from "@/game/court/solids";
 import { orb, point, stepShot, type Shot } from "@/game/court/shots";
+import { Backdrop } from "./backdrop";
 import { Camera } from "./camera";
 import { Clock } from "./clock";
 import { Fx } from "./fx";
 import { Input } from "@/game/player/input";
 import { King } from "@/game/king/king";
-import { BONE, BLOOD, RED, THEMES, mix, type RGB, type Theme } from "./palette";
+import { BONE, BLOOD, RED, THEMES, type RGB } from "./palette";
 import { ROADS, tally, type Lock, type RoadPlan } from "@/game/world/roads";
 import { Shield } from "@/game/king/shield";
 import { Player, type Dir } from "@/game/player/player";
@@ -142,6 +143,7 @@ export class Game {
   readonly input = new Input();
   readonly clock = new Clock();
   readonly cam = new Camera(this);
+  readonly backdrop = new Backdrop(this);
   readonly dice = new Dice(1);
   readonly fx = new Fx();
   readonly arena = new Arena();
@@ -163,14 +165,7 @@ export class Game {
 
   scene: Scene = "title";
   paused = false;
-  theme: Theme = THEMES.light;
-  /** Seconds this place has been here. */
-  staged = 99;
-  /** A theme change spreads as a circle; outside it is still the old one. */
-  wipe: { x: number; y: number; r: number; from: Theme } | null = null;
   word: Word | null = null;
-  /** The wall runs off the canvas and becomes the page, so its colour is shared with the document. */
-  wall: RGB = THEMES.light.wall;
 
   /** Strikes since the player last stood on something. */
   chain = 0;
@@ -210,8 +205,6 @@ export class Game {
   post: At = [730, 640];
   /** The light of the last bell is on its way to the last plate. */
   private breaking = false;
-  /** How far the room has gone dark round him, 0 to 1. */
-  dusk = 0;
   hp = 0;
   hpMax = 1;
   /** What the bar showed a moment ago. */
@@ -229,10 +222,6 @@ export class Game {
   /** Seconds you have been standing about. */
   private stood = 0;
   private quakes: { x: number; t: number; amp: number }[] = [];
-  /** Radius of the sun. It is as far away as he is. */
-  sun: number = SUN.near;
-  /** Pieces of him you have sent back to it. */
-  private sparks = 0;
   blaze = 0;
 
   time = 0;
@@ -350,7 +339,7 @@ export class Game {
   get focus(): { x: number; y: number } {
     if (this.core) return this.core;
     if (this.king.here) return this.king;
-    return this.scene === "title" ? { x: 500, y: WORDMARK.eyeY } : this.sunAt;
+    return this.scene === "title" ? { x: 500, y: WORDMARK.eyeY } : this.backdrop.sunAt;
   }
 
   get ward(): Ward {
@@ -453,13 +442,8 @@ export class Game {
     audio.solo(this.scene === "fight" && this.exposed);
   }
 
-  /** The sun hangs in the window, not in the world. */
-  private get sunAt(): { x: number; y: number } {
-    return { x: SUN.x + this.cam.x, y: SUN.y + this.cam.y };
-  }
-
   dust(x: number, y: number, n: number): void {
-    this.fx.burst(x, y, n, this.theme.slab, 200, -Math.PI / 2, 1.3, 500);
+    this.fx.burst(x, y, n, this.backdrop.theme.slab, 200, -Math.PI / 2, 1.3, 500);
   }
 
   say(text: string, life = 2.2, size = 48, y = 230, title = false): void {
@@ -559,22 +543,6 @@ export class Game {
     };
   }
 
-  setTheme(to: Theme, x: number, y: number): void {
-    if (to === this.theme) return;
-    this.wipe = { x: x - this.cam.x, y: y - this.cam.y, r: 0, from: this.theme };
-    this.theme = to;
-    this.staged = 0;
-    // Home doesn't leap out at anybody.
-    if (to !== THEMES.light) audio.popup();
-  }
-
-  private snapTheme(to: Theme): void {
-    this.staged = 99;
-    this.wipe = null;
-    this.theme = to;
-    this.wall = to.wall;
-  }
-
   // --- the frame ---------------------------------------------------------------------------------------------
 
   /** Returns how far between ticks the picture should be drawn. */
@@ -588,7 +556,6 @@ export class Game {
 
   tick(): void {
     this.time += DT;
-    this.staged += DT;
     this.snapped += DT;
     this.wind.update(DT);
     if (this.scene === "fight" || this.scene === "road") this.run += DT;
@@ -625,7 +592,6 @@ export class Game {
     this.stepFlyers();
     this.stepCore();
     this.fx.update(DT);
-    this.wall = mix(this.wall, this.theme.wall, 1 - Math.exp(-5 * DT));
 
     this.blaze = Math.max(0, this.blaze - DT);
     if (this.blaze === 0 && this.lit === this.ward.n && this.scene !== "fight" && !this.lock?.opens) this.rung = [];
@@ -641,7 +607,7 @@ export class Game {
     this.rise += (out - this.rise) * (1 - Math.exp(-5 * DT));
     for (const q of this.quakes) q.t += DT;
     this.quakes = this.quakes.filter((q) => q.t < 0.8);
-    this.sun += (this.sunSize() - this.sun) * (1 - Math.exp(-2.6 * DT));
+    this.backdrop.update();
     if (this.word) {
       const { word: w } = this;
       const [blow] = this.wind.at(w.x + this.cam.x, w.y + this.cam.y);
@@ -655,10 +621,6 @@ export class Game {
       if (w.t > w.life) this.word = null;
     }
     this.murmur();
-    if (this.wipe) {
-      this.wipe.r += (500 + this.wipe.r * 3.2) * DT;
-      if (this.wipe.r > 1500) this.wipe = null;
-    }
     if (this.scene === "title") this.wakeful();
     for (const s of this.fx.streaks) {
       if (this.player.dashing) {
@@ -853,7 +815,6 @@ export class Game {
     const { organ, organWas: old } = this;
     const { n } = organ.ward;
     organ.in += (1 - organ.in) * (1 - Math.exp(-3.4 * DT));
-    this.dusk += ((this.exposed ? 1 : 0) - this.dusk) * (1 - Math.exp(-(this.exposed ? 7 : 4) * DT));
     if (old) {
       old.in -= DT * 1.5;
       if (old.in <= 0) this.organWas = null;
@@ -874,16 +835,6 @@ export class Game {
       if (q.t > 0) continue;
       for (const way of [-1, 1]) this.wind.push(q.x + this.cam.x + way * 60, 820 + this.cam.y, way * 1700 * q.amp, -700 * q.amp, 1000);
     }
-  }
-
-  private sunSize(): number {
-    if (this.scene === "title" || this.scene === "done" || this.scene === "home") return SUN.near;
-    if (this.scene === "intro" && !this.king.here) return SUN.near;
-    const at = [...PHASES.map((p) => p.sun), 132, SUN.near];
-    const i = Math.floor(this.lap);
-    // On the way down it is you who brings it back.
-    if (i === 2 && this.road) return at[2] + (at[3] - at[2]) * Math.min(1, this.sparks / 10);
-    return at[i] + ((at[i + 1] ?? at[i]) - at[i]) * (this.lap - i);
   }
 
   // --- the melody ----------------------------------------------------------------------------------------------
@@ -1065,7 +1016,7 @@ export class Game {
         s.age = 0;
         s.vx = Math.cos(out) * 900;
         s.vy = Math.sin(out) * 900;
-        fx.ring(s.x, s.y, 14, 74, this.theme.player, 6, 0.28);
+        fx.ring(s.x, s.y, 14, 74, this.backdrop.theme.player, 6, 0.28);
         fx.shake(6, Math.cos(out), Math.sin(out));
         continue;
       }
@@ -1089,7 +1040,7 @@ export class Game {
     if (!bells.length) met.forEach((b, i) => this.balk(b, mutes[i]!, dir));
     if (drum) this.crack(drum);
     for (const w of wheels) this.spark(w, out);
-    if (bells.length && !bells[0].letter) fx.ring(bells[0].x, bells[0].y, 20, 62, this.theme.text, 3, 0.4);
+    if (bells.length && !bells[0].letter) fx.ring(bells[0].x, bells[0].y, 20, 62, this.backdrop.theme.text, 3, 0.4);
     if (!hitKing || !flying) king.calm();
     if (hitKing) {
       if (flying && !done) king.crowd();
@@ -1101,8 +1052,8 @@ export class Game {
         this.reply();
       }
     }
-    fx.burst(cx, cy, hitKing ? 7 + i : 5, this.theme.text, 420, out + Math.PI, 0.9);
-    if (this.scene !== "title") fx.ring(cx, cy, 6, 30 + i * 3, this.theme.text, 4, 0.16);
+    fx.burst(cx, cy, hitKing ? 7 + i : 5, this.backdrop.theme.text, 420, out + Math.PI, 0.9);
+    if (this.scene !== "title") fx.ring(cx, cy, 6, 30 + i * 3, this.backdrop.theme.text, 4, 0.16);
     for (const q of tolled) {
       if (fighting) this.send(q.x, q.y, q.i);
       else this.fly(q.x, q.y, q.i);
@@ -1229,7 +1180,7 @@ export class Game {
     const { player: p, fx } = this;
     s.hits--;
     s.dipV += 220;
-    fx.burst(p.x, s.y, 8, this.theme.slab, 420, -Math.PI / 2, 1.2);
+    fx.burst(p.x, s.y, 8, this.backdrop.theme.slab, 420, -Math.PI / 2, 1.2);
     fx.shake(5, 0, 1);
     audio.drum(s.hits, p.x - this.cam.x);
     // The lowest layer of it.
@@ -1248,8 +1199,8 @@ export class Game {
       return !rode;
     });
     for (let x = s.x + 24; x < s.x + s.w; x += 46)
-      fx.chunk(x, s.y + s.h / 2, Math.PI / 2 + (Math.random() - 0.5) * 1.6, 180 + Math.random() * 260, 46, 32, this.theme.slab);
-    fx.ring(p.x, s.y, 30, 260, this.theme.text, 8, 0.4);
+      fx.chunk(x, s.y + s.h / 2, Math.PI / 2 + (Math.random() - 0.5) * 1.6, 180 + Math.random() * 260, 46, 32, this.backdrop.theme.slab);
+    fx.ring(p.x, s.y, 30, 260, this.backdrop.theme.text, 8, 0.4);
     fx.shake(12, 0, 1);
     this.clock.freeze(0.07);
     audio.slam();
@@ -1299,7 +1250,7 @@ export class Game {
 
   private spark(w: Wheel, out: number): void {
     w.kick = 1;
-    this.fx.burst(w.x, w.y, 6, this.theme.text, 520, out + Math.PI, 1.1);
+    this.fx.burst(w.x, w.y, 6, this.backdrop.theme.text, 520, out + Math.PI, 1.1);
     this.fx.shake(5, Math.cos(out), Math.sin(out));
   }
 
@@ -1345,7 +1296,7 @@ export class Game {
     this.pulse.fill(1);
     fx.flash = 0.45;
     fx.ring(king.x, king.y, king.r * 1.4, 460, w.hue, 16, 0.6);
-    fx.ring(king.x, king.y, king.r, 260, this.theme.text, 8, 0.4);
+    fx.ring(king.x, king.y, king.r, 260, this.backdrop.theme.text, 8, 0.4);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * TAU;
       fx.chunk(
@@ -1355,7 +1306,7 @@ export class Game {
         420 + Math.random() * 300,
         24 + Math.random() * 22,
         18,
-        i % 3 ? w.hue : this.theme.text
+        i % 3 ? w.hue : this.backdrop.theme.text
       );
     }
     fx.shake(14);
@@ -1468,7 +1419,7 @@ export class Game {
     this.shield = 0;
     // The rest of him went with a bang. This just stops.
     fx.flash = 0.22;
-    fx.ring(king.x, king.y, king.r * 1.2, 300, this.theme.text, 3, 0.9);
+    fx.ring(king.x, king.y, king.r * 1.2, 300, this.backdrop.theme.text, 3, 0.9);
     this.clock.freeze(0.3);
     this.clock.slow(0.16, 0.5);
     king.hush();
@@ -1493,17 +1444,17 @@ export class Game {
   returned(s: Shot): void {
     const { king, fx } = this;
     const a = Math.atan2(s.vy, s.vx);
-    fx.burst(s.x, s.y, 18, this.theme.player, 620, a + Math.PI, 1);
+    fx.burst(s.x, s.y, 18, this.backdrop.theme.player, 620, a + Math.PI, 1);
     if (!king.live) {
       // Nobody to give it back to but the light.
-      this.sparks++;
-      fx.ring(s.x, s.y, 30, 260, this.theme.text, 6, 0.5);
+      this.backdrop.feed();
+      fx.ring(s.x, s.y, 30, 260, this.backdrop.theme.text, 6, 0.5);
       return;
     }
     king.struck(Math.cos(a), Math.sin(a), 5);
     king.stagger();
     fx.shake(12, Math.cos(a), Math.sin(a));
-    fx.ring(king.x, king.y, king.r * 0.6, king.r * 2.6, this.theme.player, 9, 0.35);
+    fx.ring(king.x, king.y, king.r * 0.6, king.r * 2.6, this.backdrop.theme.player, 9, 0.35);
     this.clock.freeze(0.09);
     audio.returned();
     // Behind a shield it only makes him see stars, which is as good a time as any to ring something.
@@ -1742,9 +1693,9 @@ export class Game {
     // What is behind you is only something to be confused by.
     this.arena.leave((b) => (b.x - rest.x) * r.plan.dx + (b.y - rest.y) * r.plan.dy < -40);
     if (r.plan.streams?.some((s) => s.leg === r.leg)) this.stock(r);
-    this.setTheme(r.plan.themes[r.leg] ?? this.theme, rest.x, rest.y);
+    this.backdrop.change(r.plan.themes[r.leg] ?? this.backdrop.theme, rest.x, rest.y);
     if (this.lock) this.raise(this.lock.ward, r.plan.mood);
-    this.fx.ring(rest.x, rest.y, 20, 200, this.theme.text, 5, 0.5);
+    this.fx.ring(rest.x, rest.y, 20, 200, this.backdrop.theme.text, 5, 0.5);
     if (p.heal()) audio.heal();
     else audio.tick();
     const line = (save.wins ? ROAD_AGAIN : ON_THE_ROAD)[r.side];
@@ -1878,10 +1829,10 @@ export class Game {
     this.setPaused(false);
     this.show = null;
     this.reset();
-    this.snapTheme(THEMES.light);
+    this.backdrop.set(THEMES.light);
     this.arena.morph(OPEN_FLOOR, true);
     this.arena.spell(WORDMARK.letters);
-    this.sun = SUN.near;
+    this.backdrop.sun = SUN.near;
     this.player.place(OPEN_FLOOR.start.x, OPEN_FLOOR.start.y);
     this.player.edges = [true, true, true, true];
     this.eye = this.stir = this.idle = this.throb = 0;
@@ -1899,7 +1850,7 @@ export class Game {
     this.saved = 0;
     this.king.quiet();
     this.king.here = this.king.live = false;
-    this.wipe = null;
+    this.backdrop.clear();
     this.word = null;
     this.core = null;
     this.gaze = null;
@@ -1908,9 +1859,9 @@ export class Game {
     this.cam.clear();
     this.bounds = { l: L, r: R, t: T, bed: SPIKE_Y };
     this.rise = 0;
-    this.fight = this.stop = this.kept = this.sparks = this.shedN = 0;
+    this.fight = this.stop = this.kept = this.shedN = 0;
     this.taught = this.ebbed = this.counted = this.breaking = false;
-    this.dusk = this.drain = 0;
+    this.drain = 0;
     this.quakes.length = 0;
     this.open = this.shield = this.shields = 0;
     this.raise(EIGHT, "title", true);
@@ -1944,7 +1895,7 @@ export class Game {
       this.player.place(x, y);
       this.player.face = face;
       this.player.edges = [true, true, true, true];
-      this.snapTheme(THEMES.light);
+      this.backdrop.set(THEMES.light);
       companions.carton.stand(at, size, false);
     }
     companions.take();
@@ -2008,7 +1959,7 @@ export class Game {
     c.blink -= DT;
     if (c.blink < -0.11) c.blink = 1.8 + Math.random() * 3;
     c.open += ((c.blink < 0 ? 0.1 : c.openTo) - c.open) * Math.min(1, (c.openTo && c.open < 0.7 && c.blink > 0 ? 7 : 26) * DT);
-    const at = this.gaze ?? (this.scene === "home" ? (Math.sin(this.time * 0.7) > 0.2 ? p : this.sunAt) : null);
+    const at = this.gaze ?? (this.scene === "home" ? (Math.sin(this.time * 0.7) > 0.2 ? p : this.backdrop.sunAt) : null);
     if (at) {
       const d = Math.hypot(at.x - c.x, at.y - c.y) || 1;
       c.lookX += ((at.x - c.x) / d - c.lookX) * 10 * DT;
@@ -2139,10 +2090,10 @@ export class Game {
         g: 1000,
         life: 1.1,
         max: 1.1,
-        color: this.theme.player,
+        color: this.backdrop.theme.player,
       });
     }
-    fx.burst(p.x, p.y, 16, this.theme.player, 420);
+    fx.burst(p.x, p.y, 16, this.backdrop.theme.player, 420);
   }
 
   private fall(): void {
@@ -2196,7 +2147,7 @@ export class Game {
     this.stop = act.corner;
     this.rise = 1;
     this.raise(this.guardWard, act.mood, true);
-    this.snapTheme(act.theme);
+    this.backdrop.set(act.theme);
     this.arena.morph(act.layout, true);
     this.arena.hang(rack(this.guardWard, act.mood), true);
     this.player.place(act.layout.start.x, act.layout.start.y);
@@ -2208,7 +2159,7 @@ export class Game {
     king.y = king.py = 330;
     king.vx = king.vy = 0;
     king.s = 1;
-    this.sun = PHASES[act.corner].sun;
+    this.backdrop.sun = PHASES[act.corner].sun;
     this.show = null;
     this.engage(1);
   }
@@ -2227,7 +2178,7 @@ export class Game {
     }
     this.lay(side);
     const r = this.road!;
-    this.snapTheme(r.plan.themes[0]);
+    this.backdrop.set(r.plan.themes[0]);
     this.show = null;
     this.go("road");
     p.place(r.plan.from.x, r.plan.from.y);

@@ -617,7 +617,7 @@ function sparks(ctx: Ctx, g: Game): void {
 /** Every cradle in the window, and him, at whatever he is at. */
 export function workshop(ctx: Ctx, g: Game, v: View, alpha: number): void {
   const { workshop: s } = g;
-  const w = wood(g.theme);
+  const w = wood(g.backdrop.theme);
   loose(ctx, g, w, v);
   s.benches.forEach((b, i) => {
     if (!seen(v, b.x - 260, b.y - 1000, 520, 1500)) return;
