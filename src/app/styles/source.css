@@ -1,66 +1,201 @@
+/* The source viewer: a contents page, and the page it is open at. */
+
 .source {
+  --leaf: #fbf5e8;
+  /* A row is as tall as whatever is pointing at it needs. */
+  --row: var(--s6);
+  --edge: var(--s4);
+  /* Where a row of the list stops. The glass is there only while the list has it to itself. */
+  --stop: max(var(--edge), env(safe-area-inset-right));
   position: absolute;
   inset: 0;
   color: var(--ink);
   background: var(--bone);
+  /* The room there is doesn't count what is under a notch, so that is taken off before anybody asks. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  container-type: inline-size;
+}
+
+@media (pointer: coarse) {
+  .source {
+    --row: var(--tap);
+  }
+}
+
+/* The paper still goes to the edge of the glass; only the words keep in. */
+.spread {
+  height: 100%;
+  margin: 0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
   display: grid;
-  grid: auto minmax(0, 1fr) / minmax(200px, 270px) minmax(0, 1fr);
+  grid: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 .source header {
   grid-column: 1 / -1;
   display: flex;
-  align-items: baseline;
-  gap: 24px;
-  padding: 14px 24px;
+  align-items: center;
+  gap: var(--s4);
+  padding: max(var(--s1), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right)) var(--s1)
+    max(var(--edge), env(safe-area-inset-left));
   border-bottom: 2px solid var(--ink);
 }
 
 .source h2 {
-  font-size: 26px;
+  font-size: var(--t-head);
   font-weight: 600;
+  line-height: 1.2;
   margin-right: auto;
 }
 
-.source header button {
+.source header :is(a, button) {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+}
+
+.source :is(.close, .back) {
   font-weight: 600;
 }
 
-.source nav {
+.source .close {
+  min-width: var(--tap);
+  justify-content: flex-end;
+}
+
+.where {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.where small {
+  display: block;
+  font-size: var(--t-note);
+  font-weight: 400;
+}
+
+.source nav,
+.source pre {
   overflow: auto;
-  padding: 12px 0;
-  font-size: 15px;
+  overscroll-behavior: contain;
+  outline-offset: -5px;
+}
+
+.source nav {
+  padding: var(--s3) 0 max(var(--s6), env(safe-area-inset-bottom));
+}
+
+.source ul {
+  list-style: none;
+  padding: 0;
+}
+
+/* The game, the engine, the sound: another group. */
+.source nav > ul + ul {
+  margin-top: var(--s5);
 }
 
 .source nav button {
-  display: block;
   width: 100%;
+  min-height: var(--row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   text-align: left;
-  padding: 3px 24px;
+  padding: 0 var(--stop) 0 max(var(--edge), env(safe-area-inset-left));
+  outline-offset: -5px;
 }
 
-.source nav button:hover {
-  text-decoration: underline;
+.source .folder {
+  font-weight: 500;
 }
 
-.source nav .on {
+.source nav > ul > li:first-child > .folder {
+  font-size: var(--t-row);
+  font-weight: 700;
+}
+
+/* What it is inside of has been said already, so it is said quietly. */
+.source .folder small {
+  font-size: inherit;
+  font-weight: 400;
+}
+.source .folder:not([aria-current]) small {
+  color: #6e6650;
+}
+
+/* A corner of card: it points at the folder's name until it is opened, and then down at what came out. */
+.source .folder::after,
+.source .back::before {
+  content: "";
+  width: var(--s2);
+  height: var(--s3);
+  background: currentColor;
+  clip-path: polygon(8% 0, 100% 46%, 0 100%);
+}
+
+.source .folder[aria-expanded="true"]::after {
+  transform: rotate(90deg);
+}
+
+/* What comes out of a folder is written on the same paper as the page beside it. */
+.source li > ul {
+  padding: var(--s2) 0;
+  background: var(--leaf);
+}
+
+.source .back::before {
+  margin-right: var(--s2);
+  transform: scaleX(-1);
+}
+
+/* A finger leaves a hover behind it. */
+@media (hover: hover) {
+  .source nav button:hover:not([aria-current]) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.source nav [aria-current] {
   color: var(--bone);
   background: var(--ink);
+  /* Cut by hand, like the keys. */
+  clip-path: polygon(0 3%, 41% 0, 100% 6%, 99.2% 97%, 58% 100%, 0 95%);
 }
 
 .source pre {
-  overflow: auto;
-  padding: 18px 24px 40px;
-  font:
-    13.5px/1.6 ui-monospace,
-    "SF Mono",
-    Menlo,
-    Consolas,
-    monospace;
-  background: #fbf5e8;
+  padding: var(--s4) max(var(--edge), env(safe-area-inset-right)) max(var(--s7), env(safe-area-inset-bottom))
+    max(var(--edge), env(safe-area-inset-left));
+  background: var(--leaf);
+  font-size: var(--t-note);
+  line-height: 1.72;
   tab-size: 2;
   user-select: text;
   -webkit-user-select: text;
+}
+
+.source code {
+  display: block;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.source pre a {
+  text-decoration-thickness: 1px;
+}
+
+/* A finger can have the whole line. A mouse can't, or it couldn't pick the words up. */
+@media (pointer: coarse) {
+  .source code {
+    position: relative;
+  }
+  .source pre a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
 }
 
 .source .c {
@@ -75,14 +210,73 @@
   color: #b3202f;
 }
 
-@media (max-width: 700px) {
-  .source {
-    grid: auto minmax(0, 26%) minmax(0, 1fr) / minmax(0, 1fr);
+/* One at a time. They lie one on top of the other, and the one you aren't looking at keeps its place. */
+.source :is(nav, pre) {
+  grid-area: 2 / 1;
+}
+
+.source:not(.reading) :is(.back, .where),
+.source.reading :is(h2, header a) {
+  display: none;
+}
+
+.source:not(.reading) pre,
+.source.reading nav {
+  visibility: hidden;
+}
+
+/* A long line is folded under itself, a little further in, where there isn't the width to lay it out flat. */
+.source code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: calc((var(--in) + 2) * 1ch);
+  text-indent: calc((var(--in) + 2) * -1ch);
+}
+
+/* The narrowest there is: four things have to stand in one line. */
+@container (max-width: 340px) {
+  .source.reading header {
+    gap: var(--s3);
   }
-  .source nav {
-    border-bottom: 2px solid var(--ink);
+  .source h2 {
+    font-size: var(--t-row);
   }
-  .source header a {
-    font-size: 14px;
+}
+
+/* Room for the list and sixty letters of code. */
+@container (min-width: 800px) {
+  .spread {
+    --edge: var(--s5);
+    --stop: var(--edge);
+    --list: calc(4 * var(--s8) + env(safe-area-inset-left));
+    grid-template-columns: var(--list) minmax(0, 1fr);
+  }
+  .source.source :is(h2, header a) {
+    display: flex;
+  }
+  .source.source .where {
+    display: block;
+  }
+  /* The name of the file stands on the same edge as what is in it. */
+  .source h2 {
+    margin: 0;
+    width: calc(var(--list) + var(--s5) - var(--s4) - max(var(--edge), env(safe-area-inset-left)));
+  }
+  .source.source .back {
+    display: none;
+  }
+  .source.source :is(nav, pre) {
+    visibility: visible;
+  }
+  .source pre {
+    grid-column: 2;
+    padding-left: var(--s5);
+  }
+}
+
+/* And where a whole line fits however large it is written, it is written as large as everything else. */
+@container (min-width: 1600px) {
+  .source pre {
+    font-size: var(--t-body);
   }
 }
