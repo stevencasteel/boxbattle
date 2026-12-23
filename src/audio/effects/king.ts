@@ -20,6 +20,14 @@ export const king = {
   warn: effect((s, d: number) => {
     const out = organ(s, { level: 0.13, attack: 0.12, decay: 0.35, bright: [260, 1100], over: 0.4 });
     for (const det of [0.997, 1.004]) wave(s, { wave: "sawtooth", freq: s.degree(d, 0) * det, dur: 0.5, out });
+    // The low of it gets lost under the band, so it starts with the breath catching on the little pipes, where the ear is keen.
+    for (const k of [0, 1]) {
+      const midi = chordPitch(s.bar, RHYTHM + 36, k);
+      // Never the note that is being kept back.
+      const freq = hz(midi + +((midi - s.mode.root - 4) % 12 === 0));
+      tone(s, { freq, dur: 0.3, level: 0.08, attack: 0.03, decay: 0.24 });
+    }
+    hiss(s, { freq: 2000, q: 1.5, level: 0.32, attack: 0.03, decay: 0.16 });
   }),
 
   /** The moment he stops choosing. Whatever is amber now is where it will be. */

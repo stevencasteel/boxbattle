@@ -2,7 +2,7 @@ import { audio } from "@/audio/audio";
 import { TAU } from "@/engine/math";
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
-import { AFTER_FALL } from "@/game/story/words";
+import { AFTER_FALL, readingTime } from "@/game/story/words";
 import { FIGHTS } from "@/game/world/fights";
 import { rack } from "@/game/world/wards";
 import type { Game } from "./game";
@@ -136,9 +136,13 @@ export class Falls {
     // Each fall leaves one more bell already rung.
     this.kept = Math.min(MERCY_NOTES, this.here - 1);
     speech.word = null;
-    if (this.here % 3 === 1) speech.say(nextOf(`fall${corner}`, AFTER_FALL[corner]), 2.1, 46);
     yield* wait(0.1);
     yield* this.shut(false, 0.36);
+    // Not until they are out of the way, so that all of its time is time to read it.
+    if (this.here % 3 === 1) {
+      const line = nextOf(`fall${corner}`, AFTER_FALL[corner]);
+      speech.say(line, readingTime(line, 2.1), 46);
+    }
     g.duel.engage(2.5);
   }
 }

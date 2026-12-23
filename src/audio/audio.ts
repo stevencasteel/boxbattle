@@ -56,7 +56,8 @@ export const audio = {
 
   resume(): void {
     const ctx = openMixer()?.ctx;
-    if (ctx?.state === "suspended") void ctx.resume();
+    // Not only "suspended": after a phone call Safari says "interrupted", and stays like that until asked.
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {});
   },
 
   /** Both from 0 to 1. */
