@@ -374,7 +374,7 @@ The distances don't change with the size of the window. A smaller window takes t
 | ---- | ---- | --------------- |
 | beside | wider than 118 to 100 | thumbs at both sides; the links by the picture |
 | below | narrower than 88 to 100 | thumbs underneath; the links between |
-| neither | in between | the picture gives up a strip along the bottom |
+| neither | in between | the picture gives up a strip along the bottom; under a finger, enough for both thumbs |
 | short | under 580 high, and at least 480 wide | sheets go to two columns |
 
 Whatever can be done in one can be done in all of them.
@@ -385,7 +385,7 @@ Whatever can be done in one can be done in all of them.
 - The stick is wherever the thumb comes down, in as large an area as there is.
 - The button you use most is where the other thumb already rests, and the others are round it.
 - A button shows what it does with a picture, never a word or a letter.
-- It answers when pressed, and so that you can tell with your thumb on top of it.
+- It answers when pressed, at once, and so that you can tell with your thumb on top of it: by something round its edge, and by a tick in the hand where the phone can do that.
 - What isn't any use at the moment isn't shown.
 - Nothing is under a notch, a rounded corner or the bar along the bottom.
 

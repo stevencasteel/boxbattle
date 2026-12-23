@@ -118,3 +118,9 @@
     padding: 0 var(--s6);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .results {
+    animation: none;
+  }
+}
