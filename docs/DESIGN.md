@@ -364,7 +364,7 @@ The distances don't change with the size of the window. A smaller window takes t
 
 **3. Then use your eyes.** A torn edge, a slanted ticket or a letter with a tail can sit exactly on the measure and look wrong. Move it by one step until it looks right. (Atlassian calls this optical adjustment, and Ant says of its own numbers that they are for inspiration, not limitation.)
 
-**4. One thing on a page is the most important.** It is the largest, or has the most room, and it is where you look first and where your thumb already is. Nothing else is dressed the same. Anything that can't be undone stands apart from what you press without thinking.
+**4. One thing on a page is the most important.** It is the largest, or has the most room, and it is where you look first and where your thumb already is. Nothing else is dressed the same. Anything that can't be undone stands apart from what you press without thinking, and is set differently, because things spaced alike are taken to be alike. (Microsoft)
 
 **5. One left edge.** What is read in a list starts on one line. Numbers and settings end on another. (Ant, Apple)
 
@@ -375,7 +375,7 @@ The distances don't change with the size of the window. A smaller window takes t
 | beside | wider than 118 to 100 | thumbs at both sides; the links by the picture |
 | below | narrower than 88 to 100 | thumbs underneath; the links between |
 | neither | in between | the picture gives up a strip along the bottom |
-| short | under 580 high | sheets go to two columns |
+| short | under 580 high, and at least 480 wide | sheets go to two columns |
 
 Whatever can be done in one can be done in all of them.
 

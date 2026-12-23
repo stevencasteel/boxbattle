@@ -46,7 +46,8 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
     if (!step || asking) return;
     e.preventDefault();
     const all = [...panel.current!.querySelectorAll<HTMLElement>("button, input")];
-    all[(all.indexOf(document.activeElement as HTMLElement) + step + all.length) % all.length]?.focus();
+    // It stops at both ends. If it went round, leaving the run would be one press from going on with it.
+    all[all.indexOf(document.activeElement as HTMLElement) + step]?.focus();
   };
 
   const slider = (label: string, key: "sound" | "music") => (
