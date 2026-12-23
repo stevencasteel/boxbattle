@@ -13,11 +13,8 @@ import { RIM } from "@/game/king/shield";
 /** How much of a circle the biggest plate covers, either side of its middle. */
 const WIDEST = 0.82;
 
-/** Seconds a plate goes on ringing once the light of its bell is in it, and then takes to go to pieces. */
-const RINGS = 0.13;
+/** Seconds a plate takes to go to pieces, once it has rung itself off him. */
 const FALLS = 0.3;
-/** How near a bell you are when what it would break begins to stir. */
-const NEAR = 170;
 
 /** When each of them was last seen on him, because the game forgets one as soon as it is off. */
 const seen = new WeakMap<Plate, number>();
@@ -31,21 +28,6 @@ interface Ring {
   /** Half of what each plate covers, and the size of the shape on it. */
   half: number;
   size: number;
-  /** The plate that the bell you are beside would break, and how near you are to it, 0 to 1. */
-  due: number;
-  stir: number;
-}
-
-/** What the nearest bell would break, if you are beside one. */
-function dueOf(g: Game): { due: number; stir: number } {
-  const { melody, player: p } = g;
-  let [due, stir] = [-1, 0];
-  if (g.shield.exposed) return { due, stir };
-  for (const b of melody.wanted) {
-    const near = 1 - Math.hypot(b.x - p.x, b.y - p.y) / NEAR;
-    if (near > stir) [due, stir] = [b.marks.find((i) => !melody.lit.includes(i))!, near];
-  }
-  return { due, stir };
 }
 
 /**
@@ -67,7 +49,6 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
     far,
     half: Math.min(step * 0.41, WIDEST),
     size: Math.min(n === 1 ? 52 : 40, far * step * 0.62),
-    ...dueOf(g),
   };
   ctx.save();
   ctx.lineCap = "butt";
@@ -113,18 +94,16 @@ function piece(ctx: Ctx, { g, half, size }: Ring, i: number, look: Partial<Plate
   ctx.restore();
 }
 
-/** The light has got to it: one hard shiver, with all the sand on it back in its lines, and then it goes. */
+/** To pieces, with all the sand on it back in its lines. */
 function going(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   const { g, x, y, far } = ring;
   const since = g.time - (seen.get(p) ?? -9);
-  if (p.lies || g.shield.exposed || since > RINGS + FALLS) return;
+  if (p.lies || g.shield.exposed || since > FALLS) return;
   const a = g.shield.angle(i);
-  const shiver = since < RINGS ? Math.sin(g.time * 150) * 3 : 0;
   ctx.save();
   ctx.translate(x + Math.cos(a) * far, y + Math.sin(a) * far);
   ctx.rotate(a + Math.PI / 2);
-  ctx.translate(shiver, 0);
-  piece(ctx, ring, i, { pale: 0.35, broken: clamp((since - RINGS) / FALLS) }, 0);
+  piece(ctx, ring, i, { pale: 0.35, broken: clamp(since / FALLS) }, 0);
   ctx.restore();
 }
 
@@ -139,7 +118,7 @@ function standing(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   // The last one standing knows it.
   seen.set(p, g.time);
   const light = g.lights.all.find((f) => f.to === "plate" && f.i === i);
-  const leap = light ? 13 * Math.sin(Math.PI * Math.min(1, light.t * 0.8 + 0.1)) : i === ring.due ? 3.4 * ring.stir : 0;
+  const leap = light ? 13 * Math.sin(Math.PI * Math.min(1, light.t * 0.8 + 0.1)) : 3.4 * p.stir;
   const last = n > 1 && g.melody.lit.length === n - 1 && !g.shield.exposed ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
   const fresh = Math.max(clamp(1 - (g.duel.snapped - 0.17 - nth) / 0.16), clamp(1 - p.since / 0.22));
   const R = far * lerp(2.3, 1, home * home) * (1 + fresh * home * 0.05);
@@ -147,8 +126,10 @@ function standing(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2);
   // While he is open those that are back are only small, except the first time, when they are what you are watching.
-  const pale = Math.max(last * 0.5, fresh, 0.28 * Math.max(0, Math.cos(a - LIGHT)));
-  piece(ctx, ring, i, { pale, leap }, 0, g.shield.exposed && g.fight ? 0.55 : 1);
+  const pale = Math.max(last * 0.5, fresh, 0.28 * Math.max(0, Math.cos(a - LIGHT)), 0.35 * p.ringing);
+  // The light has got to it: one hard shiver, and the sand jumps.
+  ctx.translate(Math.sin(g.time * 150) * 3 * p.ringing, 0);
+  piece(ctx, ring, i, { pale, leap: leap * (1 - p.ringing) }, 0, g.shield.exposed && g.fight ? 0.55 : 1);
   ctx.restore();
 }
 
