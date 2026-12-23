@@ -60,6 +60,32 @@ export interface Ghost {
   life: number;
 }
 
+/** A torn bit of paper, which falls the way paper does. */
+export interface Scrap {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  a: number;
+  va: number;
+  size: number;
+  /** Which side of it you can see, and how quickly that is changing. */
+  turn: number;
+  turnV: number;
+  life: number;
+  color: RGB;
+}
+
+/** A ring of it, torn, going outwards. */
+export interface Shock {
+  x: number;
+  y: number;
+  from: number;
+  to: number;
+  t: number;
+  seed: number;
+}
+
 const MAX_SHARDS = 260;
 
 export class Fx {
@@ -68,6 +94,8 @@ export class Fx {
   streaks: Streak[] = [];
   flyers: Flyer[] = [];
   ghosts: Ghost[] = [];
+  scraps: Scrap[] = [];
+  shocks: Shock[] = [];
   flash = 0;
   shakeX = 0;
   shakeY = 0;
@@ -77,7 +105,7 @@ export class Fx {
   private phase = 0;
 
   clear(): void {
-    this.shards.length = this.rings.length = this.streaks.length = this.flyers.length = this.ghosts.length = 0;
+    this.shards.length = this.rings.length = this.streaks.length = this.flyers.length = this.ghosts.length = this.scraps.length = this.shocks.length = 0;
     this.amp = this.flash = this.shakeX = this.shakeY = 0;
   }
 
@@ -114,6 +142,16 @@ export class Fx {
     this.shards.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, a, va: (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 7), len, wide, g: 1100, life: 0.8, max: 0.8, color });
   }
 
+  scrap(x: number, y: number, a: number, v: number, size: number, color: RGB): void {
+    if (this.scraps.length > 90) return;
+    const r = () => Math.random() - 0.5;
+    this.scraps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: r() * 6, va: r() * 9, size, turn: r() * 6, turnV: 6 + r() * 8, life: 1.1 + Math.random() * 0.6, color });
+  }
+
+  shock(x: number, y: number, from: number, to: number): void {
+    this.shocks.push({ x, y, from, to, t: 0, seed: Math.random() * 90 });
+  }
+
   shake(amp: number, dx = 0, dy = 0): void {
     if (!save.shake || amp < this.amp) return;
     this.amp = Math.min(16, amp);
@@ -132,6 +170,20 @@ export class Fx {
       s.life -= dt;
     }
     this.shards = this.shards.filter((s) => s.life > 0);
+    for (const s of this.scraps) {
+      // Thrown, and then it is only paper.
+      const k = Math.exp(-4.2 * dt);
+      s.vx = s.vx * k + Math.cos(s.turn) * 260 * dt;
+      s.vy = s.vy * k + 520 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.a += s.va * dt;
+      s.turn += s.turnV * dt;
+      s.life -= dt;
+    }
+    this.scraps = this.scraps.filter((s) => s.life > 0);
+    for (const s of this.shocks) s.t += dt / 0.5;
+    this.shocks = this.shocks.filter((s) => s.t < 1);
     for (const r of this.rings) {
       r.r += (r.to - r.r) * (1 - Math.exp(-9 * dt));
       r.life -= dt;

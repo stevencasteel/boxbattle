@@ -1,5 +1,8 @@
 import type { Game } from "../game";
 import type { Ctx } from "./pen";
+import { scraps } from "./scraps";
 
 /** The six. Drawn just behind you. */
-export function faces(_ctx: Ctx, _g: Game, _alpha: number): void {}
+export function faces(ctx: Ctx, g: Game, _alpha: number): void {
+  scraps(ctx, g);
+}

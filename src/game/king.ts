@@ -40,6 +40,8 @@ export interface Limb {
   out: boolean;
   /** Thrown, or lost. */
   away: boolean;
+  /** Come half off, and hanging by a bit of tape: 0 or 1. */
+  slack: number;
 }
 
 type Script = Generator<void, void, void>;
@@ -131,7 +133,7 @@ export class King {
     this.r = p.radius;
     this.tempo = ACTS[act].pace * ease;
     this.last = "";
-    this.limbs = Array.from({ length: p.points }, () => ({ len: grown ? 1 : 0, v: 0, bend: 0, bv: 0, out: grown, away: false }));
+    this.limbs = Array.from({ length: p.points }, () => ({ len: grown ? 1 : 0, v: 0, bend: 0, bv: 0, out: grown, away: false, slack: 0 }));
     this.dizzy = this.awe = this.gloat = this.wince = 0;
     this.quiet();
   }
@@ -253,6 +255,56 @@ export class King {
     });
   }
 
+  /** Seconds left of being too angry to be anything else. */
+  fury = 0;
+  /** How far he has come apart in the middle, and how fast. What is in there is not for looking at. */
+  gape = 0;
+  private gapeV = 0;
+
+  /** A whole section of him gone. As big as he can be, and then he isn't there to be hit. */
+  roar(from: number): void {
+    this.quiet();
+    this.dizzy = this.darting = 0;
+    this.fury = 0.5;
+    this.gapeV = 16;
+    const torn = this.limbs[this.limbAt(from, new Set())];
+    if (torn) torn.slack = 1;
+    this.s = 1.2;
+    this.flash = 0.12;
+    this.script = this.then(function* (k) {
+      k.free = false;
+      k.vx = k.vy = 0;
+      k.sTo = 1.5;
+      k.limbTo = 1.5;
+      k.spinV = -3 * Math.sign(k.spinV);
+      yield* wait(0.17);
+      // In behind it as it shuts.
+      k.sTo = 0.7;
+      k.limbTo = 0.5;
+      k.spinV *= -5;
+      yield* wait(0.27);
+      // And that goes back where it was, and he would rather you hadn't seen.
+      if (torn) {
+        torn.slack = 0;
+        torn.v = 13;
+        audio.cap(k.x);
+      }
+      k.flourish();
+      k.settle();
+      yield* wait(0.4);
+    });
+  }
+
+  /** The last blow. He only stops. */
+  hush(): void {
+    this.quiet();
+    this.vx *= 0.1;
+    this.vy *= 0.1;
+    this.spinV *= 0.12;
+    this.awe = 1.2;
+    [this.tx, this.ty] = [this.x, this.y];
+  }
+
   /** He pulls himself in, and it closes round him. */
   guard(): void {
     if (!this.live) return;
@@ -317,6 +369,9 @@ export class King {
     this.dizzy = Math.max(0, this.dizzy - dt);
     this.awe = Math.max(0, this.awe - dt);
     this.gloat = Math.max(0, this.gloat - dt);
+    this.fury = Math.max(0, this.fury - dt);
+    this.gapeV += (-150 * this.gape - 12 * this.gapeV) * dt;
+    this.gape = clamp(this.gape + this.gapeV * dt, 0, 1);
 
     this.script?.next();
     // Whatever he starts next, he means it.
@@ -360,8 +415,10 @@ export class King {
       const a = this.angle(i);
       // Drag: a point trails behind whichever way he is going, and behind his turning.
       const across = -Math.sin(a) * this.vx + Math.cos(a) * this.vy;
-      const drag = clamp(-across * 0.0007 - this.spinV * 0.025, -0.42, 0.42);
-      l.bv += ((drag - l.bend) * 190 - l.bv * 9) * dt;
+      let drag = clamp(-across * 0.0007 - this.spinV * 0.025, -0.42, 0.42);
+      // Hanging off, it hangs down.
+      if (l.slack) drag = 1.05 * Math.sign(Math.cos(a) || 1);
+      l.bv += ((drag - l.bend) * 190 - l.bv * (l.slack ? 5 : 9)) * dt;
       l.bend += l.bv * dt;
       const breath = Math.sin(this.g.time * 2.3 + i * 1.7) * 0.035;
       const len = l.out && !l.away ? this.limbTo + breath : 0;
@@ -386,7 +443,8 @@ export class King {
     if (this.gloat > 0) [lid, tilt] = [0.5, 0];
     if (this.dizzy > 0) [lid, tilt, pupil] = [0.1, 0, 0.7];
     if (this.awe > 0) [lid, tilt, pupil] = [-0.1, 0, 0.62];
-    if (this.awe <= 0 && (this.wince > 0 || this.blink < 0)) lid = 0.97;
+    if (this.fury > 0) [lid, tilt, pupil] = [-0.2, 0, 0.4];
+    if (this.awe <= 0 && this.fury <= 0 && (this.wince > 0 || this.blink < 0)) lid = 0.97;
     const k = Math.min(1, 26 * dt);
     this.lid += (lid - this.lid) * k;
     this.tilt += (tilt - this.tilt) * k * 0.6;

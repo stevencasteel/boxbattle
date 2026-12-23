@@ -10,7 +10,7 @@ import { orb, point, stepShot, type Shot } from "./shots";
 import { Fx } from "./fx";
 import { Input } from "./input";
 import { King } from "./king";
-import { BLOOD, RED, THEMES, mix, type RGB, type Theme } from "./palette";
+import { BLOOD, BONE, RED, THEMES, mix, type RGB, type Theme } from "./palette";
 import { PATHS, tally, type Lock, type Path } from "./path";
 import { Player, type Box, type Dir } from "./player";
 import { persist, save } from "./save";
@@ -153,8 +153,6 @@ export class Game {
   /** Seconds left in which he can be hurt, and out of how many. */
   open = 0;
   private openFor = 1;
-  /** He has had enough for now, and his shield is on its way back. */
-  private spent = false;
   /** How solid the shield is: 0 gone, 1 whole. */
   shield = 0;
   /** Shields broken in this fight. */
@@ -163,6 +161,8 @@ export class Game {
   hpMax = 1;
   /** What the bar showed a moment ago. */
   hpWas = 0;
+  /** Seconds since he lost a section of it. */
+  snapped = 99;
   /** Has it been explained yet? */
   private told = 0;
   private quakes: { x: number; t: number; amp: number }[] = [];
@@ -359,7 +359,7 @@ export class Game {
   /** Pieces alight. While he is open they go out one by one, and that is how long you have. */
   get shown(): number {
     const { n } = this.ward;
-    if (this.open > 0) return this.spent ? 0 : Math.ceil((n * this.open) / this.openFor);
+    if (this.open > 0) return Math.ceil((n * this.open) / this.openFor);
     return this.unlocked ? n : this.lit;
   }
 
@@ -456,6 +456,7 @@ export class Game {
   tick(): void {
     this.time += DT;
     this.staged += DT;
+    this.snapped += DT;
     this.air.update(DT);
     if (this.scene === "fight" || this.scene === "path") this.run += DT;
     this.input.tick();
@@ -521,6 +522,8 @@ export class Game {
   private duel(): void {
     this.hpWas += (this.hp - this.hpWas) * (1 - Math.exp(-3.2 * DT));
     this.shield += ((this.exposed ? 0 : 1) - this.shield) * (1 - Math.exp(-(this.exposed ? 30 : 9) * DT));
+    // Once he has his breath back.
+    if (this.snapped >= 0.8 && this.snapped - DT < 0.8) this.count();
     if (!this.exposed) return;
     const was = this.shown;
     this.open -= DT;
@@ -528,24 +531,31 @@ export class Game {
       if (this.shown < was) audio.quiet(this.shown, this.ward.n);
       return;
     }
+    const { king, fx } = this;
+    this.reshield(0);
+    king.guard();
+    fx.ring(king.x, king.y, 330, king.r * 1.5, this.ward.hue, 12, 0.45);
+    this.count();
+  }
+
+  /** How many there are of them now. He always says. */
+  private count(): void {
+    if (this.told === 2) {
+      this.told = 3;
+      this.say(AGAIN, 2, 54, 215);
+    } else this.say(`${NUMBER[this.ward.n]}.`, 1.3, 64, 215);
+  }
+
+  /** A different shield, and the bells that will take it apart. */
+  private reshield(delay: number): void {
     this.open = 0;
     this.shields++;
     const { wards, mood } = ACTS[this.act];
     this.raise(wards[this.shields % wards.length], mood);
-    const { n } = this.ward;
-    this.arena.hang(rack(this.ward, mood), false);
+    this.arena.hang(rack(this.ward, mood), false, delay);
     this.rung = this.headStart();
-    const { king, fx } = this;
-    // It is losing that makes him hurry, not how long you take about it.
-    if (this.spent) king.tempo += FIGHT.haste;
-    king.guard();
-    fx.ring(king.x, king.y, 330, king.r * 1.5, this.ward.hue, 12, 0.45);
-    audio.guard(n);
+    audio.guard(this.ward.n);
     this.hum();
-    if (this.told === 2) {
-      this.told = 3;
-      this.say(AGAIN, 2, 54, 215);
-    } else this.say(`${NUMBER[n]}.`, 1.3, 64, 215);
   }
 
   /** Rung before you begin, for somebody who has fallen a few times. The ones farthest out. */
@@ -705,7 +715,7 @@ export class Game {
     this.hum();
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
-    const hurts = hitKing && fighting && exposed && !this.spent;
+    const hurts = hitKing && fighting && exposed;
     const damage = flying ? 1 + (i >> 1) : 1;
     const points = shots.filter((s) => s.kind === "point");
     const main = hitKing ? king : (points[0] ?? foes[0] ?? bells[0] ?? wheels[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
@@ -916,7 +926,6 @@ export class Game {
   private breach(): void {
     const { fx, king, player: p, ward: w } = this;
     this.open = this.openFor = FIGHT.reel + ACTS[this.act].open;
-    this.spent = false;
     this.shield = 0;
     audio.breach();
     this.hum();
@@ -956,18 +965,59 @@ export class Game {
       this.complete();
       return;
     }
-    // One bar of him gone. He won't take another without a shield.
-    this.spent = true;
-    this.open = Math.min(this.open, 1);
-    king.stagger(1.2);
-    if (this.player.heal()) audio.heal();
+    this.snap(out);
+  }
+
+  /**
+   * A whole section of him gone, and that is the end of it: he is shut again before you could have swung. He
+   * goes up like a paper bag, and you go with it, to somewhere you can stand.
+   */
+  private snap(out: number): void {
+    const { fx, king, player: p } = this;
+    this.snapped = 0;
+    // It is losing that makes him hurry, not how long you take about it.
+    king.tempo += FIGHT.haste;
+    if (p.heal()) audio.heal();
     this.clearShots();
-    fx.ring(king.x, king.y, king.r, 380, RED, 12, 0.5);
-    for (let i = 0; i < 7; i++) fx.chunk(king.x, king.y, out + (Math.random() - 0.5) * 2, 480, 34, 26, RED);
-    fx.shake(14);
-    this.freeze(0.14);
-    this.slow(0.35, 0.2);
+    this.reshield(0.5);
+    this.shield = 1;
+    king.roar(out + Math.PI);
+    audio.roar();
     audio.slam();
+    const [x, y] = this.refuge();
+    // Out from under him sooner than up through him.
+    p.fling(x, y, p.y > king.y + 30 ? 560 : PLAYER.jump);
+    fx.flash = 0.3;
+    fx.shock(king.x, king.y, king.r, 620);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + Math.random() * 0.2;
+      fx.scrap(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a, 500 + Math.random() * 700, 8 + Math.random() * 16, i % 3 ? RED : BONE);
+    }
+    this.gust(king.x, king.y, 1500);
+    fx.shake(16);
+    this.quake(king.x, 1.1);
+    this.freeze(0.16);
+    this.slow(0.4, 0.14);
+  }
+
+  /** Air, away from here, on every side. */
+  private gust(x: number, y: number, v: number): void {
+    for (let i = 0; i < 6; i++) {
+      const [c, s] = [Math.cos((i / 6) * Math.PI * 2), Math.sin((i / 6) * Math.PI * 2)];
+      this.air.push(x + c * 210, y + s * 210, c * v, s * v, 330);
+    }
+  }
+
+  /** The nearest thing to stand on that isn't underneath him. */
+  private refuge(): [number, number] {
+    const { player: p, king } = this;
+    const way = Math.sign(p.x - king.x) || -p.face;
+    const spots = this.arena.slabs.filter((s) => s.of === "here" && !s.leaving).map((s): [number, number] => {
+      const pad = Math.min(44, s.w / 2);
+      return [Math.max(s.x + pad, Math.min(s.x + s.w - pad, king.x + way * 330)), s.y];
+    });
+    const cost = ([x, y]: [number, number]) => Math.abs(x - p.x) + Math.abs(y - p.y) * 0.5 + Math.max(0, 280 - (x - king.x) * way) * 3;
+    return spots.sort((a, b) => cost(a) - cost(b))[0] ?? [p.x, p.y];
   }
 
   /** He has had enough. Whatever this place was, it is over. */
@@ -978,13 +1028,12 @@ export class Game {
     this.open = 0;
     this.rung = Array.from({ length: this.ward.n }, (_, i) => i);
     this.shield = 0;
-    fx.flash = 0.8;
-    fx.ring(p.x, p.y, 20, 420, this.theme.text, 14, 0.6);
-    fx.ring(king.x, king.y, king.r, 560, this.theme.lit, 16, 0.8);
-    fx.shake(14);
-    this.freeze(0.2);
-    this.slow(0.22, 0.32);
-    this.quake(king.x, 1.2);
+    // The rest of him went with a bang. This just stops.
+    fx.flash = 0.22;
+    fx.ring(king.x, king.y, king.r * 1.2, 300, this.theme.text, 3, 0.9);
+    this.freeze(0.3);
+    this.slow(0.16, 0.5);
+    king.hush();
     this.pulse.fill(1);
     this.organ.spots.forEach(([x, y], i) => fx.flyers.push({ x, y, sx: x, sy: y, t: 0, delay: 0.1 + i * 0.045, bend: (x - 500) * 0.35, lane: null }));
     king.live = false;
@@ -1018,7 +1067,7 @@ export class Game {
     this.freeze(0.09);
     audio.returned();
     // Behind a shield it only makes him see stars, which is as good a time as any to ring something.
-    if (this.exposed && !this.spent) this.wound(FIGHT.point, a);
+    if (this.exposed) this.wound(FIGHT.point, a);
   }
 
   private stepFlyers(): void {
@@ -1399,6 +1448,7 @@ export class Game {
     this.quakes.length = 0;
     this.open = this.shield = this.shields = 0;
     this.raise(EIGHT, "title", true);
+    this.snapped = 99;
     this.waveN = 0;
     this.rehang = [];
     this.slowT = 0;
@@ -1487,7 +1537,6 @@ export class Game {
     this.waveN = 0;
     this.rehang = [];
     this.blaze = this.chain = this.open = this.shields = this.rested = 0;
-    this.spent = false;
     const { bars, hp, wards, mood } = ACTS[this.act];
     this.raise(wards[0], mood);
     this.hpMax = bars * hp;

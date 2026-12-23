@@ -143,13 +143,15 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
   }
   const s = g.shield;
   if (s < 0.02) return;
-  const R = k.r * lerp(3.4, 1.6, easeOut(s)) * (1 + Math.sin(g.time * 2.2) * 0.012);
+  /** One after another, very quickly, when he has just been made to. */
+  const slam = (i: number) => clamp((g.snapped - 0.1 - (i / w.n) * 0.2) / 0.07);
+  const near = k.r * lerp(3.4, 1.6, easeOut(s)) * (1 + Math.sin(g.time * 2.2) * 0.012);
   ctx.save();
   ctx.translate(x, y);
   ctx.globalAlpha = clamp(s * 1.5);
-  halo(ctx, 0, 0, R * 1.5, w.hue, 0.26);
+  halo(ctx, 0, 0, near * 1.5, w.hue, 0.26);
   ctx.lineCap = "butt";
-  const size = Math.min(40, (R * step) * 0.62);
+  const size = Math.min(40, (near * step) * 0.62);
   for (let i = 0; i < w.n; i++) {
     const a = turn + (i + 0.5) * step;
     if (g.alight(i)) {
@@ -157,13 +159,17 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
       ctx.strokeStyle = css(w.hue, 0.24);
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, R, a - step * 0.3, a + step * 0.3);
+      ctx.arc(0, 0, near, a - step * 0.3, a + step * 0.3);
       ctx.stroke();
       continue;
     }
     // The last one standing knows it.
+    const home = slam(i);
+    if (home <= 0) continue;
     const last = g.lit === w.n - 1 ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
-    const c = mix(face(w.hue, a), BONE, last * 0.4);
+    const fresh = clamp(1 - (g.snapped - 0.17 - (i / w.n) * 0.2) / 0.16);
+    const c = mix(face(w.hue, a), BONE, Math.max(last * 0.4, fresh));
+    const R = near * lerp(2.3, 1, home * home) * (1 + fresh * home * 0.05);
     const arc = (from: number, wide: number, color: string) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = wide;

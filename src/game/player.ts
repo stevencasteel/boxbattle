@@ -40,6 +40,10 @@ export class Player {
   private dashY = 0;
   private dropT = 0;
   invuln = 0;
+  /** The same, but nobody has hurt you: you have been blown somewhere, and it would be unkind. */
+  private grace = 0;
+  /** Seconds left of going where you were blown, and not where you would like to. */
+  blown = 0;
   private stun = 0;
   private recoil = 0;
   private floats = 0;
@@ -67,6 +71,8 @@ export class Player {
   private blink = 2;
   private shut = 0;
   private idle = 0;
+  /** Seconds left of being astonished. */
+  private wide = 0;
   dead = false;
 
   constructor(private readonly g: Game) {}
@@ -76,7 +82,7 @@ export class Player {
     this.y = this.py = y;
     this.vx = this.vy = 0;
     this.ground = null;
-    this.dashT = this.dashCd = this.stun = this.recoil = this.floats = 0;
+    this.dashT = this.dashCd = this.stun = this.recoil = this.floats = this.blown = this.grace = 0;
     this.swing = null;
     this.swingCd = 0;
     this.sx = this.sy = 1;
@@ -120,6 +126,8 @@ export class Player {
     this.animate(dt);
 
     this.invuln = Math.max(0, this.invuln - dt);
+    this.grace = Math.max(0, this.grace - dt);
+    this.blown = this.ground ? 0 : Math.max(0, this.blown - dt);
     this.swingCd = Math.max(0, this.swingCd - dt);
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.recoil = Math.max(0, this.recoil - dt);
@@ -169,7 +177,7 @@ export class Player {
 
     const ax = input.x;
     if (ax !== 0) this.face = ax;
-    const rate = (ax !== 0 ? P.accel : P.decel) * (this.recoil > 0 ? 0.15 : 1);
+    const rate = (ax !== 0 ? P.accel : P.decel) * (this.blown > 0 ? 0.04 : this.recoil > 0 ? 0.15 : 1);
     this.vx += (ax * P.speed - this.vx) * Math.min(1, rate * dt);
 
     const sliding = !this.ground && this.vy > 0 && this.wallT > 0 && ax !== 0 && ax === -this.wallN;
@@ -197,6 +205,7 @@ export class Player {
     dx /= len;
     dy /= len;
     this.hasDash = false;
+    this.blown = 0;
     this.dashT = P.dashTime;
     this.dashCd = P.dashCooldown + P.dashTime;
     this.dashX = dx;
@@ -229,6 +238,7 @@ export class Player {
     const wall = !wasGround && this.wallT > 0;
     const double = !wasGround && !wall;
     this.vy = double ? -P.double : -P.jump;
+    this.blown = 0;
     this.hang = false;
     if (wall) {
       this.vx = this.wallN * P.wallKick;
@@ -321,7 +331,7 @@ export class Player {
 
   /** Returns true if it landed. The edge that breaks is the one that faced the blow. */
   hurt(fromX: number, fromY: number): boolean {
-    if (this.dead || this.invuln > 0 || this.dashT > 0) return false;
+    if (this.dead || this.invuln > 0 || this.grace > 0 || this.dashT > 0) return false;
     const { fx } = this.g;
     const dx = fromX - this.x;
     const dy = fromY - this.y;
@@ -348,6 +358,27 @@ export class Player {
     audio.hurt();
     this.g.playerHurt();
     return true;
+  }
+
+  /** Off your feet, and down over there. It doesn't hurt. */
+  fling(x: number, y: number, up: number): void {
+    this.refresh();
+    this.dashT = this.stun = this.recoil = 0;
+    this.swing = null;
+    this.ground = null;
+    this.bounced = true;
+    this.hang = false;
+    this.vy = -up;
+    // How long until that is underfoot, going by the way things fall here.
+    const drop = Math.max(0, y - P.half - this.y + up ** 2 / (2 * P.gravity));
+    const t = up / P.gravity + Math.sqrt((2 * drop) / P.gravity) * 1.06;
+    this.vx = Math.max(-900, Math.min(900, ((x - this.x) / t) * 1.7));
+    this.blown = t;
+    this.grace = t + 0.5;
+    this.wide = 0.5;
+    this.squash(1.35, 0.7);
+    this.rollV = Math.sign(this.vx) || 1;
+    this.roll = -Math.PI * 4 * this.rollV;
   }
 
   /** A broken shield mends one edge. */
@@ -454,6 +485,8 @@ export class Player {
     if (this.edgeCount === 1 || (this.vy > 620 && !this.ground)) open = 1.25;
     if (this.swing && this.swing.t < 0.14) open = 0.55;
     if (this.shut > 0 || this.blink < 0) open = 0.12;
+    this.wide = Math.max(0, this.wide - dt);
+    if (this.wide > 0) open = 1.45;
     this.open += (open - this.open) * Math.min(1, 34 * dt);
   }
 

@@ -42,44 +42,84 @@ export function hud(ctx: Ctx, g: Game): void {
   if (g.scene === "fight" && !g.road) health(ctx, g);
 }
 
-/** What he has left, in as many pieces as he has shields. Under glass until you break it. */
+/** Seconds a piece of it takes to come down. */
+const DROP = 1;
+
+/**
+ * What he has left, in as many pieces as he has shields. They hang from the top of the frame like everything else,
+ * and one that is finished with breaks across the middle and comes down.
+ */
 function health(ctx: Ctx, g: Game): void {
   const { theme: th } = g;
   const { bars } = ACTS[g.act];
   const { hue } = g.ward;
-  const gap = 10;
+  const gap = 12;
   const w = (400 - gap * (bars - 1)) / bars;
-  const h = 13;
-  const y = 20 - h / 2;
+  const h = 14;
   const per = g.hpMax / bars;
   const solid = g.exposed ? 0 : g.shield;
-  const shape = (x: number, a: number, b: number) => {
+  const lost = g.snapped < DROP ? Math.ceil(g.hp / per - 0.01) : -1;
+  const knock = Math.exp(-g.snapped * 3.2) * Math.sin(g.snapped * 21);
+  const thread = css(mix(g.wall, th.text, 0.5));
+  const shape = (a: number, b: number) => {
     // Cut on the slant, like the ends of a ribbon.
     ctx.beginPath();
-    ctx.moveTo(x + a * w + 3, y);
-    ctx.lineTo(x + b * w + 3, y);
-    ctx.lineTo(x + b * w - 3, y + h);
-    ctx.lineTo(x + a * w - 3, y + h);
+    ctx.moveTo(a * w + 3, -h / 2);
+    ctx.lineTo(b * w + 3, -h / 2);
+    ctx.lineTo(b * w - 3, h / 2);
+    ctx.lineTo(a * w - 3, h / 2);
     ctx.closePath();
   };
   for (let i = 0; i < bars; i++) {
     const x = 300 + i * (w + gap);
-    const full = (v: number) => clamp((v - i * per) / per);
-    shape(x, 0, 1);
-    ink(ctx, mix(g.wall, th.text, 0.16), 0.3);
-    const [now, was] = [full(g.hp), full(g.hpWas)];
-    if (was > now + 0.002) {
-      shape(x, now, was);
-      ctx.fillStyle = css(BONE);
-      ctx.fill();
+    const [now, was] = [g.hp, g.hpWas].map((v) => clamp((v - i * per) / per));
+    if (i === lost) {
+      half(ctx, x, w, h, g.snapped, -1);
+      half(ctx, x, w, h, g.snapped, 1);
     }
+    const near = lost < 0 ? 0 : knock * Math.sign(i - lost || 1);
+    ctx.save();
+    ctx.translate(x, 21 + Math.abs(near) * 3);
+    ctx.rotate(near * 0.05);
+    ctx.fillStyle = thread;
+    // Where it was, the threads are still up there.
+    const cut = i > lost && now <= 0 ? 7 : 30;
+    for (const u of [0.12, 0.88]) ctx.fillRect(u * w - 0.75, -30, 1.5, cut + 4);
     if (now > 0) {
-      shape(x, 0, now);
-      ink(ctx, mix(RED, mix(g.wall, hue, 0.22), solid * 0.5), 0.45);
+      shape(0, 1);
+      ink(ctx, mix(g.wall, th.text, 0.16), 0.3);
+      if (was > now + 0.002) {
+        shape(now, was);
+        ctx.fillStyle = css(BONE);
+        ctx.fill();
+      }
+      shape(0, now);
+      ink(ctx, mix(RED, mix(g.wall, hue, 0.22), solid * 0.42), 0.45);
+      shape(0, 1);
+      ctx.strokeStyle = css(mix(mix(g.wall, th.text, 0.4), hue, solid), 0.5 + solid * 0.5);
+      ctx.lineWidth = 1.5 + solid * 1.2;
+      ctx.stroke();
     }
-    shape(x, 0, 1);
-    ctx.strokeStyle = css(mix(mix(g.wall, th.text, 0.4), hue, solid), 0.5 + solid * 0.5);
-    ctx.lineWidth = 1.5 + solid * 1.2;
-    ctx.stroke();
+    ctx.restore();
   }
+}
+
+/** One end of a piece that has broken, on its way down past the window. */
+function half(ctx: Ctx, x: number, w: number, h: number, t: number, side: number): void {
+  // It takes a moment to notice.
+  const fall = Math.max(0, t - 0.05 - (side > 0 ? 0.05 : 0));
+  const k = clamp((DROP - t) / 0.25);
+  ctx.save();
+  ctx.translate(x + w * (0.5 + side * 0.25) + side * 26 * fall, 21 + 640 * fall * fall);
+  ctx.rotate(side * (0.12 * Math.min(1, fall * 12) + 1.5 * fall));
+  ctx.scale(k, k);
+  const e = -side * w * 0.25;
+  ctx.beginPath();
+  ctx.moveTo(-e, -h / 2);
+  ctx.lineTo(e, -h / 2);
+  for (const [q, y] of [[7, -h / 6], [-4, h / 6], [5, h / 2]]) ctx.lineTo(e + q * side, y);
+  ctx.lineTo(-e, h / 2);
+  ctx.closePath();
+  ink(ctx, mix(RED, BONE, clamp(1 - t / 0.2)), 0.45);
+  ctx.restore();
 }
