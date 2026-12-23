@@ -216,16 +216,21 @@ const helpers = () => {
 };
 
 try {
-  await Promise.all(
-    Object.entries(SCENES).map(async ([name, stage]) => {
+  // A few at a time: all of them at once is more than a small machine can paint.
+  const queue = Object.entries(SCENES);
+  const photograph = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [name, stage] = next;
       const p = await page();
       await p.addScriptTag({ path: solver });
       await p.evaluate(helpers);
       await p.evaluate(stage);
       await p.waitForTimeout(name === "21-results" ? 900 : 150);
       await p.screenshot({ path: path.join(out, `${name}.png`) });
-    })
-  );
+      await p.close();
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, photograph));
 } finally {
   await close();
 }
