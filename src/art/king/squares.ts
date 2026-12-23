@@ -325,8 +325,8 @@ export function reddened(ctx: Ctx, f: Figure, i: number, which: readonly number[
     if (gone > 0.7) continue;
     const [b, n] = [cs[(j + 3) % 4].at, cs[(j + 1) % 4].at];
     const from = (q: Pt, k: number): Pt => [c[0] + (q[0] - c[0]) * k, c[1] + (q[1] - c[1]) * k];
-    serrate(p, from(b, 0.34), c, { teeth: 5, deep: 8, rough: 0.8 }, f.seed + j * 3, 5);
-    serrate(p, c, from(n, 0.27), { teeth: 4, deep: 8, rough: 0.8 }, f.seed + j * 5, 5);
+    serrate(p, from(b, 0.4 * f.form.sharp), c, { teeth: 3, deep: 8, rough: 0.8 }, f.seed + j * 3, 5);
+    serrate(p, c, from(n, 0.34 * f.form.sharp), { teeth: 2, deep: 8, rough: 0.8 }, f.seed + j * 5, 5);
   }
   red(ctx, p, f.hot);
 }

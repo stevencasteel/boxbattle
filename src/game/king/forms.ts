@@ -51,6 +51,8 @@ export interface Form {
   readonly idle: number;
   readonly limbs: readonly LimbShape[];
   readonly sheets: readonly SheetShape[];
+  /** How much of each edge he has made sharp, and so red, from the tip back: 0 to 1. All of it only at the very end. */
+  readonly sharp: number;
   /** Radius of the solid part of him, not counting any sheets. */
   readonly inner: number;
   readonly fixing: Fixing;
@@ -91,6 +93,7 @@ export const FORMS: readonly Form[] = [
     // Cut by eye.
     limbs: [corner(-2.37, 1.19, 0), corner(-0.83, 1.26, 0), corner(0.75, 1.19, 0), corner(2.33, 1.26, 0), CROOKED],
     sheets: [{ a: 0, corners: [0, 1, 2, 3] }],
+    sharp: 0.45,
     inner: 0.8,
     fixing: { pull: 170, damp: 9, drag: 0.35 },
     bits: CARD_BITS,
@@ -110,6 +113,7 @@ export const FORMS: readonly Form[] = [
       CROOKED,
     ],
     sheets: [{ a: 0, corners: [0, 1, 2, 3] }],
+    sharp: 0.42,
     inner: 0.78,
     fixing: { pull: 170, damp: 8, drag: 1 },
     bits: [hex("#c4472f"), hex("#8b4263"), hex("#d79aa0"), hex("#eadbb4")],
@@ -133,6 +137,7 @@ export const FORMS: readonly Form[] = [
       { a: 0, corners: [0, 1, 2, 3] },
       { a: 0.8, corners: [null, 4, 5, null] },
     ],
+    sharp: 0.4,
     inner: 0.8,
     fixing: { pull: 230, damp: 10, drag: 0.6 },
     bits: [hex("#a4a9b6"), hex("#6d6c80"), hex("#b5573b"), hex("#dfe2e8")],
@@ -144,6 +149,7 @@ export const FORMS: readonly Form[] = [
     idle: 0.75,
     limbs: ring(0.84, 0.52, 0, () => 1.3),
     sheets: [],
+    sharp: 0.36,
     inner: 0.92,
     fixing: { pull: 520, damp: 16, drag: 0.25 },
     bits: [hex("#c6cddb"), hex("#767e95"), hex("#f2433f")],
@@ -161,6 +167,7 @@ export const FORMS: readonly Form[] = [
       (i) => [0.03, -0.05, 0.04, -0.02, 0.05, -0.04, 0.02, 0.04, -0.05, 0.02][i]
     ),
     sheets: [],
+    sharp: 0.5,
     inner: 0.84,
     fixing: { pull: 520, damp: 16, drag: 0.25 },
     bits: [hex("#2b3050"), hex("#8f99b8"), hex("#c6cddb"), hex("#f2433f")],
@@ -172,6 +179,7 @@ export const FORMS: readonly Form[] = [
     idle: 0.07,
     limbs: ring(0.36, 0.47, 0, () => 1.44),
     sheets: [],
+    sharp: 1,
     inner: 0.5,
     fixing: { pull: 620, damp: 20, drag: 0.15 },
     bits: [hex("#14131f"), hex("#3a3f60"), hex("#c9d4f5"), hex("#f2433f")],

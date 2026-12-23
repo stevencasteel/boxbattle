@@ -1,11 +1,10 @@
-import { emblem } from "@/art/paper/emblem";
-import { LIGHT, face } from "@/art/paper/fold";
+import { LIGHT } from "@/art/paper/fold";
 import { halo } from "@/art/paper/halo";
-import { ink } from "@/art/paper/ink";
+import { plate } from "./plate";
 import type { Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { BONE, INK, RED, css, mix, type RGB } from "@/game/palette";
+import { BONE, INK, RED, css, mix } from "@/game/palette";
 import { RIM, type Plate } from "@/game/king/shield";
 
 /** How much of a circle the biggest plate covers, either side of its middle. */
@@ -62,26 +61,15 @@ function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
   ctx.setLineDash([]);
 }
 
-/** One of them, its middle at (0, 0) and its outside upwards. */
-function piece(ctx: Ctx, { g, far, half, size }: Ring, a: number, c: RGB, k = 1): void {
-  const { theme: th, ward: w } = g;
-  const dark = mix(th.field, th.wall, 0.6);
-  const [y, wide] = [far * k, half * lerp(0.8, 1, k)];
-  const arc = (from: number, thick: number, color: string) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = thick * k;
-    ctx.beginPath();
-    ctx.arc(0, y, from * k, -Math.PI / 2 - wide, -Math.PI / 2 + wide);
-    ctx.stroke();
-  };
-  arc(far, 15, css(dark));
-  arc(far, 8, css(mix(c, mix(th.wall, w.hue, 0.4), Math.cos(a - LIGHT) > 0 ? 0 : 0.28)));
-  arc(far - 2.4, 2, css(BONE, 0.5));
-  emblem(ctx, w.shape, (size + 9) * k);
-  ctx.fillStyle = css(dark);
-  ctx.fill();
-  emblem(ctx, w.shape, size * k);
-  ink(ctx, c, 0.34);
+/** Plate `i`, its middle at (0, 0) and its outside upwards. `pale` is how white it has gone, `dim` how dark, and `k` its size. */
+function piece(ctx: Ctx, { g, far, half, size }: Ring, i: number, pale: number, dim: number, k = 1): void {
+  const { theme: th, ward } = g;
+  ctx.save();
+  ctx.scale(k, k);
+  if (dim) ctx.globalAlpha *= 1 - dim;
+  plate(ctx, { ward, i, far: Math.round(g.king.r * RIM), half, size, dark: mix(th.field, th.wall, 0.6) }, pale);
+  ctx.restore();
+  void far;
 }
 
 /** Round him, or slamming in: one after another, very quickly, when he has just been made to. */
@@ -100,7 +88,7 @@ function standing(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2);
   // While he is open those that are back are only small, except the first time, when they are what you are watching.
-  piece(ctx, ring, a, mix(face(g.ward.hue, a), BONE, Math.max(last * 0.4, fresh)), g.exposed && g.fight ? 0.55 : 1);
+  piece(ctx, ring, i, Math.max(last * 0.5, fresh, 0.28 * Math.max(0, Math.cos(a - LIGHT))), 0, g.exposed && g.fight ? 0.55 : 1);
   ctx.restore();
 }
 
@@ -120,7 +108,7 @@ function lying(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.translate(x + shiver * 1.6, y - sag - Math.abs(shiver) * 3);
   ctx.rotate(p.a + turn * p.creep ** 2 + shiver * 0.06);
   if (p.rattle) halo(ctx, 0, 0, 90, g.ward.hue, 0.3);
-  piece(ctx, ring, a, mix(g.ward.hue, g.theme.field, p.rattle ? 0.05 : 0.38));
+  piece(ctx, ring, i, 0, p.rattle ? 0 : 0.3);
   ctx.restore();
 }
 
@@ -134,7 +122,7 @@ function creeping(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.globalAlpha *= clamp(0.25 + p.creep * 0.75) * clamp(p.creep * 6);
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2 + Math.sin(g.time * 24) * 0.05 * p.creep);
-  piece(ctx, ring, a, mix(g.ward.hue, g.theme.field, 0.4 * (1 - p.creep)), near);
+  piece(ctx, ring, i, 0, 0.35 * (1 - p.creep), near);
   ctx.restore();
 }
 

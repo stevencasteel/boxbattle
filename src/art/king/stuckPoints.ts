@@ -1,4 +1,4 @@
-import { fillOf, recut, red, serrate } from "./cutting";
+import { fillOf, nearer, recut, red, serrate } from "./cutting";
 import { pin, tape } from "./fastenings";
 import type { Figure } from "./figure";
 import { KRAFT, PLUM, TAPE, lit, type Stuff } from "./materials";
@@ -73,9 +73,10 @@ export function stuck(ctx: Ctx, f: Figure, q: Stuck, lean: number): void {
   ctx.fill(path);
   ctx.restore();
   // The first one he painted properly. He has been in more of a hurry since.
-  const edge = q.crooked ? { teeth: 5, deep: 8.5, rough: 0.45 } : { teeth: 7, deep: 9, rough: 0.95 };
+  const dull = 1 - f.form.sharp * (q.crooked && f.form.sharp === 1 ? 0.5 : 1);
+  const edge = q.crooked ? { teeth: 3, deep: 8, rough: 0.45 } : { teeth: 4, deep: 8, rough: 0.95 };
   const p = recut(`edge/${f.form.index}/${q.i}`, f.time, (e, seed) =>
-    serrate(e, [-4, -wide * 0.46], [long, wide * 0.04], edge, q.i * 9 + seed * 0.01, 7)
+    serrate(e, nearer([-4, -wide * 0.46], [long, wide * 0.04], dull), [long, wide * 0.04], edge, q.i * 9 + seed * 0.01, 7)
   );
   red(ctx, p, f.hot);
   if (!q.crooked) serrateOther(ctx, f, q);
@@ -83,7 +84,7 @@ export function stuck(ctx: Ctx, f: Figure, q: Stuck, lean: number): void {
 
 function serrateOther(ctx: Ctx, f: Figure, { i, long, wide }: Stuck): void {
   const p = recut(`edge2/${f.form.index}/${i}`, f.time, (e, seed) =>
-    serrate(e, [long, wide * 0.04], [long * 0.45, wide * 0.27], { teeth: 4, deep: 6.5, rough: 1 }, i * 5 + seed * 0.01, 5)
+    serrate(e, [long, wide * 0.04], [long * 0.72, wide * 0.17], { teeth: 2, deep: 6.5, rough: 1 }, i * 5 + seed * 0.01, 5)
   );
   red(ctx, p, f.hot);
 }

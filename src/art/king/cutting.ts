@@ -59,6 +59,9 @@ export function serrate(p: Ctx | Path2D, [ax, ay]: Pt, [bx, by]: Pt, { teeth, de
   p.closePath();
 }
 
+/** Only the last of an edge, from `u` of the way along it to the end. */
+export const nearer = ([ax, ay]: Pt, [bx, by]: Pt, u: number): Pt => [ax + (bx - ax) * u, ay + (by - ay) * u];
+
 export function red(ctx: Ctx, p: Path2D, hot: boolean, pale = 0): void {
   ctx.fillStyle = css(hot ? BONE : mix(RED, BONE, pale));
   ctx.fill(p);

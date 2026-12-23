@@ -1,4 +1,4 @@
-import { fillOf, recut, red, serrate, trace } from "./cutting";
+import { fillOf, nearer, recut, red, serrate, trace } from "./cutting";
 import { bolt, torn } from "./fastenings";
 import type { Figure } from "./figure";
 import { HOLE, SMOKE, STEEL, lit, type Stuff } from "./materials";
@@ -161,8 +161,10 @@ export function sawTooth(ctx: Ctx, f: Figure, i: number, lean: number): void {
   }
   const p = recut(`teeth/${f.form.index}/${i}`, 0, (e) => {
     // It bites with the front of it, and a little way over the top.
-    serrate(e, [l, w * 0.3], [l * 0.02, w * 0.48], { teeth: creep ? 7 : 6, deep: creep ? 7 : 6.5, rough: creep ? 0.35 : 0 }, i * 7, 6.5);
-    serrate(e, [l * 0.42, -w * 0.2], [l, w * 0.3], { teeth: 4, deep: 5, rough: creep ? 0.35 : 0 }, i * 5, 3);
+    const tip: Pt = [l, w * 0.3];
+    const { sharp } = f.form;
+    serrate(e, tip, nearer(tip, [l * 0.02, w * 0.48], sharp), { teeth: creep ? 4 : 3, deep: creep ? 7 : 6.5, rough: creep ? 0.35 : 0 }, i * 7, 6.5);
+    serrate(e, nearer(tip, [l * 0.42, -w * 0.2], sharp), tip, { teeth: 2, deep: 5, rough: creep ? 0.35 : 0 }, i * 5, 3);
   });
   red(ctx, p, f.hot);
 }
