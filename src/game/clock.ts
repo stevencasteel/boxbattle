@@ -9,6 +9,8 @@ export class Clock {
   private slowFor = 0;
   /** Time that has gone by and not been played yet. */
   private owed = 0;
+  /** The picture has been drawn right up to the last tick, and must not go back from there. */
+  private caughtUp = false;
 
   /** Stopped dead on a blow. */
   get held(): boolean {
@@ -34,6 +36,7 @@ export class Clock {
   advance(dt: number, tick: () => void): number {
     if (this.hold > 0) {
       this.hold -= dt;
+      this.caughtUp = true;
       return 1;
     }
     if (this.slowFor > 0) this.slowFor -= dt;
@@ -41,12 +44,14 @@ export class Clock {
     this.owed = Math.min(this.owed + dt * this.rate, 0.1);
     while (this.owed >= DT) {
       this.owed -= DT;
+      this.caughtUp = false;
       tick();
       if (this.hold > 0) {
         this.owed = 0;
+        this.caughtUp = true;
         return 1;
       }
     }
-    return this.owed / DT;
+    return this.caughtUp ? 1 : this.owed / DT;
   }
 }
