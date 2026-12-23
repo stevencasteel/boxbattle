@@ -8,7 +8,7 @@ import type { Game } from "@/game/game";
 import { PAGE, PUNCH, type SwingingPage, type Punch, type Shears } from "@/game/world/hazards";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "@/game/palette";
 import { THORN } from "@/game/world/roads";
-import type { Box } from "@/game/player/player";
+import type { Box } from "@/engine/shapes";
 import { L, SIZE } from "@/game/tuning";
 import { strings } from "./bowstrings";
 
@@ -43,9 +43,9 @@ function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0): void {
 
 /** The thorns along the bottom of everything. */
 export function spikes(ctx: Ctx, g: Game, v: View): void {
-  if (g.rise < 0.01) return;
-  const { theme: th } = g;
-  const y = g.thorny + (1 - g.rise) * 90;
+  if (g.bounds.rise < 0.01) return;
+  const { theme: th } = g.backdrop;
+  const y = g.bounds.thorny + (1 - g.bounds.rise) * 90;
   if (y - 20 > v.y1) return;
   const first = Math.floor((v.x0 + L) / 23);
   // Another row behind, out of the light.
@@ -79,7 +79,7 @@ export function thorns(ctx: Ctx, g: Game, v: View): void {
     else if (t.way === "r") ctx.translate(t.x, t.y);
     else ctx.translate(t.x + t.w, t.y + t.h);
     ctx.rotate(TURN[t.way]);
-    row(ctx, g.theme, t.way === "u" || t.way === "d" ? t.w : t.h, THORN + 4, t.w + t.h);
+    row(ctx, g.backdrop.theme, t.way === "u" || t.way === "d" ? t.w : t.h, THORN + 4, t.w + t.h);
     ctx.restore();
   }
 }
@@ -88,7 +88,7 @@ export function thorns(ctx: Ctx, g: Game, v: View): void {
 
 /** Round, because they turn; toothed, because they bite. */
 export function wheels(ctx: Ctx, g: Game, v: View, alpha: number): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   for (const w of g.arena.wheels) {
     const x = lerp(w.px, w.x, alpha);
     const y = lerp(w.py, w.y, alpha);
@@ -191,7 +191,7 @@ function fitting(ctx: Ctx, th: Theme, k = 0): void {
 }
 
 function page(ctx: Ctx, g: Game, p: SwingingPage): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const { x0, x1, y0 } = p.span;
   const [w, y] = [x1 - x0, y0 + PAGE.thorns + PAGE.h / 2];
   // It hangs from whichever wall is nearer.
@@ -267,7 +267,7 @@ function blade(ctx: Ctx, len: number, color: RGB, edge: RGB): void {
 }
 
 function shears(ctx: Ctx, g: Game, s: Shears): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const { len, a } = s.def;
   const { x, y } = s.at;
   const flat = Math.abs(Math.cos(a)) > 0.5;
@@ -338,7 +338,7 @@ function shears(ctx: Ctx, g: Game, s: Shears): void {
 }
 
 function punch(ctx: Ctx, g: Game, p: Punch): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const { x, y } = p;
   const paper = p.span.y1;
   const half = PUNCH.half;

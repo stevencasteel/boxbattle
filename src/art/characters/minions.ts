@@ -130,13 +130,13 @@ function lean(f: Minion, i: number): number {
 
 export function foe(ctx: Ctx, g: Game, f: Minion, alpha: number): void {
   // The first of them lays out what any of them is about to do, so that nobody is underneath it.
-  if (f === g.minions[0])
-    for (const o of g.minions)
+  if (f === g.court.minions[0])
+    for (const o of g.court.minions)
       if (o.tell > 0 && o.path.length)
         lane(ctx, g, { pts: straightUp(o) ? o.path.slice(0, 11) : o.path, w: o.wide }, o.tell, o.tell >= LOCK);
   const spots = bodies(f);
   const color = f.flash > 0 ? BONE : RED;
-  const gap = mix(g.theme.field, g.theme.wall, 0.6);
+  const gap = mix(g.backdrop.theme.field, g.backdrop.theme.wall, 0.6);
   const lag: [number, number] = [(f.px - f.x) * (1 - alpha), (f.py - f.y) * (1 - alpha)];
   if (f.age < BIRTH) {
     const u = 1 - clamp((f.age - 0.12) / (BIRTH - 0.2));
@@ -362,8 +362,8 @@ function streamer(ctx: Ctx, f: Minion, color: RGB): void {
 function stick(ctx: Ctx, g: Game, f: Minion, x: number, y: number): void {
   const foot = Math.max(y + 60, g.arena.groundAt(f.homeX) ?? 1000);
   for (const [w, c, d] of [
-    [7, mix(INK, g.theme.wall, 0.4), 2],
-    [4.4, mix(BONE, g.theme.slab, 0.45), 0],
+    [7, mix(INK, g.backdrop.theme.wall, 0.4), 2],
+    [4.4, mix(BONE, g.backdrop.theme.slab, 0.45), 0],
   ] as const) {
     ctx.strokeStyle = css(c);
     ctx.lineWidth = w;

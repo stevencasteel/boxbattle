@@ -29,19 +29,20 @@ interface Ring {
  * you. When there are none left there is only him, and them on their way back.
  */
 export function shield(ctx: Ctx, g: Game, alpha: number): void {
-  const { king: k, plates, shield: s } = g;
-  const n = plates.all.length;
+  const { king: k } = g;
+  const { plates, solid: s } = g.shield;
+  const n = plates.length;
   if (!n) return;
   const [x, y] = [lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha)];
   const step = TAU / n;
-  const far = k.r * (g.exposed ? RIM : lerp(3.4, RIM, easeOut(s)) * (1 + Math.sin(g.time * 2.2) * 0.012));
+  const far = k.r * (g.shield.exposed ? RIM : lerp(3.4, RIM, easeOut(s)) * (1 + Math.sin(g.time * 2.2) * 0.012));
   const ring: Ring = { g, x, y, far, half: Math.min(step * 0.41, WIDEST), size: Math.min(n === 1 ? 52 : 40, far * step * 0.62) };
   ctx.save();
   ctx.lineCap = "butt";
   cord(ctx, g);
-  ctx.globalAlpha = g.exposed ? 1 : clamp(s * 1.5);
-  if (!g.exposed) halo(ctx, x, y, far * 1.5, g.ward.hue, 0.26);
-  plates.all.forEach((p, i) => {
+  ctx.globalAlpha = g.shield.exposed ? 1 : clamp(s * 1.5);
+  if (!g.shield.exposed) halo(ctx, x, y, far * 1.5, g.melody.ward.hue, 0.26);
+  plates.forEach((p, i) => {
     if (p.on) standing(ctx, ring, p, i);
     else {
       gap(ctx, ring, i);
@@ -54,10 +55,10 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
 
 /** Where one was. */
 function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
-  const a = g.plates.angle(i);
-  ctx.strokeStyle = css(g.ward.hue, g.exposed ? 0.42 : 0.24);
+  const a = g.shield.angle(i);
+  ctx.strokeStyle = css(g.melody.ward.hue, g.shield.exposed ? 0.42 : 0.24);
   ctx.lineWidth = 2;
-  if (g.exposed) ctx.setLineDash([3, 9]);
+  if (g.shield.exposed) ctx.setLineDash([3, 9]);
   ctx.beginPath();
   ctx.arc(x, y, far, a - half * 0.8, a + half * 0.8);
   ctx.stroke();
@@ -66,7 +67,8 @@ function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
 
 /** One of them, its middle at (0, 0) and its outside upwards. */
 function piece(ctx: Ctx, { g, far, half, size }: Ring, a: number, c: RGB, k = 1): void {
-  const { theme: th, ward: w } = g;
+  const { ward: w } = g.melody;
+  const { theme: th } = g.backdrop;
   const dark = mix(th.field, th.wall, 0.6);
   const [y, wide] = [far * k, half * lerp(0.8, 1, k)];
   const arc = (from: number, thick: number, color: string) => {
@@ -89,28 +91,28 @@ function piece(ctx: Ctx, { g, far, half, size }: Ring, a: number, c: RGB, k = 1)
 /** Round him, or slamming in: one after another, very quickly, when he has just been made to. */
 function standing(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   const { g, x, y, far } = ring;
-  const n = g.plates.all.length;
+  const n = g.shield.plates.length;
   const nth = (i / n) * 0.2;
-  const home = g.exposed ? 1 : clamp((g.snapped - 0.1 - nth) / 0.07);
+  const home = g.shield.exposed ? 1 : clamp((g.duel.snapped - 0.1 - nth) / 0.07);
   if (home <= 0) return;
-  const a = g.plates.angle(i);
+  const a = g.shield.angle(i);
   // The last one standing knows it.
-  const last = n > 1 && g.lit === n - 1 && !g.exposed ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
-  const fresh = Math.max(clamp(1 - (g.snapped - 0.17 - nth) / 0.16), clamp(1 - p.since / 0.22));
+  const last = n > 1 && g.melody.lit.length === n - 1 && !g.shield.exposed ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
+  const fresh = Math.max(clamp(1 - (g.duel.snapped - 0.17 - nth) / 0.16), clamp(1 - p.since / 0.22));
   const R = far * lerp(2.3, 1, home * home) * (1 + fresh * home * 0.05);
   ctx.save();
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2);
   // While he is open those that are back are only small, except the first time, when they are what you are watching.
-  piece(ctx, ring, a, mix(face(g.ward.hue, a), BONE, Math.max(last * 0.4, fresh)), g.exposed && g.fight ? 0.55 : 1);
+  piece(ctx, ring, a, mix(face(g.melody.ward.hue, a), BONE, Math.max(last * 0.4, fresh)), g.shield.exposed && g.fight ? 0.55 : 1);
   ctx.restore();
 }
 
 /** On the floor, shivering, and then along it and up to him. */
 function lying(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   const { g } = ring;
-  const [x, y] = g.plates.at(i);
-  const a = g.plates.angle(i) + Math.PI / 2;
+  const [x, y] = g.shield.at(i);
+  const a = g.shield.angle(i) + Math.PI / 2;
   let turn = a - p.a;
   turn -= Math.round(turn / TAU) * TAU;
   const shiver = p.rattle * Math.sin(g.time * 70);
@@ -121,28 +123,28 @@ function lying(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   const sag = (1 - p.creep) * (up > 0 ? ring.far * (1 - Math.cos(ring.half)) * up : -0.45 * ring.size * up);
   ctx.translate(x + shiver * 1.6, y - sag - Math.abs(shiver) * 3);
   ctx.rotate(p.a + turn * p.creep ** 2 + shiver * 0.06);
-  if (p.rattle) halo(ctx, 0, 0, 90, g.ward.hue, 0.3);
-  piece(ctx, ring, a, mix(g.ward.hue, g.theme.field, p.rattle ? 0.05 : 0.38));
+  if (p.rattle) halo(ctx, 0, 0, 90, g.melody.ward.hue, 0.3);
+  piece(ctx, ring, a, mix(g.melody.ward.hue, g.backdrop.theme.field, p.rattle ? 0.05 : 0.38));
   ctx.restore();
 }
 
 /** The same thing, in little: out of the dark, a bit at a time, and it can still be sent back. */
 function creeping(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   const { g, x, y, far } = ring;
-  const a = g.plates.angle(i);
+  const a = g.shield.angle(i);
   const R = far * lerp(2.1, 1.04, p.creep);
-  const near = g.exposed ? 0.55 : lerp(0.6, 0.94, p.creep);
+  const near = g.shield.exposed ? 0.55 : lerp(0.6, 0.94, p.creep);
   ctx.save();
   ctx.globalAlpha *= clamp(0.25 + p.creep * 0.75) * clamp(p.creep * 6);
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2 + Math.sin(g.time * 24) * 0.05 * p.creep);
-  piece(ctx, ring, a, mix(g.ward.hue, g.theme.field, 0.4 * (1 - p.creep)), near);
+  piece(ctx, ring, a, mix(g.melody.ward.hue, g.backdrop.theme.field, 0.4 * (1 - p.creep)), near);
   ctx.restore();
 }
 
 /** What ties the first plate to the first bell: twisted from two strips of paper, his colour and the bell's. */
 function cord(ctx: Ctx, g: Game): void {
-  const { cord: q } = g.plates;
+  const { cord: q } = g.shield;
   if (!q) return;
   const { strand, taut } = q;
   const n = strand.x.length;
@@ -159,7 +161,7 @@ function cord(ctx: Ctx, g: Game): void {
   for (const [wide, color, dash] of [
     [9, css(INK, 0.75), []],
     [5.5, css(mix(RED, BONE, 0.62 + 0.3 * taut)), []],
-    [5.5, css(mix(g.ward.hue, BONE, taut)), [7, 9]],
+    [5.5, css(mix(g.melody.ward.hue, BONE, taut)), [7, 9]],
   ] as [number, string, number[]][]) {
     ctx.lineWidth = wide;
     ctx.strokeStyle = color;

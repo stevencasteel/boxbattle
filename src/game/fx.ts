@@ -39,21 +39,6 @@ export interface Streak {
   color: RGB;
 }
 
-/** A note in the air: from what was struck to the pipe it lights, or from a pipe to the king. */
-export interface Flyer {
-  x: number;
-  y: number;
-  sx: number;
-  sy: number;
-  t: number;
-  delay: number;
-  bend: number;
-  /** The pipe it is going to, or null for the king. */
-  lane: number | null;
-  /** It is going to his plate instead, to knock it off. */
-  hits?: boolean;
-}
-
 /** Where the body was, a moment ago, mid-dash. */
 export interface Ghost {
   x: number;
@@ -95,7 +80,6 @@ export class Fx {
   shards: Shard[] = [];
   rings: Ring[] = [];
   streaks: Streak[] = [];
-  flyers: Flyer[] = [];
   ghosts: Ghost[] = [];
   scraps: Scrap[] = [];
   shocks: Shock[] = [];
@@ -108,14 +92,7 @@ export class Fx {
   private phase = 0;
 
   clear(): void {
-    this.shards.length =
-      this.rings.length =
-      this.streaks.length =
-      this.flyers.length =
-      this.ghosts.length =
-      this.scraps.length =
-      this.shocks.length =
-        0;
+    this.shards.length = this.rings.length = this.streaks.length = this.ghosts.length = this.scraps.length = this.shocks.length = 0;
     this.amp = this.flash = this.shakeX = this.shakeY = 0;
   }
 
@@ -146,7 +123,6 @@ export class Fx {
     if (this.rings.length < 24) this.rings.push({ x, y, r: from, to, width, life: max, max, color });
   }
 
-  /** Directional when given a direction: the frame lurches along the blow instead of wobbling. */
   /** One large piece of something, tumbling away. */
   chunk(x: number, y: number, a: number, v: number, len: number, wide: number, color: RGB): void {
     this.shards.push({
@@ -187,6 +163,7 @@ export class Fx {
     this.shocks.push({ x, y, from, to, t: 0, seed: Math.random() * 90 });
   }
 
+  /** Directional when given a direction: the frame lurches along the blow instead of wobbling. */
   shake(amp: number, dx = 0, dy = 0): void {
     if (!save.shake || amp < this.amp) return;
     this.amp = Math.min(16, amp);

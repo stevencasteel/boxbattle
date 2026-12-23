@@ -184,7 +184,7 @@ export class Companions {
     audio.paper.stitch(q.x);
     // A tug.
     for (let i = 2; i < tail.y.length; i++) tail.y[i] += 5;
-    g.fx.burst(q.x, q.y, 3, g.theme.text, 120);
+    g.fx.burst(q.x, q.y, 3, g.backdrop.theme.text, 120);
   }
 
   shift(dx: number, dy: number): void {

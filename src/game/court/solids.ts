@@ -5,7 +5,8 @@ import type { Game } from "@/game/game";
 import { Hypercube } from "./hypercube";
 import { NETS, type SolidKind } from "./nets";
 import { BONE, RED } from "@/game/palette";
-import type { Box, Dir } from "@/game/player/player";
+import { inBox, type Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/player";
 import { LANES, laneMid } from "@/game/tuning";
 
 /**
@@ -191,7 +192,7 @@ export class Solids {
       if (!SHUT.has(s.mode)) continue;
       const { x, y, r } = body(s);
       if (s.kind !== "pyramid" && p.vy > 0 && p.y < y - r * 0.6) continue;
-      if (meets(b, x, y, r * 0.72)) return { x, y };
+      if (inBox(x, y, r * 0.72, b)) return { x, y };
     }
     return null;
   }
@@ -210,7 +211,8 @@ export class Solids {
   }
 
   private undo(s: Solid, dir: Dir): void {
-    const { fx, player: p, theme } = this.g;
+    const { fx, player: p } = this.g;
+    const { theme } = this.g.backdrop;
     const { x, y } = body(s);
     s.flash = 0.08;
     s.tell = 0;
@@ -254,12 +256,10 @@ export class Solids {
 }
 
 const THIRD = TAU / 3;
-const meets = (b: Box, x: number, y: number, r: number): boolean =>
-  Math.hypot(Math.max(b.x0, Math.min(b.x1, x)) - x, Math.max(b.y0, Math.min(b.y1, y)) - y) <= r;
 const strikable = (s: Solid, b: Box): boolean => {
   if (!SHUT.has(s.mode) && !PAPER.has(s.mode)) return false;
   const { x, y, r } = body(s);
-  return meets(b, x, y, r * 1.15);
+  return inBox(x, y, r * 1.15, b);
 };
 
 function go(s: Solid, mode: Mode): void {

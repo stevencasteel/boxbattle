@@ -203,6 +203,14 @@ export class King {
     for (const b of this.scraps) b.strand.shift(dx, dy);
   }
 
+  /** Put here, standing still. */
+  place(x: number, y: number): void {
+    this.x = this.px = x;
+    this.y = this.py = y;
+    this.vx = this.vy = 0;
+    this.s = 1;
+  }
+
   /** Stop everything he was doing. */
   quiet(): void {
     this.script = null;
@@ -307,7 +315,7 @@ export class King {
     if (this.dizzy > 0) return;
     if (++this.crowded < [4, 4, 3, 3, 3, 2][this.fight] || !this.free || this.pipes.length) return;
     this.crowded = 0;
-    this.g.mutter("drummed", 6);
+    this.g.speech.mutter("drummed", 6);
     this.darting = 0.9;
     const p = this.g.player;
     const far = [...this.haunts].sort((a, b) => Math.abs(b[0] - p.x) - Math.abs(a[0] - p.x))[0];
@@ -322,14 +330,15 @@ export class King {
   /** Behind a shield he keeps out of the way of the bells. Without one he has to come down. */
   get haunts(): readonly At[] {
     const { spots, aloof } = FIGHTS[this.fight];
-    const { lesson, post } = this.g;
-    if (lesson) return [this.g.exposed ? [post[0], spots[1][1]] : post];
-    return this.g.exposed ? spots : aloof;
+    const { lesson } = this.g.shield;
+    const { post } = this.g.duel;
+    if (lesson) return [this.g.shield.exposed ? [post[0], spots[1][1]] : post];
+    return this.g.shield.exposed ? spots : aloof;
   }
 
   /** Getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
-    return this.spent || this.g.lesson || this.darting > 0 || this.g.solids.grand.on || (this.g.exposed && this.free);
+    return this.spent || this.g.shield.lesson || this.darting > 0 || this.g.solids.grand.on || (this.g.shield.exposed && this.free);
   }
 
   /** Left alone for a moment. */
@@ -419,7 +428,7 @@ export class King {
       k.flourish();
       k.settle();
       // Up out of the way, to be furious in private.
-      [k.tx, k.ty] = k.haunts[Math.floor(k.g.rand() * k.haunts.length)];
+      [k.tx, k.ty] = k.haunts[Math.floor(k.g.dice.roll() * k.haunts.length)];
       yield* wait(1.3);
     });
   }
@@ -436,7 +445,7 @@ export class King {
   private slipping(dt: number): void {
     const l = this.limbs[this.limbs.length - 1];
     this.clear = Math.max(0, this.clear - dt);
-    if (this.fight < FIGHTS.length - 1 || !this.live || this.g.hp > FIGHTS[this.fight].hp || l.away) return;
+    if (this.fight < FIGHTS.length - 1 || !this.live || this.g.duel.hp > FIGHTS[this.fight].hp || l.away) return;
     const hanging = 0.6;
     if (this.grip > 0 && this.clear < hanging + 0.1) return;
     this.grip -= dt;
@@ -527,7 +536,8 @@ export class King {
       const bob = Math.sin(this.g.time * 1.9) * 12;
       this.vx += ((this.tx - this.x) * 9 - this.vx * 5) * dt;
       // He keeps out from behind his own words.
-      const { word: w, scene } = this.g;
+      const { scene } = this.g;
+      const { word: w } = this.g.speech;
       const under =
         w && !w.title && scene === "fight" && w.y < 200 && Math.abs(this.x - w.x) < w.hw + this.r * 1.6
           ? w.y + w.hh + this.r * 1.9

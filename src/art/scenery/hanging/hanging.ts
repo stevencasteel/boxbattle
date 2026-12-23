@@ -24,7 +24,7 @@ function step(g: Game, th: Theme, v: Viewpoint): Hanging[] {
   let rig = rigs.get(th);
   if (!rig) {
     // As if it had been hanging there for a while.
-    for (const old of rigs.keys()) if (old !== g.theme && old !== g.wipe?.from) rigs.delete(old);
+    for (const old of rigs.keys()) if (old !== g.backdrop.theme && old !== g.backdrop.wipe?.from) rigs.delete(old);
     rig = { things: PLACES.get(th)!.hanging?.() ?? [], time: g.time - 3, x: v.x, y: v.y };
     rigs.set(th, rig);
   }

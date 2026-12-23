@@ -7,7 +7,7 @@ import { L, MAX_NOTES, R } from "@/game/tuning";
  * corners it is him. There is one bell for each piece of the thing in the scene behind you, and ringing it
  * lights that piece and no other. It is never the same number twice running, nor the same thing.
  *
- * This is only where the pieces are. What they look like is in render/instruments.ts.
+ * This is only where the pieces are. What they look like is in art/scenery/instruments.ts.
  */
 export type Shape = "pipes" | "moons" | "lanterns" | "windows" | "harp" | "blooms" | "rose" | "chimes" | "stars" | "square";
 
@@ -62,6 +62,9 @@ export function shield(shape: Shape, hue: keyof typeof HUES, ...set: (At | Kind)
   const bells = set.map((b) => ("length" in b ? { at: b } : b));
   return { shape, n: bells.reduce((n, b) => n + (b.hits ?? 1), 0), hue: HUES[hue], bells };
 }
+
+/** The whole tune, on the first day and the last. */
+export const EIGHT = ward("pipes", 8, "sky");
 
 const W = R - L;
 const hash = (i: number): number => Math.abs(Math.sin(i * 127.1 + 11.7) * 43758.5453) % 1;

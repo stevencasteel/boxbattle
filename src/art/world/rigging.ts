@@ -105,7 +105,7 @@ function sling(ctx: Ctx, th: Theme, s: Slab, y: number): [number, number] {
 }
 
 export function rigs(ctx: Ctx, g: Game, v: View): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   let first: Slab | null = null;
   let last: Slab | null = null;
   let mate: Slab | null = null;

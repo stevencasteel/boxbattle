@@ -1,6 +1,7 @@
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
-import type { Box, Dir } from "@/game/player/player";
+import type { Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/player";
 import { DT } from "@/engine/time";
 import { L, PLAYER, R, STRING as S } from "@/game/tuning";
 
@@ -189,13 +190,13 @@ export class Bowstring {
     this.shiver(0.45 + 0.55 * draw);
     p.fling(nx * v, ny * v);
     const [x, y] = this.at(this.u, this.sag);
-    fx.burst(x, y, 4 + Math.round(draw * 6), g.theme.text, 420, Math.atan2(ny, nx), 0.5);
-    fx.ring(x, y, 10, 60 + 70 * draw, g.theme.lit, 5, 0.3);
+    fx.burst(x, y, 4 + Math.round(draw * 6), g.backdrop.theme.text, 420, Math.atan2(ny, nx), 0.5);
+    fx.ring(x, y, 10, 60 + 70 * draw, g.backdrop.theme.lit, 5, 0.3);
     fx.shake(4 + 7 * draw, nx, ny);
-    g.freeze(0.035 + 0.045 * draw);
+    g.clock.freeze(0.035 + 0.045 * draw);
     g.wind.push(p.x, p.y, nx * 1000, ny * 1000, 260);
     audio.bowstrings.release(draw, x - g.cam.x);
-    g.mutter("strung", 4);
+    g.speech.mutter("strung", 4);
     // The ones beside it feel it too.
     for (const s of g.hazards.strings) {
       const d = Math.hypot(s.mid.x - x, s.mid.y - y);
@@ -244,7 +245,7 @@ export class Bowstring {
     const last = Math.abs(vx) < 120 ? 0 : 620;
     for (let i = 1; i < 110 && vy < last; i++) {
       // The same sums as player.ts does.
-      vy = Math.min(this.g.falling, vy + PLAYER.gravity * (Math.abs(vy) < PLAYER.apexSpeed ? PLAYER.apexGravity : 1) * DT);
+      vy = Math.min(this.g.player.maxFall, vy + PLAYER.gravity * (Math.abs(vy) < PLAYER.apexSpeed ? PLAYER.apexGravity : 1) * DT);
       x += vx * DT;
       y += vy * DT;
       const { bounds: b, arena, hazards } = this.g;

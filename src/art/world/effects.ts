@@ -49,29 +49,33 @@ export function effects(ctx: Ctx, g: Game): void {
   }
 }
 
-export function flyers(ctx: Ctx, g: Game): void {
-  const { theme: th } = g;
-  for (const f of g.fx.flyers) {
+export function lights(ctx: Ctx, g: Game): void {
+  const { cam } = g;
+  const { ward } = g.melody;
+  const toKing = mix(ward.hue, BONE, 0.5);
+  const toPiece = mix(ward.hue, g.backdrop.theme.lit, 0.25);
+  for (const f of g.lights.all) {
     if (f.delay > 0) continue;
-    if (f.hits) {
+    if (f.to === "plate") {
       // Hard and straight, with a tail on it.
-      ctx.strokeStyle = css(mix(g.ward.hue, BONE, 0.5), 0.8);
+      const [x, y] = [f.x - cam.x, f.y - cam.y];
+      ctx.strokeStyle = css(toKing, 0.8);
       ctx.lineWidth = 9;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(lerp(f.sx, f.x, 0.45) - g.cam.x, lerp(f.sy, f.y, 0.45) - g.cam.y);
-      ctx.lineTo(f.x - g.cam.x, f.y - g.cam.y);
+      ctx.moveTo(lerp(f.sx, f.x, 0.45) - cam.x, lerp(f.sy, f.y, 0.45) - cam.y);
+      ctx.lineTo(x, y);
       ctx.stroke();
-      halo(ctx, f.x - g.cam.x, f.y - g.cam.y, 80, g.ward.hue, 0.7);
+      halo(ctx, x, y, 80, ward.hue, 0.7);
       ctx.fillStyle = css(BONE);
-      disc(ctx, f.x - g.cam.x, f.y - g.cam.y, 11);
+      disc(ctx, x, y, 11);
       ctx.fill();
       continue;
     }
-    const c = f.lane === null ? mix(g.ward.hue, BONE, 0.5) : mix(g.ward.hue, th.lit, 0.25);
+    const c = f.to === "king" ? toKing : toPiece;
     halo(ctx, f.x, f.y, 44, c, 0.5);
     ctx.fillStyle = css(c);
-    disc(ctx, f.x, f.y, f.lane === null ? 10 - f.t * 3 : 7);
+    disc(ctx, f.x, f.y, f.to === "king" ? 10 - f.t * 3 : 7);
     ctx.fill();
   }
 }

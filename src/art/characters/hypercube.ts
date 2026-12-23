@@ -110,7 +110,7 @@ function put(ctx: Ctx, g: Game, all: readonly V3[][], calm: number, sealed = fal
   for (const f of faces) trace(whole, f.on);
   shadow(ctx, whole);
   ctx.lineJoin = "round";
-  ctx.strokeStyle = css(mix(g.theme.field, g.theme.wall, 0.6));
+  ctx.strokeStyle = css(mix(g.backdrop.theme.field, g.backdrop.theme.wall, 0.6));
   ctx.lineWidth = 7;
   ctx.stroke(whole);
   for (const f of faces) paint(ctx, stock, f);

@@ -2,6 +2,7 @@ import { TAU } from "@/engine/math";
 import type { Bell, Slab } from "@/game/world/arena";
 import { audio } from "@/audio/audio";
 import { BIRTH, bodies, type Minion, type Kind } from "@/game/court/minions";
+import { chime } from "@/game/bells/bell";
 import type { Game } from "@/game/game";
 import { SHEETS, stepAt } from "@/game/court/animals";
 import { FLOOR, L, R, SPIKE_Y, T } from "@/game/tuning";
@@ -106,7 +107,7 @@ export class Freed {
   /** This one has just been knocked back into shape. All of them, if there are several of it. */
   free(f: Minion): void {
     for (const [i, [x, y]] of bodies(f).entries()) {
-      this.g.saved++;
+      this.g.run.saved++;
       this.all.push({
         ...little(f.kind, { ...f, dolls: f.dolls.slice(i, i + 1) }, x, y),
         vx: Math.max(-200, Math.min(200, f.vx)) * 0.5,
@@ -121,7 +122,7 @@ export class Freed {
 
   /** The last side of the square, and everybody is walking home. Called once, as it is laid. */
   gather(): void {
-    const n = Math.min(HOME, this.g.saved);
+    const n = Math.min(HOME, this.g.run.saved);
     // They come in from the wings, a good way behind.
     this.all = Array.from({ length: n }, (_, i) => ({
       ...little(KINDS[i % KINDS.length], null, R + 40 + i * 24, FLOOR - HALF),
@@ -140,10 +141,10 @@ export class Freed {
     if (g.king.warning?.locked) this.cower(0.35);
     this.duck = Math.max(0, this.duck - dt);
     // A bell is worth a jump, and the last of them is worth three. They feel it when you are hit, too.
-    if (g.lit > this.lit) this.cheer(1);
-    if (g.exposed && !this.wasOpen) this.cheer(3);
+    if (g.melody.lit.length > this.lit) this.cheer(1);
+    if (g.shield.exposed && !this.wasOpen) this.cheer(3);
     const hurt = g.player.edgeCount < this.edges;
-    [this.lit, this.wasOpen, this.edges] = [g.lit, g.exposed, g.player.edgeCount];
+    [this.lit, this.wasOpen, this.edges] = [g.melody.lit.length, g.shield.exposed, g.player.edgeCount];
     if (hurt && this.all.length) audio.companions.wince(this.all[0].x - g.cam.x);
     for (const k of this.all) {
       if (hurt) k.sqV += 7;
@@ -195,7 +196,7 @@ export class Freed {
     // Bells first, the one you are farthest from. If there is one left that is any use.
     const p = this.g.player;
     const far = (b: Bell) => Math.hypot(b.x - p.x, b.y - p.y);
-    k.bell = this.g.exposed ? null : (this.g.arena.bells.filter((b) => this.wanted(b)).sort((a, b) => far(b) - far(a))[0] ?? null);
+    k.bell = this.g.shield.exposed ? null : (this.g.arena.bells.filter((b) => this.wanted(b)).sort((a, b) => far(b) - far(a))[0] ?? null);
     this.go(k, "off");
     if (k.bell) this.spring(k, k.bell.x, k.bell.y - 20 - HALF);
     else this.sit(k);
@@ -203,7 +204,12 @@ export class Freed {
 
   private wanted(b: Bell): boolean {
     return (
-      !b.going && !b.held && !b.guard && b.born >= 1 && b.marks.some((i) => !this.g.rung.includes(i)) && !this.all.some((k) => k.bell === b)
+      !b.going &&
+      !b.held &&
+      !b.guard &&
+      b.born >= 1 &&
+      b.marks.some((i) => !this.g.melody.lit.includes(i)) &&
+      !this.all.some((k) => k.bell === b)
     );
   }
 
@@ -214,7 +220,7 @@ export class Freed {
       const b = k.bell;
       k.bell = null;
       // It may have been taken down while they were on their way.
-      if (this.g.arena.bells.includes(b) && this.g.chime(b)) this.g.fx.ring(b.x, b.y, 18, 46, this.g.theme.text, 3, 0.3);
+      if (this.g.arena.bells.includes(b) && chime(this.g, b)) this.g.fx.ring(b.x, b.y, 18, 46, this.g.backdrop.theme.text, 3, 0.3);
       this.sit(k);
     } else if (k.seat) {
       const [x, y] = this.at(k.seat);

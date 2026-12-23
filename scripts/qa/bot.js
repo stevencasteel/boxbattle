@@ -43,7 +43,7 @@ window.makeBot = (skill = 1) => {
       warning: k.warning && { ...k.warning },
       pipes: k.pipes.filter((q) => q.t < q.warn + q.fire).map((q) => q.lane),
       foes: [
-        ...g.minions.filter((f) => f.age > 1).map((f) => ({ x: f.x, y: f.y, r: f.r, kind: f.kind })),
+        ...g.court.minions.filter((f) => f.age > 1).map((f) => ({ x: f.x, y: f.y, r: f.r, kind: f.kind })),
         ...folded.map((s) => ({ x: s.x, y: s.y - 32, r: 33, kind: s.kind })),
       ],
       // Where the things he folds are about to go; and round each of them, always.
@@ -107,10 +107,10 @@ window.makeBot = (skill = 1) => {
     if (missed.size > 200) missed = new Set();
 
     // Where to go: him, when there is nothing round him; otherwise the nearest bell that has yet to be rung.
-    const open = g.open > 0;
+    const open = g.shield.open > 0;
     const hung = arena.bells.filter((b) => !b.letter && !b.going && b.born >= 1);
     const paired = hung.some((b) => b.marks);
-    const left = paired ? hung.filter((b) => b.marks.some((i) => !g.rung.includes(i))) : hung;
+    const left = paired ? hung.filter((b) => b.marks.some((i) => !g.melody.lit.includes(i))) : hung;
     // Of a tune, only the next: which they know because they were listening, or because it is waving at them.
     const next = left.filter((b) => b.nth).sort((a, b) => a.nth - b.nth)[0];
     const knows = !next || slow <= 0 || next.tag > 0.6;
@@ -200,8 +200,8 @@ window.makeBot = (skill = 1) => {
         else if (hy < -hr) held.push("up");
       }
     }
-    if (g.notes + g.chain !== last) {
-      last = g.notes + g.chain;
+    if (g.run.notes + g.melody.chain !== last) {
+      last = g.run.notes + g.melody.chain;
       aim = off();
     }
     if (dodge && dash <= 0) {

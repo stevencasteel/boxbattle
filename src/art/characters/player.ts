@@ -178,7 +178,8 @@ function dogEar(ctx: Ctx, at: (u: number, v: number) => Pt, pose: Pose, fill: RG
 }
 
 export function player(ctx: Ctx, g: Game, alpha: number): void {
-  const { player: p, theme: th } = g;
+  const { player: p } = g;
+  const { theme: th } = g.backdrop;
   for (const s of g.fx.ghosts) {
     const w = 40 * s.sx * (0.5 + 0.5 * s.life);
     const h = 40 * s.sy * (0.5 + 0.5 * s.life);
@@ -243,7 +244,7 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   const to = 1.25;
   const head = base + way * lerp(from, to, easeOut(t));
   const tail = base + way * lerp(from, to, clamp(t * 1.5 - 0.5) ** 1.5);
-  const power = g.shown / g.ward.n;
+  const power = g.melody.shown / g.melody.ward.n;
   const r = 98 + power * 14;
   const blade = (color: RGB, thick: number, reach: number) => {
     ctx.fillStyle = css(color);
@@ -267,7 +268,7 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   };
   ctx.save();
   ctx.translate(lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
-  if (power > 0) blade(mix(g.theme.lit, g.ward.hue, power), 44 + power * 16, r + 5);
-  blade(g.theme.text, 34 + power * 8, r);
+  if (power > 0) blade(mix(g.backdrop.theme.lit, g.melody.ward.hue, power), 44 + power * 16, r + 5);
+  blade(g.backdrop.theme.text, 34 + power * 8, r);
   ctx.restore();
 }

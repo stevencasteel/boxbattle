@@ -1,17 +1,15 @@
 import { TAU } from "@/engine/math";
+import type { Box } from "@/engine/shapes";
+import { anythingIn, strike } from "@/game/bells/strike";
 import type { Slab } from "@/game/world/arena";
 import type { Game } from "@/game/game";
 import type { Bowstring } from "@/game/world/bowstrings";
 import { FLOAT, BOUNCE, PLAYER as P, SPIKE_Y } from "@/game/tuning";
+import { save } from "@/game/save";
+import { climbOut } from "@/game/story/carton";
 import { audio } from "@/audio/audio";
 
 export type Dir = "side" | "up" | "down";
-export interface Box {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
 
 /** Edge order: top, right, bottom, left. Four edges, four hits. */
 export type Edges = [boolean, boolean, boolean, boolean];
@@ -124,12 +122,23 @@ export class Player {
     this.refresh();
   }
 
+  /** Put here with all four edges. */
+  renew(x: number, y: number): void {
+    this.place(x, y);
+    this.edges = [true, true, true, true];
+  }
+
   get dashing(): boolean {
     return this.dashT > 0;
   }
 
   get edgeCount(): number {
     return this.edges.filter(Boolean).length;
+  }
+
+  /** How fast you can fall here. On the way down there is time to look around. */
+  get maxFall(): number {
+    return this.g.road?.side === 2 ? 520 : P.maxFall;
   }
 
   get airborne(): boolean {
@@ -184,7 +193,7 @@ export class Player {
     if (this.tucked) {
       const { jump, slash, dash, left, right } = input.held;
       if (!(jump || slash || dash || left || right)) return;
-      this.g.climbOut();
+      climbOut(this.g);
     }
     this.animate(dt);
 
@@ -206,7 +215,7 @@ export class Player {
       this.floats = 0;
       this.airT = 0;
       // No grace. The floor is the floor.
-      this.g.dropChain();
+      this.g.melody.land();
     } else {
       this.coyote -= dt;
       this.airT += dt;
@@ -256,7 +265,7 @@ export class Player {
     // Holding jump, or on the way up from a bounce, you hang at the top. Holding down never drops you faster:
     // down is how you aim.
     if (!this.ground && Math.abs(this.vy) < P.apexSpeed && (input.held.jump || this.hang)) g *= P.apexGravity;
-    this.vy = Math.min(this.g.falling, this.vy + g * dt);
+    this.vy = Math.min(this.maxFall, this.vy + g * dt);
     if (sliding) this.vy = Math.min(this.vy, P.wallSlide);
 
     if (input.take("dash")) this.tryDash(ax);
@@ -286,9 +295,9 @@ export class Player {
     if (dy > 0) this.dropT = P.dashTime;
     if (Math.abs(dx) > Math.abs(dy)) this.squash(1.4, 0.68);
     else this.squash(0.7, 1.36);
-    fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.theme.player });
+    fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.backdrop.theme.player });
     this.roll = 0;
-    this.g.freeze(0.035);
+    this.g.clock.freeze(0.035);
     this.g.wind.push(this.x - dx * 40, this.y - dy * 40, dx * 900, dy * 900, 200);
     audio.player.dash();
   }
@@ -323,7 +332,7 @@ export class Player {
       this.hasDouble = false;
       this.rollV = this.face;
       this.roll = -TAU * this.face;
-      this.g.fx.ring(this.x, this.y + 20, 8, 34, this.g.theme.text, 3, 0.22);
+      this.g.fx.ring(this.x, this.y + 20, 8, 34, this.g.backdrop.theme.text, 3, 0.22);
     } else {
       this.g.dust(this.x - (wall ? this.wallN * 20 : 0), this.y + (wall ? 0 : 20), 5);
     }
@@ -350,11 +359,11 @@ export class Player {
       else {
         // Nobody should lose a melody to a missed direction: a swing with no direction held finds what is in
         // reach, and in the air anything you are over is something to bounce on.
-        const side = this.g.anythingIn(this.reach("side", this.face));
-        if (!this.ground && this.g.anythingIn(this.beneath(), true)) dir = "down";
+        const side = anythingIn(this.g, this.reach("side", this.face));
+        if (!this.ground && anythingIn(this.g, this.beneath(), true)) dir = "down";
         else if (side) dir = "side";
-        else if (!this.ground && this.g.anythingIn(this.reach("down", this.face))) dir = "down";
-        else if (this.g.anythingIn(this.reach("up", this.face))) dir = "up";
+        else if (!this.ground && anythingIn(this.g, this.reach("down", this.face))) dir = "down";
+        else if (anythingIn(this.g, this.reach("up", this.face))) dir = "up";
       }
       this.flip = !this.flip;
       this.swing = { dir, face: this.face, t: 0, hit: false, flip: this.flip };
@@ -364,7 +373,7 @@ export class Player {
       audio.player.swing();
     }
     if (this.swing && !this.swing.hit && this.swing.t <= P.swingTime)
-      this.swing.hit = this.g.strike(this.reach(this.swing.dir, this.swing.face), this.swing.dir);
+      this.swing.hit = strike(this.g, this.reach(this.swing.dir, this.swing.face), this.swing.dir);
   }
 
   reach(dir: Dir, face: number): Box {
@@ -414,9 +423,9 @@ export class Player {
     const dx = fromX - this.x;
     const dy = fromY - this.y;
     const order = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? [1, 0, 2, 3] : [3, 0, 2, 1]) : dy > 0 ? [2, 1, 3, 0] : [0, 1, 3, 2];
-    this.g.dropChain();
-    this.g.stumble();
-    if (!this.g.unbreakable && !this.g.road) {
+    this.g.melody.land();
+    this.g.melody.stumble();
+    if (!save.unbreakable && !this.g.road) {
       const i = order.find((e) => this.edges[e]);
       if (i !== undefined) this.edges[i] = false;
     }
@@ -432,11 +441,11 @@ export class Player {
     this.wince = 0.34;
     this.shut = 0.45;
     this.roll = 0;
-    fx.burst(this.x, this.y, 12, this.g.theme.playerEdge, 460);
+    fx.burst(this.x, this.y, 12, this.g.backdrop.theme.playerEdge, 460);
     fx.shake(12);
-    this.g.freeze(0.11);
+    this.g.clock.freeze(0.11);
     audio.player.hurt();
-    this.g.playerHurt();
+    this.g.falls.hurt();
     return true;
   }
 
@@ -545,7 +554,7 @@ export class Player {
     this.lean += (want - this.lean) * Math.min(1, 16 * dt);
     if (this.ground && ax * this.vx < -80 && Math.random() < 0.4) g.dust(this.x + Math.sign(this.vx) * 16, this.y + 20, 1);
     if (this.onWall && this.vy > 40 && Math.random() < 0.2)
-      g.fx.burst(this.x + this.onWall * 20, this.y - 14, 1, g.theme.slab, 90, -Math.PI / 2, 0.6, 300);
+      g.fx.burst(this.x + this.onWall * 20, this.y - 14, 1, g.backdrop.theme.slab, 90, -Math.PI / 2, 0.6, 300);
 
     if (this.roll) {
       this.roll += this.rollV * 17 * dt;

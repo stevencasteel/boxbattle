@@ -8,7 +8,7 @@ import { SIZE } from "@/game/tuning";
  * you can touch, and he is always at the next one, making himself up into something. Going up he tries things
  * on. Going right he has got hold of a grindstone. You never catch him, and nothing in here can touch you.
  *
- * What there is at each is in this file, and what it all looks like is in render/workshop.ts.
+ * What there is at each is in this file, and what it all looks like is in art/king/workshop.ts.
  */
 
 /** What he does at a bench, with whatever `with` says he has there. */

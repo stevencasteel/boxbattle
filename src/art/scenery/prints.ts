@@ -147,9 +147,9 @@ let queuedFor: Theme | null = null;
 let frames = 0;
 /** Called every frame: at most one sheet is printed, and in the middle of anything, only while the world holds its breath. */
 export function printAhead(g: Game): void {
-  if (g.theme !== queuedFor) {
-    queuedFor = g.theme;
-    queue = [g.theme, ...after(g.theme)].flatMap((th) =>
+  if (g.backdrop.theme !== queuedFor) {
+    queuedFor = g.backdrop.theme;
+    queue = [g.backdrop.theme, ...after(g.backdrop.theme)].flatMap((th) =>
       keysOf(th)
         .filter((k) => !prints.get(th)?.[k])
         .map((k): Job => [th, k])
@@ -164,7 +164,7 @@ export function printAhead(g: Game): void {
     return;
   }
   const busy = g.scene === "fight" || g.scene === "road";
-  if (busy ? !g.held : frames % 4) return;
+  if (busy ? !g.clock.held : frames % 4) return;
   const job = queue.shift();
   if (job) printOf(...job);
 }

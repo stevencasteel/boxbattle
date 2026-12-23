@@ -14,7 +14,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
   const ACTIONS = ["left", "right", "up", "down", "jump", "slash", "dash"];
 
   // Everything a tick can change, copied by hand.
-  const copy = (o) => ({ ...o });
+  const copy = (o) => Object.assign(Object.create(Object.getPrototypeOf(o)), o);
   const save = () => {
     const q = {};
     for (const k of Object.keys(p)) if (k !== "g" && typeof p[k] !== "function") q[k] = p[k];
@@ -30,13 +30,12 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       slabs: g.arena.slabs.map((b) => [b, copy(b)]),
       opened: [...g.arena.opened],
       shots: g.shots.map(copy),
-      cam: copy(g.cam),
-      anchor: copy(g.anchor),
+      cam: [g.cam.x, g.cam.y, g.cam.px, g.cam.py, g.cam.foot],
       bed: g.bounds.bed,
       leg: g.road.leg,
-      shed: g.shedN,
+      shed: g.road.shed,
       hazards: g.hazards.snapshot(),
-      gone: copy(g.gone),
+      gone: copy(g.cam.gone),
       king: [g.king.x, g.king.y, g.king.vx, g.king.vy],
       here: g.king.here,
       act: g.king.fight,
@@ -44,13 +43,12 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       limbs: g.king.limbs.map(copy),
       peels: g.transformation.peels.map(copy),
       core: g.core && copy(g.core),
-      chain: g.chain,
-      rung: [...g.rung],
-      organ: g.organ,
+      chain: g.melody.chain,
+      rung: [...g.melody.lit],
+      instrument: g.instruments.now,
       time: g.time,
-      run: g.run,
-      notes: g.notes,
-      sparks: g.sparks,
+      run: copy(g.run),
+      sparks: g.backdrop.sparks,
       buffer: copy(input.buffer),
       held: copy(input.held),
       latched: copy(input.latched),
@@ -68,13 +66,12 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.arena.opened.clear();
     for (const id of s.opened) g.arena.opened.add(id);
     g.shots = s.shots.map(copy);
-    Object.assign(g.cam, s.cam);
-    g.anchor = copy(s.anchor);
+    [g.cam.x, g.cam.y, g.cam.px, g.cam.py, g.cam.foot] = s.cam;
     g.bounds.bed = s.bed;
     g.road.leg = s.leg;
-    g.shedN = s.shed;
+    g.road.shed = s.shed;
     g.hazards.restore(s.hazards);
-    Object.assign(g.gone, s.gone);
+    Object.assign(g.cam.gone, s.gone);
     [g.king.x, g.king.y, g.king.vx, g.king.vy] = s.king;
     g.king.here = s.here;
     g.king.fight = s.act;
@@ -82,17 +79,17 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.king.limbs = s.limbs.map(copy);
     g.transformation.peels = s.peels.map(copy);
     g.core = s.core && copy(s.core);
-    g.chain = s.chain;
-    g.rung = [...s.rung];
-    g.organ = s.organ;
+    g.melody.chain = s.chain;
+    g.melody.lit = [...s.rung];
+    g.instruments.now = s.instrument;
     g.time = s.time;
-    g.run = s.run;
-    g.notes = s.notes;
-    g.sparks = s.sparks;
+    Object.assign(g.run, s.run);
+    g.backdrop.sparks = s.sparks;
     for (const k of ["buffer", "held", "latched", "scripted"]) Object.assign(input[k], s[k]);
-    g.hold = 0;
+    g.clock.hold = 0;
     g.fx.clear();
-    g.word = g.wipe = null;
+    g.lights.clear();
+    g.speech.word = g.backdrop.wipe = null;
   };
 
   const { plan: path } = g.road;
@@ -100,12 +97,12 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
   // There is nothing to be had from standing at a shut door: what counts is being where the notes are.
   // Nor from being a long way past one that hasn't been rung.
   const near = () => {
-    const { lock } = g;
-    if (!lock?.at || g.unlocked) return along();
+    const { lock } = g.road;
+    if (!lock?.at || g.road.unlocked) return along();
     let far = lock.at.x * path.dx + lock.at.y * path.dy - 260;
     let next = null;
     for (const b of g.arena.bells) {
-      if (b.of !== "road" || !b.marks.some((i) => !g.rung.includes(i)) || (b.needs && !g.arena.opened.has(b.needs))) continue;
+      if (b.of !== "road" || !b.marks.some((i) => !g.melody.lit.includes(i)) || (b.needs && !g.arena.opened.has(b.needs))) continue;
       const to = b.x * path.dx + b.y * path.dy + 130;
       if (to < far) [far, next] = [to, b];
     }
@@ -133,7 +130,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     hurt = true;
     return !!a;
   };
-  g.arrive = g.reach = () => (done = true);
+  const { road } = g;
+  road.arrive = road.reach = () => (done = true);
   const start = save();
   let states = [{ s: start, keys: [], score: along() }];
   let answer = null;
@@ -151,7 +149,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
             for (const a of ACTIONS) input.script(a, move.includes(a) && (n < hold - 1 || a === "left" || a === "right"));
             g.input.poll();
             g.tick();
-            g.hold = 0;
+            g.clock.hold = 0;
           }
           if (hurt) continue;
           const keys = [...from.keys, [move, n, hold]];
@@ -165,7 +163,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
           // otherwise simply how far.
           const score =
             near() +
-            g.lit * 140 +
+            g.melody.lit.length * 140 +
             (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) +
             (p.hasDouble ? 60 : 0) +
             (p.hasDash ? 30 : 0) -
@@ -177,7 +175,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
             p.hasDouble,
             p.hasDash,
             p.swingCd > 0.05,
-            [...g.rung].sort(),
+            [...g.melody.lit].sort(),
           ].join();
           const seen = next.get(key);
           if (!seen || seen.score < score) next.set(key, { s: save(), keys, score });
@@ -188,8 +186,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     }
   } finally {
     delete p.hurt;
-    delete g.arrive;
-    delete g.reach;
+    delete road.arrive;
+    delete road.reach;
     load(start);
   }
   return {
@@ -211,7 +209,7 @@ window.replay = (keys) => {
         g.input.script(a, move.includes(a) && (i < hold - 1 || a === "left" || a === "right"));
       g.input.poll();
       g.tick();
-      g.hold = 0;
+      g.clock.hold = 0;
     }
   }
 };

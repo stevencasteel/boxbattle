@@ -33,7 +33,7 @@ try {
         let stuck = "";
         for (let i = 0; i < limit && g.scene !== "done" && !stuck; i++) {
           const at = g.road ? `${["up", "right", "down", "home"][g.road.side]}` : `act ${g.fight + 1}`;
-          const [run, falls] = [g.run, g.deaths];
+          const [run, falls] = [g.run.time, g.run.falls];
           if (g.scene === "road" && (g.player.ground || g.player.string || !g.road.leg)) {
             const { ok, keys, farthest } = window.solve({ hold: 9, beam: 60 });
             if (ok) window.replay(keys);
@@ -41,8 +41,8 @@ try {
           } else if (g.scene === "home") box.step(1, i % 90 < 60 ? ["left"] : ["left", "jump"], false);
           else if (g.core) box.step(1, Math.abs(g.core.x - g.player.x) > 60 ? [g.core.x > g.player.x ? "right" : "left"] : [], false);
           else box.step(1, g.scene === "fight" ? play() : [], false);
-          spent[at] = (spent[at] ?? 0) + g.run - run;
-          deaths[at] = (deaths[at] ?? 0) + g.deaths - falls;
+          spent[at] = (spent[at] ?? 0) + g.run.time - run;
+          deaths[at] = (deaths[at] ?? 0) + g.run.falls - falls;
         }
         const row = Object.fromEntries(
           Object.entries(spent)
@@ -50,7 +50,16 @@ try {
             .map(([k, v]) => [k, `${Math.round(v)}s${deaths[k] ? ` x${deaths[k]}` : ""}`])
         );
         if (!stuck && g.scene !== "done") stuck = `out of time in ${g.scene}`;
-        return { skill, seed, finished: g.scene === "done", stuck, seconds: Math.round(g.run), falls: g.deaths, notes: g.notes, ...row };
+        return {
+          skill,
+          seed,
+          finished: g.scene === "done",
+          stuck,
+          seconds: Math.round(g.run.time),
+          falls: g.run.falls,
+          notes: g.run.notes,
+          ...row,
+        };
       }, job);
     })
   );

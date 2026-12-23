@@ -17,12 +17,12 @@ import { stars } from "./stars";
 import { windows } from "./windows";
 import { isDay } from "@/art/scenery/tones";
 import { clamp, overshoot } from "@/engine/math";
-import type { Organ } from "@/game/game";
+import type { Instrument } from "@/game/bells/instruments";
 import { BONE, INK, mix, type Theme } from "@/game/palette";
 import { FLOOR, SIZE } from "@/game/tuning";
 
 /** Which of them goes with which shape. */
-const DRAW: Record<Organ["ward"]["shape"], (k: Kit, pieces: readonly Piece[]) => void> = {
+const DRAW: Record<Instrument["ward"]["shape"], (k: Kit, pieces: readonly Piece[]) => void> = {
   pipes,
   moons,
   lanterns,
@@ -41,7 +41,7 @@ const DRAW: Record<Organ["ward"]["shape"], (k: Kit, pieces: readonly Piece[]) =>
  */
 export function drawInstrument(
   ctx: Ctx,
-  o: Organ,
+  o: Instrument,
   th: Theme,
   time: number,
   pulse: readonly number[],

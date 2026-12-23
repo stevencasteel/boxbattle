@@ -295,7 +295,7 @@ function* jammed(k: King, s: number): Script {
     k.vx = (x + away * 10 * pull - k.x) * 16;
     k.vy = (y - k.y) * 16;
     k.steer = Math.sin(t * 46) * 3 * (1 - u * 0.6);
-    if (Math.random() < 0.25) g.fx.burst(x - away * k.r * 0.8, y, 2, g.theme.text, 300, away > 0 ? 0 : Math.PI, 0.9);
+    if (Math.random() < 0.25) g.fx.burst(x - away * k.r * 0.8, y, 2, g.backdrop.theme.text, 300, away > 0 ? 0 : Math.PI, 0.9);
     yield;
   }
   k.look = null;

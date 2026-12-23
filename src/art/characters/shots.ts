@@ -13,7 +13,7 @@ import { loosePoint } from "@/art/king/loosePoint";
 
 export function shots(ctx: Ctx, g: Game, alpha: number): void {
   if (!g.shots.length) return;
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const pass = (grow: number, color: RGB, waves: boolean) => {
     ctx.fillStyle = css(color);
     ctx.beginPath();
@@ -88,7 +88,7 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
     if (s.mode !== "orbit" && v > 200) {
       ctx.save();
       ctx.rotate(Math.atan2(s.vy, s.vx));
-      ctx.fillStyle = css(yours ? g.theme.player : RED, 0.4);
+      ctx.fillStyle = css(yours ? g.backdrop.theme.player : RED, 0.4);
       ctx.beginPath();
       ctx.moveTo(0, -s.r * 0.7);
       ctx.lineTo(-Math.min(120, v * 0.1), 0);
@@ -97,14 +97,14 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
       ctx.restore();
     }
     const size = (s.mode === "stuck" ? 1.22 : overshoot(clamp(s.age / 0.16))) * s.r;
-    halo(ctx, 0, 0, size * 3, yours ? g.theme.player : mix(RED, BONE, spent), 0.3);
+    halo(ctx, 0, 0, size * 3, yours ? g.backdrop.theme.player : mix(RED, BONE, spent), 0.3);
     ctx.rotate(s.a);
     polygon(ctx, size * 1.42 + 5, 3);
-    ctx.fillStyle = css(mix(g.theme.field, g.theme.wall, 0.5));
+    ctx.fillStyle = css(mix(g.backdrop.theme.field, g.backdrop.theme.wall, 0.5));
     ctx.fill();
     if (yours) {
       polygon(ctx, size * 1.42, 3);
-      ink(ctx, g.theme.player, 0.3);
+      ink(ctx, g.backdrop.theme.player, 0.3);
       polygon(ctx, size * 0.72, 3, Math.PI);
       ink(ctx, BONE, 0.3);
     } else loosePoint(ctx, s.mode === "loose" ? wornAt(limbOf(s)) : g.king.form, limbOf(s), size * 1.42, s.a, spent);

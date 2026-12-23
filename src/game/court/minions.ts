@@ -2,17 +2,16 @@ import { TAU } from "@/engine/math";
 import type { Bell, Slab } from "@/game/world/arena";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
-import { BONE, mix } from "@/game/palette";
-import type { SolidKind } from "./nets";
-import type { Box, Dir } from "@/game/player/player";
+import { BONE, RED, mix } from "@/game/palette";
+import type { Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/player";
 import { clampX } from "./shots";
-import type { Track } from "./solids";
 import { Rope } from "@/engine/rope";
 import { FLOOR, L, LANES, R, SPIKE_Y, T, laneMid } from "@/game/tuning";
 
 /**
  * His court. Each was a little square, and he has folded it into something with more points than that. Knock one
- * back into shape and it undoes itself, and is on your side: see kin.ts.
+ * back into shape and it undoes itself, and is on your side: see freed.ts.
  *
  * frog      squats, and hops at you. Land on it while it is squashed flat and it throws you to the ceiling.
  * dart      glides about, lines you up, and swoops. Its back is as good as a bell.
@@ -93,17 +92,8 @@ const HP: Record<Kind, number> = { dart: 1, frog: 2, pinwheel: 2, crane: 2, doll
 /** How far below the middle of a frog the ground is. */
 const FEET = 24;
 
-export type Call = readonly [Kind | SolidKind, number];
-const FOLDS: Record<SolidKind, true> = { cube: true, pyramid: true, gem: true };
-const isSolid = (kind: Kind | SolidKind): kind is SolidKind => kind in FOLDS;
-
-/** One of his court, or one of the things he folds when he has run out of them. */
-export function invite(g: Game, court: Court, [kind, lane]: Call): void {
-  if (!isSolid(kind)) summon(g, [kind, lane]);
-  else if (court.track) g.solids.flick(kind, lane, court.track);
-}
-
-function summon(g: Game, [kind, wanted]: readonly [Kind, number]): void {
+/** He throws one of these, to land in this lane. */
+export function summon(g: Game, kind: Kind, wanted: number): void {
   // Never on top of the player.
   const lane = Math.abs(laneMid(wanted) - g.player.x) < 150 ? LANES - 1 - wanted : wanted;
   const x = laneMid(lane);
@@ -159,7 +149,7 @@ function make(g: Game, kind: Kind, homeX: number, homeY: number): Minion {
     tail: kind === "dart" || kind === "pinwheel" ? new Rope(x, y, 6, kind === "dart" ? 9 : 8, 0.93) : null,
   };
   if (kind === "dolls") f.dolls = [0, 1, 2].map(() => ({ x, y, px: x, py: y }));
-  g.minions.push(f);
+  g.court.minions.push(f);
   audio.paper.fold(x);
   return f;
 }
@@ -204,7 +194,7 @@ export function struck(g: Game, f: Minion, dir: Dir, out: number, box: Box): boo
   if (f.kind === "crane") {
     drop(f);
     audio.minions.flutter(f.x);
-    g.fx.burst(f.x, f.y, 6, g.red, 260, -Math.PI / 2, 1.2, 300);
+    g.fx.burst(f.x, f.y, 6, RED, 260, -Math.PI / 2, 1.2, 300);
   }
   go(f, f.kind === "crane" ? 2 : 3);
   return false;
@@ -254,7 +244,7 @@ export function stepMinion(g: Game, f: Minion, dt: number): void {
     for (const d of f.dolls) [d.x, d.y] = [f.x, f.y];
     if (f.age + dt >= BIRTH) {
       f.sqV = 7;
-      g.fx.ring(f.x, f.y, f.r, f.r * 2.2, g.red, 4, 0.25);
+      g.fx.ring(f.x, f.y, f.r, f.r * 2.2, RED, 4, 0.25);
       audio.story.pop();
     }
     return;
@@ -265,7 +255,7 @@ export function stepMinion(g: Game, f: Minion, dt: number): void {
 
 /** One thing at a time: nothing starts while he is winding up, or another of them is. */
 const clear = (g: Game): boolean =>
-  g.scene === "fight" && !g.player.dead && !g.king.pipes.length && !g.king.warning && !g.minions.some((f) => f.tell > 0);
+  g.scene === "fight" && !g.player.dead && !g.king.pipes.length && !g.king.warning && !g.court.minions.some((f) => f.tell > 0);
 
 /** Show them. `where` is asked again until it is fixed. True once, when it is time to go. */
 function telling(f: Minion, s: number, wide: number, where: () => At[]): boolean {
@@ -357,7 +347,7 @@ const MINDS: Record<Kind, (g: Game, f: Minion, dt: number) => void> = {
         f.vy += 1900 * dt;
         f.y += f.vy * dt;
         settle(g, f);
-        if (f.y > SPIKE_Y) g.slay(f, -Math.PI / 2);
+        if (f.y > SPIKE_Y) g.court.free(f, -Math.PI / 2);
         return;
       }
       f.x = Math.max(f.seat.x + 20, Math.min(f.seat.x + f.seat.w - 20, f.x + f.seat.dx));
@@ -544,7 +534,7 @@ const MINDS: Record<Kind, (g: Game, f: Minion, dt: number) => void> = {
     } else {
       [turn, arm] = [0.15, 50];
       // By itself it can't hold the shape.
-      if (f.hp === 1 && f.t > 1.1) g.slay(f, -Math.PI / 2);
+      if (f.hp === 1 && f.t > 1.1) g.court.free(f, -Math.PI / 2);
       if (f.t > 1.7) go(f, 0);
     }
     f.arm = ease(f.arm, arm, 7, dt);
@@ -614,7 +604,7 @@ function settle(g: Game, f: Minion, give = 26): void {
   go(f, 3);
   f.sqV = 9;
   if (!s.solid) s.dipV += 160;
-  g.quake(f.x, 0.2);
+  g.instruments.quake(f.x, 0.2);
   g.dust(f.x, s.y, 5);
   audio.minions.plop(f.x);
 }
@@ -632,34 +622,9 @@ function gust(g: Game, f: Minion, dt: number): void {
   }
   if (Math.floor(f.t * 60) % 3) return;
   const side = (Math.random() - 0.5) * GUST.half * 1.7;
-  g.fx.burst(f.x + c * 44 - s * side, f.y + s * 44 + c * side, 1, mix(BONE, g.red, Math.random() * 0.25), 950, f.roll, 0.06, 0);
+  g.fx.burst(f.x + c * 44 - s * side, f.y + s * 44 + c * side, 1, mix(BONE, RED, Math.random() * 0.25), 950, f.roll, 0.06, 0);
   if (Math.floor(f.t * 60) % 9) return;
   const on = 100 + Math.random() * 420;
   g.wind.push(f.x + c * on, f.y + s * on, c * 800, s * 800, 190);
   g.arena.brush(f.x + c * on, f.y + s * on, 120, c * 900);
 }
-
-// --- who comes, and when --------------------------------------------------------------------------------------
-
-/** What each fight sends, in order, and then round again. Whoever is to sit on a bell is sent by the bell. */
-export interface Court {
-  waves: readonly (readonly Call[])[];
-  /** Seconds between one lot being finished with and the next. */
-  lull: number;
-  /** Where there is room for solids to go about. */
-  track?: Track;
-}
-
-/**
- * One for each fight in acts.ts. The first has nobody in it: there is enough to learn. All the animals are in the two
- * after that, somebody new at a time. Then he has no more use for them, but for the cranes, and folds solids instead: one at
- * a time, since there is only the one thread.
- */
-export const COURTS: readonly Court[] = [
-  { waves: [], lull: 0 },
-  { waves: [[["frog", 6]], [["pinwheel", 1]], [["frog", 1]]], lull: 4.5 },
-  { waves: [[["dart", 5]], [["dolls", 5]], [["frog", 1]], [["dart", 6]], [["pinwheel", 7]]], lull: 4.5 },
-  { waves: [[["cube", 2]], [["cube", 5]]], lull: 2.5, track: { x0: 306, x1: 694, y: 768 } },
-  { waves: [[["pyramid", 1]], [["gem", 5]], [["pyramid", 6]], [["gem", 2]]], lull: 4.5, track: { x0: 170, x1: 830, y: 788 } },
-  { waves: [[["cube", 1]], [["gem", 6]]], lull: 3, track: { x0: 84, x1: 410, y: 800 } },
-];

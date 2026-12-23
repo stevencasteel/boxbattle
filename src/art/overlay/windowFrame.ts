@@ -64,9 +64,9 @@ export function windowFrame(ctx: Ctx, g: Game, scale: number): void {
     framed = { c, q, like: "" };
   }
   const { c, q } = framed!;
-  const wall = css(g.wall);
-  const edge = css(mix(g.wall, g.theme.text, 0.2), 0.8);
-  const dark = isDay(g.theme) ? 0.3 : 0.8;
+  const wall = css(g.backdrop.wall);
+  const edge = css(mix(g.backdrop.wall, g.backdrop.theme.text, 0.2), 0.8);
+  const dark = isDay(g.backdrop.theme) ? 0.3 : 0.8;
   const like = wall + edge + dark;
   if (framed!.like !== like) {
     framed!.like = like;
@@ -94,10 +94,10 @@ export function windowFrame(ctx: Ctx, g: Game, scale: number): void {
 
 /** Down over everything, a lane at a time, between one place and the next. */
 export function shutters(ctx: Ctx, g: Game): void {
-  ctx.fillStyle = css(g.wall);
+  ctx.fillStyle = css(g.backdrop.wall);
   const h = SIZE - T;
   for (let i = 0; i < LANES; i++) {
-    const t = clamp(g.shutter * 1.8 - (i / LANES) * 0.8);
+    const t = clamp(g.falls.shutter * 1.8 - (i / LANES) * 0.8);
     if (t > 0) ctx.fillRect(laneX(i) - 1, T - 8, LANE_W + 2, (h + 8) * easeOut(t));
   }
 }

@@ -42,6 +42,6 @@ export function core(ctx: Ctx, g: Game, alpha: number): void {
   ctx.closePath();
   ctx.fillStyle = css(BLOOD, 0.3);
   ctx.fill();
-  eyes(ctx, 0, -h / 2, (c.sq * c.size) / 40, c.lookX, c.lookY, c.open, g.theme.field);
+  eyes(ctx, 0, -h / 2, (c.sq * c.size) / 40, c.lookX, c.lookY, c.open, g.backdrop.theme.field);
   ctx.restore();
 }

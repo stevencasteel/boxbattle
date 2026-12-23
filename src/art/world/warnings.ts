@@ -55,7 +55,7 @@ export function thread(ctx: Ctx, g: Game, alpha: number): void {
   const give = clamp(Math.abs(k.vx) / 900) * 26 * -Math.sign(k.vx);
   for (const [w, c, a] of [
     [8, INK, 0.3],
-    [3.5, g.theme.text, 0.85],
+    [3.5, g.backdrop.theme.text, 0.85],
   ] as const) {
     ctx.strokeStyle = css(c, a);
     ctx.lineWidth = w;
@@ -64,7 +64,7 @@ export function thread(ctx: Ctx, g: Game, alpha: number): void {
     ctx.quadraticCurveTo((k.thread.x + x) / 2 + give, (k.thread.y + y) / 2, x, y);
     ctx.stroke();
   }
-  ctx.fillStyle = css(g.theme.text);
+  ctx.fillStyle = css(g.backdrop.theme.text);
   disc(ctx, k.thread.x, k.thread.y + 5, 9);
   ctx.fill();
 }
@@ -79,7 +79,7 @@ export function wound(ctx: Ctx, g: Game, alpha: number): void {
   const turns = Math.ceil(k.tangle * 5);
   for (const [w, c, a] of [
     [7, INK, 0.3],
-    [3, g.theme.text, 0.9],
+    [3, g.backdrop.theme.text, 0.9],
   ] as const) {
     ctx.strokeStyle = css(c, a);
     ctx.lineWidth = w;
