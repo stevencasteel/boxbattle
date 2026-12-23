@@ -30,7 +30,7 @@ export const PLACES = new Map<Theme, Place>([
   [THEMES.three, thicket],
   [THEMES.threeB, gorge],
   [THEMES.threeC, nowhere],
-  [THEMES.down, { ...fallingPaper, air: 0.46, dial: { corners: 11, on: "sky" } }],
-  [THEMES.downB, { ...fallingPaper, air: 0.4, dial: { corners: 7, on: "sky" } }],
+  [THEMES.down, { ...fallingPaper, air: 0.46 }],
+  [THEMES.downB, { ...fallingPaper, air: 0.4 }],
   [THEMES.morning, fallingPaper],
 ]);

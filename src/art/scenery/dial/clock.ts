@@ -29,8 +29,9 @@ export function cycleNow(g: Game, n: Corners): number {
   const dt = clamp(g.time - last, 0, 0.1);
   last = g.time;
   if (!dt) return cycle;
-  // Each of his beats is four sixteenths, which is one beat of the score.
-  cycle += (dt * SCORE[moodOf(g)].bpm) / 60 / n;
+  // The score is timed in beats of four sixteenths. His are as long as its `foot`.
+  const { bpm, foot } = SCORE[moodOf(g)];
+  cycle += (dt * bpm * 4) / foot / 60 / n;
   const band = audio.band as unknown as Counting;
   if (typeof band.cycle === "number" && band.corners === n) {
     // Not a jump: it leans towards the band, the short way round.

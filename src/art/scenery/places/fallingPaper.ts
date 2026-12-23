@@ -10,7 +10,7 @@ import { SIZE } from "@/game/tuning";
 const DOWNPOUR = (): Hanging[] => [falling("far", 9, 9, [4, 3], 26, 5), falling("near", 6, 14, [4, 3, 5], 60, 8), flock("far", 5, 15)];
 
 export const fallingPaper: Place = {
-  dial: { corners: 4, on: "sky" },
+  dial: { corners: 11, on: "sky" },
   wrap: "y",
   drift: { deep: 6 },
   deep: HIGH_CLOUDS,
