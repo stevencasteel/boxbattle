@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 2:35:26 PM
+ [SYSTEM] Generated: 12/23/2026, 9:59:27 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -106,7 +106,8 @@
 │   ├── DESIGN_EXCLUSIONS.txt
 │   ├── DESIGN.md
 │   ├── Limited Chromatic Hierarchy.txt
-│   └── MUSIC.md
+│   ├── MUSIC.md
+│   └── TODO.md
 ├── node_modules/ (contents skipped)
 ├── public/
 │   ├── boxbattle_source_code.txt
@@ -149,29 +150,6 @@
 │   ├── create_source_context.command
 │   ├── create_source_context.js
 │   └── generate_manifest.js
-├── shots/
-│   ├── 01-title.png
-│   ├── 02-first-notes.png
-│   ├── 03-he-wakes.png
-│   ├── 04-five.png
-│   ├── 05-one-to-go.png
-│   ├── 06-the-shield-goes.png
-│   ├── 06b-now-hit-him.png
-│   ├── 07-between-thorns.png
-│   ├── 08-saw-ladder.png
-│   ├── 09-both.png
-│   ├── 10-chords.png
-│   ├── 11-the-room-tips.png
-│   ├── 12-gates.png
-│   ├── 13-in-the-stream.png
-│   ├── 14-eleven.png
-│   ├── 15-nothing-to-stand-on.png
-│   ├── 16-in-pieces.png
-│   ├── 17-down.png
-│   ├── 18-daylight.png
-│   ├── 19-four.png
-│   ├── 20-the-walk.png
-│   └── 21-results.png
 ├── src/
 │   ├── app/
 │   │   ├── source/
@@ -196,6 +174,7 @@
 │   │   ├── Credits.tsx
 │   │   ├── debug.ts
 │   │   ├── loop.ts
+│   │   ├── padMenu.ts
 │   │   ├── Pause.tsx
 │   │   ├── pictureSize.ts
 │   │   ├── qa.ts
@@ -489,6 +468,7 @@
 │   │   │   │   ├── punch.ts
 │   │   │   │   └── shears.ts
 │   │   │   ├── roads/
+│   │   │   │   ├── below.ts
 │   │   │   │   ├── down.ts
 │   │   │   │   ├── home.ts
 │   │   │   │   ├── plan.ts
@@ -518,6 +498,7 @@
 │   │   ├── fx.ts
 │   │   ├── game.ts
 │   │   ├── glass.ts
+│   │   ├── kept.ts
 │   │   ├── palette.ts
 │   │   ├── road.ts
 │   │   ├── run.ts
@@ -526,6 +507,7 @@
 │   │   └── tuning.ts
 │   ├── main.tsx
 │   └── vite-env.d.ts
+├── AGENTS.md
 ├── eslint.config.js
 ├── index.html
 ├── package-lock.json
@@ -592,6 +574,53 @@ jobs:
 
 
 
+● ./AGENTS.md
+────────────────────────────────────────────────────
+# For anyone, or anything, working on this
+
+Box Battle is a finished small game by Steven Casteel. Read this first, then [docs/DESIGN.md](docs/DESIGN.md) (why it is the way it is, and where things are) and, for sound, [docs/MUSIC.md](docs/MUSIC.md). What is left to do is in [docs/TODO.md](docs/TODO.md).
+
+## Pushing to `main` makes it public
+
+[deploy.yml](.github/workflows/deploy.yml) builds every push to `main` and puts it on GitHub Pages and itch.io, where people play it. Documents count too. Work on a branch, and only merge or push to `main` when Steven has asked for it.
+
+## What Steven has decided
+
+Don't change these without asking.
+
+- **The ending** stays exactly as it is: the words, the timing, the sizes and the small red square. So does _Once more, then?_
+- **The colours** stay. Green is you, bone is safe, amber is about to hurt, red and pointed hurts. Don't use them for anything else.
+- **No instructions**, in words or in signs. If something isn't obvious, change the thing itself.
+- **A bell never changes its note.** Ringing them always climbs.
+- **No sprays of bullets.** Every attack is one big move that you can bounce on.
+- **No clutter, and nothing that looks like clean vector art.** It is all cut paper, printed by hand.
+- **When unsure, make it easier.** The bots don't learn and don't get frustrated. If a person says it is too hard, it is.
+- **If the maths makes a worse tune, the tune wins.**
+- **His health** is shown in sections. Keep them.
+
+## Working on it
+
+- Node 20.19 or later, or 22.12 or later. `npm ci`, then `npm run dev`.
+- Each layer may only use the ones before it: `src/engine`, `src/audio`, `src/game`, `src/art`, `src/app`. ESLint checks.
+- How it feels is all in [src/game/tuning.ts](src/game/tuning.ts).
+- Nothing that happens in the game may depend on the size of the window. `src/game/glass.ts` and `word.shown` are only for drawing.
+- On the pages around the game, every distance and size of type comes from [tokens.css](src/app/styles/tokens.css).
+- `npm run dev` and `npm run build` write `docs/boxbattle_source_code.txt`, `public/boxbattle_source_code.txt` and `src/app/sourceCodeManifest.ts` again. If only those have changed, nothing has.
+
+Before calling it done, run `npm run build`, and then what fits the change. These need Playwright installed globally.
+
+| Changed                   | Run                                                      |
+| ------------------------- | -------------------------------------------------------- |
+| A fight, or how you move  | `npm run qa:fights` and `npm run qa:play`                |
+| A road, or how you move   | `npm run qa:roads` (some minutes) and `npm run qa:hands` |
+| Bells or music            | `npm run qa:scales`, and listen with `npm run qa:listen` |
+| A menu, a button, a style | `npm run qa:layout`                                      |
+| How anything looks        | `npm run qa:capture`, and look at the pictures           |
+
+[docs/AI_INSTRUCTIONS.txt](docs/AI_INSTRUCTIONS.txt) has Steven's preferences for commands to paste into a terminal on a Mac.
+
+
+
 ● ./README.md
 ────────────────────────────────────────────────────
 # Box Battle
@@ -626,7 +655,7 @@ Touch controls appear on phones. Every key can be changed in Options.
 - **Your four edges are your health.** When a side is hit, that side breaks.
 - **Red hurts and can be struck. Amber is about to hurt. Bone is safe.**
 
-If you fall, you start again at the fight you reached. He is a little more tired each time, and after a while some of the bells are already rung.
+If you fall, you start again at the fight you reached. He is a little more tired each time, and after a while some of the bells are already rung. If you leave, the title takes you back to the fight or road you were on; _Start over_ is in Options.
 
 ## Working on it
 
@@ -643,11 +672,11 @@ npm run qa:roads     # searches for a way through every stretch of road, quick a
 npm run qa:hands     # asks how often a person would manage each one, first time and practised
 npm run qa:scales    # checks that every bell keeps its note
 npm run qa:listen    # records any fight or road to a sound file
-npm run qa:layout    # measures every menu and button at eight sizes of window
+npm run qa:layout    # measures every menu and button at nine sizes of window
 npm run qa:capture   # photographs every scene into ./shots
 ```
 
-The QA scripts need Playwright available globally. [docs/DESIGN.md](docs/DESIGN.md) explains why the game is the way it is; [src/game/tuning.ts](src/game/tuning.ts) is where to change how it feels.
+The QA scripts need Playwright available globally. [docs/DESIGN.md](docs/DESIGN.md) explains why the game is the way it is; [src/game/tuning.ts](src/game/tuning.ts) is where to change how it feels. [AGENTS.md](AGENTS.md) is what to know before changing anything, and [docs/TODO.md](docs/TODO.md) is what is left.
 
 React and TypeScript for the shell, Canvas 2D for the picture, raw Web Audio for the sound. No image or audio files: every texture, sheet of scenery and sound is made as you play.
 
@@ -686,6 +715,8 @@ By [Steven Casteel](https://www.stevencasteel.com).
        git add . && git commit -m "title" -m "description" && git push
      Do not present commit commands until explicitly requested. Always use the 
      period (.) for `git add` to capture all staged modifications.
+     WARNING: a push to `main` goes live on GitHub Pages and itch.io at once.
+     Check the branch first, and push to `main` only when Steven asks for it.
 
 1.6  Lean Ship
      Keep external runtime dependencies low. Generate game assets, procedural 
@@ -805,7 +836,7 @@ protocol based on scope:
 3.1  Quick Inline Checks (node -e)
      For single-purpose evaluations (verifying file contents, counting pattern 
      instances, checking directory listings):
-       node -e "console.log(require('fs').readFileSync('src/App.tsx','utf8').includes('useGameStore'))"
+       node -e "console.log(require('fs').readFileSync('src/app/App.tsx','utf8').includes('PauseButton'))"
 
 3.2  Multi-Line Analysis Scripts (Heredoc + Self-Delete)
      For complex log analysis, directory traversal, or file verification:
@@ -818,7 +849,7 @@ protocol based on scope:
 
 3.3  File Modification by Full Overwrite
      For small to medium files, overwrite the target path directly:
-       cat << 'EOF' > src/components/ui/MyNewComponent.tsx
+       cat << 'EOF' > src/app/MyNewComponent.tsx
        // Complete implementation...
        EOF
 
@@ -826,9 +857,9 @@ protocol based on scope:
      For large files where only specific lines need adjustment:
        cat << 'ENDOFSCRIPT' > ./patch.js
        import fs from 'fs';
-       let content = fs.readFileSync('src/components/GameArena.tsx', 'utf8');
+       let content = fs.readFileSync('src/app/App.tsx', 'utf8');
        content = content.replace('old code block', 'new code block');
-       fs.writeFileSync('src/components/GameArena.tsx', content);
+       fs.writeFileSync('src/app/App.tsx', content);
        ENDOFSCRIPT
        node ./patch.js && rm ./patch.js
 
@@ -1244,7 +1275,7 @@ Whatever can be done in one can be done in all of them.
 - **Making the layout fill a large window.** Google itself says that one pane is right for playing a game. The square stays a square.
 - **Explaining.** Apple says to teach through play and to keep any written tutorial optional. We don't have one.
 
-`npm run qa:layout` opens every screen at eight sizes of window and measures it: what you can tap, how small the words are, what overlaps, and what has fallen off the edge.
+`npm run qa:layout` opens every screen at nine sizes of window and measures it: what you can tap, how small the words are, what overlaps, and what has fallen off the edge.
 
 ## Fairness
 
@@ -1252,7 +1283,7 @@ Whatever can be done in one can be done in all of them.
 - The hurtbox is smaller than the square; reaches are longer than the blade looks.
 - Presses are buffered in game time, so hit-stop never eats one.
 - In a fight, spikes throw you back up, with your jump and dash returned.
-- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung. After four, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
+- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
 - Breaking a shield mends one of your edges, and clears the air. So does taking a bar off him. In the first fight a broken shield mends all of you.
 - `npm run qa:fights` sends bots of four abilities at every fight, from somebody who has only just put a hand on the keys to somebody comfortable. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
 
@@ -1508,6 +1539,54 @@ The second fight was the weakest: twenty seconds of accompaniment that could hav
 We compared every one of ours, note by note, with the openings of about thirty famous tunes, written down from memory. Six shared six or seven notes in a row with something and were changed: two of those were turning into the same well-known piece of film music about small people with hairy feet. What is left in common is five notes or fewer.
 
 Aquatic Ambiance, Stickerbush Symphony and Tristram were compared too, with the rhythm as well as the notes. **Those three were also written down from memory**, as several guesses at each, because no transcription could be opened here. The guesses may be wrong. One bar of the way across matched one of the Stickerbush guesses for five notes, rhythm and all, and was changed. Nothing now shares more than four notes with them in the same rhythm, or five in another. That is a check against our memory and not against the records, so somebody who knows them well should still listen.
+
+
+
+● ./docs/TODO.md
+────────────────────────────────────────────────────
+# To do
+
+What is left, what nobody has checked, and what comes next. Take a line out when it is done. Why the game is the way it is belongs in [DESIGN.md](DESIGN.md), not here.
+
+## Nobody has checked
+
+Everything so far has been tested by bots and measured in Chromium on a computer.
+
+- [ ] **A real phone.** Are the buttons where your thumbs are? Can you feel the buzz when you press one? Does anything sit under a notch?
+- [ ] **How it runs on a phone.** Each frame takes a little longer to draw since the king was rebuilt: about 2 to 4 ms on the test machine, up from 2 to 3.
+- [ ] **Safari and Firefox.** The touch buttons take their colours from the wall with CSS relative colour, and older browsers get a plainer set that has never been looked at.
+- [ ] **A real gamepad.** The menus can be worked with one now (Back goes to the links on the title), but only a pretend one has tried.
+- [ ] **A screen reader** on the menus and the source viewer.
+- [ ] **Coming back to it.** A run is kept at the start of every fight and road. Does it survive a phone throwing the page away, and does the sound come back after a call?
+- [ ] **His warning breath, by ear.** It is louder than it was, and has some air on top of it.
+- [ ] **The music, by ear.** Is the wooden box counting four charming, or nagging? Is the last fight a groove, or too busy? `npm run qa:listen` makes recordings.
+- [ ] **A few strangers playing it.** The first fight was twice too hard for a person when the bots said it was fine.
+
+## To decide
+
+- [ ] **The touch buttons during his last words.** From _So it ends_ until the results they stay up, though they do almost nothing. They could fade, with pause left where it is, but it is right beside the ending, so ask Steven first.
+
+## Small things
+
+- [ ] Dash is hidden on the title on some very short phone windows, such as 375 by 553, to leave room for the links. It is always there in play.
+- [ ] At 320 wide, two of his road lines (_You can't follow me up here._ and _There is always farther._) find no room at the top and hang just above you.
+- [ ] In the source viewer on a phone, _Files_ goes back to the list, not to the file you followed an import from.
+- [ ] `npm audit` has warnings about the development tools. What ships with the game has none.
+
+## Showing it to people
+
+- [ ] A new trailer. The one in `raw_assets/branding` is of the game before it was rebuilt.
+- [ ] Look over the itch.io page: its pictures and description may be of the old game too.
+
+## Steam, later
+
+A suggestion, and nothing has been started.
+
+1. Polish what is here into the free demo. Don't stretch it.
+2. Watch strangers play it before building any more.
+3. More worlds, each with its own idea for the bells, its own minion and its own hazard.
+4. Time trials, and a harder second run.
+5. A proper save file. The run you are on and _Once more, then?_ are kept in the browser now.
 
 
 
@@ -2766,6 +2845,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExtern
 import { audio } from "@/audio/audio";
 import { Game } from "@/game/game";
 import { run } from "./loop";
+import { padMenu } from "./padMenu";
 import { exposeForTests } from "./qa";
 import { keyName, save, type Action } from "@/game/save";
 import { Credits } from "./Credits";
@@ -2787,13 +2867,25 @@ export function App() {
   const [panel, setPanel] = useState<Panel>("none");
 
   useEffect(() => run(game, canvas.current!), []);
+  useEffect(() => padMenu(game), []);
 
+  const opener = useRef("");
   const open = useCallback((p: Panel) => {
+    const at = document.activeElement;
+    if (p !== "none" && at?.matches(".links button:focus-visible")) opener.current = at.textContent!;
     game.setPaused(p !== "none");
-    if (p === "none") audio.resume();
+    // Always from a click, which is as good a time as any to unlock, if nothing has yet.
+    if (p === "none") audio.unlock();
     else audio.suspend();
     setPanel(p);
   }, []);
+
+  // A panel put away gives the keys back to the link that opened it. Not after a click: Space there is a jump.
+  useEffect(() => {
+    if (panel !== "none") return;
+    [...document.querySelectorAll<HTMLElement>(".links button")].find((b) => b.textContent === opener.current)?.focus();
+    opener.current = "";
+  }, [panel]);
 
   useEffect(() => audio.setVolumes(save.sound, save.music), []);
 
@@ -2806,34 +2898,54 @@ export function App() {
         else audio.suspend();
         return next;
       });
+    // While paused it stays silent: whatever is pressed in the menu, the sound comes back when play does.
+    const unlock = () => {
+      if (!game.paused) audio.unlock();
+    };
     const key = (e: KeyboardEvent) => {
-      audio.unlock();
+      unlock();
+      // Walking off lets go of a link, or the next jump would press it.
+      const link = (e.target as Element).closest?.(".links button");
+      if (link && [...save.bindings.left, ...save.bindings.right].includes(e.code)) (link as HTMLElement).blur();
       if (e.code === "Escape" || (e.code === "KeyP" && !game.paused)) {
         e.preventDefault();
-        if (game.scene !== "done") toggle();
+        if (game.scene !== "done" || game.paused) toggle();
       } else if (e.code === "Enter" && !game.paused && !(e.target as Element).closest?.("button, a")) {
         if (game.scene === "title" || game.scene === "done") game.begin();
       }
     };
+    // Nothing goes on without you: only the title and the results wait by themselves.
     const away = () => {
-      if ((game.scene === "fight" || game.scene === "road") && !game.paused) open("pause");
+      if (game.scene !== "title" && game.scene !== "done" && !game.paused) open("pause");
       else audio.suspend();
     };
     const back = () => !game.paused && audio.resume();
+    // Phones may hide the page and never say it has lost focus, and may throw it away without another word.
+    const seen = () => {
+      game.tally();
+      if (document.hidden) away();
+      else back();
+    };
+    const leaving = () => game.tally();
+    window.addEventListener("pagehide", leaving);
     window.addEventListener("keydown", key);
-    window.addEventListener("pointerdown", audio.unlock);
+    window.addEventListener("pointerdown", unlock);
     window.addEventListener("blur", away);
     window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", seen);
     game.input.onStart = () => {
-      audio.unlock();
-      if (game.scene === "title" || game.scene === "done") game.begin();
+      unlock();
+      // With a sheet open it puts that away, wherever we are.
+      if (!game.paused && (game.scene === "title" || game.scene === "done")) game.begin();
       else toggle();
     };
     return () => {
       window.removeEventListener("keydown", key);
-      window.removeEventListener("pointerdown", audio.unlock);
+      window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("blur", away);
       window.removeEventListener("focus", back);
+      window.removeEventListener("pagehide", leaving);
+      document.removeEventListener("visibilitychange", seen);
     };
   }, [open]);
 
@@ -2842,10 +2954,10 @@ export function App() {
       <div className="stage">
         <canvas ref={canvas} role="img" aria-label="Box Battle. Press Enter to begin." />
         {scene === "title" && panel === "none" && <Title />}
-        {scene === "done" && game.result && <Results result={game.result} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />}
+        {scene === "done" && game.result && <Results result={game.result} under={panel !== "none"} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />}
         {panel === "pause" && (
           <Pause
-            inRun={scene !== "title"}
+            inRun={scene !== "title" && scene !== "done"}
             onClose={() => open("none")}
             onQuit={() => {
               open("none");
@@ -2950,7 +3062,7 @@ export function Credits({ onClose }: { onClose: () => void }) {
 ────────────────────────────────────────────────────
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKey } from "react";
 import { audio } from "@/audio/audio";
-import { ACTIONS, DEFAULT_BINDINGS, keyName, persist, save, type Action } from "@/game/save";
+import { ACTIONS, DEFAULT_BINDINGS, keyName, persist, playable, save, type Action } from "@/game/save";
 
 const LABEL: Record<Action, string> = { left: "Left", right: "Right", up: "Up", down: "Down", jump: "Jump", slash: "Strike", dash: "Dash" };
 
@@ -2975,14 +3087,18 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
     const listen = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.code !== "Escape") {
+      // A key the game would never hear changes nothing, the same as Escape.
+      if (playable(e.code)) {
         change(() => {
-          // A key does one thing. Whoever had it gives it up, unless it was their last.
+          // A key does one thing, so whoever had it gives it up. If it was their last, they swap.
+          let mine = save.bindings[asking].filter((k) => k !== e.code);
           for (const a of ACTIONS) {
+            if (a === asking || !save.bindings[a].includes(e.code)) continue;
             const rest = save.bindings[a].filter((k) => k !== e.code);
-            if (a !== asking && rest.length) save.bindings[a] = rest;
+            save.bindings[a] = rest.length ? rest : mine.slice(0, 1);
+            if (!rest.length) mine = mine.slice(1);
           }
-          save.bindings[asking] = [e.code, ...save.bindings[asking].filter((k) => k !== e.code)].slice(0, 3);
+          save.bindings[asking] = [e.code, ...mine].slice(0, 3);
         });
       }
       setAsking(null);
@@ -2996,8 +3112,9 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
     if (!step || asking) return;
     e.preventDefault();
     const all = [...panel.current!.querySelectorAll<HTMLElement>("button, input")];
-    // It stops at both ends. If it went round, leaving the run would be one press from going on with it.
-    all[all.indexOf(document.activeElement as HTMLElement) + step]?.focus();
+    const next = all.indexOf(document.activeElement as HTMLElement) + step;
+    // Off the bottom is back to the first setting, never round to Quit: leaving the run mustn't be one press from going on.
+    (next < all.length ? all[next] : panel.current!.querySelector<HTMLElement>(".settings input"))?.focus();
   };
 
   const slider = (label: string, key: "sound" | "music") => (
@@ -3033,6 +3150,18 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
             <span>Quit to title</span>
           </button>
         )}
+        {/* The only way to be rid of a run that is being kept. In the same place, for the same reason. */}
+        {!inRun && save.kept && (
+          <button
+            className="line quit"
+            onClick={() => {
+              change(() => (save.kept = null));
+              back.current?.focus();
+            }}
+          >
+            <span>Start over</span>
+          </button>
+        )}
         <div className="settings">
           {slider("Sound", "sound")}
           {slider("Music", "music")}
@@ -3063,20 +3192,40 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
 
 ● ./src/app/Results.tsx
 ────────────────────────────────────────────────────
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type KeyboardEvent as ReactKey } from "react";
 import type { Result } from "@/game/run";
+import { save } from "@/game/save";
 
 export const clock = (s: number): string => {
   const m = Math.floor(s / 60);
   return `${m}:${(s - m * 60).toFixed(1).padStart(4, "0")}`;
 };
 
-export function Results({ result: r, onAgain, onTitle }: { result: Result; onAgain: () => void; onTitle: () => void }) {
+interface Props {
+  result: Result;
+  /** A panel is over it, and nothing here can be reached. */
+  under: boolean;
+  onAgain: () => void;
+  onTitle: () => void;
+}
+
+export function Results({ result: r, under, onAgain, onTitle }: Props) {
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  const quiet = useRef(Infinity);
+  useEffect(() => {
+    first.current?.focus();
+    quiet.current = performance.now() + 1000;
+  }, []);
+  // Whoever is still jumping as these arrive presses nothing: a jump key counts once it has been left alone a moment.
+  const mashing = (e: ReactKey) => {
+    if (e.code !== "Space" && !save.bindings.jump.includes(e.code)) return;
+    const now = performance.now();
+    if (e.repeat || now < quiet.current) e.preventDefault();
+    quiet.current = Math.max(quiet.current, now + 600);
+  };
   const falls = r.deaths === 0 ? "You never fell" : r.deaths === 1 ? "You fell once" : `You fell ${r.deaths} times`;
   return (
-    <section className="results">
+    <section className="results" inert={under} onKeyDown={mashing}>
       <header>
         <h1>{clock(r.time)}</h1>
         <p>
@@ -3196,71 +3345,11 @@ export function Touch({ input }: { input: Input }) {
 
 ● ./src/app/debug.ts
 ────────────────────────────────────────────────────
-import type { Game } from "@/game/game";
-import { lay } from "@/game/road";
-import { PHASES } from "@/game/tuning";
-import { FIGHTS } from "@/game/world/fights";
-import { rack } from "@/game/world/wards";
+import { enterFight, enterRoad } from "@/game/kept";
 
 /** Ways to begin in the middle, for testing. qa.ts hangs them on the game. */
 
-/** Straight to the start of a fight. */
-export function debugFight(g: Game, i: number): void {
-  const { shield, melody, backdrop, arena, king } = g;
-  const { corner, mood, theme, layout } = FIGHTS[i];
-  g.reset();
-  g.fight = i;
-  g.stop = corner;
-  g.bounds.rise = 1;
-  melody.start(shield.ward, mood, true);
-  backdrop.set(theme);
-  arena.morph(layout, true);
-  arena.hang(rack(shield.ward, mood), true);
-  g.player.renew(layout.start.x, layout.start.y);
-  king.setFight(i, 1);
-  king.here = true;
-  king.place(500, 330);
-  backdrop.sun = PHASES[corner].sun;
-  g.duel.engage(1);
-}
-
-/** On to one of the roads, at one of its ledges. */
-export function debugRoad(g: Game, side: number, leg = 0): void {
-  const { king, player: p, transformation, arena } = g;
-  const before = [0, 2, 5][side];
-  debugFight(g, before);
-  king.live = false;
-  king.quiet();
-  g.fight = before + 1;
-  if (side === 2) {
-    transformation.peel(king, 0);
-    arena.clear();
-  }
-  lay(g, side);
-  const road = g.road!;
-  const { plan } = road;
-  g.backdrop.set(plan.themes[0]);
-  g.go("road");
-  p.place(plan.from.x, plan.from.y);
-  for (let i = 0; i < leg; i++) {
-    const { opens } = plan.locks[i];
-    if (opens) arena.open(opens);
-    road.reach();
-  }
-  arena.settle();
-  const { home } = road;
-  if (home) p.place(home.x, home.y - 21);
-  if (side === 2 && home) {
-    // He is always just below you, and what he has already lost stays where he lost it.
-    king.x = king.px = 500;
-    king.y = king.py = p.y + 300;
-    for (const q of plan.shed ?? []) if (q.y < king.y) transformation.peel(king, ++road.shed);
-    road.stock();
-  }
-  if (side < 2) g.workshop.settle();
-  p.invuln = 0.5;
-  g.cam.jump();
-}
+export { enterFight as debugFight, enterRoad as debugRoad };
 
 
 
@@ -3316,6 +3405,195 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
   return () => {
     cancelAnimationFrame(raf);
     watch.disconnect();
+  };
+}
+
+
+
+● ./src/app/padMenu.ts
+────────────────────────────────────────────────────
+/**
+ * The menus by gamepad. It presses, focuses and slides what is really on the page, so a new row works by itself.
+ * D-pad or left stick moves, A presses, B goes back, the right stick scrolls. Back/Select leaves the title for the links.
+ */
+
+import type { Game } from "@/game/game";
+
+type Way = "up" | "down" | "left" | "right";
+const A = 0;
+const B = 1;
+const BACK = 8;
+/** A held direction waits, then walks. */
+const WAIT = 400;
+const AGAIN = 120;
+/** A press only counts if the menu was already up. The results come unasked, on top of jumping, so they wait longer. */
+const SETTLE = 150;
+const SETTLE_RESULTS = 600;
+
+const shown = (el: Element | null): el is HTMLElement => !!el?.checkVisibility({ visibilityProperty: true });
+const all = (root: ParentNode, q: string) => [...root.querySelectorAll<HTMLElement>(q)].filter(shown);
+const find = (q: string) => document.querySelector<HTMLElement>(q);
+
+const focus = (el: HTMLElement | undefined) => {
+  // Said out loud, or a browser that last saw a mouse moves without showing where to.
+  el?.focus({ focusVisible: true } as FocusOptions);
+  el?.scrollIntoView({ block: "nearest" });
+};
+
+/** Starts it, and gives back what stops it. */
+export function padMenu(game: Game): () => void {
+  let raf = 0;
+  let up: Element | null = null;
+  let since = 0;
+  /** At the title the pad is for playing, until Back says it is for the links. */
+  let linking = false;
+  const held: boolean[] = [];
+  /** Which menu each button went down on. */
+  const downOn: (Element | null)[] = [];
+  let way: Way | null = null;
+  let next = 0;
+
+  const link = (on: boolean) => {
+    linking = on;
+    // While it is, the square keeps still.
+    game.input.enabled = !on && !game.paused;
+    if (on) focus(all(document, ".links button")[0]);
+    // Only let go of a link: a panel that has just opened has its own place.
+    else (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".links button")?.blur();
+  };
+
+  /** What the pad is working: a panel, the results, the links, or nothing. */
+  const menu = () => find(".panel, .source") ?? find(".results") ?? (linking ? find(".links") : null);
+
+  const walk = (items: HTMLElement[], by: 1 | -1, sheet: Element | null) => {
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    // It stops at both ends, as the keys do. What is written past the last button can still be read.
+    const to = at < 0 ? (items.find((i) => i.matches(".ticket")) ?? items[0]) : items[at + by];
+    if (to) focus(to);
+    else sheet?.scrollBy({ top: by * 60 });
+  };
+
+  /** The source is a list beside a page, so it isn't one line to walk. */
+  const browse = (root: HTMLElement, dir: Way) => {
+    const here = document.activeElement as HTMLElement;
+    const by = dir === "up" || dir === "left" ? -1 : 1;
+    const vertical = dir === "up" || dir === "down";
+    const header = all(root, "header :is(button, a)");
+    const nav = root.querySelector("nav")!;
+    const rows = all(nav, "button");
+    const page = root.querySelector("pre")!;
+    const row = () => rows.find((r) => r.matches("[aria-current]")) ?? rows[0];
+    if (here === page) {
+      if (dir === "up" && page.scrollTop <= 0) focus(header[header.length - 1]);
+      else if (vertical) page.scrollBy({ top: by * 80 });
+      else if (dir === "left") {
+        if (rows.length) focus(row());
+        else find(".source .back")?.click();
+      }
+    } else if (rows.includes(here)) {
+      if (dir === "up" && here === rows[0]) focus(header[header.length - 1]);
+      else if (vertical) focus(rows[rows.indexOf(here) + by]);
+      else if (dir === "right" && !here.hasAttribute("aria-expanded") && shown(page)) focus(page);
+      // Folders open and shut the way they do for the keys.
+      else here.dispatchEvent(new KeyboardEvent("keydown", { key: by < 0 ? "ArrowLeft" : "ArrowRight", bubbles: true }));
+    } else if (dir === "down") focus(rows.length ? row() : page);
+    else if (!vertical) walk(header, by, null);
+    else focus(header[header.length - 1]);
+  };
+
+  const move = (root: HTMLElement, dir: Way) => {
+    if (root.matches(".source")) return browse(root, dir);
+    const here = document.activeElement as HTMLElement;
+    const by = dir === "up" || dir === "left" ? -1 : 1;
+    if (dir === "left" || dir === "right") {
+      if (here instanceof HTMLInputElement && root.contains(here)) {
+        if (by < 0) here.stepDown();
+        else here.stepUp();
+        here.dispatchEvent(new Event("input", { bubbles: true }));
+        return;
+      }
+      if (root.matches(".panel")) return;
+    }
+    // Under the results are the links, and they are walked to from there.
+    const roots = root.matches(".results") ? [root, ...all(document, ".links")] : [root];
+    walk(
+      roots.flatMap((r) => all(r, "button, input, a[href]")),
+      by,
+      root.querySelector(".sheet")
+    );
+  };
+
+  const release = (root: HTMLElement, button: number) => {
+    // Waiting for a key: the only thing a pad can say is never mind.
+    if (find(".asking")) {
+      if (button !== A) document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true }));
+    } else if (button === A) {
+      const here = document.activeElement as HTMLElement;
+      if (here.matches("button, a") && (root.contains(here) || here.closest(".links"))) here.click();
+      else move(root, "down");
+    } else if (button === B || button === BACK) {
+      if (root.matches(".links")) link(false);
+      else if (root.matches(".source")) all(root, ".back, .close")[0]?.click();
+      else root.querySelector<HTMLElement>(".ticket")?.click();
+    }
+  };
+
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame);
+    const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => !!p && p.connected) as Gamepad[];
+    const down = (i: number) => pads.some((p) => p.buttons[i]?.pressed);
+    const axis = (i: number) => pads.reduce((v, p) => (Math.abs(p.axes[i] ?? 0) > Math.abs(v) ? p.axes[i] : v), 0);
+
+    // Anything else taking over, or the game starting, ends the visit to the links.
+    if (linking && (find(".panel, .source, .results") || !find(".links"))) link(false);
+    const root = menu();
+    if (root !== up) {
+      up = root;
+      since = now;
+      // A direction already held does nothing here until it is let go.
+      next = Infinity;
+    }
+    const settled = now - since >= (root?.matches(".results") ? SETTLE_RESULTS : SETTLE);
+
+    // Buttons act as they are let go, so nothing is still held when the menu has gone.
+    for (const i of [A, B, BACK]) {
+      const is = down(i);
+      if (is && !held[i]) downOn[i] = settled ? root : null;
+      if (!is && held[i]) {
+        if (root && downOn[i] === root) release(root, i);
+        else if (!root && i === BACK && game.scene === "title" && find(".links")) link(true);
+      }
+      held[i] = is;
+    }
+
+    const [x, y] = [axis(0), axis(1)];
+    const dir: Way | null =
+      down(12) || y < -0.5 ? "up" : down(13) || y > 0.5 ? "down" : down(14) || x < -0.5 ? "left" : down(15) || x > 0.5 ? "right" : null;
+    const live = menu();
+    if (dir !== way) {
+      way = dir;
+      // One held since before the menu came does nothing until it is let go.
+      next = settled ? now : Infinity;
+    }
+    if (live && dir && now >= next && !find(".asking")) {
+      next = now + (next === now ? WAIT : AGAIN);
+      move(live, dir);
+    }
+
+    const scroll = axis(3);
+    if (live && Math.abs(scroll) > 0.25) live.querySelector(".sheet, pre")?.scrollBy({ top: scroll * 14 });
+  };
+
+  /** A hand on anything else takes the square back. */
+  const leave = () => linking && link(false);
+  window.addEventListener("keydown", leave, true);
+  window.addEventListener("pointerdown", leave, true);
+  raf = requestAnimationFrame(frame);
+
+  return () => {
+    cancelAnimationFrame(raf);
+    window.removeEventListener("keydown", leave, true);
+    window.removeEventListener("pointerdown", leave, true);
   };
 }
 
@@ -4316,6 +4594,11 @@ a.line span {
   }
   .results button:first-child {
     padding: 0 var(--s6);
+  }
+  /* With a mouse the links stand on that floor, so the tickets take the other side. */
+  main:not(.touch) .results .row {
+    inset: auto calc(96cqw + var(--s3)) 10cqh auto;
+    align-items: flex-end;
   }
 }
 
@@ -18905,6 +19188,7 @@ import { TAU, clamp, lerp } from "@/engine/math";
 import type { Slab } from "@/game/world/ground";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
+import { below } from "@/game/world/roads/below";
 import { way } from "@/game/world/roads/stretches";
 import { L, R, SIZE } from "@/game/tuning";
 import { LEFT, type Ward } from "@/game/world/wards";
@@ -19173,7 +19457,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
 /** Stuck? This is the way: your own arc from one thing to the next, in your colour. */
 export function trail(ctx: Ctx, g: Game, v: View): void {
   const { plan, leg } = g.road!;
-  if (plan.dy > 0) return;
+  if (plan.dy > 0) return trailDown(ctx, g, v);
   const stops = way(plan, leg);
   ctx.fillStyle = css(g.backdrop.theme.lit, 0.5);
   for (let i = 1; i < stops.length; i++) {
@@ -19185,6 +19469,25 @@ export function trail(ctx: Ctx, g: Game, v: View): void {
       // They run along it, so you can see which way.
       const near = 1 - Math.abs(((((g.time * 1.1 - i - t) % 3) + 3) % 3) - 0.5);
       disc(ctx, lerp(a.x, b.x, t), lerp(a.y, b.y, t) - 58 - 4 * rise * t * (1 - t), 3 + 2.5 * Math.max(0, near));
+      ctx.fill();
+    }
+  }
+}
+
+/** The same going down, where the way is not from bell to bell: walk, jump, and let yourself fall. */
+function trailDown(ctx: Ctx, g: Game, v: View): void {
+  const stops = below(g);
+  ctx.fillStyle = css(g.backdrop.theme.lit, 0.5);
+  for (let i = 1; i < stops.length; i++) {
+    const [a, b] = [stops[i - 1], stops[i]];
+    const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    if (!seen(v, Math.min(a.x, b.x), y0 - 200, Math.abs(b.x - a.x), y1 - y0 + 200)) continue;
+    const rise = b.rise ?? 0;
+    const n = Math.max(3, Math.round((Math.hypot(b.x - a.x, b.y - a.y) + rise) / 40));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const near = 1 - Math.abs(((((g.time * 1.1 - i - t) % 3) + 3) % 3) - 0.5);
+      disc(ctx, lerp(a.x, b.x, t), lerp(a.y, b.y, b.fall ? t * t : t) - 4 * rise * t * (1 - t), 3 + 2.5 * Math.max(0, near));
       ctx.fill();
     }
   }
@@ -19497,12 +19800,12 @@ function saw(ctx: Ctx, th: Theme, w: Saw, x: number, y: number): void {
 
 ● ./src/art/world/thorns.ts
 ────────────────────────────────────────────────────
-import { ink } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { lerp } from "@/engine/math";
 import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
-import { BLOOD, css, mix, type RGB, type Theme } from "@/game/palette";
+import { BLOOD, BONE, INK, mix, type RGB, type Theme } from "@/game/palette";
 import { L, SIZE } from "@/game/tuning";
 import { THORN } from "@/game/world/thorns";
 import { seen, type View } from "./view";
@@ -19510,12 +19813,11 @@ import { seen, type View } from "./view";
 /** Thorns, wherever they grow. */
 
 /** One row of thorns, from (0, 0) along x, pointing up. No two are the same length. */
-export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0): void {
+export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0, edged = th.text === BONE): void {
   const n = Math.max(2, Math.round(len / 23));
   const w = len / n;
   const top = (i: number): [number, number] => [(i + 0.5) * w + (hash(i + from) - 0.5) * 6, -tall * (0.9 + hash(i * 3 + from + 1) * 0.16)];
   const fill = (color: RGB, half: 0 | 1, k: number) => {
-    ctx.fillStyle = css(color);
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const [x, y] = top(i);
@@ -19527,13 +19829,42 @@ export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0): v
       ctx.lineTo(lerp(x, r, k), y * (1 - k) + 1);
       ctx.closePath();
     }
-    ctx.fill();
+    ink(ctx, color, 0);
   };
   const k = Math.min(0.66, 21 / tall);
+  // Light comes from the top left, whichever way these have been turned.
+  const m = ctx.getTransform();
+  const [ax, ay] = [Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)];
+  const far = [(m.a + m.b) / ax, (m.c + m.d) / ay];
+  const lit = (far[0] > 0 ? 1 : 0) as 0 | 1;
+  // Red on the dark is hard to find, and for some eyes nearly gone. So each is cut out by itself: a dark edge
+  // on the side away from the light, never the same width twice, and the side towards it printed brighter.
+  if (edged) {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const [x, y] = top(i);
+      const [l, r] = [(i - 0.08) * w, (i + 1.08) * w];
+      const by = (j: number) => 1.1 + hash(i * 7 + j + from) * 1.9;
+      const at = (px: number, py: number, j: number) => ctx.lineTo(px + far[0] * by(j), py + far[1] * by(j));
+      ctx.moveTo(l + far[0], 1 + far[1]);
+      at(lerp(l, x, 0.55), y * 0.55, 1);
+      at(x, y, 2);
+      at(lerp(x, r, 0.4), y * 0.6, 3);
+      at(r, 1, 4);
+      ctx.closePath();
+    }
+    ink(ctx, INK, 0);
+  }
+  const shade = mix(th.spikeTip, BLOOD, 0.5);
+  const light = edged ? mix(th.spikeTip, BONE, 0.3) : th.spikeTip;
+  const flip = edged && lit === 1;
   fill(th.spike, 0, 1);
   fill(mix(th.spike, [0, 0, 0], 0.3), 1, 1);
-  fill(th.spikeTip, 0, k);
-  fill(mix(th.spikeTip, BLOOD, 0.5), 1, k);
+  fill(flip ? shade : light, 0, k);
+  if (edged && !flip) inkOver(ctx, "bare", 0.45);
+  fill(flip ? light : shade, 1, k);
+  if (flip) inkOver(ctx, "bare", 0.45);
+  if (edged) inkOver(ctx, "worn", 0.35);
 }
 
 /** The thorns along the bottom of everything. */
@@ -19547,7 +19878,7 @@ export function spikes(ctx: Ctx, g: Game, v: View): void {
   ctx.save();
   ctx.translate(first * 23 - 11, y + 34);
   ctx.globalAlpha = 0.9;
-  row(ctx, { ...th, spike: mix(th.spike, th.wall, 0.55), spikeTip: mix(th.spikeTip, th.wall, 0.62) }, 23 * 44, 56, first + 40);
+  row(ctx, { ...th, spike: mix(th.spike, th.wall, 0.55), spikeTip: mix(th.spikeTip, th.wall, 0.62) }, 23 * 44, 56, first + 40, false);
   ctx.restore();
   // Thorns grow on something. Red all the way down would be a wall of danger where there is only a roof.
   ctx.beginPath();
@@ -19558,7 +19889,7 @@ export function spikes(ctx: Ctx, g: Game, v: View): void {
   ink(ctx, th.spike, 0.5);
   ctx.save();
   ctx.translate(first * 23, y + 41);
-  row(ctx, th, 23 * 43, 51, first);
+  row(ctx, th, 23 * 43, 51, first, false);
   ctx.restore();
 }
 
@@ -19606,7 +19937,7 @@ import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import type { Way } from "@/game/king/king";
-import { AMBER, BONE, INK, RED, css, mix } from "@/game/palette";
+import { AMBER, BLOOD, BONE, INK, RED, css, mix } from "@/game/palette";
 import { LANE_W, SIZE, SPIKE_Y, T, laneX } from "@/game/tuning";
 import { wander } from "@/engine/noise";
 
@@ -19630,21 +19961,28 @@ export function pipesOfWar(ctx: Ctx, g: Game): void {
       const t = (p.t - p.warn) / (p.fire + 0.16);
       const k = t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38;
       const ww = w * k;
-      // Laid on so hard and fast that it has barely stayed inside the lines.
-      const bar = (wide: number, rough: number, k0: number) => {
+      // Laid on so hard and fast that it has barely stayed inside the lines. Red all the way across, because all
+      // of it hurts, and torn into points, so that it says so without the red.
+      const bar = (wide: number, tooth: number, rough: number, k0: number) => {
         const m = x + w / 2;
         const s = Math.floor(p.t * 24) * 3.7 + p.lane * 11 + k0;
+        const edge = (i: number, side: number) => wide / 2 - (i % 2) * tooth + wander((i * 30) / 34 + s + side) * rough;
+        const n = Math.ceil((SIZE - T + 20) / 30);
         ctx.beginPath();
-        for (let y = T - 10; y <= SIZE + 10; y += 30) ctx.lineTo(m - wide / 2 + wander(y / 34 + s) * rough, y);
-        for (let y = SIZE + 10; y >= T - 10; y -= 30) ctx.lineTo(m + wide / 2 + wander(y / 34 + s + 50) * rough, y);
+        for (let i = 0; i <= n; i++) ctx.lineTo(m - edge(i, 0), T - 10 + i * 30);
+        for (let i = n; i >= 0; i--) ctx.lineTo(m + edge(i + 1, 50), T - 10 + i * 30);
         ctx.closePath();
       };
       halo(ctx, x + w / 2, SIZE / 2, SIZE * 0.62, RED, 0.3 * k);
-      bar(ww, 3 * k, 0);
+      bar(ww, 11 * k, 3 * k, 0);
+      ctx.strokeStyle = css(INK);
+      ctx.lineWidth = 9 * k;
+      ctx.stroke();
       ink(ctx, RED, 0.4);
       inkOver(ctx, "shine", 0.1);
-      bar(ww * 0.42 * (1 - t * 0.6), 5 * k, 7);
-      ink(ctx, BONE, 0.3);
+      // The force of it, down the middle: deeper, never paler.
+      bar(ww * 0.24 * (1 - t * 0.6), ww * 0.1, 5 * k, 7);
+      ink(ctx, BLOOD, 0.3, "bare");
     }
   }
 }
@@ -20135,7 +20473,8 @@ export const audio = {
 
   resume(): void {
     const ctx = openMixer()?.ctx;
-    if (ctx?.state === "suspended") void ctx.resume();
+    // Not only "suspended": after a phone call Safari says "interrupted", and stays like that until asked.
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {});
   },
 
   /** Both from 0 to 1. */
@@ -20751,6 +21090,14 @@ export const king = {
   warn: effect((s, d: number) => {
     const out = organ(s, { level: 0.13, attack: 0.12, decay: 0.35, bright: [260, 1100], over: 0.4 });
     for (const det of [0.997, 1.004]) wave(s, { wave: "sawtooth", freq: s.degree(d, 0) * det, dur: 0.5, out });
+    // The low of it gets lost under the band, so it starts with the breath catching on the little pipes, where the ear is keen.
+    for (const k of [0, 1]) {
+      const midi = chordPitch(s.bar, RHYTHM + 36, k);
+      // Never the note that is being kept back.
+      const freq = hz(midi + +((midi - s.mode.root - 4) % 12 === 0));
+      tone(s, { freq, dur: 0.3, level: 0.08, attack: 0.03, decay: 0.24 });
+    }
+    hiss(s, { freq: 2000, q: 1.5, level: 0.32, attack: 0.03, decay: 0.16 });
   }),
 
   /** The moment he stops choosing. Whatever is amber now is where it will be. */
@@ -24963,6 +25310,8 @@ export class Clock {
   private slowFor = 0;
   /** Time that has gone by and not been played yet. */
   private owed = 0;
+  /** The picture has been drawn right up to the last tick, and must not go back from there. */
+  private caughtUp = false;
 
   /** Stopped dead on a blow. */
   get held(): boolean {
@@ -24988,6 +25337,7 @@ export class Clock {
   advance(dt: number, tick: () => void): number {
     if (this.hold > 0) {
       this.hold -= dt;
+      this.caughtUp = true;
       return 1;
     }
     if (this.slowFor > 0) this.slowFor -= dt;
@@ -24995,13 +25345,15 @@ export class Clock {
     this.owed = Math.min(this.owed + dt * this.rate, 0.1);
     while (this.owed >= DT) {
       this.owed -= DT;
+      this.caughtUp = false;
       tick();
       if (this.hold > 0) {
         this.owed = 0;
+        this.caughtUp = true;
         return 1;
       }
     }
-    return this.owed / DT;
+    return this.caughtUp ? 1 : this.owed / DT;
   }
 }
 
@@ -27605,6 +27957,8 @@ export class Duel {
     this.post = [p.x < 500 ? 730 : 270, 640];
     this.hpMax = bars * hp;
     this.hp = this.hpWas = g.falls.here >= MERCY_WHOLE ? Math.ceil(this.hp / hp) * hp : this.hpMax;
+    // A bar he has already lost is not lost again, so what losing it set off has to be set off here.
+    if (!FIGHTS[g.fight + 1] && this.hp <= hp) g.solids.hypercube.dare();
     shield.ready();
     g.arena.body = p;
     melody.updateBand();
@@ -27878,7 +28232,7 @@ import { audio } from "@/audio/audio";
 import { TAU } from "@/engine/math";
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
-import { AFTER_FALL } from "@/game/story/words";
+import { AFTER_FALL, readingTime } from "@/game/story/words";
 import { FIGHTS } from "@/game/world/fights";
 import { rack } from "@/game/world/wards";
 import type { Game } from "./game";
@@ -28012,9 +28366,13 @@ export class Falls {
     // Each fall leaves one more bell already rung.
     this.kept = Math.min(MERCY_NOTES, this.here - 1);
     speech.word = null;
-    if (this.here % 3 === 1) speech.say(nextOf(`fall${corner}`, AFTER_FALL[corner]), 2.1, 46);
     yield* wait(0.1);
     yield* this.shut(false, 0.36);
+    // Not until they are out of the way, so that all of its time is time to read it.
+    if (this.here % 3 === 1) {
+      const line = nextOf(`fall${corner}`, AFTER_FALL[corner]);
+      speech.say(line, readingTime(line, 2.1), 46);
+    }
     g.duel.engage(2.5);
   }
 }
@@ -28295,6 +28653,7 @@ import { contacts } from "./contacts";
 import { Duel } from "./duel";
 import { Falls } from "./falls";
 import { Fx } from "./fx";
+import { keep, resume, tally } from "./kept";
 import { THEMES } from "./palette";
 import type { Road } from "./road";
 import { Run, type Result } from "./run";
@@ -28366,6 +28725,10 @@ export class Game {
   run = new Run();
   /** How the run went, once it is over. */
   result: Result | null = null;
+  /** Written down already, the last words having been said. */
+  won: Result | null = null;
+  /** This run is the one that is kept. */
+  inRun = false;
 
   /** Seconds since the page was opened, not counting pauses. */
   time = 0;
@@ -28408,6 +28771,7 @@ export class Game {
   /** Only what it is called. */
   go(scene: Scene): void {
     this.scene = scene;
+    keep(this);
     this.tell();
   }
 
@@ -28546,6 +28910,7 @@ export class Game {
 
   /** The word, with an eye in it. */
   toTitle(): void {
+    tally(this);
     this.setPaused(false);
     this.reset();
     this.backdrop.set(THEMES.light);
@@ -28597,13 +28962,19 @@ export class Game {
     this.bounds.rise = 0;
     this.fight = this.stop = 0;
     this.melody.start(EIGHT, "title", true);
-    this.result = null;
+    this.result = this.won = null;
+    this.inRun = false;
     audio.band.setChain(0);
   }
 
   /** The eye is struck, and he wakes up. Every time. */
   begin(): void {
     if (this.scene !== "title" && this.scene !== "done") return;
+    // Where you left off, if you did.
+    if (this.scene === "title" && save.kept) {
+      resume(this, save.kept);
+      return;
+    }
     const { companions } = this;
     // The first time, asleep in the O. After that, wherever he has got to.
     let bed: [number, number] = [500, WORDMARK.eyeY];
@@ -28634,9 +29005,15 @@ export class Game {
 
   /** The last word has been said. */
   finish(): void {
-    this.result = this.run.finish();
+    // The notes are the only thing that can have gone up since it was written down.
+    this.result = this.won ? { ...this.won, notes: this.run.notes } : this.run.finish();
     audio.band.enter("title");
     this.go("done");
+  }
+
+  /** The page may be going. Count what has happened since the start of this fight or road. */
+  tally(): void {
+    tally(this);
   }
 
   destroy(): void {
@@ -28697,6 +29074,201 @@ export class Glass {
   clears(half: number, top: number): boolean {
     return half <= this.beside || top >= this.margin * 2 + this.health;
   }
+}
+
+
+
+● ./src/game/kept.ts
+────────────────────────────────────────────────────
+/** Keeping a run that isn't over, and beginning in the middle of one. */
+
+import { wait, type Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import { Core } from "@/game/story/core";
+import { ending, homeward } from "@/game/story/scenes/ending";
+import { FIGHTS } from "@/game/world/fights";
+import { OPEN_FLOOR } from "@/game/world/ground";
+import { ROADS } from "@/game/world/roads/roads";
+import { rack } from "@/game/world/wards";
+import type { Game, Scene } from "./game";
+import { THEMES } from "./palette";
+import { lay } from "./road";
+import { persist, save, type Kept } from "./save";
+import { FLOOR, MERCY_FLOOR, MERCY_NOTES, MERCY_STEP, PHASES } from "./tuning";
+
+/** Called at every change of scene. Each fight and each road is written down as it starts, or as soon as it is earned. */
+export function keep(g: Game): void {
+  const { scene, fight, stop, road, run } = g;
+  // The first fight is where you learn what bells are for. Nobody is dropped into it without that, so it begins at the beginning.
+  if (scene === "fight" && !fight) return;
+  let at: [Kept["kind"], number];
+  if (scene === "fight") at = ["fight", fight];
+  else if (scene === "road") at = ["road", road!.side];
+  else if (scene === "home") at = ["road", 3];
+  else if (scene === "ending") at = ["bottom", 3];
+  else if (scene === "turn") {
+    // What is won is won, even while he is still talking about it.
+    const next = FIGHTS[fight];
+    at = !next ? ["road", 2] : next.corner !== stop ? ["road", stop] : ["fight", fight];
+  } else return;
+  const [kind, i] = at;
+  const { time, falls, notes, saved } = run;
+  g.inRun = true;
+  save.kept = { kind, i, time, falls, notes, saved, here: kind === "fight" ? g.falls.here : 0, hp: g.duel.hp };
+  persist();
+}
+
+/** Leaving in the middle: you begin this part again, but the time and the falls stay spent. */
+export function tally(g: Game): void {
+  const k = save.kept;
+  if (!g.inRun || !k) return;
+  const { time, falls, notes } = g.run;
+  Object.assign(k, { time, falls, notes });
+  if (k.kind === "fight" && (g.scene === "fight" || g.scene === "dead")) Object.assign(k, { here: g.falls.here, hp: g.duel.hp });
+  persist();
+}
+
+/** Straight to the start of a fight. `first` has its say once everything is cleared away, before anything is put up. */
+export function enterFight(g: Game, i: number, first?: () => void, company = 1): void {
+  const { shield, melody, backdrop, arena, king } = g;
+  const { corner, mood, theme, layout } = FIGHTS[i];
+  g.reset();
+  first?.();
+  g.fight = i;
+  g.stop = corner;
+  g.bounds.rise = 1;
+  melody.start(shield.ward, mood, true);
+  backdrop.set(theme);
+  arena.morph(layout, true);
+  arena.hang(rack(shield.ward, mood), true);
+  g.player.renew(layout.start.x, layout.start.y);
+  king.setFight(i, Math.max(MERCY_FLOOR, 1 - g.falls.here * MERCY_STEP));
+  king.here = true;
+  king.place(500, 330);
+  backdrop.sun = PHASES[corner].sun;
+  g.duel.engage(company);
+}
+
+/** On to one of the first three roads, at one of its ledges. */
+export function enterRoad(g: Game, side: number, leg = 0, first?: () => void): void {
+  const { king, player: p, transformation, arena } = g;
+  const before = [0, 2, 5][side];
+  enterFight(g, before, first);
+  king.live = false;
+  king.quiet();
+  g.falls.here = 0;
+  g.fight = before + 1;
+  if (side === 2) {
+    transformation.peel(king, 0);
+    arena.clear();
+  }
+  lay(g, side);
+  const road = g.road!;
+  const { plan } = road;
+  g.backdrop.set(plan.themes[0]);
+  g.go("road");
+  p.place(plan.from.x, plan.from.y);
+  for (let i = 0; i < leg; i++) {
+    const { opens } = plan.locks[i];
+    if (opens) arena.open(opens);
+    road.reach();
+  }
+  arena.settle();
+  const { home } = road;
+  if (home) p.place(home.x, home.y - 21);
+  if (side === 2 && home) {
+    // He is always just below you, and what he has already lost stays where he lost it.
+    king.x = king.px = 500;
+    king.y = king.py = p.y + 300;
+    for (const q of plan.shed ?? []) if (q.y < king.y) transformation.peel(king, ++road.shed);
+    road.stock();
+  }
+  if (side < 2) g.workshop.settle();
+  p.invuln = 0.5;
+  g.cam.jump();
+}
+
+/** At the bottom of the way down with all the fighting done, before or after the two of you have spoken. */
+function enterBottom(g: Game, met: boolean, first: () => void): [Scene, Script] {
+  const { player: p, king, arena, backdrop } = g;
+  g.reset();
+  first();
+  g.fight = FIGHTS.length;
+  g.stop = 3;
+  g.bounds.corner(false);
+  backdrop.set(met ? THEMES.light : ROADS[2].themes[ROADS[2].themes.length - 1]);
+  arena.morph(OPEN_FLOOR, true);
+  p.renew(OPEN_FLOOR.start.x, OPEN_FLOOR.start.y);
+  king.setFight(FIGHTS.length - 1, 1);
+  king.place(500, 600);
+  if (!met) {
+    king.here = true;
+    return ["ending", ending(g)];
+  }
+  p.invuln = 99;
+  g.core = new Core(p.x + 78, FLOOR - 20, { vy: 0, sq: 1, landed: true, open: 1, openTo: 1, calm: 1 });
+  return ["home", homeward(g)];
+}
+
+/** Put everything back as it was, and say what goes on from there. */
+function restore(g: Game, k: Kept): [Scene, Script | null] {
+  const first = () => {
+    Object.assign(g.run, { time: k.time, falls: k.falls, notes: k.notes, saved: k.saved });
+    // You have had the one-plate lesson.
+    g.shield.taught = true;
+    if (k.kind !== "fight") return;
+    const { bars, hp } = FIGHTS[k.i];
+    g.falls.here = k.here;
+    g.falls.kept = Math.max(0, Math.min(MERCY_NOTES, k.here - 1));
+    g.duel.hp = k.hp ? Math.min(k.hp, bars * hp) : bars * hp;
+  };
+  // A square for every fight won.
+  const trail = (n: number) => (g.companions.n = g.companions.on = n);
+  if (k.kind === "fight") {
+    enterFight(g, k.i, first, 2.5);
+    trail(k.i);
+    g.player.invuln = 1.2;
+    return ["fight", null];
+  }
+  if (k.kind === "road" && k.i < 3) {
+    enterRoad(g, k.i, 0, first);
+    trail(g.fight);
+    return ["road", null];
+  }
+  const [scene, script] = enterBottom(g, k.kind === "road", () => {
+    first();
+    trail(FIGHTS.length);
+  });
+  return [scene, script];
+}
+
+function* shutters(g: Game, closing: boolean): Script {
+  for (let t = 0; t < 0.36; t += DT) {
+    g.falls.shutter = closing ? t / 0.36 : 1 - t / 0.36;
+    yield;
+  }
+  g.falls.shutter = closing ? 1 : 0;
+}
+
+function* open(g: Game, then: Script | null): Script {
+  // Long enough for the new place to be printed while nothing shows.
+  yield* wait(0.2);
+  yield* shutters(g, false);
+  if (then) yield* then;
+}
+
+/** From the title, back to where you were. The shutters cover the change of place. */
+export function resume(g: Game, k: Kept): void {
+  g.play(
+    "dead",
+    (function* () {
+      yield* shutters(g, true);
+      yield* wait(0.1);
+      const [scene, then] = restore(g, k);
+      g.falls.shutter = 1;
+      g.play(scene, open(g, then));
+    })()
+  );
 }
 
 
@@ -28817,12 +29389,14 @@ export function carry(k: King, x: number, y: number): void {
   k.vy = (y - k.y) / DT;
 }
 
-/** Go and stand somewhere, and take no longer about it than this. */
+/** Go and stand somewhere, and take no longer about it than this. Running into him on the way there is free. */
 export function* goTo(k: King, x: number, y: number, s: number): Script {
   k.drifting = true;
   k.toX = x;
   k.toY = y;
+  k.setOff();
   for (let t = 0; t < s / k.tempo && Math.hypot(k.x - x, k.y - y) > 26; t += DT) yield;
+  k.arrive();
 }
 
 /** How high up his middle is when he is sitting on whatever is at this x. Spikes don't bother him. */
@@ -29162,7 +29736,9 @@ function* organ(k: King, chords: number, beat: number): Script {
   const { body } = k;
   k.toX = 500;
   k.toY = 200;
+  k.setOff();
   yield* wait(0.45 / k.tempo);
+  k.arrive();
   const from = Math.floor(k.g.dice.roll() * TRIADS.length);
   const step = beat / k.tempo;
   const { flair } = k.manner;
@@ -29514,10 +30090,12 @@ function* slam(k: King): Script {
   k.drifting = true;
   body.stretchTo = null;
   k.toY = 210;
+  k.setOff();
   for (let t = 0; t < 0.55 / k.tempo; t += DT) {
     k.toX = overPlayer(k);
     yield;
   }
+  k.arrive();
   k.drifting = false;
   const x = overPlayer(k);
   const end = restingHeight(k, x);
@@ -29589,6 +30167,8 @@ import { goTo, springOut, untilGone } from "./common";
 function* stakes(k: King, count: number): Script {
   const { g, body } = k;
   yield* goTo(k, 500, 250, 0.6);
+  // Still getting ready: the first amber is the first stake.
+  k.setOff();
   body.sizeTo = 0.86;
   body.limbsTo = 0.7;
   yield* wait(0.25 / k.tempo);
@@ -29599,6 +30179,7 @@ function* stakes(k: King, count: number): Script {
     .filter((i) => i >= 0 && i < LANES)
     .slice(0, count);
   const beat = 0.5 / k.tempo;
+  k.arrive();
   springOut(k);
   const mine: Shot[] = [];
   for (const [n, i] of lanes.entries()) {
@@ -30640,9 +31221,10 @@ export const cornerAt = (s: SheetShape, j: number): number => s.a - Math.PI * 0.
 ────────────────────────────────────────────────────
 import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
+import { inBox } from "@/engine/shapes";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
-import { LANE_W, PHASES, laneX } from "@/game/tuning";
+import { LANE_W, PHASES, PLAYER, laneX } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { Body, type Limb } from "./body";
 import { CrookedPoint } from "./crooked";
@@ -30651,6 +31233,9 @@ import { FORMS } from "./forms";
 import { MANNERS, type Manner } from "./manners";
 import { Mind } from "./mind";
 import { Movement } from "./movement";
+
+/** Seconds, at the most, that somebody he has arrived on top of is given to get off him. */
+const MERCY = 0.5;
 
 /** The way something is about to go, and how wide it is. */
 export interface Way {
@@ -30724,6 +31309,10 @@ export class King {
   /** Seconds, at the least, before he will next be showing you something. */
   untilWarning = 0;
 
+  /** On his way to where an attack starts, and seconds left of not hurting anybody because of it. */
+  private going = false;
+  private spare = 0;
+
   constructor(readonly g: Game) {}
 
   /** Dress him for a fight. `ease` is how much slower he goes for somebody who keeps falling. */
@@ -30787,14 +31376,35 @@ export class King {
     this.thread = null;
     this.tangle = 0;
     this.winded = false;
+    this.going = false;
+    this.spare = 0;
     this.face.look = null;
     this.body.relax();
   }
 
-  /** Getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
+  /** Moving into place, with nothing amber to say so yet. */
+  setOff(): void {
+    this.going = true;
+    this.spare = MERCY;
+  }
+
+  /** There. He means it again, as soon as he isn't on top of anybody, and at the latest when the amber stops moving. */
+  arrive(): void {
+    this.going = false;
+  }
+
+  /** Getting into place, getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
     const { shield, solids } = this.g;
-    return this.winded || shield.lesson || this.movement.darting || solids.hypercube.on || (shield.exposed && this.drifting);
+    return (
+      this.spare > 0 || this.winded || shield.lesson || this.movement.darting || solids.hypercube.on || (shield.exposed && this.drifting)
+    );
+  }
+
+  private get onPlayer(): boolean {
+    const { x, y } = this.g.player;
+    const h = PLAYER.hurtHalf;
+    return inBox(this.x, this.y, this.r * 0.74, { x0: x - h, x1: x + h, y0: y - h, y1: y + h });
   }
 
   /** Is a sounding pipe over this stretch of x? */
@@ -30915,6 +31525,7 @@ export class King {
     this.flash = Math.max(0, this.flash - dt);
     this.face.wearOff(dt);
     this.mind.update();
+    if (this.spare > 0 && !this.going) this.spare = this.warning?.locked || !this.onPlayer ? 0 : this.spare - dt;
     this.untilWarning = Math.max(0, this.untilWarning - dt);
     this.crooked.update(dt);
     this.movement.update(dt);
@@ -32910,6 +33521,11 @@ export class Dash {
     return this.left > 0;
   }
 
+  /** One would start if you asked now. */
+  get can(): boolean {
+    return this.ready && this.cooldown <= 0;
+  }
+
   /** Going up; or down. */
   get rising(): boolean {
     return this.on && this.dy < 0;
@@ -32933,7 +33549,7 @@ export class Dash {
 
   /** Off, if you can: the way the buttons say, or the way you are facing. */
   start(ax: number): boolean {
-    if (!this.ready || this.cooldown > 0) return false;
+    if (!this.can) return false;
     const { p } = this;
     const { input, fx, wind, clock, backdrop } = this.g;
     const down = (input.held.down ? 1 : 0) - (input.held.up ? 1 : 0);
@@ -33015,6 +33631,8 @@ export class Input {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (!this.enabled || e.ctrlKey || e.metaKey) return;
+    // A button or a link with the focus takes Space and Enter for itself. Not the ones under your thumbs.
+    if ((e.code === "Space" || e.code === "Enter") && (e.target as Element).closest?.("a, button:not(.buttons button)")) return;
     const a = this.actionOf(e.code);
     if (!a) return;
     e.preventDefault();
@@ -33029,7 +33647,13 @@ export class Input {
   };
 
   clear = () => {
-    for (const a of ACTIONS) this.keys[a] = this.latched[a] = this.touch[a] = this.scripted[a] = false;
+    for (const a of ACTIONS) {
+      this.keys[a] = this.latched[a] = this.touch[a] = this.scripted[a] = false;
+      this.buffer[a] = 0;
+    }
+    // What a pad is still holding when play goes on is not a new press: it has to come up first.
+    this.pad = none();
+    this.padWas = { left: true, right: true, up: true, down: true, jump: true, slash: true, dash: true };
   };
 
   press(a: Action, down: boolean): void {
@@ -33074,9 +33698,13 @@ export class Input {
 
   /** Once per rendered frame, so the start button works while the simulation is paused. */
   private pad = none();
+  private padWas = none();
   poll(): void {
-    this.pad = none();
-    this.readPad(this.pad);
+    const next = none();
+    this.readPad(next);
+    // Latched as it goes down, like a key, so a tap that no tick sees still counts.
+    if (this.enabled) for (const a of ACTIONS) if (next[a] && !this.padWas[a]) this.latched[a] = true;
+    this.pad = this.padWas = next;
   }
 
   /** Once per simulated tick. */
@@ -33084,7 +33712,8 @@ export class Input {
     for (const a of ACTIONS) {
       const was = this.held[a];
       const now = this.enabled && (this.latched[a] || this.keys[a] || this.pad[a] || this.touch[a] || this.scripted[a]);
-      if (this.enabled && (this.latched[a] || (now && !was))) this.buffer[a] = PLAYER.buffer;
+      // Every way of pressing latches, so only the latch is a press: still holding something is not.
+      if (this.enabled && this.latched[a]) this.buffer[a] = PLAYER.buffer;
       else this.buffer[a] = Math.max(0, this.buffer[a] - DT);
       if (now) this.used.add(a);
       this.released[a] = was && !now;
@@ -33315,7 +33944,8 @@ export class Player extends Body {
     this.vy = Math.min(this.maxFall, this.vy + P.gravity * (light ? P.apexGravity : 1) * dt);
     if (sliding) this.vy = Math.min(this.vy, P.wallSlide);
 
-    if (input.take("dash")) this.startDash(ax);
+    // Only taken once it can be used, so a press made a moment early waits, as a jump does.
+    if (this.dash.can && input.take("dash")) this.startDash(ax);
     if (!this.dashing) this.tryJump();
     this.blade.use();
     this.travel(dt);
@@ -33950,6 +34580,8 @@ export class Road {
     const { dx, dy, long } = this.plan;
     g.shift(-dx * long, -dy * long);
     g.road = null;
+    // Slips on the road are not falls in the fight to come.
+    g.falls.here = 0;
     g.stop = side + 1;
     g.littered = true;
     g.bounds.corner(side < 2);
@@ -34018,6 +34650,7 @@ export class Run {
     const first = save.wins === 0;
     save.wins++;
     if (record) save.bestTime = time;
+    save.kept = null;
     persist();
     return { time, deaths: falls, notes, best: save.bestTime ?? time, record, first };
   }
@@ -34033,6 +34666,21 @@ export const ACTIONS: readonly Action[] = ["left", "right", "up", "down", "jump"
 
 export type Bindings = Record<Action, string[]>;
 
+/** A run that isn't over, as it stood at the start of a fight or of a road. */
+export interface Kept {
+  /** `bottom` is where the two of you stand after the way down. */
+  kind: "fight" | "road" | "bottom";
+  /** Which fight, or which side of the square. */
+  i: number;
+  time: number;
+  falls: number;
+  notes: number;
+  saved: number;
+  /** Falls in this fight, which mercy counts, and what he had left. */
+  here: number;
+  hp: number;
+}
+
 export interface Save {
   sound: number;
   music: number;
@@ -34046,6 +34694,7 @@ export interface Save {
   bestTime: number | null;
   /** How far down each of his lists he had got, so that he goes on from there and not from the top. */
   said: Record<string, number>;
+  kept: Kept | null;
 }
 
 export const DEFAULT_BINDINGS: Bindings = {
@@ -34058,30 +34707,71 @@ export const DEFAULT_BINDINGS: Bindings = {
   dash: ["KeyZ", "ShiftLeft", "Slash"],
 };
 
+/**
+ * Whether a key can be played with. Escape and P pause, and a key held with Ctrl or the command key belongs to the
+ * browser, so those two never reach the game either.
+ */
+export const playable = (code: string): boolean => !!code && !/^(Escape$|KeyP$|Control|Meta|OS)/.test(code);
+
+/** A key does one thing and everything has a key, whatever was saved. */
+function mend(saved: Partial<Bindings> | undefined): Bindings {
+  const taken = new Set<string>();
+  const claim = (keys: unknown) =>
+    (Array.isArray(keys) ? keys : []).filter((k): k is string => typeof k === "string" && playable(k) && !taken.has(k) && !!taken.add(k));
+  // What was saved first, in the order the game looks them up, so that a key held twice goes on doing what it did.
+  const out = Object.fromEntries(ACTIONS.map((a) => [a, claim(saved?.[a])])) as Bindings;
+  for (const a of ACTIONS) {
+    if (out[a].length) continue;
+    out[a] = claim(DEFAULT_BINDINGS[a]);
+    if (out[a].length) continue;
+    const spare = Object.values(DEFAULT_BINDINGS)
+      .flat()
+      .find((k) => !taken.has(k));
+    if (!spare) return structuredClone(DEFAULT_BINDINGS);
+    out[a] = claim([spare]);
+  }
+  return out;
+}
+
 const KEY = "box-battle";
 const EDITION = 3;
 
 const fresh = (): Save => ({
   sound: 0.8,
   music: 0.6,
-  shake: true,
+  // A device that asks for less motion starts without it.
+  shake: !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
   unbreakable: false,
   bindings: structuredClone(DEFAULT_BINDINGS),
   edition: EDITION,
   wins: 0,
   bestTime: null,
   said: {},
+  kept: null,
 });
+
+/** Whether the shake was ever chosen. Until it is, it isn't written down, so it can go on following the device. */
+let chosen = false;
+let untouched = true;
+
+/** Anything odd about it and there is no run: never half of one. */
+function sound(k: Partial<Kept> | null | undefined): Kept | null {
+  if (!k || typeof k !== "object") return null;
+  const last = { fight: 5, road: 3, bottom: 3 };
+  const count = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
+  const amount = (v: unknown) => Number.isFinite(v) && (v as number) >= 0;
+  const { kind, i, time, falls, notes, saved, here, hp } = k;
+  if (!kind || !Object.keys(last).includes(kind) || !count(i) || i! > last[kind]) return null;
+  if (![falls, notes, saved, here].every(count) || !amount(time) || !amount(hp)) return null;
+  return { kind, i, time, falls, notes, saved, here, hp } as Kept;
+}
 
 function load(): Save {
   const base = fresh();
+  untouched = base.shake;
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Save>;
-    const bindings = { ...base.bindings };
-    for (const a of ACTIONS) {
-      const keys = raw.bindings?.[a];
-      if (Array.isArray(keys) && keys.length > 0 && keys.every((k) => typeof k === "string")) bindings[a] = keys;
-    }
+    chosen = typeof raw.shake === "boolean";
     const same = raw.edition === EDITION;
     const unit = (v: unknown, d: number) => (typeof v === "number" && v >= 0 && v <= 1 ? v : d);
     return {
@@ -34089,11 +34779,12 @@ function load(): Save {
       music: unit(raw.music, base.music),
       shake: raw.shake ?? base.shake,
       unbreakable: raw.unbreakable ?? base.unbreakable,
-      bindings,
+      bindings: mend(raw.bindings),
       edition: EDITION,
       wins: same ? Number(raw.wins) || 0 : 0,
       bestTime: same && typeof raw.bestTime === "number" ? raw.bestTime : null,
       said: raw.said && typeof raw.said === "object" ? raw.said : {},
+      kept: same ? sound(raw.kept) : null,
     };
   } catch {
     return base;
@@ -34111,8 +34802,9 @@ export function nextOf<T>(key: string, lines: readonly T[]): T {
 }
 
 export function persist(): void {
+  chosen ||= save.shake !== untouched;
   try {
-    localStorage.setItem(KEY, JSON.stringify(save));
+    localStorage.setItem(KEY, JSON.stringify({ ...save, shake: chosen ? save.shake : undefined }));
   } catch {
     // Private mode or a sandboxed iframe: play on without saving.
   }
@@ -34146,7 +34838,7 @@ export const keyName = (code: string): string => NAMES[code] ?? code.replace(/^(
 ────────────────────────────────────────────────────
 import { DT } from "@/engine/time";
 import { FIGHTS } from "@/game/world/fights";
-import { MUTTERS, type Mutter } from "@/game/story/words";
+import { MUTTERS, readingTime, type Mutter } from "@/game/story/words";
 import type { Game } from "./game";
 import { Glass } from "./glass";
 import { L, R } from "./tuning";
@@ -34342,7 +35034,8 @@ export class Speech {
     this.owed = null;
     this.muttered.add(owed.key);
     this.hushed = 0;
-    this.word = this.strip(MUTTERS[owed.key], g.road ? 500 : Math.max(230, Math.min(770, king.toX)), 82, 30, 2.4, 0.3);
+    const text = MUTTERS[owed.key];
+    this.word = this.strip(text, g.road ? 500 : Math.max(230, Math.min(770, king.toX)), 82, 30, readingTime(text, 2.4), 0.3);
     // A shade flatter than its size would make it: he keeps clear of these, and this is where he is used to them.
     this.word.hh = 22;
     this.word.shown = this.overhead(this.word);
@@ -35331,19 +36024,18 @@ import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { Player } from "@/game/player/player";
-import { save } from "@/game/save";
 import { Core } from "@/game/story/core";
 import { WORDMARK } from "@/game/story/wordmark";
 import { FLOOR } from "@/game/tuning";
 
 /** After the last word: six squares, folded into a carton, with both of you in it. */
 
-/** And then there is this. Once you have seen it you needn't again. */
-export function* afterwards(g: Game): Script {
+/** And then there is this. Once you have seen it you needn't again: `seen` is from before this run was written down. */
+export function* afterwards(g: Game, seen: boolean): Script {
   const { companions, player: p, input } = g;
   const scene = foldCarton(g);
   for (const a of ["jump", "slash", "dash"] as const) input.take(a);
-  while (!scene.next().done && !(save.wins && (input.take("jump") || input.take("slash") || input.take("dash")))) yield;
+  while (!scene.next().done && !(seen && (input.take("jump") || input.take("slash") || input.take("dash")))) yield;
   g.core = g.gaze = null;
   g.sleeper.eye = 0;
   if (!companions.carton.you.in) {
@@ -35675,6 +36367,7 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { RED, THEMES } from "@/game/palette";
 import { lay } from "@/game/road";
+import { save } from "@/game/save";
 import { uncover } from "@/game/story/core";
 import { WORDMARK } from "@/game/story/wordmark";
 import { FOUR, HAD_FOUR, SO_IT_ENDS, WALK } from "@/game/story/words";
@@ -35715,6 +36408,12 @@ export function* ending(g: Game): Script {
   // The last side of the square. It goes the way he came from.
   while (Math.abs(g.cam.y) > 0) yield;
   if (arena.saws.length) arena.sweep();
+  yield* homeward(g);
+}
+
+/** The road home, and what he says on the way. */
+export function* homeward(g: Game): Script {
+  const { player: p } = g;
   g.gaze = { x: 40, y: 700 };
   lay(g, 3);
   g.go("home");
@@ -35737,6 +36436,9 @@ export function* asleep(g: Game): Script {
   yield* wait(0.8);
   g.speech.say(SO_IT_ENDS, 2.4, 54, 250);
   yield* wait(1.9);
+  // Those were the last words. Write it down now, in case the page is shut on what comes after.
+  const seen = save.wins > 0;
+  g.won = g.run.finish();
   audio.band.still();
   c.sq = 0.6;
   yield* wait(0.18);
@@ -35770,7 +36472,7 @@ export function* asleep(g: Game): Script {
   }
   g.gaze = null;
   p.invuln = 0;
-  yield* afterwards(g);
+  yield* afterwards(g, seen);
   g.finish();
 }
 
@@ -36240,6 +36942,9 @@ export const AFTER_FALL = [
   ],
 ] as const;
 
+/** Long enough to read `text` while busy with something else, and never less than `least` seconds. */
+export const readingTime = (text: string, least: number): number => Math.max(least, 0.8 + text.split(" ").length / 3);
+
 export const FOUR = "Four.";
 export const HAD_FOUR = "I had four.";
 /** On the last side, walking. */
@@ -36438,7 +37143,7 @@ export const MERCY_NOTES = 4;
 /** And after this many, bells stay rung. */
 export const MERCY_HUSH = 2;
 /** And after this many, breaking a shield mends all of you, and a bar he has lost stays lost. */
-export const MERCY_WHOLE = 4;
+export const MERCY_WHOLE = 2;
 
 
 
@@ -38719,6 +39424,119 @@ function sag(slabs: readonly Slab[], dt: number): void {
     s.rigV += (150 * (to - s.sunk) - 11 * s.rigV) * dt;
     s.sunk += s.rigV * dt;
   });
+}
+
+
+
+● ./src/game/world/roads/below.ts
+────────────────────────────────────────────────────
+import type { Game } from "@/game/game";
+import { FLOOR, L, R } from "@/game/tuning";
+import { PUNCH_HALF, type Punch } from "../hazards/punch";
+
+/**
+ * The way down one stretch, as things are now: where you are, standing, at each place on it. It goes as far as the
+ * next floor that is still shut, shows what to do there, and goes on once that has given way.
+ */
+
+export interface Step {
+  x: number;
+  y: number;
+  /** How high you go on the way to it, */
+  rise?: number;
+  /** and whether you only fall. */
+  fall?: boolean;
+}
+
+/** How high the middle of you is when you stand. */
+const UP = 21;
+
+export function below(g: Game): Step[] {
+  const { plan, leg } = g.road!;
+  const way: Step[] = [];
+  const go = (x: number, y: number, rise = 0, fall = false) => way.push({ x, y: y - UP, rise, fall });
+  const drop = (x: number, y: number) => go(x, y, 0, true);
+  const floor = (y: number) => g.arena.slabs.find((s) => s.of === "road" && s.hits > 0 && Math.abs(s.y - y) < 30);
+  /** Down through a drum; or, if it is still there, a bounce on it, and no farther. */
+  const drum = (x: number, y: number, rise = 0): boolean => {
+    go(x, y, rise, !rise);
+    if (!floor(y)) return true;
+    go(x - 30, y);
+    go(x + 30, y, 130);
+    return false;
+  };
+
+  if (leg === 0) {
+    go(plan.from.x, plan.from.y + UP);
+    drop(780, 1340);
+    go(620, 1340);
+    if (!drum(200, 1352, 150)) return way;
+    drop(260, 1760);
+    go(400, 1760);
+    if (!drum(800, 1772, 150)) return way;
+    drop(780, 2180);
+    // Over the saw, and out by the door.
+    go(400, 2180, 170);
+    go(340, 2180);
+    drop(190, 2480);
+  } else if (leg === 1) {
+    let x = plan.rests[0].x;
+    go(x, plan.rests[0].y);
+    go(300, 2480);
+    /** Each floor of paper: where to stand for the punch, and between what it is safe to have the hole. */
+    const paper = [
+      { y: 2880, stand: 420, from: L, to: R },
+      { y: 3290, stand: 500, from: 340, to: 660 },
+      { y: 3760, stand: 300, from: L, to: 560 },
+    ];
+    for (const [i, { y, stand, from, to }] of paper.entries()) {
+      // Past the thorns before going across.
+      if (i === 2) drop(x, 3560);
+      // The holes are what is left between the pieces of it.
+      const pieces = g.arena.slabs.filter((s) => s.id === "sheet" && Math.abs(s.y - y) < 5).sort((a, b) => a.x - b.x);
+      let near: number | null = null;
+      let end = L;
+      for (const s of [...pieces, { x: R, w: 0 }]) {
+        const [a, b] = [Math.max(end, from), Math.min(s.x, to)];
+        end = s.x + s.w;
+        if (b - a < 44) continue;
+        const at = Math.max(a + 22, Math.min(b - 22, stand));
+        if (near === null || Math.abs(at - stand) < Math.abs(near - stand)) near = at;
+      }
+      if (near === null) {
+        // Stand there until it has made up its mind, and then get out from under it.
+        const it = g.hazards.ofKind("punch")[i] as Punch;
+        const coming = (it.mode === "warn" || it.mode === "down") && it.x >= from && it.x <= to;
+        const at = coming ? it.x : stand;
+        const aside = at > stand + 100 || at + PUNCH_HALF + 80 > to ? -1 : 1;
+        go(at, y, i ? 0 : 60, i > 0);
+        go(at + aside * 140, y, 60);
+        return way;
+      }
+      x = near;
+      // Over the hole first, and then straight down through it, clear of the edges.
+      go(x, y - 100, i ? 0 : 60, i > 0);
+      drop(x, y + 70);
+    }
+    drop(Math.max(90, Math.min(390, x)), 3950);
+  } else if (leg === 2) {
+    go(plan.rests[1].x, plan.rests[1].y);
+    go(400, 3950);
+    if (!drum(500, 4380, 90)) return way;
+    if (!drum(380, 4640)) return way;
+    if (!drum(620, 4900)) return way;
+    drop(560, 5060);
+  } else {
+    go(plan.rests[2].x, plan.rests[2].y);
+    go(610, 5060);
+    // What is left of him, as much of it as has been hung and not yet rung.
+    const marks = g.road!.shedMarks;
+    for (const [i, q] of plan.shed!.entries())
+      if (i < g.road!.shed && q.y > plan.rests[2].y && marks[i].some((m) => !g.melody.lit.includes(m)))
+        go(q.x, q.y - 40, way.length > 2 ? 110 : 0, way.length <= 2);
+    drop(500, FLOOR + plan.long);
+  }
+  return way;
 }
 
 

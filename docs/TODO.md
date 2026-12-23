@@ -9,8 +9,10 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 - [ ] **A real phone.** Are the buttons where your thumbs are? Can you feel the buzz when you press one? Does anything sit under a notch?
 - [ ] **How it runs on a phone.** Each frame takes a little longer to draw since the king was rebuilt: about 2 to 4 ms on the test machine, up from 2 to 3.
 - [ ] **Safari and Firefox.** The touch buttons take their colours from the wall with CSS relative colour, and older browsers get a plainer set that has never been looked at.
-- [ ] **A real gamepad.**
+- [ ] **A real gamepad.** The menus can be worked with one now (Back goes to the links on the title), but only a pretend one has tried.
 - [ ] **A screen reader** on the menus and the source viewer.
+- [ ] **Coming back to it.** A run is kept at the start of every fight and road. Does it survive a phone throwing the page away, and does the sound come back after a call?
+- [ ] **His warning breath, by ear.** It is louder than it was, and has some air on top of it.
 - [ ] **The music, by ear.** Is the wooden box counting four charming, or nagging? Is the last fight a groove, or too busy? `npm run qa:listen` makes recordings.
 - [ ] **A few strangers playing it.** The first fight was twice too hard for a person when the bots said it was fine.
 
@@ -38,4 +40,4 @@ A suggestion, and nothing has been started.
 2. Watch strangers play it before building any more.
 3. More worlds, each with its own idea for the bells, its own minion and its own hazard.
 4. Time trials, and a harder second run.
-5. A proper save file. Progress and _Once more, then?_ are kept in the browser now.
+5. A proper save file. The run you are on and _Once more, then?_ are kept in the browser now.

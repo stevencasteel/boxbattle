@@ -30,7 +30,7 @@ Touch controls appear on phones. Every key can be changed in Options.
 - **Your four edges are your health.** When a side is hit, that side breaks.
 - **Red hurts and can be struck. Amber is about to hurt. Bone is safe.**
 
-If you fall, you start again at the fight you reached. He is a little more tired each time, and after a while some of the bells are already rung.
+If you fall, you start again at the fight you reached. He is a little more tired each time, and after a while some of the bells are already rung. If you leave, the title takes you back to the fight or road you were on; _Start over_ is in Options.
 
 ## Working on it
 
@@ -47,7 +47,7 @@ npm run qa:roads     # searches for a way through every stretch of road, quick a
 npm run qa:hands     # asks how often a person would manage each one, first time and practised
 npm run qa:scales    # checks that every bell keeps its note
 npm run qa:listen    # records any fight or road to a sound file
-npm run qa:layout    # measures every menu and button at eight sizes of window
+npm run qa:layout    # measures every menu and button at nine sizes of window
 npm run qa:capture   # photographs every scene into ./shots
 ```
 
