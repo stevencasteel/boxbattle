@@ -45,7 +45,7 @@ const KIT: Record<string, readonly [Drum, number, number, -1 | 0 | 1]> = {
   d: ["skin", 0.26, 2.05, 1],
 };
 /** The note the choir was recorded on, so to speak. Close to middle C, and a whole number of waves long. */
-const SUNG = 261.5;
+const SUNG = 262;
 
 class Audio {
   private ctx: AudioContext | null = null;
@@ -91,6 +91,8 @@ class Audio {
   private readonly strings = new Map<string, AudioBuffer>();
   private readonly drums = new Map<Drum, AudioBuffer>();
   private choir: AudioBuffer | null = null;
+  /** Long notes that somebody is still holding. */
+  private held: { gain: AudioParam; until: number }[] = [];
   private lead!: AudioNode;
 
   /** Browsers only allow sound after a gesture; call this from one. */
@@ -446,7 +448,7 @@ class Audio {
         hat: [0.09, 0.93, (t, n) => (clang(t, 11) * 0.6 + n) * exp(-62 * t)],
         open: [0.42, 0.93, (t, n) => (clang(t, 11) * 0.6 + n) * exp(-9 * t)],
         ride: [0.7, 0.9, (t, n) => (clang(t, 9) * 0.5 + n * 0.45) * exp(-6 * t) + n * exp(-120 * t) + 0.09 * wave(3110, t) * exp(-7 * t)],
-        crash: [1.5, 0.82, (t, n) => (clang(t, 7.3) * 0.35 + n) * (0.7 * exp(-3.4 * t) + 0.5 * exp(-16 * t))],
+        crash: [1.2, 0.82, (t, n) => (clang(t, 7.3) * 0.35 + n) * (0.7 * exp(-4 * t) + 0.5 * exp(-16 * t))],
         tom: [0.42, 0, (t, n) => falling(108, 0.6, 26, t) * exp(-9.5 * t) + 0.22 * wave(181, t) * exp(-20 * t) + n * 0.25 * exp(-150 * t)],
         // No snare on it, no click to it, and a hand moving about behind.
         skin: [0.5, 0, (t, n) => falling(74, 0.5, 18, t) * exp(-9 * t) + 0.35 * wave(139, t) * exp(-16 * t) + n * 0.16 * exp(-70 * t)],
@@ -484,19 +486,19 @@ class Audio {
     s.start(at);
   }
 
-  /** Some people a long way off, all on one note and none of them quite. Two seconds, that join up. */
+  /** Some people a long way off, all on one note and none of them quite. One second, that joins up. */
   private voices(): AudioBuffer {
     if (this.choir) return this.choir;
     const ctx = this.ctx!;
     const rate = ctx.sampleRate;
-    const buffer = ctx.createBuffer(2, rate * 2, rate);
+    const buffer = ctx.createBuffer(2, rate, rate);
     const loud = [1, 0.42, 0.3, 0.12, 0.05, 0.03];
     for (let ch = 0; ch < 2; ch++) {
       const out = buffer.getChannelData(ch);
       loud.forEach((vel, h) => {
         for (const off of [-1, 0, 1]) {
-          // Half a hertz at a time, or the ends won't meet.
-          const w = (2 * Math.PI * (SUNG * (h + 1) + off * (1 + (h >> 1)) * 0.5)) / rate;
+          // A whole hertz at a time, or the ends won't meet.
+          const w = (2 * Math.PI * (SUNG * (h + 1) + off * (1 + (h >> 1)))) / rate;
           const k = 2 * Math.cos(w);
           const start = (ch * 2.1 + h * 1.7 + off * 2.6) % 6.283;
           let [a, b] = [Math.sin(start - w), Math.sin(start - 2 * w)];
@@ -513,6 +515,21 @@ class Audio {
     return buffer;
   }
 
+  private hold(gain: AudioParam, until: number): void {
+    const t = this.ctx!.currentTime;
+    this.held = this.held.filter((h) => h.until > t);
+    this.held.push({ gain, until });
+  }
+
+  /** Everybody stop for breath. The next place is in another key, and mustn't find them still at this one. */
+  private release(): void {
+    if (this.ctx) for (const { gain } of this.held) {
+      gain.cancelScheduledValues(this.ctx.currentTime);
+      gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+    }
+    this.held = [];
+  }
+
   /** Slow to come and slow to go. */
   private sing(midi: number, at: number, vel: number, dur: number, to: AudioNode, swell = dur * 0.3): void {
     const ctx = this.ctx!;
@@ -525,6 +542,7 @@ class Audio {
     g.gain.linearRampToValueAtTime(vel, at + swell);
     g.gain.setValueAtTime(vel, at + dur);
     g.gain.linearRampToValueAtTime(0, at + dur + 0.5);
+    if (to === this.layers.pad) this.hold(g.gain, at + dur + 0.5);
     s.connect(g);
     g.connect(to);
     s.start(at, Math.random());
@@ -557,6 +575,7 @@ class Audio {
     g.gain.linearRampToValueAtTime(vel, at + 0.028);
     g.gain.linearRampToValueAtTime(vel * 0.8, at + dur * 0.9);
     g.gain.setTargetAtTime(0, at + dur, 0.025);
+    this.hold(g.gain, at + dur);
     o.connect(g);
     g.connect(to);
     o.start(at);
@@ -1313,6 +1332,7 @@ class Audio {
   /** Move to another part of the score. It starts from the top, on the beat, `after` seconds from now. */
   enter(m: Mood, after = 0): void {
     if (m === this.mood && this.playing) return;
+    this.release();
     this.mood = m;
     this.playing = true;
     this.step = this.hole = 0;
@@ -1332,6 +1352,7 @@ class Audio {
   /** The band stops. Whatever was ringing rings. */
   still(): void {
     this.playing = false;
+    this.release();
     this.applyMood();
   }
 
@@ -1340,7 +1361,7 @@ class Audio {
     if (on === this.let) return;
     this.let = on;
     if (!on || !this.ctx) return;
-    this.cued = { place: 0, t: this.ctx.currentTime + 0.3 };
+    this.cued = { place: 0, t: this.ctx.currentTime + 0.25 };
     this.hole = 0;
   }
 
@@ -1377,7 +1398,8 @@ class Audio {
     const zone = SCORE[this.mood];
     if (this.nextStep < ctx.currentTime - 0.2) this.nextStep = ctx.currentTime + 0.05;
     while (this.nextStep < ctx.currentTime + 0.12) {
-      this.playStep(zone, this.step, this.nextStep);
+      // Told to go somewhere else, they stop dead until there is a beat to go on. The gap is a real one.
+      if (!this.cued || (this.nextStep >= this.cued.t && this.step % zone.foot === 0)) this.playStep(zone, this.step, this.nextStep);
       this.step++;
       this.nextStep += this.sixteenth;
     }
@@ -1398,7 +1420,7 @@ class Audio {
 
   private playStep(z: Zone, step: number, t: number): void {
     const len = barLength(z);
-    if (this.cued && t >= this.cued.t && step % z.foot === 0) this.turn(z, false);
+    if (this.cued) this.turn(z, false);
     else if ((step - this.from) % len === 0) {
       const over = step - this.from >= len * this.section.bars.length;
       if (over || (this.section === z.calm && this.chain > 2)) this.turn(z, over && this.chain < 2 && !this.let);
@@ -1437,7 +1459,7 @@ class Audio {
     const eighth = s >> 1;
     const cell = tap[eighth];
     if (!stop && cell !== null) {
-      const touch = calm && !cold ? "harp" : this.chain < 2 && z.waits ? "mute" : "pick";
+      const touch = calm ? (cold ? "pick" : "harp") : this.chain < 2 && z.waits ? "mute" : "pick";
       if (s % 2 === 0) this.pluck(voice(bar, RHYTHM, cell), t, accent ? 0.42 : 0.3, layers.tap, six * (calm ? 9 : tap[eighth + 1] === null ? 4 : 2.6), 0, 1, touch);
       else if (high && !calm && this.mood !== "home") this.pluck(voice(bar, RHYTHM, (cell + 2) % 6), t, 0.16, layers.tap, six * 0.9);
     }
