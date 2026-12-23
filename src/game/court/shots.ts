@@ -1,5 +1,6 @@
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
+import { RED } from "@/game/palette";
 import { FLOOR, L, R, SUN, T } from "@/game/tuning";
 
 /**
@@ -92,12 +93,12 @@ export function stepShot(g: Game, s: Shot, dt: number): void {
   const { l, r, t, bed } = g.bounds;
   if (s.x < l + s.r || s.x > r - s.r || s.y < t + s.r || s.y > bed || (g.road && g.arena.within(s.x, s.y))) {
     s.alive = false;
-    if (s.kind === "orb") g.fx.burst(s.x, s.y, 3, g.red, 160);
+    if (s.kind === "orb") g.fx.burst(s.x, s.y, 3, RED, 160);
   } else if (s.kind === "orb" && s.vy > 0) {
     const top = g.arena.groundAt(s.x);
     if (top !== null && s.y + s.r > top) {
       s.alive = false;
-      g.fx.burst(s.x, top, 3, g.red, 160);
+      g.fx.burst(s.x, top, 3, RED, 160);
     }
   }
 }
@@ -156,7 +157,7 @@ function stepPoint(g: Game, s: Shot, dt: number): void {
     if (d < k.r * 0.75) {
       s.alive = false;
       if (g.king.live) g.king.regain(s.index, s.mode === "struck");
-      if (s.mode === "struck") g.returned(s);
+      if (s.mode === "struck") g.duel.returned(s);
     }
   }
   s.x = clampX(g, s.x + s.vx * dt, s.r);

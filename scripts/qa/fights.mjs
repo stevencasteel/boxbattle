@@ -42,13 +42,13 @@ const rows = await Promise.all(
             let t = 0;
             for (; t < 60 * 600 && g.fight === act; t++) {
               step(1, g.scene === "fight" ? play() : [], false);
-              if (g.scene === "fight" && !(g.open > 0)) guarded++;
+              if (g.scene === "fight" && !(g.shield.open > 0)) guarded++;
             }
             if (g.fight === act) stuck++;
             falls += g.run.falls;
             secs += t / 60;
             clean += g.run.falls ? 0 : 1;
-            shields += g.shields;
+            shields += g.shield.nth;
             n++;
           }
           row[`${skill} falls`] = +(falls / seeds).toFixed(1);

@@ -88,8 +88,8 @@ try {
           paired: marks.length === g.melody.ward.n && new Set(marks).size === g.melody.ward.n,
         });
         g.player.invuln = 9;
-        g.openFor = 1;
-        g.open = 0.02;
+        g.shield.openFor = 1;
+        g.shield.open = 0.02;
         step(4, [], false);
       }
     }

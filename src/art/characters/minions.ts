@@ -130,8 +130,8 @@ function lean(f: Minion, i: number): number {
 
 export function foe(ctx: Ctx, g: Game, f: Minion, alpha: number): void {
   // The first of them lays out what any of them is about to do, so that nobody is underneath it.
-  if (f === g.minions[0])
-    for (const o of g.minions)
+  if (f === g.court.minions[0])
+    for (const o of g.court.minions)
       if (o.tell > 0 && o.path.length)
         lane(ctx, g, { pts: straightUp(o) ? o.path.slice(0, 11) : o.path, w: o.wide }, o.tell, o.tell >= LOCK);
   const spots = bodies(f);

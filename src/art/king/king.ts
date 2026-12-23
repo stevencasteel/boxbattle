@@ -21,7 +21,7 @@ function posed(g: Game): Figure {
     limbs: k.limbs.map((l, i) => ({ a: k.angle(i), len: Math.max(0, l.len), bend: l.bend })),
     look: k,
     gone: Math.max(g.companions.missing, k.form.index),
-    hurt: g.scene === "fight" ? 1 - g.hp / g.hpMax : 0,
+    hurt: g.scene === "fight" ? 1 - g.duel.hp / g.duel.hpMax : 0,
     gape: k.gape,
     hot: k.flash > 0,
     warn: planning ? AMBER : undefined,

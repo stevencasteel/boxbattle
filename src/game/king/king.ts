@@ -322,14 +322,15 @@ export class King {
   /** Behind a shield he keeps out of the way of the bells. Without one he has to come down. */
   get haunts(): readonly At[] {
     const { spots, aloof } = FIGHTS[this.fight];
-    const { lesson, post } = this.g;
-    if (lesson) return [this.g.exposed ? [post[0], spots[1][1]] : post];
-    return this.g.exposed ? spots : aloof;
+    const { lesson } = this.g.shield;
+    const { post } = this.g.duel;
+    if (lesson) return [this.g.shield.exposed ? [post[0], spots[1][1]] : post];
+    return this.g.shield.exposed ? spots : aloof;
   }
 
   /** Getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
-    return this.spent || this.g.lesson || this.darting > 0 || this.g.solids.grand.on || (this.g.exposed && this.free);
+    return this.spent || this.g.shield.lesson || this.darting > 0 || this.g.solids.grand.on || (this.g.shield.exposed && this.free);
   }
 
   /** Left alone for a moment. */
@@ -436,7 +437,7 @@ export class King {
   private slipping(dt: number): void {
     const l = this.limbs[this.limbs.length - 1];
     this.clear = Math.max(0, this.clear - dt);
-    if (this.fight < FIGHTS.length - 1 || !this.live || this.g.hp > FIGHTS[this.fight].hp || l.away) return;
+    if (this.fight < FIGHTS.length - 1 || !this.live || this.g.duel.hp > FIGHTS[this.fight].hp || l.away) return;
     const hanging = 0.6;
     if (this.grip > 0 && this.clear < hanging + 0.1) return;
     this.grip -= dt;

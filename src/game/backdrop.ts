@@ -66,7 +66,7 @@ export class Backdrop {
   }
 
   update(): void {
-    const { exposed } = this.g;
+    const { exposed } = this.g.shield;
     this.wall = mix(this.wall, this.theme.wall, 1 - Math.exp(-5 * DT));
     this.dusk += ((exposed ? 1 : 0) - this.dusk) * (1 - Math.exp(-(exposed ? 7 : 4) * DT));
     this.sun += (this.sunSize() - this.sun) * (1 - Math.exp(-2.6 * DT));

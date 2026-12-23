@@ -5,6 +5,7 @@ import type { Slab } from "@/game/world/arena";
 import type { Game } from "@/game/game";
 import type { Bowstring } from "@/game/world/bowstrings";
 import { FLOAT, BOUNCE, PLAYER as P, SPIKE_Y } from "@/game/tuning";
+import { save } from "@/game/save";
 import { audio } from "@/audio/audio";
 
 export type Dir = "side" | "up" | "down";
@@ -412,7 +413,7 @@ export class Player {
     const order = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? [1, 0, 2, 3] : [3, 0, 2, 1]) : dy > 0 ? [2, 1, 3, 0] : [0, 1, 3, 2];
     this.g.melody.land();
     this.g.melody.stumble();
-    if (!this.g.unbreakable && !this.g.road) {
+    if (!save.unbreakable && !this.g.road) {
       const i = order.find((e) => this.edges[e]);
       if (i !== undefined) this.edges[i] = false;
     }

@@ -27,7 +27,7 @@ type Mute = "held" | "hat" | "turn";
 export function mute(g: Game, b: Bell): Mute | null {
   if (b.held) return "held";
   if (b.hat?.on) return "hat";
-  return b.nth && b !== g.tune.due && g.scene === "fight" && !g.exposed && !g.melody.lit.includes(b.marks[0]) ? "turn" : null;
+  return b.nth && b !== g.tune.due && g.scene === "fight" && !g.shield.exposed && !g.melody.lit.includes(b.marks[0]) ? "turn" : null;
 }
 
 /** How much of a bounce there is in it: all of it, once it has had its rest. */
@@ -57,7 +57,8 @@ export function ring(g: Game, b: Bell, dir: Dir): void {
  * Whether it did anything.
  */
 export function chime(g: Game, b: Bell): boolean {
-  const { melody, scene, exposed, lights } = g;
+  const { melody, scene, lights } = g;
+  const { exposed } = g.shield;
   if (b.held || scene !== "fight" || exposed) return false;
   if (b.hat?.on) {
     doff(g, b, 240, -420);
@@ -127,7 +128,8 @@ function answer(g: Game, b: Bell): void {
 
 /** You have hit his shield, which does nothing. What would have done something shivers, and catches the light. */
 export function glint(g: Game): void {
-  const { king, melody, plates, cam } = g;
+  const { king, melody, cam } = g;
+  const { shield: plates } = g;
   plates.tug();
   for (const b of melody.wanted) {
     b.glint = 1;

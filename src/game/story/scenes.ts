@@ -48,10 +48,10 @@ export function* intro(g: Game, x: number, y: number): Script {
   king.tx = 500;
   king.ty = 390;
   king.free = true;
-  g.melody.start(g.guardWard, act.mood);
+  g.melody.start(g.shield.ward, act.mood);
   arena.morph(act.layout, false);
   // The bells come down once he has finished talking.
-  arena.hang(rack(g.guardWard, act.mood), false, met ? 1.2 : 1.9);
+  arena.hang(rack(g.shield.ward, act.mood), false, met ? 1.2 : 1.9);
   g.speech.say("APHELION", 2.1, 104, 205, true);
   yield* wait(met ? 0.9 : 1.35);
   king.gloat = 0.9;
@@ -59,7 +59,7 @@ export function* intro(g: Game, x: number, y: number): Script {
   g.speech.say(greeting(0), 1.9);
   yield* wait(1.1);
   g.run.notes = 0;
-  g.engage(4);
+  g.duel.engage(4);
 }
 
 /** A strip of card comes down out of the ceiling and falls open, a leaf at a time, and it is him. */
@@ -183,7 +183,7 @@ export function* change(g: Game): Script {
   audio.enter(act.mood);
   g.melody.start(act.wards[0], act.mood);
   yield* wait(1);
-  g.engage(1.8);
+  g.duel.engage(1.8);
 }
 
 /** What he does to himself in between, by which fight it is for. Each is darker than the last, and none takes long. */
@@ -309,7 +309,7 @@ export function* corner(g: Game): Script {
   king.tx = 500;
   king.ty = 380;
   yield* act.corner === 1 ? presents(g) : waits(g);
-  g.engage(2.5);
+  g.duel.engage(2.5);
 }
 
 /** Look at him now. */

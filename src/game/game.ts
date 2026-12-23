@@ -1,10 +1,9 @@
 import { TAU } from "@/engine/math";
-import { FIGHTS, FIRST_WARD } from "@/game/world/fights";
+import { FIGHTS } from "@/game/world/fights";
 import { Arena, OPEN_FLOOR, type Bell } from "@/game/world/arena";
 import { audio } from "@/audio/audio";
 import { Wind } from "@/game/world/wind";
 import { Companions } from "@/game/story/companions";
-import { COURTS, drop, invite, perch, stepMinion, stings, type Minion } from "@/game/court/minions";
 import { Transformation, LAYER, SHED } from "@/game/king/transformation";
 import { Hazards } from "@/game/world/hazards";
 import { Freed } from "@/game/story/freed";
@@ -14,6 +13,9 @@ import { Backdrop } from "./backdrop";
 import { Bounds } from "./bounds";
 import { Camera } from "./camera";
 import { Clock } from "./clock";
+import { contacts } from "./contacts";
+import { Court } from "@/game/court/court";
+import { Duel } from "./duel";
 import { Run, type Result } from "./run";
 import { Speech } from "./speech";
 import { Instruments } from "./bells/instruments";
@@ -25,18 +27,17 @@ import { Sleeper } from "@/game/story/sleeper";
 import { Fx } from "./fx";
 import { Input } from "@/game/player/input";
 import { King } from "@/game/king/king";
-import { BONE, RED, THEMES, type RGB } from "./palette";
+import { RED, THEMES } from "./palette";
 import { ROADS, tally, type Lock, type RoadPlan } from "@/game/world/roads";
 import { Shield } from "@/game/king/shield";
 import { Player } from "@/game/player/player";
 import { nextOf, save } from "./save";
-import { asleep, change, collapse, corner, ending, flee, intro } from "@/game/story/scenes";
-import { inBox, type Box } from "@/engine/shapes";
+import { asleep, corner, ending, intro } from "@/game/story/scenes";
 import { wait, type Script } from "@/engine/script";
 import { Dice } from "@/engine/dice";
 import { DT } from "@/engine/time";
-import { FIGHT, FLOOR, L, MERCY_FLOOR, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, SIZE, SUN } from "./tuning";
-import { NUMBER, EIGHT, rack, type At, type Ward } from "@/game/world/wards";
+import { FLOOR, L, MERCY_FLOOR, MERCY_NOTES, MERCY_STEP, PHASES, PLAYER, SIZE, SUN } from "./tuning";
+import { EIGHT, rack } from "@/game/world/wards";
 import { WORDMARK } from "@/game/story/wordmark";
 import { Workshop } from "@/game/king/workshop";
 import { AFTER_FALL, ON_THE_ROAD, ROAD_AGAIN } from "@/game/story/words";
@@ -77,42 +78,20 @@ export class Game {
   readonly solids = new Solids(this);
   readonly freed = new Freed(this);
   readonly companions = new Companions(this);
-  readonly plates = new Shield(this);
   /** What he is up to on the road, and what he does it with. */
   readonly workshop = new Workshop(this);
   /** What he looks like while he is turning into something else. */
   readonly transformation = new Transformation();
+  readonly shield = new Shield(this);
+  readonly duel = new Duel(this);
+  readonly court = new Court(this);
   shots: Shot[] = [];
-  minions: Minion[] = [];
 
   scene: Scene = "title";
   paused = false;
 
   /** Plates that are off to begin with. He is not a monster. */
   kept = 0;
-  /** Seconds left in which he can be hurt, and out of how many. */
-  open = 0;
-  openFor = 1;
-  /** How solid the shield is: 0 gone, 1 whole. */
-  shield = 0;
-  /** Bars lost in this fight, each of which brings a different shield. */
-  shields = 0;
-  /** You have hit him once with his shield off, so there is no more to find out about it. */
-  private taught = false;
-  /** Seconds he will go on lying there, that first time, waiting for it to occur to you. */
-  private patience = 0;
-  /** Where he waits, behind his one plate. */
-  post: At = [730, 640];
-  /** The light of the last bell is on its way to the last plate. */
-  breaking = false;
-  hp = 0;
-  hpMax = 1;
-  /** What the bar showed a moment ago. */
-  hpWas = 0;
-  /** Seconds since he lost a section of it. */
-  snapped = 99;
-  /** He has counted eleven, and been pleased with it. */
-  private counted = false;
 
   time = 0;
   /** Which phrase we are on. */
@@ -125,15 +104,10 @@ export class Game {
   /** And what each of them lights. */
   shedMarks: readonly (readonly number[])[] = [];
   /** The road is still lying about, just out of the window. */
-  private littered = false;
-  deaths = 0;
+  littered = false;
   deathsHere = 0;
   /** Slips on this stretch of road. After a couple, it shows you the way. */
   slips = 0;
-  /** Every note struck this run. */
-  notes = 0;
-  private foeTimer = 0;
-  private waveN = 0;
   /** Lane shutters for the retry: 0 open, 1 shut. */
   shutter = 0;
   /** The king with everything taken off him. */
@@ -168,6 +142,12 @@ export class Game {
     for (const fn of this.listeners) fn();
   }
 
+  /** Go on to this, and let it take its time. */
+  play(scene: Scene, script: Script): void {
+    this.go(scene);
+    this.show = script;
+  }
+
   go(scene: Scene): void {
     this.scene = scene;
     this.tell();
@@ -179,14 +159,6 @@ export class Game {
     this.input.clear();
     this.input.enabled = !p;
     this.tell();
-  }
-
-  get red(): RGB {
-    return RED;
-  }
-
-  get unbreakable(): boolean {
-    return save.unbreakable;
   }
 
   /** Nothing bites while anyone is talking, nor on the first climb, where a fall costs you the climb. */
@@ -209,32 +181,6 @@ export class Game {
     if (this.core) return this.core;
     if (this.king.here) return this.king;
     return this.scene === "title" ? { x: 500, y: WORDMARK.eyeY } : this.backdrop.sunAt;
-  }
-
-  /** The first time you meet him he has only the one plate, on a string, and no idea what to do about it. */
-  get lesson(): boolean {
-    return !this.fight && !save.wins && !this.deathsHere && !this.taught && !this.road;
-  }
-
-  /** The shield he has, or is about to. */
-  get guardWard(): Ward {
-    const { wards } = FIGHTS[this.fight];
-    return this.lesson ? FIRST_WARD : wards[this.shields % wards.length];
-  }
-
-  /** Seconds until plate `i` is home again, while he is open. The last of them is back first. */
-  homeIn(i: number): number {
-    return this.open - (this.openFor * i) / this.melody.ward.n;
-  }
-
-  /** Has he lost a bar of it yet? */
-  get bloodied(): boolean {
-    return this.hp <= this.hpMax - FIGHTS[this.fight].hp;
-  }
-
-  /** Nothing between you and him. */
-  get exposed(): boolean {
-    return this.open > 0;
   }
 
   /** What is shut on this stretch of road, if anything is. */
@@ -264,7 +210,7 @@ export class Game {
 
   tick(): void {
     this.time += DT;
-    this.snapped += DT;
+    this.duel.snapped += DT;
     this.wind.update(DT);
     if (this.scene === "fight" || this.scene === "road") this.run.time += DT;
     this.input.tick();
@@ -283,15 +229,14 @@ export class Game {
     this.king.update(DT);
 
     for (const s of this.shots) stepShot(this, s, DT);
-    for (const f of this.minions) stepMinion(this, f, DT);
     this.shots = this.shots.filter((s) => s.alive);
-    this.minions = this.minions.filter((f) => f.alive);
+    this.court.update();
     this.hazards.update(DT);
     this.solids.update(DT);
     this.freed.update(DT);
     this.companions.update(DT);
-    if (this.scene === "fight") this.muster();
-    if (this.scene === "fight" || this.scene === "road") this.contacts();
+    if (this.scene === "fight") this.court.muster();
+    if (this.scene === "fight" || this.scene === "road") contacts(this);
     if (this.road) this.travel(this.road);
     this.workshop.update(DT);
     this.transformation.update(DT);
@@ -302,12 +247,7 @@ export class Game {
     this.fx.update(DT);
 
     this.melody.update();
-    if (this.scene === "fight") {
-      this.duel();
-      this.melody.fade();
-      this.plates.update();
-      this.hoist();
-    }
+    if (this.scene === "fight") this.duel.update();
     this.instruments.update();
     this.bounds.update(this.scene);
     this.backdrop.update();
@@ -322,358 +262,9 @@ export class Game {
     }
   }
 
-  /** The clock on him: his plates are coming back, and when the last of them does he is shut. */
-  private duel(): void {
-    this.hpWas += (this.hp - this.hpWas) * (1 - Math.exp(-3.2 * DT));
-    this.shield += ((this.exposed ? 0 : 1) - this.shield) * (1 - Math.exp(-(this.exposed ? 30 : 9) * DT));
-    // Once he has his breath back.
-    if (this.snapped >= 0.8 && this.snapped - DT < 0.8) this.count();
-    if (!this.exposed) {
-      if (this.snapped >= 0.8) this.tune.update();
-      return;
-    }
-    if (this.patience > 0) {
-      this.patience -= DT;
-      return;
-    }
-    const was = this.melody.shown;
-    this.open -= DT;
-    if (this.open > 0) {
-      if (this.melody.shown < was) audio.quiet(this.melody.shown, this.melody.ward.n);
-      return;
-    }
-    // Hit even once, he has learned to want more than one of them.
-    if (this.lesson && this.hp < this.hpMax) {
-      this.taught = true;
-      this.snapped = 0;
-    }
-    // After the first fight it is never the same one twice running.
-    if (this.fight) this.shields++;
-    this.reshield(0);
-    this.shield = 1;
-    this.king.guard();
-  }
-
-  /** How many there are of them now. He was always so proud of it; by the end he has stopped saying. */
-  private count(): void {
-    if (this.fight && (this.fight !== 3 || this.counted)) return;
-    this.counted = this.fight === 3;
-    this.speech.say(`${NUMBER[this.melody.ward.n]}.`, 1.3, 64, 215);
-  }
-
-  /** Put his shield up, whole or nearly, and hang the bells that will take it apart. */
-  private reshield(delay: number): void {
-    this.open = 0;
-    const { mood } = FIGHTS[this.fight];
-    this.melody.start(this.guardWard, mood, this.guardWard === this.melody.ward);
-    this.arena.hang(rack(this.melody.ward, mood), false, delay);
-    this.arm();
-    audio.guard(this.melody.ward.n, this.snapped === 0, this.hp <= FIGHTS[this.fight].hp);
-    this.melody.updateBand();
-  }
-
-  /** Every plate in its place, but for those that somebody who keeps falling is let off. */
-  private arm(): void {
-    this.breaking = false;
-    this.melody.headStart();
-    this.plates.set(this.melody.lit);
-    if (this.lesson) this.plates.tie(this.arena.bells.find((b) => b.marks.length && !b.going && b.of === "here")!);
-  }
-
-  /** While he is open there is only him: the bells go dim and are drawn up a little, and each comes down as its plate goes home. */
-  private hoist(): void {
-    for (const b of this.arena.bells) {
-      if (b.of !== "here" || b.letter || b.going) continue;
-      const wanted = !this.exposed || (!this.fight && b.marks.every((i) => this.plates.all[i]?.on));
-      if (wanted && b.up) Object.assign(b, { ring: 0.5, sqV: 3 });
-      b.up = wanted ? 0 : 30;
-    }
-  }
-
   // --- the melody ----------------------------------------------------------------------------------------------
 
-  /** The light of a bell has got to him. */
-  chip(i: number, x: number, y: number): void {
-    const { king, fx, plates } = this;
-    const { ward: w } = this.melody;
-    if (this.scene !== "fight" || this.exposed || !this.melody.lit.includes(i)) return;
-    const a = Math.atan2(king.y - y, king.x - x);
-    plates.knock(i);
-    fx.burst(x, y, 7, w.hue, 340, a + Math.PI, 0.9);
-    fx.ring(x, y, 8, 60, BONE, 5, 0.22);
-    audio.chip();
-    if (this.breaking) {
-      if (!this.lights.bound) this.breach();
-      return;
-    }
-    king.struck(Math.cos(a), Math.sin(a), 0.5);
-    const next = this.melody.wanted.sort((p, q) => Math.hypot(p.x - king.x, p.y - king.y) - Math.hypot(q.x - king.x, q.y - king.y))[0];
-    if (next) king.heed(next, 0.9);
-  }
-
-  /** Every plate but one, knocked off him by something that wasn't you. The last is still yours to do. */
-  bare(): void {
-    if (this.scene !== "fight" || this.exposed) return;
-    const left = this.arena.bells.filter((b) => !b.going && b.marks.some((i) => !this.melody.lit.includes(i)));
-    const { player: p, king } = this;
-    // The nearest, but not one that he is lying on.
-    const far = (b: Bell) => Math.hypot(b.x - p.x, b.y - p.y) + (Math.hypot(b.x - king.x, b.y - king.y) < 200 ? 600 : 0);
-    const last = left.sort((a, b) => a.nth - b.nth || far(a) - far(b))[0]?.marks.slice(-1)[0];
-    this.melody.lightAllBut(last, (i) => this.chip(i, ...this.plates.at(i)));
-    for (const b of left) if (b.count) b.beads = b.marks.filter((i) => !this.melody.lit.includes(i)).length;
-  }
-
-  /** The last plate. For a few seconds he is only a king. */
-  private breach(): void {
-    const { fx, king, player: p } = this;
-    const { ward: w } = this.melody;
-    this.breaking = false;
-    this.open = this.openFor = this.lesson ? FIGHT.lesson.open : FIGHT.reel + FIGHTS[this.fight].open;
-    this.patience = this.lesson ? FIGHT.lesson.patience : 0;
-    this.shield = 0;
-    audio.breach();
-    this.melody.updateBand();
-    this.instruments.flash();
-    fx.flash = 0.45;
-    fx.ring(king.x, king.y, king.r * 1.4, 460, w.hue, 16, 0.6);
-    fx.ring(king.x, king.y, king.r, 260, this.backdrop.theme.text, 8, 0.4);
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * TAU;
-      fx.chunk(
-        king.x + Math.cos(a) * king.r * 1.5,
-        king.y + Math.sin(a) * king.r * 1.5,
-        a,
-        420 + Math.random() * 300,
-        24 + Math.random() * 22,
-        18,
-        i % 3 ? w.hue : this.backdrop.theme.text
-      );
-    }
-    fx.shake(14);
-    this.instruments.quake(king.x, 0.9);
-    this.clock.freeze(0.17);
-    this.clock.slow(0.3, 0.26);
-    this.clearShots();
-    king.stagger(FIGHT.reel);
-    if (this.melody.chain >= w.n) this.speech.mutter("aloft", 25);
-    // Something back for your trouble; and all of it, if you are new to this, or have had enough of it already.
-    let healed = p.heal();
-    while ((!this.fight || this.deathsHere >= MERCY_WHOLE) && p.heal()) healed = true;
-    if (healed) audio.heal();
-  }
-
-  wound(d: number, out: number): void {
-    const { fx, king } = this;
-    const bar = FIGHTS[this.fight].hp;
-    const { lesson } = this;
-    // His first shield is worth a scratch. The real ones come after.
-    const least = lesson ? this.hpMax - FIGHT.lesson.most : (Math.ceil(this.hp / bar) - 1) * bar;
-    this.hp = Math.max(least, this.hp - d);
-    this.patience = 0;
-    audio.wound(d > 1);
-    fx.burst(king.x, king.y, 4 + d * 2, king.bit(0), 520, out, 0.8);
-    fx.burst(king.x, king.y, 2 + d, king.bit(1), 520, out, 0.9);
-    if (this.hp > least) return;
-    if (!this.hp) {
-      this.complete();
-      return;
-    }
-    if (lesson) this.taught = true;
-    else {
-      this.shields++;
-      // It is losing that makes him hurry, not how long you take about it.
-      king.tempo += FIGHT.haste;
-    }
-    this.snap(out);
-  }
-
-  /**
-   * A whole section of him gone, and that is the end of it: he is shut again before you could have swung. He
-   * goes up like a paper bag, and you go with it, to somewhere you can stand.
-   */
-  private snap(out: number): void {
-    const { fx, king, player: p } = this;
-    const bar = FIGHTS[this.fight].hp;
-    this.snapped = 0;
-    if (p.heal()) audio.heal();
-    this.clearShots();
-    this.reshield(0.5);
-    this.shield = 1;
-    if (!FIGHTS[this.fight + 1] && this.hp <= bar) this.solids.grand.dare();
-    king.roar(out + Math.PI);
-    audio.roar();
-    this.freed.cower(1.4);
-    audio.slam();
-    const [x, y] = this.refuge();
-    // Out from under him sooner than up through him.
-    p.blow(x, y, p.y > king.y + 30 ? 560 : PLAYER.jump);
-    fx.flash = 0.3;
-    fx.shock(king.x, king.y, king.r, 620);
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * TAU + Math.random() * 0.2;
-      fx.scrap(
-        king.x + Math.cos(a) * king.r,
-        king.y + Math.sin(a) * king.r,
-        a,
-        500 + Math.random() * 700,
-        8 + Math.random() * 16,
-        king.bit(i)
-      );
-    }
-    this.gust(king.x, king.y, 1500);
-    fx.shake(16);
-    this.instruments.quake(king.x, 1.1);
-    this.clock.freeze(0.16);
-    this.clock.slow(0.4, 0.14);
-  }
-
-  /** Air, away from here, on every side. */
-  private gust(x: number, y: number, v: number): void {
-    for (let i = 0; i < 6; i++) {
-      const [c, s] = [Math.cos((i / 6) * TAU), Math.sin((i / 6) * TAU)];
-      this.wind.push(x + c * 210, y + s * 210, c * v, s * v, 330);
-    }
-  }
-
-  /** The nearest thing to stand on that isn't underneath him. */
-  private refuge(): [number, number] {
-    const { player: p, king } = this;
-    const way = Math.sign(p.x - king.x) || -p.face;
-    const spots = this.arena.slabs
-      .filter((s) => s.of === "here" && !s.leaving)
-      .map((s): [number, number] => {
-        const pad = Math.min(44, s.w / 2);
-        return [Math.max(s.x + pad, Math.min(s.x + s.w - pad, king.x + way * 330)), s.y];
-      });
-    const cost = ([x, y]: [number, number]) => Math.abs(x - p.x) + Math.abs(y - p.y) * 0.5 + Math.max(0, 280 - (x - king.x) * way) * 3;
-    return spots.sort((a, b) => cost(a) - cost(b))[0] ?? [p.x, p.y];
-  }
-
-  /** He has had enough. Whatever this place was, it is over. */
-  private complete(): void {
-    const { fx, king, player: p } = this;
-    const { corner: here } = FIGHTS[this.fight];
-    audio.phrase();
-    this.open = 0;
-    this.melody.lit = Array.from({ length: this.melody.ward.n }, (_, i) => i);
-    this.shield = 0;
-    // The rest of him went with a bang. This just stops.
-    fx.flash = 0.22;
-    fx.ring(king.x, king.y, king.r * 1.2, 300, this.backdrop.theme.text, 3, 0.9);
-    this.clock.freeze(0.3);
-    this.clock.slow(0.16, 0.5);
-    king.hush();
-    this.instruments.flash();
-    this.lights.toKing();
-    king.live = false;
-    king.quiet();
-    this.clearShots();
-    this.clearFoes();
-    p.invuln = 9;
-    while (p.heal());
-    this.companions.win(king.x, king.y);
-    this.deathsHere = this.kept = 0;
-    const next = FIGHTS[++this.fight];
-    this.go("turn");
-    this.show = !next ? collapse(this) : next.corner === here ? change(this) : flee(this);
-  }
-
-  /** One of his own points, sent home. */
-  returned(s: Shot): void {
-    const { king, fx } = this;
-    const a = Math.atan2(s.vy, s.vx);
-    fx.burst(s.x, s.y, 18, this.backdrop.theme.player, 620, a + Math.PI, 1);
-    if (!king.live) {
-      // Nobody to give it back to but the light.
-      this.backdrop.feed();
-      fx.ring(s.x, s.y, 30, 260, this.backdrop.theme.text, 6, 0.5);
-      return;
-    }
-    king.struck(Math.cos(a), Math.sin(a), 5);
-    king.stagger();
-    fx.shake(12, Math.cos(a), Math.sin(a));
-    fx.ring(king.x, king.y, king.r * 0.6, king.r * 2.6, this.backdrop.theme.player, 9, 0.35);
-    this.clock.freeze(0.09);
-    audio.returned();
-    // Behind a shield it only makes him see stars, which is as good a time as any to ring something.
-    if (this.exposed) this.wound(FIGHT.point, a);
-  }
-
   // --- the fight ---------------------------------------------------------------------------------------------------
-
-  /** The court comes on in acts: never the next until this one is finished with. */
-  private muster(): void {
-    const court = COURTS[this.fight];
-    if (!this.exposed)
-      for (const b of this.arena.bells)
-        if (b.guard && !b.going && b.born >= 1 && !b.to && !this.minions.some((f) => f.bell === b)) perch(this, b);
-    this.foeTimer -= DT;
-    if (!court.waves.length || this.foeTimer > 0 || this.king.pipes.length || this.minions.some((f) => f.kind !== "crane")) return;
-    // Nor anything while there is something of his still lying about.
-    if (this.solids.busy || this.solids.grand.due) return void (this.foeTimer = court.lull);
-    for (const call of court.waves[this.waveN]) invite(this, court, call);
-    this.waveN = (this.waveN + 1) % court.waves.length;
-    this.foeTimer = court.lull;
-  }
-
-  /** Not killed. Let out. */
-  slay(f: Minion, out: number): void {
-    f.alive = false;
-    if (f.kind !== "crane") this.foeTimer = Math.max(this.foeTimer, COURTS[this.fight]?.lull ?? 0);
-    drop(f, true);
-    this.freed.free(f);
-    this.fx.burst(f.x, f.y, 7, RED, 380, out, 1);
-    this.fx.ring(f.x, f.y, f.r, f.r * 2.4, RED, 5, 0.25);
-  }
-
-  private contacts(): void {
-    const { player: p, king } = this;
-    if (p.dead) return;
-    const h = 13;
-    const box: Box = { x0: p.x - h, x1: p.x + h, y0: p.y - h, y1: p.y + h };
-    for (const w of this.arena.wheels) if (inBox(w.x, w.y, w.r * 0.84, box) && p.hurt(w.x, w.y)) return;
-    // Thorns only bite what is coming at them. Brushing past on the way out is free.
-    const thorn = this.arena.pricks(p.x - 17, p.y - 17, p.x + 17, p.y + 17, 10);
-    const into = thorn && { u: p.vy >= 0, d: p.vy <= 0, l: p.vx >= 0, r: p.vx <= 0 }[thorn.way];
-    if (
-      thorn &&
-      into &&
-      p.hurt(
-        thorn.way === "l" ? p.x + 40 : thorn.way === "r" ? p.x - 40 : p.x,
-        thorn.way === "u" ? p.y + 60 : thorn.way === "d" ? p.y - 60 : p.y
-      )
-    )
-      return;
-    if (king.live && !king.harmless && inBox(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
-    const bite = this.hazards.touch(box) ?? this.solids.touch(box);
-    if (bite && p.hurt(bite.x, bite.y)) return;
-    const pipe = king.pipeHits(box.x0, box.x1);
-    if (pipe && p.hurt(p.x, p.y - 60)) return;
-    for (const f of this.minions) if (stings(f, p.x, p.y, h) && p.hurt(f.x, f.y)) return;
-    for (const s of this.shots) {
-      // Yours, or not down yet, or stuck fast.
-      if (s.mode === "struck" || s.mode === "hang" || s.mode === "stuck") continue;
-      if (inBox(s.x, s.y, s.r * 0.75, box) && p.hurt(s.x, s.y)) {
-        // His points go on their way; they are still his.
-        if (s.kind !== "point") s.alive = false;
-        return;
-      }
-    }
-  }
-
-  private clearShots(): void {
-    for (const s of this.shots) this.fx.burst(s.x, s.y, 2, RED, 200);
-    this.shots.length = 0;
-    this.solids.dismiss();
-    this.king.recall();
-  }
-
-  /** He has let go of all of them at once. */
-  private clearFoes(): void {
-    for (const f of this.minions) this.slay(f, -Math.PI / 2);
-    this.minions.length = 0;
-    this.solids.finish();
-  }
 
   // --- the way round ----------------------------------------------------------------------------------------------------
 
@@ -700,7 +291,7 @@ export class Game {
     this.road = { plan: path, side, leg: 0 };
     this.bounds.along(path, side < 2);
     this.shedN = this.slips = 0;
-    this.melody.chain = this.melody.blaze = this.open = this.shield = 0;
+    this.melody.chain = this.melody.blaze = this.shield.open = this.shield.solid = 0;
     this.melody.start(path.locks[0].ward, path.mood);
     audio.enter(path.mood);
     this.melody.updateBand();
@@ -850,7 +441,7 @@ export class Game {
       this.hazards,
       this.freed,
       this.companions,
-      this.plates,
+      this.shield,
       this.workshop,
       this.instruments,
     ])
@@ -888,7 +479,7 @@ export class Game {
 
   private reset(): void {
     this.arena.clear();
-    this.shots.length = this.minions.length = 0;
+    this.shots.length = 0;
     this.fx.clear();
     this.lights.clear();
     for (const o of [
@@ -897,30 +488,29 @@ export class Game {
       this.solids,
       this.freed,
       this.companions,
-      this.plates,
+      this.shield,
       this.workshop,
       this.transformation,
       this.instruments,
+      this.melody,
+      this.duel,
+      this.court,
+      this.backdrop,
+      this.speech,
+      this.cam,
     ])
       o.clear();
     this.run = new Run();
     this.king.quiet();
     this.king.here = this.king.live = false;
-    this.backdrop.clear();
-    this.speech.clear();
     this.core = null;
     this.gaze = null;
     this.road = null;
     this.littered = false;
-    this.cam.clear();
     this.bounds.corner(true);
     this.bounds.rise = 0;
     this.fight = this.stop = this.kept = this.shedN = 0;
-    this.taught = this.counted = this.breaking = false;
-    this.open = this.shield = this.shields = 0;
     this.melody.start(EIGHT, "title", true);
-    this.snapped = 99;
-    this.waveN = 0;
     this.deathsHere = 0;
     this.shutter = 0;
     this.clock.reset();
@@ -951,29 +541,6 @@ export class Game {
     companions.take();
     this.show = intro(this, ...bed);
     this.go("intro");
-  }
-
-  /** On the beat, and you are both allowed to hurt each other again. */
-  engage(company: number): void {
-    const { player: p, king } = this;
-    audio.enter(FIGHTS[this.fight].mood);
-    this.king.guard();
-    this.foeTimer = company;
-    this.waveN = 0;
-    this.melody.blaze = this.melody.chain = this.open = this.shields = this.melody.drain = 0;
-    const { bars, hp, mood } = FIGHTS[this.fight];
-    this.melody.start(this.guardWard, mood);
-    // On the far side of whatever you are going to have to walk past.
-    this.post = [p.x < 500 ? 730 : 270, 640];
-    this.hpMax = bars * hp;
-    this.hp = this.hpWas = this.deathsHere >= MERCY_WHOLE ? Math.ceil(this.hp / hp) * hp : this.hpMax;
-    this.arm();
-    this.arena.body = p;
-    this.melody.updateBand();
-    p.invuln = Math.min(p.invuln, 1);
-    if (!this.littered) this.hazards.set(FIGHTS[this.fight].hazards ?? []);
-    this.go("fight");
-    king.wake();
   }
 
   /** You have thought of something else to do. He will keep your place. */
@@ -1101,13 +668,13 @@ export class Game {
     const { layout, corner, mood } = FIGHTS[this.fight];
     yield* wait(0.65);
     yield* this.shut(true);
-    this.shots.length = this.minions.length = 0;
+    this.shots.length = this.court.minions.length = 0;
     this.solids.clear();
     this.fx.clear();
     this.lights.clear();
-    this.shields = 0;
+    this.shield.nth = 0;
     arena.morph(layout, true);
-    arena.hang(rack(this.guardWard, mood), true);
+    arena.hang(rack(this.shield.ward, mood), true);
     player.place(layout.start.x, layout.start.y);
     player.edges = [true, true, true, true];
     player.invuln = 1.2;
@@ -1120,12 +687,12 @@ export class Game {
     king.s = 1;
     // Each fall leaves one more bell already rung.
     this.kept = Math.min(MERCY_NOTES, this.deathsHere - 1);
-    this.open = this.shield = 0;
+    this.shield.open = this.shield.solid = 0;
     this.speech.word = null;
     if (this.deathsHere % 3 === 1) this.speech.say(nextOf(`fall${corner}`, AFTER_FALL[corner]), 2.1, 46);
     yield* wait(0.1);
     yield* this.shut(false);
-    this.engage(2.5);
+    this.duel.engage(2.5);
   }
 
   /** Jump to the start of an act. For testing. */
@@ -1135,10 +702,10 @@ export class Game {
     this.fight = i;
     this.stop = act.corner;
     this.bounds.rise = 1;
-    this.melody.start(this.guardWard, act.mood, true);
+    this.melody.start(this.shield.ward, act.mood, true);
     this.backdrop.set(act.theme);
     this.arena.morph(act.layout, true);
-    this.arena.hang(rack(this.guardWard, act.mood), true);
+    this.arena.hang(rack(this.shield.ward, act.mood), true);
     this.player.place(act.layout.start.x, act.layout.start.y);
     this.player.edges = [true, true, true, true];
     const { king } = this;
@@ -1150,7 +717,7 @@ export class Game {
     king.s = 1;
     this.backdrop.sun = PHASES[act.corner].sun;
     this.show = null;
-    this.engage(1);
+    this.duel.engage(1);
   }
 
   /** Jump on to one of the roads, at one of its ledges. For testing. */

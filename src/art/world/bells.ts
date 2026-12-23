@@ -434,7 +434,7 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     if (b.sway && !b.to && !b.going && seen(v, b.x - 300, b.y - 300, 600, 600)) arc(ctx, th, b);
   }
   // Once it is open, or he is, a bell is only something to bounce on.
-  const counted = g.exposed || (!!g.lock?.opens && g.arena.opened.has(g.lock.opens));
+  const counted = g.shield.exposed || (!!g.lock?.opens && g.arena.opened.has(g.lock.opens));
   for (const b of g.arena.bells) {
     if (b.born <= 0 || !seen(v, b.x - 120, b.y - 800, 240, 1600)) continue;
     if (b.letter) {
@@ -453,7 +453,7 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     // Standing about lets the light run out of it, from the top down.
     const ebb = rung && b.marks.includes(g.melody.waning) ? g.melody.drain : 0;
     // While he is open they are none of them any use, and know it.
-    const idle = g.exposed && b.of === "here" && !b.letter;
+    const idle = g.shield.exposed && b.of === "here" && !b.letter;
     const beat = due ? 0.5 + 0.5 * Math.sin(g.time * 3.4 - b.x * 0.01) : 0;
     // Its turn, and it has begun to wonder whether you know.
     const asks = rung ? 0 : b.tag;

@@ -134,15 +134,15 @@ export class Speech {
       return;
     }
     const busy =
-      g.exposed ||
-      g.snapped < 2 ||
+      g.shield.exposed ||
+      g.duel.snapped < 2 ||
       g.solids.grand.on ||
       king.warning ||
       king.pipes.length ||
       this.word ||
       this.silent < 3 ||
       this.hushed < 9;
-    if (busy || (scene !== "fight" && scene !== "road") || (!fight && !g.bloodied)) return;
+    if (busy || (scene !== "fight" && scene !== "road") || (!fight && !g.duel.bloodied)) return;
     this.owed = null;
     this.muttered.add(owed.key);
     this.hushed = 0;

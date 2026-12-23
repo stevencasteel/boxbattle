@@ -82,7 +82,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   bells(ctx, g, view);
   if (g.road && g.slips > 1) trail(ctx, g, view);
   solids(ctx, g, alpha);
-  for (const f of g.minions) foe(ctx, g, f, alpha);
+  for (const f of g.court.minions) foe(ctx, g, f, alpha);
   // His shots come out from under him.
   shots(ctx, g, alpha);
   if (g.king.here && !away) {

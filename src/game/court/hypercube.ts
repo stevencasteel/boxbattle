@@ -151,7 +151,7 @@ export class Hypercube {
     g.instruments.quake(king.x, 0.9);
     g.clock.freeze(0.1);
     audio.slam();
-    g.bare();
+    g.duel.bare();
   }
 
   clear(): void {

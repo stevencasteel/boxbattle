@@ -2,6 +2,7 @@ import { TAU, clamp } from "@/engine/math";
 import type { King, Way } from "./king";
 import { FIGHTS, type Move } from "@/game/world/fights";
 import { audio } from "@/audio/audio";
+import { RED } from "@/game/palette";
 import { fidget, recover } from "./manners";
 import { attempt } from "@/game/court/hypercube";
 import { point, stake, wave, type Shot } from "@/game/court/shots";
@@ -40,11 +41,11 @@ export function* brain(k: King, first: boolean): Script {
   // The first time you ever meet him he gives you a moment to look around.
   yield* rest(k, first ? (k.fight ? 0.8 : 2.4) : 0.35);
   for (;;) {
-    if (k.g.lesson) {
+    if (k.g.shield.lesson) {
       yield* rest(k, 0.3);
       continue;
     }
-    if (meek && k.g.exposed) {
+    if (meek && k.g.shield.exposed) {
       if (!k.fight) k.slump();
       yield* rest(k, 1.4);
       continue;
@@ -52,7 +53,7 @@ export function* brain(k: King, first: boolean): Script {
     // He opens each act with what is new about it, then never repeats himself.
     let pick = moves[0];
     if (!first) {
-      const others = (k.g.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== k.last);
+      const others = (k.g.duel.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== k.last);
       pick = others[Math.floor(k.g.dice.roll() * others.length)] ?? pick;
     }
     if (k.g.solids.grand.due) pick = "hypercube";
@@ -85,7 +86,7 @@ export function* rest(k: King, s: number): Script {
   const spots = k.haunts;
   const p = k.g.player;
   // With nothing between him and you he would rather not stand about.
-  if (k.g.exposed) s *= 0.75;
+  if (k.g.shield.exposed) s *= 0.75;
   const open = spots.filter(([x]) => Math.abs(x - k.tx) > 60 && Math.abs(x - p.x) > 110);
   const [x, y] = open.length ? open[Math.floor(k.g.dice.roll() * open.length)] : (spots[1] ?? spots[0]);
   k.tx = x;
@@ -131,7 +132,7 @@ export function launch(k: King, a: number): void {
   });
   const [x, y] = [k.x - Math.cos(a) * k.r * 0.6, k.y - Math.sin(a) * k.r * 0.6];
   fx.burst(x, y, 9, theme.text, 420, a + Math.PI, 0.8);
-  fx.ring(k.x, k.y, k.r * 0.7, k.r * 1.7, k.g.red, 7, 0.26);
+  fx.ring(k.x, k.y, k.r * 0.7, k.r * 1.7, RED, 7, 0.26);
 }
 
 /** Be there by the end of k tick. */
@@ -506,7 +507,7 @@ export function* stakes(k: King, count: number): Script {
     const q = stake(laneMid(i), 1.1 / k.tempo, taken);
     mine.push(q);
     g.shots.push(q);
-    g.fx.streaks.push({ x0: k.x, y0: k.y - k.r * 0.8, x1: laneMid(i), y1: T, life: 1, color: g.red });
+    g.fx.streaks.push({ x0: k.x, y0: k.y - k.r * 0.8, x1: laneMid(i), y1: T, life: 1, color: RED });
     k.sv += 1.6;
     if (k.fight < 4) k.vy += 90;
     if (n === 0) audio.toss();

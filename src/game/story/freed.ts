@@ -142,9 +142,9 @@ export class Freed {
     this.duck = Math.max(0, this.duck - dt);
     // A bell is worth a jump, and the last of them is worth three. They feel it when you are hit, too.
     if (g.melody.lit.length > this.lit) this.cheer(1);
-    if (g.exposed && !this.wasOpen) this.cheer(3);
+    if (g.shield.exposed && !this.wasOpen) this.cheer(3);
     const hurt = g.player.edgeCount < this.edges;
-    [this.lit, this.wasOpen, this.edges] = [g.melody.lit.length, g.exposed, g.player.edgeCount];
+    [this.lit, this.wasOpen, this.edges] = [g.melody.lit.length, g.shield.exposed, g.player.edgeCount];
     if (hurt && this.all.length) audio.wince(this.all[0].x - g.cam.x);
     for (const k of this.all) {
       if (hurt) k.sqV += 7;
@@ -196,7 +196,7 @@ export class Freed {
     // Bells first, the one you are farthest from. If there is one left that is any use.
     const p = this.g.player;
     const far = (b: Bell) => Math.hypot(b.x - p.x, b.y - p.y);
-    k.bell = this.g.exposed ? null : (this.g.arena.bells.filter((b) => this.wanted(b)).sort((a, b) => far(b) - far(a))[0] ?? null);
+    k.bell = this.g.shield.exposed ? null : (this.g.arena.bells.filter((b) => this.wanted(b)).sort((a, b) => far(b) - far(a))[0] ?? null);
     this.go(k, "off");
     if (k.bell) this.spring(k, k.bell.x, k.bell.y - 20 - HALF);
     else this.sit(k);

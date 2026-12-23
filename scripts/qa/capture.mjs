@@ -175,7 +175,7 @@ const helpers = () => {
         .sort((a, b) => a.x - b.x)
         .slice(0, n)
         .flatMap((b) => b.marks);
-      g.plates.set(g.melody.lit);
+      g.shield.set(g.melody.lit);
     },
     /** One plate left on him, `ticks` after getting there. */
     holding(act, ticks) {

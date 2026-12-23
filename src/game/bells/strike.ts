@@ -31,7 +31,8 @@ const outOf = (dir: Dir, face: number): number => (dir === "down" ? Math.PI / 2 
 
 /** Is there anything here to strike? A floor that breaks only counts from above. */
 export function anythingIn(g: Game, b: Box, below = false): boolean {
-  const { king, minions, shots, hazards, solids, arena } = g;
+  const { king, shots, hazards, solids, arena } = g;
+  const { minions } = g.court;
   return (
     (below && !!drumIn(g, b)) ||
     (king.live && inBox(king.x, king.y, king.r * 0.9, b)) ||
@@ -45,7 +46,8 @@ export function anythingIn(g: Game, b: Box, below = false): boolean {
 }
 
 function meet(g: Game, box: Box, dir: Dir): Met | null {
-  const { king: k, minions, arena, solids, hazards } = g;
+  const { king: k, arena, solids, hazards } = g;
+  const { minions } = g.court;
   const king = k.live && inBox(k.x, k.y, k.r * 0.9, box);
   const foes = minions.filter((f) => f.alive && f.age > BIRTH && bodies(f).some(([x, y]) => inBox(x, y, f.r + 4, box)));
   const bells = arena.bells.filter((b) => bellIn(b, box));
@@ -76,7 +78,8 @@ function offThorns(g: Game, box: Box, dir: Dir): boolean {
 export function strike(g: Game, box: Box, dir: Dir): boolean {
   const met = meet(g, box, dir);
   if (!met) return offThorns(g, box, dir);
-  const { king, player: p, fx, melody, lights, cam, clock, scene, exposed, lock } = g;
+  const { king, player: p, fx, melody, lights, cam, clock, scene, lock } = g;
+  const { exposed } = g.shield;
   const { theme } = g.backdrop;
   const { foes, wheels, shots, solid, snag, drum } = met;
   const mutes = met.bells.map((b) => mute(g, b));
@@ -117,7 +120,7 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   const cy = Math.max(box.y0, Math.min(box.y1, main.y)) - oy * size * 0.4;
 
   for (const s of shots) bat(g, s, out);
-  for (const f of foes) if (struck(g, f, dir, out, box)) g.slay(f, out);
+  for (const f of foes) if (struck(g, f, dir, out, box)) g.court.free(f, out);
   for (const b of bells) ring(g, b, dir);
   // One thing at a time: if anything rang, that is what you hear.
   if (!bells.length) met.bells.forEach((b, i) => balk(g, b, mutes[i]!, dir));
@@ -158,9 +161,9 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   cam.foot = main.y - 60;
   clock.freeze(hurts ? 0.075 : met.king ? 0.045 : drum ? 0.05 : points.length ? 0.075 : wheels.length ? 0.045 : 0.03);
 
-  if (hurts) g.wound(flying ? FIGHT.air : FIGHT.ground, out);
+  if (hurts) g.duel.wound(flying ? FIGHT.air : FIGHT.ground, out);
   if (done) {
-    if (fighting) g.breaking = true;
+    if (fighting) g.shield.breaking = true;
     else if (lock?.opens) unlock(g, lock);
     else melody.shine();
   }

@@ -72,10 +72,10 @@ function health(ctx: Ctx, g: Game): void {
   const gap = 12;
   const w = (400 - gap * (bars - 1)) / bars;
   const h = 14;
-  const per = g.hpMax / bars;
-  const solid = g.exposed ? 0 : g.shield;
-  const lost = g.snapped < DROP ? Math.ceil(g.hp / per - 0.01) : -1;
-  const knock = Math.exp(-g.snapped * 3.2) * Math.sin(g.snapped * 21);
+  const per = g.duel.hpMax / bars;
+  const solid = g.shield.exposed ? 0 : g.shield.solid;
+  const lost = g.duel.snapped < DROP ? Math.ceil(g.duel.hp / per - 0.01) : -1;
+  const knock = Math.exp(-g.duel.snapped * 3.2) * Math.sin(g.duel.snapped * 21);
   const thread = css(mix(g.backdrop.wall, th.text, 0.5));
   const shape = (a: number, b: number) => {
     // Cut on the slant, like the ends of a ribbon.
@@ -88,10 +88,10 @@ function health(ctx: Ctx, g: Game): void {
   };
   for (let i = 0; i < bars; i++) {
     const x = 300 + i * (w + gap);
-    const [now, was] = [g.hp, g.hpWas].map((v) => clamp((v - i * per) / per));
+    const [now, was] = [g.duel.hp, g.duel.hpWas].map((v) => clamp((v - i * per) / per));
     if (i === lost) {
-      half(ctx, x, w, h, g.snapped, -1);
-      half(ctx, x, w, h, g.snapped, 1);
+      half(ctx, x, w, h, g.duel.snapped, -1);
+      half(ctx, x, w, h, g.duel.snapped, 1);
     }
     const near = lost < 0 ? 0 : knock * Math.sign(i - lost || 1);
     ctx.save();

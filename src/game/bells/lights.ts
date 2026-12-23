@@ -42,7 +42,7 @@ export class Lights {
   /** In a fight it goes to his plate, and has it off him. The straighter, the easier to see what did it. */
   toPlate(x: number, y: number, i: number): void {
     this.push("plate", i, x, y, 0);
-    const { cord } = this.g.plates;
+    const { cord } = this.g.shield;
     if (cord) cord.taut = 1;
   }
 
@@ -72,9 +72,9 @@ export class Lights {
       f.t = Math.min(1, f.t + DT / SECONDS[f.to]);
       const there = f.t >= 1;
       if (f.to === "plate") {
-        const [x, y] = g.plates.at(f.i);
+        const [x, y] = g.shield.at(f.i);
         [f.x, f.y] = [f.sx + (x - f.sx) * f.t, f.sy + (y - f.sy) * f.t];
-        if (there) g.chip(f.i, x, y);
+        if (there) g.duel.chip(f.i, x, y);
       } else if (f.to === "piece") {
         this.arc(f, ...instruments.at(f.i), 50);
         if (!there) continue;

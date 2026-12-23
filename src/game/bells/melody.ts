@@ -51,15 +51,14 @@ export class Melody {
 
   /** Pieces alight. While he is open they go out one by one, and that is how long you have. */
   get shown(): number {
-    const { exposed, open, openFor, unlocked } = this.g;
-    const { n } = this.ward;
-    if (exposed) return Math.ceil((n * open) / openFor);
-    return unlocked ? n : this.lit.length;
+    const { shield, unlocked } = this.g;
+    if (shield.exposed) return shield.away;
+    return unlocked ? this.ward.n : this.lit.length;
   }
 
   /** Is this piece alight? While he is open they are only a clock. */
   alight(i: number): boolean {
-    return this.g.exposed || this.g.unlocked ? i < this.shown : this.lit.includes(i);
+    return this.g.shield.exposed || this.g.unlocked ? i < this.shown : this.lit.includes(i);
   }
 
   /** The one that is falling quiet, if you are standing there letting it. */
@@ -84,7 +83,8 @@ export class Melody {
 
   /** Light the first of these pieces that isn't lit, if there is anything shut. Which one it was, or -1. */
   light(marks: readonly number[]): number {
-    const { scene, exposed, unlocked, instruments } = this.g;
+    const { scene, unlocked, instruments } = this.g;
+    const { exposed } = this.g.shield;
     const spent = scene === "fight" ? exposed : scene === "road" ? unlocked : scene !== "title" && scene !== "home" && scene !== "done";
     const i = spent ? -1 : (marks.find((k) => !this.lit.includes(k)) ?? -1);
     if (i < 0) return -1;
@@ -124,7 +124,8 @@ export class Melody {
 
   /** How much of the band is playing. */
   updateBand(): void {
-    const { exposed, unlocked, scene } = this.g;
+    const { unlocked, scene } = this.g;
+    const { exposed } = this.g.shield;
     // As far as you have got, if you are playing; and half of that while you aren't.
     const far = unlocked ? PHRASE : (PHRASE * this.lit.length) / this.ward.n;
     audio.setChain(exposed ? PHRASE : Math.round(this.chain ? far : far / 2));
@@ -157,7 +158,8 @@ export class Melody {
 
   /** Knocked out of it. Where bells can fall quiet at all, that costs you the last of them. */
   stumble(): void {
-    const { scene, exposed, breaking } = this.g;
+    const { scene } = this.g;
+    const { breaking, exposed } = this.g.shield;
     if (scene === "fight" && !exposed && !breaking && this.hush && this.spare) this.quieten();
   }
 
@@ -199,7 +201,8 @@ export class Melody {
 
   /** Stand on something, and the last bell you rang loses its light, and its plate comes creeping back. Go, and both recover. */
   fade(): void {
-    const { king, exposed, breaking, solids, player } = this.g;
+    const { king, solids, player } = this.g;
+    const { breaking, exposed } = this.g.shield;
     const { hush } = this;
     const spare = this.spare && !exposed && !breaking && !solids.grand.heavy;
     if (!hush || !spare || !player.ground) {
