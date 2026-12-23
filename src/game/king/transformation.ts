@@ -5,7 +5,7 @@ import type { RGB } from "@/game/palette";
 /**
  * What can be seen of him turning into something else: a folded strip opening into a square, whatever closes over
  * him between one fight and the next, and all of it coming off again on the way down. When each of these happens
- * is in scenes.ts; what they look like is in art/king/transformation.ts.
+ * is in story/scenes; what they look like is in art/king/transformation.ts.
  */
 
 /** Everything he has ever been made of, from the outside in. */

@@ -10,6 +10,9 @@ import { NUMBER } from "@/game/world/wards";
  * come. He does not remember why he started. He counts things: he is always right about how many, and
  * wrong about what it means.
  */
+
+export const NAME = "APHELION";
+
 /** At the third corner he has nothing to say. */
 const ARRIVES = ["Four sides? How plain.", "Seven. Most of them match."] as const;
 

@@ -4,7 +4,7 @@ import { FLOOR, PLAYER } from "@/game/tuning";
 
 /**
  * Six squares, laid out as a cross and folded up. This is only how far along that is, and who is in it: the
- * order of things is in scenes.ts.
+ * order of things is in scenes/afterwards.ts.
  */
 
 /** One of the six, on its way to its place, and then opening out flat. */
