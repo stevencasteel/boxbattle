@@ -1,7 +1,9 @@
 import type { Game } from "../game";
 import { BLOOD, BONE, INK, RED, css, mix, type RGB } from "../palette";
+import { SHED } from "../changes";
 import { STUCK } from "../shots";
 import { FLOOR } from "../tuning";
+import { blade } from "./changes";
 import { folded } from "./fold";
 import { halo, ink } from "./ink";
 import { TAU, clamp, lerp, overshoot, polygon, type Ctx } from "./pen";
@@ -73,6 +75,11 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
     const size = (s.mode === "stuck" ? 1.22 : overshoot(clamp(s.age / 0.16))) * s.r;
     halo(ctx, 0, 0, size * 3, yours ? g.theme.player : mix(RED, BONE, spent), 0.3);
     ctx.rotate(s.a);
+    if (s.mode === "loose") {
+      blade(ctx, size * 1.62, SHED[s.index + 1], mix(g.theme.field, g.theme.wall, 0.5), s.index, s.a);
+      ctx.restore();
+      continue;
+    }
     polygon(ctx, size * 1.42 + 5, 3);
     ctx.fillStyle = css(mix(g.theme.field, g.theme.wall, 0.5));
     ctx.fill();

@@ -5,6 +5,7 @@ import { PATHS } from "../path";
 import { FAR, L, LANES, LANE_W, R, SIZE, SUN, T, laneX } from "../tuning";
 import { bells } from "./bells";
 import { foe } from "./court";
+import { changes, dimmed } from "./changes";
 import { faces } from "./faces";
 import { hanging } from "./hanging";
 import { hazards, spikes, thorns, wheels } from "./hazards";
@@ -21,6 +22,7 @@ import { points, shots } from "./shots";
 import { slabs, trail } from "./stage";
 import { pipesOfWar, thread, warnings } from "./warnings";
 import { word } from "./words";
+import { sparklight, workshop } from "./workshop";
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx, theme } = g;
@@ -43,6 +45,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     ctx.fillStyle = css(theme.text, Math.min(1, fx.flash * 1.4));
     ctx.fillRect(0, 0, SIZE, SIZE);
   }
+  dimmed(ctx, g);
   // The window stays where it is. The world goes past behind it.
   const above = g.scene === "fight" || !!g.road || g.scene === "turn";
   const behind = g.word && (!above || g.word.title);
@@ -54,7 +57,10 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   warnings(ctx, g);
   // On the road he is a long way off, and running.
   const away = g.king.here && g.scene !== "turn" && !!g.road;
-  if (away) king(ctx, g, alpha);
+  if (away) {
+    workshop(ctx, g, view, alpha);
+    changes(ctx, g, alpha);
+  }
   spikes(ctx, g, view);
   slabs(ctx, g, view);
   thorns(ctx, g, view);
@@ -70,6 +76,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     king(ctx, g, alpha);
     if (g.scene === "fight") shield(ctx, g, alpha);
   }
+  if (!away) changes(ctx, g, alpha);
   kin(ctx, g, alpha);
   faces(ctx, g, alpha);
   if (g.core) core(ctx, g, alpha);
@@ -77,6 +84,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   streaks(ctx, g);
   player(ctx, g, alpha);
   slash(ctx, g, alpha);
+  if (away) sparklight(ctx, g);
   effects(ctx, g);
   ctx.restore();
   flyers(ctx, g);

@@ -1290,6 +1290,125 @@ class Audio {
     if (i === 7) [0, 4, 8, 9, 13, 16].forEach((q, k) => this.pluck(tone(m, 41, q), t + 0.02 + k * 0.03, 0.36, this.lead, 1.8, 0.7));
   }
 
+  // --- him, at his bench -----------------------------------------------------------------------------------
+
+  /** Which beat of the band is sounding now, counting from wherever; null if nobody is listening. */
+  get foot(): number | null {
+    const t = this.now();
+    if (t === null || !this.playing) return null;
+    return Math.floor((this.step - (this.nextStep - t) / this.sixteenth) / SCORE[this.mood].foot);
+  }
+
+  /** A length of tape coming off the roll, and bitten through. */
+  tape(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.hiss("bandpass", 1500, 1.6, 1.3, t, 0.03, 0.2, out, 3400);
+    for (let i = 0; i < 6; i++) this.hiss("bandpass", 2100 + i * 260, 3, 1.1, t + 0.02 + i * 0.03, 0.001, 0.02, out);
+    this.edge(t + 0.24, 0.7, out);
+  }
+
+  /** Something slapped on, with the flat of the hand. */
+  slap(x: number, vel = 1): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.card(t, 0.7 * vel, out, 260);
+    this.hiss("bandpass", 1200, 0.8, 1.9 * vel, t, 0.001, 0.05, out, 700);
+  }
+
+  /** The fifth of them, which doesn't belong: nearly the note above, and it sags. */
+  sour(): void {
+    const t = this.now();
+    if (t === null) return;
+    const f = this.deg(4, 0) * 1.045;
+    const out = this.env(0.2, t, 0.004, 0.75, this.sfx);
+    out.connect(this.hall);
+    this.osc("triangle", f, t, 0.8, out, f * 0.9, 0.7);
+    this.osc("sawtooth", f * 1.012, t, 0.5, this.env(0.05, t, 0.004, 0.45, this.sfx), f * 0.88, 0.5);
+  }
+
+  /** The `i`th leaf of him falling open: a barn door, and a note. */
+  leaf(i: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.skin(78 - i * 5, t, 0.8, 0.3, this.sfx);
+    this.card(t, 1, this.sfx, 190);
+    this.hiss("lowpass", 700, 0.7, 0.7, t, 0.001, 0.18, this.sfx, 160);
+    this.wood(this.deg([0, 2, 4, 7][i] ?? 7, 0), t + 0.01, 0.55, 0.5, this.sfx);
+  }
+
+  /** A staple, driven. */
+  staple(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.card(t, 0.7, out, 240);
+    this.edge(t, 1.1, out);
+    for (const m of [1, 2.76]) this.osc("triangle", 1240 * m, t + 0.008, 0.06, this.env(0.2 / m, t + 0.008, 0.001, 0.05, out));
+  }
+
+  /** A point held to the stone for a beat: the stone hums under it, and the sparks crackle. `fine` is how smooth it has got. */
+  grind(x: number, fine: number, s = 0.3): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    const f = 92 + 46 * fine;
+    this.osc("sawtooth", f, t, s, this.env(0.05, t, 0.04, s, out), f * 0.94);
+    this.hiss("bandpass", 2300 + 2600 * fine, 5, 0.5, t, 0.03, s, out, 1900 + 2400 * fine);
+    this.crackle(t + 0.02, s, 5, 5200, 0.5, out);
+  }
+
+  /** Tin, prised off and dropped. */
+  tin(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.hiss("bandpass", 1900, 5, 0.8, t, 0.06, 0.12, out, 3100);
+    [0.42, 0.55, 0.63].forEach((d, i) => [1, 1.58, 2.41].forEach((m) => this.osc("triangle", (610 + i * 45) * m, t + d, 0.1, this.env((0.12 - i * 0.03) / m, t + d, 0.001, 0.09, out))));
+  }
+
+  /** A clean cut, all the way through something, and the two halves of it going their own ways. */
+  cleave(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.hiss("bandpass", 3200, 1.4, 1.6, t, 0.02, 0.12, out, 7000);
+    this.osc("triangle", 2350, t, 0.9, this.env(0.09, t, 0.002, 0.8, out), 2300);
+    this.card(t + 0.5, 0.7, out, 220);
+    this.card(t + 0.66, 0.5, out, 280);
+  }
+
+  /** Dark glass growing: small cracks, going up. `k` from 0 to 1. */
+  glaze(k: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.crackle(t, 0.1, 3, 3600 + 2600 * k, 0.8, this.sfx);
+    this.osc("sine", 1500 + 1300 * k, t, 0.24, this.env(0.05, t, 0.002, 0.22, this.sfx), 1540 + 1320 * k);
+  }
+
+  /** One black plate shutting against the next. */
+  plate(k: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.skin(62 - k * 14, t, 0.6, 0.35, this.sfx);
+    this.edge(t, 0.8, this.sfx);
+    this.osc("sine", 1980, t, 0.3, this.env(0.06, t, 0.001, 0.28, this.sfx), 1960);
+  }
+
+  /** A blade of it coming away from him and going off, end over end. */
+  glass(i: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.edge(t, 0.7, this.sfx);
+    [0, 0.05, 0.12, 0.23].forEach((d, k) => {
+      const f = 2600 + ((i * 3 + k * 5) % 7) * 310;
+      this.osc("sine", f, t + d, 0.4, this.env(0.09 - k * 0.018, t + d, 0.001, 0.36 - k * 0.06, this.sfx));
+      this.osc("sine", f * 2.32, t + d, 0.12, this.env(0.03, t + d, 0.001, 0.1, this.sfx));
+    });
+  }
+
   // --- paper, thread, and a bow ----------------------------------------------------------------------------------
 
   /** Paper: a few small dry noises where one long one would sound like the sea. */
@@ -1748,6 +1867,8 @@ class Audio {
       const [name, vel, rate, side] = KIT[char];
       this.hit(name, t, vel * (filling && char !== "g" ? 0.75 + (0.35 * s) / len : 1), rate, side);
     }
+    // One beat of the bar was never part of it. A flat hand on a cardboard box.
+    if (s === z.stuck) this.hit("rim", t, 0.55, 0.6, 1);
     if (s === 0 && ((n === 0 && high && fill) || this.hole)) this.hit("crash", t, 0.3, 1, -1);
     // The cymbal counts straight through the bar lines. Whatever the bar is, this is where your foot goes.
     if (step % z.foot === 0) this.hit(ride && high ? "ride" : "hat", t, ride && high ? 0.28 : 0.42, 1, 1);

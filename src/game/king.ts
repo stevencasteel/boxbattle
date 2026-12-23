@@ -392,7 +392,7 @@ export class King {
       this.vx += ((this.tx - this.x) * 9 - this.vx * 5) * dt;
       // He keeps out from behind his own words.
       const { word: w, scene } = this.g;
-      const under = w && !w.title && scene === "fight" && w.y < 200 && Math.abs(this.x - w.x) < w.hw + this.r * 1.6 ? w.y + w.hh + this.r * 1.9 : 0;
+      const under = w && !w.title && scene === "fight" && w.y < 200 && Math.abs(this.x - w.x) < w.hw + this.r * 1.6 ? w.y + w.hh + this.r * 1.9 : -Infinity;
       this.vy += ((Math.max(under, this.ty) + bob - this.y) * 9 - this.vy * 5) * dt;
     }
     this.x += this.vx * dt;
