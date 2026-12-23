@@ -12,16 +12,18 @@ export function Results({ result: r, onAgain, onTitle }: { result: Result; onAga
   const falls = r.deaths === 0 ? "You never fell" : r.deaths === 1 ? "You fell once" : `You fell ${r.deaths} times`;
   return (
     <section className="results">
-      <h1>{clock(r.time)}</h1>
-      <p>
-        {r.notes} notes. {falls}.
-        {!r.first && (
-          <>
-            <br />
-            {r.record ? "Your best yet." : `Your best is ${clock(r.best)}.`}
-          </>
-        )}
-      </p>
+      <header>
+        <h1>{clock(r.time)}</h1>
+        <p>
+          {r.notes} notes. {falls}.
+          {!r.first && (
+            <>
+              <br />
+              {r.record ? "Your best yet." : `Your best is ${clock(r.best)}.`}
+            </>
+          )}
+        </p>
+      </header>
       <div className="row">
         <button ref={first} onClick={onAgain}>
           Again

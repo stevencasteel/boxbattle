@@ -84,10 +84,6 @@
 
 /* Upright: the square on top, thumbs below. */
 @media (max-aspect-ratio: 88/100) {
-  main.touch {
-    align-items: start;
-    padding-top: env(safe-area-inset-top);
-  }
   .touch .stick {
     width: 50vw;
     height: calc(100dvh - 100vw - 10px);
@@ -107,14 +103,6 @@
   .touch .pad-dash {
     right: 112px;
     top: 58%;
-  }
-  .touch .links {
-    flex-direction: row;
-    top: calc(100vw + env(safe-area-inset-top) + 2px);
-    bottom: auto;
-    left: 14px;
-    right: auto;
-    gap: 18px;
   }
   .touch .pause-button {
     top: calc(100vw + env(safe-area-inset-top) + 4px);
@@ -139,13 +127,6 @@
   .touch .pad-dash {
     right: 122px;
     bottom: 64px;
-  }
-  .touch .links {
-    left: 18px;
-    right: auto;
-    top: 14px;
-    bottom: auto;
-    align-items: flex-start;
   }
 }
 
