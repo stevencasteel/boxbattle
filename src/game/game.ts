@@ -37,6 +37,7 @@ import { contacts } from "./contacts";
 import { Duel } from "./duel";
 import { Falls } from "./falls";
 import { Fx } from "./fx";
+import { keep, resume, tally } from "./kept";
 import { THEMES } from "./palette";
 import type { Road } from "./road";
 import { Run, type Result } from "./run";
@@ -108,6 +109,10 @@ export class Game {
   run = new Run();
   /** How the run went, once it is over. */
   result: Result | null = null;
+  /** Written down already, the last words having been said. */
+  won: Result | null = null;
+  /** This run is the one that is kept. */
+  inRun = false;
 
   /** Seconds since the page was opened, not counting pauses. */
   time = 0;
@@ -150,6 +155,7 @@ export class Game {
   /** Only what it is called. */
   go(scene: Scene): void {
     this.scene = scene;
+    keep(this);
     this.tell();
   }
 
@@ -288,6 +294,7 @@ export class Game {
 
   /** The word, with an eye in it. */
   toTitle(): void {
+    tally(this);
     this.setPaused(false);
     this.reset();
     this.backdrop.set(THEMES.light);
@@ -339,13 +346,19 @@ export class Game {
     this.bounds.rise = 0;
     this.fight = this.stop = 0;
     this.melody.start(EIGHT, "title", true);
-    this.result = null;
+    this.result = this.won = null;
+    this.inRun = false;
     audio.band.setChain(0);
   }
 
   /** The eye is struck, and he wakes up. Every time. */
   begin(): void {
     if (this.scene !== "title" && this.scene !== "done") return;
+    // Where you left off, if you did.
+    if (this.scene === "title" && save.kept) {
+      resume(this, save.kept);
+      return;
+    }
     const { companions } = this;
     // The first time, asleep in the O. After that, wherever he has got to.
     let bed: [number, number] = [500, WORDMARK.eyeY];
@@ -376,9 +389,15 @@ export class Game {
 
   /** The last word has been said. */
   finish(): void {
-    this.result = this.run.finish();
+    // The notes are the only thing that can have gone up since it was written down.
+    this.result = this.won ? { ...this.won, notes: this.run.notes } : this.run.finish();
     audio.band.enter("title");
     this.go("done");
+  }
+
+  /** The page may be going. Count what has happened since the start of this fight or road. */
+  tally(): void {
+    tally(this);
   }
 
   destroy(): void {

@@ -27,6 +27,7 @@ export class Run {
     const first = save.wins === 0;
     save.wins++;
     if (record) save.bestTime = time;
+    save.kept = null;
     persist();
     return { time, deaths: falls, notes, best: save.bestTime ?? time, record, first };
   }

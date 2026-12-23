@@ -4,6 +4,7 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { RED, THEMES } from "@/game/palette";
 import { lay } from "@/game/road";
+import { save } from "@/game/save";
 import { uncover } from "@/game/story/core";
 import { WORDMARK } from "@/game/story/wordmark";
 import { FOUR, HAD_FOUR, SO_IT_ENDS, WALK } from "@/game/story/words";
@@ -44,6 +45,12 @@ export function* ending(g: Game): Script {
   // The last side of the square. It goes the way he came from.
   while (Math.abs(g.cam.y) > 0) yield;
   if (arena.saws.length) arena.sweep();
+  yield* homeward(g);
+}
+
+/** The road home, and what he says on the way. */
+export function* homeward(g: Game): Script {
+  const { player: p } = g;
   g.gaze = { x: 40, y: 700 };
   lay(g, 3);
   g.go("home");
@@ -66,6 +73,9 @@ export function* asleep(g: Game): Script {
   yield* wait(0.8);
   g.speech.say(SO_IT_ENDS, 2.4, 54, 250);
   yield* wait(1.9);
+  // Those were the last words. Write it down now, in case the page is shut on what comes after.
+  const seen = save.wins > 0;
+  g.won = g.run.finish();
   audio.band.still();
   c.sq = 0.6;
   yield* wait(0.18);
@@ -99,6 +109,6 @@ export function* asleep(g: Game): Script {
   }
   g.gaze = null;
   p.invuln = 0;
-  yield* afterwards(g);
+  yield* afterwards(g, seen);
   g.finish();
 }

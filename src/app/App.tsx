@@ -56,6 +56,10 @@ export function App() {
       else audio.suspend();
     };
     const back = () => !game.paused && audio.resume();
+    // A phone may throw the page away once it is out of sight, without another word.
+    const leaving = () => game.tally();
+    window.addEventListener("pagehide", leaving);
+    document.addEventListener("visibilitychange", leaving);
     window.addEventListener("keydown", key);
     window.addEventListener("pointerdown", audio.unlock);
     window.addEventListener("blur", away);
@@ -70,6 +74,8 @@ export function App() {
       window.removeEventListener("pointerdown", audio.unlock);
       window.removeEventListener("blur", away);
       window.removeEventListener("focus", back);
+      window.removeEventListener("pagehide", leaving);
+      document.removeEventListener("visibilitychange", leaving);
     };
   }, [open]);
 

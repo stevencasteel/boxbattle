@@ -3,19 +3,18 @@ import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { Player } from "@/game/player/player";
-import { save } from "@/game/save";
 import { Core } from "@/game/story/core";
 import { WORDMARK } from "@/game/story/wordmark";
 import { FLOOR } from "@/game/tuning";
 
 /** After the last word: six squares, folded into a carton, with both of you in it. */
 
-/** And then there is this. Once you have seen it you needn't again. */
-export function* afterwards(g: Game): Script {
+/** And then there is this. Once you have seen it you needn't again: `seen` is from before this run was written down. */
+export function* afterwards(g: Game, seen: boolean): Script {
   const { companions, player: p, input } = g;
   const scene = foldCarton(g);
   for (const a of ["jump", "slash", "dash"] as const) input.take(a);
-  while (!scene.next().done && !(save.wins && (input.take("jump") || input.take("slash") || input.take("dash")))) yield;
+  while (!scene.next().done && !(seen && (input.take("jump") || input.take("slash") || input.take("dash")))) yield;
   g.core = g.gaze = null;
   g.sleeper.eye = 0;
   if (!companions.carton.you.in) {

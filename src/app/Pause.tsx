@@ -83,6 +83,18 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
             <span>Quit to title</span>
           </button>
         )}
+        {/* The only way to be rid of a run that is being kept. In the same place, for the same reason. */}
+        {!inRun && save.kept && (
+          <button
+            className="line quit"
+            onClick={() => {
+              change(() => (save.kept = null));
+              back.current?.focus();
+            }}
+          >
+            <span>Start over</span>
+          </button>
+        )}
         <div className="settings">
           {slider("Sound", "sound")}
           {slider("Music", "music")}
