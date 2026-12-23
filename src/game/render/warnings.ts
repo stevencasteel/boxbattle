@@ -63,6 +63,52 @@ export function thread(ctx: Ctx, g: Game, alpha: number): void {
   ctx.fill();
 }
 
+/** What there is of it that has gone round him. */
+export function wound(ctx: Ctx, g: Game, alpha: number): void {
+  const { king: k } = g;
+  if (k.tangle < 0.04) return;
+  ctx.save();
+  ctx.translate(lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha));
+  ctx.lineCap = "round";
+  const turns = Math.ceil(k.tangle * 5);
+  for (const [w, c, a] of [[7, INK, 0.3], [3, g.theme.text, 0.9]] as const) {
+    ctx.strokeStyle = css(c, a);
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    for (let i = 0; i < turns; i++) {
+      // Across the front of him from edge to edge, no two the same way.
+      const b = k.spin + i * 1.27;
+      const o = wander(i * 5.3) * 0.5;
+      const [x0, y0] = [Math.cos(b) * k.r * 1.02, Math.sin(b) * k.r * 1.02];
+      const [x1, y1] = [Math.cos(b + 2.7 + o) * k.r * 1.02, Math.sin(b + 2.7 + o) * k.r * 1.02];
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(-y0 * 0.45 * (i % 2 ? 1 : -1), x0 * 0.45 * (i % 2 ? 1 : -1), x1, y1);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Too fast to count his teeth: only where they have been. */
+export function whirl(ctx: Ctx, g: Game, alpha: number): void {
+  const { king: k } = g;
+  const fast = clamp((Math.abs(k.spinV) - 13) / 14);
+  if (fast <= 0) return;
+  ctx.save();
+  ctx.translate(lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha));
+  ctx.rotate(k.spin);
+  ctx.lineCap = "butt";
+  for (let i = 0; i < 9; i++) {
+    const from = (i / 9) * Math.PI * 2;
+    ctx.strokeStyle = css(i % 3 ? RED : BONE, (i % 3 ? 0.6 : 0.4) * fast);
+    ctx.lineWidth = 2 + (i % 4) * 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, k.r * (0.86 + ((i * 5) % 9) * 0.036), from, from + (0.35 + (i % 3) * 0.2) * (0.5 + fast));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /**
  * Where he is about to go: all of it, as wide as he is. It fills from his end, with arrows running along the
  * part that is full. When it clicks it has stopped moving, and when it is full he goes.

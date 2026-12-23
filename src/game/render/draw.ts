@@ -19,7 +19,7 @@ import type { View } from "./plate";
 import { drawSheet, drawSky, fit, isDay, prepare, printNext, reprint, snap, type Look } from "./scenery";
 import { points, shots } from "./shots";
 import { slabs, trail } from "./stage";
-import { pipesOfWar, thread, warnings } from "./warnings";
+import { pipesOfWar, thread, warnings, whirl, wound } from "./warnings";
 import { word } from "./words";
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
@@ -68,6 +68,8 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   if (g.king.here && !away) {
     thread(ctx, g, alpha);
     king(ctx, g, alpha);
+    whirl(ctx, g, alpha);
+    wound(ctx, g, alpha);
     if (g.scene === "fight") shield(ctx, g, alpha);
   }
   kin(ctx, g, alpha);

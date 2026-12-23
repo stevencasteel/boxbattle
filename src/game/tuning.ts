@@ -128,17 +128,15 @@ export const STRING = {
 export interface PhaseTuning {
   points: number;
   radius: number;
-  /** Seconds he drifts within reach between attacks. */
-  rest: number;
   /** Radius of the sun behind the arena. It gets farther away. */
   sun: number;
 }
 
 /** The king grows more sides at every corner. */
 export const PHASES: readonly PhaseTuning[] = [
-  { points: 5, radius: 70, rest: 2, sun: 132 },
-  { points: 7, radius: 74, rest: 1.25, sun: 70 },
-  { points: 11, radius: 80, rest: 1.1, sun: 22 },
+  { points: 5, radius: 70, sun: 132 },
+  { points: 7, radius: 74, sun: 70 },
+  { points: 11, radius: 80, sun: 22 },
 ];
 
 /** Where the sun hangs: the empty corner above the low pipes. `near` is how big it is when he is home. */

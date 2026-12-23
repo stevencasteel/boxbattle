@@ -148,7 +148,19 @@ Nobody else speaks. What he says hangs on a strip of torn paper, on two threads.
 - **Chords, Chorale**: the organ fires in lanes, three at a time.
 - **Toss, Volley**: two of his points at once, or three of them one at a time. Strike them back.
 - **Halo**: five of them step off and circle him. In is a wall, and out is a door.
-- **Feint**: one skip, to get above you, and then the lunge.
+- **Feint**: one skip, to get above you, and then the lunge. He looks the wrong way first. The amber doesn't.
+- **Saw**: up against the wall until his teeth can't be told apart, then down it, over whatever there is to stand on, and up the other wall until he bites. Everything above him is safe, and so is the top of him.
+
+**He gets better at it.** The warnings and what they cover never change their meaning. What changes is how he winds up, how he finishes, and what it costs him, all in [manner.ts](../src/game/manner.ts). While he is getting over something he can't hurt you.
+
+| Fight | How he goes about it                                                                      | Good for nothing for |
+| ----- | ----------------------------------------------------------------------------------------- | -------------------- |
+| 1     | ends the swing wound up in his own thread; falls flat, and his crooked point sticks in the floor | 1.2 s         |
+| 2     | his heavy side pulls him over; stays on the wall he hit; hunts for the notes, and is startled by them | 1.1 s     |
+| 3     | it works, more or less. The first good roll makes him laugh, for the last time              | 0.95 s               |
+| 4     | the saw. His teeth stick in the wall. His first lie                                        | 0.8 s                |
+| 5     | stops dead, and nothing wasted                                                             | 0.65 s               |
+| 6     | perfectly still until it clicks; goes straight from one thing into another. In the last bar the crooked point slips, and he shoves it back without slowing | 0.5 s |
 
 The first is where you find out what bells are for, so it asks for one thing at a time. All the floor is there, the bells can be reached from it, nobody else is, he has one slow attack until he has lost a bar, and with his shield down he doesn't fight back. He doesn't in the second either.
 
@@ -157,9 +169,9 @@ The first is where you find out what bells are for, so it asks for one thing at 
 | 1     | Swing               | Slam                    | get above it, or get on it; leave the shadow, and jump the wave                    |
 | 2     | Chords, Skip        | Lunge, Toss             | stand in the lanes that sounded last; go under him while he is up                  |
 | 3     | Stakes, Slam        | Roll, Swing twice       | let him build you a way across the thorns                                          |
-| 4     | Halo, Swing twice   | Toss, Feint             | the ring breathes; strike his points back into him                                 |
+| 4     | Saw, Halo, Swing twice | Toss, Feint             | go over the top of him; the ring breathes; strike his points back into him                                 |
 | 5     | Stakes, Chorale, Skip | Lunges                | chords and steps, from the two sides of a room with no middle                      |
-| 6     | Volley, Halo, Skip, Swing | Chorale, Feint    | everything he has, over one ledge that swings                                      |
+| 6     | Volley, Halo, Skip into Swing, Swing into Lunge | Chorale, Feint    | everything he has, over one ledge that swings                                      |
 
 He opens each fight with what is new about it, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
 
@@ -331,7 +343,9 @@ src/game/ward.ts       what is shut, the bells that open it, and where its piece
 src/game/path.ts       the four roads
 src/game/score.ts      the music, written down
 src/game/player.ts     movement, striking, edges
-src/game/king.ts       his mind: each attack is a short generator that reads as choreography
+src/game/king.ts       what he is made of, his face, and what is done to him
+src/game/moves.ts      his mind: each attack is a short generator that reads as choreography
+src/game/manner.ts     how well he does it, fight by fight, and what it costs him
 src/game/foes.ts       his court
 src/game/kin.ts        what becomes of them once they are let go
 src/game/faces.ts      the six squares, and the box

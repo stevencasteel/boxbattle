@@ -1015,6 +1015,14 @@ class Audio {
     this.hiss("bandpass", 520, 0.9, 0.2 + 0.24 * hard, t, 0.004, 0.06, this.sfx, 300);
   }
 
+  /** Teeth, on something harder than they are. */
+  grind(hard: number): void {
+    const t = this.now();
+    if (t === null) return;
+    this.hiss("bandpass", 2600 + 1500 * hard, 5, 0.3 + 0.5 * hard, t, 0.004, 0.09, this.sfx, 1900);
+    this.osc("sawtooth", this.chordal(BASS + 12) * (1 + 0.5 * hard), t, 0.09, this.env(0.05 + 0.05 * hard, t, 0.006, 0.08, this.sfx));
+  }
+
   /** One of his points, going into the floor, and shivering there. */
   stake(x: number): void {
     const t = this.now();

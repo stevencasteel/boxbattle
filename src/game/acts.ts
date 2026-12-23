@@ -9,7 +9,7 @@ import { shield, type At, type Kind, type Ward } from "./ward";
  * What he can do. None of it is a spray of anything: each is one big thing, all of which you are shown before
  * it happens, and each leaves you something to bounce on, which is usually him.
  */
-export type Move = "swing" | "swings" | "skip" | "skips" | "roll" | "stakes" | "slam" | "lunge" | "lunges" | "organ" | "chorale" | "toss" | "volley" | "feint" | "halo";
+export type Move = "swing" | "swings" | "skip" | "skips" | "roll" | "stakes" | "slam" | "lunge" | "lunges" | "organ" | "chorale" | "toss" | "volley" | "feint" | "halo" | "saw";
 
 /**
  * One fight. Win it and none of this is here any more: the ground, the company, what he does, the colour
@@ -165,7 +165,7 @@ export const ACTS: readonly Act[] = [
     hp: 7,
     open: 7,
     meek: false,
-    moves: ["halo", "swings"],
+    moves: ["saw", "halo", "swings"],
     fury: ["toss", "feint"],
     aloof: [[270, 300], [500, 270], [730, 300]],
     spots: [[laneX(2.6), 600], [500, 520], [laneX(5.4), 600]],
@@ -224,12 +224,12 @@ export const ACTS: readonly Act[] = [
       ),
     ],
     hush: [1.8, 1.1],
-    pace: 0.58,
+    pace: 0.56,
     bars: 3,
     hp: 6,
     open: 7.2,
     meek: false,
-    moves: ["volley", "halo", "skips", "swings"],
+    moves: ["volley", "halo", "skip", "swing"],
     fury: ["chorale", "feint"],
     // Strung across the corner his wheel is never in, to throw you back into the middle of things.
     hazards: [{ kind: "string", x: 735, y: 850, x1: 875, y1: 802, power: 1180 }],

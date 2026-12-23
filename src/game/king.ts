@@ -1,6 +1,7 @@
 import type { Game } from "./game";
 import { audio } from "./audio";
 import { ACTS, type Move } from "./acts";
+import { MANNERS, type Manner } from "./manner";
 import { brain, limbAt } from "./moves";
 import { wait, type Script } from "./script";
 import { Strand } from "./strand";
@@ -46,6 +47,17 @@ export interface Limb {
   slack: number;
 }
 
+/** A face to pull. Without anywhere to look, he looks at you. */
+export interface Look {
+  /** Shut is 1. */
+  lid: number;
+  tilt?: number;
+  pupil?: number;
+  at?: At;
+  /** Going round and round, this fast. */
+  roll?: number;
+}
+
 /** A scrap of something that has come loose, on the end of a thread, and where on him it is caught. */
 export interface Scrap {
   strand: Strand;
@@ -77,6 +89,8 @@ export class King {
   scraps: Scrap[] = [];
   spin = 0;
   spinV = 0.35;
+  /** Exactly how fast he turns, when it matters which way up he ends; null leaves it to how he is made. */
+  steer: number | null = null;
 
   // The body: overall size, and stretch along an axis. All springs, so everything he does carries through.
   s = 1;
@@ -102,6 +116,8 @@ export class King {
   dizzy = 0;
   awe = 0;
   gloat = 0;
+  /** What he is in the middle of has hold of his face. */
+  look: Look | null = null;
 
   flash = 0;
   here = false;
@@ -110,10 +126,16 @@ export class King {
   warning: Warning | null = null;
   /** Hanging by a thread, from here. */
   thread: { x: number; y: number } | null = null;
+  /** How much of it has gone round him instead: 0 to 1. */
+  tangle = 0;
   pipes: Pipe[] = [];
   private script: Script | null = null;
   last: Move | "" = "";
   tempo = 1;
+  /** Getting over something. Nobody was ever hurt by him then. */
+  spent = false;
+  /** Going straight on into something else. */
+  flowing = false;
   /** Time since he last took a hit. */
   since = 9;
 
@@ -124,6 +146,9 @@ export class King {
     const p = PHASES[i];
     this.act = act;
     this.phase = i;
+    this.flowing = false;
+    this.clear = 0;
+    this.grip = 1;
     this.r = p.radius;
     this.tempo = ACTS[act].pace * ease;
     this.last = "";
@@ -155,6 +180,10 @@ export class King {
   settle(): void {
     this.free = true;
     this.thread = null;
+    this.steer = null;
+    this.look = null;
+    this.tangle = 0;
+    this.spent = false;
     this.sTo = this.limbTo = 1;
     this.stTo = null;
     this.spinV = 0.35 * (this.spinV < 0 ? -1 : 1);
@@ -167,6 +196,34 @@ export class King {
 
   angle(i: number): number {
     return this.spin + (i / this.limbs.length) * TAU - Math.PI / 2;
+  }
+
+  get manner(): Manner {
+    return MANNERS[this.act];
+  }
+
+  /** How much longer he takes over things than he would if you had never fallen. */
+  get slower(): number {
+    return ACTS[this.act].pace / this.tempo;
+  }
+
+  /** Which of his points there is most of. It goes first when he falls over. */
+  readonly heavy = 4;
+
+  /** The way round nearest to `near` that has him flat on one side. */
+  flat(near = this.spin): number {
+    const side = TAU / 4;
+    return Math.round(near / side) * side;
+  }
+
+  /** Turn so as to be that way round in `s` seconds. */
+  bring(to: number, s: number): void {
+    this.steer = (to - this.spin) / Math.max(s, DT);
+  }
+
+  /** Settle on whichever side is nearest the ground. */
+  square(grip = 14): void {
+    this.steer = (this.flat() - this.spin) * grip;
   }
 
   // --- what is done to him ----------------------------------------------------------------------------------
@@ -187,8 +244,8 @@ export class King {
       l.bv += (Math.cos(this.angle(i)) * dy - Math.sin(this.angle(i)) * dx) * 5;
     });
     if (this.free) {
-      this.vx += dx * 90;
-      this.vy += dy * 90;
+      this.vx += dx * 90 * this.manner.flinch;
+      this.vy += dy * 90 * this.manner.flinch;
     }
   }
 
@@ -220,9 +277,9 @@ export class King {
     return this.g.exposed ? spots : aloof;
   }
 
-  /** Getting away from you, or with his shield down and not coming at you. You can't hurt yourself on him then. */
+  /** Getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
-    return this.darting > 0 || (this.g.exposed && this.free);
+    return this.spent || this.darting > 0 || (this.g.exposed && this.free);
   }
 
   /** Left alone for a moment. */
@@ -301,6 +358,32 @@ export class King {
       [k.tx, k.ty] = k.haunts[Math.floor(k.g.rand() * k.haunts.length)];
       yield* wait(1.3);
     });
+  }
+
+  /** Seconds, at the least, before he will next be showing you something. */
+  clear = 0;
+  /** Seconds until that crooked one slips; or, below nothing, how long it has been hanging. */
+  private grip = 3;
+
+  /**
+   * With one bar left in the last fight, the first thing he ever taped on starts to go. He shoves it back in the
+   * middle of whatever he is doing. It never happens while he is showing you something: that has to be about you.
+   */
+  private slipping(dt: number): void {
+    const l = this.limbs[this.limbs.length - 1];
+    this.clear = Math.max(0, this.clear - dt);
+    if (this.act < ACTS.length - 1 || !this.live || this.g.hp > ACTS[this.act].hp || l.away) return;
+    const hanging = 0.6;
+    if (this.grip > 0 && this.clear < hanging + 0.1) return;
+    this.grip -= dt;
+    if (this.grip > 0) return;
+    l.slack = Math.min(1, -this.grip / 0.35);
+    if (this.grip > -hanging && !this.warning) return;
+    l.slack = 0;
+    l.v = 13;
+    this.sv -= 1.2;
+    this.grip = 1 + Math.random() * 1.5;
+    audio.cap(this.x);
   }
 
   /** The last blow. He only stops. */
@@ -382,6 +465,7 @@ export class King {
     this.gape = clamp(this.gape + this.gapeV * dt, 0, 1);
 
     this.script?.next();
+    this.slipping(dt);
     // Whatever he starts next, he means it.
     this.darting = this.free && !this.warning ? Math.max(0, this.darting - dt) : 0;
     if (this.free) {
@@ -405,7 +489,7 @@ export class King {
   }
 
   private body(dt: number): void {
-    this.spin += this.spinV * dt;
+    this.spin += (this.steer ?? this.spinV) * dt;
     this.sv += ((this.sTo - this.s) * 260 - this.sv * 15) * dt;
     this.s += this.sv * dt;
     const v = Math.hypot(this.vx, this.vy);
@@ -436,7 +520,7 @@ export class King {
       const across = -Math.sin(a) * this.vx + Math.cos(a) * this.vy;
       let drag = clamp(-across * 0.0007 - this.spinV * 0.025, -0.42, 0.42);
       // Hanging off, it hangs down.
-      if (l.slack) drag = 1.05 * Math.sign(Math.cos(a) || 1);
+      if (l.slack) drag = 1.05 * l.slack * Math.sign(Math.cos(a) || 1);
       l.bv += ((drag - l.bend) * 190 - l.bv * (l.slack ? 5 : 9)) * dt;
       l.bend += l.bv * dt;
       const breath = Math.sin(this.g.time * 2.3 + i * 1.7) * 0.035;
@@ -455,10 +539,10 @@ export class King {
     const dy = p.y - this.y;
     const d = Math.hypot(dx, dy) || 1;
 
-    let lid = 0.14;
-    let tilt = 0;
-    let pupil = 1;
-    if (planning) [lid, tilt, pupil] = [0.34, Math.sign(dx) * 0.34, 0.86];
+    const { idle, plan } = this.manner;
+    const look = this.look ?? (planning ? plan : idle);
+    let { lid, tilt = 0, pupil = 1 } = look;
+    if (look === plan) tilt *= Math.sign(dx);
     if (this.gloat > 0) [lid, tilt] = [0.5, 0];
     if (this.dizzy > 0) [lid, tilt, pupil] = [0.1, 0, 0.7];
     if (this.awe > 0) [lid, tilt, pupil] = [-0.1, 0, 0.62];
@@ -473,7 +557,7 @@ export class King {
     const { on, end } = this.g.faces;
     this.glance = Math.max(0, this.glance - dt);
     if (on && !this.glance && this.free && !planning && Math.random() < dt * (0.05 + on * 0.045)) this.glance = 0.5 + on * 0.12;
-    if (planning || this.fury > 0 || this.gloat > 0) this.glance = 0;
+    if (planning || this.look || this.fury > 0 || this.gloat > 0) this.glance = 0;
     if (this.glance > 0) {
       // They are close behind you, so he has to make rather a thing of it.
       const [ex, ey] = [end[0] - p.x, end[1] - p.y];
@@ -482,9 +566,8 @@ export class King {
       return;
     }
 
-    const roll = this.dizzy > 0 ? this.g.time * 13 : 0;
-    const lx = roll ? Math.cos(roll) : dx / d;
-    const ly = roll ? Math.sin(roll) : dy / d;
+    const giddy = this.dizzy > 0 ? 13 : (look.roll ?? 0);
+    const [lx, ly] = giddy ? [Math.cos(this.g.time * giddy), Math.sin(this.g.time * giddy)] : (look.at ?? [dx / d, dy / d]);
     // The eye goes first, and the body follows.
     this.lookX += (lx - this.lookX) * Math.min(1, 14 * dt);
     this.lookY += (ly - this.lookY) * Math.min(1, 14 * dt);
