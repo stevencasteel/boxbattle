@@ -1,95 +1,22 @@
-import { TAU } from "@/engine/math";
-import type { Bell } from "@/game/world/bells/bell";
-import type { Slab } from "@/game/world/ground";
 import { audio } from "@/audio/audio";
-import { BIRTH, bodies, type Minion, type Kind } from "@/game/court/minions";
 import { chime } from "@/game/bells/bell";
+import type { Minion } from "@/game/court/minions/minion";
+import { BIRTH, MINIONS, bodies, type MinionKind } from "@/game/court/minions/minions";
+import { stepAt } from "@/game/court/minions/sheet";
 import type { Game } from "@/game/game";
-import { SHEETS, stepAt } from "@/game/court/animals";
-import { FLOOR, L, R, SPIKE_Y, T } from "@/game/tuning";
+import { FLOOR, L, R, T } from "@/game/tuning";
+import type { Bell } from "@/game/world/bells/bell";
+import { HALF, float, little, spring, stepLeap, type Doing, type Little } from "./little";
+import { seatAt, seatFor } from "./seats";
 
-/** What one of them is up to. */
-type Doing = "opening" | "dazed" | "off" | "sitting" | "leaving" | "walking";
-
-/** Somewhere out of the way to watch from: an end of a ledge, or round the edge of the window, like somebody in the wings. */
-interface Seat {
-  slab: Slab | null;
-  side: number;
-  y: number;
-}
-
-/** One leap, from there to here. */
-interface Leap {
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  up: number;
-  t: number;
-  long: number;
-}
-
-export interface Little {
-  /** What he had made of it, and exactly how it was when it was struck. */
-  kind: Kind;
-  was: Minion | null;
-  x: number;
-  y: number;
-  px: number;
-  py: number;
-  vx: number;
-  vy: number;
-  doing: Doing;
-  t: number;
-  /** Squash (positive is flat and wide), on a spring. */
-  sq: number;
-  sqV: number;
-  a: number;
-  lookX: number;
-  lookY: number;
-  open: number;
-  leap: Leap | null;
-  bell: Bell | null;
-  seat: Seat | null;
-  /** Seconds until it jumps for joy, and how many more times it will. */
-  wait: number;
-  joy: number;
-  /** Which of those walking home it is, and for the last of them how far it has dropped back. */
-  place: number;
-}
-
-/** Seconds it takes to come undone, and half of how big it is after that. */
+/** Seconds it takes to come undone. */
 export const OPENING = 1.4;
-export const HALF = 12.5;
 /** As many as there is room for. */
 const MOST = 4;
+/** And as many as walk home with you. */
 const HOME = 12;
 
-const KINDS = Object.keys(SHEETS) as Kind[];
-const little = (kind: Kind, was: Minion | null, x: number, y: number): Little => ({
-  kind,
-  was,
-  x,
-  y,
-  px: x,
-  py: y,
-  vx: 0,
-  vy: 0,
-  doing: "opening",
-  t: 0,
-  sq: 0,
-  sqV: 0,
-  a: 0,
-  lookX: 0,
-  lookY: 0,
-  open: 1,
-  leap: null,
-  bell: null,
-  seat: null,
-  wait: 0,
-  joy: 0,
-  place: 0,
-});
+const KINDS = Object.keys(MINIONS) as MinionKind[];
 
 /**
  * They were all squares once. He folded them into something with more points to it, and when you knock one of
@@ -98,10 +25,12 @@ const little = (kind: Kind, was: Minion | null, x: number, y: number): Little =>
  */
 export class Freed {
   all: Little[] = [];
+  /** Seconds left of keeping their heads down. */
   private duck = 0;
+  /** How things stood last tick: pieces lit, whether he was open, and how many edges you had. */
   private lit = 0;
-  private edges = 4;
   private wasOpen = false;
+  private edges = 4;
 
   constructor(private readonly g: Game) {}
 
@@ -168,7 +97,7 @@ export class Freed {
 
   /** One crease at a time. */
   opening(k: Little, dt: number): void {
-    const s = SHEETS[k.kind];
+    const s = MINIONS[k.kind].sheet;
     for (let i = 0; i < s.steps; i++) {
       const at = stepAt(s, i) * OPENING;
       if (k.t - dt < at && k.t >= at) {
@@ -176,7 +105,7 @@ export class Freed {
         audio.paper.unfold(i, k.x - this.g.cam.x);
       }
     }
-    this.float(k, dt);
+    float(this.g, k, dt);
     if (k.t < OPENING) return;
     this.go(k, "dazed");
     k.sqV = -6;
@@ -185,7 +114,7 @@ export class Freed {
 
   /** Where am I? Oh. It's you. */
   dazed(k: Little, dt: number): void {
-    this.float(k, dt);
+    float(this.g, k, dt);
     if (k.t < 0.85) k.a = Math.sin(k.t * 9) * 0.22 * (1 - k.t);
     else if (k.t - dt < 0.85) {
       k.vy = -190;
@@ -199,8 +128,8 @@ export class Freed {
     const far = (b: Bell) => Math.hypot(b.x - p.x, b.y - p.y);
     k.bell = this.g.shield.exposed ? null : (this.g.arena.bells.filter((b) => this.wanted(b)).sort((a, b) => far(b) - far(a))[0] ?? null);
     this.go(k, "off");
-    if (k.bell) this.spring(k, k.bell.x, k.bell.y - 20 - HALF);
-    else this.sit(k);
+    if (k.bell) spring(k, k.bell.x, k.bell.y - 20 - HALF);
+    else k.seat = seatFor(this.g, k, this.all);
   }
 
   private wanted(b: Bell): boolean {
@@ -216,15 +145,15 @@ export class Freed {
 
   /** On its way to somewhere, a hop at a time. */
   off(k: Little, dt: number): void {
-    if (!this.step(k, dt)) return;
+    if (!stepLeap(k, dt)) return;
     if (k.bell) {
       const b = k.bell;
       k.bell = null;
       // It may have been taken down while they were on their way.
       if (this.g.arena.bells.includes(b) && chime(this.g, b)) this.g.fx.ring(b.x, b.y, 18, 46, this.g.backdrop.theme.text, 3, 0.3);
-      this.sit(k);
+      k.seat = seatFor(this.g, k, this.all);
     } else if (k.seat) {
-      const [x, y] = this.at(k.seat);
+      const [x, y] = seatAt(k.seat);
       if (Math.hypot(x - k.x, y - k.y) < 8) {
         this.go(k, "sitting");
         return;
@@ -232,8 +161,8 @@ export class Freed {
       // Along the top of whatever it is on, if it can; and only then across.
       const under = k.seat.slab;
       const same = under && Math.abs(y - k.y) < 14;
-      if (same && Math.abs(x - k.x) > 70) this.spring(k, k.x + Math.sign(x - k.x) * 58, k.y, 24, 0.2);
-      else this.spring(k, x, y);
+      if (same && Math.abs(x - k.x) > 70) spring(k, k.x + Math.sign(x - k.x) * 58, k.y, 24, 0.2);
+      else spring(k, x, y);
     } else this.leave(k);
   }
 
@@ -245,7 +174,7 @@ export class Freed {
       this.leave(k);
       return;
     }
-    const [x, y] = this.at(k.seat!);
+    const [x, y] = seatAt(k.seat!);
     if (Math.hypot(x - this.g.cam.x - 500, y - this.g.cam.y - 500) > 1100) k.doing = "leaving";
     [k.x, k.y] = [x, y];
     k.a += ((slab ? Math.sin(k.t * 1.7 + x) * 0.05 : -k.seat!.side * (0.2 + Math.sin(k.t * 1.3 + y) * 0.08)) - k.a) * Math.min(1, 9 * dt);
@@ -263,13 +192,13 @@ export class Freed {
     // Budge up.
     if (gone || (slab && Math.hypot(p.x - x, p.y - y) < 58 && k.t > 0.6)) {
       this.go(k, "off");
-      this.sit(k);
+      k.seat = seatFor(this.g, k, this.all);
     }
   }
 
   /** Out of the picture, back the way everybody comes on. */
   leaving(k: Little, dt: number): void {
-    if (k.leap && !this.step(k, dt)) return;
+    if (k.leap && !stepLeap(k, dt)) return;
     const side = k.x < 500 ? -1 : 1;
     k.x += side * 90 * dt;
     if (k.x < L - 40 || k.x > R + 40) k.t = 99;
@@ -291,7 +220,7 @@ export class Freed {
     // He is going to sleep. They hang back.
     if (g.scene === "done" || g.core === null || g.core.to !== null) want = R - 170 + (k.place * 150) / n;
     if (k.leap) {
-      if (this.step(k, dt)) k.sqV += 3;
+      if (stepLeap(k, dt)) k.sqV += 3;
       return;
     }
     const d = want - k.x;
@@ -304,25 +233,8 @@ export class Freed {
     // Once the late one sees how far it has got left behind, it runs.
     if (last) k.joy = 1;
     const go = Math.sign(d) * Math.min(Math.abs(d), 22 + Math.abs(d) * 0.6, 124 + (k.place % 3) * 7);
-    this.spring(k, k.x + go, FLOOR - HALF, 9 + Math.abs(go) * 0.13, 0.17 + Math.abs(go) * 0.0004);
+    spring(k, k.x + go, FLOOR - HALF, 9 + Math.abs(go) * 0.13, 0.17 + Math.abs(go) * 0.0004);
     k.t = 0;
-  }
-
-  /** Paper, coming down. From side to side, and not in any hurry, until there is something under it. */
-  private float(k: Little, dt: number): void {
-    k.vy += (46 - k.vy) * Math.min(1, 3.4 * dt);
-    k.vx += (Math.sin(k.t * 4.2) * 34 - k.vx) * Math.min(1, 3 * dt);
-    k.x = Math.max(L + 20, Math.min(R - 20, k.x + k.vx * dt));
-    k.y += k.vy * dt;
-    const s = this.g.arena.slabs.find(
-      (q) => q.of === "here" && k.x > q.x && k.x < q.x + q.w && k.y + HALF > q.y && k.py + HALF <= q.y + 12
-    );
-    if (s) {
-      if (k.vy > 20) k.sqV += 4;
-      k.y = s.y - HALF;
-      k.vx = k.vy = 0;
-    }
-    k.y = Math.min(k.y, SPIKE_Y - 60);
   }
 
   private go(k: Little, doing: Doing): void {
@@ -335,62 +247,7 @@ export class Freed {
     this.go(k, "leaving");
     k.bell = null;
     const side = k.x < 500 ? L - 14 : R + 14;
-    if (Math.abs(k.x - side) > 60) this.spring(k, side, Math.max(T + 60, k.y - 60));
-  }
-
-  /** Down a little, and away. */
-  private spring(k: Little, tx: number, ty: number, up = 70, long = 0): void {
-    const d = Math.hypot(tx - k.x, ty - k.y);
-    k.leap = { x: k.x, y: k.y, tx, ty, up: up + Math.max(0, k.y - ty) * 0.1, t: 0, long: long || 0.3 + Math.min(0.55, d / 900) };
-    k.sqV -= 5;
-  }
-
-  /** Whether it has come down. */
-  private step(k: Little, dt: number): boolean {
-    const l = k.leap;
-    if (!l) return true;
-    l.t = Math.min(1, l.t + dt / l.long);
-    k.x = l.x + (l.tx - l.x) * l.t;
-    k.y = l.y + (l.ty - l.y) * l.t - Math.sin(l.t * Math.PI) * l.up;
-    const way = Math.sign(l.tx - l.x);
-    // Far enough up for it, it can't resist.
-    k.a = l.up > 60 ? way * TAU * l.t ** 1.4 : way * 0.16 * Math.sin(l.t * Math.PI);
-    if (l.t < 1) return false;
-    k.leap = null;
-    k.a = 0;
-    k.sqV = 7;
-    return true;
-  }
-
-  /** The best of what is free: near, and nowhere that you are. */
-  private sit(k: Little): void {
-    const p = this.g.player;
-    const free: Seat[] = [];
-    // Not if it is the only one there is. You need that.
-    const slabs = this.g.arena.slabs.filter((q) => q.of === "here" && !q.leaving && q.w > 90);
-    if (slabs.length > 1) for (const slab of slabs) for (const side of [-1, 1]) free.push({ slab, side, y: 0 });
-    for (const y of [330, 430, 530]) for (const side of [-1, 1]) free.push({ slab: null, side, y });
-    const taken = (s: Seat) =>
-      this.all.some(
-        (o) => o !== k && o.seat && o.doing !== "leaving" && o.seat.slab === s.slab && o.seat.side === s.side && o.seat.y === s.y
-      );
-    // Those who were holding hands sit as near to each other as they can.
-    const pals = k.kind === "dolls" ? this.all.filter((o) => o !== k && o.kind === "dolls" && o.seat) : [];
-    const cost = (s: Seat) => {
-      const [x, y] = this.at(s);
-      return (
-        Math.hypot(x - k.x, y - k.y) +
-        (Math.hypot(x - p.x, y - p.y) < 190 ? 900 : 0) +
-        (s.slab ? 0 : 160) +
-        pals.reduce((sum, o) => sum + Math.hypot(x - this.at(o.seat!)[0], y - this.at(o.seat!)[1]), 0) * 1.5
-      );
-    };
-    k.seat = free.filter((s) => !taken(s)).sort((a, b) => cost(a) - cost(b))[0] ?? null;
-  }
-
-  private at({ slab, side, y }: Seat): [number, number] {
-    if (slab) return [side < 0 ? slab.x + 16 : slab.x + slab.w - 16, slab.y + slab.dip - HALF];
-    return [side < 0 ? L + 2 : R - 2, y];
+    if (Math.abs(k.x - side) > 60) spring(k, side, Math.max(T + 60, k.y - 60));
   }
 
   private eyes(k: Little, dt: number): void {

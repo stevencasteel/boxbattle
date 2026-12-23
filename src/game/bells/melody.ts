@@ -205,7 +205,7 @@ export class Melody {
     const { king, solids, player } = this.g;
     const { breaking, exposed } = this.g.shield;
     const { hush } = this;
-    const spare = this.spare && !exposed && !breaking && !solids.grand.heavy;
+    const spare = this.spare && !exposed && !breaking && !solids.hypercube.heavy;
     if (!hush || !spare || !player.ground) {
       this.drain = spare ? Math.max(0, this.drain - DT * 3) : 0;
       if (!this.drain) this.ebbing = false;

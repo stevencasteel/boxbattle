@@ -1,12 +1,14 @@
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { RED } from "@/game/palette";
-import { drop, perch, stepMinion, summon, type Kind, type Minion } from "./minions";
-import type { SolidKind } from "./nets";
-import type { Track } from "./solids";
+import { letGo } from "./minions/crane";
+import type { Minion } from "./minions/minion";
+import { perch, stepMinion, summon, type MinionKind } from "./minions/minions";
+import type { Track } from "./solids/solid";
+import { SOLIDS, type SolidKind } from "./solids/solids";
 
 /** Who comes, which lane they come to, and so on. */
-type Call = readonly [Kind | SolidKind, number];
+type Call = readonly [MinionKind | SolidKind, number];
 
 /** What each fight sends, in order, and then round again. Whoever is to sit on a bell is sent by the bell. */
 interface Company {
@@ -31,8 +33,7 @@ const COMPANIES: readonly Company[] = [
   { waves: [[["cube", 1]], [["gem", 6]]], lull: 3, track: { x0: 84, x1: 410, y: 800 } },
 ];
 
-const FOLDS: Record<SolidKind, true> = { cube: true, pyramid: true, gem: true };
-const isSolid = (kind: Kind | SolidKind): kind is SolidKind => kind in FOLDS;
+const isSolid = (kind: MinionKind | SolidKind): kind is SolidKind => kind in SOLIDS;
 
 /** Everybody he has out, and who is sent next and when. They come in acts: never the next until this one is finished with. */
 export class Court {
@@ -69,7 +70,7 @@ export class Court {
     if (!waves.length || this.rest > 0 || king.pipes.length || this.minions.some((f) => f.kind !== "crane")) return;
     this.rest = lull;
     // Nor anything while there is something of his still lying about.
-    if (solids.busy || solids.grand.due) return;
+    if (solids.busy || solids.hypercube.due) return;
     for (const [kind, lane] of waves[this.wave]) {
       if (!isSolid(kind)) summon(this.g, kind, lane);
       else if (track) solids.flick(kind, lane, track);
@@ -82,7 +83,7 @@ export class Court {
     const { fx, freed, fight } = this.g;
     f.alive = false;
     if (f.kind !== "crane") this.rest = Math.max(this.rest, COMPANIES[fight]?.lull ?? 0);
-    drop(f, true);
+    letGo(f, true);
     freed.free(f);
     fx.burst(f.x, f.y, 7, RED, 380, out, 1);
     fx.ring(f.x, f.y, f.r, f.r * 2.4, RED, 5, 0.25);

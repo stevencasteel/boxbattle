@@ -136,7 +136,7 @@ export class Speech {
     const busy =
       g.shield.exposed ||
       g.duel.snapped < 2 ||
-      g.solids.grand.on ||
+      g.solids.hypercube.on ||
       king.warning ||
       king.pipes.length ||
       this.word ||

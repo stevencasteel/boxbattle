@@ -1,11 +1,11 @@
 import { TAU } from "@/engine/math";
+
 /**
  * Flat patterns, and what they fold into. A pattern is true polygons, each joined to another along one of its own
  * edges; folding it is turning each about that edge, and nothing else. All of it lies on the ground, y = 0, with
  * the first face in the middle, and folds upwards, which is minus. The third number goes away from you.
  */
 export type V3 = readonly [number, number, number];
-export type SolidKind = "cube" | "pyramid" | "gem";
 
 interface Leaf {
   pts: readonly V3[];
@@ -64,9 +64,23 @@ const regular = (n: number, side: number): V3[] =>
     return [Math.cos(a) * r, 0, Math.sin(a) * r];
   });
 
-/** `joins` is what each after the first is joined to, and along which of its edges. */
-function net(n: number, side: number, shut: number, joins: readonly (readonly [number, number])[], onPoint: boolean): Net {
-  const leaves: Leaf[] = [{ pts: regular(n, side), on: -1, a: [0, 0, 0], along: [1, 0, 0] }];
+/** A flat pattern, written down. */
+interface Pattern {
+  /** How many corners each face has. They are all the same. */
+  corners: number;
+  /** The length of an edge. */
+  side: number;
+  /** How far every crease has turned when it is shut, in radians. */
+  shut: number;
+  /** What each face after the first is joined to, and along which of its edges. */
+  joins: readonly (readonly [face: number, edge: number])[];
+  /** Whether it stands on a point, and not on its first face. */
+  onPoint?: boolean;
+}
+
+/** The faces laid out from that, and everything about the shape they shut into. */
+export function netOf({ corners, side, shut, joins, onPoint }: Pattern): Net {
+  const leaves: Leaf[] = [{ pts: regular(corners, side), on: -1, a: [0, 0, 0], along: [1, 0, 0] }];
   for (const [on, edge] of joins) leaves.push({ ...beside(leaves[on].pts, edge), on });
   const flat = { leaves, shut, side, core: [0, 0, 0] as V3, stand: { axis: [1, 0, 0] as V3, turn: 0 }, tall: 0 };
   const faces = fold(
@@ -94,48 +108,3 @@ export function fold({ leaves }: Pick<Net, "leaves">, bends: readonly number[]):
     })
   );
 }
-
-export const NETS: Record<SolidKind, Net> = {
-  /** A cross. The last of it is the lid. */
-  cube: net(
-    4,
-    64,
-    Math.PI / 2,
-    [
-      [0, 0],
-      [0, 3],
-      [0, 2],
-      [0, 1],
-      [3, 2],
-    ],
-    false
-  ),
-  /** One triangle, and one on each side of it. */
-  pyramid: net(
-    3,
-    112,
-    Math.PI - Math.acos(1 / 3),
-    [
-      [0, 0],
-      [0, 1],
-      [0, 2],
-    ],
-    false
-  ),
-  /** Six in a row, pointing up and down in turn, and one more on either side. */
-  gem: net(
-    3,
-    68,
-    Math.PI - Math.acos(-1 / 3),
-    [
-      [0, 1],
-      [1, 2],
-      [2, 1],
-      [3, 2],
-      [4, 1],
-      [1, 1],
-      [4, 2],
-    ],
-    true
-  ),
-};

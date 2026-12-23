@@ -163,17 +163,17 @@ export class Hypercube {
 
 /** What he does while all that is going on, which is hold it up, and lean into it, and not believe it. */
 export function* attempt(k: King): Script {
-  const { grand } = k.g.solids;
+  const { hypercube } = k.g.solids;
   k.g.solids.dismiss();
   yield* goTo(k, FEET[0], FEET[1], 0.8);
-  grand.begin();
-  while (grand.on) {
+  hypercube.begin();
+  while (hypercube.on) {
     k.toX = FEET[0];
-    k.toY = FEET[1] - 14 * grand.folded;
-    k.body.sizeTo = 1 + 0.12 * grand.folded;
-    k.body.limbsTo = 1 + 0.16 * grand.out(7) - 0.35 * grand.folded;
-    k.body.spinSpeed = 0.35 + 3 * grand.folded;
-    if (grand.there) [k.face.awe, k.body.spinSpeed] = [0.3, 0.1];
+    k.toY = FEET[1] - 14 * hypercube.folded;
+    k.body.sizeTo = 1 + 0.12 * hypercube.folded;
+    k.body.limbsTo = 1 + 0.16 * hypercube.out(7) - 0.35 * hypercube.folded;
+    k.body.spinSpeed = 0.35 + 3 * hypercube.folded;
+    if (hypercube.there) [k.face.awe, k.body.spinSpeed] = [0.3, 0.1];
     yield;
   }
 }

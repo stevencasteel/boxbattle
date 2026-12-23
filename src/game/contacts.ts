@@ -1,5 +1,5 @@
 import { inBox, type Box } from "@/engine/shapes";
-import { stings } from "@/game/court/minions";
+import { stings } from "@/game/court/minions/minions";
 import type { Game } from "./game";
 import { PLAYER } from "./tuning";
 

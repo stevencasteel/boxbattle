@@ -1,15 +1,17 @@
 import { inkPattern } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
+import { eyes } from "@/art/characters/player";
 import { clamp } from "@/engine/math";
-import { stepAt, type Sheet, type V3 } from "@/game/court/animals";
+import { stepAt, type Sheet, type V3 } from "@/game/court/minions/sheet";
 import { BLOOD, BONE, INK, RED, css, mix, type RGB } from "@/game/palette";
 
 /** One square of paper, folded into an animal or on its way back to being flat. The minions are made of these. */
 
+/** How long each step of undoing it takes, out of 1. */
 const LASTS = 0.2;
 
 /** All of it, `u` of the way undone, starting from however it was holding itself. */
-export function undone(s: Sheet, pose: readonly V3[], u: number): V3[] {
+function undone(s: Sheet, pose: readonly V3[], u: number): V3[] {
   const slack = clamp(u / 0.2);
   return pose.map((p, i) => {
     const [b, f] = [s.bent[i], s.flat[i]];
@@ -89,4 +91,30 @@ export function paper(ctx: Ctx, s: Sheet, at: readonly V3[], size: number, color
   ctx.strokeStyle = css(RED, 0.4 * clean);
   ctx.lineWidth = 1;
   ctx.stroke(all);
+}
+
+interface Opening {
+  u: number;
+  size: number;
+  spin: number;
+  gap: RGB;
+  scared: boolean;
+  look: [number, number];
+}
+
+/** Part of the way between a square and whatever he made of it. The same picture for doing and undoing. */
+export function unfolding(ctx: Ctx, s: Sheet, from: V3[], x: number, y: number, o: Opening): void {
+  // Turned before it is lit, so that the light goes round it.
+  const [c, q] = [Math.cos(o.spin), Math.sin(o.spin)];
+  const at = undone(s, from, o.u).map(([px, py, pz]): V3 => [px * c - py * q, px * q + py * c, pz]);
+  const clean = clamp((o.u - 0.25) / 0.65);
+  ctx.save();
+  ctx.translate(x, y);
+  paper(ctx, s, at, o.size, RED, o.gap, clean);
+  if (o.u > 0.8) {
+    const wake = clamp((o.u - 0.8) / 0.2);
+    ctx.rotate(o.spin);
+    eyes(ctx, 0, 0, o.size / 20, o.look[0], o.look[1], wake * (o.scared ? 1.35 : 1), INK);
+  }
+  ctx.restore();
 }

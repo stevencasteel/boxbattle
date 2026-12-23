@@ -2,7 +2,9 @@ import { audio } from "@/audio/audio";
 import { TAU } from "@/engine/math";
 import { DT } from "@/engine/time";
 import type { Shot } from "@/game/court/shots";
-import { change, collapse, flee } from "@/game/story/scenes";
+import { collapse } from "@/game/story/scenes/collapse";
+import { flee } from "@/game/story/scenes/corner";
+import { nextFight } from "@/game/story/scenes/turn";
 import { FIGHTS } from "@/game/world/fights";
 import type { Bell } from "@/game/world/bells/bell";
 import { NUMBER, rack, type At } from "@/game/world/wards";
@@ -205,7 +207,7 @@ export class Duel {
     if (p.heal()) audio.player.heal();
     this.clearShots();
     this.reshield(0.5);
-    if (!FIGHTS[g.fight + 1] && this.hp <= FIGHTS[g.fight].hp) g.solids.grand.dare();
+    if (!FIGHTS[g.fight + 1] && this.hp <= FIGHTS[g.fight].hp) g.solids.hypercube.dare();
     king.roar(out + Math.PI);
     audio.king.roar();
     g.freed.cower(1.4);
@@ -269,7 +271,7 @@ export class Duel {
     g.companions.win(king.x, king.y);
     g.falls.here = g.falls.kept = 0;
     const next = FIGHTS[++g.fight];
-    g.play("turn", !next ? collapse(g) : next.corner === here ? change(g) : flee(g));
+    g.play("turn", !next ? collapse(g) : next.corner === here ? nextFight(g) : flee(g));
   }
 
   /** One of his own points, sent home. */

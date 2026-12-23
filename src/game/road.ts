@@ -3,7 +3,8 @@ import { DT } from "@/engine/time";
 import { orb, point } from "@/game/court/shots";
 import { LAYER, SHED } from "@/game/king/transformation";
 import { uncover } from "@/game/story/core";
-import { asleep, corner, ending } from "@/game/story/scenes";
+import { nextCorner } from "@/game/story/scenes/corner";
+import { asleep, ending } from "@/game/story/scenes/ending";
 import { WORDMARK } from "@/game/story/wordmark";
 import { ON_THE_ROAD, ROAD_AGAIN } from "@/game/story/words";
 import { OPEN_FLOOR } from "@/game/world/ground";
@@ -171,7 +172,7 @@ export class Road {
     g.bounds.corner(side < 2);
     g.shots.length = 0;
     g.workshop.clear();
-    if (side < 2) g.play("turn", corner(g));
+    if (side < 2) g.play("turn", nextCorner(g));
     else if (side === 2) g.play("ending", ending(g));
     else g.play(g.scene, asleep(g));
   }
