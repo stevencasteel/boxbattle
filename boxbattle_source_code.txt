@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 4:06:04 PM
+ [SYSTEM] Generated: 12/23/2026, 5:32:19 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -105,7 +105,8 @@
 │   ├── DESIGN_EXCLUSIONS.txt
 │   ├── DESIGN.md
 │   ├── Limited Chromatic Hierarchy.txt
-│   └── MUSIC.md
+│   ├── MUSIC.md
+│   └── TODO.md
 ├── node_modules/ (contents skipped)
 ├── public/
 │   ├── boxbattle_source_code.txt
@@ -502,6 +503,7 @@
 │   │   └── tuning.ts
 │   ├── main.tsx
 │   └── vite-env.d.ts
+├── AGENTS.md
 ├── eslint.config.js
 ├── index.html
 ├── package-lock.json
@@ -568,6 +570,53 @@ jobs:
 
 
 
+● ./AGENTS.md
+────────────────────────────────────────────────────
+# For anyone, or anything, working on this
+
+Box Battle is a finished small game by Steven Casteel. Read this first, then [docs/DESIGN.md](docs/DESIGN.md) (why it is the way it is, and where things are) and, for sound, [docs/MUSIC.md](docs/MUSIC.md). What is left to do is in [docs/TODO.md](docs/TODO.md).
+
+## Pushing to `main` makes it public
+
+[deploy.yml](.github/workflows/deploy.yml) builds every push to `main` and puts it on GitHub Pages and itch.io, where people play it. Documents count too. Work on a branch, and only merge or push to `main` when Steven has asked for it.
+
+## What Steven has decided
+
+Don't change these without asking.
+
+- **The ending** stays exactly as it is: the words, the timing, the sizes and the small red square. So does _Once more, then?_
+- **The colours** stay. Green is you, bone is safe, amber is about to hurt, red and pointed hurts. Don't use them for anything else.
+- **No instructions**, in words or in signs. If something isn't obvious, change the thing itself.
+- **A bell never changes its note.** Ringing them always climbs.
+- **No sprays of bullets.** Every attack is one big move that you can bounce on.
+- **No clutter, and nothing that looks like clean vector art.** It is all cut paper, printed by hand.
+- **When unsure, make it easier.** The bots don't learn and don't get frustrated. If a person says it is too hard, it is.
+- **If the maths makes a worse tune, the tune wins.**
+- **His health** is shown in sections. Keep them.
+
+## Working on it
+
+- Node 20.19 or later, or 22.12 or later. `npm ci`, then `npm run dev`.
+- Each layer may only use the ones before it: `src/engine`, `src/audio`, `src/game`, `src/art`, `src/app`. ESLint checks.
+- How it feels is all in [src/game/tuning.ts](src/game/tuning.ts).
+- Nothing that happens in the game may depend on the size of the window. `src/game/glass.ts` and `word.shown` are only for drawing.
+- On the pages around the game, every distance and size of type comes from [tokens.css](src/app/styles/tokens.css).
+- `npm run dev` and `npm run build` write `docs/boxbattle_source_code.txt`, `public/boxbattle_source_code.txt` and `src/app/sourceCodeManifest.ts` again. If only those have changed, nothing has.
+
+Before calling it done, run `npm run build`, and then what fits the change. These need Playwright installed globally.
+
+| Changed                   | Run                                                      |
+| ------------------------- | -------------------------------------------------------- |
+| A fight, or how you move  | `npm run qa:fights` and `npm run qa:play`                |
+| A road, or how you move   | `npm run qa:roads` (some minutes) and `npm run qa:hands` |
+| Bells or music            | `npm run qa:scales`, and listen with `npm run qa:listen` |
+| A menu, a button, a style | `npm run qa:layout`                                      |
+| How anything looks        | `npm run qa:capture`, and look at the pictures           |
+
+[docs/AI_INSTRUCTIONS.txt](docs/AI_INSTRUCTIONS.txt) has Steven's preferences for commands to paste into a terminal on a Mac.
+
+
+
 ● ./README.md
 ────────────────────────────────────────────────────
 # Box Battle
@@ -623,7 +672,7 @@ npm run qa:layout    # measures every menu and button at eight sizes of window
 npm run qa:capture   # photographs every scene into ./shots
 ```
 
-The QA scripts need Playwright available globally. [docs/DESIGN.md](docs/DESIGN.md) explains why the game is the way it is; [src/game/tuning.ts](src/game/tuning.ts) is where to change how it feels.
+The QA scripts need Playwright available globally. [docs/DESIGN.md](docs/DESIGN.md) explains why the game is the way it is; [src/game/tuning.ts](src/game/tuning.ts) is where to change how it feels. [AGENTS.md](AGENTS.md) is what to know before changing anything, and [docs/TODO.md](docs/TODO.md) is what is left.
 
 React and TypeScript for the shell, Canvas 2D for the picture, raw Web Audio for the sound. No image or audio files: every texture, sheet of scenery and sound is made as you play.
 
@@ -662,6 +711,8 @@ By [Steven Casteel](https://www.stevencasteel.com).
        git add . && git commit -m "title" -m "description" && git push
      Do not present commit commands until explicitly requested. Always use the 
      period (.) for `git add` to capture all staged modifications.
+     WARNING: a push to `main` goes live on GitHub Pages and itch.io at once.
+     Check the branch first, and push to `main` only when Steven asks for it.
 
 1.6  Lean Ship
      Keep external runtime dependencies low. Generate game assets, procedural 
@@ -781,7 +832,7 @@ protocol based on scope:
 3.1  Quick Inline Checks (node -e)
      For single-purpose evaluations (verifying file contents, counting pattern 
      instances, checking directory listings):
-       node -e "console.log(require('fs').readFileSync('src/App.tsx','utf8').includes('useGameStore'))"
+       node -e "console.log(require('fs').readFileSync('src/app/App.tsx','utf8').includes('PauseButton'))"
 
 3.2  Multi-Line Analysis Scripts (Heredoc + Self-Delete)
      For complex log analysis, directory traversal, or file verification:
@@ -794,7 +845,7 @@ protocol based on scope:
 
 3.3  File Modification by Full Overwrite
      For small to medium files, overwrite the target path directly:
-       cat << 'EOF' > src/components/ui/MyNewComponent.tsx
+       cat << 'EOF' > src/app/MyNewComponent.tsx
        // Complete implementation...
        EOF
 
@@ -802,9 +853,9 @@ protocol based on scope:
      For large files where only specific lines need adjustment:
        cat << 'ENDOFSCRIPT' > ./patch.js
        import fs from 'fs';
-       let content = fs.readFileSync('src/components/GameArena.tsx', 'utf8');
+       let content = fs.readFileSync('src/app/App.tsx', 'utf8');
        content = content.replace('old code block', 'new code block');
-       fs.writeFileSync('src/components/GameArena.tsx', content);
+       fs.writeFileSync('src/app/App.tsx', content);
        ENDOFSCRIPT
        node ./patch.js && rm ./patch.js
 
@@ -1484,6 +1535,52 @@ The second fight was the weakest: twenty seconds of accompaniment that could hav
 We compared every one of ours, note by note, with the openings of about thirty famous tunes, written down from memory. Six shared six or seven notes in a row with something and were changed: two of those were turning into the same well-known piece of film music about small people with hairy feet. What is left in common is five notes or fewer.
 
 Aquatic Ambiance, Stickerbush Symphony and Tristram were compared too, with the rhythm as well as the notes. **Those three were also written down from memory**, as several guesses at each, because no transcription could be opened here. The guesses may be wrong. One bar of the way across matched one of the Stickerbush guesses for five notes, rhythm and all, and was changed. Nothing now shares more than four notes with them in the same rhythm, or five in another. That is a check against our memory and not against the records, so somebody who knows them well should still listen.
+
+
+
+● ./docs/TODO.md
+────────────────────────────────────────────────────
+# To do
+
+What is left, what nobody has checked, and what comes next. Take a line out when it is done. Why the game is the way it is belongs in [DESIGN.md](DESIGN.md), not here.
+
+## Nobody has checked
+
+Everything so far has been tested by bots and measured in Chromium on a computer.
+
+- [ ] **A real phone.** Are the buttons where your thumbs are? Can you feel the buzz when you press one? Does anything sit under a notch?
+- [ ] **How it runs on a phone.** Each frame takes a little longer to draw since the king was rebuilt: about 2 to 4 ms on the test machine, up from 2 to 3.
+- [ ] **Safari and Firefox.** The touch buttons take their colours from the wall with CSS relative colour, and older browsers get a plainer set that has never been looked at.
+- [ ] **A real gamepad.**
+- [ ] **A screen reader** on the menus and the source viewer.
+- [ ] **The music, by ear.** Is the wooden box counting four charming, or nagging? Is the last fight a groove, or too busy? `npm run qa:listen` makes recordings.
+- [ ] **A few strangers playing it.** The first fight was twice too hard for a person when the bots said it was fine.
+
+## To decide
+
+- [ ] **The touch buttons during his last words.** From _So it ends_ until the results they stay up, though they do almost nothing. They could fade, with pause left where it is, but it is right beside the ending, so ask Steven first.
+
+## Small things
+
+- [ ] Dash is hidden on the title on some very short phone windows, such as 375 by 553, to leave room for the links. It is always there in play.
+- [ ] At 320 wide, two of his road lines (_You can't follow me up here._ and _There is always farther._) find no room at the top and hang just above you.
+- [ ] In the source viewer on a phone, _Files_ goes back to the list, not to the file you followed an import from.
+- [ ] `npm audit` has warnings about the development tools. What ships with the game has none.
+
+## Showing it to people
+
+- [ ] A new trailer. The one in `raw_assets/branding` is of the game before it was rebuilt.
+- [ ] Look over the itch.io page: its pictures and description may be of the old game too.
+
+## Steam, later
+
+A suggestion, and nothing has been started.
+
+1. Polish what is here into the free demo. Don't stretch it.
+2. Watch strangers play it before building any more.
+3. More worlds, each with its own idea for the bells, its own minion and its own hazard.
+4. Time trials, and a harder second run.
+5. A proper save file. Progress and _Once more, then?_ are kept in the browser now.
 
 
 
