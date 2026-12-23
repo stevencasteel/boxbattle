@@ -113,7 +113,7 @@ export const MUTTERS = {
   /** One of his own points, sent home. */
   returned: ["That was mine.", "I know. I threw it.", "It's sharper than I remember."],
   /** Bounced on. */
-  drummed: ["I am not a step.", "Kindly use the floor.", "That's four times on the same place."],
+  drummed: ["I am not a step.", "Kindly use the floor.", "Always on the same place."],
   /** Thrown by a string. */
   strung: ["Put that down. It's tuned.", "Nobody plays it like that.", "It does throw rather well."],
 } as const satisfies Record<string, readonly string[]>;
