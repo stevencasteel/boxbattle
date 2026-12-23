@@ -3,9 +3,10 @@ import { Arena, OPEN_FLOOR, type Bell, type Slab, type Wheel } from "./arena";
 import { audio } from "./audio";
 import { Air } from "./air";
 import { Faces } from "./faces";
-import { BIRTH, COURTS, bodies, drop, perch, springIn, stepFoe, stings, struck, summon, type Foe } from "./foes";
+import { BIRTH, COURTS, bodies, drop, invite, perch, springIn, stepFoe, stings, struck, type Foe } from "./foes";
 import { Hazards } from "./hazards";
 import { Kin } from "./kin";
+import { Solids } from "./solids";
 import { orb, point, stepShot, type Shot } from "./shots";
 import { Fx } from "./fx";
 import { Input } from "./input";
@@ -121,6 +122,7 @@ export class Game {
   /** Everything that hangs is moved by this. */
   readonly air = new Air();
   readonly hazards = new Hazards(this);
+  readonly solids = new Solids(this);
   readonly kin = new Kin(this);
   readonly faces = new Faces(this);
   shots: Shot[] = [];
@@ -480,7 +482,7 @@ export class Game {
       this.owed = null;
       return;
     }
-    const busy = this.exposed || this.snapped < 2 || king.warning || king.pipes.length || this.word || this.silent < 3 || this.hushed < 9;
+    const busy = this.exposed || this.snapped < 2 || this.solids.grand.on || king.warning || king.pipes.length || this.word || this.silent < 3 || this.hushed < 9;
     if (busy || (this.scene !== "fight" && this.scene !== "path") || (!this.act && this.told < 3)) return;
     this.owed = null;
     this.muttered.add(owed.key);
@@ -559,6 +561,7 @@ export class Game {
     this.shots = this.shots.filter((s) => s.alive);
     this.foes = this.foes.filter((f) => f.alive);
     this.hazards.update(DT);
+    this.solids.update(DT);
     this.kin.update(DT);
     this.faces.update(DT);
     if (this.scene === "fight") this.muster();
@@ -711,7 +714,7 @@ export class Game {
   /** Stand on something, and what you have rung falls quiet again, the last of it first. */
   private mending(): void {
     const { hush } = this;
-    if (!hush || !this.player.ground || this.exposed || this.lit <= Math.min(this.kept, this.ward.n >> 1)) {
+    if (!hush || !this.player.ground || this.exposed || this.solids.grand.heavy || this.lit <= Math.min(this.kept, this.ward.n >> 1)) {
       this.rested = 0;
       return;
     }
@@ -779,7 +782,7 @@ export class Game {
     if (this.king.live && near(this.king.x, this.king.y, this.king.r * 0.9, b)) return true;
     if (this.foes.some((f) => f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r, b)))) return true;
     if (this.shots.some((s) => s.kind === "point" && s.mode !== "struck" && near(s.x, s.y, s.r, b))) return true;
-    return this.hazards.anythingIn(b) || this.arena.bells.some((c) => this.bellIn(c, b)) || this.arena.wheels.some((w) => near(w.x, w.y, w.r, b));
+    return this.hazards.anythingIn(b) || this.solids.anythingIn(b) || this.arena.bells.some((c) => this.bellIn(c, b)) || this.arena.wheels.some((w) => near(w.x, w.y, w.r, b));
   }
 
   private bellIn(c: Bell, b: Box): boolean {
@@ -880,7 +883,8 @@ export class Game {
     const shots = this.shots.filter((s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box));
 
     const drum = dir === "down" && !hitKing ? this.drumIn(box) : undefined;
-    const snag = this.hazards.strike(box, dir);
+    const solid = this.solids.strike(box, dir);
+    const snag = this.hazards.strike(box, dir) ?? solid;
 
     if (!hitKing && !foes.length && !met.length && !wheels.length && !shots.length && !drum && !snag) {
       // Thorns will hold you up, but they don't sing.
@@ -909,7 +913,7 @@ export class Game {
     ].filter((q) => q.i >= 0);
     const done = tolled.length > 0 && this.lit === n;
     // Before they are tired out by this one.
-    const give = foes.length ? Math.max(...foes.map((f) => springIn(f, dir))) : hitKing || wheels.length || shots.length || drum || snag || !bells.length ? 1 : Math.max(...bells.map((b) => this.spring(b)));
+    const give = foes.length ? Math.max(...foes.map((f) => springIn(f, dir))) : solid ? solid.give : hitKing || wheels.length || shots.length || drum || snag || !bells.length ? 1 : Math.max(...bells.map((b) => this.spring(b)));
     this.hum();
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
@@ -1133,6 +1137,26 @@ export class Game {
     this.pulse.fill(1);
   }
 
+  /** Every plate but one, knocked off him by something that wasn't you. The last is still yours to do. */
+  bare(): void {
+    if (this.scene !== "fight" || this.exposed) return;
+    const left = this.arena.bells.filter((b) => !b.going && b.marks.some((i) => !this.rung.includes(i)));
+    const { player: p, king } = this;
+    // The nearest, but not one that he is lying on.
+    const far = (b: Bell) => Math.hypot(b.x - p.x, b.y - p.y) + (Math.hypot(b.x - king.x, b.y - king.y) < 200 ? 600 : 0);
+    const last = left.sort((a, b) => a.nth - b.nth || far(a) - far(b))[0]?.marks.slice(-1)[0];
+    for (let i = 0; i < this.ward.n; i++) {
+      if (i === last || this.rung.includes(i)) continue;
+      this.rung.push(i);
+      this.pulse[i] = 1;
+      this.chip(i);
+    }
+    for (const b of left) if (b.count) b.beads = b.marks.filter((i) => !this.rung.includes(i)).length;
+    this.sung = this.ward.n - 1;
+    this.rested = 0;
+    this.hum();
+  }
+
   /** The last plate. For a few seconds he is only a king. */
   private breach(): void {
     const { fx, king, player: p, ward: w } = this;
@@ -1186,6 +1210,7 @@ export class Game {
    */
   private snap(out: number): void {
     const { fx, king, player: p } = this;
+    const bar = ACTS[this.act].hp;
     this.snapped = 0;
     // It is losing that makes him hurry, not how long you take about it.
     king.tempo += FIGHT.haste;
@@ -1193,6 +1218,7 @@ export class Game {
     this.clearShots();
     this.reshield(0.5);
     this.shield = 1;
+    if (!ACTS[this.act + 1] && this.hp <= bar) this.solids.grand.dare();
     king.roar(out + Math.PI);
     audio.roar();
     this.kin.cower(1.4);
@@ -1343,7 +1369,9 @@ export class Game {
     if (!this.exposed) for (const b of this.arena.bells) if (b.guard && !b.going && b.born >= 1 && !b.to && !this.foes.some((f) => f.bell === b)) perch(this, b);
     this.foeTimer -= DT;
     if (!court.waves.length || this.foeTimer > 0 || this.king.pipes.length || this.foes.some((f) => f.kind !== "crane")) return;
-    for (const call of court.waves[this.waveN]) summon(this, call);
+    // Nor anything while there is something of his still lying about.
+    if (this.solids.busy || this.solids.grand.due) return void (this.foeTimer = court.lull);
+    for (const call of court.waves[this.waveN]) invite(this, court, call);
     this.waveN = (this.waveN + 1) % court.waves.length;
     this.foeTimer = court.lull;
   }
@@ -1369,7 +1397,7 @@ export class Game {
     const into = thorn && { u: p.vy >= 0, d: p.vy <= 0, l: p.vx >= 0, r: p.vx <= 0 }[thorn.way];
     if (thorn && into && p.hurt(thorn.way === "l" ? p.x + 40 : thorn.way === "r" ? p.x - 40 : p.x, thorn.way === "u" ? p.y + 60 : thorn.way === "d" ? p.y - 60 : p.y)) return;
     if (king.live && !king.harmless && near(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
-    const bite = this.hazards.touch(box);
+    const bite = this.hazards.touch(box) ?? this.solids.touch(box);
     if (bite && p.hurt(bite.x, bite.y)) return;
     const pipe = king.pipeHits(box.x0, box.x1);
     if (pipe && p.hurt(p.x, p.y - 60)) return;
@@ -1388,6 +1416,7 @@ export class Game {
   private clearShots(): void {
     for (const s of this.shots) this.fx.burst(s.x, s.y, 2, RED, 200);
     this.shots.length = 0;
+    this.solids.dismiss();
     this.king.recall();
   }
 
@@ -1395,6 +1424,7 @@ export class Game {
   private clearFoes(): void {
     for (const f of this.foes) this.slay(f, -Math.PI / 2);
     this.foes.length = 0;
+    this.solids.finish();
   }
 
   // --- the way round ----------------------------------------------------------------------------------------------------
@@ -1651,7 +1681,7 @@ export class Game {
     this.arena.clear();
     this.shots.length = this.foes.length = 0;
     this.fx.clear();
-    for (const o of [this.air, this.hazards, this.kin, this.faces]) o.clear();
+    for (const o of [this.air, this.hazards, this.solids, this.kin, this.faces]) o.clear();
     this.gone.x = this.gone.y = this.saved = 0;
     this.king.quiet();
     this.king.here = this.king.live = false;
@@ -1907,6 +1937,7 @@ export class Game {
     yield* wait(0.65);
     yield* this.shut(true);
     this.shots.length = this.foes.length = 0;
+    this.solids.clear();
     this.fx.clear();
     arena.morph(layout, true);
     arena.hang(rack(wards[0], mood), true);

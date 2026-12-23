@@ -1298,6 +1298,74 @@ class Audio {
     if (i === 7) [0, 4, 8, 9, 13, 16].forEach((q, k) => this.pluck(tone(m, 41, q), t + 0.02 + k * 0.03, 0.36, this.lead, 1.8, 0.7));
   }
 
+  // --- what he folds, late on -------------------------------------------------------------------------------------
+
+  /** Seconds to the next steady beat that is at least `least` away. With no band, whenever suits you. */
+  untilBeat(least: number): number {
+    const t = this.now();
+    const { bpm, foot } = SCORE[this.mood];
+    const long = (60 / bpm / 4) * foot;
+    if (t === null || !this.playing) return Math.ceil(least / long) * long;
+    const next = this.nextStep + ((foot - (this.step % foot)) % foot) * this.sixteenth - t;
+    return next + Math.ceil((least - next) / long) * long;
+  }
+
+  /** A thumbnail down a crease, and the card clicking over: the `k`th of them, and each is higher. */
+  crease(k: number, x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.hiss("bandpass", 2300 + 260 * k, 2.6, 0.9, t, 0.012, 0.045, out, 3600 + 320 * k);
+    this.wood(this.deg(k, 1), t + 0.02, 0.42, 0.09, out);
+    this.edge(t + 0.02, 0.3, out);
+  }
+
+  /** An empty box going over on to its next side. */
+  tumble(x: number): void {
+    const t = this.once("tumble");
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.skin(this.chordal(BASS + 12), t, 0.55, 0.13, out);
+    this.card(t, 0.5, out, 210);
+    this.hiss("lowpass", 420, 0.7, 0.4, t, 0.002, 0.07, out);
+  }
+
+  /** All the air in it, let out; and the sides of it coming down flat. */
+  sigh(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.hiss("bandpass", 1900, 0.8, 1.1, t, 0.03, 0.42, out, 380);
+    this.osc("sine", this.deg(4, 1), t, 0.34, this.env(0.16, t, 0.04, 0.28, out), this.deg(0, 1), 0.3);
+    [0.13, 0.19, 0.24].forEach((d, i) => this.card(t + d, 0.5 - i * 0.1, out, 260 - i * 30));
+  }
+
+  /** Something that won't go. Every note of the chord and the one next door to it, cut up small; `u` is how badly. */
+  glitch(u: number, x: number): void {
+    const t = this.once("glitch");
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    [0, 2, 4, 7].forEach((d, i) => {
+      const f = this.deg(d, 1);
+      const at = t + i * 0.021;
+      this.osc("square", f, at, 0.07, this.env(0.07 + 0.05 * u, at, 0.001, 0.06, out), f * (1 + (i % 2 ? 0.06 : -0.05) * (1 + u)), 0.05);
+    });
+    this.hiss("bandpass", 5200, 5, 0.5 * u, t + 0.03, 0.001, 0.03, out, 1700);
+  }
+
+  /** And it doesn't. All of it, down a flight of stairs. */
+  collapse(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    for (let i = 0; i < 8; i++) {
+      const at = t + 0.055 * i + 0.012 * i * i;
+      this.wood(this.deg(9 - i, 0), at, 0.5 - i * 0.035, 0.11, out);
+      this.card(at, 0.55, out, 320 - i * 22);
+    }
+    this.hiss("bandpass", 1500, 0.7, 1.2, t + 0.1, 0.05, 0.7, out, 260);
+  }
+
   // --- paper, thread, and a bow ----------------------------------------------------------------------------------
 
   /** Paper: a few small dry noises where one long one would sound like the sea. */

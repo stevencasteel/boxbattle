@@ -10,6 +10,7 @@ import { hanging } from "./hanging";
 import { hazards, spikes, thorns, wheels } from "./hazards";
 import { player, slash } from "./hero";
 import { hud } from "./hud";
+import { hypercube } from "./hypercube";
 import { blob, halo, sheet, wander } from "./ink";
 import { drawOrgan } from "./instruments";
 import { kin } from "./kin";
@@ -18,6 +19,7 @@ import { TAU, clamp, disc, easeOut, lerp, type Ctx } from "./pen";
 import type { View } from "./plate";
 import { drawSheet, drawSky, fit, isDay, prepare, printNext, reprint, snap, type Look } from "./scenery";
 import { points, shots } from "./shots";
+import { solids, soon } from "./solids";
 import { slabs, trail } from "./stage";
 import { pipesOfWar, thread, warnings, whirl, wound } from "./warnings";
 import { word } from "./words";
@@ -52,6 +54,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   ctx.translate(-cx, -cy);
   const view: View = { x0: cx, y0: cy, x1: cx + SIZE, y1: cy + SIZE };
   warnings(ctx, g);
+  soon(ctx, g);
   // On the road he is a long way off, and running.
   const away = g.king.here && g.scene !== "turn" && !!g.road;
   if (away) king(ctx, g, alpha);
@@ -62,6 +65,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   hazards(ctx, g, view, alpha);
   bells(ctx, g, view);
   if (g.road && g.slips > 1) trail(ctx, g, view);
+  solids(ctx, g, alpha);
   for (const f of g.foes) foe(ctx, g, f, alpha);
   // His shots come out from under him.
   shots(ctx, g, alpha);
@@ -71,6 +75,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     whirl(ctx, g, alpha);
     wound(ctx, g, alpha);
     if (g.scene === "fight") shield(ctx, g, alpha);
+    hypercube(ctx, g, alpha);
   }
   kin(ctx, g, alpha);
   faces(ctx, g, alpha);

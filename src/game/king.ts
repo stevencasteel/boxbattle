@@ -279,7 +279,7 @@ export class King {
 
   /** Getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
-    return this.spent || this.darting > 0 || (this.g.exposed && this.free);
+    return this.spent || this.darting > 0 || this.g.solids.grand.on || (this.g.exposed && this.free);
   }
 
   /** Left alone for a moment. */

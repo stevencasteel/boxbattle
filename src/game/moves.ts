@@ -2,6 +2,7 @@ import type { King, Way } from "./king";
 import { ACTS, type Move } from "./acts";
 import { audio } from "./audio";
 import { fidget, recover } from "./manner";
+import { attempt } from "./hypercube";
 import { point, stake, wave, type Shot } from "./shots";
 import { wait, type Script } from "./script";
 import { DT, FLOOR, L, LANES, LANE_W, R, T, laneMid } from "./tuning";
@@ -31,6 +32,7 @@ const MOVES: Record<Move, (k: King) => Script> = {
   feint: (k) => feint(k),
   halo: (k) => halo(k),
   saw: (k) => saw(k),
+  hypercube: (k) => attempt(k),
 };
 
 /** What he does with himself, from when he is let go until he is stopped. */
@@ -49,6 +51,7 @@ export function* brain(k: King, first: boolean): Script {
       const others = (k.g.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== k.last);
       pick = others[Math.floor(k.g.rand() * others.length)] ?? pick;
     }
+    if (k.g.solids.grand.due) pick = "hypercube";
     first = false;
     k.last = pick;
     const next = k.manner.flows[pick];

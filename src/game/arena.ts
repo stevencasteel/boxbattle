@@ -274,7 +274,8 @@ export const OPEN_FLOOR: Layout = {
 
 const LEDGE_H = 14;
 
-const slab = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number): Slab => ({
+/** Any of it, still, and not hanging from anything. */
+export const slab = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number): Slab => ({
   id,
   solid,
   x,
