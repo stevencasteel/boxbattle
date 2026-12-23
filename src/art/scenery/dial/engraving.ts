@@ -10,10 +10,11 @@ import { isDay } from "@/art/scenery/tones";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
+import { SUN } from "@/game/tuning";
 import { COMMA, RADIUS, RIM, YOURS, angleOf, at, heartOf, type Corners } from "./shape";
 
 /** Half the width of the print. */
-export const HALF = RADIUS + 30;
+const HALF = RADIUS + 30;
 
 /** What a line on it looks like: the middle of it, and the edge that the light catches or doesn't. */
 export interface Line {
@@ -47,7 +48,7 @@ export function scratch(q: Ctx, l: Line, wide: number, alpha: number, trace: () 
   }
 }
 
-export function printDial(th: Theme, plan: DialPlan, scale: number): HTMLCanvasElement {
+function printDial(th: Theme, plan: DialPlan, scale: number): HTMLCanvasElement {
   const n = plan.corners;
   const l = lineOf(th, plan);
   const [c, q] = newCanvas(HALF * 2 * scale, HALF * 2 * scale);
@@ -71,6 +72,19 @@ export function printDial(th: Theme, plan: DialPlan, scale: number): HTMLCanvasE
   q.fillStyle = inkPattern(q, "worn");
   q.fillRect(0, 0, c.width, c.height);
   return c;
+}
+
+const printed = new Map<string, HTMLCanvasElement>();
+
+/** The still part of it, round the sun. Kept, because the sky is painted again whenever the sun gets smaller. */
+export function layDial(ctx: Ctx, th: Theme, plan: DialPlan, scale: number): void {
+  const key = [th.field, th.haze, th.slab, plan.corners, plan.on, scale].join();
+  let c = printed.get(key);
+  if (!c) {
+    if (printed.size > 3) printed.clear();
+    printed.set(key, (c = printDial(th, plan, scale)));
+  }
+  ctx.drawImage(c, SUN.x - HALF, SUN.y - HALF, HALF * 2, HALF * 2);
 }
 
 /** How far one end of the ring is from the other, in the end. */

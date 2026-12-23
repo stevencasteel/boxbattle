@@ -8,14 +8,13 @@ import type { Ctx } from "@/art/paper/pen";
 import { moveToSheet, type Viewpoint } from "@/art/scenery/parallax";
 import type { DialPlan } from "@/art/scenery/place";
 import { isDay } from "@/art/scenery/tones";
-import { printOf } from "@/art/scenery/prints";
 import { clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, mix, type RGB, type Theme } from "@/game/palette";
 import { SUN } from "@/game/tuning";
 import { cycleNow } from "./clock";
 import { duet } from "./duet";
-import { HALF, corner, lineOf, scratch, type Line } from "./engraving";
+import { corner, lineOf, scratch, type Line } from "./engraving";
 import { RADIUS, RIM, YOURS, at, starOf, type Corners } from "./shape";
 
 /** How much of his star there is, 0 to 1, and seconds since it was whole. */
@@ -47,9 +46,8 @@ export function drawDial(ctx: Ctx, g: Game, th: Theme, plan: DialPlan, v: Viewpo
   ctx.save();
   if (plan.on === "sky" || moveToSheet(ctx, th, plan.on, v)) {
     ctx.translate(SUN.x, SUN.y);
-    // It comes up after the place has.
+    // The rest of it is printed already. This comes up after the place has.
     ctx.globalAlpha = v.leaving ? clamp(1 - v.since * 2) : clamp((v.since - 0.5) / 1.2);
-    ctx.drawImage(printOf(th, "dial").img, -HALF, -HALF, HALF * 2, HALF * 2);
     // On the way home it is the two of you who draw it.
     const along = g.scene === "ending" ? 0 : g.scene === "home" && g.road ? g.road.along : 1;
     const settled = n === YOURS ? clamp((along - 0.86) / 0.1) : 1;

@@ -1,9 +1,11 @@
-/** The sky of a place, with the sun in it. */
+/** The sky of a place, with the sun in it, and the dial round the sun if that is where it is. */
 
 import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import { newCanvas, type Ctx } from "@/art/paper/pen";
+import { layDial } from "./dial/engraving";
+import { PLACES } from "./places";
 import { printOf } from "./prints";
 import { isDay } from "./tones";
 import { BONE, mix, type RGB, type Theme } from "@/game/palette";
@@ -43,6 +45,9 @@ export function drawSky(ctx: Ctx, th: Theme, r: number): void {
     s.q.drawImage(of, 0, 0);
     s.q.scale(of.width / SIZE, of.width / SIZE);
     sun(s.q, th, r);
+    // The sun gets smaller, and what is drawn round it doesn't.
+    const { dial } = PLACES.get(th)!;
+    if (dial.on === "sky") layDial(s.q, th, dial, of.width / SIZE);
   }
   ctx.drawImage(s.img, 0, 0, SIZE, SIZE);
 }
