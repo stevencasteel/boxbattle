@@ -53,15 +53,15 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
     ctx.fillRect(-c / 2, -c / 2, c, c * 0.09);
     ctx.fillRect(-c / 2, -c / 2, c * 0.07, c);
     // The more it is awake the more it fills the place, and the redder that gets.
-    const throb = g.stir * Math.max(0, 1 - (g.time - g.throbbed) / 0.5);
-    if (g.stir) {
-      ctx.fillStyle = css(RED, 0.16 * g.stir + 0.3 * throb);
+    const throb = g.sleeper.stir * Math.max(0, 1 - (g.time - g.sleeper.throbbed) / 0.5);
+    if (g.sleeper.stir) {
+      ctx.fillStyle = css(RED, 0.16 * g.sleeper.stir + 0.3 * throb);
       ctx.fillRect(-c / 2, -c / 2, c, c);
     }
     sleeper(
       ctx,
-      c * (1 + 0.3 * g.stir + 0.25 * throb),
-      g.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1),
+      c * (1 + 0.3 * g.sleeper.stir + 0.25 * throb),
+      g.sleeper.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1),
       g.player.x - b.x,
       g.player.y - b.y,
       save.wins > 0

@@ -1,4 +1,4 @@
-import type { Core, Game } from "@/game/game";
+import type { Game } from "@/game/game";
 import { DOWNWARD, EIGHT } from "@/game/game";
 import { FIGHTS } from "@/game/world/fights";
 import { OPEN_FLOOR } from "@/game/world/arena";
@@ -7,6 +7,7 @@ import { LAYER } from "@/game/king/transformation";
 import { BLOOD, RED, THEMES } from "@/game/palette";
 import { ROADS } from "@/game/world/roads";
 import { Player } from "@/game/player/player";
+import { Core, uncover } from "./core";
 import { WORDMARK } from "./wordmark";
 import { persist, save } from "@/game/save";
 import { wait, type Script } from "@/engine/script";
@@ -58,7 +59,7 @@ export function* intro(g: Game, x: number, y: number): Script {
   transformation.clear();
   g.speech.say(greeting(0), 1.9);
   yield* wait(1.1);
-  g.notes = 0;
+  g.run.notes = 0;
   g.engage(4);
 }
 
@@ -411,7 +412,7 @@ export function* collapse(g: Game): Script {
 /** Four of them, and four of you. */
 export function* ending(g: Game): Script {
   const { player: p, king, arena } = g;
-  if (!g.core) g.square(king.x, Math.min(king.y, 700));
+  if (!g.core) uncover(g, king.x, Math.min(king.y, 700));
   const c = g.core!;
   g.backdrop.change(THEMES.light, p.x, p.y);
   audio.still();
@@ -475,7 +476,7 @@ export function* asleep(g: Game): Script {
     yield;
   }
   g.core = null;
-  g.eye = 1;
+  g.sleeper.eye = 1;
   fx.ring(500, WORDMARK.eyeY, 20, 180, RED, 6, 0.5);
   fx.shake(4, 0, 1);
   for (const b of g.arena.bells) if (b.letter) b.sqV = 3.5;
@@ -506,7 +507,7 @@ export function* afterwards(g: Game): Script {
   for (const a of ["jump", "slash", "dash"] as const) input.take(a);
   while (!scene.next().done && !(save.wins && (input.take("jump") || input.take("slash") || input.take("dash")))) yield;
   g.core = g.gaze = null;
-  g.eye = 0;
+  g.sleeper.eye = 0;
   if (!companions.carton.you.in) {
     companions.clear();
     companions.carton.stand(330, 94, true);
@@ -528,27 +529,18 @@ export function* six(g: Game): Script {
   g.gaze = { x: box.x, y: FLOOR - 40 };
   yield* wait(0.35);
   // That is a noise he knows.
-  const c: Core = (g.core = {
-    x: 500,
-    y: WORDMARK.eyeY,
-    px: 500,
-    py: WORDMARK.eyeY,
-    vx: 0,
+  const c = (g.core = new Core(500, WORDMARK.eyeY, {
     vy: 0,
     sq: 1.3,
-    sqV: 0,
-    calm: 0,
     landed: true,
-    soft: false,
     open: 1,
     openTo: 1,
     blink: 2,
     lookX: -0.5,
     lookY: 0.8,
     size: 26,
-    to: null,
-  });
-  g.eye = 0;
+  }));
+  g.sleeper.eye = 0;
   audio.pop();
   // Not quite his whole height, or he would think he was going for a walk.
   yield* hop(c, 590, FLOOR - 20, 0.6, 90, 39.9);

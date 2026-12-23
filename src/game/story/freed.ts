@@ -106,7 +106,7 @@ export class Freed {
   /** This one has just been knocked back into shape. All of them, if there are several of it. */
   free(f: Minion): void {
     for (const [i, [x, y]] of bodies(f).entries()) {
-      this.g.saved++;
+      this.g.run.saved++;
       this.all.push({
         ...little(f.kind, { ...f, dolls: f.dolls.slice(i, i + 1) }, x, y),
         vx: Math.max(-200, Math.min(200, f.vx)) * 0.5,
@@ -121,7 +121,7 @@ export class Freed {
 
   /** The last side of the square, and everybody is walking home. Called once, as it is laid. */
   gather(): void {
-    const n = Math.min(HOME, this.g.saved);
+    const n = Math.min(HOME, this.g.run.saved);
     // They come in from the wings, a good way behind.
     this.all = Array.from({ length: n }, (_, i) => ({
       ...little(KINDS[i % KINDS.length], null, R + 40 + i * 24, FLOOR - HALF),

@@ -11,9 +11,13 @@ import { Freed } from "@/game/story/freed";
 import { Solids } from "@/game/court/solids";
 import { orb, point, stepShot, type Shot } from "@/game/court/shots";
 import { Backdrop } from "./backdrop";
+import { Bounds } from "./bounds";
 import { Camera } from "./camera";
 import { Clock } from "./clock";
+import { Run, type Result } from "./run";
 import { Speech } from "./speech";
+import { Core, uncover } from "@/game/story/core";
+import { Sleeper } from "@/game/story/sleeper";
 import { Fx } from "./fx";
 import { Input } from "@/game/player/input";
 import { King } from "@/game/king/king";
@@ -21,7 +25,7 @@ import { BONE, BLOOD, RED, THEMES, type RGB } from "./palette";
 import { ROADS, tally, type Lock, type RoadPlan } from "@/game/world/roads";
 import { Shield } from "@/game/king/shield";
 import { Player, type Dir } from "@/game/player/player";
-import { nextOf, persist, save } from "./save";
+import { nextOf, save } from "./save";
 import { asleep, change, collapse, corner, ending, flee, intro } from "@/game/story/scenes";
 import { inBox, type Box } from "@/engine/shapes";
 import type { Mood } from "@/audio/score";
@@ -42,12 +46,9 @@ import {
   PHASES,
   PLAYER,
   PHRASE,
-  R,
   REST,
   SIZE,
-  SPIKE_Y,
   SUN,
-  T,
 } from "./tuning";
 import { LEFT, NUMBER, PETALS, perNote, rack, spots, ward, type At, type Ward } from "@/game/world/wards";
 import { WORDMARK } from "@/game/story/wordmark";
@@ -56,39 +57,6 @@ import { AFTER_FALL, ON_THE_ROAD, ROAD_AGAIN } from "@/game/story/words";
 
 /** `turn` is everything between a phrase and whatever comes after it: he is talking, you can't be hurt. */
 export type Scene = "title" | "intro" | "fight" | "turn" | "road" | "dead" | "ending" | "home" | "done";
-
-export interface Result {
-  time: number;
-  deaths: number;
-  notes: number;
-  best: number;
-  record: boolean;
-  first: boolean;
-}
-
-export interface Core {
-  x: number;
-  y: number;
-  px: number;
-  py: number;
-  vy: number;
-  sq: number;
-  sqV: number;
-  calm: number;
-  landed: boolean;
-  /** His eyes, which are the same as yours. */
-  open: number;
-  openTo: number;
-  blink: number;
-  lookX: number;
-  lookY: number;
-  vx: number;
-  /** A step rather than a landing. */
-  soft: boolean;
-  size: number;
-  /** Somewhere to be, other than beside you. */
-  to: number | null;
-}
 
 /** Where on the way round we are, when we are not at a corner. */
 export interface Journey {
@@ -126,6 +94,9 @@ export class Game {
   readonly cam = new Camera(this);
   readonly backdrop = new Backdrop(this);
   readonly speech = new Speech(this);
+  readonly bounds = new Bounds();
+  readonly sleeper = new Sleeper(this);
+  run = new Run();
   readonly dice = new Dice(1);
   readonly fx = new Fx();
   readonly arena = new Arena();
@@ -198,7 +169,6 @@ export class Game {
   blaze = 0;
 
   time = 0;
-  run = 0;
   /** Which phrase we are on. */
   fight = 0;
   road: Journey | null = null;
@@ -210,31 +180,16 @@ export class Game {
   private shedMarks: readonly (readonly number[])[] = [];
   /** The road is still lying about, just out of the window. */
   private littered = false;
-  /** The edges of what can be reached, and how deep the thorns lie. */
-  bounds = { l: L, r: R, t: T, bed: SPIKE_Y };
-  /** How far out the thorns at the bottom are, 0 to 1. */
-  rise = 0;
-  /** And where, even after they have gone. */
-  thorny: number = SPIKE_Y;
   deaths = 0;
   private deathsHere = 0;
   /** Slips on this stretch of road. After a couple, it shows you the way. */
   slips = 0;
   /** Every note struck this run. */
   notes = 0;
-  /** How many of his court have been knocked back into shape. */
-  saved = 0;
   private foeTimer = 0;
   private waveN = 0;
   /** Lane shutters for the retry: 0 open, 1 shut. */
   shutter = 0;
-  /** The title's eye: 0 closed, 1 open. */
-  eye = 0;
-  /** How badly it wants out of there, 0 to 1: more for every letter struck. And how far through a heartbeat it is. */
-  stir = 0;
-  private throb = 0;
-  throbbed = -9;
-  private idle = 0;
   /** The king with everything taken off him. */
   core: Core | null = null;
   /** When both of them are looking at the same thing. */
@@ -434,7 +389,7 @@ export class Game {
     this.time += DT;
     this.snapped += DT;
     this.wind.update(DT);
-    if (this.scene === "fight" || this.scene === "road") this.run += DT;
+    if (this.scene === "fight" || this.scene === "road") this.run.time += DT;
     this.input.tick();
     this.show?.next();
     this.arena.update(DT);
@@ -466,7 +421,7 @@ export class Game {
     this.cam.update();
     this.afterCam();
     this.stepFlyers();
-    this.stepCore();
+    this.core?.update(this);
     this.fx.update(DT);
 
     this.blaze = Math.max(0, this.blaze - DT);
@@ -478,14 +433,12 @@ export class Game {
       this.hoist();
     }
     this.lights();
-    if (this.bounds.bed < Infinity) this.thorny = this.bounds.bed;
-    const out = this.bounds.bed < Infinity && this.scene !== "title" && this.scene !== "done" ? 1 : 0;
-    this.rise += (out - this.rise) * (1 - Math.exp(-5 * DT));
+    this.bounds.update(this.scene);
     for (const q of this.quakes) q.t += DT;
     this.quakes = this.quakes.filter((q) => q.t < 0.8);
     this.backdrop.update();
     this.speech.update();
-    if (this.scene === "title") this.wakeful();
+    if (this.scene === "title") this.sleeper.update();
     for (const s of this.fx.streaks) {
       if (this.player.dashing) {
         s.x1 = this.player.x;
@@ -493,30 +446,6 @@ export class Game {
         s.life = 1;
       }
     }
-  }
-
-  /**
-   * The thing in the O. Every letter struck wakes it a little more, and once it is awake it looks at you, and
-   * strains, and shakes the O it is in. Leave it alone long enough and it stirs by itself.
-   */
-  private wakeful(): void {
-    this.idle += DT;
-    if (this.idle > 9 && this.stir < 0.5) this.stir += DT * 0.4;
-    const { stir } = this;
-    this.eye += ((stir ? 0.4 + 0.6 * stir : 0) - this.eye) * Math.min(1, 8 * DT);
-    const o = this.arena.bells.find((b) => b.letter === "O");
-    if (!o || stir < 0.3) return;
-    if (stir >= 1) o.av += (Math.random() - 0.5) * 1.1;
-    const was = this.throb;
-    this.throb = (was + DT * (0.35 + 0.75 * stir)) % 1;
-    if (this.throb >= was) return;
-    this.throbbed = this.time;
-    o.sqV -= 2 + 2.6 * stir;
-    o.av += (o.x > this.player.x ? -1 : 1) * 1.5 * stir;
-    // The ones next to it feel that.
-    for (const b of this.arena.bells) if (b !== o && Math.hypot(b.x - o.x, b.y - o.y) < 200) b.av += Math.sign(b.x - o.x) * 0.7 * stir;
-    this.fx.shake(2.4 * stir);
-    audio.land(0.4 + 0.6 * stir);
   }
 
   /** The clock on him: his plates are coming back, and when the last of them does he is shut. */
@@ -940,8 +869,8 @@ export class Game {
         this.mend();
       }
     }
-    if (this.scene === "title" && bells.length) this.stir = Math.min(1, this.stir + 0.34);
-    if ((this.scene === "done" || (this.scene === "title" && this.stir > 0.6)) && bells.some((b) => b.letter === "O")) this.begin();
+    if (this.scene === "title" && bells.length) this.sleeper.nudge();
+    if ((this.scene === "done" || (this.scene === "title" && this.sleeper.stir > 0.6)) && bells.some((b) => b.letter === "O")) this.begin();
     return true;
   }
 
@@ -951,7 +880,7 @@ export class Game {
    */
   private sound(tolled: boolean, b: Bell | undefined, give: number, x: number): void {
     if (!tolled && !b) return;
-    this.notes++;
+    this.run.notes++;
     // With nothing left to open they just go on up, for the way out.
     const n = b && !b.marks.length ? PHRASE : this.ward.n;
     const fresh = tolled ? !b || b.tone < 0 || b.marks.length > 1 : b!.tone < 0;
@@ -1464,7 +1393,7 @@ export class Game {
   /** Open the frame on one side, and put a road there. */
   lay(side: number): void {
     const path = ROADS[side];
-    const { dx, dy, long } = path;
+    const { long } = path;
     // The sheets of the scenery only come round again every four thousand. No corner has any that go by, so
     // that is where to begin again from nothing.
     if (side < 3) this.cam.gone.x = this.cam.gone.y = 0;
@@ -1482,12 +1411,7 @@ export class Game {
     if (side === 3) this.arena.stand(WORDMARK.letters, -long, "next");
     if (side === 3) this.freed.gather();
     this.road = { plan: path, side, leg: 0 };
-    this.bounds = {
-      l: L + Math.min(0, dx * long),
-      r: R + Math.max(0, dx * long),
-      t: T + Math.min(0, dy * long),
-      bed: side < 2 ? SPIKE_Y : Infinity,
-    };
+    this.bounds.along(path, side < 2);
     this.shedN = this.slips = 0;
     this.chain = this.blaze = this.open = this.shield = 0;
     this.raise(path.locks[0].ward, path.mood);
@@ -1590,43 +1514,12 @@ export class Game {
       else if (layer === "tin") audio.tin(king.x - this.cam.x);
       else audio.glass(this.shedN);
       this.shedN++;
-    } else if (!next) this.square(king.x, king.y);
+    } else if (!next) uncover(this, king.x, king.y);
   }
 
   /** How fast anything can fall here. On the way down there is time to look around. */
   get falling(): number {
     return this.road?.side === 2 ? 520 : PLAYER.maxFall;
-  }
-
-  /** What is left when you take everything off. */
-  square(x: number, y: number): void {
-    const { king, fx } = this;
-    fx.ring(x, y, 20, 260, RED, 8, 0.6);
-    fx.burst(x, y, 12, RED, 340);
-    king.here = false;
-    king.awe = 0;
-    this.transformation.clear();
-    this.core = {
-      x,
-      y,
-      px: x,
-      py: y,
-      vx: 0,
-      vy: 200,
-      sq: 0.5,
-      sqV: 0,
-      calm: 0,
-      landed: false,
-      soft: false,
-      open: 0,
-      openTo: 0,
-      blink: 3,
-      lookX: 0,
-      lookY: 0.4,
-      size: 40,
-      to: null,
-    };
-    audio.pop();
   }
 
   private arrive(r: Journey): void {
@@ -1635,7 +1528,7 @@ export class Game {
     this.road = null;
     this.stop = r.side + 1;
     this.littered = true;
-    this.bounds = { l: L, r: R, t: T, bed: r.side < 2 ? SPIKE_Y : Infinity };
+    this.bounds.corner(r.side < 2);
     this.shots.length = 0;
     this.workshop.clear();
     if (r.side < 2) {
@@ -1699,7 +1592,7 @@ export class Game {
     this.backdrop.sun = SUN.near;
     this.player.place(OPEN_FLOOR.start.x, OPEN_FLOOR.start.y);
     this.player.edges = [true, true, true, true];
-    this.eye = this.stir = this.idle = this.throb = 0;
+    this.sleeper.clear();
     if (save.wins) this.companions.carton.stand(884, 58, false);
     audio.enter("title");
     this.go("title");
@@ -1711,7 +1604,7 @@ export class Game {
     this.fx.clear();
     for (const o of [this.wind, this.hazards, this.solids, this.freed, this.companions, this.plates, this.workshop, this.transformation])
       o.clear();
-    this.saved = 0;
+    this.run = new Run();
     this.king.quiet();
     this.king.here = this.king.live = false;
     this.backdrop.clear();
@@ -1721,8 +1614,8 @@ export class Game {
     this.road = null;
     this.littered = false;
     this.cam.clear();
-    this.bounds = { l: L, r: R, t: T, bed: SPIKE_Y };
-    this.rise = 0;
+    this.bounds.corner(true);
+    this.bounds.rise = 0;
     this.fight = this.stop = this.kept = this.shedN = 0;
     this.taught = this.ebbed = this.counted = this.breaking = false;
     this.drain = 0;
@@ -1732,7 +1625,7 @@ export class Game {
     this.snapped = 99;
     this.waveN = 0;
     this.chain = this.blaze = 0;
-    this.run = this.deaths = this.deathsHere = this.notes = 0;
+    this.deathsHere = 0;
     this.shutter = 0;
     this.clock.reset();
     this.result = null;
@@ -1802,74 +1695,9 @@ export class Game {
     this.dust(box.x, FLOOR - 90, 4);
   }
 
-  private stepCore(): void {
-    const c = this.core;
-    if (!c) return;
-    const { player: p, fx } = this;
-    c.px = c.x;
-    c.py = c.y;
-    c.sqV += ((1 - c.sq) * 300 - c.sqV * 13) * DT;
-    c.sq = Math.max(0.4, c.sq + c.sqV * DT);
-    if (c.calm > 0) c.calm = Math.min(1, c.calm + DT * 0.3);
-    c.blink -= DT;
-    if (c.blink < -0.11) c.blink = 1.8 + Math.random() * 3;
-    c.open += ((c.blink < 0 ? 0.1 : c.openTo) - c.open) * Math.min(1, (c.openTo && c.open < 0.7 && c.blink > 0 ? 7 : 26) * DT);
-    const at = this.gaze ?? (this.scene === "home" ? (Math.sin(this.time * 0.7) > 0.2 ? p : this.backdrop.sunAt) : null);
-    if (at) {
-      const d = Math.hypot(at.x - c.x, at.y - c.y) || 1;
-      c.lookX += ((at.x - c.x) / d - c.lookX) * 10 * DT;
-      c.lookY += ((at.y - c.y) / d - c.lookY) * 10 * DT;
-    }
-    const floor = FLOOR - 20 + (this.road?.side === 2 ? this.road.plan.long : 0);
-    if (this.scene === "home" && c.size === 40) {
-      // He keeps up. He is out of practice.
-      const want = c.to ?? p.x + 78;
-      c.vx += (Math.max(-390, Math.min(390, (want - c.x) * 5)) - c.vx) * 9 * DT;
-      c.x += c.vx * DT;
-      if (c.landed && Math.abs(c.vx) > 60) {
-        const eager = p.airborne && this.chain > 1;
-        c.landed = false;
-        c.soft = !eager;
-        c.vy = eager ? -470 : -150;
-        c.sqV = 2.4;
-      }
-    }
-    if (c.landed) {
-      // Two squares can stand together, but not in the same place.
-      const dx = p.x - c.x;
-      if (this.scene !== "home" && p.y > floor - 38 && Math.abs(dx) < 52) {
-        p.x = c.x + (dx < 0 ? -52 : 52);
-        p.vx = 0;
-      }
-      return;
-    }
-    // On the way down he stays just ahead of you.
-    c.vy = this.road?.side === 2 ? Math.max(200, Math.min(1000, (p.y + 430 - c.y) * 5)) : c.vy + 1100 * DT;
-    c.y += c.vy * DT;
-    if (c.y < floor) return;
-    c.y = floor;
-    if (!c.soft && c.vy > 190) {
-      c.sq = 0.58;
-      c.sqV = 0;
-      fx.shake(4, 0, 1);
-      audio.thud();
-      this.dust(c.x, floor + 20, 8);
-      if (this.scene !== "home") {
-        c.vy *= -0.28;
-        return;
-      }
-    }
-    c.sqV = Math.min(c.sqV, -2);
-    c.landed = true;
-  }
-
+  /** The last word has been said. */
   finish(): void {
-    const record = !save.unbreakable && (save.bestTime === null || this.run < save.bestTime);
-    const first = save.wins === 0;
-    save.wins++;
-    if (record) save.bestTime = this.run;
-    persist();
-    this.result = { time: this.run, deaths: this.deaths, notes: this.notes, best: save.bestTime ?? this.run, record, first };
+    this.result = this.run.finish();
     audio.enter("title");
     this.go("done");
   }
@@ -1924,7 +1752,7 @@ export class Game {
   private shatter(quick = false): void {
     const { player: p, fx } = this;
     p.dead = true;
-    this.deaths++;
+    this.run.falls++;
     this.deathsHere++;
     this.dropChain();
     audio.shatter();
@@ -2000,7 +1828,7 @@ export class Game {
     this.reset();
     this.fight = i;
     this.stop = act.corner;
-    this.rise = 1;
+    this.bounds.rise = 1;
     this.raise(this.guardWard, act.mood, true);
     this.backdrop.set(act.theme);
     this.arena.morph(act.layout, true);

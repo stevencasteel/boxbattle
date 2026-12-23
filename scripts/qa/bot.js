@@ -200,8 +200,8 @@ window.makeBot = (skill = 1) => {
         else if (hy < -hr) held.push("up");
       }
     }
-    if (g.notes + g.chain !== last) {
-      last = g.notes + g.chain;
+    if (g.run.notes + g.chain !== last) {
+      last = g.run.notes + g.chain;
       aim = off();
     }
     if (dodge && dash <= 0) {

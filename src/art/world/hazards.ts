@@ -41,9 +41,9 @@ function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0): void {
 
 /** The thorns along the bottom of everything. */
 export function spikes(ctx: Ctx, g: Game, v: View): void {
-  if (g.rise < 0.01) return;
+  if (g.bounds.rise < 0.01) return;
   const { theme: th } = g.backdrop;
-  const y = g.thorny + (1 - g.rise) * 90;
+  const y = g.bounds.thorny + (1 - g.bounds.rise) * 90;
   if (y - 20 > v.y1) return;
   const first = Math.floor((v.x0 + L) / 23);
   // Another row behind, out of the light.

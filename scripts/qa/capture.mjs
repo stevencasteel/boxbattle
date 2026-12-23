@@ -155,9 +155,9 @@ const SCENES = {
   "21-results": () => {
     window.qa.landed();
     const { step, game: g } = window.__BOX__;
-    g.run = 291.4;
-    g.deaths = 3;
-    g.notes = 164;
+    g.run.time = 291.4;
+    g.run.falls = 3;
+    g.run.notes = 164;
     for (let i = 0; i < 6000 && g.scene !== "done"; i++) step(1, g.scene === "home" ? (g.road ? ["left"] : []) : window.qa.beside(), false);
     step(1);
   },

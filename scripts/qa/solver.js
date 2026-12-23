@@ -14,7 +14,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
   const ACTIONS = ["left", "right", "up", "down", "jump", "slash", "dash"];
 
   // Everything a tick can change, copied by hand.
-  const copy = (o) => ({ ...o });
+  const copy = (o) => Object.assign(Object.create(Object.getPrototypeOf(o)), o);
   const save = () => {
     const q = {};
     for (const k of Object.keys(p)) if (k !== "g" && typeof p[k] !== "function") q[k] = p[k];
@@ -47,8 +47,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       rung: [...g.rung],
       organ: g.organ,
       time: g.time,
-      run: g.run,
-      notes: g.notes,
+      run: copy(g.run),
       sparks: g.backdrop.sparks,
       buffer: copy(input.buffer),
       held: copy(input.held),
@@ -84,8 +83,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.rung = [...s.rung];
     g.organ = s.organ;
     g.time = s.time;
-    g.run = s.run;
-    g.notes = s.notes;
+    Object.assign(g.run, s.run);
     g.backdrop.sparks = s.sparks;
     for (const k of ["buffer", "held", "latched", "scripted"]) Object.assign(input[k], s[k]);
     g.clock.hold = 0;
