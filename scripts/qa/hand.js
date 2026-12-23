@@ -16,7 +16,8 @@ window.HANDS = {
 /**
  * `route` is what a person would mean to do: bells and saws to bounce on, points to go round, orbs to pick
  * from, floors to break, a ledge to finish on. Anything with `needs` is shut to begin with, so they stay on
- * whatever they are on until it isn't. Returns how many of `tries` got there, and where the rest came to grief.
+ * whatever they are on until it isn't, and the same with `go`, which says whether now is a good moment for
+ * something that moves. A string is somewhere to land and wait. Returns how many of `tries` got there, and where the rest came to grief.
  */
 window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit = 40 }) => {
   const { game: g } = window.__BOX__;
@@ -71,7 +72,48 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         next();
         continue;
       }
+      if (p.string) {
+        // It does the rest by itself. They only have to know where they are going next.
+        if (goal.string) at++;
+        next();
+        press = null;
+        jumpFor = downFor = 0;
+        doubled = false;
+        tick([]);
+        continue;
+      }
+      if (goal.lands && p.ground && Math.abs(p.y + 20 - goal.y) < 20 && Math.abs(p.x - goal.x) < goal.lands) {
+        at++;
+        next();
+        idle = 6 + rnd() * 14;
+        continue;
+      }
+      if (goal.lure !== undefined) {
+        // Stand there until it has made up its mind, get out from under it, and then it is a way down.
+        const it = g.hazards.punches[goal.lure];
+        if (p.y > goal.y + 30) {
+          at++;
+          next();
+          continue;
+        }
+        seen.push([p.x, p.vx, it.mode, it.x]);
+        const [x, vx, mode, px] = seen[Math.max(0, seen.length - 1 - Math.round(H.delay * 60))];
+        const hole = !g.arena.slabs.some((b) => b.id === "sheet" && Math.abs(b.y - goal.y) < 5 && b.x < px && b.x + b.w > px) && it.mode !== "down";
+        const side = x < 240 ? 1 : x > goal.x + 150 ? -1 : x + vx * 0.1 < px ? -1 : 1;
+        const to = (hole ? px : mode === "warn" || mode === "down" ? px + side * 140 : goal.x) + aim * 0.5;
+        const off = to - x - vx * H.delay;
+        // Far enough is far enough.
+        const clear = !hole && (mode === "warn" || mode === "down") && Math.abs(x - px) > 95;
+        tick(p.ground && !clear && Math.abs(off) > (hole ? 12 : 40) ? [off > 0 ? "right" : "left"] : []);
+        continue;
+      }
       let spot = goal.wheel !== undefined ? g.arena.wheels[goal.wheel] : goal;
+      if (goal.back !== undefined) {
+        // Wherever the upper of the two blades is now.
+        const it = g.hazards.shears[goal.back];
+        const tips = [it.tip(-1), it.tip(1)].map(([x, y]) => it.at.y + ((y - it.at.y) * (goal.x - it.at.x)) / (x - it.at.x));
+        spot = { x: goal.x, y: Math.min(...tips) };
+      }
       if (goal.orbs) {
         // Pick one that will be a bit further on by the time they come down, and stay with it.
         if (!orb?.alive || (orb.x - p.x) * path.dx < -90) {
@@ -98,7 +140,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
       if (idle > 0) idle--;
       else if (Math.abs(gap) > 12 + brake) hold.push(gap > 0 ? "right" : "left");
 
-      const top = goal.ledge ? spot.y - 48 : spot.y - 62;
+      const top = goal.ledge || goal.string ? spot.y - 48 : spot.y - 62;
       const lift = (v) => (v * v) / (2 * 2600);
       if (goal.drum && !floorAt(goal)) {
         at++;
@@ -124,12 +166,12 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
       if (!p.ground) {
         // At the top of the arc, and not going to make it, up or along: jump again.
         const fall = Math.sqrt((2 * Math.max(0, top - p.y)) / 2600) + 0.08;
-        const short = !goal.drop && (p.y - (p.vy < 0 ? lift(p.vy) : 0) > top + 24 || Math.abs(spot.x - p.x) - 50 > 400 * fall);
+        const short = !goal.drop && !p.flung && (p.y - (p.vy < 0 ? lift(p.vy) : 0) > top + 24 || Math.abs(spot.x - p.x) - 50 > 400 * fall);
         if (!doubled && short && p.vy > -90 && p.vy < 260 && !press && !goal.hop) {
           press = { a: "jump", in: Math.abs(bell()) * H.press * 60 };
           doubled = true;
         }
-        const bouncy = !goal.ledge && !goal.via && !goal.drop;
+        const bouncy = !goal.ledge && !goal.string && !goal.via && !goal.drop;
         const under = spot.y - p.y;
         // They swing when the end of the blade gets there.
         const when = 88 + p.vy * slip;
@@ -148,7 +190,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         jumpFor--;
       }
       if (downFor > 0) {
-        hold.push("down");
+        if (!p.ground) hold.push("down");
         downFor--;
       }
       const { chain } = g;
@@ -164,8 +206,19 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
           continue;
         }
         const hop = route[at + 1];
+        // Still shut, and there is one back there that is still bright.
+        const missed = hop?.needs && !g.arena.opened.has(hop.needs) ? route.findIndex((q, i) => i < at && bellAt(q)?.marks.some((m) => !g.rung.includes(m))) : -1;
+        if (missed >= 0) {
+          at = missed;
+          next();
+          continue;
+        }
         if ((hop?.needs && !g.arena.opened.has(hop.needs)) || (goal.drum && floorAt(goal)) || (goal.beads && bellAt(goal)?.beads > 0)) {
           next();
+          continue;
+        }
+        if (hop?.go && waited < 9 && !hop.go(g)) {
+          waited++;
           continue;
         }
         // Something in the way of the next one: stay on this one and let it pass.

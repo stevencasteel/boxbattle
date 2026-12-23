@@ -15,7 +15,7 @@ const { page, errors, close } = await open();
 let failed = true;
 try {
   const only = ["up", "right", "down"].indexOf(arg("road", ""));
-  const jobs = [[0, 5], [1, 3], [2, 3]].filter(([side]) => only < 0 || side === only).flatMap(([side, legs]) => Array.from({ length: legs }, (_, leg) => [side, leg]));
+  const jobs = [[0, 7], [1, 5], [2, 4]].filter(([side]) => only < 0 || side === only).flatMap(([side, legs]) => Array.from({ length: legs }, (_, leg) => [side, leg]));
   const found = await Promise.all(
     jobs.map(async ([side, leg]) => {
       const p = await page();
@@ -34,7 +34,7 @@ try {
           const here = (q) => { const d = (q.x + (q.w ?? 0) / 2) * dx + q.y * dy; return d < ends[leg] && d > (leg ? ends[leg - 1] : -Infinity); };
           const marks = [...g.arena.bells.filter((b) => b.of === "road"), ...g.arena.slabs.filter((s) => s.of === "road"), ...(g.road.path.shed ?? []).map((q, i) => ({ ...q, marks: g.shedMarks[i] }))].filter((q) => q.marks.length && here(q)).flatMap((q) => q.marks);
           const paired = marks.length === n && new Set(marks).size === n;
-          const fast = window.solve();
+          const fast = window.solve({ beam: 110 });
           const slow = window.solve({ hold: 12, dash: false, beam: 160, limit: 200 });
           return { leg, shapes: n, bells: marks.length, paired, best: fast.seconds, notes: fast.pogos, unhurried: slow.seconds, "unhurried notes": slow.pogos, stuck: fast.ok && slow.ok ? "" : `${fast.farthest}, ${slow.farthest}` };
         },

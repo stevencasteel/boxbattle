@@ -1,10 +1,13 @@
 import type { Game } from "../game";
-import { BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "../palette";
+import { PAGE, PUNCH, type Page, type Punch, type Shears } from "../hazards";
+import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "../palette";
 import { THORN } from "../path";
+import type { Box } from "../player";
 import { L, SIZE } from "../tuning";
-import { ink } from "./ink";
+import { box, cut, ink, over } from "./ink";
 import { TAU, clamp, disc, lerp, type Ctx } from "./pen";
 import { hash, seen, type View } from "./plate";
+import { strings } from "./strings";
 
 /** Everything red that was here before you were. */
 
@@ -168,5 +171,272 @@ export function wheels(ctx: Ctx, g: Game, v: View, alpha: number): void {
 
 // --- things that move ----------------------------------------------------------------------------------------------
 
-/** Blades, presses, needles, strings: whatever g.hazards has. Drawn between the ledges and the bells. */
-export function hazards(_ctx: Ctx, _g: Game, _v: View, _alpha: number): void {}
+/**
+ * They are all made the same way, so that you can tell which end bites without being told: red card with a
+ * point to it, dark as blood underneath, and what holds it, or turns it, is cut from the same card as the walls.
+ */
+const BRIGHT = mix(RED, BONE, 0.4);
+
+/** Card in the colours of the place: handles, posts and rivets. None of it hurts. */
+function fitting(ctx: Ctx, th: Theme, k = 0): void {
+  ink(ctx, mix(mix(th.slab, th.haze, 0.25), th.wall, k), 0.4);
+}
+
+function page(ctx: Ctx, g: Game, p: Page): void {
+  const { theme: th } = g;
+  const { x0, x1, y0 } = p.span;
+  const [w, y] = [x1 - x0, y0 + PAGE.thorns + PAGE.h / 2];
+  // It hangs from whichever wall is nearer.
+  const left = x0 < 500;
+  const u = clamp(p.t / PAGE.turn);
+  // Half way over you see the whole of it. It goes a bit too far, and comes back.
+  const a = Math.PI * (u < 1 ? u * u * (3 - 2 * u) : 1);
+  const wag = p.t < PAGE.turn ? 0 : Math.exp(-6 * (p.t - PAGE.turn)) * Math.sin((p.t - PAGE.turn) * 24) * 0.05;
+  const up = p.thorny ? -Math.cos(a) : Math.cos(a);
+  const h = PAGE.h + Math.sin(a) * 52;
+  ctx.save();
+  ctx.translate(left ? x0 : x1, y + p.dip);
+  ctx.rotate((left ? 1 : -1) * (wag + p.dip * 0.0016));
+  const from = left ? 0 : -w;
+  ctx.fillStyle = "rgb(0 0 0 / .28)";
+  ctx.fillRect(from + 8, -h / 2 + 13, w, h);
+  // `up` is 1 with the thorns on top, -1 with them underneath.
+  ctx.save();
+  ctx.translate(left ? from : 0, 0);
+  if (up < 0) ctx.rotate(Math.PI);
+  else ctx.translate(left ? 0 : -w, 0);
+  ctx.translate(left && up < 0 ? -w : 0, -h / 2 + 2);
+  row(ctx, th, w, Math.max(5, Math.abs(up) * (PAGE.thorns + 4)), w + p.span.y0);
+  ctx.restore();
+  ctx.beginPath();
+  cut(ctx, box(from, -h / 2, w, h), 1.4, x0 * 0.01 + 3);
+  ink(ctx, mix(th.slab, th.haze, 0.2 + 0.25 * Math.sin(a)), 0.4);
+  if (h > PAGE.h + 4) {
+    // The side the thorns grow out of goes by.
+    ctx.beginPath();
+    ctx.rect(from + 14, -h / 2 + 8, w - 28, h - 16);
+    ctx.fillStyle = css(mix(RED, BLOOD, 0.5), 0.6 * Math.sin(a));
+    ctx.fill();
+    over(ctx, "shade", 0.4);
+  }
+  // The card side has the bright line on it that means you can stand there; the other is red to the root.
+  const lip = (up < 0 ? -1 : 1) * (h / 2 - 2);
+  ctx.fillStyle = css(mix(th.slab, th.edge, clamp(0.55 - up)));
+  ctx.fillRect(from - 1, lip - 2.2, w + 2, 4.6);
+  ctx.fillStyle = css(th.spike);
+  ctx.fillRect(from + 4, -lip - 2, w - 8, 4);
+  ctx.restore();
+  // The rod it turns on, and the rings.
+  const edge = left ? x0 : x1;
+  const inward = left ? 1 : -1;
+  for (const d of [22, 46]) {
+    ctx.beginPath();
+    ctx.ellipse(edge + inward * d, y + p.dip * 0.4, 6, 17 + Math.sin(a) * 18, 0, 0, TAU);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = css(mix(th.wall, INK, 0.3), 0.8);
+    ctx.stroke();
+    ctx.lineWidth = 3.6;
+    ctx.strokeStyle = css(mix(th.haze, BONE, 0.45));
+    ctx.stroke();
+  }
+}
+
+/** One blade of the two, from the rivet along x, with its edge towards +y. */
+function blade(ctx: Ctx, len: number, color: RGB, edge: RGB): void {
+  ctx.beginPath();
+  ctx.moveTo(-14, -15);
+  ctx.quadraticCurveTo(len * 0.5, -21, len + 5, 1);
+  ctx.quadraticCurveTo(len * 0.5, 14, -14, 17);
+  ctx.closePath();
+  ink(ctx, color, 0.42);
+  ctx.beginPath();
+  ctx.moveTo(18, 13);
+  ctx.quadraticCurveTo(len * 0.5, 14, len + 5, 1);
+  ctx.quadraticCurveTo(len * 0.5, 3, 18, 6);
+  ctx.closePath();
+  ctx.fillStyle = css(edge);
+  ctx.fill();
+}
+
+function shears(ctx: Ctx, g: Game, s: Shears): void {
+  const { theme: th } = g;
+  const { len, a } = s.def;
+  const { x, y } = s.at;
+  const flat = Math.abs(Math.cos(a)) > 0.5;
+  if (flat) {
+    // A post to hold it up.
+    ctx.beginPath();
+    ctx.rect(x - 13, y, 26, SIZE);
+    fitting(ctx, th, 0.35);
+    over(ctx, "shade", 0.4);
+  }
+  if (s.warn) {
+    // All of where they are about to be.
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, len + 4, a - s.wide - 0.05, a + s.wide + 0.05);
+    ctx.closePath();
+    ctx.fillStyle = css(AMBER, 0.12 + 0.16 * s.warn);
+    ctx.fill();
+    ctx.strokeStyle = css(AMBER, 0.9);
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 9]);
+    ctx.beginPath();
+    ctx.arc(x, y, len + 4, a - s.wide, a + s.wide);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const shake = s.warn ? Math.sin(g.time * 90) * 0.012 * (0.4 + s.warn) : 0;
+  const tone = (c: RGB) => mix(mix(c, AMBER, s.warn * 0.4), BONE, clamp(s.kick * 2 - 1.2));
+  // Whichever is on top, or to the left, has the light on it.
+  const lower = Math.cos(a) - Math.sin(a) > 0 ? 1 : -1;
+  for (const shadow of [true, false]) {
+    for (const k of [lower, -lower]) {
+      ctx.save();
+      ctx.translate(x + (shadow ? 9 : 0), y + (shadow ? 14 : 0));
+      ctx.rotate(a + k * (s.gape * s.wide + 0.035) + shake * k + s.kick * 0.05 * Math.sin(s.kick * 20));
+      ctx.scale(1, -k);
+      // The handle goes the other way, on the other side.
+      ctx.beginPath();
+      ctx.moveTo(8, 12);
+      ctx.quadraticCurveTo(-40, 18, -58, 6);
+      ctx.ellipse(-92, 26, 44, 30, 0.35, -0.6, TAU - 0.6);
+      ctx.ellipse(-92, 26, 27, 16, 0.35, 0, TAU, true);
+      if (shadow) {
+        ctx.fillStyle = "rgb(0 0 0 / .28)";
+        ctx.fill("evenodd");
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.quadraticCurveTo(len * 0.5, -20, len + 5, 1);
+        ctx.quadraticCurveTo(len * 0.5, 14, 0, 16);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = css(mix(mix(th.slab, th.haze, 0.25), th.wall, k === lower ? 0.3 : 0));
+        ctx.fill("evenodd");
+        // The lower one is in its own shade.
+        blade(ctx, len, tone(k === lower ? mix(RED, BLOOD, 0.72) : RED), tone(k === lower ? mix(RED, BLOOD, 0.2) : BRIGHT));
+      }
+      ctx.restore();
+    }
+  }
+  disc(ctx, x, y, 11);
+  fitting(ctx, th);
+  ctx.strokeStyle = css(mix(th.wall, INK, 0.4));
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x - 6, y - 4);
+  ctx.lineTo(x + 6, y + 4);
+  ctx.stroke();
+}
+
+function punch(ctx: Ctx, g: Game, p: Punch): void {
+  const { theme: th } = g;
+  const { x, y } = p;
+  const paper = p.span.y1;
+  const half = PUNCH.half;
+  // The rail.
+  ctx.beginPath();
+  ctx.rect(p.span.x0 + 10, y + 16, p.span.x1 - p.span.x0 - 20, 12);
+  fitting(ctx, th, 0.5);
+  const foot = y + 98 + (paper - y - 98) * p.drop;
+  if (p.mode === "warn" || (p.mode === "look" && p.t > 0.05)) {
+    const sure = p.mode === "warn";
+    const k = sure ? 0.5 + 0.5 * clamp(p.t / PUNCH.warn) : 0.35 * clamp(p.t * 2);
+    if (sure) {
+      ctx.fillStyle = css(AMBER, 0.1 + 0.14 * k);
+      ctx.fillRect(x - half, foot, half * 2, paper - foot);
+    }
+    // The ring it will cut, closing in as it makes up its mind.
+    const wide = sure ? 1 + 0.5 * (1 - clamp(p.t / 0.18)) : 1;
+    ctx.strokeStyle = css(AMBER, sure ? 1 : k);
+    ctx.lineWidth = sure ? 5 : 3;
+    if (!sure) ctx.setLineDash([9, 9]);
+    ctx.beginPath();
+    ctx.ellipse(x, paper + 2, half * wide, 15 * wide, 0, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const lean = Math.max(-0.12, Math.min(0.12, -p.vx * 0.0004)) + (p.mode === "warn" ? Math.sin(g.time * 80) * 0.008 : 0);
+  ctx.save();
+  ctx.translate(x, y + 20);
+  ctx.rotate(lean);
+  ctx.translate(-x, -y - 20);
+  // The die: red, round, and sharp all along the bottom.
+  const die = (dx: number, dy: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x - half + dx, y + 70 + dy);
+    ctx.lineTo(x + half + dx, y + 70 + dy);
+    ctx.lineTo(x + half + dx, foot - 13 + dy);
+    const n = 8;
+    for (let i = n; i > 0; i--) {
+      const at = x - half + (i * half * 2) / n + dx;
+      ctx.lineTo(at - half / n, foot + 2 + dy);
+      ctx.lineTo(at - (half * 2) / n, foot - 13 + dy);
+    }
+    ctx.closePath();
+  };
+  die(9, 12);
+  ctx.fillStyle = "rgb(0 0 0 / .28)";
+  ctx.fill();
+  die(0, 0);
+  ink(ctx, mix(RED, AMBER, p.mode === "warn" ? 0.3 * clamp(p.t / PUNCH.warn) : 0), 0.42);
+  // Round, so it is dark down one side and bright down the other.
+  const tall = foot - 14 - (y + 70);
+  ctx.fillStyle = css(BLOOD, 0.75);
+  ctx.fillRect(x + half * 0.42, y + 70, half * 0.58, tall);
+  ctx.fillStyle = css(BRIGHT, 0.7);
+  ctx.fillRect(x - half * 0.8, y + 70, half * 0.2, tall);
+  ctx.fillStyle = css(BLOOD);
+  ctx.fillRect(x - half, foot - 22, half * 2, 7);
+  // The cupboard it comes out of, with a lever that goes down as it does.
+  ctx.beginPath();
+  cut(ctx, box(x - 80, y, 160, 84), 1.6, 5);
+  ctx.save();
+  ctx.translate(9, 12);
+  ctx.fillStyle = "rgb(0 0 0 / .25)";
+  ctx.fill();
+  ctx.restore();
+  fitting(ctx, th);
+  ctx.beginPath();
+  cut(ctx, box(x - 66, y + 13, 132, 58), 1.4, 9);
+  ctx.fillStyle = css(mix(th.slab, th.wall, 0.4));
+  ctx.fill();
+  over(ctx, "shade", 0.4);
+  for (const [dx, dy] of [[-73, 7], [73, 7], [-73, 77], [73, 77]]) {
+    disc(ctx, x + dx, y + dy, 3.6);
+    ctx.fillStyle = css(mix(th.haze, BONE, 0.4));
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(x - 52, y + 42);
+  ctx.rotate(-0.5 + p.drop * 0.75 + (p.mode === "warn" ? -0.16 * clamp(p.t / PUNCH.warn) : 0));
+  ctx.beginPath();
+  cut(ctx, box(0, -7, 112, 14), 1.2, 2);
+  fitting(ctx, th);
+  disc(ctx, 112, 0, 13);
+  fitting(ctx, th, 0.2);
+  disc(ctx, 0, 0, 9);
+  ink(ctx, mix(th.haze, BONE, 0.4), 0.2);
+  ctx.restore();
+  ctx.restore();
+  const { chad } = p;
+  if (!chad) return;
+  // What it cut out, falling flat, and then not so flat.
+  ctx.save();
+  ctx.translate(chad.x + Math.sin(chad.a) * 14, chad.y);
+  ctx.rotate(Math.sin(chad.a * 1.3) * 0.5);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, half - 3, 12 + Math.abs(Math.sin(chad.a)) * 36, 0, 0, TAU);
+  ink(ctx, mix(BONE, th.slab, 0.2), 0.3);
+  ctx.restore();
+}
+
+/** Blades, presses, pages, strings: whatever g.hazards has. Drawn between the ledges and the bells. */
+export function hazards(ctx: Ctx, g: Game, v: View, _alpha: number): void {
+  const near = ({ x0, y0, x1, y1 }: Box) => seen(v, x0 - 60, y0 - 60, x1 - x0 + 120, y1 - y0 + 200);
+  const { pages, shears: pairs, punches } = g.hazards;
+  for (const p of pages) if (near(p.span)) page(ctx, g, p);
+  for (const s of pairs) if (near(s.span)) shears(ctx, g, s);
+  for (const p of punches) if (near(p.span)) punch(ctx, g, p);
+  strings(ctx, g, v);
+}

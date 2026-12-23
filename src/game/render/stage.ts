@@ -1,8 +1,8 @@
 import type { Slab } from "../arena";
 import type { Game } from "../game";
-import { INK, css, mix, type RGB, type Theme } from "../palette";
+import { BONE, INK, css, mix, type RGB, type Theme } from "../palette";
 import { way } from "../path";
-import { SIZE } from "../tuning";
+import { L, R, SIZE } from "../tuning";
 import { LEFT, type Ward } from "../ward";
 import { box, cut, gouge, halo, ink, over, wander } from "./ink";
 import { TAU, clamp, disc, lerp, type Ctx } from "./pen";
@@ -180,9 +180,30 @@ function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
   }
 }
 
+/** A floor of paper, off a roll: thin, pale, and with holes down the edge for something to pull it along by. */
+function sheet(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
+  board(ctx, th, s.x, y, s.w, s.h, mix(BONE, th.slab, 0.3), 5, v);
+  ctx.fillStyle = css(mix(th.slab, th.wall, 0.5));
+  ctx.beginPath();
+  for (let x = Math.ceil((s.x + 12) / 34) * 34; x < s.x + s.w - 10; x += 34) ctx.ellipse(x, y + s.h * 0.6, 7, 4, 0, 0, TAU);
+  ctx.fill("evenodd");
+  lip(ctx, th.edge, s.x, y, s.w);
+  // Curled a little where something has been through it.
+  for (const [x, d] of [[s.x, 1], [s.x + s.w, -1]] as const) {
+    if (x < L + 4 || x > R - 4) continue;
+    ctx.beginPath();
+    ctx.moveTo(x + d * 16, y + 3);
+    ctx.quadraticCurveTo(x, y + 4, x - d * 4, y + s.h + 13);
+    ctx.lineTo(x + d * 14, y + s.h);
+    ink(ctx, mix(BONE, th.slab, 0.12), 0.3);
+  }
+}
+
 export function slabs(ctx: Ctx, g: Game, v: View): void {
   const { theme: th, lock } = g;
   for (const s of g.arena.slabs) {
+    // Drawn with what turns it.
+    if (s.id === "page") continue;
     const y = s.y + s.dip;
     if (s.needs && s.span && !g.arena.opened.has(s.needs)) {
       const x = s.x - s.span / 2;
@@ -212,6 +233,10 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
       ctx.lineTo(s.x + s.w / 2 + 9, y + s.h + 9);
       ctx.lineTo(s.x + s.w / 2, y + s.h + 19);
       ctx.fill();
+    }
+    if (s.id === "sheet") {
+      sheet(ctx, th, s, y, v);
+      continue;
     }
     if (s.id === "drum") {
       drum(ctx, g, s, y, v);

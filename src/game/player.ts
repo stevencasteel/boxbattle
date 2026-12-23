@@ -1,5 +1,6 @@
 import type { Slab } from "./arena";
 import type { Game } from "./game";
+import type { Bowstring } from "./strings";
 import { FLOAT, BOUNCE, PLAYER as P, SPIKE_Y } from "./tuning";
 import { audio } from "./audio";
 
@@ -47,6 +48,11 @@ export class Player {
   private stun = 0;
   private recoil = 0;
   private floats = 0;
+
+  /** The string you are standing on. It moves you about until it lets go. */
+  string: Bowstring | null = null;
+  /** Thrown by one, and going where it was aimed until you do something about it. */
+  flung = false;
 
   swing: { dir: Dir; face: number; t: number; hit: boolean; flip: boolean } | null = null;
   private swingCd = 0;
@@ -102,7 +108,8 @@ export class Player {
     this.x = this.px = x;
     this.y = this.py = y;
     this.vx = this.vy = 0;
-    this.ground = null;
+    this.ground = this.string = null;
+    this.flung = false;
     this.dashT = this.dashCd = this.stun = this.recoil = this.floats = this.blown = this.grace = 0;
     this.swing = null;
     this.swingCd = 0;
@@ -132,6 +139,33 @@ export class Player {
   refresh(): void {
     this.hasDouble = true;
     this.hasDash = true;
+  }
+
+  /** Down on a string. */
+  nock(s: Bowstring): void {
+    this.string = s;
+    this.vx = this.vy = this.dashT = this.floats = this.roll = 0;
+    this.coyote = this.wallT = 0;
+    this.flung = false;
+    this.refresh();
+  }
+
+  /** And off it again. */
+  fling(vx: number, vy: number): void {
+    this.string = null;
+    this.vx = vx;
+    this.vy = vy;
+    this.floats = this.dashT = this.blown = 0;
+    this.bounced = this.hang = this.flung = true;
+    this.refresh();
+    this.squash(0.62, 1.5);
+    this.lean = Math.atan2(vx, -vy);
+    if (Math.abs(vx) < 200) return;
+    // Turning over and pulled out long at once would be a shape it isn't.
+    this.squash(0.8, 1.26);
+    this.face = Math.sign(vx);
+    this.rollV = this.face;
+    this.roll = -Math.PI * 2 * this.face;
   }
 
   squash(sx: number, sy: number): void {
@@ -184,6 +218,11 @@ export class Player {
       this.wallT -= dt;
     }
 
+    if (this.string) {
+      this.string.hold(dt);
+      return;
+    }
+
     if (this.stun > 0) {
       this.stun -= dt;
       this.vy += P.gravity * dt;
@@ -208,7 +247,8 @@ export class Player {
     const ax = this.led === null ? input.x : Math.abs(off) < 14 ? 0 : Math.sign(off);
     if (ax !== 0) this.face = ax;
     const rate = (ax !== 0 ? P.accel : P.decel) * (this.blown > 0 ? 0.04 : this.recoil > 0 ? 0.15 : 1);
-    this.vx += (ax * P.speed - this.vx) * Math.min(1, rate * dt);
+    if (!this.flung) this.vx += (ax * P.speed - this.vx) * Math.min(1, rate * dt);
+    else if (ax * this.vx < P.speed) this.vx += ax * P.steer * dt;
 
     const sliding = !this.ground && this.vy > 0 && this.wallT > 0 && ax !== 0 && ax === -this.wallN;
     let g: number = P.gravity;
@@ -234,7 +274,7 @@ export class Player {
     const len = Math.hypot(dx, dy);
     dx /= len;
     dy /= len;
-    this.hasDash = false;
+    this.hasDash = this.flung = false;
     this.blown = 0;
     this.dashT = P.dashTime;
     this.dashCd = P.dashCooldown + P.dashTime;
@@ -271,6 +311,8 @@ export class Player {
     this.vy = double ? -P.double : -P.jump;
     this.blown = 0;
     this.hang = false;
+    // A second jump goes on the way you were being thrown.
+    if (!double) this.flung = false;
     if (wall) {
       this.vx = this.wallN * P.wallKick;
       this.recoil = 0.13;
@@ -341,6 +383,7 @@ export class Player {
   recoilFrom(dir: Dir, heavy: boolean, give = 1): void {
     this.refresh();
     this.dashT = 0;
+    this.flung = false;
     if (dir === "down") {
       this.vy = -BOUNCE * give;
       this.bounced = this.hang = true;
@@ -378,7 +421,8 @@ export class Player {
     const away = dx === 0 ? -this.face : -Math.sign(dx);
     this.vx = away * 420;
     this.vy = -470;
-    this.ground = null;
+    this.ground = this.string = null;
+    this.flung = false;
     this.stun = 0.18;
     this.invuln = P.invulnerable;
     this.swing = null;
@@ -402,13 +446,13 @@ export class Player {
   }
 
   /** Off your feet, and down over there. It doesn't hurt. */
-  fling(x: number, y: number, up: number): void {
+  blow(x: number, y: number, up: number): void {
     this.refresh();
     this.dashT = this.stun = this.recoil = 0;
     this.swing = null;
-    this.ground = null;
+    this.ground = this.string = null;
     this.bounced = true;
-    this.hang = false;
+    this.hang = this.flung = false;
     this.vy = -up;
     // How long until that is underfoot, going by the way things fall here.
     const drop = Math.max(0, y - P.half - this.y + up ** 2 / (2 * P.gravity));
@@ -622,8 +666,9 @@ export class Player {
         }
       }
     }
+    if (this.onWall) this.flung = false;
     if (ground) {
-      this.hang = false;
+      this.hang = this.flung = false;
       this.y = ground.y + ground.dip - h;
       if (!this.ground) this.landed(ground, fall);
       this.vy = 0;

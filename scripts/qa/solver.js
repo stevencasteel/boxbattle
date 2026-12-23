@@ -31,6 +31,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       opened: [...g.arena.opened],
       shots: g.shots.map(copy),
       cam: copy(g.cam),
+      anchor: copy(g.anchor),
       bed: g.bounds.bed,
       leg: g.road.leg,
       shed: g.shedN,
@@ -65,6 +66,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     for (const id of s.opened) g.arena.opened.add(id);
     g.shots = s.shots.map(copy);
     Object.assign(g.cam, s.cam);
+    g.anchor = copy(s.anchor);
     g.bounds.bed = s.bed;
     g.road.leg = s.leg;
     g.shedN = s.shed;
@@ -95,8 +97,15 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     const { lock } = g;
     if (!lock?.at || g.unlocked) return along();
     let far = lock.at.x * path.dx + lock.at.y * path.dy - 260;
-    for (const b of g.arena.bells) if (b.of === "road" && b.marks.some((i) => !g.rung.includes(i)) && (!b.needs || g.arena.opened.has(b.needs))) far = Math.min(far, b.x * path.dx + b.y * path.dy + 130);
-    return Math.min(along(), far);
+    let next = null;
+    for (const b of g.arena.bells) {
+      if (b.of !== "road" || !b.marks.some((i) => !g.rung.includes(i)) || (b.needs && !g.arena.opened.has(b.needs))) continue;
+      const to = b.x * path.dx + b.y * path.dy + 130;
+      if (to < far) [far, next] = [to, b];
+    }
+    // Once it is level with the next one, being in line with it counts as well.
+    const off = next && along() > far - 130 ? Math.abs((next.x - p.x) * path.dy) + Math.abs((next.y - p.y) * path.dx) : 0;
+    return Math.min(along(), far) - off * 0.35;
   };
   const MOVES = [];
   for (const x of [[], ["left"], ["right"]]) for (const y of [[], ["jump"], ["down", "slash"], ["slash"], ["up", "slash"], ...(dash ? [["dash"]] : []), ...(dash && path.dy ? [[path.dy < 0 ? "up" : "down", "dash"]] : [])]) MOVES.push([...x, ...y]);
@@ -129,7 +138,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
             g.hold = 0;
           }
           if (hurt) continue;
-          const keys = [...from.keys, [move, n]];
+          const keys = [...from.keys, [move, n, hold]];
           if (done) {
             answer = keys;
             break;
@@ -160,9 +169,9 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
 window.replay = (keys) => {
   const { game: g } = window.__BOX__;
   g.manual = true;
-  for (const [move, n] of keys) {
+  for (const [move, n, hold] of keys) {
     for (let i = 0; i < n; i++) {
-      for (const a of ["left", "right", "up", "down", "jump", "slash", "dash"]) g.input.script(a, move.includes(a) && (i < n - 1 || a === "left" || a === "right"));
+      for (const a of ["left", "right", "up", "down", "jump", "slash", "dash"]) g.input.script(a, move.includes(a) && (i < hold - 1 || a === "left" || a === "right"));
       g.input.poll();
       g.tick();
       g.hold = 0;

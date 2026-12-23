@@ -52,6 +52,8 @@ export const PLAYER = {
   speed: 400,
   accel: 22,
   decel: 26,
+  /** How much say you have in it while you are being thrown. */
+  steer: 1300,
   jump: 860,
   double: 790,
   jumpCut: 0.4,
@@ -100,6 +102,27 @@ export const REACH = {
   bounce: 155,
   /** How far along a level bounce carries you. */
   along: 308,
+} as const;
+
+/** Bowstrings. How far one throws you is its own business, in path.ts; the rest is the same for all of them. */
+export const STRING = {
+  /** Leaving speed with nothing drawn, and with all of it: 135 up, and 330. */
+  least: 830,
+  power: 1300,
+  /** Seconds to draw it by standing there; by touching one that is strung tight; and how much quicker, pressing down. */
+  slow: 0.6,
+  quick: 0.09,
+  press: 2.4,
+  /** How much of that a hard landing does by itself. */
+  landing: 0.42,
+  /** Seconds it trembles there before it lets go by itself. */
+  brim: 0.1,
+  /** How far down it goes. */
+  deep: 74,
+  /** How near the middle of you has to be. */
+  touch: 26,
+  /** How fast it stops shivering. */
+  fade: 2.6,
 } as const;
 
 export interface PhaseTuning {
