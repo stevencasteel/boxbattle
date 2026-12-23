@@ -42,6 +42,7 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
   const pts = corners(g, r, inner, 0);
   const color = hot ? BONE : RED;
   halo(ctx, x, y, r * 2.4, RED, hot ? 0.5 : 0.2);
+  dangling(ctx, g);
   ctx.save();
   ctx.translate(x + 12, y + 18);
   stretch(ctx, k.axis, k.st);
@@ -103,19 +104,194 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
       ctx.stroke();
     }
   }
-  // An inner ruff, turning the other way.
-  const n = k.limbs.length;
-  const ruff = 0.56 + 0.1 * clamp(k.limbs.reduce((s, l) => s + l.len, 0) / n);
-  ctx.beginPath();
-  for (let i = 0; i < n * 2; i++) {
-    const a = -k.spin * 0.6 + (i / (n * 2)) * TAU;
-    const q = r * (i % 2 ? inner * 0.66 : ruff + 0.04);
-    ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q);
-  }
-  ctx.closePath();
-  ink(ctx, hot ? RED : BLOOD, 0.4);
+  quilt(ctx, g, r, hot);
+  // What he looks at you with is painted on, and it has slipped.
+  const slip = k.gape * (g.faces.n > 2 ? 0.62 : 0.2) * r;
+  ctx.translate(-slip * 0.55, -slip);
+  ctx.rotate(-k.gape * 0.5);
   glare(ctx, g, k.r * 0.38, hot);
   ctx.restore();
+}
+
+/** Which of them went first, and next. */
+const GONE = [1, 4, 2, 5, 0, 3];
+
+/**
+ * What he is made of: squares, taped on one over another, and turning. Every fight one of them comes off, and he
+ * mends the place himself, a little worse each time. There is something behind them, and it isn't turning.
+ */
+function quilt(ctx: Ctx, g: Game, r: number, hot: boolean): void {
+  const { king: k, theme: th } = g;
+  const { n } = g.faces;
+  const grown = clamp(k.limbs.reduce((s, l) => s + l.len, 0) / k.limbs.length);
+  const at = (i: number): [number, number] => [-k.spin * 0.6 + (i / 6) * TAU, r * (0.36 + 0.08 * grown + 0.14 * k.gape)];
+  const h = r * 0.245;
+  const lost = (i: number) => GONE.indexOf(i) < n;
+
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) if (lost(i)) {
+    // Torn, not cut.
+    const [a, d] = at(i);
+    for (let q = 0; q < 9; q++) {
+      const b = (q / 9) * TAU;
+      const o = h * (1.02 + wander(i * 7 + q * 1.9) * 0.24);
+      const [x, y] = [Math.cos(a) * d + Math.cos(b + a) * o, Math.sin(a) * d + Math.sin(b + a) * o];
+      if (q) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+  }
+  ctx.fillStyle = css(hot ? RED : mix(BLOOD, INK, 0.72));
+  ctx.fill();
+  ctx.clip();
+  within(ctx, g, r, 0);
+  ctx.restore();
+
+  for (let j = 5; j >= 0; j--) {
+    const i = GONE[j];
+    const [a, d] = at(i);
+    ctx.save();
+    ctx.rotate(a);
+    ctx.translate(d, 0);
+    if (lost(i)) mending(ctx, h, j, hot);
+    else patch(ctx, h, i, a, clamp(0.35 + 0.35 * Math.sin(g.time * 2.1 + i * 2) + Math.abs(k.spinV) * 0.06 + k.gape), hot);
+    ctx.restore();
+  }
+  if (k.gape < 0.04) {
+    disc(ctx, 0, 0, r * 0.35);
+    ctx.fillStyle = css(hot ? RED : mix(BLOOD, INK, 0.3));
+    ctx.fill();
+    return;
+  }
+  ctx.save();
+  disc(ctx, 0, 0, r * (0.35 + 0.1 * k.gape));
+  ctx.fillStyle = css(mix(th.wall, INK, 0.5));
+  ctx.fill();
+  ctx.clip();
+  within(ctx, g, r, n > 2 ? 1 : 0);
+  ctx.restore();
+}
+
+/** One square of red paper, one of its corners never quite stuck down. */
+function patch(ctx: Ctx, h: number, i: number, a: number, lift: number, hot: boolean): void {
+  ctx.rotate(wander(i * 4.3) * 0.3);
+  const e = h * (0.34 + 0.3 * lift);
+  const c = hot ? RED : face(mix(RED, BLOOD, [0.5, 0.95, 0.72][i % 3]), a + 0.6);
+  ctx.beginPath();
+  ctx.rect(-h + 2, -h + 4, h * 2 + 2, h * 2 + 2);
+  ctx.fillStyle = css(INK, 0.3);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-h, -h);
+  ctx.lineTo(h - e, -h);
+  ctx.lineTo(h, -h + e);
+  ctx.lineTo(h, h);
+  ctx.lineTo(-h, h);
+  ctx.closePath();
+  ink(ctx, c, 0.4);
+  ctx.strokeStyle = css(hot ? BONE : mix(c, RED, 0.6), 0.9);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // The back of it is paler.
+  ctx.beginPath();
+  ctx.moveTo(h - e, -h);
+  ctx.lineTo(h, -h + e);
+  ctx.lineTo(h - e * 0.94, -h + e * 0.86);
+  ctx.closePath();
+  ctx.fillStyle = css(mix(RED, BONE, 0.3));
+  ctx.fill();
+  if (i % 2) tape(ctx, h * 0.55, h * 0.86, 0.8, h * 1.05, hot);
+  else {
+    disc(ctx, h * 0.55, h * 0.5, 2.6);
+    ctx.fillStyle = css(hot ? RED : BONE, 0.9);
+    ctx.fill();
+  }
+}
+
+function tape(ctx: Ctx, x: number, y: number, a: number, len: number, hot: boolean): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.beginPath();
+  const w = 4.2;
+  ctx.moveTo(-len / 2, -w);
+  ctx.lineTo(len / 2, -w);
+  ctx.lineTo(len / 2 - 2.5, 0);
+  ctx.lineTo(len / 2, w);
+  ctx.lineTo(-len / 2, w);
+  ctx.lineTo(-len / 2 + 2.5, 0);
+  ctx.closePath();
+  ctx.fillStyle = css(hot ? RED : mix(BONE, RED, 0.2), 0.78);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Where one was. The first is nearly neat. By the last he has run out of tape. */
+function mending(ctx: Ctx, h: number, j: number, hot: boolean): void {
+  ctx.strokeStyle = css(hot ? RED : mix(BONE, RED, 0.12), 0.9);
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  const n = Math.max(3, 6 - j);
+  const mess = j * 0.09;
+  for (let i = 0; i <= n; i++) {
+    const v = (i / n - 0.5) * 1.7 * h;
+    const [p, q] = [wander(j * 9 + i * 2.7) * h * mess * 2, wander(j * 5 + i * 3.1 + 8) * h * mess * 2];
+    ctx.moveTo(v + p, -h * 0.82 + q);
+    ctx.lineTo(v - p + h * mess, h * 0.82 - q);
+  }
+  ctx.stroke();
+  if (j < 4) tape(ctx, 0, j % 2 ? h * 0.7 : -h * 0.6, 0.12 + j * 0.3, h * 2.2, hot);
+  if (j === 1 || j === 3) tape(ctx, h * 0.1, 0, -0.8 + j * 0.2, h * 2, hot);
+}
+
+/** Him. The right way up, whatever the rest of it is doing, and keeping very still. */
+function within(ctx: Ctx, g: Game, r: number, awake: number): void {
+  const h = r * 0.42;
+  ctx.beginPath();
+  ctx.rect(-h, -h, h * 2, h * 2);
+  ink(ctx, mix(RED, BONE, 0.1), 0.25);
+  ctx.beginPath();
+  ctx.moveTo(h, -h);
+  ctx.lineTo(h, h);
+  ctx.lineTo(-h, h);
+  ctx.closePath();
+  ctx.fillStyle = css(BLOOD, 0.3);
+  ctx.fill();
+  if (awake) eyes(ctx, 0, 0, h / 20, g.king.lookX * 0.8, g.king.lookY * 0.8, 1.35, BONE);
+}
+
+/** The bits of thread and tape that he trails about. Behind him, so that they only show where they stick out. */
+function dangling(ctx: Ctx, g: Game): void {
+  const { king: k, theme: th } = g;
+  ctx.lineCap = "round";
+  for (const [j, { strand: q }] of k.scraps.entries()) {
+    ctx.strokeStyle = css(th.field);
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    q.trace(ctx);
+    ctx.stroke();
+    ctx.strokeStyle = css(mix(RED, BONE, 0.55));
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    const e = q.x.length - 1;
+    ctx.save();
+    ctx.translate(q.x[e], q.y[e]);
+    ctx.rotate(q.lean);
+    ctx.beginPath();
+    if (j % 2) ctx.rect(-3, -5, 15, 9);
+    else {
+      ctx.moveTo(-2, -5);
+      ctx.lineTo(14, -7);
+      ctx.lineTo(9, 6);
+      ctx.lineTo(-1, 5);
+    }
+    ctx.closePath();
+    ctx.fillStyle = css(j % 2 ? mix(BONE, RED, 0.25) : mix(RED, BLOOD, 0.3));
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 /**

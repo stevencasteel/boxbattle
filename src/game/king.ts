@@ -2,6 +2,7 @@ import type { Game } from "./game";
 import { audio } from "./audio";
 import { point, stake, wave, type Shot } from "./shots";
 import { ACTS, type Move } from "./acts";
+import { Strand } from "./strand";
 import { DT, FLOOR, L, LANES, LANE_W, PHASES, R, T, laneMid, laneX } from "./tuning";
 import type { At } from "./ward";
 
@@ -44,6 +45,14 @@ export interface Limb {
   slack: number;
 }
 
+/** A scrap of something that has come loose, on the end of a thread, and where on him it is caught. */
+export interface Scrap {
+  strand: Strand;
+  /** Round him, and out from the middle as a share of his radius. */
+  a: number;
+  d: number;
+}
+
 type Script = Generator<void, void, void>;
 
 function* wait(s: number): Script {
@@ -83,6 +92,8 @@ export class King {
   private act = 0;
   r = 70;
   limbs: Limb[] = [];
+  /** More of these every time he is mended. */
+  scraps: Scrap[] = [];
   spin = 0;
   spinV = 0.35;
 
@@ -134,8 +145,19 @@ export class King {
     this.tempo = ACTS[act].pace * ease;
     this.last = "";
     this.limbs = Array.from({ length: p.points }, () => ({ len: grown ? 1 : 0, v: 0, bend: 0, bv: 0, out: grown, away: false, slack: 0 }));
+    this.scraps = Array.from({ length: 2 + Math.min(4, this.g.faces.n) }, (_, j) => ({ strand: new Strand(this.x, this.y, 4 + (j % 2) * 2, 9, 0.965), a: j * 2.4 + 0.5, d: 0.74 + (j % 3) * 0.09 }));
     this.dizzy = this.awe = this.gloat = this.wince = 0;
     this.quiet();
+  }
+
+  shift(dx: number, dy: number): void {
+    this.x += dx;
+    this.px += dx;
+    this.tx += dx;
+    this.y += dy;
+    this.py += dy;
+    this.ty += dy;
+    for (const b of this.scraps) b.strand.shift(dx, dy);
   }
 
   /** Stop everything he was doing. */
@@ -410,6 +432,14 @@ export class King {
     }
     this.stV += ((to - this.st) * 330 - this.stV * 15) * dt;
     this.st = clamp(this.st + this.stV * dt, -0.5, 0.6);
+
+    for (const b of this.scraps) {
+      const [x, y] = [this.x + Math.cos(b.a + this.spin) * this.r * b.d * this.s, this.y + Math.sin(b.a + this.spin) * this.r * b.d * this.s];
+      const { strand: q } = b;
+      // Put somewhere else altogether, they had better come too.
+      if (Math.hypot(x - q.x[0], y - q.y[0]) > 150) q.shift(x - q.x[0], y - q.y[0]);
+      q.step(x, y, dt, this.g.air, 1100);
+    }
 
     this.limbs.forEach((l, i) => {
       const a = this.angle(i);

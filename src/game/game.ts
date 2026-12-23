@@ -1347,21 +1347,19 @@ export class Game {
   /** Corners are all the same place. It is the rest of the world that moves. */
   private heave(dx: number, dy: number): void {
     const { player, king, core, fx, cam } = this;
-    for (const o of [player, king, core, cam]) {
+    for (const o of [player, core, cam]) {
       if (!o) continue;
       o.x += dx;
       o.px += dx;
       o.y += dy;
       o.py += dy;
     }
-    king.tx += dx;
-    king.ty += dy;
-    for (const o of [...fx.shards, ...fx.rings, ...fx.ghosts]) {
+    for (const o of [...fx.shards, ...fx.rings, ...fx.ghosts, ...fx.scraps]) {
       o.x += dx;
       o.y += dy;
     }
     fx.streaks.length = 0;
-    for (const o of [this.arena, this.air, this.hazards, this.kin, this.faces]) o.shift(dx, dy);
+    for (const o of [king, this.arena, this.air, this.hazards, this.kin, this.faces]) o.shift(dx, dy);
     for (const o of [this.organ, this.organWas]) {
       if (!o) continue;
       o.home.x += dx;
