@@ -136,14 +136,15 @@ function* planted(k: King, s: number): Script {
   const nose = k.limbs[k.limbs.length - 1];
   const { y } = k;
   const into = (t: number) => {
-    nose.len = Math.min(nose.len, 0.34);
-    nose.v = nose.bv = 0;
     // Pulling: long and thin, a bit more every time, and back.
     const u = clamp((t / s - 0.3) / 0.7, 0, 1);
     const tug = u > 0 ? Math.max(0, Math.sin(u * 3 * Math.PI * 2 - 0.6)) * (0.5 + u * 0.5) : 0;
+    // The rest of it is under the floor.
+    nose.len = Math.min(nose.len, 0.34 + 0.3 * tug);
+    nose.v = nose.bv = 0;
     k.axis = DOWN;
     k.stTo = tug * 0.3 - (u ? 0 : 0.2);
-    k.vy = (y - 12 * tug - k.y) * 18;
+    k.vy = (y - 24 * tug - k.y) * 18;
     k.look = u ? { lid: tug > 0.15 ? 0.9 : 0.3, pupil: 0.8, at: [0.15, 1] } : { lid: 0.6, pupil: 0.62, at: [0, 1] };
     steady(k, Math.sin(t * 40) * tug * 1.6);
   };
@@ -172,6 +173,7 @@ function* toppled(k: King, s: number): Script {
   const way = Math.sign(Math.cos(k.angle(k.heavy))) || 1;
   const over = k.flat(k.spin + (way * Math.PI) / 2);
   const falls = s * 0.5;
+  let down = false;
   for (let t = 0; t < s; t += DT) {
     if (t < s * 0.24) {
       // He has noticed.
@@ -179,13 +181,14 @@ function* toppled(k: King, s: number): Script {
       k.steer = way * 1.1;
     } else if (t < falls) k.bring(over, falls - t);
     else {
-      if (k.look && k.look.lid < 0.9) {
+      if (!down) {
+        down = true;
         k.axis = DOWN;
         k.st = -0.2;
         k.g.fx.shake(4, 0, 1);
         audio.rumble(0.8);
       }
-      k.look = { lid: 0.95 };
+      k.look = t < s * 0.75 ? { lid: 0.95 } : { lid: 0.45, tilt: way * 0.25 };
       steady(k, rock(t - falls, 2));
     }
     yield;

@@ -212,7 +212,7 @@ export class King {
 
   /** The way round nearest to `near` that has him flat on one side. */
   flat(near = this.spin): number {
-    const side = TAU / 4;
+    const side = Math.PI / 2;
     return Math.round(near / side) * side;
   }
 
