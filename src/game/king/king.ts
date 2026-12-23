@@ -203,6 +203,14 @@ export class King {
     for (const b of this.scraps) b.strand.shift(dx, dy);
   }
 
+  /** Put here, standing still. */
+  place(x: number, y: number): void {
+    this.x = this.px = x;
+    this.y = this.py = y;
+    this.vx = this.vy = 0;
+    this.s = 1;
+  }
+
   /** Stop everything he was doing. */
   quiet(): void {
     this.script = null;

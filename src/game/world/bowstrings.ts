@@ -245,7 +245,7 @@ export class Bowstring {
     const last = Math.abs(vx) < 120 ? 0 : 620;
     for (let i = 1; i < 110 && vy < last; i++) {
       // The same sums as player.ts does.
-      vy = Math.min(this.g.falling, vy + PLAYER.gravity * (Math.abs(vy) < PLAYER.apexSpeed ? PLAYER.apexGravity : 1) * DT);
+      vy = Math.min(this.g.player.maxFall, vy + PLAYER.gravity * (Math.abs(vy) < PLAYER.apexSpeed ? PLAYER.apexGravity : 1) * DT);
       x += vx * DT;
       y += vy * DT;
       const { bounds: b, arena, hazards } = this.g;

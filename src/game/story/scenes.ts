@@ -1,6 +1,7 @@
 import type { Game } from "@/game/game";
 import { FIGHTS } from "@/game/world/fights";
 import { OPEN_FLOOR } from "@/game/world/arena";
+import { lay } from "@/game/road";
 import { audio } from "@/audio/audio";
 import { LAYER } from "@/game/king/transformation";
 import { BLOOD, RED, THEMES } from "@/game/palette";
@@ -288,7 +289,7 @@ export function* flee(g: Game): Script {
       g.backdrop.theme.slab
     );
   fx.ring(king.x, king.y, 30, 380, g.backdrop.theme.text, 14, 0.6);
-  g.lay(side);
+  lay(g, side);
   g.backdrop.change(themes[0], king.x, king.y);
   g.player.invuln = 0.6;
   king.free = true;
@@ -402,7 +403,7 @@ export function* collapse(g: Game): Script {
   g.instruments.quake(king.x, 1.4);
   fx.burst(king.x, SPIKE_Y, 26, BLOOD, 700, -Math.PI / 2, 1.1);
   // And there is nothing under you either.
-  g.lay(2);
+  lay(g, 2);
   g.backdrop.change(ROADS[2].themes[0], king.x, SPIKE_Y);
   p.invuln = 0.8;
   g.go("road");
@@ -440,7 +441,7 @@ export function* ending(g: Game): Script {
   while (Math.abs(g.cam.y) > 0) yield;
   if (arena.wheels.length) arena.sweep();
   g.gaze = { x: 40, y: 700 };
-  g.lay(3);
+  lay(g, 3);
   g.go("home");
   yield* wait(0.9);
   g.gaze = null;

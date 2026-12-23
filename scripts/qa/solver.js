@@ -33,7 +33,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       cam: [g.cam.x, g.cam.y, g.cam.px, g.cam.py, g.cam.foot],
       bed: g.bounds.bed,
       leg: g.road.leg,
-      shed: g.shedN,
+      shed: g.road.shed,
       hazards: g.hazards.snapshot(),
       gone: copy(g.cam.gone),
       king: [g.king.x, g.king.y, g.king.vx, g.king.vy],
@@ -69,7 +69,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     [g.cam.x, g.cam.y, g.cam.px, g.cam.py, g.cam.foot] = s.cam;
     g.bounds.bed = s.bed;
     g.road.leg = s.leg;
-    g.shedN = s.shed;
+    g.road.shed = s.shed;
     g.hazards.restore(s.hazards);
     Object.assign(g.cam.gone, s.gone);
     [g.king.x, g.king.y, g.king.vx, g.king.vy] = s.king;
@@ -97,8 +97,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
   // There is nothing to be had from standing at a shut door: what counts is being where the notes are.
   // Nor from being a long way past one that hasn't been rung.
   const near = () => {
-    const { lock } = g;
-    if (!lock?.at || g.unlocked) return along();
+    const { lock } = g.road;
+    if (!lock?.at || g.road.unlocked) return along();
     let far = lock.at.x * path.dx + lock.at.y * path.dy - 260;
     let next = null;
     for (const b of g.arena.bells) {
@@ -130,7 +130,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     hurt = true;
     return !!a;
   };
-  g.arrive = g.reach = () => (done = true);
+  const { road } = g;
+  road.arrive = road.reach = () => (done = true);
   const start = save();
   let states = [{ s: start, keys: [], score: along() }];
   let answer = null;
@@ -185,8 +186,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     }
   } finally {
     delete p.hurt;
-    delete g.arrive;
-    delete g.reach;
+    delete road.arrive;
+    delete road.reach;
     load(start);
   }
   return {

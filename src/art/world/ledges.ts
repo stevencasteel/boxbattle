@@ -206,7 +206,7 @@ function sheet(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
 }
 
 export function slabs(ctx: Ctx, g: Game, v: View): void {
-  const { lock } = g;
+  const lock = g.road?.lock;
   const { theme: th } = g.backdrop;
   for (const s of g.arena.slabs) {
     // Drawn with what turns it.

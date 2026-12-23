@@ -6,6 +6,7 @@ import type { Game } from "@/game/game";
 import type { Bowstring } from "@/game/world/bowstrings";
 import { FLOAT, BOUNCE, PLAYER as P, SPIKE_Y } from "@/game/tuning";
 import { save } from "@/game/save";
+import { climbOut } from "@/game/story/carton";
 import { audio } from "@/audio/audio";
 
 export type Dir = "side" | "up" | "down";
@@ -121,12 +122,23 @@ export class Player {
     this.refresh();
   }
 
+  /** Put here with all four edges. */
+  renew(x: number, y: number): void {
+    this.place(x, y);
+    this.edges = [true, true, true, true];
+  }
+
   get dashing(): boolean {
     return this.dashT > 0;
   }
 
   get edgeCount(): number {
     return this.edges.filter(Boolean).length;
+  }
+
+  /** How fast you can fall here. On the way down there is time to look around. */
+  get maxFall(): number {
+    return this.g.road?.side === 2 ? 520 : P.maxFall;
   }
 
   get airborne(): boolean {
@@ -181,7 +193,7 @@ export class Player {
     if (this.tucked) {
       const { jump, slash, dash, left, right } = input.held;
       if (!(jump || slash || dash || left || right)) return;
-      this.g.climbOut();
+      climbOut(this.g);
     }
     this.animate(dt);
 
@@ -253,7 +265,7 @@ export class Player {
     // Holding jump, or on the way up from a bounce, you hang at the top. Holding down never drops you faster:
     // down is how you aim.
     if (!this.ground && Math.abs(this.vy) < P.apexSpeed && (input.held.jump || this.hang)) g *= P.apexGravity;
-    this.vy = Math.min(this.g.falling, this.vy + g * dt);
+    this.vy = Math.min(this.maxFall, this.vy + g * dt);
     if (sliding) this.vy = Math.min(this.vy, P.wallSlide);
 
     if (input.take("dash")) this.tryDash(ax);
@@ -433,7 +445,7 @@ export class Player {
     fx.shake(12);
     this.g.clock.freeze(0.11);
     audio.hurt();
-    this.g.playerHurt();
+    this.g.falls.hurt();
     return true;
   }
 

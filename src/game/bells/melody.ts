@@ -51,14 +51,14 @@ export class Melody {
 
   /** Pieces alight. While he is open they go out one by one, and that is how long you have. */
   get shown(): number {
-    const { shield, unlocked } = this.g;
+    const { shield, road } = this.g;
     if (shield.exposed) return shield.away;
-    return unlocked ? this.ward.n : this.lit.length;
+    return road?.unlocked ? this.ward.n : this.lit.length;
   }
 
   /** Is this piece alight? While he is open they are only a clock. */
   alight(i: number): boolean {
-    return this.g.shield.exposed || this.g.unlocked ? i < this.shown : this.lit.includes(i);
+    return this.g.shield.exposed || this.g.road?.unlocked ? i < this.shown : this.lit.includes(i);
   }
 
   /** The one that is falling quiet, if you are standing there letting it. */
@@ -83,9 +83,10 @@ export class Melody {
 
   /** Light the first of these pieces that isn't lit, if there is anything shut. Which one it was, or -1. */
   light(marks: readonly number[]): number {
-    const { scene, unlocked, instruments } = this.g;
+    const { scene, road, instruments } = this.g;
     const { exposed } = this.g.shield;
-    const spent = scene === "fight" ? exposed : scene === "road" ? unlocked : scene !== "title" && scene !== "home" && scene !== "done";
+    const spent =
+      scene === "fight" ? exposed : scene === "road" ? road!.unlocked : scene !== "title" && scene !== "home" && scene !== "done";
     const i = spent ? -1 : (marks.find((k) => !this.lit.includes(k)) ?? -1);
     if (i < 0) return -1;
     this.lit.push(i);
@@ -124,10 +125,10 @@ export class Melody {
 
   /** How much of the band is playing. */
   updateBand(): void {
-    const { unlocked, scene } = this.g;
+    const { road, scene } = this.g;
     const { exposed } = this.g.shield;
     // As far as you have got, if you are playing; and half of that while you aren't.
-    const far = unlocked ? PHRASE : (PHRASE * this.lit.length) / this.ward.n;
+    const far = road?.unlocked ? PHRASE : (PHRASE * this.lit.length) / this.ward.n;
     audio.setChain(exposed ? PHRASE : Math.round(this.chain ? far : far / 2));
     audio.solo(scene === "fight" && exposed);
   }
@@ -186,7 +187,7 @@ export class Melody {
 
   /** How many he lets you off, and never more than half. */
   private get given(): number {
-    return Math.min(this.g.kept, this.ward.n >> 1);
+    return Math.min(this.g.falls.kept, this.ward.n >> 1);
   }
 
   /** Is there anything alight that you rang yourself? */
@@ -196,7 +197,7 @@ export class Melody {
 
   /** How long the last bell waits. Not everywhere, and not for somebody who has fallen here enough times already. */
   private get hush(): Fight["hush"] {
-    return this.g.deathsHere >= MERCY_HUSH ? null : FIGHTS[this.g.fight].hush;
+    return this.g.falls.here >= MERCY_HUSH ? null : FIGHTS[this.g.fight].hush;
   }
 
   /** Stand on something, and the last bell you rang loses its light, and its plate comes creeping back. Go, and both recover. */
@@ -230,7 +231,7 @@ export class Melody {
 
   update(): void {
     this.blaze = Math.max(0, this.blaze - DT);
-    const { scene, lock } = this.g;
-    if (this.blaze === 0 && this.whole && scene !== "fight" && !lock?.opens) this.lit = [];
+    const { scene, road } = this.g;
+    if (this.blaze === 0 && this.whole && scene !== "fight" && !road?.lock?.opens) this.lit = [];
   }
 }

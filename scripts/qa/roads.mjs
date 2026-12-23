@@ -46,7 +46,7 @@ try {
           const marks = [
             ...g.arena.bells.filter((b) => b.of === "road"),
             ...g.arena.slabs.filter((s) => s.of === "road"),
-            ...(g.road.plan.shed ?? []).map((q, i) => ({ ...q, marks: g.shedMarks[i] })),
+            ...(g.road.plan.shed ?? []).map((q, i) => ({ ...q, marks: g.road.shedMarks[i] })),
           ]
             .filter((q) => q.marks.length && here(q))
             .flatMap((q) => q.marks);

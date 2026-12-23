@@ -78,7 +78,8 @@ function offThorns(g: Game, box: Box, dir: Dir): boolean {
 export function strike(g: Game, box: Box, dir: Dir): boolean {
   const met = meet(g, box, dir);
   if (!met) return offThorns(g, box, dir);
-  const { king, player: p, fx, melody, lights, cam, clock, scene, lock } = g;
+  const { king, player: p, fx, melody, lights, cam, clock, scene } = g;
+  const lock = g.road?.lock;
   const { exposed } = g.shield;
   const { theme } = g.backdrop;
   const { foes, wheels, shots, solid, snag, drum } = met;
@@ -94,7 +95,7 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   const lit = [
     ...bells.map((b) => ({ x: b.x, y: b.y, i: melody.light(b.marks), b })),
     ...(drum ? [{ x: p.x, y: drum.y, i: melody.light(drum.marks), b: null }] : []),
-    ...shots.map((s) => ({ x: s.x, y: s.y, i: s.mode === "loose" ? melody.light(g.shedMarks[s.index] ?? []) : -1, b: null })),
+    ...shots.map((s) => ({ x: s.x, y: s.y, i: s.mode === "loose" ? melody.light(g.road?.shedMarks[s.index] ?? []) : -1, b: null })),
   ].filter((q) => q.i >= 0);
   const done = lit.length > 0 && melody.whole;
   // Before they are tired out by this one.

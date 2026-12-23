@@ -80,7 +80,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   wheels(ctx, g, view, alpha);
   hazards(ctx, g, view, alpha);
   bells(ctx, g, view);
-  if (g.road && g.slips > 1) trail(ctx, g, view);
+  if (g.road && g.road.slips > 1) trail(ctx, g, view);
   solids(ctx, g, alpha);
   for (const f of g.court.minions) foe(ctx, g, f, alpha);
   // His shots come out from under him.
@@ -113,7 +113,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   });
   motes(ctx, g, cx + look.ox, cy + look.oy, true);
   if (g.speech.word && !behind) word(ctx, g);
-  if (g.shutter > 0) shutters(ctx, g);
+  if (g.falls.shutter > 0) shutters(ctx, g);
   surround(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
@@ -390,7 +390,7 @@ function shutters(ctx: Ctx, g: Game): void {
   ctx.fillStyle = css(g.backdrop.wall);
   const h = SIZE - T;
   for (let i = 0; i < LANES; i++) {
-    const t = clamp(g.shutter * 1.8 - (i / LANES) * 0.8);
+    const t = clamp(g.falls.shutter * 1.8 - (i / LANES) * 0.8);
     if (t > 0) ctx.fillRect(laneX(i) - 1, T - 8, LANE_W + 2, (h + 8) * easeOut(t));
   }
 }

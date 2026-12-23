@@ -49,7 +49,7 @@ export class Duel {
     // On the far side of whatever you are going to have to walk past.
     this.post = [p.x < 500 ? 730 : 270, 640];
     this.hpMax = bars * hp;
-    this.hp = this.hpWas = g.deathsHere >= MERCY_WHOLE ? Math.ceil(this.hp / hp) * hp : this.hpMax;
+    this.hp = this.hpWas = g.falls.here >= MERCY_WHOLE ? Math.ceil(this.hp / hp) * hp : this.hpMax;
     shield.ready();
     g.arena.body = p;
     melody.updateBand();
@@ -164,7 +164,7 @@ export class Duel {
     if (melody.chain >= ward.n) g.speech.mutter("aloft", 25);
     // Something back for your trouble; and all of it, if you are new to this, or have had enough of it already.
     let healed = p.heal();
-    while ((!g.fight || g.deathsHere >= MERCY_WHOLE) && p.heal()) healed = true;
+    while ((!g.fight || g.falls.here >= MERCY_WHOLE) && p.heal()) healed = true;
     if (healed) audio.heal();
   }
 
@@ -267,7 +267,7 @@ export class Duel {
     p.invuln = 9;
     while (p.heal());
     g.companions.win(king.x, king.y);
-    g.deathsHere = g.kept = 0;
+    g.falls.here = g.falls.kept = 0;
     const next = FIGHTS[++g.fight];
     g.play("turn", !next ? collapse(g) : next.corner === here ? change(g) : flee(g));
   }

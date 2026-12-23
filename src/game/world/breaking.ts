@@ -53,7 +53,8 @@ export function crack(g: Game, s: Slab): void {
  * a piece, the same as breaking one would. Was there any paper there?
  */
 export function pierce(g: Game, x: number, y: number, half: number): boolean {
-  const { arena, melody, lights, cam, lock } = g;
+  const { arena, melody, lights, cam } = g;
+  const lock = g.road?.lock;
   const [x0, x1] = [x - half, x + half];
   const torn = arena.slabs.filter((s) => s.id === "sheet" && Math.abs(s.y - y) < 30 && s.x < x1 && s.x + s.w > x0);
   if (!torn.length) return false;

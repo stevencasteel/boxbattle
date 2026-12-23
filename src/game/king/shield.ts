@@ -78,8 +78,8 @@ export class Shield {
 
   /** The first time you meet him he has only the one plate, on a string, and no idea what to do about it. */
   get lesson(): boolean {
-    const { fight, deathsHere, road } = this.g;
-    return !fight && !save.wins && !deathsHere && !this.taught && !road;
+    const { fight, falls, road } = this.g;
+    return !fight && !save.wins && !falls.here && !this.taught && !road;
   }
 
   /** What it takes to have it off him: this one, or the one he is about to put up. */

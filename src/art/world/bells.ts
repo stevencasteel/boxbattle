@@ -434,7 +434,7 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     if (b.sway && !b.to && !b.going && seen(v, b.x - 300, b.y - 300, 600, 600)) arc(ctx, th, b);
   }
   // Once it is open, or he is, a bell is only something to bounce on.
-  const counted = g.shield.exposed || (!!g.lock?.opens && g.arena.opened.has(g.lock.opens));
+  const counted = g.shield.exposed || !!g.road?.unlocked;
   for (const b of g.arena.bells) {
     if (b.born <= 0 || !seen(v, b.x - 120, b.y - 800, 240, 1600)) continue;
     if (b.letter) {
