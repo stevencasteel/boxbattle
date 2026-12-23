@@ -32,3 +32,6 @@ node_modules/
 .tmp/
 .DS_Store
 shots/
+
+# Shared design guidance, fetched by `npm run kit`
+/kits/design-kit/

@@ -20,6 +20,13 @@ Don't change these without asking.
 - **If the maths makes a worse tune, the tune wins.**
 - **His health** is shown in sections. Keep them.
 
+## Design Kit
+
+[Design Kit](https://github.com/stevencasteel/design-kit) is shared design guidance. It lives in `kits/design-kit`, is not part of the game and is never committed.
+
+- When a session starts, one agent runs `npm run kit` before anyone reads it, and everybody keeps to that revision until the session ends. If it reports a problem, say so and get on with whatever doesn't need it. Never reset or delete a copy it has left alone.
+- For a design review, read this file and [docs/DESIGN.md](docs/DESIGN.md) first, then `kits/design-kit/START.md`. What Steven has decided comes before anything in the kit. A review ends with findings, unless he has asked for changes.
+
 ## Working on it
 
 - Node 20.19 or later, or 22.12 or later. `npm ci`, then `npm run dev`.

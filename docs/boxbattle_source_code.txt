@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 9:59:27 PM
+ [SYSTEM] Generated: 12/23/2026, 10:30:59 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -149,7 +149,8 @@
 │   │   └── solver.js
 │   ├── create_source_context.command
 │   ├── create_source_context.js
-│   └── generate_manifest.js
+│   ├── generate_manifest.js
+│   └── refresh_design_kit.mjs
 ├── src/
 │   ├── app/
 │   │   ├── source/
@@ -508,7 +509,9 @@
 │   ├── main.tsx
 │   └── vite-env.d.ts
 ├── AGENTS.md
+├── CLAUDE.md
 ├── eslint.config.js
+├── GEMINI.md
 ├── index.html
 ├── package-lock.json
 ├── package.json
@@ -598,6 +601,13 @@ Don't change these without asking.
 - **If the maths makes a worse tune, the tune wins.**
 - **His health** is shown in sections. Keep them.
 
+## Design Kit
+
+[Design Kit](https://github.com/stevencasteel/design-kit) is shared design guidance. It lives in `kits/design-kit`, is not part of the game and is never committed.
+
+- When a session starts, one agent runs `npm run kit` before anyone reads it, and everybody keeps to that revision until the session ends. If it reports a problem, say so and get on with whatever doesn't need it. Never reset or delete a copy it has left alone.
+- For a design review, read this file and [docs/DESIGN.md](docs/DESIGN.md) first, then `kits/design-kit/START.md`. What Steven has decided comes before anything in the kit. A review ends with findings, unless he has asked for changes.
+
 ## Working on it
 
 - Node 20.19 or later, or 22.12 or later. `npm ci`, then `npm run dev`.
@@ -618,6 +628,18 @@ Before calling it done, run `npm run build`, and then what fits the change. Thes
 | How anything looks        | `npm run qa:capture`, and look at the pictures           |
 
 [docs/AI_INSTRUCTIONS.txt](docs/AI_INSTRUCTIONS.txt) has Steven's preferences for commands to paste into a terminal on a Mac.
+
+
+
+● ./CLAUDE.md
+────────────────────────────────────────────────────
+@AGENTS.md
+
+
+
+● ./GEMINI.md
+────────────────────────────────────────────────────
+@AGENTS.md
 
 
 
@@ -1677,6 +1699,7 @@ export default defineConfig([
     "preview": "vite preview",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{js,ts,html,json,md}\"",
     "check": "tsc -b && eslint .",
+    "kit": "node scripts/refresh_design_kit.mjs",
     "qa:roads": "node scripts/qa/roads.mjs",
     "qa:hands": "node scripts/qa/hands.mjs",
     "qa:fights": "node scripts/qa/fights.mjs",
@@ -1762,6 +1785,8 @@ function shouldInclude(filePath) {
   }
 
   const ignoredPaths = ["node_modules", ".git", "dist", ".vscode", "BOX_BATTLE_ARCHIVE", "archive", "raw_assets", "shots"];
+  // Somebody else's work, and only here to be read.
+  if (relPath.startsWith("kits/design-kit/")) return false;
   const segments = relPath.split("/");
   if (segments.some((segment) => ignoredPaths.includes(segment))) return false;
 
@@ -1806,6 +1831,7 @@ function generateTree(dir, prefix = "") {
     })
     .filter((item) => {
       if (item.name.startsWith(".") && item.name !== ".env" && item.name !== ".github") return false;
+      if (item.path === path.join(rootDir, "kits")) return false;
       return true;
     })
     .sort((a, b) => {

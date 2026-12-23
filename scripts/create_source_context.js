@@ -24,6 +24,8 @@ function shouldInclude(filePath) {
   }
 
   const ignoredPaths = ["node_modules", ".git", "dist", ".vscode", "BOX_BATTLE_ARCHIVE", "archive", "raw_assets", "shots"];
+  // Somebody else's work, and only here to be read.
+  if (relPath.startsWith("kits/design-kit/")) return false;
   const segments = relPath.split("/");
   if (segments.some((segment) => ignoredPaths.includes(segment))) return false;
 
@@ -68,6 +70,7 @@ function generateTree(dir, prefix = "") {
     })
     .filter((item) => {
       if (item.name.startsWith(".") && item.name !== ".env" && item.name !== ".github") return false;
+      if (item.path === path.join(rootDir, "kits")) return false;
       return true;
     })
     .sort((a, b) => {
