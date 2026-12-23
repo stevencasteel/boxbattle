@@ -260,10 +260,10 @@ export interface Layout {
 
 /** A row of slats from here to there, climbing `rise` on the way. No step in it can be more than you would walk up. */
 export function bridge(lane: number, lanes: number, y: number, rise: number): Ledge[] {
-  const n = Math.round(lanes * 2.6);
+  const n = Math.round(lanes * 3.75);
   return Array.from({ length: n }, (_, i): Ledge => {
     const u = (i + 0.5) / n;
-    return { id: `s${i}`, lane: lane + (i / n) * lanes, lanes: lanes / n - 0.035, y: y - rise * u + 48 * u * (1 - u), rig: "slat" };
+    return { id: `s${i}`, lane: lane + (i / n) * lanes, lanes: lanes / n - 0.03, y: y - rise * u + 40 * u * (1 - u), rig: "slat" };
   });
 }
 
@@ -554,7 +554,7 @@ this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
       s.was = s.loaded;
       if (s.rig === "swing") {
         const long = s.ty - s.loft;
-        if (came && body) s.qv += body.vx * 0.00042;
+        if (came && body) s.qv += body.vx * 0.0007;
         const over = s.loaded && body ? Math.max(-1, Math.min(1, (body.x - s.x - s.w / 2) / (s.w / 2))) : 0;
         s.qv += ((-2600 / long) * s.q - 0.55 * s.qv + over * 0.2 + Math.sin(this.t * 1.9) * 0.035) * dt;
         s.q = Math.max(-0.2, Math.min(0.2, s.q + s.qv * dt));
@@ -563,7 +563,7 @@ this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
         const [i, n] = [row.indexOf(s), row.length];
         const u = (foot + 0.5) / n;
         // Most in the middle, and least at the ends, where it is tied.
-        const to = foot < 0 ? 0 : 88 * u * (1 - u) * (i <= foot ? (i + 0.5) / (foot + 0.5) : (n - i - 0.5) / (n - foot - 0.5));
+        const to = foot < 0 ? 0 : 76 * u * (1 - u) * (i <= foot ? (i + 0.5) / (foot + 0.5) : (n - i - 0.5) / (n - foot - 0.5));
         s.qv += (150 * (to - s.sunk) - 11 * s.qv) * dt;
         s.sunk += s.qv * dt;
       } else {

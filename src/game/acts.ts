@@ -121,17 +121,17 @@ export const ACTS: readonly Act[] = [
       slabs: [
         { id: "fl", solid: true, lane: 0, lanes: 2, y: FLOOR },
         { id: "fr", solid: true, lane: 7, lanes: 1, y: FLOOR },
-        ...bridge(2.5, 3.2, 770, 26),
+        ...bridge(2.5, 3.2, 770, 18),
         { id: "b", lane: 6.1, lanes: 1, y: 580 },
       ],
       start: { x: 126, y: FLOOR - 20 },
     },
     wards: [
-      shield("windows", "moon", hat(205, 775), [340, 600], hat(500, 670), [640, 560], [860, 490]),
+      shield("windows", "moon", hat(205, 775), [375, 620], hat(500, 670), [640, 560], [860, 490]),
       shield("harp", "rose", [110, 660], [250, 570], hat(400, 675), [530, 550], hat(645, 660), [780, 480]),
     ],
     hush: [2.1, 1.2],
-    pace: 0.74,
+    pace: 0.7,
     bars: 2,
     hp: 7,
     open: 7,
@@ -210,7 +210,7 @@ export const ACTS: readonly Act[] = [
     },
     wards: [
       shield("stars", "moon", swings([190, 640], 70, 4.2), hat(350, 700), [500, 570], hat(650, 700), swings([810, 640], 70, 4.2, 0.5)),
-      shield("stars", "lilac", [130, 650], twice(310, 560), held(500, 660), twice(690, 560), [870, 650]),
+      shield("stars", "lilac", twice(210, 640), held(405, 560), [595, 560], twice(790, 640)),
       shield(
         "stars",
         "rose",
