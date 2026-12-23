@@ -41,7 +41,12 @@ export function* brain(k: King, first: boolean): Script {
   // The first time you ever meet him he gives you a moment to look around.
   yield* rest(k, first ? (k.act ? 0.8 : 2.4) : 0.35);
   for (;;) {
+    if (k.g.lesson) {
+      yield* rest(k, 0.3);
+      continue;
+    }
     if (meek && k.g.exposed) {
+      if (!k.act) k.slump();
       yield* rest(k, 1.4);
       continue;
     }
@@ -83,10 +88,9 @@ export function* rest(k: King, s: number): Script {
   // With nothing between him and you he would rather not stand about.
   if (k.g.exposed) s *= 0.75;
   const open = spots.filter(([x]) => Math.abs(x - k.tx) > 60 && Math.abs(x - p.x) > 110);
-  const [x, y] = open.length ? open[Math.floor(k.g.rand() * open.length)] : spots[1];
+  const [x, y] = open.length ? open[Math.floor(k.g.rand() * open.length)] : (spots[1] ?? spots[0]);
   k.tx = x;
   k.ty = y;
-  if (Math.random() < 0.2) k.g.mutter(Math.random() < 0.5 ? "settles" : "shut", 1.2);
   k.clear = s / k.tempo;
   yield* wait(s / k.tempo);
 }

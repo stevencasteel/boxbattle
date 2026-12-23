@@ -760,6 +760,14 @@ class Audio {
     [0, 0.034, 0.081].forEach((d, i) => this.hiss("bandpass", 3600 + i * 900, 7, 0.34 - i * 0.07, t + d, 0.001, 0.09, this.sfx));
   }
 
+  /** A bell that nobody touched, catching the light: two pinpricks, a long way up. */
+  glint(x: number): void {
+    const t = this.now();
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    [0, 0.07].forEach((d, i) => this.mallet(this.deg(18 + i * 2, 2), t + 0.09 + d, 0.045, 0.5, out, 0.6));
+  }
+
   /** Away along its rail. */
   zip(x: number): void {
     const t = this.now();

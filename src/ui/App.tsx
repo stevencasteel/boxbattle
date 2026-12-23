@@ -3,7 +3,7 @@ import { audio } from "@/game/audio";
 import { Game } from "@/game/game";
 import { run } from "@/game/loop";
 import { exposeForTests } from "@/game/qa";
-import { keyName, save } from "@/game/save";
+import { keyName, save, type Action } from "@/game/save";
 import { Credits } from "./Credits";
 import { Pause } from "./Pause";
 import { Results } from "./Results";
@@ -73,7 +73,7 @@ export function App() {
   return (
     <main className={`${coarse ? "touch" : ""} scene-${scene}`}>
       <div className="stage">
-        <canvas ref={canvas} />
+        <canvas ref={canvas} role="img" aria-label="Box Battle. Press Enter to begin." />
         {scene === "title" && panel === "none" && <Title />}
         {scene === "done" && game.result && <Results result={game.result} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />}
         {panel === "pause" && (
@@ -111,44 +111,38 @@ export function App() {
   );
 }
 
+const KEYS: readonly { name: string; actions: readonly Action[]; pad: string }[] = [
+  { name: "Move", actions: ["left", "right"], pad: "Stick" },
+  { name: "Jump, twice", actions: ["jump"], pad: "A" },
+  { name: "Strike", actions: ["slash"], pad: "X" },
+  { name: "Dash", actions: ["dash"], pad: "B" },
+];
+
+/** Which key is which, and nothing about what they are for. Each goes once you have used it. */
 function Title() {
-  const [ready, setReady] = useState(false);
   const [device, setDevice] = useState(game.input.device);
+  const [used, setUsed] = useState("");
   useEffect(() => {
     const t = window.setInterval(() => {
-      setReady(game.eye > 0.5 || game.time > 14);
+      setUsed([...game.input.used].join());
       setDevice(game.input.device);
     }, 120);
     return () => window.clearInterval(t);
   }, []);
   const pad = device === "pad";
-  const k = (a: "jump" | "slash" | "dash") => <kbd>{pad ? { jump: "A", slash: "X", dash: "B" }[a] : keyName(save.bindings[a][0])}</kbd>;
+  if (coarse && !pad) return null;
   return (
-    <>
-      <p className="premise">
-        Ring the bells, and each is the next note.
-        <br />
-        Touch the floor, and the music stops.
-      </p>
-      <p className={`begin ${ready ? "on" : ""}`}>Strike the eye to begin</p>
-      {(!coarse || pad) && (
-        <p className="keys">
-          <span>
-            {pad ? (
-              <kbd>Stick</kbd>
-            ) : (
-              <>
-                <kbd>{keyName(save.bindings.left[0])}</kbd>
-                <kbd>{keyName(save.bindings.right[0])}</kbd>
-              </>
-            )}{" "}
-            move
+    <p className="keys">
+      {KEYS.map(({ name, actions, pad: button }) => {
+        const caps = pad ? [button] : actions.map((a) => keyName(save.bindings[a][0]));
+        return (
+          <span key={name} role="img" aria-label={`${name}: ${caps.join(", ")}`} className={actions.some((a) => used.split(",").includes(a)) ? "used" : ""}>
+            {caps.map((c) => (
+              <kbd key={c}>{c}</kbd>
+            ))}
           </span>
-          <span>{k("jump")} jump, twice</span>
-          <span>{k("slash")} strike</span>
-          <span>{k("dash")} dash</span>
-        </p>
-      )}
-    </>
+        );
+      })}
+    </p>
   );
 }

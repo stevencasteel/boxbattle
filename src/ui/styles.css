@@ -88,39 +88,29 @@ kbd:nth-of-type(even) {
 
 /* --- title ------------------------------------------------------------------------------------------ */
 
-.premise,
-.begin,
 .keys {
   position: absolute;
   left: 0;
   right: 0;
-  text-align: center;
+  top: 93.4cqh;
+  display: flex;
+  justify-content: center;
+  gap: 3cqw;
+  font-size: max(10px, 1.45cqw);
+  opacity: 0.62;
   pointer-events: none;
 }
 
-.premise {
-  top: 19cqh;
-  font-size: max(15px, 2.9cqw);
-  line-height: 1.45;
+.keys span {
+  transition: opacity 0.9s;
 }
 
-.begin {
-  top: 72cqh;
-  font-size: max(14px, 2.4cqw);
+.keys .used {
   opacity: 0;
-  transition: opacity 0.5s;
 }
 
-.begin.on {
-  opacity: 1;
-}
-
-.keys {
-  top: 93cqh;
-  font-size: max(13px, 2cqw);
-  display: flex;
-  justify-content: center;
-  gap: 3.2cqw;
+.keys kbd:last-child {
+  margin-right: 0;
 }
 
 .links {

@@ -55,6 +55,9 @@ const held = (...at: At): Kind => ({ at, guard: true });
 const tune = (nth: number, ...at: At): Kind => ({ at, nth });
 const twice = (...at: At): Kind => ({ at, hits: 2 });
 
+/** What he has the first time you ever meet: one plate, tied to one bell, and that hangs right in your way. */
+export const FIRST_WARD = shield("pipes", "ice", [500, 815]);
+
 export const ACTS: readonly Act[] = [
   // Five points, and all of the floor. This is where you find out what bells are for, so there is one thing to
   // learn at a time: bells you can reach from the ground, one slow attack, nobody else, and when his shield is
@@ -79,7 +82,7 @@ export const ACTS: readonly Act[] = [
     moves: ["swing"],
     fury: ["slam"],
     aloof: [[300, 270], [500, 250], [700, 270]],
-    spots: [[laneX(2), 730], [500, 700], [laneX(6), 730]],
+    spots: [[laneX(2), 760], [500, 750], [laneX(6), 760]],
     mood: "one",
     theme: THEMES.one,
   },

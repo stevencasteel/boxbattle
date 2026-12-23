@@ -1,6 +1,6 @@
 import { ACTS } from "../acts";
 import type { Game } from "../game";
-import { BONE, THEMES, css, mix, type RGB, type Theme } from "../palette";
+import { BONE, INK, RED, THEMES, css, mix, type RGB, type Theme } from "../palette";
 import { PATHS } from "../path";
 import { FAR, L, LANES, LANE_W, R, SIZE, SUN, T, laneX } from "../tuning";
 import { bells } from "./bells";
@@ -14,12 +14,13 @@ import { hypercube } from "./hypercube";
 import { blob, halo, sheet, wander } from "./ink";
 import { drawOrgan } from "./instruments";
 import { kin } from "./kin";
-import { core, king, shield } from "./king";
+import { core, king } from "./king";
 import { TAU, clamp, disc, easeOut, lerp, type Ctx } from "./pen";
 import type { View } from "./plate";
 import { drawSheet, drawSky, fit, isDay, prepare, printNext, reprint, snap, type Look } from "./scenery";
 import { points, shots } from "./shots";
 import { solids, soon } from "./solids";
+import { shield } from "./shield";
 import { slabs, trail } from "./stage";
 import { pipesOfWar, thread, warnings, whirl, wound } from "./warnings";
 import { word } from "./words";
@@ -44,6 +45,12 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   if (fx.flash > 0) {
     ctx.fillStyle = css(theme.text, Math.min(1, fx.flash * 1.4));
     ctx.fillRect(0, 0, SIZE, SIZE);
+  }
+  // With his shield off he is the only thing there is to look at.
+  if (g.dusk > 0.01) {
+    ctx.fillStyle = css(mix(theme.wall, INK, 0.6), 0.42 * g.dusk);
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    if (g.king.here && !g.road) halo(ctx, g.king.x - cx, g.king.y - cy, 330, RED, 0.34 * g.dusk);
   }
   // The window stays where it is. The world goes past behind it.
   const above = g.scene === "fight" || !!g.road || g.scene === "turn";
@@ -328,6 +335,21 @@ function flyers(ctx: Ctx, g: Game): void {
   const { theme: th } = g;
   for (const f of g.fx.flyers) {
     if (f.delay > 0) continue;
+    if (f.hits) {
+      // Hard and straight, with a tail on it.
+      ctx.strokeStyle = css(mix(g.ward.hue, BONE, 0.5), 0.8);
+      ctx.lineWidth = 9;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(lerp(f.sx, f.x, 0.45) - g.cam.x, lerp(f.sy, f.y, 0.45) - g.cam.y);
+      ctx.lineTo(f.x - g.cam.x, f.y - g.cam.y);
+      ctx.stroke();
+      halo(ctx, f.x - g.cam.x, f.y - g.cam.y, 80, g.ward.hue, 0.7);
+      ctx.fillStyle = css(BONE);
+      disc(ctx, f.x - g.cam.x, f.y - g.cam.y, 11);
+      ctx.fill();
+      continue;
+    }
     const c = f.lane === null ? mix(g.ward.hue, BONE, 0.5) : mix(g.ward.hue, th.lit, 0.25);
     halo(ctx, f.x, f.y, 44, c, 0.5);
     ctx.fillStyle = css(c);

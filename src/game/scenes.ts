@@ -11,7 +11,7 @@ import { save } from "./save";
 import { wait, type Script } from "./script";
 import { DT, FLOOR, PHRASE, R, SPIKE_Y, T } from "./tuning";
 import { rack } from "./ward";
-import { FOUR, HAD_FOUR, HUSH, LISTENS, RULE, SO_IT_ENDS, WALK } from "./words";
+import { FOUR, HAD_FOUR, LISTENS, SO_IT_ENDS, WALK } from "./words";
 
 /** Everything that happens when nobody is fighting: how he arrives, how he leaves, and how it ends. */
 
@@ -37,28 +37,27 @@ export function* intro(g: Game, x: number, y: number): Script {
   king.sTo = 0.72;
   king.awe = 0.7;
   yield* wait(0.62);
-  // One point at a time, up to five; then all of them together.
+  // One point at a time, up to four. The fifth he is saving.
   king.sTo = 1;
-  yield* king.unfurl(0.13);
+  yield* king.unfurl(0.13, 1);
   fx.shake(9);
   fx.ring(king.x, king.y, king.r, 330, g.theme.text, 10, 0.5);
   g.quake(500, 0.8);
   audio.slam();
-  g.raise(act.wards[0], act.mood);
+  g.raise(g.guardWard, act.mood);
   arena.morph(act.layout, false);
   // The bells come down once he has finished talking.
-  arena.hang(rack(act.wards[0], act.mood), false, 2.6);
+  arena.hang(rack(g.guardWard, act.mood), false, 2.6);
   g.say("APHELION", 2.1, 104, 205, true);
-  yield* wait(1.35);
+  yield* wait(1.2);
+  king.slap();
+  fx.shake(6);
+  yield* wait(0.25);
   king.gloat = 0.9;
   g.say(g.line(0), 1.9);
   yield* wait(1.1);
   g.notes = 0;
   g.engage(4);
-  yield* wait(1.1);
-  if (g.scene !== "fight" || g.exposed) return;
-  g.told = 1;
-  g.say(RULE, 4.6, 38, 425);
 }
 
 /** The phrase lands, and he has to stop and hear it ring. */
@@ -159,13 +158,10 @@ export function* corner(g: Game): Script {
   g.quake(500, 1);
   yield* king.unfurl(act.corner === 1 ? 0.075 : 0.055);
   king.gloat = 1;
-  g.say(g.line(act.corner), 2, 60);
+  // The last time he hardly raises his voice.
+  g.say(g.line(act.corner), 2, act.corner === 2 ? 42 : 60);
   yield* wait(1.1);
   g.engage(2.5);
-  if (act.corner !== 1) return;
-  // The rules have changed, and it is only fair to say so.
-  yield* wait(1.2);
-  if (!g.exposed) g.say(HUSH, 3.6, 38, 425);
 }
 
 /** The last phrase. He lets go, and so does the floor. */
