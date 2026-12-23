@@ -10,6 +10,7 @@ import { TAU, clamp, lerp } from "@/engine/math";
 import type { Slab } from "@/game/world/ground";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
+import { below } from "@/game/world/roads/below";
 import { way } from "@/game/world/roads/stretches";
 import { L, R, SIZE } from "@/game/tuning";
 import { LEFT, type Ward } from "@/game/world/wards";
@@ -278,7 +279,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
 /** Stuck? This is the way: your own arc from one thing to the next, in your colour. */
 export function trail(ctx: Ctx, g: Game, v: View): void {
   const { plan, leg } = g.road!;
-  if (plan.dy > 0) return;
+  if (plan.dy > 0) return trailDown(ctx, g, v);
   const stops = way(plan, leg);
   ctx.fillStyle = css(g.backdrop.theme.lit, 0.5);
   for (let i = 1; i < stops.length; i++) {
@@ -290,6 +291,25 @@ export function trail(ctx: Ctx, g: Game, v: View): void {
       // They run along it, so you can see which way.
       const near = 1 - Math.abs(((((g.time * 1.1 - i - t) % 3) + 3) % 3) - 0.5);
       disc(ctx, lerp(a.x, b.x, t), lerp(a.y, b.y, t) - 58 - 4 * rise * t * (1 - t), 3 + 2.5 * Math.max(0, near));
+      ctx.fill();
+    }
+  }
+}
+
+/** The same going down, where the way is not from bell to bell: walk, jump, and let yourself fall. */
+function trailDown(ctx: Ctx, g: Game, v: View): void {
+  const stops = below(g);
+  ctx.fillStyle = css(g.backdrop.theme.lit, 0.5);
+  for (let i = 1; i < stops.length; i++) {
+    const [a, b] = [stops[i - 1], stops[i]];
+    const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    if (!seen(v, Math.min(a.x, b.x), y0 - 200, Math.abs(b.x - a.x), y1 - y0 + 200)) continue;
+    const rise = b.rise ?? 0;
+    const n = Math.max(3, Math.round((Math.hypot(b.x - a.x, b.y - a.y) + rise) / 40));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const near = 1 - Math.abs(((((g.time * 1.1 - i - t) % 3) + 3) % 3) - 0.5);
+      disc(ctx, lerp(a.x, b.x, t), lerp(a.y, b.y, b.fall ? t * t : t) - 4 * rise * t * (1 - t), 3 + 2.5 * Math.max(0, near));
       ctx.fill();
     }
   }

@@ -409,7 +409,7 @@ Whatever can be done in one can be done in all of them.
 - The hurtbox is smaller than the square; reaches are longer than the blade looks.
 - Presses are buffered in game time, so hit-stop never eats one.
 - In a fight, spikes throw you back up, with your jump and dash returned.
-- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung. After four, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
+- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
 - Breaking a shield mends one of your edges, and clears the air. So does taking a bar off him. In the first fight a broken shield mends all of you.
 - `npm run qa:fights` sends bots of four abilities at every fight, from somebody who has only just put a hand on the keys to somebody comfortable. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
 

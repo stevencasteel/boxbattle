@@ -52,6 +52,8 @@ export class Duel {
     this.post = [p.x < 500 ? 730 : 270, 640];
     this.hpMax = bars * hp;
     this.hp = this.hpWas = g.falls.here >= MERCY_WHOLE ? Math.ceil(this.hp / hp) * hp : this.hpMax;
+    // A bar he has already lost is not lost again, so what losing it set off has to be set off here.
+    if (!FIGHTS[g.fight + 1] && this.hp <= hp) g.solids.hypercube.dare();
     shield.ready();
     g.arena.body = p;
     melody.updateBand();

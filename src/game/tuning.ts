@@ -151,4 +151,4 @@ export const MERCY_NOTES = 4;
 /** And after this many, bells stay rung. */
 export const MERCY_HUSH = 2;
 /** And after this many, breaking a shield mends all of you, and a bar he has lost stays lost. */
-export const MERCY_WHOLE = 4;
+export const MERCY_WHOLE = 2;

@@ -167,6 +167,8 @@ export class Road {
     const { dx, dy, long } = this.plan;
     g.shift(-dx * long, -dy * long);
     g.road = null;
+    // Slips on the road are not falls in the fight to come.
+    g.falls.here = 0;
     g.stop = side + 1;
     g.littered = true;
     g.bounds.corner(side < 2);
