@@ -9,7 +9,7 @@ import { shield, type At, type Kind, type Ward } from "./ward";
  * What he can do. None of it is a spray of anything: each is one big thing, all of which you are shown before
  * it happens, and each leaves you something to bounce on, which is usually him.
  */
-export type Move = "swing" | "swings" | "skip" | "skips" | "roll" | "stakes" | "slam" | "lunge" | "lunges" | "organ" | "chorale" | "toss" | "volley" | "feint" | "halo";
+export type Move = "swing" | "swings" | "skip" | "skips" | "roll" | "stakes" | "slam" | "lunge" | "lunges" | "organ" | "chorale" | "toss" | "volley" | "feint" | "halo" | "hypercube";
 
 /**
  * One fight. Win it and none of this is here any more: the ground, the company, what he does, the colour

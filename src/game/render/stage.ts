@@ -203,7 +203,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
   const { theme: th, lock } = g;
   for (const s of g.arena.slabs) {
     // Drawn with what turns it.
-    if (s.id === "page") continue;
+    if (s.id === "page" || s.id === "net") continue;
     const y = s.y + s.dip;
     if (s.needs && s.span && !g.arena.opened.has(s.needs)) {
       const x = s.x - s.span / 2;

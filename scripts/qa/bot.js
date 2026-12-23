@@ -27,13 +27,19 @@ window.makeBot = (skill = 1) => {
   return () => {
     const { player: p, king: k, arena } = g;
     // Everybody else, as they were a moment ago.
+    const folded = g.solids.all.filter((s) => ["resting", "telling", "moving"].includes(s.mode));
     seen.push({
       bells: new Map(arena.bells.map((b) => [b, b.x])),
       king: { x: k.x, y: k.y, vx: k.vx, r: k.r, live: k.live },
       hanging: g.shots.filter((s) => s.mode === "hang" && s.age > 0.2).map((s) => ({ pts: [[s.x, 40], [s.x, 900]], w: 58 })),
       warning: k.warning && { ...k.warning },
       pipes: k.pipes.filter((q) => q.t < q.warn + q.fire).map((q) => q.lane),
-      foes: g.foes.filter((f) => f.age > 1).map((f) => ({ x: f.x, y: f.y, r: f.r, kind: f.kind })),
+      foes: [
+        ...g.foes.filter((f) => f.age > 1).map((f) => ({ x: f.x, y: f.y, r: f.r, kind: f.kind })),
+        ...folded.map((s) => ({ x: s.x, y: s.y - 32, r: 33, kind: s.kind })),
+      ],
+      // Where the things he folds are about to go; and round each of them, always.
+      going: folded.filter((s) => s.tell > 0.25 || s.mode === "moving").map((s) => ({ pts: s.path.map(([x, y]) => [x, y - 32]), w: 74 })),
       shots: g.shots.filter((s) => s.mode !== "hang" && s.mode !== "stuck").map((s) => ({ x: s.x + s.vx * LATE * 0.014, y: s.y + s.vy * LATE * 0.014, s })),
     });
     if (seen.length > LATE + 1) seen.shift();
@@ -54,7 +60,7 @@ window.makeBot = (skill = 1) => {
       flee = Math.sign(free.sort((a, b) => Math.abs(a - p.x) - Math.abs(b - p.x))[0] - p.x);
     }
     // Wherever he is about to go: off it, the shorter way.
-    const ways = [...(now.warning?.t > 0.25 ? now.warning.ways : []), ...now.hanging];
+    const ways = [...(now.warning?.t > 0.25 ? now.warning.ways : []), ...now.hanging, ...now.going];
     for (const { pts, w } of ways) {
       if (flee || hop) break;
       let [near, nx, ny, dirX] = [1e9, 0, 0, 0];

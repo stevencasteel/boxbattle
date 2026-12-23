@@ -2,8 +2,10 @@ import type { Bell, Slab } from "./arena";
 import { audio } from "./audio";
 import type { Game } from "./game";
 import { BONE, mix } from "./palette";
+import type { SolidKind } from "./nets";
 import type { Box, Dir } from "./player";
 import { clampX } from "./shots";
+import type { Track } from "./solids";
 import { Strand } from "./strand";
 import { FLOOR, L, LANES, R, SPIKE_Y, T, laneMid } from "./tuning";
 
@@ -90,9 +92,17 @@ const HP: Record<Kind, number> = { dart: 1, frog: 2, pinwheel: 2, crane: 2, doll
 /** How far below the middle of a frog the ground is. */
 const FEET = 24;
 
-export type Call = readonly [Kind, number];
+export type Call = readonly [Kind | SolidKind, number];
+const FOLDS: Record<SolidKind, true> = { cube: true, pyramid: true, gem: true };
+const isSolid = (kind: Kind | SolidKind): kind is SolidKind => kind in FOLDS;
 
-export function summon(g: Game, [kind, wanted]: Call): void {
+/** One of his court, or one of the things he folds when he has run out of them. */
+export function invite(g: Game, court: Court, [kind, lane]: Call): void {
+  if (!isSolid(kind)) summon(g, [kind, lane]);
+  else if (court.track) g.solids.flick(kind, lane, court.track);
+}
+
+function summon(g: Game, [kind, wanted]: readonly [Kind, number]): void {
   // Never on top of the player.
   const lane = Math.abs(laneMid(wanted) - g.player.x) < 150 ? LANES - 1 - wanted : wanted;
   const x = laneMid(lane);
@@ -582,14 +592,20 @@ export interface Court {
   waves: readonly (readonly Call[])[];
   /** Seconds between one lot being finished with and the next. */
   lull: number;
+  /** Where there is room for solids to go about. */
+  track?: Track;
 }
 
-/** One for each fight in acts.ts. The first has nobody in it: there is enough to learn. Then somebody new in each. */
+/**
+ * One for each fight in acts.ts. The first has nobody in it: there is enough to learn. All the animals are in the two
+ * after that, somebody new at a time. Then he has no more use for them, but for the cranes, and folds solids instead: one at
+ * a time, since there is only the one thread.
+ */
 export const COURTS: readonly Court[] = [
   { waves: [], lull: 0 },
-  { waves: [[["frog", 6]], [["frog", 1]]], lull: 4.5 },
-  { waves: [[["dart", 5]], [["frog", 1]], [["dart", 6], ["frog", 2]]], lull: 4.5 },
-  { waves: [[["dart", 5]], [["frog", 1]], [["dart", 2], ["dart", 6]]], lull: 3 },
-  { waves: [[["pinwheel", 1]], [["dart", 5]], [["pinwheel", 6], ["frog", 3]]], lull: 2.5 },
-  { waves: [[["dolls", 5]], [["pinwheel", 1], ["dart", 5]], [["dolls", 2]], [["dart", 2], ["dart", 6]]], lull: 2.5 },
+  { waves: [[["frog", 6]], [["pinwheel", 1]], [["frog", 1]]], lull: 4.5 },
+  { waves: [[["dart", 5]], [["dolls", 5]], [["frog", 1]], [["dart", 6]], [["pinwheel", 7]]], lull: 4.5 },
+  { waves: [[["cube", 2]], [["cube", 5]]], lull: 2.5, track: { x0: 306, x1: 694, y: 768 } },
+  { waves: [[["pyramid", 1]], [["gem", 5]], [["pyramid", 6]], [["gem", 2]]], lull: 4.5, track: { x0: 170, x1: 830, y: 788 } },
+  { waves: [[["cube", 1]], [["gem", 6]]], lull: 3, track: { x0: 84, x1: 410, y: 800 } },
 ];
