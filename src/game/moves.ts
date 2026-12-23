@@ -1,0 +1,682 @@
+import type { King, Way } from "./king";
+import { ACTS, type Move } from "./acts";
+import { audio } from "./audio";
+import { point, stake, wave, type Shot } from "./shots";
+import { wait, type Script } from "./script";
+import { DT, FLOOR, L, LANES, LANE_W, PHASES, R, T, laneMid } from "./tuning";
+
+/** What he does to you, and what goes on in his head in between. What he is made of is in king.ts. */
+
+const TAU = Math.PI * 2;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** The ones where he comes at you himself. */
+const CHARGES: ReadonlySet<Move> = new Set<Move>(["swing", "swings", "skip", "skips", "roll", "slam", "lunge", "lunges", "feint"]);
+
+const MOVES: Record<Move, (k: King) => Script> = {
+  swing: (k) => swing(k, 1),
+  swings: (k) => swing(k, 2),
+  skip: (k) => skip(k, 2),
+  skips: (k) => skip(k, 3),
+  roll: (k) => roll(k),
+  stakes: (k) => stakes(k, 3),
+  slam: (k) => slam(k),
+  lunge: (k) => lunge(k, 1),
+  lunges: (k) => lunge(k, k.act < 5 ? 2 : 3),
+  organ: (k) => organ(k, 4, 0.78),
+  chorale: (k) => organ(k, 3, 0.86),
+  toss: (k) => toss(k, 2, 2),
+  volley: (k) => volley(k, 3),
+  feint: (k) => feint(k),
+  halo: (k) => halo(k),
+};
+
+/** What he does with himself, from when he is let go until he is stopped. */
+export function* brain(k: King, first: boolean): Script {
+  const { moves, fury, meek } = ACTS[k.act];
+  // The first time you ever meet him he gives you a moment to look around.
+  yield* rest(k, first ? (k.act ? 0.8 : 2.4) : 0.35);
+  for (;;) {
+    if (meek && k.g.exposed) {
+      yield* rest(k, 1.4);
+      continue;
+    }
+    // He opens each act with what is new about it, then never repeats himself.
+    let pick = moves[0];
+    if (!first) {
+      const others = (k.g.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== k.last);
+      pick = others[Math.floor(k.g.rand() * others.length)] ?? pick;
+    }
+    first = false;
+    k.last = pick;
+    // How near he ever got.
+    let near = 999;
+    const { player: p } = k.g;
+    for (const s = MOVES[pick](k); !s.next().done; ) {
+      near = Math.min(near, Math.hypot(p.x - k.x, p.y - k.y));
+      yield;
+    }
+    if (CHARGES.has(pick) && near > 270) k.g.mutter("missed");
+    k.warning = null;
+    k.settle();
+    yield* rest(k, PHASES[k.phase].rest);
+  }
+}
+
+/** Drift somewhere the player can get at him. This is their turn. */
+export function* rest(k: King, s: number): Script {
+  const spots = k.haunts;
+  const p = k.g.player;
+  // With nothing between him and you he would rather not stand about.
+  if (k.g.exposed) s *= 0.75;
+  const open = spots.filter(([x]) => Math.abs(x - k.tx) > 60 && Math.abs(x - p.x) > 110);
+  const [x, y] = open.length ? open[Math.floor(k.g.rand() * open.length)] : spots[1];
+  k.tx = x;
+  k.ty = y;
+  if (Math.random() < 0.2) k.g.mutter(Math.random() < 0.5 ? "settles" : "shut", 1.2);
+  yield* wait(s / k.tempo);
+}
+
+/** Show them. `ways` is asked again until it is fixed, `lock` of the way through; and he leans into it throughout. */
+export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t: number) => void, lock = 0.62): Script {
+  const span = s / k.tempo;
+  audio.warn(k.phase);
+  let now = ways();
+  for (let t = 0; t < span; t += DT) {
+    const u = t / span;
+    const locked = u >= lock;
+    if (locked && !k.warning?.locked && t > 0) {
+      audio.lock();
+      // A last little gathering-in.
+      k.sv -= 1.6;
+      for (const l of k.limbs) l.v -= 4;
+    }
+    if (!locked) now = ways();
+    lean?.(u);
+    k.warning = { ways: now, t: u, locked };
+    yield;
+  }
+  k.warning = null;
+}
+
+/** Off, along whatever that was. */
+export function launch(k: King, a: number): void {
+  const { fx, theme, air } = k.g;
+  air.push(k.x, k.y, Math.cos(a) * 1100, Math.sin(a) * 1100, 300);
+  // Everything that isn't stuck down is left behind for a moment.
+  k.limbs.forEach((l, i) => {
+    const across = Math.sin(k.angle(i) - a);
+    l.bv += across * 9;
+    l.v -= Math.cos(k.angle(i) - a) * 3;
+  });
+  const [x, y] = [k.x - Math.cos(a) * k.r * 0.6, k.y - Math.sin(a) * k.r * 0.6];
+  fx.burst(x, y, 9, theme.text, 420, a + Math.PI, 0.8);
+  fx.ring(k.x, k.y, k.r * 0.7, k.r * 1.7, k.g.red, 7, 0.26);
+}
+
+/** Be there by the end of k tick. */
+export function carry(k: King, x: number, y: number): void {
+  k.vx = (x - k.x) / DT;
+  k.vy = (y - k.y) / DT;
+}
+
+/** Go and stand somewhere, and take no longer about it than k. */
+export function* to(k: King, x: number, y: number, s: number): Script {
+  k.free = true;
+  k.tx = x;
+  k.ty = y;
+  for (let t = 0; t < s / k.tempo && Math.hypot(k.x - x, k.y - y) > 26; t += DT) yield;
+}
+
+/** How high up his middle is when he is sitting on whatever is at k x. Spikes don't bother him. */
+export function seat(k: King, x: number): number {
+  return (k.g.arena.groundAt(x) ?? FLOOR + 26) - k.r * 0.72;
+}
+
+/** He has hit something. Everybody notices. */
+export function land(k: King, hard: number): void {
+  const { g } = k;
+  k.axis = Math.PI / 2;
+  k.st = -0.46 * hard;
+  for (const l of k.limbs) {
+    l.v += 8 * hard;
+    l.bv += (Math.random() - 0.5) * 14 * hard;
+  }
+  g.fx.shake(14 * hard, 0, 1);
+  // A scrap or two off him, and the air out from under.
+  for (const d of [-1, 1]) {
+    g.air.push(k.x + d * 90, k.y, d * 900 * hard, -260 * hard, 300);
+    g.fx.scrap(k.x + d * k.r * 0.6, k.y, d > 0 ? -0.7 : -2.4, 520 * hard, 9, g.red);
+  }
+  g.quake(k.x, hard);
+  audio.slam();
+  if (g.arena.groundAt(k.x) !== null) g.dust(k.x, k.y + k.r * 0.72, Math.round(16 * hard));
+}
+
+/** The end of any effort: everything flung outward, then caught. */
+export function burst(k: King): void {
+  k.sv += 4.5;
+  k.sTo = k.limbTo = 1;
+  for (const l of k.limbs) l.v += 9;
+}
+
+export function rim(k: King, a: number): [number, number] {
+  return [k.x + Math.cos(a) * k.r * 0.8, k.y + Math.sin(a) * k.r * 0.8];
+}
+
+/**
+ * He hangs himself from the ceiling and swings across, from one side to the other. The corners are safe, and
+ * so is above him, and so for that matter is on top of him.
+ */
+export function* swing(k: King, times: number): Script {
+  const { g } = k;
+  const [reach, wide, pivot] = [560, 0.69, 254];
+  const on = (a: number): [number, number] => [500 + Math.sin(a) * reach, pivot + Math.cos(a) * reach];
+  let from = k.x < 500 ? -wide : wide;
+  yield* to(k, ...on(from), 1);
+  k.thread = { x: 500, y: T };
+  for (let n = 0; n < times; n++) {
+    k.free = false;
+    const start = from;
+    const pts = Array.from({ length: 25 }, (_, i) => on(start * (1 - i / 12)));
+    const back = Math.sign(start);
+    yield* warn(k, 
+      n ? 0.6 : 1.05,
+      () => [{ pts, w: k.r * 1.5 }],
+      (t) => {
+        // Drawn back a little farther than he need be, like anything on a string.
+        const [x, y] = on(start + back * 0.07 * Math.sin(t * Math.PI * 0.5));
+        carry(k, k.x + (x - k.x) * 0.2, k.y + (y - k.y) * 0.2);
+        k.axis = Math.atan2(pivot - k.y, 500 - k.x);
+        k.stTo = 0.16 * t;
+        k.spinV = -5 * t * back;
+      },
+      0.7,
+    );
+    const s = 1.42 / k.tempo;
+    launch(k, start < 0 ? 0.9 : Math.PI - 0.9);
+    k.stTo = null;
+    audio.swoop(s);
+    for (let t = DT; t < s; t += DT) {
+      // A pendulum: slow, quick, slow.
+      const a = start * Math.cos((Math.PI * t) / s);
+      carry(k, ...on(a));
+      k.spinV = -7 * Math.sin((Math.PI * t) / s) * -back;
+      g.arena.brush(k.x, k.y, k.r + 26, k.vx);
+      if (Math.abs(a) < 0.3 && g.arena.groundAt(k.x) !== null && Math.random() < 0.4) g.dust(k.x, FLOOR, 2);
+      yield;
+    }
+    from = -start;
+  }
+  k.vx = k.vy = 0;
+  k.thread = null;
+  k.settle();
+  yield* wait(0.35 / k.tempo);
+}
+
+/** He has been watching you. He comes after you the way you go about, a bounce at a time, and the last is a heavy one. */
+export function* skip(k: King, times: number, tired = true): Script {
+  const { g } = k;
+  k.free = true;
+  for (let n = 0; n < times; n++) {
+    const last = n === times - 1;
+    let to = 0;
+    let pts: [number, number][] = [];
+    const from = [k.x, k.y];
+    const plan = () => {
+      from[0] = k.x;
+      from[1] = k.y;
+      to = clamp(g.player.x, L + k.r, R - k.r);
+      // Never only up and down.
+      if (Math.abs(to - from[0]) < 120) to = from[0] + 120 * (from[0] > R - 220 ? -1 : from[0] < L + 220 ? 1 : Math.sign(to - from[0]) || 1);
+      const end = seat(k, to);
+      const up = Math.max(170, Math.min(from[1] - (T + k.r * 0.8), 300 - Math.max(0, end - from[1]) * 0.4));
+      pts = Array.from({ length: 19 }, (_, i) => {
+        const u = i / 18;
+        return [from[0] + (to - from[0]) * u, from[1] + (end - from[1]) * u - up * 4 * u * (1 - u)];
+      });
+      return [{ pts, w: k.r * 1.5 }];
+    };
+    k.free = false;
+    yield* warn(k, 
+      n ? 0.5 : 0.85,
+      plan,
+      (t) => {
+        k.vx *= 0.8;
+        k.vy *= 0.8;
+        // Down, before up.
+        k.axis = Math.PI / 2;
+        k.stTo = -0.34 * t;
+        k.limbTo = 1 - 0.25 * t;
+      },
+      0.5,
+    );
+    const s = 0.62 / k.tempo;
+    launch(k, -Math.PI / 2);
+    audio.spring();
+    k.stTo = null;
+    k.st = 0.4;
+    k.limbTo = 1.06;
+    k.spinV = 8 * (Math.sign(to - from[0]) || 1);
+    for (let t = DT; t < s; t += DT) {
+      const u = (t / s) * 18;
+      const i = Math.min(17, Math.floor(u));
+      carry(k, pts[i][0] + (pts[i + 1][0] - pts[i][0]) * (u - i), pts[i][1] + (pts[i + 1][1] - pts[i][1]) * (u - i));
+      yield;
+    }
+    carry(k, ...pts[18]);
+    yield;
+    k.vx = k.vy = 0;
+    k.spinV = 0;
+    k.stTo = 0;
+    k.limbTo = 1;
+    land(k, last && tired ? 0.9 : 0.6);
+    if (last && tired) {
+      g.freeze(0.05);
+      if (g.arena.groundAt(k.x) !== null) for (const d of [-1, 1]) g.shots.push(wave(k.x + d * k.r * 0.7, d));
+      yield* wait([1.2, 1, 0.85][k.phase] / k.tempo);
+    }
+  }
+  if (tired) k.settle();
+}
+
+/** Into the corner, round and round on the spot, and then along the floor to the far wall. He makes a very good wheel. */
+export function* roll(k: King): Script {
+  const { g } = k;
+  const pad = k.r * 0.8;
+  const way = k.x < 500 ? 1 : -1;
+  const y = FLOOR + 6 - k.r * 0.72;
+  yield* to(k, way > 0 ? L + pad : R - pad, y, 1);
+  const [a, b] = way > 0 ? [L + pad, R - pad] : [R - pad, L + pad];
+  k.free = false;
+  let beat = 0;
+  yield* warn(k, 
+    0.95,
+    () => [{ pts: [[a, y], [b, y]], w: k.r * 1.5 }],
+    (t) => {
+      carry(k, k.x + (a - way * 8 * t - k.x) * 0.25, k.y + (y - k.y) * 0.25);
+      k.axis = Math.PI / 2;
+      k.stTo = -0.14 * t;
+      k.spinV = way * (3 + 19 * t * t);
+      beat += DT * (4 + 14 * t);
+      if (beat < 1) return;
+      beat = 0;
+      audio.rumble(t * 0.5);
+      if (g.arena.groundAt(k.x) !== null) g.fx.burst(k.x - way * 20, FLOOR, 4, g.theme.text, 260 + 240 * t, Math.PI / 2 + way * 1.35, 0.4);
+    },
+    0.7,
+  );
+  launch(k, way > 0 ? 0 : Math.PI);
+  k.stTo = 0.1;
+  k.axis = 0;
+  const top = 700 * k.tempo;
+  let v = 240;
+  for (;;) {
+    v = Math.min(top, v + 1500 * DT);
+    const x = k.x + way * v * DT;
+    if ((b - x) * way <= 0) break;
+    // Over the boards, and over the gaps between them.
+    carry(k, x, y + (g.arena.groundAt(x) === null ? -14 : Math.abs(Math.sin(x * 0.06)) * -5));
+    k.spinV = (way * v) / (k.r * 0.8);
+    g.arena.brush(k.x, k.y, k.r + 26, k.vx);
+    beat += DT * 13;
+    if (beat >= 1) {
+      beat = 0;
+      audio.rumble(1);
+      if (g.arena.groundAt(x) !== null) g.fx.burst(x - way * k.r * 0.4, FLOOR, 4, g.theme.text, 380, Math.PI / 2 + way * 1.3, 0.5);
+    }
+    yield;
+  }
+  k.vx = k.vy = 0;
+  k.axis = 0;
+  k.st = -0.44;
+  k.stTo = 0;
+  k.spinV = -way * 5;
+  g.fx.shake(12, way, 0);
+  g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
+  g.quake(k.x, 0.8);
+  g.freeze(0.05);
+  audio.slam();
+  // Which has made him giddy.
+  k.dizzy = Math.max(k.dizzy, 0.9);
+  yield* wait([1.1, 0.95, 0.8][k.phase] / k.tempo);
+}
+
+/**
+ * His points come down through the ceiling, one after another, on a beat. Each shows you where. They stay in
+ * the floor for a while, and then they are yours to climb on, or to send back.
+ */
+export function* stakes(k: King, count: number): Script {
+  const { g } = k;
+  yield* to(k, 500, 250, 0.6);
+  k.sTo = 0.86;
+  k.limbTo = 0.7;
+  yield* wait(0.25 / k.tempo);
+  const lane = clamp(Math.floor((g.player.x - L) / LANE_W), 0, LANES - 1);
+  // The first where you are, and then out to either side, never two next to each other.
+  const lanes = [0, 2, -2, 4, -4, 6, -6].map((d) => lane + d).filter((i) => i >= 0 && i < LANES).slice(0, count);
+  const beat = 0.5 / k.tempo;
+  burst(k);
+  const mine: Shot[] = [];
+  for (const [n, i] of lanes.entries()) {
+    const taken = k.limbs.findIndex((l) => !l.away);
+    if (taken < 0) break;
+    k.limbs[taken].away = true;
+    k.limbs[taken].len = 0;
+    const q = stake(laneMid(i), 1.1 / k.tempo, taken);
+    mine.push(q);
+    g.shots.push(q);
+    g.fx.streaks.push({ x0: k.x, y0: k.y - k.r * 0.8, x1: laneMid(i), y1: T, life: 1, color: g.red });
+    k.sv += 1.6;
+    k.vy += 90;
+    if (n === 0) audio.toss();
+    audio.warn(i);
+    yield* wait(beat);
+  }
+  // He can't do much without them.
+  k.ty = 420;
+  k.g.mutter("stuck", 4);
+  for (let t = 0; t < 2.6 && mine.some((q) => q.alive); t += DT) yield;
+}
+
+/**
+ * Rise, hang over the player, fall. He sticks where he lands, which is an invitation. The ground runs away
+ * from him on both sides.
+ */
+export function* slam(k: King): Script {
+  const { g } = k;
+  const { player } = g;
+  k.free = true;
+  k.stTo = null;
+  k.ty = 210;
+  for (let t = 0; t < 0.55 / k.tempo; t += DT) {
+    k.tx = clamp(player.x, L + k.r, R - k.r);
+    yield;
+  }
+  k.free = false;
+  const x = clamp(player.x, L + k.r, R - k.r);
+  const end = seat(k, x);
+  yield* warn(k, 
+    0.62,
+    () => [{ pts: [[x, 180], [x, end]], w: k.r * 1.5 }],
+    (t) => {
+      k.vx = (x - k.x) * 14;
+      // He draws himself up and gathers before he lets go.
+      k.vy = (180 - 34 * t - k.y) * 10;
+      k.axis = Math.PI / 2;
+      k.stTo = -0.24 * t;
+      k.limbTo = 1 - 0.3 * t;
+    },
+    0.7,
+  );
+  launch(k, Math.PI / 2);
+  k.vx = 0;
+  k.vy = 700;
+  k.stTo = 0.42;
+  k.limbTo = 1.1;
+  audio.rush();
+  while (k.y + k.vy * DT < end) {
+    k.vy = Math.min(2100, k.vy + 9000 * DT);
+    yield;
+  }
+  k.y = end;
+  k.vy = 0;
+  k.stTo = 0;
+  k.limbTo = 1;
+  land(k, 1);
+  g.freeze(0.06);
+  if (g.arena.groundAt(k.x) !== null) for (const d of [-1, 1]) g.shots.push(wave(k.x + d * k.r * 0.7, d));
+  k.spinV = 0;
+  yield* wait([1.25, 1.05, 0.9][k.phase] / k.tempo);
+  k.settle();
+}
+
+/** Look at the player, settle on the line, go. */
+export function* lunge(k: King, times: number): Script {
+  const { g } = k;
+  for (let n = 0; n < times; n++) {
+    k.free = false;
+    let a = 0;
+    const pad = k.r * 0.75;
+    const aim = () => {
+      a = Math.atan2(g.player.y - k.y, g.player.x - k.x);
+      // As far as the first wall, or as far as he can get.
+      const [c, q] = [Math.cos(a), Math.sin(a)];
+      const wall = (o: number, d: number, lo: number, hi: number) => (d > 0.001 ? (hi - o) / d : d < -0.001 ? (lo - o) / d : 9999);
+      const far = Math.max(60, Math.min(775, wall(k.x, c, L + pad, R - pad), wall(k.y, q, T + pad, FLOOR - pad)));
+      return [{ pts: [[k.x, k.y], [k.x + c * far, k.y + q * far]] as [number, number][], w: k.r * 1.5 }];
+    };
+    yield* warn(k, n === 0 ? 0.78 : 0.56, aim, (t) => {
+      // Back, back, and flat, like something pulled on a string.
+      k.vx = -Math.cos(a) * 120 * t;
+      k.vy = -Math.sin(a) * 120 * t;
+      k.axis = a;
+      k.stTo = -0.26 * t;
+      k.limbTo = 1 - 0.25 * t;
+    });
+    launch(k, a);
+    const v = 1250;
+    k.vx = Math.cos(a) * v;
+    k.vy = Math.sin(a) * v;
+    k.stTo = null;
+    k.st = 0.3;
+    k.limbTo = 1.08;
+    k.spinV = 14 * (Math.cos(a) < 0 ? -1 : 1);
+    audio.rush();
+    for (let t = 0; t < 0.62; t += DT) {
+      const nx = k.x + k.vx * DT;
+      const ny = k.y + k.vy * DT;
+      if (nx < L + pad || nx > R - pad || ny < T + pad || ny > FLOOR - pad) {
+        g.fx.shake(10, Math.cos(a), Math.sin(a));
+        g.fx.burst(clamp(nx, L, R), clamp(ny, T, FLOOR), 9, g.theme.slab, 360, a + Math.PI, 1);
+        g.quake(k.x, 0.6);
+        // Flat against whatever stopped him.
+        k.axis = ny > FLOOR - pad || ny < T + pad ? Math.PI / 2 : 0;
+        k.st = -0.42;
+        audio.slam();
+        break;
+      }
+      yield;
+    }
+    k.vx *= -0.16;
+    k.vy *= -0.16;
+    k.stTo = 0;
+    k.spinV = 1.4 * Math.sign(k.spinV);
+    yield* wait((n < times - 1 ? 0.24 : 0.6) / k.tempo);
+  }
+}
+
+/**
+ * His chords, spelled as lanes: three of the eight notes you are playing, always. What you dodge is
+ * what you hear. No two neighbours share a note, so a lane that has just sounded is always the next
+ * safe place to stand.
+ */
+const TRIADS = [
+  [0, 2, 4],
+  [3, 5, 7],
+  [1, 4, 6],
+  [0, 3, 5],
+  [2, 4, 6],
+  [1, 3, 5],
+] as const;
+
+/** He goes to the loft and plays: triads, one on each beat, each heard as it is seen. */
+export function* organ(k: King, chords: number, beat: number): Script {
+  k.tx = 500;
+  k.ty = 200;
+  yield* wait(0.45 / k.tempo);
+  const from = Math.floor(k.g.rand() * TRIADS.length);
+  const step = beat / k.tempo;
+  for (let i = 0; i < chords; i++) {
+    const lanes = TRIADS[(from + i) % TRIADS.length];
+    for (const lane of lanes) k.pipes.push({ lane, t: 0, warn: step, fire: 0.3 });
+    audio.warn(lanes[0]);
+    // He conducts: up on the breath, down on the beat, leaning toward the chord.
+    k.sTo = 0.88;
+    k.limbTo = 0.72;
+    k.ty = 168;
+    k.tx = 500 + (laneMid(lanes[1]) - 500) * 0.16;
+    yield* wait(step);
+    burst(k);
+    k.vy = 420;
+    k.ty = 200;
+    k.axis = Math.PI / 2;
+    k.st = -0.2;
+    k.g.fx.shake(6, 0, 1);
+    for (const lane of lanes) k.g.quake(laneMid(lane), 0.4);
+    audio.chord(lanes);
+    yield* wait(0.12);
+  }
+  yield* wait(0.3);
+}
+
+/** A bounce, to get above you, and before you have had time to be pleased about that, straight at you. */
+export function* feint(k: King): Script {
+  yield* skip(k, 1, false);
+  k.spinV = 1;
+  yield* wait(0.08 / k.tempo);
+  yield* lunge(k, 1);
+}
+
+/** The limb that points nearest k way and is still attached. */
+export function limbAt(k: King, a: number, taken: ReadonlySet<number>): number {
+  let best = -1;
+  let near = 9;
+  k.limbs.forEach((l, i) => {
+    const d = Math.abs(Math.atan2(Math.sin(k.angle(i) - a), Math.cos(k.angle(i) - a)));
+    if (!l.away && !taken.has(i) && d < near) [near, best] = [d, i];
+  });
+  return best;
+}
+
+/** How far a point goes before it turns round. */
+export function throwing(k: King, a: number, far = k.r + 415): Way {
+  return { pts: [[k.x + Math.cos(a) * k.r, k.y + Math.sin(a) * k.r], [k.x + Math.cos(a) * far, k.y + Math.sin(a) * far]], w: 46 };
+}
+
+/** One at a time, each at you, on the beat. Anyone who can count can send them all back. */
+export function* volley(k: King, count: number): Script {
+  const { g } = k;
+  const mine: Shot[] = [];
+  for (let n = 0; n < count; n++) {
+    let a = 0;
+    let far = 0;
+    yield* warn(k, 
+      n ? 0.7 : 0.9,
+      () => {
+        a = Math.atan2(g.player.y - k.y, g.player.x - k.x);
+        // Just past you, wherever you are.
+        far = clamp(Math.hypot(g.player.y - k.y, g.player.x - k.x) + 60, 330, 720);
+        return [throwing(k, a, far)];
+      },
+      (t) => {
+        k.axis = a;
+        k.stTo = -0.2 * t;
+      },
+      0.55,
+    );
+    const i = limbAt(k, a, new Set());
+    if (i < 0) break;
+    k.limbs[i].away = true;
+    k.limbs[i].len = 0;
+    const q = point(...rim(k, a), a, (far - k.r * 0.8) * 3.05, i, "out");
+    mine.push(q);
+    g.shots.push(q);
+    k.stTo = null;
+    k.st = 0.26;
+    k.sv += 3;
+    k.vx -= Math.cos(a) * 220;
+    k.vy -= Math.sin(a) * 220;
+    audio.toss();
+    yield* wait(0.1 / k.tempo);
+  }
+  for (let t = 0; t < 1.6 && mine.some((q) => q.alive); t += DT) yield;
+}
+
+/** He throws parts of himself. They come back, and so can you make them. */
+export function* toss(k: King, count: number, rounds: number): Script {
+  const { g } = k;
+  for (let n = 0; n < rounds; n++) {
+    const angles = new Array<number>(count).fill(0);
+    const spin = k.spinV;
+    yield* warn(k, 
+      n === 0 ? 0.8 : 0.6,
+      () => {
+        const a = Math.atan2(g.player.y - k.y, g.player.x - k.x);
+        for (let i = 0; i < count; i++) angles[i] = a + (i - (count - 1) / 2) * 0.6;
+        return angles.map((b) => throwing(k, b));
+      },
+      (t) => {
+        k.axis = (angles[0] + angles[count - 1]) / 2;
+        k.stTo = -0.2 * t;
+        k.spinV = -3 * t * Math.sign(spin);
+      },
+    );
+    const taken = new Set<number>();
+    const flung: Shot[] = [];
+    for (const a of angles) {
+      const i = limbAt(k, a, taken);
+      if (i < 0) continue;
+      taken.add(i);
+      k.limbs[i].away = true;
+      k.limbs[i].len = 0;
+      flung.push(point(...rim(k, a), a, 1250, i, "out"));
+    }
+    g.shots.push(...flung);
+    k.stTo = null;
+    k.st = 0.28;
+    k.spinV = 9 * Math.sign(spin);
+    k.sv += 3;
+    audio.toss();
+    for (let t = 0; t < 3 && flung.some((s) => s.alive); t += DT) {
+      k.spinV += (0.35 * Math.sign(spin) - k.spinV) * 3 * DT;
+      yield;
+    }
+    k.spinV = spin;
+    yield* wait(0.18 / k.tempo);
+  }
+}
+
+/** Half of him steps off and circles. The ring breathes: in is a wall, out is a door. */
+export function* halo(k: King): Script {
+  const { g } = k;
+  k.tx = 500;
+  k.ty = 470;
+  k.limbTo = 0.7;
+  // As far out as they will go.
+  const round = () => [{ pts: Array.from({ length: 33 }, (_, i): [number, number] => [k.x + Math.cos((i / 32) * TAU) * (k.r * 0.9 + 184), k.y + Math.sin((i / 32) * TAU) * (k.r * 0.9 + 184)]), w: 42 }];
+  yield* warn(k, 1, round, undefined, 0.75);
+  const way = k.spinV < 0 ? -1 : 1;
+  const mine: Shot[] = [];
+  burst(k);
+  for (let i = 0; i < 10; i += 2) {
+    const a = k.angle(i);
+    k.limbs[i].away = true;
+    k.limbs[i].len = 0;
+    const s = point(...rim(k, a), a, 0, i, "orbit");
+    mine.push(s);
+    g.shots.push(s);
+  }
+  audio.toss();
+  const base = k.angle(0);
+  const span = 4.6;
+  for (let t = 0; t < span; t += DT) {
+    const u = t * k.tempo;
+    const open = Math.min(1, t / 0.4) * (0.5 - 0.5 * Math.cos(u * 2.2));
+    const reach = k.r * 0.9 + 26 + open * 158;
+    k.tx += clamp(g.player.x - k.tx, -45, 45) * DT;
+    k.ty += clamp(Math.min(600, g.player.y) - k.ty, -30, 30) * DT;
+    mine.forEach((s, i) => {
+      if (s.mode !== "orbit") return;
+      const a = base + way * u * 1.4 + (i / mine.length) * TAU;
+      s.px = s.x;
+      s.py = s.y;
+      s.x = k.x + Math.cos(a) * reach;
+      s.y = k.y + Math.sin(a) * reach;
+    });
+    if (!mine.some((s) => s.alive)) break;
+    yield;
+  }
+  for (const s of mine) if (s.mode === "orbit") s.mode = "home";
+  for (let t = 0; t < 1.5 && mine.some((s) => s.alive); t += DT) yield;
+}
