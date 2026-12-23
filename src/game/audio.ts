@@ -1502,7 +1502,7 @@ class Audio {
     } else {
       const touch = z.lead === "harp" ? "harp" : "pick";
       if (turn === "^") this.pluck(tone(bar.mode, LEAD, step + 1), t - 0.045, 0.22, this.guitar, 0.04);
-      const vel = (s === 0 || note.len > 5 ? 0.62 : 0.5) * (z.lead === "harp" ? 0.62 : 0.72);
+      const vel = (s === 0 || note.len > 5 ? 0.62 : 0.5) * (z.lead === "harp" ? 0.7 : 0.8);
       for (const [late, v, bend] of [[0, vel, 1], [0.011, vel * 0.42, 1.0035]]) {
         const string = this.pluck(midi, t + late, v, this.guitar, dur + six * 0.6, 0.25, bend, touch);
         if (turn !== "/") continue;
