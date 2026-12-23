@@ -40,6 +40,10 @@ export class Player {
   private dashY = 0;
   private dropT = 0;
   invuln = 0;
+  /** The same, but nobody has hurt you: you have been blown somewhere, and it would be unkind. */
+  private grace = 0;
+  /** Seconds left of going where you were blown, and not where you would like to. */
+  blown = 0;
   private stun = 0;
   private recoil = 0;
   private floats = 0;
@@ -56,6 +60,17 @@ export class Player {
   lean = 0;
   /** A second jump is a somersault. */
   roll = 0;
+  /** You are a sheet of card. How far the ends of it trail behind the middle, along and down. */
+  curlX = 0;
+  curlY = 0;
+  private curlVx = 0;
+  private curlVy = 0;
+  /** How much of its edge can be seen, and on which side. */
+  tipX = 0;
+  tipY = 0;
+  /** One corner that won't stay flat: 0 down, 1 right up. */
+  ear = 0;
+  private earV = 0;
   private rollV = 0;
   private stride = 0;
   bob = 0;
@@ -67,7 +82,19 @@ export class Player {
   private blink = 2;
   private shut = 0;
   private idle = 0;
+  /** Seconds left of looking at something in particular, and which way that is. */
+  private eyeing = 0;
+  private eyeX = 0;
+  private eyeY = 0;
+  /** Seconds left of being astonished. */
+  private wide = 0;
+  /** And of having them screwed up. */
+  wince = 0;
   dead = false;
+  /** Sitting in a box. The first thing you press gets you out of it. */
+  tucked = false;
+  /** Walking over there, because it is that part of the story. */
+  led: number | null = null;
 
   constructor(private readonly g: Game) {}
 
@@ -76,14 +103,16 @@ export class Player {
     this.y = this.py = y;
     this.vx = this.vy = 0;
     this.ground = null;
-    this.dashT = this.dashCd = this.stun = this.recoil = this.floats = 0;
+    this.dashT = this.dashCd = this.stun = this.recoil = this.floats = this.blown = this.grace = 0;
     this.swing = null;
     this.swingCd = 0;
     this.sx = this.sy = 1;
     this.svx = this.svy = 0;
     this.lean = this.roll = this.bob = 0;
-    this.shut = this.idle = 0;
-    this.dead = false;
+    this.shut = this.idle = this.wide = this.wince = 0;
+    this.curlX = this.curlY = this.ear = this.earV = this.curlVx = this.curlVy = 0;
+    this.dead = this.tucked = false;
+    this.led = null;
     this.refresh();
   }
 
@@ -117,9 +146,16 @@ export class Player {
     this.py = this.y;
     for (let i = 0; i < 4; i++) this.mend[i] += dt;
     if (this.dead) return;
+    if (this.tucked) {
+      const { jump, slash, dash, left, right } = input.held;
+      if (!(jump || slash || dash || left || right)) return;
+      this.g.climbOut();
+    }
     this.animate(dt);
 
     this.invuln = Math.max(0, this.invuln - dt);
+    this.grace = Math.max(0, this.grace - dt);
+    this.blown = this.ground ? 0 : Math.max(0, this.blown - dt);
     this.swingCd = Math.max(0, this.swingCd - dt);
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.recoil = Math.max(0, this.recoil - dt);
@@ -158,6 +194,7 @@ export class Player {
 
     if (this.dashT > 0) {
       this.dashT -= dt;
+      if (this.dashT < 0.08 && this.dashT + dt >= 0.08) this.g.air.push(this.x, this.y, this.vx * 0.7, this.vy * 0.7, 170);
       if (this.dashT <= 0) {
         this.vx = this.dashX * P.speed * 1.15;
         this.vy = this.dashY * (this.dashY < 0 ? 470 : 600);
@@ -167,9 +204,10 @@ export class Player {
       return;
     }
 
-    const ax = input.x;
+    const off = this.led === null ? 0 : this.led - this.x;
+    const ax = this.led === null ? input.x : Math.abs(off) < 14 ? 0 : Math.sign(off);
     if (ax !== 0) this.face = ax;
-    const rate = (ax !== 0 ? P.accel : P.decel) * (this.recoil > 0 ? 0.15 : 1);
+    const rate = (ax !== 0 ? P.accel : P.decel) * (this.blown > 0 ? 0.04 : this.recoil > 0 ? 0.15 : 1);
     this.vx += (ax * P.speed - this.vx) * Math.min(1, rate * dt);
 
     const sliding = !this.ground && this.vy > 0 && this.wallT > 0 && ax !== 0 && ax === -this.wallN;
@@ -197,6 +235,7 @@ export class Player {
     dx /= len;
     dy /= len;
     this.hasDash = false;
+    this.blown = 0;
     this.dashT = P.dashTime;
     this.dashCd = P.dashCooldown + P.dashTime;
     this.dashX = dx;
@@ -209,6 +248,7 @@ export class Player {
     fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.theme.player });
     this.roll = 0;
     this.g.freeze(0.035);
+    this.g.air.push(this.x - dx * 40, this.y - dy * 40, dx * 900, dy * 900, 200);
     audio.dash();
   }
 
@@ -229,6 +269,7 @@ export class Player {
     const wall = !wasGround && this.wallT > 0;
     const double = !wasGround && !wall;
     this.vy = double ? -P.double : -P.jump;
+    this.blown = 0;
     this.hang = false;
     if (wall) {
       this.vx = this.wallN * P.wallKick;
@@ -305,6 +346,8 @@ export class Player {
       this.bounced = this.hang = true;
       this.floats = 0;
       this.squash(1 - 0.22 * give, 1 + 0.26 * give);
+      this.g.air.push(this.x, this.y + 50, 0, 520 * give, 150);
+      this.earV -= 4;
     } else if (!this.ground) {
       const lift = FLOAT[Math.min(this.floats, FLOAT.length - 1)];
       this.vy = Math.min(this.vy, -lift);
@@ -321,7 +364,7 @@ export class Player {
 
   /** Returns true if it landed. The edge that breaks is the one that faced the blow. */
   hurt(fromX: number, fromY: number): boolean {
-    if (this.dead || this.invuln > 0 || this.dashT > 0) return false;
+    if (this.dead || this.invuln > 0 || this.grace > 0 || this.dashT > 0) return false;
     const { fx } = this.g;
     const dx = fromX - this.x;
     const dy = fromY - this.y;
@@ -340,6 +383,7 @@ export class Player {
     this.invuln = P.invulnerable;
     this.swing = null;
     this.squash(1.4, 0.62);
+    this.wince = 0.34;
     this.shut = 0.45;
     this.roll = 0;
     fx.burst(this.x, this.y, 12, this.g.theme.playerEdge, 460);
@@ -348,6 +392,34 @@ export class Player {
     audio.hurt();
     this.g.playerHurt();
     return true;
+  }
+
+  /** Look over there. */
+  glance(x: number, y: number): void {
+    const d = Math.hypot(x, y) || 1;
+    this.eyeing = 0.7;
+    [this.eyeX, this.eyeY] = [x / d, y / d];
+  }
+
+  /** Off your feet, and down over there. It doesn't hurt. */
+  fling(x: number, y: number, up: number): void {
+    this.refresh();
+    this.dashT = this.stun = this.recoil = 0;
+    this.swing = null;
+    this.ground = null;
+    this.bounced = true;
+    this.hang = false;
+    this.vy = -up;
+    // How long until that is underfoot, going by the way things fall here.
+    const drop = Math.max(0, y - P.half - this.y + up ** 2 / (2 * P.gravity));
+    const t = up / P.gravity + Math.sqrt((2 * drop) / P.gravity) * 1.06;
+    this.vx = Math.max(-900, Math.min(900, ((x - this.x) / t) * 1.7));
+    this.blown = t;
+    this.grace = t + 0.5;
+    this.wide = 0.5;
+    this.squash(1.35, 0.7);
+    this.rollV = Math.sign(this.vx) || 1;
+    this.roll = -Math.PI * 4 * this.rollV;
   }
 
   /** A broken shield mends one edge. */
@@ -433,12 +505,16 @@ export class Player {
       if (this.ground || this.roll * this.rollV >= 0) this.roll = 0;
     }
 
+    this.card(dt);
+
     // Where it is looking: at what it is doing, or, given a moment, at him.
     let lx = this.face * 0.75;
     let ly = Math.max(-1, Math.min(1, this.vy / 420)) * 0.9;
     if (this.onWall) lx = -this.onWall;
     if (this.swing) [lx, ly] = this.swing.dir === "side" ? [this.face, 0] : [this.face * 0.4, this.swing.dir === "up" ? -1 : 1];
-    const at = g.gaze ?? (this.idle > 0.5 ? g.focus : null);
+    this.eyeing = Math.max(0, this.eyeing - dt);
+    if (this.eyeing > 0) [lx, ly] = [this.eyeX, this.eyeY];
+    const at = this.eyeing > 0 ? null : g.gaze ?? (this.idle > 0.5 ? g.focus : null);
     if (at) {
       const d = Math.hypot(at.x - this.x, at.y - this.y) || 1;
       lx = (at.x - this.x) / d;
@@ -454,7 +530,26 @@ export class Player {
     if (this.edgeCount === 1 || (this.vy > 620 && !this.ground)) open = 1.25;
     if (this.swing && this.swing.t < 0.14) open = 0.55;
     if (this.shut > 0 || this.blink < 0) open = 0.12;
+    this.wide = Math.max(0, this.wide - dt);
+    this.wince = Math.max(0, this.wince - dt);
+    if (this.wide > 0) open = 1.45;
     this.open += (open - this.open) * Math.min(1, 34 * dt);
+  }
+
+  /** What a sheet of card does about being moved: bends, shows its edge, and lifts at one corner. */
+  private card(dt: number): void {
+    const [cx, cy] = [-this.vx * 0.0062, -this.vy * 0.0048].map((v) => Math.max(-6.5, Math.min(6.5, v)));
+    this.curlVx += ((cx - this.curlX) * 420 - this.curlVx * 17) * dt;
+    this.curlVy += ((cy - this.curlY) * 420 - this.curlVy * 17) * dt;
+    this.curlX += this.curlVx * dt;
+    this.curlY += this.curlVy * dt;
+    // It turns its face the way it is going, so the edge you see is the one behind.
+    const k = 1 - Math.exp(-14 * dt);
+    this.tipX += (Math.max(-6, Math.min(6, -this.vx * 0.012 - this.lookX * 1.4)) - this.tipX) * k;
+    this.tipY += (Math.max(-2, Math.min(5, 3 - this.vy * 0.006)) - this.tipY) * k;
+    const up = this.dashT > 0 ? 1 : this.ground ? 0.1 + 0.05 * Math.sin(this.idle * 1.3) : Math.min(0.85, 0.12 + Math.max(0, this.vy) / 900 + Math.abs(this.vx) / 2600);
+    this.earV += ((up - this.ear) * 300 - this.earV * 13) * dt;
+    this.ear = Math.max(0, Math.min(1.1, this.ear + this.earV * dt));
   }
 
   private move(dt: number): void {
@@ -547,7 +642,10 @@ export class Player {
     if (this.airT < 0.06) return;
     const hard = Math.min(1, speed / 700);
     this.squash(1 + 0.42 * hard, 1 - 0.38 * hard);
-    if (hard > 0.7) this.shut = 0.12;
+    if (speed > 800) this.wince = 0.13;
+    this.earV -= 14 * hard;
+    this.curlVy += 170 * hard;
+    if (hard > 0.4) for (const d of [-1, 1]) this.g.air.push(this.x + d * 50, this.y, d * 420 * hard, -120 * hard, 130);
     if (!s.solid) s.dipV += 40 + 160 * hard;
     if (hard > 0.25) this.g.dust(this.x, this.y + 20, 3 + Math.round(hard * 5));
     audio.land(hard);
