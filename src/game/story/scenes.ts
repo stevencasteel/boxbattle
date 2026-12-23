@@ -48,7 +48,7 @@ export function* intro(g: Game, x: number, y: number): Script {
   king.tx = 500;
   king.ty = 390;
   king.free = true;
-  g.raise(g.guardWard, act.mood);
+  g.melody.start(g.guardWard, act.mood);
   arena.morph(act.layout, false);
   // The bells come down once he has finished talking.
   arena.hang(rack(g.guardWard, act.mood), false, met ? 1.2 : 1.9);
@@ -181,7 +181,7 @@ export function* change(g: Game): Script {
   g.instruments.quake(500, 1);
   audio.slam();
   audio.enter(act.mood);
-  g.raise(act.wards[0], act.mood);
+  g.melody.start(act.wards[0], act.mood);
   yield* wait(1);
   g.engage(1.8);
 }
@@ -303,7 +303,7 @@ export function* corner(g: Game): Script {
   audio.still();
   p.invuln = 9;
   while (p.heal());
-  g.raise(act.wards[0], act.mood);
+  g.melody.start(act.wards[0], act.mood);
   king.setFight(g.fight, 1);
   king.free = true;
   king.tx = 500;
@@ -479,12 +479,12 @@ export function* asleep(g: Game): Script {
   fx.ring(500, WORDMARK.eyeY, 20, 180, RED, 6, 0.5);
   fx.shake(4, 0, 1);
   for (const b of g.arena.bells) if (b.letter) b.sqV = 3.5;
-  g.raise(EIGHT, "home");
-  g.blaze = 99;
+  g.melody.start(EIGHT, "home");
+  g.melody.blaze = 99;
   yield* wait(0.5);
   for (let i = 0; i < PHRASE; i++) {
-    g.rung = Array.from({ length: i + 1 }, (_, k) => k);
-    g.blaze = 99;
+    g.melody.lit = Array.from({ length: i + 1 }, (_, k) => k);
+    g.melody.blaze = 99;
     g.instruments.play(i, 260);
     audio.resolve(i);
     // You both look up as it climbs.

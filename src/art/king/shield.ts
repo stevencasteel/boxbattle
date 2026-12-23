@@ -37,7 +37,7 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
   ctx.lineCap = "butt";
   cord(ctx, g);
   ctx.globalAlpha = g.exposed ? 1 : clamp(s * 1.5);
-  if (!g.exposed) halo(ctx, x, y, far * 1.5, g.ward.hue, 0.26);
+  if (!g.exposed) halo(ctx, x, y, far * 1.5, g.melody.ward.hue, 0.26);
   plates.all.forEach((p, i) => {
     if (p.on) standing(ctx, ring, p, i);
     else {
@@ -52,7 +52,7 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
 /** Where one was. */
 function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
   const a = g.plates.angle(i);
-  ctx.strokeStyle = css(g.ward.hue, g.exposed ? 0.42 : 0.24);
+  ctx.strokeStyle = css(g.melody.ward.hue, g.exposed ? 0.42 : 0.24);
   ctx.lineWidth = 2;
   if (g.exposed) ctx.setLineDash([3, 9]);
   ctx.beginPath();
@@ -63,7 +63,7 @@ function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
 
 /** One of them, its middle at (0, 0) and its outside upwards. */
 function piece(ctx: Ctx, { g, far, half, size }: Ring, a: number, c: RGB, k = 1): void {
-  const { ward: w } = g;
+  const { ward: w } = g.melody;
   const { theme: th } = g.backdrop;
   const dark = mix(th.field, th.wall, 0.6);
   const [y, wide] = [far * k, half * lerp(0.8, 1, k)];
@@ -93,14 +93,14 @@ function standing(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   if (home <= 0) return;
   const a = g.plates.angle(i);
   // The last one standing knows it.
-  const last = n > 1 && g.lit === n - 1 && !g.exposed ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
+  const last = n > 1 && g.melody.lit.length === n - 1 && !g.exposed ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
   const fresh = Math.max(clamp(1 - (g.snapped - 0.17 - nth) / 0.16), clamp(1 - p.since / 0.22));
   const R = far * lerp(2.3, 1, home * home) * (1 + fresh * home * 0.05);
   ctx.save();
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2);
   // While he is open those that are back are only small, except the first time, when they are what you are watching.
-  piece(ctx, ring, a, mix(face(g.ward.hue, a), BONE, Math.max(last * 0.4, fresh)), g.exposed && g.fight ? 0.55 : 1);
+  piece(ctx, ring, a, mix(face(g.melody.ward.hue, a), BONE, Math.max(last * 0.4, fresh)), g.exposed && g.fight ? 0.55 : 1);
   ctx.restore();
 }
 
@@ -119,8 +119,8 @@ function lying(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   const sag = (1 - p.creep) * (up > 0 ? ring.far * (1 - Math.cos(ring.half)) * up : -0.45 * ring.size * up);
   ctx.translate(x + shiver * 1.6, y - sag - Math.abs(shiver) * 3);
   ctx.rotate(p.a + turn * p.creep ** 2 + shiver * 0.06);
-  if (p.rattle) halo(ctx, 0, 0, 90, g.ward.hue, 0.3);
-  piece(ctx, ring, a, mix(g.ward.hue, g.backdrop.theme.field, p.rattle ? 0.05 : 0.38));
+  if (p.rattle) halo(ctx, 0, 0, 90, g.melody.ward.hue, 0.3);
+  piece(ctx, ring, a, mix(g.melody.ward.hue, g.backdrop.theme.field, p.rattle ? 0.05 : 0.38));
   ctx.restore();
 }
 
@@ -134,7 +134,7 @@ function creeping(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.globalAlpha *= clamp(0.25 + p.creep * 0.75) * clamp(p.creep * 6);
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2 + Math.sin(g.time * 24) * 0.05 * p.creep);
-  piece(ctx, ring, a, mix(g.ward.hue, g.backdrop.theme.field, 0.4 * (1 - p.creep)), near);
+  piece(ctx, ring, a, mix(g.melody.ward.hue, g.backdrop.theme.field, 0.4 * (1 - p.creep)), near);
   ctx.restore();
 }
 
@@ -157,7 +157,7 @@ function cord(ctx: Ctx, g: Game): void {
   for (const [wide, color, dash] of [
     [9, css(INK, 0.75), []],
     [5.5, css(mix(RED, BONE, 0.62 + 0.3 * taut)), []],
-    [5.5, css(mix(g.ward.hue, BONE, taut)), [7, 9]],
+    [5.5, css(mix(g.melody.ward.hue, BONE, taut)), [7, 9]],
   ] as [number, string, number[]][]) {
     ctx.lineWidth = wide;
     ctx.strokeStyle = color;

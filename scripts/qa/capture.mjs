@@ -169,13 +169,13 @@ const helpers = () => {
   window.qa = {
     /** So many of them, from the left. */
     rung(n) {
-      g.chain = n;
-      g.rung = g.arena.bells
+      g.melody.chain = n;
+      g.melody.lit = g.arena.bells
         .filter((b) => b.marks.length && !b.letter)
         .sort((a, b) => a.x - b.x)
         .slice(0, n)
         .flatMap((b) => b.marks);
-      g.plates.set(g.rung);
+      g.plates.set(g.melody.lit);
     },
     /** One plate left on him, `ticks` after getting there. */
     holding(act, ticks) {
@@ -185,13 +185,13 @@ const helpers = () => {
       g.king.quiet();
       for (let i = 0; i < ticks; i++) {
         g.player.place(g.king.x < 500 ? 760 : 240, 470);
-        window.qa.rung(g.ward.n - 1);
+        window.qa.rung(g.melody.ward.n - 1);
         step(1, [], false);
       }
       step(1);
     },
     finish() {
-      const last = g.arena.bells.find((b) => b.marks.length && !g.rung.includes(b.marks[0]));
+      const last = g.arena.bells.find((b) => b.marks.length && !g.melody.lit.includes(b.marks[0]));
       g.player.place(last.x - 6, last.y - 66);
       g.player.vy = 60;
       g.player.invuln = 1;

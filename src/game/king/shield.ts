@@ -58,7 +58,7 @@ export class Shield {
 
   /** A whole new ring of them, but for any that are off to begin with. */
   set(off: readonly number[]): void {
-    this.all = Array.from({ length: this.g.ward.n }, (_, i) => ({
+    this.all = Array.from({ length: this.g.melody.ward.n }, (_, i) => ({
       on: !off.includes(i),
       x: 0,
       y: 0,
@@ -185,10 +185,10 @@ export class Shield {
       const rattling = p.lies && left < SLIDE + RATTLE;
       if (rattling && Math.floor(left * 9) !== Math.floor((left + DT) * 9)) audio.land(0.12);
       p.rattle = rattling ? 1 : 0;
-    } else if (!g.rung.includes(i)) {
+    } else if (!g.melody.lit.includes(i)) {
       this.settle(p);
       return;
-    } else p.creep = i === g.waning ? g.drain : Math.max(0, p.creep - DT * 3);
+    } else p.creep = i === g.melody.waning ? g.melody.drain : Math.max(0, p.creep - DT * 3);
     this.tumble(p);
   }
 

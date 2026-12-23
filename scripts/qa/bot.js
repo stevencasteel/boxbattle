@@ -110,7 +110,7 @@ window.makeBot = (skill = 1) => {
     const open = g.open > 0;
     const hung = arena.bells.filter((b) => !b.letter && !b.going && b.born >= 1);
     const paired = hung.some((b) => b.marks);
-    const left = paired ? hung.filter((b) => b.marks.some((i) => !g.rung.includes(i))) : hung;
+    const left = paired ? hung.filter((b) => b.marks.some((i) => !g.melody.lit.includes(i))) : hung;
     // Of a tune, only the next: which they know because they were listening, or because it is waving at them.
     const next = left.filter((b) => b.nth).sort((a, b) => a.nth - b.nth)[0];
     const knows = !next || slow <= 0 || next.tag > 0.6;
@@ -200,8 +200,8 @@ window.makeBot = (skill = 1) => {
         else if (hy < -hr) held.push("up");
       }
     }
-    if (g.run.notes + g.chain !== last) {
-      last = g.run.notes + g.chain;
+    if (g.run.notes + g.melody.chain !== last) {
+      last = g.run.notes + g.melody.chain;
       aim = off();
     }
     if (dodge && dash <= 0) {

@@ -62,7 +62,8 @@ export class Lights {
 
   update(): void {
     const { g } = this;
-    const { king, fx, cam, instruments, ward } = g;
+    const { king, fx, cam, instruments } = g;
+    const { ward } = g.melody;
     for (const f of this.all) {
       if (f.delay > 0) {
         f.delay -= DT;

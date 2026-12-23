@@ -2,6 +2,7 @@ import { TAU } from "@/engine/math";
 import type { Bell, Slab } from "@/game/world/arena";
 import { audio } from "@/audio/audio";
 import { BIRTH, bodies, type Minion, type Kind } from "@/game/court/minions";
+import { chime } from "@/game/bells/bell";
 import type { Game } from "@/game/game";
 import { SHEETS, stepAt } from "@/game/court/animals";
 import { FLOOR, L, R, SPIKE_Y, T } from "@/game/tuning";
@@ -140,10 +141,10 @@ export class Freed {
     if (g.king.warning?.locked) this.cower(0.35);
     this.duck = Math.max(0, this.duck - dt);
     // A bell is worth a jump, and the last of them is worth three. They feel it when you are hit, too.
-    if (g.lit > this.lit) this.cheer(1);
+    if (g.melody.lit.length > this.lit) this.cheer(1);
     if (g.exposed && !this.wasOpen) this.cheer(3);
     const hurt = g.player.edgeCount < this.edges;
-    [this.lit, this.wasOpen, this.edges] = [g.lit, g.exposed, g.player.edgeCount];
+    [this.lit, this.wasOpen, this.edges] = [g.melody.lit.length, g.exposed, g.player.edgeCount];
     if (hurt && this.all.length) audio.wince(this.all[0].x - g.cam.x);
     for (const k of this.all) {
       if (hurt) k.sqV += 7;
@@ -203,7 +204,12 @@ export class Freed {
 
   private wanted(b: Bell): boolean {
     return (
-      !b.going && !b.held && !b.guard && b.born >= 1 && b.marks.some((i) => !this.g.rung.includes(i)) && !this.all.some((k) => k.bell === b)
+      !b.going &&
+      !b.held &&
+      !b.guard &&
+      b.born >= 1 &&
+      b.marks.some((i) => !this.g.melody.lit.includes(i)) &&
+      !this.all.some((k) => k.bell === b)
     );
   }
 
@@ -214,7 +220,7 @@ export class Freed {
       const b = k.bell;
       k.bell = null;
       // It may have been taken down while they were on their way.
-      if (this.g.arena.bells.includes(b) && this.g.chime(b)) this.g.fx.ring(b.x, b.y, 18, 46, this.g.backdrop.theme.text, 3, 0.3);
+      if (this.g.arena.bells.includes(b) && chime(this.g, b)) this.g.fx.ring(b.x, b.y, 18, 46, this.g.backdrop.theme.text, 3, 0.3);
       this.sit(k);
     } else if (k.seat) {
       const [x, y] = this.at(k.seat);

@@ -4,6 +4,7 @@ import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import { RED } from "@/game/palette";
 import { overlap, type Box } from "@/engine/shapes";
+import { pierce } from "./breaking";
 import type { Dir } from "@/game/player/player";
 import { Bowstring, type StringDef } from "./bowstrings";
 import { SIZE } from "@/game/tuning";
@@ -343,7 +344,7 @@ export class Punch implements Hazard {
     g.fx.shake(11, 0, 1);
     g.clock.freeze(0.05);
     g.wind.push(x, y, 0, 900, 300);
-    if (!g.pierce(x, y, PUNCH.half)) return;
+    if (!pierce(g, x, y, PUNCH.half)) return;
     this.chad = { x, y: y + 14, vy: 60, a: 0 };
     for (const d of [-1, 1]) g.fx.burst(x + d * PUNCH.half, y, 7, g.backdrop.theme.text, 360, -Math.PI / 2 + d * 0.7, 0.5);
   }

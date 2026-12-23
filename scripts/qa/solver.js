@@ -43,8 +43,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       limbs: g.king.limbs.map(copy),
       peels: g.transformation.peels.map(copy),
       core: g.core && copy(g.core),
-      chain: g.chain,
-      rung: [...g.rung],
+      chain: g.melody.chain,
+      rung: [...g.melody.lit],
       instrument: g.instruments.now,
       time: g.time,
       run: copy(g.run),
@@ -79,8 +79,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.king.limbs = s.limbs.map(copy);
     g.transformation.peels = s.peels.map(copy);
     g.core = s.core && copy(s.core);
-    g.chain = s.chain;
-    g.rung = [...s.rung];
+    g.melody.chain = s.chain;
+    g.melody.lit = [...s.rung];
     g.instruments.now = s.instrument;
     g.time = s.time;
     Object.assign(g.run, s.run);
@@ -102,7 +102,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     let far = lock.at.x * path.dx + lock.at.y * path.dy - 260;
     let next = null;
     for (const b of g.arena.bells) {
-      if (b.of !== "road" || !b.marks.some((i) => !g.rung.includes(i)) || (b.needs && !g.arena.opened.has(b.needs))) continue;
+      if (b.of !== "road" || !b.marks.some((i) => !g.melody.lit.includes(i)) || (b.needs && !g.arena.opened.has(b.needs))) continue;
       const to = b.x * path.dx + b.y * path.dy + 130;
       if (to < far) [far, next] = [to, b];
     }
@@ -162,7 +162,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
           // otherwise simply how far.
           const score =
             near() +
-            g.lit * 140 +
+            g.melody.lit.length * 140 +
             (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) +
             (p.hasDouble ? 60 : 0) +
             (p.hasDash ? 30 : 0) -
@@ -174,7 +174,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
             p.hasDouble,
             p.hasDash,
             p.swingCd > 0.05,
-            [...g.rung].sort(),
+            [...g.melody.lit].sort(),
           ].join();
           const seen = next.get(key);
           if (!seen || seen.score < score) next.set(key, { s: save(), keys, score });

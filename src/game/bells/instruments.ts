@@ -109,7 +109,7 @@ export class Instruments {
       if (old.in <= 0) this.old = null;
     }
     for (let i = 0; i < MAX_NOTES; i++) {
-      const on = !g.alight(i) ? 0 : i === g.waning ? 1 - 0.85 * g.drain : 1;
+      const on = !g.melody.alight(i) ? 0 : i === g.melody.waning ? 1 - 0.85 * g.melody.drain : 1;
       now.glow[i] += (on - now.glow[i]) * (1 - Math.exp(-(on ? 24 : 7) * DT));
       pulse[i] *= Math.exp(-7 * DT);
       for (const q of this.quakes) {

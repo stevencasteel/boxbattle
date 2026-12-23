@@ -34,7 +34,7 @@ try {
           box.step(20, [], false);
           // Everything on this stretch that can light anything, and what it lights.
           const g = box.game;
-          const { n } = g.ward;
+          const { n } = g.melody.ward;
           const { dx, dy } = g.road.plan;
           const ends = g.road.plan.locks.map((_, i) =>
             g.road.plan.rests[i] ? g.road.plan.rests[i].x * dx + g.road.plan.rests[i].y * dy : Infinity
@@ -83,9 +83,9 @@ try {
         out.push({
           fight: act + 1,
           shield: i + 1,
-          shapes: g.ward.n,
+          shapes: g.melody.ward.n,
           bells: marks.length,
-          paired: marks.length === g.ward.n && new Set(marks).size === g.ward.n,
+          paired: marks.length === g.melody.ward.n && new Set(marks).size === g.melody.ward.n,
         });
         g.player.invuln = 9;
         g.openFor = 1;

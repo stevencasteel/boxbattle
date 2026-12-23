@@ -68,7 +68,7 @@ const DROP = 1;
 function health(ctx: Ctx, g: Game): void {
   const { theme: th } = g.backdrop;
   const { bars } = FIGHTS[g.fight];
-  const { hue } = g.ward;
+  const { hue } = g.melody.ward;
   const gap = 12;
   const w = (400 - gap * (bars - 1)) / bars;
   const h = 14;

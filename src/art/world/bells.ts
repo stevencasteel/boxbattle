@@ -73,7 +73,7 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
 /** Somewhere it goes next, and after that. */
 function rail(ctx: Ctx, g: Game, b: Bell): void {
   const { theme: th } = g.backdrop;
-  const { hue } = g.ward;
+  const { hue } = g.melody.ward;
   const stops = b.rail!;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -241,7 +241,7 @@ function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full, e
   if (mark && full >= 1) {
     ctx.save();
     ctx.translate(0, -5 * k);
-    emblem(ctx, g.ward.shape, 23 * k);
+    emblem(ctx, g.melody.ward.shape, 23 * k);
     ink(ctx, mark, 0.1);
     ctx.restore();
   }
@@ -426,7 +426,7 @@ function arc(ctx: Ctx, th: Theme, b: Bell): void {
 export function bells(ctx: Ctx, g: Game, v: View): void {
   rigs(ctx, g, v);
   const { theme: th } = g.backdrop;
-  const { hue } = g.ward;
+  const { hue } = g.melody.ward;
   const day = isDay(th);
   for (const b of g.arena.bells) {
     if (b.rail && b.born > 0 && seen(v, Math.min(...b.rail.map((p) => p[0])) - 20, Math.min(...b.rail.map((p) => p[1])) - 20, 2000, 2000))
@@ -448,10 +448,10 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     const k = (layers ? 0.74 : b.beads ? 1.14 : 1) * (1 + b.ring * 0.16);
     // One with a piece of its own wears the mark of it, and is the brightest thing about until it has been rung.
     const counts = !counted && b.marks.length > 0;
-    const rung = counts && b.marks.every((i) => g.alight(i));
+    const rung = counts && b.marks.every((i) => g.melody.alight(i));
     const due = counts && !rung && !b.held;
     // Standing about lets the light run out of it, from the top down.
-    const ebb = rung && b.marks.includes(g.waning) ? g.drain : 0;
+    const ebb = rung && b.marks.includes(g.melody.waning) ? g.melody.drain : 0;
     // While he is open they are none of them any use, and know it.
     const idle = g.exposed && b.of === "here" && !b.letter;
     const beat = due ? 0.5 + 0.5 * Math.sin(g.time * 3.4 - b.x * 0.01) : 0;

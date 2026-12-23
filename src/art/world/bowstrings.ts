@@ -116,7 +116,7 @@ function aim(ctx: Ctx, th: Theme, dots: readonly [number, number][], k: number, 
 function one(ctx: Ctx, g: Game, s: Bowstring): void {
   const { player: p } = g;
   const { theme: th } = g.backdrop;
-  const { hue } = g.ward;
+  const { hue } = g.melody.ward;
   const lively = s.hum * Math.exp(-2.2 * s.since);
   const tight = s.on ? s.draw : 0;
   ctx.lineCap = ctx.lineJoin = "round";

@@ -23,7 +23,7 @@ function ring(ctx: Ctx, g: Game, x: number, y: number, w: Ward, r: number): void
     ctx.save();
     ctx.translate(x + Math.sin(a) * r, y - Math.cos(a) * r);
     ctx.rotate(a);
-    const on = !g.alight(i);
+    const on = !g.melody.alight(i);
     emblem(ctx, w.shape, size * (on ? 1 : 0.8));
     if (on) ink(ctx, w.hue, 0.3);
     else {
@@ -172,7 +172,7 @@ function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
     const x = s.x + s.w / 2 + (i - (s.whole - 1) / 2) * 30;
     ctx.save();
     ctx.translate(x, y + s.h / 2 + 3);
-    emblem(ctx, g.ward.shape, 24);
+    emblem(ctx, g.melody.ward.shape, 24);
     if (i < s.hits) ink(ctx, LEFT[i], 0.25);
     else {
       ctx.strokeStyle = css(INK, 0.5);
@@ -214,7 +214,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
     const y = s.y + s.dip;
     if (s.needs && s.span && !g.arena.opened.has(s.needs)) {
       const x = s.x - s.span / 2;
-      if (seen(v, x, y, s.span, s.h)) promise(ctx, th, g.ward.hue, x, y, s.span, s.h, g.time);
+      if (seen(v, x, y, s.span, s.h)) promise(ctx, th, g.melody.ward.hue, x, y, s.span, s.h, g.time);
       continue;
     }
     if (!seen(v, s.x - 80, y - 10, s.w + 160, s.h + (s.sinks ? SIZE : 20))) continue;
@@ -255,7 +255,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
         const shut = !g.arena.opened.has(s.needs!);
         ctx.beginPath();
         ctx.rect(s.x, y, s.w, s.h);
-        ctx.strokeStyle = css(mix(th.slab, g.ward.hue, shut ? 0.62 : 0.3));
+        ctx.strokeStyle = css(mix(th.slab, g.melody.ward.hue, shut ? 0.62 : 0.3));
         ctx.lineWidth = 5;
         ctx.stroke();
       }

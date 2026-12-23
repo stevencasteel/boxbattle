@@ -1,5 +1,6 @@
 import { TAU } from "@/engine/math";
 import type { Box } from "@/engine/shapes";
+import { anythingIn, strike } from "@/game/bells/strike";
 import type { Slab } from "@/game/world/arena";
 import type { Game } from "@/game/game";
 import type { Bowstring } from "@/game/world/bowstrings";
@@ -201,7 +202,7 @@ export class Player {
       this.floats = 0;
       this.airT = 0;
       // No grace. The floor is the floor.
-      this.g.dropChain();
+      this.g.melody.land();
     } else {
       this.coyote -= dt;
       this.airT += dt;
@@ -345,11 +346,11 @@ export class Player {
       else {
         // Nobody should lose a melody to a missed direction: a swing with no direction held finds what is in
         // reach, and in the air anything you are over is something to bounce on.
-        const side = this.g.anythingIn(this.reach("side", this.face));
-        if (!this.ground && this.g.anythingIn(this.beneath(), true)) dir = "down";
+        const side = anythingIn(this.g, this.reach("side", this.face));
+        if (!this.ground && anythingIn(this.g, this.beneath(), true)) dir = "down";
         else if (side) dir = "side";
-        else if (!this.ground && this.g.anythingIn(this.reach("down", this.face))) dir = "down";
-        else if (this.g.anythingIn(this.reach("up", this.face))) dir = "up";
+        else if (!this.ground && anythingIn(this.g, this.reach("down", this.face))) dir = "down";
+        else if (anythingIn(this.g, this.reach("up", this.face))) dir = "up";
       }
       this.flip = !this.flip;
       this.swing = { dir, face: this.face, t: 0, hit: false, flip: this.flip };
@@ -359,7 +360,7 @@ export class Player {
       audio.swing();
     }
     if (this.swing && !this.swing.hit && this.swing.t <= P.swingTime)
-      this.swing.hit = this.g.strike(this.reach(this.swing.dir, this.swing.face), this.swing.dir);
+      this.swing.hit = strike(this.g, this.reach(this.swing.dir, this.swing.face), this.swing.dir);
   }
 
   reach(dir: Dir, face: number): Box {
@@ -409,8 +410,8 @@ export class Player {
     const dx = fromX - this.x;
     const dy = fromY - this.y;
     const order = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? [1, 0, 2, 3] : [3, 0, 2, 1]) : dy > 0 ? [2, 1, 3, 0] : [0, 1, 3, 2];
-    this.g.dropChain();
-    this.g.stumble();
+    this.g.melody.land();
+    this.g.melody.stumble();
     if (!this.g.unbreakable && !this.g.road) {
       const i = order.find((e) => this.edges[e]);
       if (i !== undefined) this.edges[i] = false;

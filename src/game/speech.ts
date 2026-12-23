@@ -126,7 +126,7 @@ export class Speech {
     this.hushed += DT;
     this.stood = scene === "fight" && p.ground && Math.abs(p.vx) < 20 ? this.stood + DT : 0;
     // Not while they are finding out what standing about does.
-    if (this.stood > 5 && (fight !== 1 || g.ebbed)) this.mutter("still");
+    if (this.stood > 5 && (fight !== 1 || g.melody.ebbed)) this.mutter("still");
     if (!owed) return;
     owed.t -= DT;
     if (owed.t <= 0 || fight > 2) {

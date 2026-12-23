@@ -90,12 +90,12 @@ export class Core {
   }
 
   /** He keeps up. He is out of practice. */
-  private follow({ player: p, chain }: Game): void {
+  private follow({ player: p, melody }: Game): void {
     const want = this.to ?? p.x + 78;
     this.vx += (Math.max(-390, Math.min(390, (want - this.x) * 5)) - this.vx) * 9 * DT;
     this.x += this.vx * DT;
     if (!this.landed || Math.abs(this.vx) <= 60) return;
-    const eager = p.airborne && chain > 1;
+    const eager = p.airborne && melody.chain > 1;
     this.landed = false;
     this.soft = !eager;
     this.vy = eager ? -470 : -150;

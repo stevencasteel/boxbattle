@@ -198,7 +198,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
       }
       const { chain } = g;
       tick(hold);
-      if (g.chain > chain) {
+      if (g.melody.chain > chain) {
         bounces++;
         jumpFor = 0;
         press = null;
@@ -212,7 +212,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         // Still shut, and there is one back there that is still bright.
         const missed =
           hop?.needs && !g.arena.opened.has(hop.needs)
-            ? route.findIndex((q, i) => i < at && bellAt(q)?.marks.some((m) => !g.rung.includes(m)))
+            ? route.findIndex((q, i) => i < at && bellAt(q)?.marks.some((m) => !g.melody.lit.includes(m)))
             : -1;
         if (missed >= 0) {
           at = missed;

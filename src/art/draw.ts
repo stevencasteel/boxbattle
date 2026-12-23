@@ -356,7 +356,8 @@ function effects(ctx: Ctx, g: Game): void {
 
 /** The lights of the bells, on their way. */
 function lights(ctx: Ctx, g: Game): void {
-  const { cam, ward } = g;
+  const { cam } = g;
+  const { ward } = g.melody;
   const toKing = mix(ward.hue, BONE, 0.5);
   const toPiece = mix(ward.hue, g.backdrop.theme.lit, 0.25);
   for (const f of g.lights.all) {
