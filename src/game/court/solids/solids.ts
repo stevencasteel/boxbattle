@@ -1,5 +1,6 @@
 import { audio } from "@/audio/audio";
 import { clamp } from "@/engine/math";
+import { DT } from "@/engine/time";
 import { inBox, type Box } from "@/engine/shapes";
 import type { Game } from "@/game/game";
 import { BONE, RED } from "@/game/palette";
@@ -7,20 +8,29 @@ import type { Dir } from "@/game/player/blade";
 import { LANES, laneMid } from "@/game/tuning";
 import { slab } from "@/game/world/ground";
 import { CUBE } from "./cube";
-import { GEM } from "./gem";
+import { DODECAHEDRON } from "./dodecahedron";
 import { Hypercube } from "./hypercube";
-import { PYRAMID } from "./pyramid";
+import { ICOSAHEDRON } from "./icosahedron";
+import { turned, type Net } from "./nets";
+import { OCTAHEDRON } from "./octahedron";
 import { LOCK, bend, go, type Mode, type Shape, type Solid, type Track } from "./solid";
+import { TETRAHEDRON } from "./tetrahedron";
 
 /**
  * What he folds, late on, and whichever of them are about. He has got past animals: these have nobody in them. Each is
  * flicked out flat, on a thread of his, and lies there for a moment being creased, which is all the warning anybody
  * should need; then it shuts. What it stands on is drawn in amber before it goes anywhere.
  *
- * To add one: a file here for its net and what it does, a line in this list, and a line in the one in
- * art/characters/solids/looks.ts. Then court.ts says when it comes.
+ * Every side of each is the same as every other, and there are only five things like that. He is after one with no corners to
+ * it at all, and these are in the order he tries them. After the last there isn't another: see hypercube.ts.
  */
-export const SOLIDS = { cube: CUBE, pyramid: PYRAMID, gem: GEM } satisfies Record<string, Shape>;
+export const SOLIDS = {
+  tetrahedron: TETRAHEDRON,
+  cube: CUBE,
+  octahedron: OCTAHEDRON,
+  dodecahedron: DODECAHEDRON,
+  icosahedron: ICOSAHEDRON,
+} satisfies Record<string, Shape>;
 export type SolidKind = keyof typeof SOLIDS;
 
 const shapeOf = (s: Solid): Shape => SOLIDS[s.kind];
@@ -88,6 +98,9 @@ export class Solids {
       spin,
       roll: 0,
       pRoll: 0,
+      heading: 0,
+      z: 0,
+      pz: 0,
       way: left ? 1 : -1,
       path: [[x, track.y]],
       tell: 0,
@@ -97,7 +110,10 @@ export class Solids {
       flash: 0,
       trips: 0,
       steps: 0,
+      clumps: [],
+      gone: 0,
       wait: 0,
+      spent: 0,
       fromX: king.x,
       fromY: king.y,
       slab: null,
@@ -118,7 +134,9 @@ export class Solids {
     s.px = s.x;
     s.py = s.y;
     s.pRoll = s.roll;
+    s.pz = s.z;
     s.t += dt;
+    if (s.spent) s.spent += dt;
     s.flash = Math.max(0, s.flash - dt);
     s.sqV += (-340 * s.sq - 15 * s.sqV) * dt;
     s.sq += s.sqV * dt;
@@ -157,10 +175,14 @@ export class Solids {
     const { x, y } = body(s);
     s.flash = 0.08;
     s.tell = 0;
+    s.spent = DT;
     fx.burst(x, y, 7, RED, 400, dir === "down" ? Math.PI / 2 : p.face > 0 ? 0 : Math.PI, 1.2);
     fx.ring(x, y, 20, 90, theme.text, 5, 0.28);
     audio.solids.deflate(x);
-    go(s, shapeOf(s).struck(this.g, s, dir));
+    [s.fromX, s.fromY] = [x, y];
+    const how = shapeOf(s).struck(this.g, s, dir);
+    if (how === "undone") lift(s);
+    go(s, how);
   }
 
   /** Put them away, whatever they were doing. What has been knocked open can stay, for now. */
@@ -188,9 +210,15 @@ const strikable = (s: Solid, b: Box): boolean => {
   return inBox(x, y, r * 1.15, b);
 };
 
+/** Off what it was standing on: from here on it goes by its middle, and not its foot. */
+function lift(s: Solid): void {
+  [s.x, s.y] = [s.px, s.py] = shapeOf(s).middle(s);
+}
+
 function leave(g: Game, s: Solid): void {
   if (s.mode === "leaving") return;
   unstand(g, s);
+  if (SHUT.has(s.mode)) lift(s);
   s.vx = 0;
   s.vy = -90;
   s.tell = 0;
@@ -206,12 +234,17 @@ const quiet = (g: Game, s: Solid): boolean =>
   !g.king.warning &&
   !g.solids.all.some((o) => o !== s && (o.mode === "telling" || o.mode === "moving"));
 
+/** How far it reaches to either side when it is flat. */
+function spanOf({ leaves }: Net, spin: number): [number, number] {
+  const xs = leaves.flatMap(({ pts }) => pts.map((p) => turned(p, [0, 1, 0], spin)[0]));
+  return [Math.min(...xs), Math.max(...xs)];
+}
+
 /** Something to stand on, for as long as it lies there. */
 function stand(g: Game, s: Solid): void {
-  const floor = shapeOf(s).floor?.(s);
-  if (!floor) return;
-  const [x0, w] = floor;
-  s.slab = { ...slab("net", "road", false, x0, s.y, w, 10), t: 9 };
+  const { net, inset = 0 } = shapeOf(s);
+  const [from, to] = spanOf(net, s.spin).map((x) => s.x + x * (1 - inset));
+  s.slab = { ...slab("net", "road", false, from, s.y, to - from, 10), t: 9 };
   g.arena.slabs.push(s.slab);
 }
 
@@ -228,12 +261,12 @@ const DOES: Record<Mode, (g: Game, s: Solid, dt: number, track: Track) => void> 
     s.x = s.fromX + (x - s.fromX) * (1 - (1 - u) ** 1.6);
     s.y = s.fromY + (y - s.fromY) * u ** 1.4 - Math.sin(u * Math.PI) * 120;
     s.tip = (1 - u) ** 1.5 * Math.PI * -3;
-    bend(s, 0, 0.05, 0.3, { late: LASTS.flick * 0.42 });
+    bend(s, 0, 0.05, 0.3, { late: LASTS.flick * 0.36 });
     if (u < 1) return;
     s.tip = 0;
     s.sqV = 5;
     go(s, "flat");
-    audio.solids.tumble(s.x);
+    audio.solids.tumble(s.x, 0.8);
   },
 
   flat(_, s) {
@@ -278,8 +311,9 @@ const DOES: Record<Mode, (g: Game, s: Solid, dt: number, track: Track) => void> 
   "falling open"(g, s) {
     s.calm = clamp(s.t / LASTS.fallOpen);
     s.roll *= 0.72;
+    s.z *= 0.72;
     if (!bend(s, 0, 0.025, 0.2) || s.t < LASTS.fallOpen) return;
-    s.roll = 0;
+    s.roll = s.heading = s.z = 0;
     s.calm = 1;
     s.sqV = 4;
     stand(g, s);
@@ -303,7 +337,7 @@ const DOES: Record<Mode, (g: Game, s: Solid, dt: number, track: Track) => void> 
     s.y += s.vy * dt;
     s.spin += 3 * dt;
     s.tip += 2.6 * dt;
-    s.roll += Math.sign(s.vx || 1) * 3.4 * dt;
+    s.roll += Math.sign((s.vx || 1) * Math.cos(s.heading)) * 3.4 * dt;
     if (s.y > 1120) s.alive = false;
   },
 
@@ -313,7 +347,7 @@ const DOES: Record<Mode, (g: Game, s: Solid, dt: number, track: Track) => void> 
     s.vy += 1500 * dt;
     s.y += s.vy * dt;
     s.tip += 5 * dt;
-    s.roll += s.way * 1.4 * dt;
+    s.roll += Math.sign(s.way * Math.cos(s.heading)) * 1.4 * dt;
     if (s.y > 1120) s.alive = false;
   },
 };

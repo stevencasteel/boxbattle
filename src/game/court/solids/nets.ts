@@ -22,8 +22,8 @@ export interface Net {
   shut: number;
   /** The middle of it then. */
   core: V3;
-  /** Which way is up in it, if it is going to stand on a point: the axis to turn it about, and how far. */
-  stand: { axis: V3; turn: number };
+  /** How many corners each face has. */
+  corners: number;
   /** The length of an edge, and how tall it stands. */
   side: number;
   tall: number;
@@ -74,29 +74,17 @@ interface Pattern {
   shut: number;
   /** What each face after the first is joined to, and along which of its edges. */
   joins: readonly (readonly [face: number, edge: number])[];
-  /** Whether it stands on a point, and not on its first face. */
-  onPoint?: boolean;
 }
 
 /** The faces laid out from that, and everything about the shape they shut into. */
-export function netOf({ corners, side, shut, joins, onPoint }: Pattern): Net {
+export function netOf({ corners, side, shut, joins }: Pattern): Net {
   const leaves: Leaf[] = [{ pts: regular(corners, side), on: -1, a: [0, 0, 0], along: [1, 0, 0] }];
   for (const [on, edge] of joins) leaves.push({ ...beside(leaves[on].pts, edge), on });
-  const flat = { leaves, shut, side, core: [0, 0, 0] as V3, stand: { axis: [1, 0, 0] as V3, turn: 0 }, tall: 0 };
-  const faces = fold(
-    flat,
+  const all = fold(
+    { leaves },
     joins.map(() => shut)
-  );
-  const all = faces.flat();
-  const core = middle(all);
-  if (!onPoint) return { ...flat, core, tall: Math.max(...all.map((p) => -p[1])) };
-  const up = unit(sub(faces[0][0], core));
-  return {
-    ...flat,
-    core,
-    tall: 2 * Math.hypot(...sub(faces[0][0], core)),
-    stand: { axis: unit(cross(up, [0, 1, 0])), turn: Math.acos(up[1]) },
-  };
+  ).flat();
+  return { leaves, shut, side, corners, core: middle(all), tall: Math.max(...all.map((p) => -p[1])) };
 }
 
 /** Every face, with each crease turned this far. */

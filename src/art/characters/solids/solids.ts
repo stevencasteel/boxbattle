@@ -2,14 +2,15 @@ import type { Ctx } from "@/art/paper/pen";
 import { lane } from "@/art/world/warnings";
 import { clamp, lerp } from "@/engine/math";
 import { wander } from "@/engine/noise";
-import { shiftOf } from "@/game/court/solids/cube";
 import { dot, fold, middle, sub, turned, unit, type V3 } from "@/game/court/solids/nets";
+import { middleOf } from "@/game/court/solids/roller";
 import { LOCK, type Mode, type Solid } from "@/game/court/solids/solid";
 import { SOLIDS } from "@/game/court/solids/solids";
 import type { Game } from "@/game/game";
 import { BLOOD, BONE, INK, RED, css, mix } from "@/game/palette";
 import { INTO, grain, lining, paint, project, shadow, sides, stuff, trace, type Face, type P2 } from "./facets";
 import { LOOKS } from "./looks";
+import { nextOne } from "./nextOne";
 
 /** What he folds when he has done with animals: true flat patterns, turned about their own creases. */
 
@@ -22,34 +23,33 @@ function pose(s: Solid, alpha: number): V3[][] {
   const bend = s.bends.reduce((a, b) => a + b, 0) / s.bends.length;
   const shut = clamp(1 - Math.abs(bend - net.shut) / Math.min(net.shut, Math.PI - net.shut));
   const flying = FLYING.has(s.mode);
-  const upright = net.stand.turn * shut * shut * (3 - 2 * shut);
   const core = net.core.map((v) => v * shut) as unknown as V3;
   const roll = lerp(s.pRoll, s.roll, alpha);
-  const nod = LOOKS[s.kind].nods && !flying ? shut * (0.1 + 0.05 * Math.sin(s.t * 2)) : 0;
-  const nodding: V3 = [Math.cos(s.spin * 0.23), 0, Math.sin(s.spin * 0.23)];
+  const over: V3 = [-Math.sin(s.heading), 0, Math.cos(s.heading)];
   const all = fold(net, s.bends).map((face) =>
     face.map((p) => {
       let q = sub(p, core);
-      if (upright) q = turned(q, net.stand.axis, upright);
       if (s.spin) q = turned(q, [0, 1, 0], s.spin);
-      if (nod) q = turned(q, nodding, nod);
       if (s.tip) q = turned(q, [1, 0, 0], s.tip);
-      return roll ? turned(q, [0, 0, 1], roll) : q;
+      return roll ? turned(q, over, roll) : q;
     })
   );
   if (flying) return all;
   // Whatever is lowest is what it is resting on.
   const low = Math.max(...all.flat().map((p) => p[1]));
-  const shift = shiftOf(roll);
-  return all.map((face) => face.map(([x, y, z]): V3 => [x * (1 + s.sq * 0.4) + shift, (y - low) * (1 - s.sq * 0.7), z]));
+  const on = roll ? middleOf(net, { roll, heading: s.heading }) : { x: 0, z: 0 };
+  const away = on.z + lerp(s.pz, s.z, alpha);
+  return all.map((face) => face.map(([x, y, z]): V3 => [x * (1 + s.sq * 0.4) + on.x, (y - low) * (1 - s.sq * 0.7), z + away]));
 }
+
+const between = (a: V3, b: V3, u: number): V3 => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
 
 /** Saw teeth from a to b, standing out this way from it. */
 function teeth(ctx: Ctx, a: V3, b: V3, out: V3, size: number, seed: number): void {
   const [p, q] = [project(a), project(b)];
-  if (size < 0.6 || Math.hypot(p[0] - q[0], p[1] - q[1]) < 6) return;
-  const n = Math.max(2, Math.round(Math.hypot(...sub(a, b)) / 10.5));
-  const on = (u: number, h = 0): P2 => project([0, 1, 2].map((i) => lerp(a[i], b[i], u) + out[i] * h) as unknown as V3);
+  if (size < 0.6 || Math.hypot(p[0] - q[0], p[1] - q[1]) < 4) return;
+  const n = Math.max(1, Math.round(Math.hypot(...sub(a, b)) / 10.5));
+  const on = (u: number, h = 0): P2 => project(sub(between(a, b, u), [-out[0] * h, -out[1] * h, -out[2] * h]));
   ctx.moveTo(...p);
   for (let i = 0; i < n; i++) {
     // Leaning the way a saw's do, and none of them quite the same.
@@ -60,6 +60,9 @@ function teeth(ctx: Ctx, a: V3, b: V3, out: V3, size: number, seed: number): voi
 
 export function solids(ctx: Ctx, g: Game, alpha: number): void {
   for (const s of g.solids.all) thread(ctx, g, s);
+  const { looking } = g.solids.hypercube;
+  if (looking !== null) bareThread(ctx, g, looking);
+  for (const s of g.solids.all) nextOne(ctx, g, s);
   for (const s of g.solids.all) solid(ctx, g, s, alpha);
 }
 
@@ -79,13 +82,25 @@ function thread(ctx: Ctx, g: Game, s: Solid): void {
   const [x0, x1] = web ? [s.x - web, s.x + web] : [g.solids.track.x0 - 26, g.solids.track.x1 + 26];
   const { y } = g.solids.track;
   // It twangs when something leaves it.
-  const on = s.y < y - 8 ? Math.sin(s.t * 60) * 5 * Math.exp(-s.t * 5) : Math.max(3, s.y - y + 3);
+  const dip = s.y < y - 8 ? Math.sin(s.t * 60) * 5 * Math.exp(-s.t * 5) : Math.max(3, s.y - y + 3);
   const come = s.mode === "flat" ? clamp(s.t / 0.2) : 1;
+  string(ctx, g, [x0, s.x, x1], dip, come);
+}
+
+/** One with nothing on it. */
+function bareThread(ctx: Ctx, g: Game, t: number): void {
+  const { x0, x1 } = g.solids.track;
+  string(ctx, g, [x0 - 26, (x0 + x1) / 2, x1 + 26], Math.sin(t * 40) * 18 * Math.exp(-t * 2.2), clamp(t / 0.2));
+}
+
+/** From one end to the other, `dip` lower at `x`, and this much of it out so far. */
+function string(ctx: Ctx, g: Game, [x0, x, x1]: readonly [number, number, number], dip: number, come: number): void {
+  const { y } = g.solids.track;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(lerp(s.x, x0, come), y + 1);
-  ctx.quadraticCurveTo(lerp(s.x, x0, 0.35 * come), y + on, s.x, y + on);
-  ctx.quadraticCurveTo(lerp(s.x, x1, 0.35 * come), y + on, lerp(s.x, x1, come), y + 1);
+  ctx.moveTo(lerp(x, x0, come), y + 1);
+  ctx.quadraticCurveTo(lerp(x, x0, 0.35 * come), y + dip, x, y + dip);
+  ctx.quadraticCurveTo(lerp(x, x1, 0.35 * come), y + dip, lerp(x, x1, come), y + 1);
   ctx.strokeStyle = css(INK, 0.5);
   ctx.lineWidth = 5;
   ctx.stroke();
@@ -94,7 +109,7 @@ function thread(ctx: Ctx, g: Game, s: Solid): void {
   ctx.stroke();
   ctx.fillStyle = css(g.backdrop.theme.text, 0.7);
   ctx.beginPath();
-  for (const x of [x0, x1]) if (come >= 1) ctx.rect(x - 3.5, y - 3, 7, 8);
+  for (const end of [x0, x1]) if (come >= 1) ctx.rect(end - 3.5, y - 3, 7, 8);
   ctx.fill();
 }
 
@@ -114,17 +129,26 @@ function solid(ctx: Ctx, g: Game, s: Solid, alpha: number): void {
   ctx.strokeStyle = css(mix(th.field, th.wall, 0.6));
   ctx.lineWidth = 7;
   ctx.stroke(all);
-  edges(ctx, s, faces, false);
+  const cut = g.fight < 5 ? TIPS : WHOLE;
+  edges(ctx, s, faces, cut, false);
   const amber = warmth(g, s);
   for (const f of faces) paint(ctx, stock, f, s.flash > 0, amber);
-  edges(ctx, s, faces, true);
+  edges(ctx, s, faces, cut, true);
   grain(ctx, all);
   if (s.calm > 0.5) marks(ctx, g, s, faces, all);
   ctx.restore();
 }
 
+/** Which parts of an edge are red: only by the corners, as it is with him, until his last fight. */
+type Cut = readonly (readonly [from: number, to: number])[];
+const TIPS: Cut = [
+  [0, 0.3],
+  [0.7, 1],
+];
+const WHOLE: Cut = [[0, 1]];
+
 /** The red, on the far side of it or on the near one. It comes out as the thing shuts, and goes in again as soon as that is over. */
-function edges(ctx: Ctx, s: Solid, faces: readonly Face[], near: boolean): void {
+function edges(ctx: Ctx, s: Solid, faces: readonly Face[], cut: Cut, near: boolean): void {
   const { net } = SOLIDS[s.kind];
   const { bite, leading } = LOOKS[s.kind];
   const out = FLYING.has(s.mode) ? 0 : clamp((Math.min(...s.bends) / net.shut - 0.55) / 0.45) * (1 - s.calm);
@@ -141,7 +165,10 @@ function edges(ctx: Ctx, s: Solid, faces: readonly Face[], near: boolean): void 
       if (dot(way, INTO) < 0 !== near) return;
       let much = bite(mid, net.tall, Math.abs(a[1] - b[1]) / net.side);
       if (leading && way[0] * s.way < 0) much *= 0.6;
-      if (much > 0) teeth(ctx, a, b, unit(way), 12 * out * much * (1 + 0.25 * s.tell), Math.round(mid[0] + mid[2]) * 0.1);
+      const size = clamp(net.side * 0.24, cut === TIPS ? 11 : 9, 12) * out * much * (1 + 0.25 * s.tell);
+      if (much > 0)
+        for (const [from, to] of cut)
+          teeth(ctx, between(a, b, from), between(a, b, to), unit(way), size, Math.round(mid[0] + mid[2]) * 0.1);
     });
   ctx.fillStyle = css(s.flash > 0 ? BONE : RED);
   ctx.fill();
@@ -166,13 +193,17 @@ function marks(ctx: Ctx, g: Game, s: Solid, faces: readonly Face[], all: Path2D)
   ctx.setLineDash([]);
   if (s.mode !== "open") return;
   const near = faces
-    .flatMap((f) => f.at.map((a, i) => [a, f.at[(i + 1) % f.at.length]] as const))
-    .filter(([a, b]) => Math.abs(a[2] - b[2]) < 1);
+    .flatMap((f) => {
+      const [, , away] = middle(f.at);
+      return f.at.map((a, i) => ({ a, b: f.at[(i + 1) % f.at.length], away }));
+    })
+    // Facing us, more or less.
+    .filter(({ a, b, away }) => Math.abs(a[2] - b[2]) < Math.abs(a[0] - b[0]) && (a[2] + b[2]) / 2 < away);
   ctx.beginPath();
-  for (const [a, b] of near) {
+  for (const { a, b } of near) {
     // Only an edge with nothing of it in front.
-    const [x, z] = [(a[0] + b[0]) / 2, a[2]];
-    if (near.some(([c, d]) => c[2] < z - 1 && Math.min(c[0], d[0]) < x && Math.max(c[0], d[0]) > x)) continue;
+    const [x, z] = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2];
+    if (near.some(({ a: c, b: d }) => (c[2] + d[2]) / 2 < z - 1 && Math.min(c[0], d[0]) < x && Math.max(c[0], d[0]) > x)) continue;
     ctx.moveTo(...project(a));
     ctx.lineTo(...project(b));
   }
