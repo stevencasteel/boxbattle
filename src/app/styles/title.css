@@ -1,63 +1,117 @@
+/* Which keys there are: on the ground under the floor, half way down it. The hand that moves, then the hand that acts. */
 .keys {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 93.4cqh;
+  inset: 90cqh 0 0;
   display: flex;
   justify-content: center;
-  gap: 3cqw;
-  font-size: max(10px, 1.45cqw);
-  opacity: 0.62;
+  align-items: center;
+  gap: var(--s3);
+  font-size: max(var(--t-body), 2.3cqw);
+  line-height: 1.5;
+  opacity: 0.86;
   pointer-events: none;
 }
 
 .keys span {
+  display: flex;
+  gap: var(--s1);
   transition: opacity 0.9s;
+}
+
+.keys span:first-child {
+  margin-right: var(--s5);
 }
 
 .keys .used {
   opacity: 0;
 }
 
-.keys kbd:last-child {
-  margin-right: 0;
-}
-
+/*
+ * Options, Credits, Source. They belong to the picture and stand against it: beside it, on a level with the
+ * floor, or, when a thumb wants that corner, hung from the top edge; and otherwise in a row under the middle
+ * of it, where everything else is centred.
+ */
 .links {
   position: absolute;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
+  /* In a narrow margin they come in over the frame sooner than go off the edge. */
+  left: min(calc(var(--beside) + var(--side) - var(--frame) + var(--s3)), calc(100vw - var(--s8) - var(--s5)));
+  bottom: calc(var(--side) * 0.1 - var(--s3));
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  font-size: 16px;
+  align-items: flex-start;
+  font-size: max(var(--t-body), var(--side) * 0.018);
+}
+.touch .links {
+  top: max(var(--top), var(--frame));
+  bottom: auto;
 }
 
 .links button {
-  padding: 3px 4px;
-  opacity: 0.65;
+  position: relative;
+  isolation: isolate;
+  min-height: calc(var(--s6) + var(--s2));
+  padding: 0 var(--s3);
+  color: color-mix(in srgb, var(--ink) 80%, var(--wall));
+}
+.touch .links button {
+  min-height: var(--tap);
+}
+
+/* Ruled underneath by hand when you point at one. */
+.links button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(50% + 0.6em) var(--s3) auto;
+  height: 3px;
+  background: currentColor;
+  clip-path: polygon(0 30%, 48% 0, 100% 20%, 98% 80%, 52% 100%, 1% 75%);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.15s;
 }
 
 .links button:hover,
+.links button:active,
 .links button:focus-visible {
-  opacity: 1;
+  color: var(--ink);
 }
 
-/* When the window is close to square there is no margin to put the links in. */
-@media (max-aspect-ratio: 118/100) and (min-aspect-ratio: 88/100) {
-  :root {
-    --side: min(100vw, 100dvh - 44px);
+@media (hover: hover) {
+  .links button:hover::before {
+    transform: none;
   }
-  main {
-    align-items: start;
-  }
-  .links {
-    flex-direction: row;
-    gap: 16px;
+}
+
+/* The one the keys are on is a slip of card. */
+.links button:focus-visible {
+  color: var(--bone);
+  outline: 0;
+}
+.links button:focus-visible::before {
+  inset: var(--s2) var(--s1);
+  height: auto;
+  background: var(--ink);
+  clip-path: polygon(1% 5%, 98% 0, 100% 93%, 3% 100%);
+  transform: none;
+}
+
+.links button:active {
+  transform: translateY(2px);
+}
+
+@media (max-aspect-ratio: 118/100) {
+  .links,
+  .touch .links {
+    top: calc(var(--above) + var(--side));
+    bottom: auto;
     left: 0;
     right: 0;
-    bottom: 8px;
+    flex-direction: row;
     justify-content: center;
+    gap: var(--s2);
+  }
+  .links button {
+    min-height: var(--tap);
   }
 }

@@ -218,45 +218,61 @@
   transform: translate(0.7px, 1.5px);
 }
 
-/* Below: the picture on top and thumbs underneath. A window that is nearly square has to be given the room. */
+/*
+ * Below: the picture on top and thumbs underneath. When the window is too nearly square for that, the picture gives
+ * up what they need: the three buttons, and on the title the links over them.
+ */
 @media (max-aspect-ratio: 1/1) {
-  main.touch {
-    --side: min(100vw, 100dvh - 240px - env(safe-area-inset-top));
-    --floor: calc(100dvh - var(--side) - env(safe-area-inset-top));
-    align-items: start;
-    padding-top: env(safe-area-inset-top);
+  :root:has(.touch) {
+    --need: 248px;
+    --side: min(100vw, 100dvh - env(safe-area-inset-top) - var(--need));
+    --above: max(env(safe-area-inset-top), (100dvh - var(--side) - 320px) / 2);
   }
   .pad {
+    --links: 0px;
     --room-w: calc(52vw - var(--right));
-    --room-h: calc(var(--floor) - var(--bottom));
-    --lift: clamp(0px, (var(--room-h) - var(--strike) * 2.4) * 0.35, 64px);
+    --room-h: calc(var(--below) - var(--links) - var(--bottom));
+    /* Up from the corner by a little, and by the same whether the links are there or not. */
+    --lift: clamp(0px, (var(--below) - var(--bottom) - var(--tap) - var(--strike) * 2.4) * 0.35, 64px);
     --rest: calc((100vw - var(--room-w) - var(--right)) / 2);
+  }
+  .scene-title .pad {
+    --links: var(--tap);
   }
   .stick {
     width: calc(100vw - var(--right) - var(--strike) * 0.94 - var(--aside) - var(--s2));
-    height: var(--floor);
+    height: calc(var(--below) - var(--links));
   }
   .buttons {
-    height: var(--floor);
+    height: calc(var(--below) - var(--links));
   }
   /* Between the thumbs, and out of reach of both. */
   .pause-button {
-    top: calc(100dvh - var(--floor) + var(--s2));
+    top: calc(var(--above) + var(--side) + var(--s2));
     left: calc(50vw - var(--tap) / 2);
   }
 }
 
-/* Beside: a thumb in each margin. */
-@media (min-aspect-ratio: 1/1) and (not (aspect-ratio: 1/1)) {
-  main.touch {
+/* A small phone with a browser's bars round it. The picture can't spare that much, and nobody dashes on the title. */
+@media (min-aspect-ratio: 62/100) and (max-aspect-ratio: 1/1) and (max-width: 600px) {
+  :root:has(.touch) {
+    --need: 204px;
+  }
+  .scene-title .pad-dash {
+    display: none;
+  }
+}
+
+/* Beside: a thumb in each margin. Here too the picture gives up what they need. */
+@media (min-aspect-ratio: 1001/1000) {
+  :root:has(.touch) {
     --side: min(100dvh, 100vw - 2 * (128px + var(--right)));
   }
   .pad {
-    --margin: calc((100vw - var(--side)) / 2);
-    --room-w: calc(var(--margin) - var(--right) - var(--s2));
+    --room-w: calc(var(--beside) - var(--right) - var(--s2));
     --room-h: calc(100dvh - var(--bottom) - var(--top) - var(--tap) - var(--s2));
     --lift: clamp(0px, (100dvh - 390px) * 0.2, 64px);
-    --rest: calc(var(--margin) / 2);
+    --rest: calc(var(--beside) / 2);
   }
   /* A thumb that comes down a little way over the picture still means it. */
   .stick {
@@ -272,22 +288,17 @@
   }
 }
 
+/* And in between, the links still have their strip along the bottom. */
+@media (min-aspect-ratio: 1001/1000) and (max-aspect-ratio: 118/100) {
+  :root:has(.touch) {
+    --side: min(100dvh - var(--tap) - var(--bottom), 100vw - 2 * (128px + var(--right)));
+  }
+}
+
 /* A phone has no keys to choose between. */
 @media (max-width: 600px), (max-height: 580px) {
   .touch .binds {
     display: none;
-  }
-}
-
-/* Upright: the square on top, thumbs below. */
-@media (max-aspect-ratio: 88/100) {
-  .touch .links {
-    flex-direction: row;
-    top: calc(100vw + env(safe-area-inset-top) + 2px);
-    bottom: auto;
-    left: 14px;
-    right: auto;
-    gap: 18px;
   }
 }
 
@@ -300,17 +311,6 @@
   .panel {
     inset: 12px 0 auto;
     max-height: calc(100dvh - 24px);
-  }
-}
-
-/* On its side: thumbs in the margins. */
-@media (min-aspect-ratio: 88/100) {
-  .touch .links {
-    left: 18px;
-    right: auto;
-    top: 14px;
-    bottom: auto;
-    align-items: flex-start;
   }
 }
 
