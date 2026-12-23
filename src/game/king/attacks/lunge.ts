@@ -1,12 +1,11 @@
-import type { Script } from "@/engine/script";
-import type { King } from "@/game/king/king";
-import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
-import { DT } from "@/engine/time";
 import { clamp } from "@/engine/math";
-import { wait } from "@/engine/script";
-import { FLOOR, L, R, T } from "@/game/tuning";
+import { wait, type Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import { audio } from "@/audio/audio";
+import type { King } from "@/game/king/king";
 import { recover } from "@/game/king/recover";
+import { FLOOR, L, R, T } from "@/game/tuning";
+import type { Attack } from "./attack";
 import { bodyPath, launch, towardPlayer, warn } from "./common";
 
 /** Look at the player, settle on the line, go. */

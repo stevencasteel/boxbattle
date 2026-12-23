@@ -1,11 +1,11 @@
+import { TAU, clamp } from "@/engine/math";
 import type { Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import { audio } from "@/audio/audio";
+import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
-import { DT } from "@/engine/time";
-import { TAU, clamp } from "@/engine/math";
-import { type Shot } from "@/game/court/shots";
-import { springOut, throwLimb, warn } from "./common";
+import { springOut, throwLimb, warn, untilGone } from "./common";
 
 /** Half of him steps off and circles. The ring breathes: in is a wall, out is a door. */
 function* halo(k: King): Script {
@@ -52,7 +52,7 @@ function* halo(k: King): Script {
     yield;
   }
   for (const s of mine) if (s.mode === "orbit") s.mode = "home";
-  for (let t = 0; t < 1.5 && mine.some((s) => s.alive); t += DT) yield;
+  yield* untilGone(mine, 1.5);
 }
 
 /** His points round and round him. */

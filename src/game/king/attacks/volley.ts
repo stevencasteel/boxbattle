@@ -1,12 +1,10 @@
-import type { Script } from "@/engine/script";
+import { clamp } from "@/engine/math";
+import { wait, type Script } from "@/engine/script";
+import { audio } from "@/audio/audio";
+import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
-import { DT } from "@/engine/time";
-import { clamp } from "@/engine/math";
-import { wait } from "@/engine/script";
-import { type Shot } from "@/game/court/shots";
-import { throwLimb, throwPath, towardPlayer, warn } from "./common";
+import { throwLimb, throwPath, towardPlayer, warn, untilGone } from "./common";
 
 /** One at a time, each at you, on the beat. Anyone who can count can send them all back. */
 function* volley(k: King, count: number): Script {
@@ -41,7 +39,7 @@ function* volley(k: King, count: number): Script {
     audio.king.throwPoint();
     yield* wait(0.1 / k.tempo);
   }
-  for (let t = 0; t < 1.6 && mine.some((q) => q.alive); t += DT) yield;
+  yield* untilGone(mine, 1.6);
 }
 
 /** His points at you, one at a time. */

@@ -1,7 +1,6 @@
-import type { Script } from "@/engine/script";
+import { wait, type Script } from "@/engine/script";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { wait } from "@/engine/script";
 import { lunge } from "./lunge";
 import { skip } from "./skip";
 

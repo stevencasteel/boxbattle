@@ -1,11 +1,11 @@
-import type { Script } from "@/engine/script";
-import type { King, Way } from "@/game/king/king";
-import { audio } from "@/audio/audio";
-import { DT } from "@/engine/time";
 import { clamp } from "@/engine/math";
-import { FLOOR, L, R } from "@/game/tuning";
-import { RED } from "@/game/palette";
+import type { Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import { audio } from "@/audio/audio";
 import { point, wave, type Shot } from "@/game/court/shots";
+import type { King, Way } from "@/game/king/king";
+import { RED } from "@/game/palette";
+import { FLOOR, L, R } from "@/game/tuning";
 
 /** What the king's attacks are made of: showing you what is coming, setting off, getting there, hitting things, and throwing parts of himself. */
 
@@ -152,6 +152,11 @@ export function throwLimb(k: King, i: number, a: number, speed: number, mode: Sh
   const shot = point(k.x + Math.cos(a) * k.r * 0.8, k.y + Math.sin(a) * k.r * 0.8, a, speed, i, mode);
   k.g.shots.push(shot);
   return shot;
+}
+
+/** Wait for these to be gone, but not for ever. */
+export function* untilGone(shots: readonly Shot[], s: number): Script {
+  for (let t = 0; t < s && shots.some((q) => q.alive); t += DT) yield;
 }
 
 /** Where a point goes that is thrown this way: this far, before it turns round. */

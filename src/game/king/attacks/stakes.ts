@@ -1,14 +1,12 @@
-import type { Script } from "@/engine/script";
-import type { King } from "@/game/king/king";
-import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
-import { DT } from "@/engine/time";
 import { clamp } from "@/engine/math";
-import { wait } from "@/engine/script";
-import { L, LANES, LANE_W, T, laneMid } from "@/game/tuning";
-import { RED } from "@/game/palette";
+import { wait, type Script } from "@/engine/script";
+import { audio } from "@/audio/audio";
 import { stake, type Shot } from "@/game/court/shots";
-import { goTo, springOut } from "./common";
+import type { King } from "@/game/king/king";
+import { RED } from "@/game/palette";
+import { L, LANES, LANE_W, T, laneMid } from "@/game/tuning";
+import type { Attack } from "./attack";
+import { goTo, springOut, untilGone } from "./common";
 
 /**
  * His points come down through the ceiling, one after another, on a beat. Each shows you where. They stay in
@@ -46,7 +44,7 @@ function* stakes(k: King, count: number): Script {
   // He can't do much without them.
   k.toY = 420;
   g.speech.mutter("stuck", 4);
-  for (let t = 0; t < 2.6 && mine.some((q) => q.alive); t += DT) yield;
+  yield* untilGone(mine, 2.6);
 }
 
 /** Points through the ceiling. */

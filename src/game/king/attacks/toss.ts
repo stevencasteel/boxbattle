@@ -1,10 +1,9 @@
-import type { Script } from "@/engine/script";
+import { wait, type Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import { audio } from "@/audio/audio";
+import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
-import { DT } from "@/engine/time";
-import { wait } from "@/engine/script";
-import { type Shot } from "@/game/court/shots";
 import { throwLimb, throwPath, towardPlayer, warn } from "./common";
 
 /** He throws parts of himself. They come back, and so can you make them. */

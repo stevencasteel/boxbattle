@@ -1,10 +1,10 @@
 import type { Script } from "@/engine/script";
-import type { King } from "@/game/king/king";
-import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
 import { DT } from "@/engine/time";
-import { FLOOR, L, R } from "@/game/tuning";
+import { audio } from "@/audio/audio";
+import type { King } from "@/game/king/king";
 import { recover } from "@/game/king/recover";
+import { FLOOR, L, R } from "@/game/tuning";
+import type { Attack } from "./attack";
 import { bodyPath, carry, goTo, hitWall, launch, warn } from "./common";
 
 /** Into the corner, round and round on the spot, and then along the floor to the far wall. He makes a very good wheel. */

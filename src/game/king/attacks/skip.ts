@@ -1,10 +1,10 @@
 import type { Script } from "@/engine/script";
-import type { King } from "@/game/king/king";
-import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
 import { DT } from "@/engine/time";
-import { L, R, T } from "@/game/tuning";
+import { audio } from "@/audio/audio";
+import type { King } from "@/game/king/king";
 import { recover } from "@/game/king/recover";
+import { L, R, T } from "@/game/tuning";
+import type { Attack } from "./attack";
 import { bodyPath, carry, land, launch, overPlayer, restingHeight, sendWaves, warn } from "./common";
 
 /** He has been watching you. He comes after you the way you go about, a bounce at a time, and the last is a heavy one. */

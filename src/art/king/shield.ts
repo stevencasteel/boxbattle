@@ -7,7 +7,8 @@ import type { Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
-import { RIM, type Plate } from "@/game/king/shield";
+import type { Plate } from "@/game/king/plate";
+import { RIM } from "@/game/king/shield";
 
 /** How much of a circle the biggest plate covers, either side of its middle. */
 const WIDEST = 0.82;

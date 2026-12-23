@@ -1,10 +1,9 @@
-import type { Script } from "@/engine/script";
-import type { King } from "@/game/king/king";
-import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
-import { wait } from "@/engine/script";
+import { audio } from "@/audio/audio";
+import type { King } from "@/game/king/king";
 import { laneMid } from "@/game/tuning";
+import type { Attack } from "./attack";
 import { springOut } from "./common";
 
 /**

@@ -1,10 +1,10 @@
 import type { Script } from "@/engine/script";
-import type { King } from "@/game/king/king";
-import type { Attack } from "./attack";
-import { audio } from "@/audio/audio";
 import { DT } from "@/engine/time";
-import { L, R } from "@/game/tuning";
+import { audio } from "@/audio/audio";
+import type { King } from "@/game/king/king";
 import { recover } from "@/game/king/recover";
+import { L, R } from "@/game/tuning";
+import type { Attack } from "./attack";
 import { bodyPath, carry, goTo, hitWall, launch, restingHeight, warn } from "./common";
 
 /**
