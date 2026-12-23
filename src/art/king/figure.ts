@@ -78,8 +78,8 @@ function at(ctx: Ctx, f: Figure, i: number, work: (lean: number) => void): void 
   ctx.restore();
 }
 
-/** All of him as one shape. */
-function shape(f: Figure): Path2D {
+/** All of him as one shape, for `shadow` and for `figure`. */
+export function shape(f: Figure): Path2D {
   const all = new Path2D();
   const { form } = f;
   form.sheets.forEach((_, i) => trace(all, sheetRim(f, i)));
@@ -100,18 +100,18 @@ function shape(f: Figure): Path2D {
   return all;
 }
 
-export function shadow(ctx: Ctx, f: Figure, color: string): void {
+/** `all` is his `shape`. */
+export function shadow(ctx: Ctx, f: Figure, all: Path2D, color: string): void {
   ctx.save();
   ctx.scale(f.r / 100, f.r / 100);
   ctx.fillStyle = color;
-  ctx.fill(shape(f));
+  ctx.fill(all);
   ctx.restore();
 }
 
-export function figure(ctx: Ctx, f: Figure): void {
+export function figure(ctx: Ctx, f: Figure, all = shape(f)): void {
   ctx.save();
   ctx.scale(f.r / 100, f.r / 100);
-  const all = shape(f);
   ctx.lineJoin = "round";
   if (f.clear) {
     ctx.strokeStyle = css(f.clear);
