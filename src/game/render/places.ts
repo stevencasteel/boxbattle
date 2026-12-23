@@ -513,8 +513,7 @@ const roofs: Place = {
   },
   front: nothing,
   close(q, c) {
-    corner(q, c, 0, 1010, 90, -330);
-    corner(q, c, 1000, 1010, -90, -330);
+    corner(q, c, 1000, 0, -120, 120);
     corner(q, c, 0, 0, 160, 150);
   },
 };
