@@ -1,7 +1,7 @@
 import { box, cut } from "@/art/paper/edges";
 import { ink, over } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
-import { hash } from "./hash";
+import { hash } from "@/engine/noise";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";

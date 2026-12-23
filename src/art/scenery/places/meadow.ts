@@ -5,7 +5,7 @@ import { reeds, ridge, tree } from "@/art/scenery/cutouts/land";
 import { growth } from "@/art/scenery/cutouts/signs";
 import { creeper } from "@/art/scenery/hanging/onStrings";
 import { wheel } from "@/art/scenery/hanging/turning";
-import { Place, nothing } from "@/art/scenery/place";
+import { type Place, blank } from "@/art/scenery/place";
 import { mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
@@ -37,8 +37,8 @@ export const meadow: Place = {
       reeds(q, r, c, x, x + 26, f(x) + 8, 30);
     }
   },
-  front: nothing,
-  close: nothing,
+  front: blank,
+  close: blank,
   marks: [
     {
       // The door he left by, and how many sides he had when he did.

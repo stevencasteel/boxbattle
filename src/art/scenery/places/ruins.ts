@@ -7,7 +7,7 @@ import { flats, taken, tally } from "@/art/scenery/cutouts/signs";
 import { HIGH } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
 import { creeper, strung } from "@/art/scenery/hanging/onStrings";
-import { Place, type Paint } from "@/art/scenery/place";
+import { type Place, type Paint } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";

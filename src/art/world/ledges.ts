@@ -4,7 +4,7 @@ import { halo } from "@/art/paper/halo";
 import { ink, over } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { isDay } from "@/art/scenery/tones";
-import { hash } from "./hash";
+import { hash } from "@/engine/noise";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Slab } from "@/game/world/arena";

@@ -6,7 +6,7 @@ import { taken, tally } from "@/art/scenery/cutouts/signs";
 import { corner } from "@/art/scenery/cutouts/weather";
 import { hung, nailed } from "@/art/scenery/hanging/onStrings";
 import { framed, tassel } from "@/art/scenery/hanging/shapes";
-import { Place } from "@/art/scenery/place";
+import { type Place } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { css } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";

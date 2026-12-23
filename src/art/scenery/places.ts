@@ -1,4 +1,4 @@
-import { Place } from "./place";
+import { type Place } from "./place";
 import { climb } from "@/art/scenery/places/climb";
 import { flies } from "@/art/scenery/places/flies";
 import { gorge } from "@/art/scenery/places/gorge";

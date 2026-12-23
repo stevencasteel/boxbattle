@@ -12,15 +12,13 @@ import { changes, dimmed } from "@/art/king/transformation";
 import { sparklight, workshop } from "@/art/king/workshop";
 import { hud } from "@/art/overlay/hud";
 import { word } from "@/art/overlay/speech";
-import { shutters, surround } from "@/art/overlay/windowFrame";
+import { shutters, windowFrame } from "@/art/overlay/windowFrame";
 import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import type { Ctx } from "@/art/paper/pen";
-import { from, looking, ready, room } from "@/art/scenery/backdrop";
-import { hanging } from "@/art/scenery/hanging/hanging";
+import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
-import { drawSheet } from "@/art/scenery/parallax";
-import { fit } from "@/art/scenery/prints";
+import { fitPrints, printAhead } from "@/art/scenery/prints";
 import { bells } from "@/art/world/bells";
 import { effects, flyers, streaks } from "@/art/world/effects";
 import { hazards, spikes, thorns, wheels } from "@/art/world/hazards";
@@ -36,20 +34,18 @@ import { SIZE } from "@/game/tuning";
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx, theme } = g;
-  fit(scale, theme);
-  ready(g);
+  fitPrints(scale, theme);
+  printAhead(g);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = css(g.wall);
-  ctx.fillRect(0, 0, SIZE, SIZE);
   const [sx, sy] = [fx.shakeX, fx.shakeY].map((v) => Math.round(v * scale) / scale);
   ctx.translate(sx, sy);
 
   const cx = lerp(g.cam.px, g.cam.x, alpha);
   const cy = lerp(g.cam.py, g.cam.y, alpha);
-  const look = looking(g, cx, cy, sx, sy);
+  const from = viewpoint(g, cx, cy, sx, sy);
   // Nothing is clipped to the window. The wall goes on last, over whatever sticks out.
-  through(ctx, g, (th) => room(ctx, g, th, from(g, th, look)));
+  through(ctx, g, (th) => behind(ctx, g, th, from));
   // The flash is behind everyone: the world whites out and the figures stay sharp against it.
   if (fx.flash > 0) {
     ctx.fillStyle = css(theme.text, Math.min(1, fx.flash * 1.4));
@@ -64,8 +60,8 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   dimmed(ctx, g);
   // The window stays where it is. The world goes past behind it.
   const above = g.scene === "fight" || !!g.road || g.scene === "turn";
-  const behind = g.word && (!above || g.word.title);
-  if (behind) word(ctx, g);
+  const under = g.word && (!above || g.word.title);
+  if (under) word(ctx, g);
   pipesOfWar(ctx, g);
   ctx.save();
   ctx.translate(-cx, -cy);
@@ -109,16 +105,11 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   effects(ctx, g);
   ctx.restore();
   flyers(ctx, g);
-  through(ctx, g, (th) => {
-    const v = from(g, th, look);
-    drawSheet(ctx, th, "front", v);
-    hanging(ctx, g, th, "front", v);
-    drawSheet(ctx, th, "close", v);
-  });
-  motes(ctx, g, cx + look.ox, cy + look.oy, true);
-  if (g.word && !behind) word(ctx, g);
+  through(ctx, g, (th) => inFront(ctx, g, th, from));
+  motes(ctx, g, from, true);
+  if (g.word && !under) word(ctx, g);
   if (g.shutter > 0) shutters(ctx, g);
-  surround(ctx, g, scale);
+  windowFrame(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
 }

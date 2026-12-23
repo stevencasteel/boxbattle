@@ -1,13 +1,13 @@
+/** The sky of a place, with the sun in it. */
+
 import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink, over } from "@/art/paper/ink";
 import { sheet, type Ctx } from "@/art/paper/pen";
-import { get } from "./prints";
+import { printOf } from "./prints";
 import { isDay } from "./tones";
 import { BONE, mix, type RGB, type Theme } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
-
-/** TEMP */
 
 /** What he has been getting farther away from. */
 function sun(ctx: Ctx, th: Theme, r: number): void {
@@ -28,8 +28,9 @@ function sun(ctx: Ctx, th: Theme, r: number): void {
 /** The last couple of skies with the sun in them. It hardly ever moves. */
 const skies: { of: HTMLCanvasElement; r: number; img: HTMLCanvasElement; q: Ctx }[] = [];
 
+/** All of it, edge to edge: there is nothing to paint behind this. `r` is how big the sun still is. */
 export function drawSky(ctx: Ctx, th: Theme, r: number): void {
-  const of = get(th, "sky").img;
+  const of = printOf(th, "sky").img;
   let s = skies.find((k) => k.of === of);
   if (!s) {
     const [img, q] = sheet(of.width, of.height);

@@ -1,12 +1,11 @@
+/** What a place is made of. Each one is a file in places/, and places.ts lists them. */
+
 import type { Ctx } from "@/art/paper/pen";
-import { SPEED } from "./depths";
+import type { Depth } from "./depths";
 import type { Breeze } from "@/engine/rope";
 import type { RGB, Theme } from "@/game/palette";
 
-/** What a place is made of. Each one is a file in places/, and places.ts lists them. */
-
-export type Depth = keyof typeof SPEED;
-
+/** The colours one sheet is printed in. */
 export interface Tones {
   th: Theme;
   day: boolean;
@@ -20,9 +19,10 @@ export interface Tones {
   glow: RGB;
 }
 
-/** Things cut out of card, for the scenery to be made of. */
+/** Dice, from 0 to 1, that fall the same way every time a sheet is printed. */
 export type Rand = () => number;
 
+/** Puts something on a sheet, a thousand units square. */
 export type Paint = (q: Ctx, c: Tones, r: Rand) => void;
 
 /** Something there is only one of, somewhere along a road. */
@@ -37,11 +37,7 @@ export interface Mark {
   paint: Paint;
 }
 
-/**
- * Whatever hangs in the scenery and moves by itself. It is tied to the sheet it belongs to, so it goes by with
- * it and stands up with it, and it leans in the same draught as everything else: less, and later, the farther
- * away it is. A handful to a place, each with a reason to be there, and none of it where a bell hangs.
- */
+/** The sheets that things hang from. */
 export type Layer = "far" | "mid" | "near" | "front";
 
 /** The wind where a thing is, and what moves it. */
@@ -52,6 +48,7 @@ export interface Wind extends Breeze {
   dy: number;
 }
 
+/** Something that hangs in the scenery and moves by itself, tied to the sheet it belongs to. */
 export interface Hanging {
   depth: Layer;
   /** Where it is tied. Nothing reaches more than half a window from there. */
@@ -80,4 +77,5 @@ export interface Place extends Record<Depth, Paint> {
   hanging?: () => Hanging[];
 }
 
-export const nothing: Paint = () => {};
+/** A sheet with nothing on it, which costs nothing. */
+export const blank: Paint = () => {};

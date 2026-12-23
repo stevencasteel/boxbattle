@@ -35,15 +35,19 @@ const DRAW: Record<Organ["ward"]["shape"], (k: Kit, pieces: readonly Piece[]) =>
   square,
 };
 
-export function drawOrgan(
+/**
+ * `pulse` and `jolt` are how recently each piece was struck, and how hard it is being shaken. `x` and `y` are how far
+ * the pen has been moved to get here, so that nothing is drawn below the floor.
+ */
+export function drawInstrument(
   ctx: Ctx,
   o: Organ,
   th: Theme,
   time: number,
   pulse: readonly number[],
   jolt: readonly number[],
-  x = 0,
-  y = 0
+  x: number,
+  y: number
 ): void {
   const { ward: w } = o;
   if (o.in <= 0.01) return;

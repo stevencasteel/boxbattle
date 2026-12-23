@@ -1,25 +1,35 @@
-import type { Depth } from "./place";
+/**
+ * The six sheets of card a place is made of, from something a very long way off to the edges of whatever you are
+ * looking through. They go by at different speeds, so the world has a depth to it even though the window never moves
+ * in or out.
+ */
+
 import { FAR } from "@/game/tuning";
 
-/** TEMP */
+interface Sheet {
+  /** How fast it goes by: 1 is as fast as what you stand on. */
+  readonly speed: number;
+  /** How much it stirs in the draught. */
+  readonly sway: number;
+  /** How far it slides as you cross the room, when the window can't. */
+  readonly lean: number;
+  /** Seconds after the page is turned that it begins to stand up. */
+  readonly rises: number;
+  /** How finely it is printed. The farthest and the closest are out of focus. */
+  readonly grain: number;
+  /** How much paler it is towards its foot, so that whatever is in front has something to stand against. */
+  readonly mist: number;
+  /** How strongly the edges that face the sun catch it. */
+  readonly rim: number;
+}
 
-/** How fast each sheet goes by. */
-export const SPEED = { deep: 0.12, far: FAR, mid: 0.5, near: 0.75, front: 1.25, close: 1.6 } as const;
-
-/** How much each of them stirs in the draught. */
-export const DRIFT: Record<Depth, number> = { deep: 0, far: 2, mid: 4, near: 6, front: 11, close: 14 };
-
-/** And how far it slides as you cross the room, when the window can't. */
-export const LEAN: Record<Depth, number> = { deep: 1, far: 3, mid: 6, near: 10, front: 15, close: 21 };
-
-/** Seconds after the page is turned that each begins to stand up, and how long it takes. */
-export const RISE: Record<Depth, number> = { deep: 0.06, far: 0.13, mid: 0.23, near: 0.33, front: 0.4, close: 0.42 };
-
-/** The farthest and the closest are out of focus, and so don't need printing very finely. */
-export const GRAIN: Record<Depth, number> = { deep: 0.6, far: 1, mid: 1, near: 1, front: 1, close: 0.17 };
-
-/** Mist: every sheet is paler towards its foot, so that the one in front of it always has something to stand against. */
-export const MIST: Record<Depth, number> = { deep: 0.55, far: 0.5, mid: 0.34, near: 0, front: 0, close: 0 };
-
-/** How strongly the edges that face the sun catch it. */
-export const RIM: Record<Depth, number> = { deep: 0.22, far: 0.4, mid: 0.6, near: 0.55, front: 0.4, close: 0 };
+export type Depth = "deep" | "far" | "mid" | "near" | "front" | "close";
+/** The farthest first. `near` is the last one behind the fight. */
+export const DEPTHS: Record<Depth, Sheet> = {
+  deep: { speed: 0.12, sway: 0, lean: 1, rises: 0.06, grain: 0.6, mist: 0.55, rim: 0.22 },
+  far: { speed: FAR, sway: 2, lean: 3, rises: 0.13, grain: 1, mist: 0.5, rim: 0.4 },
+  mid: { speed: 0.5, sway: 4, lean: 6, rises: 0.23, grain: 1, mist: 0.34, rim: 0.6 },
+  near: { speed: 0.75, sway: 6, lean: 10, rises: 0.33, grain: 1, mist: 0, rim: 0.55 },
+  front: { speed: 1.25, sway: 11, lean: 15, rises: 0.4, grain: 1, mist: 0, rim: 0.4 },
+  close: { speed: 1.6, sway: 14, lean: 21, rises: 0.42, grain: 0.17, mist: 0, rim: 0 },
+};

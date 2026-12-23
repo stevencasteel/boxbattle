@@ -1,6 +1,6 @@
 import type { Ctx } from "@/art/paper/pen";
-import { SPEED } from "@/art/scenery/depths";
-import { along, onto, type Look } from "@/art/scenery/parallax";
+import { DEPTHS } from "@/art/scenery/depths";
+import { moveToSheet, scrolled, type Viewpoint } from "@/art/scenery/parallax";
 import type { Hanging, Layer, Wind } from "@/art/scenery/place";
 import { PLACES } from "@/art/scenery/places";
 import { tones } from "@/art/scenery/tones";
@@ -18,34 +18,34 @@ import { SIZE } from "@/game/tuning";
 const FEELS: Record<Layer, number> = { far: 0.45, mid: 0.7, near: 1, front: 1.1 };
 
 /** The places that are up, and what is hanging in each. */
-const rigs = new Map<Theme, { things: Hanging[]; time: number; cx: number; cy: number }>();
+const rigs = new Map<Theme, { things: Hanging[]; time: number; x: number; y: number }>();
 
-function step(g: Game, th: Theme, v: Look): Hanging[] {
+function step(g: Game, th: Theme, v: Viewpoint): Hanging[] {
   let rig = rigs.get(th);
   if (!rig) {
     // As if it had been hanging there for a while.
     for (const old of rigs.keys()) if (old !== g.theme && old !== g.wipe?.from) rigs.delete(old);
-    rig = { things: PLACES.get(th)!.hanging?.() ?? [], time: g.time - 3, cx: v.cx, cy: v.cy };
+    rig = { things: PLACES.get(th)!.hanging?.() ?? [], time: g.time - 3, x: v.x, y: v.y };
     rigs.set(th, rig);
   }
   const ticks = Math.min(180, Math.round((g.time - rig.time) / DT));
   if (ticks <= 0) return rig.things;
-  const [dx, dy] = [(v.cx - rig.cx) / ticks, (v.cy - rig.cy) / ticks];
-  [rig.time, rig.cx, rig.cy] = [g.time, v.cx, v.cy];
+  const [dx, dy] = [(v.x - rig.x) / ticks, (v.y - rig.y) / ticks];
+  [rig.time, rig.x, rig.y] = [g.time, v.x, v.y];
   // Not when the whole road has just been folded away.
   const jump = Math.hypot(dx, dy) > 200 ? 0 : 1;
   for (const t of rig.things) {
     const k = FEELS[t.depth];
-    const [ox, oy] = t.loose ? [0, 0] : along(th, t.depth, v);
+    const [ox, oy] = t.loose ? [0, 0] : scrolled(th, t.depth, v);
     const wind: Wind = {
       time: g.time,
-      dx: dx * SPEED[t.depth] * jump,
-      dy: dy * SPEED[t.depth] * jump,
+      dx: dx * DEPTHS[t.depth].speed * jump,
+      dy: dy * DEPTHS[t.depth].speed * jump,
       at(x, y) {
         // Whichever of them is in the window.
         const wx = x + ox + (x + ox < 0 && ox ? SIZE : 0);
         const wy = y + oy + (y + oy < 0 && oy ? SIZE : 0);
-        const [ax, ay] = g.wind.at(wx + v.cx, wy + v.cy);
+        const [ax, ay] = g.wind.at(wx + v.x, wy + v.y);
         return [ax * k, ay * k];
       },
     };
@@ -54,16 +54,16 @@ function step(g: Game, th: Theme, v: Look): Hanging[] {
   return rig.things;
 }
 
-/** Called straight after each sheet is laid. */
-export function hanging(ctx: Ctx, g: Game, th: Theme, depth: Layer, v: Look): void {
+/** What hangs from one sheet. Called straight after that sheet is laid. */
+export function drawHanging(ctx: Ctx, g: Game, th: Theme, depth: Layer, v: Viewpoint): void {
   const things = step(g, th, v);
   if (!things.some((t) => t.depth === depth)) return;
   const c = tones(th, depth);
   const { wrap } = PLACES.get(th)!;
-  const [x, y] = along(th, depth, v);
+  const [x, y] = scrolled(th, depth, v);
   ctx.save();
   ctx.lineCap = "round";
-  if (onto(ctx, th, depth, v)) {
+  if (moveToSheet(ctx, th, depth, v)) {
     for (const t of things) {
       if (t.depth !== depth) continue;
       if (t.loose || !wrap) {

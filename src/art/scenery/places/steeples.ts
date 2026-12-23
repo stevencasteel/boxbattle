@@ -6,7 +6,7 @@ import { birds, sit } from "@/art/scenery/hanging/flying";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { tassel } from "@/art/scenery/hanging/shapes";
 import { vane } from "@/art/scenery/hanging/turning";
-import { Place } from "@/art/scenery/place";
+import { type Place } from "@/art/scenery/place";
 import { mix } from "@/game/palette";
 
 /** Higher: bell towers, and the poles they were put up with. */

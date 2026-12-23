@@ -2,7 +2,7 @@ import { brokenPipe, frame, greatBell, shard } from "@/art/scenery/cutouts/build
 import { net } from "@/art/scenery/cutouts/signs";
 import { HIGH, PUFFS, WISPS, clouds, paler } from "@/art/scenery/cutouts/weather";
 import { falling, flock } from "@/art/scenery/hanging/flying";
-import { Place, type Hanging } from "@/art/scenery/place";
+import { type Place, type Hanging } from "@/art/scenery/place";
 import { SIZE } from "@/game/tuning";
 
 const DOWNPOUR = (): Hanging[] => [falling("far", 9, 9, [4, 3], 26, 5), falling("near", 6, 14, [4, 3, 5], 60, 8), flock("far", 5, 15)];

@@ -4,7 +4,7 @@ import { card, inside, round } from "@/art/scenery/cutouts/card";
 import { ridge, tree } from "@/art/scenery/cutouts/land";
 import { crown } from "@/art/scenery/cutouts/signs";
 import { creeper, strung } from "@/art/scenery/hanging/onStrings";
-import { Place } from "@/art/scenery/place";
+import { type Place } from "@/art/scenery/place";
 import { ruins } from "./ruins";
 import { css, mix } from "@/game/palette";
 

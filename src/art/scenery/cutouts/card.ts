@@ -9,7 +9,7 @@ import { css, type RGB } from "@/game/palette";
 /** How finely this sheet is being printed. Shadows don't scale by themselves. */
 export let scale = 1;
 
-export const pressAt = (k: number): void => void (scale = k);
+export const setPrintScale = (k: number): void => void (scale = k);
 
 /** A piece of card, laid on whatever is already there: its shadow, its colour, and how it printed. */
 export function card(q: Ctx, trace: () => void, color: RGB, lift = 14, wear = 0.34): void {

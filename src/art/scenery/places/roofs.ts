@@ -6,7 +6,7 @@ import { HIGH, corner } from "@/art/scenery/cutouts/weather";
 import { birds, smoke } from "@/art/scenery/hanging/flying";
 import { strung, type Wash } from "@/art/scenery/hanging/onStrings";
 import { vane } from "@/art/scenery/hanging/turning";
-import { Place, nothing } from "@/art/scenery/place";
+import { type Place, blank } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 
 /** The same corner with the room tipped over: out on the roofs, and everybody at home. */
@@ -117,7 +117,7 @@ export const roofs: Place = {
     eave(-10, 1);
     eave(1010, -1);
   },
-  front: nothing,
+  front: blank,
   close(q, c) {
     corner(q, c, 1000, 0, -120, 120);
     corner(q, c, 0, 0, 160, 150);

@@ -4,7 +4,7 @@ import { corner } from "@/art/scenery/cutouts/weather";
 import { falling } from "@/art/scenery/hanging/flying";
 import { hung, nailed } from "@/art/scenery/hanging/onStrings";
 import { framed, hangingNet, scrap } from "@/art/scenery/hanging/shapes";
-import { Place } from "@/art/scenery/place";
+import { type Place } from "@/art/scenery/place";
 
 /** The third corner: a hedge nobody has been able to get the better of. */
 export const thicket: Place = {

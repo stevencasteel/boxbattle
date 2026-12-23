@@ -1,24 +1,29 @@
+/**
+ * Printing the scenery. Everything that is behind the fight is cut out of card and inked here, once, onto sheets that
+ * are then only copied. What is on each of them is in places/; prints.ts decides when, and keeps them.
+ *
+ * Pale things are far away and dark things are close, by a good step from each sheet to the next, because the air
+ * between them is what you are really looking at. What you play on is brighter than any of it.
+ */
+
 import { blob, gouge } from "@/art/paper/edges";
 import { over } from "@/art/paper/ink";
 import { sheet, type Ctx } from "@/art/paper/pen";
-import { pressAt } from "@/art/scenery/cutouts/card";
-import { GRAIN, MIST, RIM } from "./depths";
-import { Place, nothing, type Depth, type Mark } from "./place";
+import { setPrintScale } from "@/art/scenery/cutouts/card";
+import { DEPTHS, type Depth } from "./depths";
+import { type Mark, type Place } from "./place";
 import { PLACES } from "./places";
-import { scale } from "./prints";
 import { BLACK, airOf, isDay, tones } from "./tones";
 import { TAU } from "@/engine/math";
 import { rng } from "@/engine/noise";
 import { BONE, css, mix, type Theme } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
 
-/** TEMP */
-
 /** Printed a little below the bottom of the window, for when it shakes. */
 export const BLEED = 30;
 
 /** Rings of card round the sun, each a little darker than the last, and worked over with a gouge. */
-export function sky(th: Theme): HTMLCanvasElement {
+export function printSky(th: Theme, scale: number): HTMLCanvasElement {
   const [c, q] = sheet(SIZE * scale, SIZE * scale);
   q.scale(scale, scale);
   const r = rng(41);
@@ -73,7 +78,7 @@ export function sky(th: Theme): HTMLCanvasElement {
 }
 
 /** A thin line of light along every edge on the side the sun is. Worked out at half the size: it is soft anyway. */
-function rim(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, tiles: readonly (readonly [number, number])[]): void {
+function catchLight(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, tiles: readonly (readonly [number, number])[]): void {
   const [w, h] = [Math.round(c.width / 2), Math.round(c.height / 2)];
   const [solid, s] = sheet(w, h);
   s.drawImage(c, 0, 0, w, h);
@@ -92,23 +97,22 @@ function rim(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, t
   g.addColorStop(1, css(color, PLACES.get(th)!.wrap ? 0.7 : 0.25));
   e.fillStyle = g;
   e.fillRect(0, 0, w, h);
-  q.globalAlpha = RIM[depth] * (isDay(th) ? 1 : 0.4 + Math.min(1, airOf(th)) * 0.6);
+  q.globalAlpha = DEPTHS[depth].rim * (isDay(th) ? 1 : 0.4 + Math.min(1, airOf(th)) * 0.6);
   q.drawImage(edge, 0, 0, c.width, c.height);
   q.globalAlpha = 1;
 }
 
 /** Does it come round again, and which way? */
-export const joins = (place: Place, depth: Depth): [boolean, boolean] => [place.wrap === "x" || !!place.drift?.[depth], place.wrap === "y"];
+export const wraps = (place: Place, depth: Depth): [boolean, boolean] => [place.wrap === "x" || !!place.drift?.[depth], place.wrap === "y"];
 
 /** One sheet, with everything on it that sticks out over an edge coming back in at the other. */
-export function press(th: Theme, place: Place, depth: Depth): HTMLCanvasElement {
+export function printSheet(th: Theme, place: Place, depth: Depth, scale: number): HTMLCanvasElement {
   const paint = place[depth];
-  const [across, down] = joins(place, depth);
-  const k = scale * GRAIN[depth];
+  const [across, down] = wraps(place, depth);
+  const k = scale * DEPTHS[depth].grain;
   const tall = down ? SIZE : SIZE + BLEED;
   const [c, q] = sheet(SIZE * k, tall * k);
-  if (paint === nothing) return c;
-  pressAt(k);
+  setPrintScale(k);
   q.scale(k, k);
   for (const ox of across ? [-SIZE, 0, SIZE] : [0]) {
     for (const oy of down ? [-SIZE, 0, SIZE] : [0]) {
@@ -120,7 +124,7 @@ export function press(th: Theme, place: Place, depth: Depth): HTMLCanvasElement 
   }
   q.setTransform(1, 0, 0, 1, 0, 0);
   const tiles = [0, -1].flatMap((x) => [0, -1].map((y) => [x, y] as const)).filter(([x, y]) => (across || !x) && (down || !y));
-  finish(c, q, th, depth, k, down ? 0 : MIST[depth], tiles);
+  finish(c, q, th, depth, k, down ? 0 : DEPTHS[depth].mist, tiles);
   return c;
 }
 
@@ -134,7 +138,7 @@ function finish(
   mist: number,
   tiles: readonly (readonly [number, number])[] = [[0, 0]]
 ): void {
-  if (RIM[depth]) rim(c, q, th, depth, k, tiles);
+  if (DEPTHS[depth].rim) catchLight(c, q, th, depth, k, tiles);
   if (!mist) return;
   const g = q.createLinearGradient(0, 380 * k, 0, 960 * k);
   const color = isDay(th) ? th.haze : mix(th.field, th.haze, 0.62 * airOf(th));
@@ -147,9 +151,9 @@ function finish(
 }
 
 /** Something there is only one of, on a sheet of its own. */
-export function mint(th: Theme, m: Mark): HTMLCanvasElement {
+export function printMark(th: Theme, m: Mark, scale: number): HTMLCanvasElement {
   const [c, q] = sheet(m.w * scale, m.h * scale);
-  pressAt(scale);
+  setPrintScale(scale);
   q.scale(scale, scale);
   m.paint(q, tones(th, m.depth), rng(m.w));
   q.setTransform(1, 0, 0, 1, 0, 0);

@@ -6,7 +6,7 @@ import { corner } from "@/art/scenery/cutouts/weather";
 import { falling } from "@/art/scenery/hanging/flying";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { framed } from "@/art/scenery/hanging/shapes";
-import { Place, nothing, type Paint } from "@/art/scenery/place";
+import { type Place, blank, type Paint } from "@/art/scenery/place";
 import { css } from "@/game/palette";
 
 /** A sheet with a hole in it the shape of him. */
@@ -40,7 +40,7 @@ export const nowhere: Place = {
   },
   mid: holed(2, 580, 0.12, 60),
   near: holed(0, 860, -0.05, 40),
-  front: nothing,
+  front: blank,
   close(q, c) {
     corner(q, c, 0, 0, 170, 190);
     corner(q, c, 1000, 0, -170, 190);

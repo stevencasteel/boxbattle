@@ -7,11 +7,9 @@ import { BONE, css, mix, type RGB, type Theme } from "@/game/palette";
 
 /** What the instruments share: a piece of one, the colours it is drawn in, and how it rings. */
 
-/**
- * The thing in the scene that fills up as you play. Ten of them, each with its own way of arriving, of
- * waiting, and of being lit. They hang between the scenery and the fight, and never get in front of it.
- */
+/** One pipe, moon, petal or side: there is one to every bell. */
 export interface Piece {
+  /** Which it is, of how many. */
   i: number;
   n: number;
   x: number;
@@ -25,35 +23,39 @@ export interface Piece {
   t: number;
 }
 
+/** What they are all drawn with. */
 export interface Kit {
   ctx: Ctx;
   th: Theme;
+  /** The colour of the light. */
   hue: RGB;
   time: number;
   /** Card nobody has lit, its light side and its dark side. */
   body: RGB;
   lit: RGB;
   dim: RGB;
+  /** How far the light carries: half as far by day. */
   glow: number;
   /** How hard the hatching is cut. */
   hatch: number;
 }
 
-/** Seconds sinceStruck it was struck: `hit` dies away at a known rate, so it is also a clock. */
+/** Seconds since it was struck: `hit` dies away at a known rate, so it is also a clock. */
 export const sinceStruck = (p: Piece): number => (p.hit > 1e-12 ? -Math.log(Math.min(1, p.hit)) / 7 : 9);
 
-/** To and fro sinceStruck then, `beats` radians a second, dying away. Never starts with a jump. */
+/** To and fro since then, `beats` radians a second, dying away. Never starts with a jump. */
 export const ring = (p: Piece, beats: number, fade: number): number => {
   const t = sinceStruck(p);
   return t > 6 / fade ? 0 : Math.sin(t * beats) * Math.exp(-t * fade);
 };
 
-export const paint = (k: Kit, p: Piece, base = k.body): RGB => mix(mix(base, k.hue, p.on * 0.52), BONE, p.hit * 0.34);
+/** The colour of a piece, by how lit it is and how recently struck. */
+export const paint = (k: Kit, p: Piece): RGB => mix(mix(k.body, k.hue, p.on * 0.52), BONE, p.hit * 0.34);
 
 /** Laid on what is behind it. */
-function shadow(ctx: Ctx, trace: () => void, alpha: number, dx = 7, dy = 11): void {
+function shadow(ctx: Ctx, trace: () => void, alpha: number): void {
   ctx.save();
-  ctx.translate(dx, dy);
+  ctx.translate(7, 11);
   ctx.beginPath();
   trace();
   ctx.fillStyle = `rgb(0 0 0 / ${alpha})`;
@@ -61,6 +63,7 @@ function shadow(ctx: Ctx, trace: () => void, alpha: number, dx = 7, dy = 11): vo
   ctx.restore();
 }
 
+/** A piece of card, and its shadow. */
 export function part(k: Kit, trace: () => void, color: RGB, wear = 0.42): void {
   const { ctx } = k;
   shadow(ctx, trace, isDay(k.th) ? 0.09 : 0.26);

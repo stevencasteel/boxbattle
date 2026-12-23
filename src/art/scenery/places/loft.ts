@@ -7,7 +7,7 @@ import { HIGH, corner } from "@/art/scenery/cutouts/weather";
 import { hung, mobile, nailed } from "@/art/scenery/hanging/onStrings";
 import { framed, hangingShears } from "@/art/scenery/hanging/shapes";
 import { wheel } from "@/art/scenery/hanging/turning";
-import { Place } from "@/art/scenery/place";
+import { type Place } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";

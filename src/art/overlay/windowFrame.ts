@@ -13,7 +13,7 @@ let depth: HTMLCanvasElement | null = null;
 
 let hole: Path2D | null = null;
 
-export function surround(ctx: Ctx, g: Game, scale: number): void {
+export function windowFrame(ctx: Ctx, g: Game, scale: number): void {
   if (!hole || depth?.width !== Math.round(SIZE * scale)) {
     hole = new Path2D();
     hole.rect(-60, -60, SIZE + 120, SIZE + 120);

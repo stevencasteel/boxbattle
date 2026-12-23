@@ -6,7 +6,7 @@ import { flats } from "@/art/scenery/cutouts/signs";
 import { corner, paler } from "@/art/scenery/cutouts/weather";
 import { falling } from "@/art/scenery/hanging/flying";
 import { chain } from "@/art/scenery/hanging/onStrings";
-import { Place, type Rand, type Tones } from "@/art/scenery/place";
+import { type Place, type Rand, type Tones } from "@/art/scenery/place";
 import { wander } from "@/engine/noise";
 import { css } from "@/game/palette";
 import { SIZE } from "@/game/tuning";

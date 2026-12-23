@@ -6,7 +6,7 @@ import { HIGH, PUFFS, WISPS, banks } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
 import { hung, strung } from "@/art/scenery/hanging/onStrings";
 import { lamp } from "@/art/scenery/hanging/shapes";
-import { Place } from "@/art/scenery/place";
+import { type Place } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 

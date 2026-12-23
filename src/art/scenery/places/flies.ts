@@ -4,7 +4,7 @@ import { card } from "@/art/scenery/cutouts/card";
 import { HIGH, PUFFS, WISPS, cloud, paler } from "@/art/scenery/cutouts/weather";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { sandbag } from "@/art/scenery/hanging/shapes";
-import { Place } from "@/art/scenery/place";
+import { type Place } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 
 /** And at the top there is no more sky, only what the sky was hanging from. */
