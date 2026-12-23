@@ -22,6 +22,9 @@ export const arg = (name, fallback) => {
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 
+/** A browser with nothing in it. */
+export const launch = () => playwright().chromium.launch();
+
 /** Serves the production build (or uses --url) and hands back a browser plus a page opener that collects errors. */
 export async function open() {
   let base = arg("url", null);
@@ -42,7 +45,7 @@ export async function open() {
       await new Promise((r) => setTimeout(r, 150));
     }
   }
-  const browser = await playwright().chromium.launch();
+  const browser = await launch();
   const errors = [];
   const page = async (options = { viewport: { width: 1200, height: 900 } }) => {
     const p = await (await browser.newContext(options)).newPage();

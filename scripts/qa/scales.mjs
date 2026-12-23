@@ -1,0 +1,209 @@
+/**
+ * Listens to every note that is really played, in every place, and says which ones they were. Fails if a bell ever
+ * changes its note, if the tune or the drums don't add up to their bars, or if the note that is being kept for the
+ * end, the major third from home, is heard anywhere in the last three fights.
+ *
+ *   npm run qa:scales
+ *
+ * It plays the band and every effect on a pretend audio context that writes down what it is asked for, twice round
+ * each place, with the tune let in and shut out. Strings and voices are known by the very buffer they are played from.
+ */
+import path from "path";
+import { fileURLToPath } from "url";
+import { build } from "vite";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"];
+/** Where the third is withheld altogether; and where it may be heard, but only from the whistle. */
+const KEPT = ["three", "threeB", "threeC"];
+const HINTED = "down";
+
+let made = [];
+class Param {
+  constructor(v) {
+    this.value = v;
+    this.all = [];
+  }
+  setValueAtTime(v) {
+    this.all.push(v);
+  }
+  linearRampToValueAtTime() {}
+  exponentialRampToValueAtTime(v) {
+    this.all.push(v);
+  }
+  setTargetAtTime(v) {
+    this.all.push(v);
+  }
+  cancelScheduledValues() {}
+}
+const node = (kind, params = {}) => {
+  const it = {
+    kind,
+    connect: (to) => to,
+    disconnect() {},
+    start: () => made.push(it),
+    stop() {},
+    setPeriodicWave: () => (it.type = "reed"),
+  };
+  for (const p in params) it[p] = new Param(params[p]);
+  return it;
+};
+const sound = (n) => {
+  const data = new Float32Array(n);
+  return { duration: n / 8000, length: n, getChannelData: () => data };
+};
+const ctx = {
+  currentTime: 1,
+  state: "running",
+  sampleRate: 8000,
+  destination: node("out"),
+  createGain: () => node("gain", { gain: 1 }),
+  createOscillator: () => Object.assign(node("osc", { frequency: 440, detune: 0 }), { type: "sine" }),
+  createBufferSource: () => node("buffer", { playbackRate: 1, detune: 0 }),
+  createBiquadFilter: () => node("filter", { frequency: 350, Q: 1, gain: 0 }),
+  createStereoPanner: () => node("pan", { pan: 0 }),
+  createDynamicsCompressor: () => node("comp", { threshold: 0, ratio: 0, attack: 0, release: 0 }),
+  createWaveShaper: () => node("shape"),
+  createConvolver: () => node("hall"),
+  createDelay: () => node("delay", { delayTime: 0 }),
+  createPeriodicWave: () => ({}),
+  createBuffer: (_, n) => sound(n),
+};
+globalThis.window = globalThis;
+globalThis.AudioContext = function () {
+  return ctx;
+};
+const ticks = [];
+globalThis.setInterval = (f) => ticks.push(f);
+const later = globalThis.setTimeout;
+globalThis.setTimeout = () => 0;
+
+const { output } = await build({
+  root,
+  configFile: false,
+  logLevel: "silent",
+  resolve: { alias: { "@": path.join(root, "src") } },
+  build: { write: false, minify: false, lib: { entry: path.join(root, "scripts/qa/listen.entry.ts"), formats: ["es"], name: "Listen" } },
+}).then((r) => (Array.isArray(r) ? r[0] : r));
+globalThis.setTimeout = later;
+const { audio, SCORE, climb, pitch, LEAD, stringOf, choirOf, openMixer } = await import(
+  `data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`
+);
+globalThis.setTimeout = () => 0;
+audio.setVolumes(1, 1);
+audio.unlock();
+const strings = new Map();
+for (const touch of ["pick", "mute", "harp"]) for (let midi = 24; midi < 112; midi++) strings.set(stringOf(openMixer(), midi, touch), midi);
+const choir = choirOf(openMixer());
+
+const midiOf = (freq) => 69 + 12 * Math.log2(freq / 440);
+/** Every pitch a source settles on or passes through on purpose, in MIDI numbers, and what played it. */
+function heard(n) {
+  const rates = (p) => (p.all.length ? p.all : [p.value]);
+  if (n.kind === "buffer") {
+    if (strings.has(n.buffer)) return [["string", strings.get(n.buffer)]];
+    if (n.buffer === choir) return [["voice", midiOf(262 * n.playbackRate.value)]];
+    return [];
+  }
+  if (n.kind !== "osc") return [];
+  if (n.type === "reed") return rates(n.frequency).map((f) => ["whistle", midiOf(f)]);
+  // A drum or a slide isn't a note. Something that stays where it is may be one.
+  return rates(n.frequency).length === 1 || !n.frequency.all.length ? [["wave", midiOf(rates(n.frequency)[0])]] : [];
+}
+
+const wrong = [];
+const table = {};
+const EFFECTS = {
+  bells: { ring: [0, 8, 300, true, 1], open: [], glint: [300], allLost: [8, 8], preview: [2, 8, 300], refuse: [300] },
+  player: { hurt: [], heal: [], shatter: [], jump: [true], dash: [], strike: ["king", 300] },
+  shield: { shatter: [], close: [8, false, true], answer: [1, 8, 300], losePlate: [] },
+  king: {
+    warn: [0],
+    fireLanes: [[0, 2, 4]],
+    orbit: [0.5, 300],
+    wound: [true],
+    growPoint: [3],
+    losePoint: [2],
+    pointReturned: [],
+    beaten: [],
+    roar: [],
+  },
+  bowstrings: { release: [1, 300] },
+};
+for (const mood of Object.keys(SCORE)) {
+  const zone = SCORE[mood];
+  const home = zone.form[0].bars[0].mode.root;
+  const third = (home + 4) % 12;
+  const len = zone.groups.reduce((a, b) => a + b, 0);
+  // On paper first.
+  for (const [i, part] of [...zone.form, ...(zone.calm ? [zone.calm] : [])].entries()) {
+    const at = `${mood}, part ${i + 1}`;
+    part.tune?.forEach(
+      (bar, n) =>
+        bar.reduce((end, q) => (q.at < end && wrong.push(`${at}: bar ${n + 1} of the tune trips over itself`), q.at + q.len), 0) > len &&
+        wrong.push(`${at}: bar ${n + 1} of the tune is too long`)
+    );
+    if (part.tune && part.tune.length !== part.bars.length)
+      wrong.push(`${at}: the tune is ${part.tune.length} bars and the chords are ${part.bars.length}`);
+    for (const drums of [...part.kit, ...(part.fill ?? [])])
+      if (drums.length !== len) wrong.push(`${at}: "${drums}" is ${drums.length} long, not ${len}`);
+    part.bars.forEach((bar, n) =>
+      zone.climb.forEach((step) => {
+        const [here, there] = [bar, zone.form[0].bars[0]].map((b) => pitch(b.mode, LEAD, step));
+        if (here !== there) wrong.push(`${at}: the bell on step ${step} changes its note in bar ${n + 1}`);
+      })
+    );
+  }
+  if (zone.climb.some((s, i) => i && s <= zone.climb[i - 1])) wrong.push(`${mood}: a bell doesn't rise`);
+  // Then out loud, three times round without the tune and three with it.
+  const count = {};
+  const round = zone.form.reduce((n, f) => n + f.bars.length, 0) * len * (60 / zone.bpm / 4);
+  audio.band.enter(mood);
+  for (const open of [false, true]) {
+    audio.band.solo(open);
+    for (const chain of open ? [8] : [0, 8]) {
+      audio.band.setChain(chain);
+      let next = ctx.currentTime + 0.3;
+      for (const end = ctx.currentTime + round * 2.2; ctx.currentTime < end; ctx.currentTime += 0.03) {
+        made = [];
+        ticks.forEach((f) => f());
+        const band = made;
+        made = [];
+        // Every effect with a note in it, over every chord there is.
+        if (ctx.currentTime > next) {
+          next = ctx.currentTime + 0.21;
+          for (const group in EFFECTS) for (const name in EFFECTS[group]) audio[group][name](...EFFECTS[group][name]);
+          audio.band.solo(open);
+          audio.band.setChain(chain);
+        }
+        const notes = band.flatMap(heard).map((n) => [...n, "the band"]);
+        for (const n of made) for (const h of heard(n)) if (h[0] !== "wave") notes.push([...h, "an effect"]);
+        for (const [who, midi, whose] of notes) {
+          const note = ((Math.round(midi) % 12) + 12) % 12;
+          if (whose === "the band") count[note] = (count[note] ?? 0) + 1;
+          if (note !== third) continue;
+          if (KEPT.includes(mood)) wrong.push(`${mood}: ${NAMES[note]} from a ${who}, in ${whose}`);
+          if (mood === HINTED) {
+            if (whose === "the band" && who !== "whistle") wrong.push(`${mood}: ${NAMES[note]} from a ${who}`);
+          }
+        }
+      }
+    }
+  }
+  table[mood] = {
+    home: NAMES[home],
+    corners: audio.band.corners,
+    notes: Object.keys(count).length,
+    which: Array.from({ length: 12 }, (_, i) => (home + i) % 12)
+      .filter((n) => count[n])
+      .map((n) => NAMES[n])
+      .join(" "),
+    third: (count[third] ?? 0) + (mood === HINTED ? " (whistle)" : ""),
+    played: Object.values(count).reduce((a, b) => a + b, 0),
+  };
+}
+console.table(table);
+console.log(
+  wrong.length ? [...new Set(wrong)].slice(0, 40).join("\n") : "Every bell keeps its note, and nobody has played the one that is missing."
+);
+process.exit(wrong.length ? 1 : 0);
