@@ -206,7 +206,7 @@ type Wash = "flag" | "square" | "shirt" | "net" | "lamp" | "gap";
 /** Somebody's washing, or what is left of a party. */
 function strung(depth: Layer, [x0, y0]: readonly [number, number], [x1, y1]: readonly [number, number], slack: number, wash: readonly Wash[], size: number): Thing & { s: Strand } {
   const n = wash.length + 2;
-  const s = new Strand(x0, y0, n, (Math.hypot(x1 - x0, y1 - y0) * slack) / (n - 1), 0.97);
+  const s = new Strand(x0, y0, n, (Math.hypot(x1 - x0, y1 - y0) * slack) / (n - 1), 0.94);
   for (let i = 0; i < n; i++) {
     s.x[i] = x0 + ((x1 - x0) * i) / (n - 1);
     s.y[i] = y0 + ((y1 - y0) * i) / (n - 1);
@@ -704,11 +704,12 @@ const FEELS: Record<Layer, number> = { far: 0.45, mid: 0.7, near: 1, front: 1.1 
 function step(g: Game, th: Theme, v: Look): Thing[] {
   let rig = rigs.get(th);
   if (!rig) {
+    // As if it had been hanging there for a while.
     for (const old of rigs.keys()) if (old !== g.theme && old !== g.wipe?.from) rigs.delete(old);
-    rig = { things: RIGS.get(th)!(), time: g.time - 0.7, cx: v.cx, cy: v.cy };
+    rig = { things: RIGS.get(th)!(), time: g.time - 3, cx: v.cx, cy: v.cy };
     rigs.set(th, rig);
   }
-  const ticks = Math.min(40, Math.round((g.time - rig.time) / DT));
+  const ticks = Math.min(180, Math.round((g.time - rig.time) / DT));
   if (ticks <= 0) return rig.things;
   const [dx, dy] = [(v.cx - rig.cx) / ticks, (v.cy - rig.cy) / ticks];
   [rig.time, rig.cx, rig.cy] = [g.time, v.cx, v.cy];
