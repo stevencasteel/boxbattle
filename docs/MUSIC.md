@@ -82,7 +82,7 @@ The second fight was the weakest: twenty seconds of accompaniment that could hav
 
 ## Where to find it
 
-`score.ts` has everything that is played. `7:4` is step 7 (one octave up) for four sixteenths, `-:4` is a breath, `^` a cut, `~` a roll, `/` a slide. `audio.ts` has the instruments.
+`score.ts` has everything that is played. `7:4` is step 7 (one octave up) for four sixteenths, `-:4` is a breath, `^` a cut, `~` a roll, `/` a slide. The instruments are in `src/audio/instruments`, and who plays what on each sixteenth is in `arrangement.ts`.
 
 ## Somebody else's tune?
 

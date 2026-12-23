@@ -288,7 +288,7 @@ Each sheet is printed once, at the size of the screen, a place or two ahead of y
 
 ## Sound
 
-It is a small math rock band, two tapped guitars, a bass and drums, that has been spending time with some people who play whistles, pipes and a harp. The strings are Karplus-Strong, a burst of noise going round a delay line, through a clean amplifier. The whole score is in [score.ts](../src/game/score.ts), and what we listened for in other people's music, and what we did with it, is in [MUSIC.md](MUSIC.md).
+It is a small math rock band, two tapped guitars, a bass and drums, that has been spending time with some people who play whistles, pipes and a harp. The strings are Karplus-Strong, a burst of noise going round a delay line, through a clean amplifier. The whole score is in [score.ts](../src/audio/score.ts), and what we listened for in other people's music, and what we did with it, is in [MUSIC.md](MUSIC.md).
 
 **He counts it in.** Five points is 5/4, seven is 7/8, eleven is 11/8. When he is a square again it is in four, for the first and only time.
 
@@ -350,7 +350,6 @@ src/game/game.ts       the world, the melody, and the scenes from title to last 
 src/game/acts.ts       the six fights: ground, court, shields, attacks, key
 src/game/ward.ts       what is shut, the bells that open it, and where its pieces hang
 src/game/path.ts       the four roads
-src/game/score.ts      the music, written down
 src/game/player.ts     movement, striking, edges
 src/game/form.ts       the king, six times over: his points, and how he carries himself
 src/game/king.ts       what he is made of, his face, and what is done to him
@@ -365,7 +364,12 @@ src/game/hazards.ts    pages, shears and the punch
 src/game/strings.ts    bowstrings
 src/game/air.ts        the wind, and what pushes it
 src/game/strand.ts     anything on a thread
-src/game/audio.ts      the synthesiser and the band
+src/audio/audio.ts     all the sound the game knows about: how loud, the band, and every effect by who makes it
+src/audio/score.ts     the music, written down
+src/audio/band.ts      where in it the band is, and how much of it is playing
+src/audio/arrangement.ts  what each of them plays
+src/audio/instruments/ strings, drums, choir, whistle and pipes, organ, and small things to hit
+src/audio/effects/     bells, the player, the king, his court, his workshop, paper
 src/game/words.ts      everything he says
 src/game/render/       ink, scenery and cutouts, the things that light up, the stage, everybody on it, and the wordmark
 src/ui/                options, credits, results, touch, source viewer
