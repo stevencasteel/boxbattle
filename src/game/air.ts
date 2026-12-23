@@ -15,6 +15,8 @@ interface Puff {
 
 /** Seconds one takes to die away. */
 const LIFE = 0.9;
+/** How fast one gets about, so that whatever is farther off hears of it later. */
+const SPREAD = 2600;
 
 export class Air {
   private puffs: Puff[] = [];
@@ -33,7 +35,7 @@ export class Air {
       p.x += p.vx * 0.25 * dt;
       p.y += p.vy * 0.25 * dt;
     }
-    this.puffs = this.puffs.filter((p) => p.t < LIFE);
+    this.puffs = this.puffs.filter((p) => p.t < LIFE + p.r / SPREAD);
   }
 
   /** Which way it is blowing here, as an acceleration. Still air is within about 60 of nothing. */
@@ -42,8 +44,9 @@ export class Air {
     let ay = wander(this.time * 0.7 + x * 0.002 + 90) * 16;
     for (const p of this.puffs) {
       const d = Math.hypot(x - p.x, y - p.y) / p.r;
-      if (d > 1) continue;
-      const k = (1 - d) * (1 - p.t / LIFE) * 2.2;
+      const t = p.t - (d * p.r) / SPREAD;
+      if (d > 1 || t < 0 || t > LIFE) continue;
+      const k = (1 - d) * (1 - t / LIFE) * 2.2;
       ax += p.vx * k;
       ay += p.vy * k;
     }

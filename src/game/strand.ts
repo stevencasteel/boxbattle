@@ -1,4 +1,7 @@
-import type { Air } from "./air";
+/** Whatever is blowing: `Air`, or a part of it. */
+export interface Breeze {
+  at(x: number, y: number): readonly [number, number];
+}
 
 /**
  * Something that hangs: a thread, a ribbon, a tail, a row of flags. A few points a fixed way apart, the first
@@ -27,7 +30,7 @@ export class Strand {
   }
 
   /** One tick. `end`, if the other end is tied as well. */
-  step(x: number, y: number, dt: number, air: Air | null, gravity = 1500, end?: readonly [number, number]): void {
+  step(x: number, y: number, dt: number, air: Breeze | null, gravity = 1500, end?: readonly [number, number]): void {
     const n = this.x.length;
     const [ax, ay] = air ? air.at(this.x[n >> 1], this.y[n >> 1]) : [0, 0];
     for (let i = 1; i < n; i++) {
