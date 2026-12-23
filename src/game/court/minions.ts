@@ -11,7 +11,7 @@ import { FLOOR, L, LANES, R, SPIKE_Y, T, laneMid } from "@/game/tuning";
 
 /**
  * His court. Each was a little square, and he has folded it into something with more points than that. Knock one
- * back into shape and it undoes itself, and is on your side: see kin.ts.
+ * back into shape and it undoes itself, and is on your side: see freed.ts.
  *
  * frog      squats, and hops at you. Land on it while it is squashed flat and it throws you to the ceiling.
  * dart      glides about, lines you up, and swoops. Its back is as good as a bell.

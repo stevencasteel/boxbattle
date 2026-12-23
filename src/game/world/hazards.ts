@@ -11,7 +11,7 @@ import { SIZE } from "@/game/tuning";
 
 /**
  * Red things that move, and things that throw you: what there is besides thorns and saws. A road lists its
- * own in path.ts, and a fight can too, in acts.ts. Thorns and saws are in arena.ts, and strings in strings.ts.
+ * own in roads.ts, and a fight can too, in fights.ts. Thorns and saws are in arena.ts, and strings in bowstrings.ts.
  *
  * They all keep the same promise: amber first, for as long as it takes to read, and then red. And whatever
  * is red can be bounced on.

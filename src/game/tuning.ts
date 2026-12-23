@@ -26,14 +26,14 @@ export const MAX_NOTES = 11;
 /**
  * The fight, in numbers. Bells take his shield apart, a plate to a bell. Then he is only a king, and
  * anything hurts him: from the ground a little, from the air twice as much. How much he can take, and how
- * long a bell stays rung, are in acts.ts.
+ * long a bell stays rung, are in fights.ts.
  */
 export const FIGHT = {
   ground: 1,
   air: 2,
   /** One of his own points, sent home. */
   point: 4,
-  /** Seconds he is on his heels when a shield goes. How much longer before it has grown back is in acts.ts. */
+  /** Seconds he is on his heels when a shield goes. How much longer before it has grown back is in fights.ts. */
   reel: 1.15,
   /** How much quicker he gets with every bar he loses. */
   haste: 0.05,

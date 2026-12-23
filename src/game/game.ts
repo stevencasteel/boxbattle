@@ -1,119 +1,135 @@
-import { FIGHTS } from "@/game/world/fights";
-import { Arena, OPEN_FLOOR, type Bell } from "@/game/world/arena";
+import { Dice } from "@/engine/dice";
+import type { Script } from "@/engine/script";
+import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
-import { Wind } from "@/game/world/wind";
-import { Companions } from "@/game/story/companions";
-import { Transformation } from "@/game/king/transformation";
-import { Hazards } from "@/game/world/hazards";
-import { Freed } from "@/game/story/freed";
-import { Solids } from "@/game/court/solids";
-import { stepShot, type Shot } from "@/game/court/shots";
-import { Backdrop } from "./backdrop";
-import { Bounds } from "./bounds";
-import { Camera } from "./camera";
-import { Clock } from "./clock";
-import { contacts } from "./contacts";
 import { Court } from "@/game/court/court";
-import { Duel } from "./duel";
+import { stepShot, type Shot } from "@/game/court/shots";
+import { Solids } from "@/game/court/solids";
+import { King } from "@/game/king/king";
+import { Shield } from "@/game/king/shield";
+import { Transformation } from "@/game/king/transformation";
+import { Workshop } from "@/game/king/workshop";
+import { Input } from "@/game/player/input";
+import { Player } from "@/game/player/player";
 import { climbOut } from "@/game/story/carton";
-import { Falls } from "./falls";
-import type { Road } from "./road";
-import { Run, type Result } from "./run";
-import { Speech } from "./speech";
+import { Companions } from "@/game/story/companions";
+import { Core } from "@/game/story/core";
+import { Freed } from "@/game/story/freed";
+import { intro } from "@/game/story/scenes";
+import { Sleeper } from "@/game/story/sleeper";
+import { WORDMARK } from "@/game/story/wordmark";
+import { Arena, OPEN_FLOOR, type Bell } from "@/game/world/arena";
+import { FIGHTS } from "@/game/world/fights";
+import { Hazards } from "@/game/world/hazards";
+import { EIGHT } from "@/game/world/wards";
+import { Wind } from "@/game/world/wind";
+import { Backdrop } from "./backdrop";
 import { Instruments } from "./bells/instruments";
 import { Lights } from "./bells/lights";
 import { Melody } from "./bells/melody";
 import { Tune } from "./bells/tune";
-import { Core } from "@/game/story/core";
-import { Sleeper } from "@/game/story/sleeper";
+import { Bounds } from "./bounds";
+import { Camera } from "./camera";
+import { Clock } from "./clock";
+import { contacts } from "./contacts";
+import { Duel } from "./duel";
+import { Falls } from "./falls";
 import { Fx } from "./fx";
-import { Input } from "@/game/player/input";
-import { King } from "@/game/king/king";
 import { THEMES } from "./palette";
-import { Shield } from "@/game/king/shield";
-import { Player } from "@/game/player/player";
+import type { Road } from "./road";
+import { Run, type Result } from "./run";
 import { save } from "./save";
-import { intro } from "@/game/story/scenes";
-import { type Script } from "@/engine/script";
-import { Dice } from "@/engine/dice";
-import { DT } from "@/engine/time";
+import { Speech } from "./speech";
 import { SUN } from "./tuning";
-import { EIGHT } from "@/game/world/wards";
-import { WORDMARK } from "@/game/story/wordmark";
-import { Workshop } from "@/game/king/workshop";
 
 /** `turn` is everything between a phrase and whatever comes after it: he is talking, you can't be hurt. */
 export type Scene = "title" | "intro" | "fight" | "turn" | "road" | "dead" | "ending" | "home" | "done";
 
+/**
+ * The whole of it: every part, the order they go in, and which scene it is. Each part keeps its own state and does its
+ * own work; they find one another through here. The page starts one of these, and art/draw.ts draws whatever it finds.
+ */
 export class Game {
+  // What everything else stands on.
   readonly input = new Input();
   readonly clock = new Clock();
+  /** What is up to chance and matters. What doesn't matter uses Math.random. */
+  readonly dice = new Dice(1);
+  readonly fx = new Fx();
   readonly cam = new Camera(this);
+  readonly bounds = new Bounds();
   readonly backdrop = new Backdrop(this);
   readonly speech = new Speech(this);
-  readonly instruments = new Instruments(this);
+
+  // Ringing things.
   readonly melody = new Melody(this);
   readonly tune = new Tune(this);
   readonly lights = new Lights(this);
-  readonly bounds = new Bounds();
-  readonly sleeper = new Sleeper(this);
-  run = new Run();
-  readonly dice = new Dice(1);
-  readonly fx = new Fx();
+  readonly instruments = new Instruments(this);
+
+  // The place.
   readonly arena = new Arena();
-  readonly player = new Player(this);
-  readonly king = new King(this);
   /** Everything that hangs is moved by this. */
   readonly wind = new Wind();
   readonly hazards = new Hazards(this);
-  readonly solids = new Solids(this);
-  readonly freed = new Freed(this);
-  readonly companions = new Companions(this);
+
+  // Everybody in it.
+  readonly player = new Player(this);
+  readonly falls = new Falls(this);
+  readonly king = new King(this);
+  readonly shield = new Shield(this);
+  readonly duel = new Duel(this);
   /** What he is up to on the road, and what he does it with. */
   readonly workshop = new Workshop(this);
   /** What he looks like while he is turning into something else. */
   readonly transformation = new Transformation();
-  readonly shield = new Shield(this);
-  readonly duel = new Duel(this);
   readonly court = new Court(this);
-  readonly falls = new Falls(this);
+  readonly solids = new Solids(this);
+  /** Whatever he has thrown that is still about. */
   shots: Shot[] = [];
-
-  scene: Scene = "title";
-  paused = false;
-
-  time = 0;
-  /** Which phrase we are on. */
-  fight = 0;
-  road: Road | null = null;
-  /** The corner we are at, or the one we left. 0 to 3. */
-  stop = 0;
-  /** The road is still lying about, just out of the window. */
-  littered = false;
+  readonly freed = new Freed(this);
+  readonly companions = new Companions(this);
+  readonly sleeper = new Sleeper(this);
   /** The king with everything taken off him. */
   core: Core | null = null;
+
+  // How far you have got.
+  scene: Scene = "title";
+  /** Which fight we are in, or on the way to: an index into FIGHTS. */
+  fight = 0;
+  /** The corner we are at, or the one we left. 0 to 3. */
+  stop = 0;
+  /** The way to the next, if we are on it. */
+  road: Road | null = null;
+  /** The road is still lying about, just out of the window. */
+  littered = false;
+  run = new Run();
+  /** How the run went, once it is over. */
+  result: Result | null = null;
+
+  /** Seconds since the page was opened, not counting pauses. */
+  time = 0;
+  paused = false;
   /** When both of them are looking at the same thing. */
   gaze: { x: number; y: number } | null = null;
-
   /** What is being acted out, a tick at a time. */
   private show: Script | null = null;
-  private listeners = new Set<() => void>();
-  result: Result | null = null;
+  private readonly listeners = new Set<() => void>();
   /** The QA harness drives the clock itself. */
   manual = false;
+  /** Draw it again now. The loop puts this here. */
   redraw: () => void = () => {};
 
   constructor() {
     this.toTitle();
   }
 
-  // --- small services ---------------------------------------------------------------------------------------
-
   /** The same fight again. What happens is decided by these dice; what it is dressed up in, by Math.random. */
   reseed(n: number): void {
     this.dice.reseed(n);
   }
 
+  /** Be told when the scene changes, or it is paused. */
   subscribe = (fn: () => void): (() => void) => {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
@@ -129,6 +145,7 @@ export class Game {
     this.show = script;
   }
 
+  /** Only what it is called. */
   go(scene: Scene): void {
     this.scene = scene;
     this.tell();
@@ -161,11 +178,10 @@ export class Game {
     return this.scene === "title" ? { x: 500, y: WORDMARK.eyeY } : this.backdrop.sunAt;
   }
 
+  /** Knocked off whatever the ground is made of. */
   dust(x: number, y: number, n: number): void {
     this.fx.burst(x, y, n, this.backdrop.theme.slab, 200, -Math.PI / 2, 1.3, 500);
   }
-
-  // --- the frame ---------------------------------------------------------------------------------------------
 
   /** Returns how far between ticks the picture should be drawn. */
   advance(dt: number): number {
@@ -176,6 +192,7 @@ export class Game {
     return this.clock.advance(dt, () => this.tick());
   }
 
+  /** A sixtieth of a second. The order matters: who moves before whom decides who hits whom. */
   tick(): void {
     this.time += DT;
     this.duel.snapped += DT;
@@ -221,13 +238,9 @@ export class Game {
     this.backdrop.update();
     this.speech.update();
     if (this.scene === "title") this.sleeper.update();
-    for (const s of this.fx.streaks) {
-      if (this.player.dashing) {
-        s.x1 = this.player.x;
-        s.y1 = this.player.y;
-        s.life = 1;
-      }
-    }
+    // A dash draws its line behind you for as long as it lasts.
+    const { x, y, dashing } = this.player;
+    if (dashing) for (const s of this.fx.streaks) Object.assign(s, { x1: x, y1: y, life: 1 });
   }
 
   /** Corners are all the same place. It is the rest of the world that moves. */
@@ -270,8 +283,7 @@ export class Game {
     this.hazards.set(FIGHTS[this.fight]?.hazards ?? []);
   }
 
-  // --- scenes ---------------------------------------------------------------------------------------------------------
-
+  /** The word, with an eye in it. */
   toTitle(): void {
     this.setPaused(false);
     this.reset();
@@ -280,7 +292,6 @@ export class Game {
     this.arena.spell(WORDMARK.letters);
     this.backdrop.sun = SUN.near;
     this.player.renew(OPEN_FLOOR.start.x, OPEN_FLOOR.start.y);
-    this.sleeper.clear();
     if (save.wins) this.companions.carton.stand(884, 58, false);
     audio.enter("title");
     this.go("title");
@@ -289,11 +300,11 @@ export class Game {
   /** As if nothing had happened yet. */
   reset(): void {
     this.show = null;
-    this.arena.clear();
     this.shots.length = 0;
-    this.fx.clear();
-    this.lights.clear();
     for (const o of [
+      this.arena,
+      this.fx,
+      this.lights,
       this.wind,
       this.hazards,
       this.solids,
@@ -310,6 +321,8 @@ export class Game {
       this.speech,
       this.cam,
       this.falls,
+      this.sleeper,
+      this.clock,
     ])
       o.clear();
     this.run = new Run();
@@ -323,7 +336,6 @@ export class Game {
     this.bounds.rise = 0;
     this.fight = this.stop = 0;
     this.melody.start(EIGHT, "title", true);
-    this.clock.reset();
     this.result = null;
     audio.setChain(0);
   }

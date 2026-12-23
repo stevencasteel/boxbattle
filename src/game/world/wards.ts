@@ -7,7 +7,7 @@ import { L, MAX_NOTES, R } from "@/game/tuning";
  * corners it is him. There is one bell for each piece of the thing in the scene behind you, and ringing it
  * lights that piece and no other. It is never the same number twice running, nor the same thing.
  *
- * This is only where the pieces are. What they look like is in render/instruments.ts.
+ * This is only where the pieces are. What they look like is in art/scenery/instruments.ts.
  */
 export type Shape = "pipes" | "moons" | "lanterns" | "windows" | "harp" | "blooms" | "rose" | "chimes" | "stars" | "square";
 

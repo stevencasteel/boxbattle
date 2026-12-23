@@ -25,7 +25,7 @@ export class Clock {
     this.slowFor = Math.max(this.slowFor, s);
   }
 
-  reset(): void {
+  clear(): void {
     this.hold = this.slowFor = 0;
     this.rate = 1;
   }
