@@ -11,7 +11,7 @@ import { play, type Step } from "./arrangement";
 import { barLength, cycleLength, type Section, type Zone } from "./notation";
 import { SCORE, climb, type Mood } from "./score";
 
-class Band {
+export class Band {
   private mixer: Mixer | null = null;
   private mood: Mood = "title";
   private playing = false;

@@ -31,7 +31,7 @@ export default function Source({ onClose }: { onClose: () => void }) {
       ),
     []
   );
-  const [file, setFile] = useState(files.includes("src/game/king.ts") ? "src/game/king.ts" : files[0]);
+  const [file, setFile] = useState(files.includes("src/game/king/king.ts") ? "src/game/king/king.ts" : files[0]);
   const code = sourceCodeManifest[file] ?? "";
   const body = useMemo(() => paint(code), [code]);
 
