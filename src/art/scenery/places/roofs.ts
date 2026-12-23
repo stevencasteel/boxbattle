@@ -12,6 +12,7 @@ import { type Place, blank } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 
 export const roofs: Place = {
+  dial: { corners: 7, on: "sky" },
   air: 0.7,
   wrap: null,
   drift: { deep: 4 },

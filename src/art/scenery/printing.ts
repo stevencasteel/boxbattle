@@ -11,6 +11,7 @@ import { inkOver } from "@/art/paper/ink";
 import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { setPrintScale } from "@/art/scenery/cutouts/card";
 import { DEPTHS, type Depth } from "./depths";
+import { layDial } from "./dial/engraving";
 import { type Mark, type Place } from "./place";
 import { PLACES } from "./places";
 import { BLACK, airOf, isDay, tones } from "./tones";
@@ -125,6 +126,10 @@ export function printSheet(th: Theme, place: Place, depth: Depth, scale: number)
   q.setTransform(1, 0, 0, 1, 0, 0);
   const tiles = [0, -1].flatMap((x) => [0, -1].map((y) => [x, y] as const)).filter(([x, y]) => (across || !x) && (down || !y));
   finish(c, q, th, depth, k, down ? 0 : DEPTHS[depth].mist, tiles);
+  if (place.dial.on === depth) {
+    q.scale(k, k);
+    layDial(q, th, place.dial, k);
+  }
   return c;
 }
 

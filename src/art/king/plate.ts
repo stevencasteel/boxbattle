@@ -1,9 +1,8 @@
 import { emblem } from "@/art/paper/emblem";
 import { inkPattern } from "@/art/paper/ink";
 import { newCanvas, type Ctx } from "@/art/paper/pen";
-import { ringing } from "@/engine/chladni";
-import { TAU, lerp } from "@/engine/math";
-import { rng } from "@/engine/noise";
+import { layGrains, tossGrains, type Bed } from "./sand";
+import { TAU } from "@/engine/math";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import type { Ward } from "@/game/world/wards";
 
@@ -33,21 +32,26 @@ export interface PlateShape {
 
 const kept = new Map<string, HTMLCanvasElement>();
 
-/** `pale` is the same plate struck white. */
-function painted(q: PlateShape, pale: boolean): HTMLCanvasElement {
-  const key = [q.ward.shape, q.ward.hue, q.i, q.far | 0, q.half.toFixed(2), q.size | 0, q.dark, pale].join();
+/** As it always is; struck white; or swept clean, for when the sand is in the air. */
+type Look = "sanded" | "pale" | "clean";
+
+function painted(q: PlateShape, look: Look): HTMLCanvasElement {
+  const key = [q.ward.shape, q.ward.hue, q.i, q.far | 0, q.half.toFixed(2), q.size | 0, q.dark, look].join();
   let c = kept.get(key);
   if (!c) {
     if (kept.size > 90) kept.clear();
-    kept.set(key, (c = paint(q, pale)));
+    kept.set(key, (c = paint(q, look)));
   }
   return c;
 }
 
+const bedOf = ({ i, far, half }: PlateShape): Bed => ({ i, half: half - 9 / far, inner: far - DEEP + 5, outer: far + DEEP - 5 });
+
 const widthOf = ({ far, half }: PlateShape) => 2 * (far + DEEP) * Math.sin(Math.min(half, Math.PI / 2)) + ROOM * 2;
 const depthOf = ({ far, half }: PlateShape) => far + DEEP - (far - DEEP) * Math.cos(half) + ROOM * 2;
 
-function paint(q: PlateShape, pale: boolean): HTMLCanvasElement {
+function paint(q: PlateShape, look: Look): HTMLCanvasElement {
+  const pale = look === "pale";
   const { ward: w, far, half, size, dark } = q;
   const [c, ctx] = newCanvas(widthOf(q) * FINE, depthOf(q) * FINE);
   ctx.scale(FINE, FINE);
@@ -98,7 +102,7 @@ function paint(q: PlateShape, pale: boolean): HTMLCanvasElement {
   ctx.beginPath();
   ctx.arc(0, 0, far + DEEP - 4, UP - half, UP + half);
   ctx.stroke();
-  sand(ctx, q, hue);
+  if (look !== "clean") layGrains(ctx, bedOf(q), hue);
   ctx.restore();
   // One hard line of light along the top, and one of shade underneath.
   line(ctx, far + DEEP - 1.2, half - 0.02, css(BONE, 0.85), 1.5);
@@ -122,25 +126,6 @@ function line(ctx: Ctx, r: number, half: number, color: string, wide: number): v
   ctx.beginPath();
   ctx.arc(0, 0, r, UP - half, UP + half);
   ctx.stroke();
-}
-
-/** Every grain rolls about until it finds somewhere that keeps still. */
-function sand(ctx: Ctx, { i, far, half }: PlateShape, hue: RGB): void {
-  const r = rng(i * 17 + 5);
-  const lean = 0.35 + ((i * 0.618) % 1) * 0.9;
-  const [r0, r1] = [far - DEEP + 5, far + DEEP - 5];
-  const n = Math.round(half * far * 34);
-  for (let k = 0; k < n; k++) {
-    const [u, v] = [r(), r()];
-    const still = Math.exp(-((ringing(i, lean, u, v) / 0.13) ** 2));
-    const speck = r();
-    if (speck > still + 0.012) continue;
-    const a = UP + (u - 0.5) * 2 * half;
-    const R = lerp(r0, r1, v);
-    ctx.fillStyle = css(mix(hue, BONE, 0.35 + r() * 0.65), 0.7 + r() * 0.3);
-    const s = 0.7 + r() * 0.75;
-    ctx.fillRect(Math.cos(a) * R, Math.sin(a) * R, s, s);
-  }
 }
 
 function rivet(ctx: Ctx, far: number, a: number, hue: RGB, dark: RGB): void {
@@ -184,13 +169,69 @@ function boss(ctx: Ctx, w: Ward, far: number, size: number, hue: RGB, dark: RGB)
   ctx.restore();
 }
 
-/** Drawn with the middle of it at (0, 0) and its outside upwards. `pale` is how white it has gone, 0 to 1. */
-export function plate(ctx: Ctx, q: PlateShape, pale: number): void {
+/** One of them being drawn. */
+export interface PlateState {
+  /** How white it has gone, 0 to 1. */
+  pale: number;
+  /** How far its sand is leaping. */
+  leap: number;
+  /** How far it has come to pieces, 0 to 1. */
+  broken: number;
+  time: number;
+}
+
+/** Drawn with the middle of it at (0, 0) and its outside upwards. */
+export function plate(ctx: Ctx, q: PlateShape, { pale, leap, broken, time }: PlateState): void {
+  if (broken > 0) {
+    shatter(ctx, q, broken);
+    return;
+  }
+  const lay = (look: Look) => ctx.drawImage(painted(q, look), -widthOf(q) / 2, -DEEP - ROOM, widthOf(q), depthOf(q));
+  lay(leap > 0.05 ? "clean" : "sanded");
+  if (pale >= 0.02) {
+    const a = ctx.globalAlpha;
+    ctx.globalAlpha = a * pale;
+    lay("pale");
+    ctx.globalAlpha = a;
+  }
+  if (leap <= 0.05) return;
+  ctx.save();
+  ctx.translate(0, q.far);
+  tossGrains(ctx, bedOf(q), q.ward.hue, leap, q.size * 0.55, time);
+  ctx.restore();
+}
+
+/** Where it cracks, as shares of its width at the outside and the inside of it. */
+const CRACKS = [
+  [0, 0],
+  [0.24, 0.31],
+  [0.45, 0.38],
+  [0.62, 0.69],
+  [0.83, 0.75],
+  [1, 1],
+] as const;
+
+/** All at once, like a glass that somebody has found the note of. */
+function shatter(ctx: Ctx, q: PlateShape, broken: number): void {
   const [w, h] = [widthOf(q), depthOf(q)];
-  ctx.drawImage(painted(q, false), -w / 2, -DEEP - ROOM, w, h);
-  if (pale < 0.02) return;
+  const img = painted(q, "sanded");
   const a = ctx.globalAlpha;
-  ctx.globalAlpha = a * pale;
-  ctx.drawImage(painted(q, true), -w / 2, -DEEP - ROOM, w, h);
+  ctx.globalAlpha = a * (1 - broken) ** 0.9;
+  for (let i = 1; i < CRACKS.length; i++) {
+    const [[a0, b0], [a1, b1]] = [CRACKS[i - 1], CRACKS[i]];
+    const side = (i - 3) / 2;
+    ctx.save();
+    ctx.translate(side * 60 * broken, (-46 + Math.abs(side) * 14) * broken + 50 * broken * broken);
+    ctx.rotate(side * 0.6 * broken + (i % 2 ? 0.3 : -0.35) * broken);
+    ctx.translate(-w / 2, -DEEP - ROOM);
+    ctx.beginPath();
+    ctx.moveTo(a0 * w, 0);
+    ctx.lineTo(a1 * w, 0);
+    ctx.lineTo(b1 * w, h);
+    ctx.lineTo(b0 * w, h);
+    ctx.clip();
+    ctx.drawImage(img, 0, 0, w, h);
+    ctx.restore();
+  }
   ctx.globalAlpha = a;
 }

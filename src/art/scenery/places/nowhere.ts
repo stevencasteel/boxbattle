@@ -31,6 +31,7 @@ const holed =
   };
 
 export const nowhere: Place = {
+  dial: { corners: 11, on: "mid", broken: true },
   air: 1.6,
   wrap: null,
   rock: { deep: 0.03, far: -0.026, mid: 0.018 },

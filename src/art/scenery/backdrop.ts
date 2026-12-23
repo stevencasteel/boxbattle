@@ -5,10 +5,13 @@ import { clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { THEMES, type Theme } from "@/game/palette";
 import { FAR } from "@/game/tuning";
+import type { Depth } from "./depths";
+import { drawDial } from "./dial/dial";
 import { drawHanging } from "./hanging/hanging";
 import { drawInstrument } from "./instruments/instruments";
 import { motes, shafts } from "./light";
 import { drawSheet, type Viewpoint } from "./parallax";
+import { PLACES } from "./places";
 import { snap } from "./prints";
 import { drawSky } from "./sun";
 
@@ -51,12 +54,18 @@ export function behind(ctx: Ctx, g: Game, th: Theme, from: Viewpoint): void {
   ctx.translate(-v.shakeX, -v.shakeY);
   drawSky(ctx, th, g.backdrop.sun);
   ctx.restore();
-  drawSheet(ctx, th, "deep", v);
-  drawSheet(ctx, th, "far", v);
+  const { dial } = PLACES.get(th)!;
+  const sheet = (depth: Depth) => {
+    drawSheet(ctx, th, depth, v);
+    if (dial.on === depth) drawDial(ctx, g, th, dial, v);
+  };
+  if (dial.on === "sky") drawDial(ctx, g, th, dial, v);
+  sheet("deep");
+  sheet("far");
   drawHanging(ctx, g, th, "far", v);
   instruments(ctx, g, th, v, true);
   shafts(ctx, g, th);
-  drawSheet(ctx, th, "mid", v);
+  sheet("mid");
   drawHanging(ctx, g, th, "mid", v);
   motes(ctx, g, v, false);
   instruments(ctx, g, th, v, false);

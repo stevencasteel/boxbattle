@@ -14,6 +14,7 @@ import { css } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
 
 export const hall: Place = {
+  dial: { corners: 5, on: "sky" },
   air: 0.9,
   wrap: null,
   deep(q, c, r) {
@@ -50,10 +51,10 @@ export const hall: Place = {
     tally(q, c, 268, 600, 5, 34);
     // The bars of the round window.
     q.strokeStyle = css(c.body);
-    q.lineWidth = 12;
+    q.lineWidth = 9;
     q.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI;
+    for (let i = 0; i < 2; i++) {
+      const a = (i / 2) * Math.PI;
       q.moveTo(SUN.x + Math.cos(a) * 200, SUN.y + Math.sin(a) * 200);
       q.lineTo(SUN.x - Math.cos(a) * 200, SUN.y - Math.sin(a) * 200);
     }
