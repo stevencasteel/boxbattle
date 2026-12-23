@@ -95,7 +95,11 @@ function weight(ctx: Ctx, th: Theme, x: number, y: number): void {
 function sling(ctx: Ctx, th: Theme, s: Slab, y: number): [number, number] {
   const x = s.x + s.w / 2;
   const half = s.w / 2 - 9;
-  rope(ctx, th, [[x - half, y + 4], [x, y - 66], [x + half, y + 4]]);
+  rope(ctx, th, [
+    [x - half, y + 4],
+    [x, y - 66],
+    [x + half, y + 4],
+  ]);
   for (const d of [-1, 1]) knot(ctx, th, x + half * d, y + 7);
   return [x, y - 66];
 }
@@ -112,7 +116,10 @@ export function rigs(ctx: Ctx, g: Game, v: View): void {
       const out = s.w / 2 - 14;
       const home = s.tx + s.tw / 2;
       for (const d of [-1, 1]) {
-        rope(ctx, th, [[home + d * out, s.loft - 10], [s.x + s.w / 2 + d * out, y + s.h + 5]]);
+        rope(ctx, th, [
+          [home + d * out, s.loft - 10],
+          [s.x + s.w / 2 + d * out, y + s.h + 5],
+        ]);
         knot(ctx, th, s.x + s.w / 2 + d * out, y + s.h + 6);
       }
     } else if (s.rig === "slat") {
@@ -124,15 +131,27 @@ export function rigs(ctx: Ctx, g: Game, v: View): void {
       const loft = s.loft + LOFT;
       if (s.rig === "pulley") {
         const [far, low] = [x + side * WHEEL * 2, loft + 260 - s.sunk];
-        rope(ctx, th, [[x, up], [x, loft]]);
-        rope(ctx, th, [[far, loft], [far, low - 8]]);
+        rope(ctx, th, [
+          [x, up],
+          [x, loft],
+        ]);
+        rope(ctx, th, [
+          [far, loft],
+          [far, low - 8],
+        ]);
         weight(ctx, th, far, low);
         wheel(ctx, th, x + side * WHEEL, loft, (side * -s.sunk) / WHEEL);
       } else {
         // One rope, from this ledge to that one, over the top.
-        rope(ctx, th, [[x, up], [x, loft]]);
+        rope(ctx, th, [
+          [x, up],
+          [x, loft],
+        ]);
         if (mate) {
-          rope(ctx, th, [[mate.x + mate.w / 2 + WHEEL, loft - WHEEL], [x - WHEEL, loft - WHEEL]]);
+          rope(ctx, th, [
+            [mate.x + mate.w / 2 + WHEEL, loft - WHEEL],
+            [x - WHEEL, loft - WHEEL],
+          ]);
           wheel(ctx, th, mate.x + mate.w / 2 + WHEEL, loft, -mate.sunk / WHEEL);
           wheel(ctx, th, x - WHEEL, loft, -mate.sunk / WHEEL);
         }
@@ -142,8 +161,14 @@ export function rigs(ctx: Ctx, g: Game, v: View): void {
   }
   if (first && last && first !== last) {
     const [a, b] = [first.y + first.dip + 7, last.y + last.dip + 7];
-    rope(ctx, th, [[first.x + 5, first.loft - 10], [first.x + 5, a]]);
-    rope(ctx, th, [[last.x + last.w - 5, last.loft - 10], [last.x + last.w - 5, b]]);
+    rope(ctx, th, [
+      [first.x + 5, first.loft - 10],
+      [first.x + 5, a],
+    ]);
+    rope(ctx, th, [
+      [last.x + last.w - 5, last.loft - 10],
+      [last.x + last.w - 5, b],
+    ]);
     // Laced through every one of them.
     ctx.strokeStyle = css(hemp(th));
     ctx.lineWidth = 3;

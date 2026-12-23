@@ -51,7 +51,15 @@ type Pt = [number, number];
  * One square of thick card, four edges. An edge that has been lost is a side that has been bitten.
  * This is the health bar.
  */
-export function square(ctx: Ctx, edges: readonly boolean[], mend: readonly number[], fill: RGB, line: RGB, size: number, pose: Pose = FLAT): void {
+export function square(
+  ctx: Ctx,
+  edges: readonly boolean[],
+  mend: readonly number[],
+  fill: RGB,
+  line: RGB,
+  size: number,
+  pose: Pose = FLAT
+): void {
   const h = size / 2;
   const bite = size * 0.13;
   /** Where that much of the way across and down it really is. The middle leads and the ends come after. */
@@ -202,7 +210,14 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   ctx.globalAlpha = dim ? 0.45 : 1;
   // Turned over in the air, its edge is still on the side away from where it is going.
   const [c, s] = [Math.cos(p.roll + p.lean), Math.sin(p.roll + p.lean)];
-  const pose: Pose = { curlX: p.curlX, curlY: p.curlY, tipX: p.tipX * c + p.tipY * s, tipY: p.tipY * c - p.tipX * s, ear: p.ear, face: p.face };
+  const pose: Pose = {
+    curlX: p.curlX,
+    curlY: p.curlY,
+    tipX: p.tipX * c + p.tipY * s,
+    tipY: p.tipY * c - p.tipX * s,
+    ear: p.ear,
+    face: p.face,
+  };
   ctx.fillStyle = css(mix(th.field, th.wall, 0.4), 0.9);
   ctx.beginPath();
   ctx.rect(-24, -24, 48, 48);

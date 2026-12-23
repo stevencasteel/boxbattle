@@ -114,7 +114,17 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     return Math.min(along(), far) - off * 0.35;
   };
   const MOVES = [];
-  for (const x of [[], ["left"], ["right"]]) for (const y of [[], ["jump"], ["down", "slash"], ["slash"], ["up", "slash"], ...(dash ? [["dash"]] : []), ...(dash && path.dy ? [[path.dy < 0 ? "up" : "down", "dash"]] : [])]) MOVES.push([...x, ...y]);
+  for (const x of [[], ["left"], ["right"]])
+    for (const y of [
+      [],
+      ["jump"],
+      ["down", "slash"],
+      ["slash"],
+      ["up", "slash"],
+      ...(dash ? [["dash"]] : []),
+      ...(dash && path.dy ? [[path.dy < 0 ? "up" : "down", "dash"]] : []),
+    ])
+      MOVES.push([...x, ...y]);
 
   let hurt = false;
   let done = false;
@@ -153,8 +163,22 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
           farthest = Math.max(farthest, best);
           // A little credit for height and for having a jump in hand, and more for a bell than for getting past it;
           // otherwise simply how far.
-          const score = near() + g.lit * 140 + (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) + (p.hasDouble ? 60 : 0) + (p.hasDash ? 30 : 0) - (p.ground ? 0 : p.vy * 0.06 * (path.dy > 0 ? 0 : 1));
-          const key = [Math.round(p.x / 34), Math.round(p.y / 34), Math.round(p.vy / 260), p.hasDouble, p.hasDash, p.swingCd > 0.05, [...g.rung].sort()].join();
+          const score =
+            near() +
+            g.lit * 140 +
+            (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) +
+            (p.hasDouble ? 60 : 0) +
+            (p.hasDash ? 30 : 0) -
+            (p.ground ? 0 : p.vy * 0.06 * (path.dy > 0 ? 0 : 1));
+          const key = [
+            Math.round(p.x / 34),
+            Math.round(p.y / 34),
+            Math.round(p.vy / 260),
+            p.hasDouble,
+            p.hasDash,
+            p.swingCd > 0.05,
+            [...g.rung].sort(),
+          ].join();
           const seen = next.get(key);
           if (!seen || seen.score < score) next.set(key, { s: save(), keys, score });
         }
@@ -168,7 +192,13 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     delete g.reach;
     load(start);
   }
-  return { ok: !!answer, farthest: Math.round(farthest), seconds: answer ? +(answer.reduce((a, [, n]) => a + n, 0) / 60).toFixed(1) : null, pogos: answer ? answer.filter(([m]) => m.includes("slash")).length : null, keys: answer };
+  return {
+    ok: !!answer,
+    farthest: Math.round(farthest),
+    seconds: answer ? +(answer.reduce((a, [, n]) => a + n, 0) / 60).toFixed(1) : null,
+    pogos: answer ? answer.filter(([m]) => m.includes("slash")).length : null,
+    keys: answer,
+  };
 };
 
 /** Press the buttons the solver found. */
@@ -177,7 +207,8 @@ window.replay = (keys) => {
   g.manual = true;
   for (const [move, n, hold] of keys) {
     for (let i = 0; i < n; i++) {
-      for (const a of ["left", "right", "up", "down", "jump", "slash", "dash"]) g.input.script(a, move.includes(a) && (i < hold - 1 || a === "left" || a === "right"));
+      for (const a of ["left", "right", "up", "down", "jump", "slash", "dash"])
+        g.input.script(a, move.includes(a) && (i < hold - 1 || a === "left" || a === "right"));
       g.input.poll();
       g.tick();
       g.hold = 0;

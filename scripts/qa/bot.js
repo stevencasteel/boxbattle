@@ -31,7 +31,15 @@ window.makeBot = (skill = 1) => {
     seen.push({
       bells: new Map(arena.bells.map((b) => [b, b.x])),
       king: { x: k.x, y: k.y, vx: k.vx, r: k.r, live: k.live },
-      hanging: g.shots.filter((s) => s.mode === "hang" && s.age > 0.2).map((s) => ({ pts: [[s.x, 40], [s.x, 900]], w: 58 })),
+      hanging: g.shots
+        .filter((s) => s.mode === "hang" && s.age > 0.2)
+        .map((s) => ({
+          pts: [
+            [s.x, 40],
+            [s.x, 900],
+          ],
+          w: 58,
+        })),
       warning: k.warning && { ...k.warning },
       pipes: k.pipes.filter((q) => q.t < q.warn + q.fire).map((q) => q.lane),
       foes: [
@@ -40,7 +48,9 @@ window.makeBot = (skill = 1) => {
       ],
       // Where the things he folds are about to go; and round each of them, always.
       going: folded.filter((s) => s.tell > 0.25 || s.mode === "moving").map((s) => ({ pts: s.path.map(([x, y]) => [x, y - 32]), w: 74 })),
-      shots: g.shots.filter((s) => s.mode !== "hang" && s.mode !== "stuck").map((s) => ({ x: s.x + s.vx * LATE * 0.014, y: s.y + s.vy * LATE * 0.014, s })),
+      shots: g.shots
+        .filter((s) => s.mode !== "hang" && s.mode !== "stuck")
+        .map((s) => ({ x: s.x + s.vx * LATE * 0.014, y: s.y + s.vy * LATE * 0.014, s })),
     });
     if (seen.length > LATE + 1) seen.shift();
     const now = seen[0];
@@ -77,7 +87,15 @@ window.makeBot = (skill = 1) => {
       dodge = Math.random() < 0.05 * skill;
     }
     // And him, on his way: over the top.
-    if (!flee && now.king.live && p.ground && Math.abs(now.king.y - p.y) < 130 && Math.abs(now.king.x - p.x) < 260 && (now.king.x - p.x) * now.king.vx < -50) hop = true;
+    if (
+      !flee &&
+      now.king.live &&
+      p.ground &&
+      Math.abs(now.king.y - p.y) < 130 &&
+      Math.abs(now.king.x - p.x) < 260 &&
+      (now.king.x - p.x) * now.king.vx < -50
+    )
+      hop = true;
     // Something coming. They see each one, or they don't.
     for (const { x, y, s } of now.shots) {
       if (missed.has(s) || Math.hypot(x - p.x, y - p.y) > 120) continue;
@@ -101,8 +119,20 @@ window.makeBot = (skill = 1) => {
     let best = Infinity;
     const consider = (c, d) => d < best && ([best, t] = [d, c]);
     if (now.king.live && (open || !paired)) consider(now.king, Math.hypot(now.king.x - p.x, now.king.y - p.y) - (open ? 420 : 90));
-    if (!open || !now.king.live) for (const b of due) consider({ x: now.bells.get(b) ?? b.x, y: b.y, r: 22, bell: b }, Math.hypot(b.x - p.x, b.y - p.y) + (paired ? 0 : 160) + (b.rest > 0 ? 90 : 0));
-    if (!open) for (const f of now.foes) consider(f, Math.hypot(f.x - p.x, f.y - p.y) + (paired ? 120 : 0) - (hung.some((b) => b.held && Math.hypot(b.x - f.x, b.y - f.y) < 90) ? 160 : 0));
+    if (!open || !now.king.live)
+      for (const b of due)
+        consider(
+          { x: now.bells.get(b) ?? b.x, y: b.y, r: 22, bell: b },
+          Math.hypot(b.x - p.x, b.y - p.y) + (paired ? 0 : 160) + (b.rest > 0 ? 90 : 0)
+        );
+    if (!open)
+      for (const f of now.foes)
+        consider(
+          f,
+          Math.hypot(f.x - p.x, f.y - p.y) +
+            (paired ? 120 : 0) -
+            (hung.some((b) => b.held && Math.hypot(b.x - f.x, b.y - f.y) < 90) ? 160 : 0)
+        );
 
     const pit = arena.groundAt(p.x) === null;
     if (nap > 0) t = null;
@@ -111,7 +141,15 @@ window.makeBot = (skill = 1) => {
       const dx = t.x + aim - p.x;
       const dy = t.y - p.y;
       const above = p.y < t.y - r - 10;
-      let want = above ? (Math.abs(dx) > 12 ? Math.sign(dx) : 0) : Math.abs(dx) > r + 62 ? Math.sign(dx) : Math.abs(dx) < r + 34 && !t.bell ? -Math.sign(dx || 1) : 0;
+      let want = above
+        ? Math.abs(dx) > 12
+          ? Math.sign(dx)
+          : 0
+        : Math.abs(dx) > r + 62
+          ? Math.sign(dx)
+          : Math.abs(dx) < r + 34 && !t.bell
+            ? -Math.sign(dx || 1)
+            : 0;
       // A hat comes off from the side: level with it, and a blade's length away.
       const hat = t.bell?.hat?.on && slow <= 0;
       if (hat) {
@@ -130,7 +168,11 @@ window.makeBot = (skill = 1) => {
       if (want < 0) held.push("left");
       if (jump > 0) {
         if (jump > 6) held.push("jump");
-      } else if (hop || (p.ground ? p.y - t.y > 40 || pit : p.vy > 60 && (p.y - t.y > 70 || (pit && p.y > 780))) || (p.onWall && p.vy > 0)) {
+      } else if (
+        hop ||
+        (p.ground ? p.y - t.y > 40 || pit : p.vy > 60 && (p.y - t.y > 70 || (pit && p.y > 780))) ||
+        (p.onWall && p.vy > 0)
+      ) {
         jump = 24;
         held.push("jump");
       }
@@ -139,7 +181,12 @@ window.makeBot = (skill = 1) => {
         held.push("slash");
       }
       // The blade goes to whatever is in reach; down if it is underneath.
-      const near = [t, now.king.live ? now.king : null, ...now.foes, ...hung.filter((b) => b.rest <= 0.3 && !(hat && b === t.bell && p.y > b.y - 60)).map((b) => ({ x: b.x, y: b.y, r: 22, bell: b }))].filter(Boolean);
+      const near = [
+        t,
+        now.king.live ? now.king : null,
+        ...now.foes,
+        ...hung.filter((b) => b.rest <= 0.3 && !(hat && b === t.bell && p.y > b.y - 60)).map((b) => ({ x: b.x, y: b.y, r: 22, bell: b })),
+      ].filter(Boolean);
       const hit = near.map((q) => ({ q, d: Math.hypot(q.x - p.x, q.y - p.y) - (q.r || 22) })).sort((a, b) => a.d - b.d)[0];
       const [hx, hy, hr] = [hit.q.x - p.x, hit.q.y - p.y, hit.q.r || 22];
       const below = hy > 10 && Math.abs(hx) < hr + 30;

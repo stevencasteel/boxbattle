@@ -4,7 +4,28 @@ import { BONE, INK, css, hex, mix, type RGB } from "@/game/palette";
 import { wander } from "@/engine/noise";
 import { over } from "@/art/paper/ink";
 import { polygon, type Ctx } from "@/art/paper/pen";
-import { BRICK, CARD, HOLE, OBSIDIAN, PLUM, ROSE, SMOKE, STEEL, TIN, fillOf, lit, pin, recut, red, serrate, staple, tape, type Edge, type Pt, type Stuff } from "./materials";
+import {
+  BRICK,
+  CARD,
+  HOLE,
+  OBSIDIAN,
+  PLUM,
+  ROSE,
+  SMOKE,
+  STEEL,
+  TIN,
+  fillOf,
+  lit,
+  pin,
+  recut,
+  red,
+  serrate,
+  staple,
+  tape,
+  type Edge,
+  type Pt,
+  type Stuff,
+} from "./materials";
 
 /** One of his points, off him: three sides, whatever it is made of. */
 
@@ -62,7 +83,12 @@ export function loosePoint(ctx: Ctx, f: Form, limb: number, size: number, lean: 
   } else if (s === PLUM || s === ROSE) {
     ctx.fillStyle = css(s === ROSE ? PLUM.base : hex("#eadbb4"), 0.8);
     ctx.beginPath();
-    for (const [x, y] of [[-10, -12], [4, 2], [-12, 8], [18, -2]]) {
+    for (const [x, y] of [
+      [-10, -12],
+      [4, 2],
+      [-12, 8],
+      [18, -2],
+    ]) {
       ctx.moveTo(x + 4, y);
       ctx.arc(x, y, 4, 0, 7);
     }

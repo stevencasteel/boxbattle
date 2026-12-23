@@ -31,16 +31,76 @@ export interface Manner {
 
 export const MANNERS: readonly Manner[] = [
   // He has seen this done.
-  { spent: 1.2, rest: 2, wobble: 1, lurch: 0, still: false, flinch: 1.6, idle: { lid: 0.06, pupil: 1.06 }, plan: { lid: 0.42, tilt: 0.12, pupil: 0.8 }, flows: {} },
+  {
+    spent: 1.2,
+    rest: 2,
+    wobble: 1,
+    lurch: 0,
+    still: false,
+    flinch: 1.6,
+    idle: { lid: 0.06, pupil: 1.06 },
+    plan: { lid: 0.42, tilt: 0.12, pupil: 0.8 },
+    flows: {},
+  },
   // More of him on one side than on the other.
-  { spent: 1.1, rest: 1.3, wobble: 0.5, lurch: 1, still: false, flinch: 1.35, idle: { lid: 0.1 }, plan: { lid: 0.3, tilt: 0.2, pupil: 0.84 }, flows: {} },
+  {
+    spent: 1.1,
+    rest: 1.3,
+    wobble: 0.5,
+    lurch: 1,
+    still: false,
+    flinch: 1.35,
+    idle: { lid: 0.1 },
+    plan: { lid: 0.3, tilt: 0.2, pupil: 0.84 },
+    flows: {},
+  },
   // It is beginning to work.
-  { spent: 0.95, rest: 1.45, wobble: 0.2, lurch: 0.35, still: false, flinch: 1.1, idle: { lid: 0.14 }, plan: { lid: 0.34, tilt: 0.34, pupil: 0.86 }, flows: {} },
+  {
+    spent: 0.95,
+    rest: 1.45,
+    wobble: 0.2,
+    lurch: 0.35,
+    still: false,
+    flinch: 1.1,
+    idle: { lid: 0.14 },
+    plan: { lid: 0.34, tilt: 0.34, pupil: 0.86 },
+    flows: {},
+  },
   // He wants it now.
-  { spent: 0.8, rest: 1.15, wobble: 0, lurch: 0, still: false, flinch: 1, idle: { lid: 0.2, tilt: 0.12 }, plan: { lid: 0.38, tilt: 0.42, pupil: 0.74 }, flows: {} },
+  {
+    spent: 0.8,
+    rest: 1.15,
+    wobble: 0,
+    lurch: 0,
+    still: false,
+    flinch: 1,
+    idle: { lid: 0.2, tilt: 0.12 },
+    plan: { lid: 0.38, tilt: 0.42, pupil: 0.74 },
+    flows: {},
+  },
   // And doesn't enjoy it.
-  { spent: 0.65, rest: 1.5, wobble: 0, lurch: 0, still: false, flinch: 0.85, idle: { lid: 0.32, pupil: 0.9 }, plan: { lid: 0.44, tilt: 0.1, pupil: 0.8 }, flows: {} },
-  { spent: 0.5, rest: 1.8, wobble: 0, lurch: 0, still: true, flinch: 0.75, idle: { lid: 0.36, pupil: 0.86 }, plan: { lid: 0.36, tilt: 0, pupil: 0.7 }, flows: { skip: "swing", swing: "lunge" } },
+  {
+    spent: 0.65,
+    rest: 1.5,
+    wobble: 0,
+    lurch: 0,
+    still: false,
+    flinch: 0.85,
+    idle: { lid: 0.32, pupil: 0.9 },
+    plan: { lid: 0.44, tilt: 0.1, pupil: 0.8 },
+    flows: {},
+  },
+  {
+    spent: 0.5,
+    rest: 1.8,
+    wobble: 0,
+    lurch: 0,
+    still: true,
+    flinch: 0.75,
+    idle: { lid: 0.36, pupil: 0.86 },
+    plan: { lid: 0.36, tilt: 0, pupil: 0.7 },
+    flows: { skip: "swing", swing: "lunge" },
+  },
 ];
 
 const DOWN = Math.PI / 2;

@@ -52,7 +52,10 @@ export function thread(ctx: Ctx, g: Game, alpha: number): void {
   if (!k.thread) return;
   const [x, y] = [lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha)];
   const give = clamp(Math.abs(k.vx) / 900) * 26 * -Math.sign(k.vx);
-  for (const [w, c, a] of [[8, INK, 0.3], [3.5, g.theme.text, 0.85]] as const) {
+  for (const [w, c, a] of [
+    [8, INK, 0.3],
+    [3.5, g.theme.text, 0.85],
+  ] as const) {
     ctx.strokeStyle = css(c, a);
     ctx.lineWidth = w;
     ctx.beginPath();
@@ -73,7 +76,10 @@ export function wound(ctx: Ctx, g: Game, alpha: number): void {
   ctx.translate(lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha));
   ctx.lineCap = "round";
   const turns = Math.ceil(k.tangle * 5);
-  for (const [w, c, a] of [[7, INK, 0.3], [3, g.theme.text, 0.9]] as const) {
+  for (const [w, c, a] of [
+    [7, INK, 0.3],
+    [3, g.theme.text, 0.9],
+  ] as const) {
     ctx.strokeStyle = css(c, a);
     ctx.lineWidth = w;
     ctx.beginPath();
@@ -121,7 +127,19 @@ export function warnings(ctx: Ctx, g: Game): void {
   for (const s of g.shots) {
     if (s.mode !== "hang") continue;
     const t = clamp(s.age / s.wait);
-    lane(ctx, g, { pts: [[s.x, T], [s.x, g.arena.groundAt(s.x) ?? SPIKE_Y]], w: 58 }, t, t > 0.7);
+    lane(
+      ctx,
+      g,
+      {
+        pts: [
+          [s.x, T],
+          [s.x, g.arena.groundAt(s.x) ?? SPIKE_Y],
+        ],
+        w: 58,
+      },
+      t,
+      t > 0.7
+    );
   }
 }
 

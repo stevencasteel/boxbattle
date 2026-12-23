@@ -50,7 +50,15 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
   const slider = (label: string, key: "sound" | "music") => (
     <label className="line">
       <span>{label}</span>
-      <input type="range" min={0} max={1} step={0.1} value={save[key]} style={{ "--v": save[key] } as React.CSSProperties} onChange={(e) => change(() => (save[key] = Number(e.target.value)))} />
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.1}
+        value={save[key]}
+        style={{ "--v": save[key] } as React.CSSProperties}
+        onChange={(e) => change(() => (save[key] = Number(e.target.value)))}
+      />
     </label>
   );
   const toggle = (label: string, key: "shake" | "unbreakable", note?: string) => (

@@ -163,7 +163,12 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       ctx.ellipse(p.x, y, Math.abs(1 - phase * 2) * (r + 3), r + 3, 0, -Math.PI / 2, Math.PI / 2, phase < 0.5);
       ink(ctx, bright, 0.5);
       ctx.fillStyle = css(k.dim, 0.24);
-      for (const [a, d, s] of [[2.6, 0.5, 0.2], [3.7, 0.36, 0.13], [0.6, 0.44, 0.24], [5.2, 0.62, 0.12]] as const) {
+      for (const [a, d, s] of [
+        [2.6, 0.5, 0.2],
+        [3.7, 0.36, 0.13],
+        [0.6, 0.44, 0.24],
+        [5.2, 0.62, 0.12],
+      ] as const) {
         disc(ctx, p.x + Math.cos(a + p.i) * r * d, y + Math.sin(a + p.i) * r * d, r * s);
         ctx.fill();
       }
@@ -215,7 +220,8 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       ctx.strokeStyle = css(mix(c, k.dim, 0.6), 0.7);
       ctx.lineWidth = 2.6;
       ctx.beginPath();
-      for (let r = -3; r <= 3; r++) ctx.ellipse(0, 0, Math.abs(r) * 16 + 1, 47, 0, r < 0 ? Math.PI / 2 : -Math.PI / 2, r < 0 ? Math.PI * 1.5 : Math.PI / 2);
+      for (let r = -3; r <= 3; r++)
+        ctx.ellipse(0, 0, Math.abs(r) * 16 + 1, 47, 0, r < 0 ? Math.PI / 2 : -Math.PI / 2, r < 0 ? Math.PI * 1.5 : Math.PI / 2);
       ctx.stroke();
       ctx.restore();
       for (const y of [-50, 42]) {
@@ -237,13 +243,38 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       const y = p.y + p.jolt * 0.5 + (1 - p.t) * (SIZE - p.y + 160);
       const top = y - w * 0.62;
       const wall = mix(k.body, k.dim, 0.35);
-      part(k, () => cut(ctx, [[p.x - w / 2, top], [p.x, top - w * 0.72], [p.x + w / 2, top], [p.x + w / 2, SIZE + 40], [p.x - w / 2, SIZE + 40]], 2, p.i * 3 + 1), wall);
+      part(
+        k,
+        () =>
+          cut(
+            ctx,
+            [
+              [p.x - w / 2, top],
+              [p.x, top - w * 0.72],
+              [p.x + w / 2, top],
+              [p.x + w / 2, SIZE + 40],
+              [p.x - w / 2, SIZE + 40],
+            ],
+            2,
+            p.i * 3 + 1
+          ),
+        wall
+      );
       ctx.beginPath();
       ctx.rect(p.x, top, w / 2, SIZE);
       over(ctx, "shade", 0.45 * k.hatch);
       // Tiles on the roof of it.
       ctx.beginPath();
-      cut(ctx, [[p.x - w * 0.6, top + 4], [p.x, top - w * 0.8], [p.x + w * 0.6, top + 4]], 1.6, p.i + 20);
+      cut(
+        ctx,
+        [
+          [p.x - w * 0.6, top + 4],
+          [p.x, top - w * 0.8],
+          [p.x + w * 0.6, top + 4],
+        ],
+        1.6,
+        p.i + 20
+      );
       ink(ctx, k.dim, 0.2);
       halo(ctx, p.x, y, w * 1.7, k.hue, (p.on * 0.4 + p.hit * 0.4) * k.glow);
       const a = w * 0.21;
@@ -320,13 +351,17 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
         // Too quick to see: only the shape it makes in the air.
         ctx.fillStyle = css(mix(k.hue, BONE, 0.2), 0.12 + 0.2 * clamp(wide / 30));
         ctx.beginPath();
-        for (const way of [1, -1]) for (let q = 0; q <= 12; q++) {
-          const u = way > 0 ? q / 12 : 1 - q / 12;
-          ctx.lineTo(p.x + way * wide * swell(u), y0 + (y1 - y0) * u);
-        }
+        for (const way of [1, -1])
+          for (let q = 0; q <= 12; q++) {
+            const u = way > 0 ? q / 12 : 1 - q / 12;
+            ctx.lineTo(p.x + way * wide * swell(u), y0 + (y1 - y0) * u);
+          }
         ctx.fill();
       }
-      for (const [w, c, a] of [[9, k.dim, 0.35], [2.5 + p.on * 4, mix(mix(k.lit, k.hue, p.on), BONE, p.hit * 0.6), 0.75 + p.on * 0.25]] as const) {
+      for (const [w, c, a] of [
+        [9, k.dim, 0.35],
+        [2.5 + p.on * 4, mix(mix(k.lit, k.hue, p.on), BONE, p.hit * 0.6), 0.75 + p.on * 0.25],
+      ] as const) {
         ctx.strokeStyle = css(c, a);
         ctx.lineWidth = w;
         ctx.beginPath();
@@ -365,7 +400,10 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       ctx.quadraticCurveTo(root + (root - p.x), (SIZE + y) / 2 + 60, x, y);
       ctx.stroke();
       ctx.fillStyle = css(mix(k.body, k.lit, 0.3));
-      for (const [f, d] of [[0.35, 1], [0.6, -1]] as const) {
+      for (const [f, d] of [
+        [0.35, 1],
+        [0.6, -1],
+      ] as const) {
         ctx.beginPath();
         gouge(ctx, p.x + (root - p.x) * f, y + (SIZE - y) * f, -Math.PI / 2 + d * 0.9, 96 * s, 17 * s, d * 12);
         ctx.fill();
@@ -378,11 +416,18 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       // All at once, and then a little too far.
       const open = Math.max(0.1, 0.16 + 0.84 * p.on + ring(p, 13, 3) * 0.42);
       const c = paint(k, p);
-      for (const [n, len, wide, tone] of [[7, 74, 25, mix(c, k.dim, 0.22)], [6, 52, 21, c], [5, 32, 15, mix(c, BONE, 0.16 + p.on * 0.2)]] as const) {
+      for (const [n, len, wide, tone] of [
+        [7, 74, 25, mix(c, k.dim, 0.22)],
+        [6, 52, 21, c],
+        [5, 32, 15, mix(c, BONE, 0.16 + p.on * 0.2)],
+      ] as const) {
         for (let q = 0; q < n; q++) {
           // Folded up to a bud, or all the way out.
           const u = (q / (n - 1) - 0.5) * 2;
-          const a = -Math.PI / 2 + Math.sin(k.time * 1.6 + q * 1.3 + p.i) * 0.03 + u * (0.34 + open * (n === 7 ? 2.5 : n === 6 ? 2.25 : 1.9)) * 0.98;
+          const a =
+            -Math.PI / 2 +
+            Math.sin(k.time * 1.6 + q * 1.3 + p.i) * 0.03 +
+            u * (0.34 + open * (n === 7 ? 2.5 : n === 6 ? 2.25 : 1.9)) * 0.98;
           ctx.beginPath();
           gouge(ctx, 0, 0, a, len * (0.86 + open * 0.24), wide * (0.7 + open * 0.3), 0);
           ink(ctx, tone, 0.4);
@@ -487,7 +532,19 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       const c = paint(k, p);
       halo(ctx, 0, len, 130, k.hue, (p.on * 0.44 + p.hit * 0.4) * k.glow);
       const tube = () => {
-        cut(ctx, [[-w / 2, 34], [w / 2, 34], [w / 2, len + 24], [w * 0.3, len + 42], [-w * 0.3, len + 42], [-w / 2, len + 24]], 1.6, p.i * 4 + 2);
+        cut(
+          ctx,
+          [
+            [-w / 2, 34],
+            [w / 2, 34],
+            [w / 2, len + 24],
+            [w * 0.3, len + 42],
+            [-w * 0.3, len + 42],
+            [-w / 2, len + 24],
+          ],
+          1.6,
+          p.i * 4 + 2
+        );
       };
       part(k, tube, c);
       ctx.save();
@@ -526,7 +583,10 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       ctx.setLineDash([]);
       const u = Math.min(p.on, q.on);
       if (u < 0.02) return;
-      for (const [w, a] of [[12, 0.14], [3.5, 0.8]] as const) {
+      for (const [w, a] of [
+        [12, 0.14],
+        [3.5, 0.8],
+      ] as const) {
         ctx.strokeStyle = css(mix(k.hue, BONE, p.hit * 0.5), a * u);
         ctx.lineWidth = w;
         ctx.beginPath();
@@ -566,13 +626,37 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
       ctx.rotate((p.i * Math.PI) / 2);
       const s = 232 + p.hit * 10 - p.jolt * 0.4 + (1 - p.t) * 80;
       halo(ctx, 0, -s, 190, k.hue, p.on * 0.3 + p.hit * 0.3);
-      part(k, () => cut(ctx, [[-s, -s], [s, -s], [s - w, -s + w], [-s + w, -s + w]], 2.4, p.i * 9 + 4), paint(k, p));
+      part(
+        k,
+        () =>
+          cut(
+            ctx,
+            [
+              [-s, -s],
+              [s, -s],
+              [s - w, -s + w],
+              [-s + w, -s + w],
+            ],
+            2.4,
+            p.i * 9 + 4
+          ),
+        paint(k, p)
+      );
       ctx.restore();
     }
   },
 };
 
-export function drawOrgan(ctx: Ctx, o: Organ, th: Theme, time: number, pulse: readonly number[], jolt: readonly number[], x = 0, y = 0): void {
+export function drawOrgan(
+  ctx: Ctx,
+  o: Organ,
+  th: Theme,
+  time: number,
+  pulse: readonly number[],
+  jolt: readonly number[],
+  x = 0,
+  y = 0
+): void {
   const { ward: w } = o;
   if (o.in <= 0.01) return;
   const day = isDay(th);

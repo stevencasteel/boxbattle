@@ -118,7 +118,12 @@ export function wheels(ctx: Ctx, g: Game, v: View, alpha: number): void {
       for (let i = 0; i < teeth; i++) {
         const a = (i / teeth) * TAU;
         ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.quadraticCurveTo(Math.cos(a + 0.1) * (r - deep), Math.sin(a + 0.1) * (r - deep), Math.cos(a + 0.2) * (r - deep), Math.sin(a + 0.2) * (r - deep));
+        ctx.quadraticCurveTo(
+          Math.cos(a + 0.1) * (r - deep),
+          Math.sin(a + 0.1) * (r - deep),
+          Math.cos(a + 0.2) * (r - deep),
+          Math.sin(a + 0.2) * (r - deep)
+        );
       }
       ctx.closePath();
     };
@@ -403,7 +408,12 @@ function punch(ctx: Ctx, g: Game, p: Punch): void {
   ctx.fillStyle = css(mix(th.slab, th.wall, 0.4));
   ctx.fill();
   over(ctx, "shade", 0.4);
-  for (const [dx, dy] of [[-73, 7], [73, 7], [-73, 77], [73, 77]]) {
+  for (const [dx, dy] of [
+    [-73, 7],
+    [73, 7],
+    [-73, 77],
+    [73, 77],
+  ]) {
     disc(ctx, x + dx, y + dy, 3.6);
     ctx.fillStyle = css(mix(th.haze, BONE, 0.4));
     ctx.fill();

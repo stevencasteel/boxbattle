@@ -175,8 +175,20 @@ export class King {
     this.tempo = FIGHTS[act].pace * ease;
     this.last = "";
     // A whole new sheet comes through from behind the old one, corner first.
-    this.limbs = this.form.limbs.map((l) => ({ len: grown && !(same && l.sheet) ? 1 : 0, v: 0, bend: 0, bv: 0, out: grown, away: false, slack: 0 }));
-    this.scraps = Array.from({ length: 2 + Math.min(4, this.g.companions.n) }, (_, j) => ({ strand: new Rope(this.x, this.y, 4 + (j % 2) * 2, 9, 0.965), a: j * 2.4 + 0.5, d: 0.74 + (j % 3) * 0.09 }));
+    this.limbs = this.form.limbs.map((l) => ({
+      len: grown && !(same && l.sheet) ? 1 : 0,
+      v: 0,
+      bend: 0,
+      bv: 0,
+      out: grown,
+      away: false,
+      slack: 0,
+    }));
+    this.scraps = Array.from({ length: 2 + Math.min(4, this.g.companions.n) }, (_, j) => ({
+      strand: new Rope(this.x, this.y, 4 + (j % 2) * 2, 9, 0.965),
+      a: j * 2.4 + 0.5,
+      d: 0.74 + (j % 3) * 0.09,
+    }));
     this.dizzy = this.awe = this.gloat = this.wince = 0;
     this.quiet();
   }
@@ -516,7 +528,10 @@ export class King {
       this.vx += ((this.tx - this.x) * 9 - this.vx * 5) * dt;
       // He keeps out from behind his own words.
       const { word: w, scene } = this.g;
-      const under = w && !w.title && scene === "fight" && w.y < 200 && Math.abs(this.x - w.x) < w.hw + this.r * 1.6 ? w.y + w.hh + this.r * 1.9 : -Infinity;
+      const under =
+        w && !w.title && scene === "fight" && w.y < 200 && Math.abs(this.x - w.x) < w.hw + this.r * 1.6
+          ? w.y + w.hh + this.r * 1.9
+          : -Infinity;
       this.vy += ((Math.max(under, this.ty) + bob - this.y) * 9 - this.vy * 5) * dt;
     }
     this.x += this.vx * dt;
@@ -548,7 +563,10 @@ export class King {
     this.st = clamp(this.st + this.stV * dt, -0.5, 0.6);
 
     for (const b of this.scraps) {
-      const [x, y] = [this.x + Math.cos(b.a + this.spin) * this.r * b.d * this.s, this.y + Math.sin(b.a + this.spin) * this.r * b.d * this.s];
+      const [x, y] = [
+        this.x + Math.cos(b.a + this.spin) * this.r * b.d * this.s,
+        this.y + Math.sin(b.a + this.spin) * this.r * b.d * this.s,
+      ];
       const { strand: q } = b;
       // Put somewhere else altogether, they had better come too.
       if (Math.hypot(x - q.x[0], y - q.y[0]) > 150) q.shift(x - q.x[0], y - q.y[0]);

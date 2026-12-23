@@ -54,8 +54,18 @@ const shot = (kind: Shot["kind"], x: number, y: number, a: number, v: number, r:
 
 export const orb = (x: number, y: number, a: number, v: number): Shot => shot("orb", x, y, a, v, 10);
 export const wave = (x: number, dir: number): Shot => shot("wave", x, FLOOR - 15, dir > 0 ? 0 : Math.PI, 430, 15);
-export const stake = (x: number, wait: number, index: number): Shot => ({ ...shot("point", x, T - 30, Math.PI / 2, 0, 21), a: Math.PI / 6, index, mode: "hang", wait });
-export const point = (x: number, y: number, a: number, v: number, index: number, mode: Shot["mode"]): Shot => ({ ...shot("point", x, y, a, v, 21), index, mode });
+export const stake = (x: number, wait: number, index: number): Shot => ({
+  ...shot("point", x, T - 30, Math.PI / 2, 0, 21),
+  a: Math.PI / 6,
+  index,
+  mode: "hang",
+  wait,
+});
+export const point = (x: number, y: number, a: number, v: number, index: number, mode: Shot["mode"]): Shot => ({
+  ...shot("point", x, y, a, v, 21),
+  index,
+  mode,
+});
 
 export function stepShot(g: Game, s: Shot, dt: number): void {
   s.age += dt;

@@ -9,7 +9,24 @@ import { shield, type At, type Kind, type Ward } from "./wards";
  * What he can do. None of it is a spray of anything: each is one big thing, all of which you are shown before
  * it happens, and each leaves you something to bounce on, which is usually him.
  */
-export type Move = "swing" | "swings" | "skip" | "skips" | "roll" | "stakes" | "slam" | "lunge" | "lunges" | "organ" | "chorale" | "toss" | "volley" | "feint" | "halo" | "saw" | "hypercube";
+export type Move =
+  | "swing"
+  | "swings"
+  | "skip"
+  | "skips"
+  | "roll"
+  | "stakes"
+  | "slam"
+  | "lunge"
+  | "lunges"
+  | "organ"
+  | "chorale"
+  | "toss"
+  | "volley"
+  | "feint"
+  | "halo"
+  | "saw"
+  | "hypercube";
 
 /**
  * One fight. Win it and none of this is here any more: the ground, the company, what he does, the colour
@@ -72,7 +89,10 @@ export const FIGHTS: readonly Fight[] = [
       ],
       start: { x: 212, y: FLOOR - 20 },
     },
-    wards: [shield("pipes", "ice", [290, 780], [500, 705], [710, 780]), shield("lanterns", "moon", [235, 720], [412, 780], [588, 780], [765, 720])],
+    wards: [
+      shield("pipes", "ice", [290, 780], [500, 705], [710, 780]),
+      shield("lanterns", "moon", [235, 720], [412, 780], [588, 780], [765, 720]),
+    ],
     hush: null,
     pace: 0.72,
     bars: 2,
@@ -81,8 +101,16 @@ export const FIGHTS: readonly Fight[] = [
     meek: true,
     moves: ["swing"],
     fury: ["slam"],
-    aloof: [[300, 270], [500, 250], [700, 270]],
-    spots: [[laneX(2), 760], [500, 750], [laneX(6), 760]],
+    aloof: [
+      [300, 270],
+      [500, 250],
+      [700, 270],
+    ],
+    spots: [
+      [laneX(2), 760],
+      [500, 750],
+      [laneX(6), 760],
+    ],
     mood: "one",
     theme: THEMES.one,
   },
@@ -110,8 +138,16 @@ export const FIGHTS: readonly Fight[] = [
     meek: true,
     moves: ["organ", "skip"],
     fury: ["lunge", "toss"],
-    aloof: [[260, 300], [500, 260], [740, 300]],
-    spots: [[laneX(2), 600], [500, 470], [laneX(6), 600]],
+    aloof: [
+      [260, 300],
+      [500, 260],
+      [740, 300],
+    ],
+    spots: [
+      [laneX(2), 600],
+      [500, 470],
+      [laneX(6), 600],
+    ],
     mood: "two",
     theme: THEMES.two,
   },
@@ -141,8 +177,16 @@ export const FIGHTS: readonly Fight[] = [
     meek: false,
     moves: ["stakes", "slam"],
     fury: ["roll", "swings"],
-    aloof: [[250, 300], [450, 260], [700, 230]],
-    spots: [[laneX(2), 620], [laneX(3.9), 540], [laneX(5.6), 480]],
+    aloof: [
+      [250, 300],
+      [450, 260],
+      [700, 230],
+    ],
+    spots: [
+      [laneX(2), 620],
+      [laneX(3.9), 540],
+      [laneX(5.6), 480],
+    ],
     mood: "twoB",
     theme: THEMES.twoB,
   },
@@ -170,8 +214,16 @@ export const FIGHTS: readonly Fight[] = [
     meek: false,
     moves: ["saw", "halo", "swings"],
     fury: ["toss", "feint"],
-    aloof: [[270, 300], [500, 270], [730, 300]],
-    spots: [[laneX(2.6), 600], [500, 520], [laneX(5.4), 600]],
+    aloof: [
+      [270, 300],
+      [500, 270],
+      [730, 300],
+    ],
+    spots: [
+      [laneX(2.6), 600],
+      [500, 520],
+      [laneX(5.4), 600],
+    ],
     mood: "three",
     theme: THEMES.three,
   },
@@ -199,8 +251,16 @@ export const FIGHTS: readonly Fight[] = [
     meek: false,
     moves: ["stakes", "chorale", "skips"],
     fury: ["lunges"],
-    aloof: [[260, 290], [500, 260], [740, 290]],
-    spots: [[laneX(2.4), 580], [500, 500], [laneX(5.6), 580]],
+    aloof: [
+      [260, 290],
+      [500, 260],
+      [740, 290],
+    ],
+    spots: [
+      [laneX(2.4), 580],
+      [500, 500],
+      [laneX(5.6), 580],
+    ],
     mood: "threeB",
     theme: THEMES.threeB,
   },
@@ -223,7 +283,7 @@ export const FIGHTS: readonly Fight[] = [
         tune(1, 500, 710),
         round([500, 540], 120, 6.2, 0.25),
         tune(3, 720, 640),
-        [890, 580],
+        [890, 580]
       ),
     ],
     hush: [1.8, 1.1],
@@ -236,8 +296,16 @@ export const FIGHTS: readonly Fight[] = [
     fury: ["chorale", "feint"],
     // Strung across the corner his wheel is never in, to throw you back into the middle of things.
     hazards: [{ kind: "string", x: 735, y: 850, x1: 875, y1: 802, power: 1180 }],
-    aloof: [[260, 290], [500, 260], [740, 290]],
-    spots: [[laneX(2.6), 560], [500, 640], [laneX(5.4), 560]],
+    aloof: [
+      [260, 290],
+      [500, 260],
+      [740, 290],
+    ],
+    spots: [
+      [laneX(2.6), 560],
+      [500, 640],
+      [laneX(5.4), 560],
+    ],
     mood: "threeC",
     theme: THEMES.threeC,
   },

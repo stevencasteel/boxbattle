@@ -423,9 +423,18 @@ export class Arena {
 
   /** Lay the road out of this corner, and the next corner at the end of it. */
   pave(p: RoadPlan, next: Layout | null, set: readonly Hung[] = []): void {
-    const put = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number, more: Partial<Slab> & { from?: number } = {}) => {
+    const put = (
+      id: string,
+      of: Place,
+      solid: boolean,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      more: Partial<Slab> & { from?: number } = {}
+    ) => {
       const { from = y, ...rest } = more;
-this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
+      this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
     };
     const count = tally(p);
     this.t = 0;
@@ -437,7 +446,9 @@ this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
     }
     if (p.step) put("step", "road", false, p.step.x, p.step.y, p.step.w, LEDGE_H, { from: FLOOR });
     p.drums?.forEach((d, i) => put("drum", "road", true, d.x, d.y, d.w, d.h, { hits: d.hits, whole: d.hits, marks: count.drums[i] }));
-    p.rests.forEach((r, i) => put(`rest${i}`, "road", false, r.needs ? r.x : r.x - r.w / 2, r.y, r.needs ? 0 : r.w, LEDGE_H, { needs: r.needs ?? null, span: r.w }));
+    p.rests.forEach((r, i) =>
+      put(`rest${i}`, "road", false, r.needs ? r.x : r.x - r.w / 2, r.y, r.needs ? 0 : r.w, LEDGE_H, { needs: r.needs ?? null, span: r.w })
+    );
     this.bells = this.bells.filter((b) => b.of !== "here" || b.letter);
     p.bells.forEach((b, i) =>
       this.bells.push({
@@ -450,7 +461,7 @@ this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
         gives: b.gives ?? null,
         rail: b.rail ? b.rail.map(([x, y]) => [x, y]) : null,
         marks: count.bells[i],
-      }),
+      })
     );
     this.thorns = strips(p);
     this.wheels = p.wheels.map((def) => {
@@ -459,7 +470,13 @@ this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
     });
     if (!next) return;
     const [ox, oy] = [p.dx * p.long, p.dy * p.long];
-    for (const s of next.slabs) put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, { glide: s.glide ?? 0, sinks: s.sinks ?? false, rig: s.rig ?? null, loft: T + oy });
+    for (const s of next.slabs)
+      put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, {
+        glide: s.glide ?? 0,
+        sinks: s.sinks ?? false,
+        rig: s.rig ?? null,
+        loft: T + oy,
+      });
     for (const h of set) this.bells.push({ ...hung(h, 1, ox, oy), of: "next" });
   }
 

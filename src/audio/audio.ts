@@ -347,7 +347,17 @@ class Audio {
     };
   }
 
-  private hiss(type: BiquadFilterType, f: number, q: number, peak: number, at: number, attack: number, decay: number, to: AudioNode, toF?: number): void {
+  private hiss(
+    type: BiquadFilterType,
+    f: number,
+    q: number,
+    peak: number,
+    at: number,
+    attack: number,
+    decay: number,
+    to: AudioNode,
+    toF?: number
+  ): void {
     const s = this.ctx!.createBufferSource();
     s.buffer = this.noise;
     const b = this.ctx!.createBiquadFilter();
@@ -383,7 +393,10 @@ class Audio {
     depth.connect(car.frequency);
     car.connect(out);
     // The strike is all over in a tenth of a second. What did the striking needn't stay for the rest.
-    for (const [o, until] of [[mod, Math.min(0.1, decay)], [car, decay + 0.05]] as const) {
+    for (const [o, until] of [
+      [mod, Math.min(0.1, decay)],
+      [car, decay + 0.05],
+    ] as const) {
       o.start(at);
       o.stop(at + until);
       this.count(at, at + until);
@@ -447,7 +460,16 @@ class Audio {
   }
 
   /** `ring` is how long before a finger comes down on it. */
-  private pluck(midi: number, at: number, vel: number, to: AudioNode, ring = 1.6, send = 0, bend = 1, touch: Touch = "pick"): AudioBufferSourceNode {
+  private pluck(
+    midi: number,
+    at: number,
+    vel: number,
+    to: AudioNode,
+    ring = 1.6,
+    send = 0,
+    bend = 1,
+    touch: Touch = "pick"
+  ): AudioBufferSourceNode {
     const ctx = this.ctx!;
     const s = ctx.createBufferSource();
     s.buffer = this.string(midi, touch);
@@ -484,7 +506,14 @@ class Audio {
     const [secs, thin, f] = (
       {
         kick: [0.36, 0, (t, n) => Math.tanh(1.7 * falling(53, 2.8, 36, t) * exp(-13 * t)) + n * 0.5 * exp(-200 * t)],
-        snare: [0.34, 0.55, (t, n) => 0.75 * falling(192, 0.5, 60, t) * exp(-24 * t) + 0.3 * wave(331, t) * exp(-34 * t) + n * (0.75 * exp(-19 * t) + 0.5 * exp(-90 * t))],
+        snare: [
+          0.34,
+          0.55,
+          (t, n) =>
+            0.75 * falling(192, 0.5, 60, t) * exp(-24 * t) +
+            0.3 * wave(331, t) * exp(-34 * t) +
+            n * (0.75 * exp(-19 * t) + 0.5 * exp(-90 * t)),
+        ],
         ghost: [0.12, 0.5, (t, n) => 0.5 * wave(205, t) * exp(-50 * t) + n * 0.8 * exp(-46 * t)],
         rim: [0.09, 0.3, (t, n) => wave(1720, t) * exp(-95 * t) + 0.8 * wave(520, t) * exp(-70 * t) + n * 0.3 * exp(-300 * t)],
         hat: [0.09, 0.93, (t, n) => (clang(t, 11) * 0.6 + n) * exp(-62 * t)],
@@ -566,10 +595,11 @@ class Audio {
 
   /** Everybody stop for breath. The next place is in another key, and mustn't find them still at this one. */
   private release(): void {
-    if (this.ctx) for (const { gain } of this.held) {
-      gain.cancelScheduledValues(this.ctx.currentTime);
-      gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
-    }
+    if (this.ctx)
+      for (const { gain } of this.held) {
+        gain.cancelScheduledValues(this.ctx.currentTime);
+        gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+      }
     this.held = [];
   }
 
@@ -607,7 +637,14 @@ class Audio {
     o.frequency.setValueAtTime(turn === "/" ? f * 0.9 : turn ? above : f, at);
     if (turn === "/") o.frequency.exponentialRampToValueAtTime(f, at + 0.11);
     if (turn === "^" || turn === "~") go(f, 0.035);
-    if (turn === "~") for (const [to, t] of [[above, 0.34], [f, 0.4], [below, 0.66], [f, 0.71]]) go(to, dur * t);
+    if (turn === "~")
+      for (const [to, t] of [
+        [above, 0.34],
+        [f, 0.4],
+        [below, 0.66],
+        [f, 0.71],
+      ])
+        go(to, dur * t);
     const waver = ctx.createGain();
     waver.gain.setValueAtTime(0, at + Math.min(0.2, dur * 0.4));
     waver.gain.linearRampToValueAtTime(who === "whistle" ? 13 : 5, at + dur);
@@ -652,7 +689,9 @@ class Audio {
     const bar = this.barAt(at);
     // No two strokes are quite the same.
     const lean = vel * (0.94 + Math.random() * 0.12);
-    notes.forEach((k, i) => this.pluck(voice(bar, low, k), at + i * 0.006, lean * (1 - i * 0.16), this.lead, ring, send, 1 + (Math.random() - 0.5) * 0.004));
+    notes.forEach((k, i) =>
+      this.pluck(voice(bar, low, k), at + i * 0.006, lean * (1 - i * 0.16), this.lead, ring, send, 1 + (Math.random() - 0.5) * 0.004)
+    );
   }
 
   /** The root of the chord that is sounding, or another note of it, for things that aren't strings. */
@@ -709,7 +748,8 @@ class Audio {
     lean.cancelScheduledValues(t);
     lean.setTargetAtTime(0.42, t, 0.012);
     lean.setTargetAtTime(1, t + 0.22, 0.2);
-    const jingle = (d: number, i: number, vel: number) => this.mallet(hz(tone(m, LEAD, step + d)), t + 0.055 + i * 0.062, vel, 0.5, out, 0.5);
+    const jingle = (d: number, i: number, vel: number) =>
+      this.mallet(hz(tone(m, LEAD, step + d)), t + 0.055 + i * 0.062, vel, 0.5, out, 0.5);
     this.edge(t, 0.12, out);
     if (!fresh) {
       const open = Math.max(0, give * 1.8 - 0.8);
@@ -782,7 +822,9 @@ class Audio {
     const t = this.now();
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    [0, 0.022, 0.051, 0.094].forEach((d, i) => this.hiss("bandpass", 1400 + ((i * 37) % 5) * 420, 2.4, 1.1 - i * 0.2, t + d, 0.001, 0.035, out));
+    [0, 0.022, 0.051, 0.094].forEach((d, i) =>
+      this.hiss("bandpass", 1400 + ((i * 37) % 5) * 420, 2.4, 1.1 - i * 0.2, t + d, 0.001, 0.035, out)
+    );
     this.wood(this.chordal(RHYTHM, 1), t, 0.5, 0.14, out);
   }
 
@@ -814,7 +856,8 @@ class Audio {
     this.room(18);
     [0, 4, 7, 11, 16].forEach((d, i) => this.pluck(tone(m, 40, d), t + i * 0.012, 0.36, this.lead, 1.5, 0.5));
     // Glass, falling: a handful of bright pieces, none of them on the beat.
-    for (let i = 0; i < 5; i++) this.mallet(this.deg(18 - i * 1 + (i % 3) * 2, 2), t + 0.07 + i * 0.06 + Math.random() * 0.02, 0.07, 0.4, this.sfx, 0.6);
+    for (let i = 0; i < 5; i++)
+      this.mallet(this.deg(18 - i * 1 + (i % 3) * 2, 2), t + 0.07 + i * 0.06 + Math.random() * 0.02, 0.07, 0.4, this.sfx, 0.6);
     this.osc("sine", 140, t, 0.5, this.env(0.6, t, 0.002, 0.42, this.sfx), 38);
     this.hiss("highpass", 3600, 0.6, 0.3, t, 0.001, 0.5, this.sfx, 7800);
   }
@@ -1039,7 +1082,14 @@ class Audio {
     this.edge(t, 0.5, out);
     this.skin(this.chordal(CHORDS), t, 0.6, 0.16, out);
     this.wood(this.chordal(RHYTHM), t, 0.34, 0.2, out);
-    for (let i = 0; i < 4; i++) this.osc("triangle", this.chordal(RHYTHM, 2) * (i % 2 ? 1.03 : 0.98), t + 0.03 + i * 0.05, 0.05, this.env(0.1 - i * 0.02, t + 0.03 + i * 0.05, 0.002, 0.045, out));
+    for (let i = 0; i < 4; i++)
+      this.osc(
+        "triangle",
+        this.chordal(RHYTHM, 2) * (i % 2 ? 1.03 : 0.98),
+        t + 0.03 + i * 0.05,
+        0.05,
+        this.env(0.1 - i * 0.02, t + 0.03 + i * 0.05, 0.002, 0.045, out)
+      );
   }
 
   slam(): void {
@@ -1177,7 +1227,8 @@ class Audio {
     const t = this.once("sight");
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    for (let i = 0; i < 7; i++) this.hiss("bandpass", 1700 + i * 170, 5, 0.5 + i * 0.12, t + 0.5 * (1 - (1 - i / 7) ** 1.7), 0.003, 0.03, out);
+    for (let i = 0; i < 7; i++)
+      this.hiss("bandpass", 1700 + i * 170, 5, 0.5 + i * 0.12, t + 0.5 * (1 - (1 - i / 7) ** 1.7), 0.003, 0.03, out);
   }
 
   /** And down its line. It takes `s` seconds, and it is loudest where it is lowest. */
@@ -1234,7 +1285,9 @@ class Audio {
     lp.Q.value = 0.8;
     lp.connect(out);
     // Two lips, or whatever it has: a flap of paper opening and shutting too slowly to be a note.
-    [0, 0.031, 0.06, 0.09, 0.121, 0.154, 0.19, 0.229, 0.272].forEach((d, i) => this.osc("sawtooth", 172 - i * 6, t + d, 0.02, this.env(0.8 - i * 0.04, t + d, 0.002, 0.02, lp), 118));
+    [0, 0.031, 0.06, 0.09, 0.121, 0.154, 0.19, 0.229, 0.272].forEach((d, i) =>
+      this.osc("sawtooth", 172 - i * 6, t + d, 0.02, this.env(0.8 - i * 0.04, t + d, 0.002, 0.02, lp), 118)
+    );
     this.hiss("bandpass", 1900, 0.8, 0.5, t, 0.03, 0.26, out, 1200);
   }
 
@@ -1251,7 +1304,8 @@ class Audio {
     const t = this.once("whirl");
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    for (let i = 0; i < 6; i++) this.hiss("bandpass", i % 2 ? 1700 : 1100, 1.2, 1.3 - i * 0.1, t + (i * s) / 6.5, s * 0.07, s * 0.1, out, i % 2 ? 1100 : 1900);
+    for (let i = 0; i < 6; i++)
+      this.hiss("bandpass", i % 2 ? 1700 : 1100, 1.2, 1.3 - i * 0.1, t + (i * s) / 6.5, s * 0.07, s * 0.1, out, i % 2 ? 1100 : 1900);
   }
 
   // --- and what they were before ----------------------------------------------------------------------------------
@@ -1279,7 +1333,6 @@ class Audio {
     const out = this.pan(x, this.sfx);
     this.osc("sine", 760, t, 0.13, this.env(0.12, t, 0.008, 0.11, out), 430);
   }
-
 
   pop(): void {
     const t = this.now();
@@ -1450,7 +1503,11 @@ class Audio {
     if (t === null) return;
     const out = this.pan(x, this.sfx);
     this.hiss("bandpass", 1900, 5, 0.8, t, 0.06, 0.12, out, 3100);
-    [0.42, 0.55, 0.63].forEach((d, i) => [1, 1.58, 2.41].forEach((m) => this.osc("triangle", (610 + i * 45) * m, t + d, 0.1, this.env((0.12 - i * 0.03) / m, t + d, 0.001, 0.09, out))));
+    [0.42, 0.55, 0.63].forEach((d, i) =>
+      [1, 1.58, 2.41].forEach((m) =>
+        this.osc("triangle", (610 + i * 45) * m, t + d, 0.1, this.env((0.12 - i * 0.03) / m, t + d, 0.001, 0.09, out))
+      )
+    );
   }
 
   /** A clean cut, all the way through something, and the two halves of it going their own ways. */
@@ -1497,7 +1554,17 @@ class Audio {
 
   /** Paper: a few small dry noises where one long one would sound like the sea. */
   private crackle(at: number, dur: number, grains: number, f: number, vel: number, to: AudioNode): void {
-    for (let i = 0; i < grains; i++) this.hiss("bandpass", f * (0.7 + Math.random() * 0.9), 1.3, vel * (0.6 + Math.random() * 0.4), at + (dur * (i + Math.random() * 0.8)) / grains, 0.002, 0.018 + Math.random() * 0.022, to);
+    for (let i = 0; i < grains; i++)
+      this.hiss(
+        "bandpass",
+        f * (0.7 + Math.random() * 0.9),
+        1.3,
+        vel * (0.6 + Math.random() * 0.4),
+        at + (dur * (i + Math.random() * 0.8)) / grains,
+        0.002,
+        0.018 + Math.random() * 0.022,
+        to
+      );
   }
 
   /** A knuckle on card. */
@@ -1526,7 +1593,10 @@ class Audio {
     const p = 0.55 + 0.45 * Math.min(1, power);
     this.edge(t, 0.4 * p, out);
     this.skin(this.chordal(CHORDS), t, 0.7 * p, 0.2, out);
-    for (const [k, vel] of [[0, 0.52], [1, 0.3]]) {
+    for (const [k, vel] of [
+      [0, 0.52],
+      [1, 0.3],
+    ]) {
       const string = this.pluck(voice(this.barAt(t), CHORDS, k), t, vel * p, this.lead, 0.5 + 0.35 * p, 0.25);
       // It goes sharp as it is let go, and shakes itself still.
       const shiver = this.ctx!.createOscillator();
@@ -1706,7 +1776,14 @@ class Audio {
     const at = t + 0.09;
     const last = i === 5;
     // The one before the last leans on the fourth, and only then lets go of it.
-    const over = [[9, 11], [10, 12], [9, 11], [8, 10], [7, 8], [4, 9]][i];
+    const over = [
+      [9, 11],
+      [10, 12],
+      [9, 11],
+      [8, 10],
+      [7, 8],
+      [4, 9],
+    ][i];
     this.pluck(tone(mode, 36, root), at, 0.17, this.lead, last ? 1.8 : 1.3, 0.5, 1, "harp");
     over.forEach((d, j) => this.pluck(tone(mode, LEAD, d), at + 0.05 + j * 0.045, 0.1, this.lead, 1.5, 0.5, 1, "harp"));
     const top = [11, 10, 9, 8, 7, 7][i];
@@ -1855,7 +1932,17 @@ class Audio {
     const cell = tap[((step - this.from) >> 1) % tap.length];
     if (!stop && cell !== null) {
       const touch = calm ? (cold ? "pick" : "harp") : this.chain < 2 && z.waits ? "mute" : "pick";
-      if (s % 2 === 0) this.pluck(voice(bar, RHYTHM, cell), t, accent ? 0.42 : 0.3, layers.tap, six * (calm ? 9 : tap[(((step - this.from) >> 1) + 1) % tap.length] === null ? 4 : 2.6), 0, 1, touch);
+      if (s % 2 === 0)
+        this.pluck(
+          voice(bar, RHYTHM, cell),
+          t,
+          accent ? 0.42 : 0.3,
+          layers.tap,
+          six * (calm ? 9 : tap[(((step - this.from) >> 1) + 1) % tap.length] === null ? 4 : 2.6),
+          0,
+          1,
+          touch
+        );
       else if (high && !calm && this.mood !== "home") this.pluck(voice(bar, RHYTHM, (cell + 2) % 6), t, 0.16, layers.tap, six * 0.9);
     }
     // And the third, going round at its own length.
@@ -1868,10 +1955,19 @@ class Audio {
 
     // The chord, once, let ring. Then one push on the way out of the bar.
     if (s === 0) {
-      if (!calm) (section.tune ? [0, 3, 4, 6] : [0, 1, 3, 4, 6]).forEach((k, i) => this.pluck(voice(bar, CHORDS, k), t + i * 0.011, i ? 0.24 : 0.3, layers.chords, six * (len - 4)));
-      if (!section.tune) for (const k of [1, 3, 4]) this.osc("triangle", hz(voice(bar, CHORDS + 12, k)), t, six * len, this.env(0.05, t, six * 3, six * (len - 3), layers.chords));
-      else if (!cold) (z.lead === "pipes" ? [0, 1, 2] : calm ? [0, 1, 4, 6] : [1, 3, 4]).forEach((k) => this.sing(this.pad(z, bar, k), t, calm ? 0.11 : 0.075, six * len - 0.1, layers.pad));
-    } else if (accent && group === z.groups.length - 1 && !calm && !stop) [1, 3, 4].forEach((k, i) => this.pluck(voice(bar, CHORDS, k), t + i * 0.008, 0.2, layers.chords, six * 1.6));
+      if (!calm)
+        (section.tune ? [0, 3, 4, 6] : [0, 1, 3, 4, 6]).forEach((k, i) =>
+          this.pluck(voice(bar, CHORDS, k), t + i * 0.011, i ? 0.24 : 0.3, layers.chords, six * (len - 4))
+        );
+      if (!section.tune)
+        for (const k of [1, 3, 4])
+          this.osc("triangle", hz(voice(bar, CHORDS + 12, k)), t, six * len, this.env(0.05, t, six * 3, six * (len - 3), layers.chords));
+      else if (!cold)
+        (z.lead === "pipes" ? [0, 1, 2] : calm ? [0, 1, 4, 6] : [1, 3, 4]).forEach((k) =>
+          this.sing(this.pad(z, bar, k), t, calm ? 0.11 : 0.075, six * len - 0.1, layers.pad)
+        );
+    } else if (accent && group === z.groups.length - 1 && !calm && !stop)
+      [1, 3, 4].forEach((k, i) => this.pluck(voice(bar, CHORDS, k), t + i * 0.008, 0.2, layers.chords, six * 1.6));
 
     if (walk && s % 2 === 0 && walk[eighth] !== null) this.low(voice(bar, BASS, walk[eighth]), t, six * 7);
     if (section.kit.length) this.beat(z, step, s, n, end, high, bar, next, t);
@@ -1901,7 +1997,10 @@ class Audio {
       const touch = z.lead === "harp" ? "harp" : "pick";
       if (turn === "^") this.pluck(tone(bar.mode, LEAD, step + 1), t - 0.045, 0.22, this.guitar, 0.04);
       const vel = (s === 0 || note.len > 5 ? 0.62 : 0.5) * (z.lead === "harp" ? 0.7 : 0.8);
-      for (const [late, v, bend] of [[0, vel, 1], [0.011, vel * 0.42, 1.0035]]) {
+      for (const [late, v, bend] of [
+        [0, vel, 1],
+        [0.011, vel * 0.42, 1.0035],
+      ]) {
         const string = this.pluck(midi, t + late, v, this.guitar, dur + six * 0.6, 0.25, bend, touch);
         if (turn !== "/") continue;
         string.playbackRate.setValueAtTime(bend * 0.891, t + late);

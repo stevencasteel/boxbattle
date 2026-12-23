@@ -26,7 +26,14 @@ export function hud(ctx: Ctx, g: Game): void {
   const at = (lap: number): [number, number] => {
     const side = Math.min(3, Math.floor(lap));
     const t = lap - side;
-    return ([[-h, h - 2 * h * t], [-h + 2 * h * t, -h], [h, -h + 2 * h * t], [h - 2 * h * t, h]] as [number, number][])[side];
+    return (
+      [
+        [-h, h - 2 * h * t],
+        [-h + 2 * h * t, -h],
+        [h, -h + 2 * h * t],
+        [h - 2 * h * t, h],
+      ] as [number, number][]
+    )[side];
   };
   ctx.save();
   ctx.translate(R - 13, 20);
@@ -125,7 +132,12 @@ function half(ctx: Ctx, x: number, w: number, h: number, t: number, side: number
   ctx.beginPath();
   ctx.moveTo(-e, -h / 2);
   ctx.lineTo(e, -h / 2);
-  for (const [q, y] of [[7, -h / 6], [-4, h / 6], [5, h / 2]]) ctx.lineTo(e + q * side, y);
+  for (const [q, y] of [
+    [7, -h / 6],
+    [-4, h / 6],
+    [5, h / 2],
+  ])
+    ctx.lineTo(e + q * side, y);
   ctx.lineTo(-e, h / 2);
   ctx.closePath();
   ink(ctx, mix(RED, BONE, clamp(1 - t / 0.2)), 0.45);

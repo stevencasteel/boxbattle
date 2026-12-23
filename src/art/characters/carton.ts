@@ -20,7 +20,8 @@ interface Side {
   v: V3;
   n: V3;
 }
-const on = ({ o, u, v, n }: Side, a: number, b: number, h = 0): V3 => [0, 1, 2].map((i) => o[i] + u[i] * a + v[i] * b + n[i] * h) as unknown as V3;
+const on = ({ o, u, v, n }: Side, a: number, b: number, h = 0): V3 =>
+  [0, 1, 2].map((i) => o[i] + u[i] * a + v[i] * b + n[i] * h) as unknown as V3;
 
 /** Where each of the six is, for how far up they all are. The bottom is a unit square; the lid hangs off the back. */
 function sides(up: readonly number[]): Side[] {
@@ -60,7 +61,12 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
   };
   if (!c.sheets.length || c.laid) {
     ctx.fillStyle = css(INK, 0.2);
-    quad([[-0.05, 0, -0.1], [1.25, 0, -0.1], [1.5, 0, 0.9], [0.2, 0, 1]]);
+    quad([
+      [-0.05, 0, -0.1],
+      [1.25, 0, -0.1],
+      [1.5, 0, 0.9],
+      [0.2, 0, 1],
+    ]);
     if (back < 0.5) ctx.fill();
   }
   ctx.scale(1 + c.sq * 0.6, 1 - c.sq);
@@ -75,7 +81,11 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
   };
   const order = [0, 3, 1, 2, 4, 5];
   for (const i of order) if (inside(all[i])) panel(i);
-  for (const [q, mine] of [[c.him, false], [c.you, true]] as const) if (q.in) head(ctx, g, c, q, mine);
+  for (const [q, mine] of [
+    [c.him, false],
+    [c.you, true],
+  ] as const)
+    if (q.in) head(ctx, g, c, q, mine);
   for (const i of order) if (!inside(all[i])) panel(i);
   ctx.restore();
 
@@ -84,7 +94,15 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
     const u = Math.max(0, s.t) / FLIGHT;
     const [x, y] = to(on(all[i], 0.06, 0.06));
     const k = u * u * (3 - 2 * u);
-    leaf(ctx, lerp(s.from[0], c.x + x, k), lerp(s.from[1], FLOOR + y, k) - Math.sin(u * Math.PI) * 150, 12, wander(i * 3 + g.time * 2) * 1.2 * (1 - u), u * 9 + i, 0);
+    leaf(
+      ctx,
+      lerp(s.from[0], c.x + x, k),
+      lerp(s.from[1], FLOOR + y, k) - Math.sin(u * Math.PI) * 150,
+      12,
+      wander(i * 3 + g.time * 2) * 1.2 * (1 - u),
+      u * 9 + i,
+      0
+    );
   }
 }
 

@@ -2,8 +2,39 @@ import { TAU } from "@/engine/math";
 import { THEMES, css, mix, type Theme } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
 import {
-  beam, briar, brokenPipe, card, cloud, column, crown, drape, flats, frame, greatBell, growth, him, house, inside, lancet, marks, net, points, reeds, ridge, round, shard, shears, spare, taken, tally, tree, vine,
-  type Paint, type Pt, type Rand, type Tones,
+  beam,
+  briar,
+  brokenPipe,
+  card,
+  cloud,
+  column,
+  crown,
+  drape,
+  flats,
+  frame,
+  greatBell,
+  growth,
+  him,
+  house,
+  inside,
+  lancet,
+  marks,
+  net,
+  points,
+  reeds,
+  ridge,
+  round,
+  shard,
+  shears,
+  spare,
+  taken,
+  tally,
+  tree,
+  vine,
+  type Paint,
+  type Pt,
+  type Rand,
+  type Tones,
 } from "./cutouts";
 import { wander } from "@/engine/noise";
 import { blob, box, cut, gouge } from "@/art/paper/ink";
@@ -40,11 +71,18 @@ const LEVEL = () => 0;
 const DROP = () => Math.PI / 2;
 
 /** The same card, with more air in front of it. */
-const paler = (c: Tones, t: number): Tones => ({ ...c, body: mix(c.body, c.th.haze, t), lit: mix(c.lit, c.th.haze, t * 0.6), dim: mix(c.dim, c.th.haze, t) });
+const paler = (c: Tones, t: number): Tones => ({
+  ...c,
+  body: mix(c.body, c.th.haze, t),
+  lit: mix(c.lit, c.th.haze, t * 0.6),
+  dim: mix(c.dim, c.th.haze, t),
+});
 
-const clouds = (...at: readonly (readonly [number, number, number, number])[]): Paint => (q, c, r) => {
-  for (const [x, y, w, h] of at) cloud(q, r, c, x, y, w, h);
-};
+const clouds =
+  (...at: readonly (readonly [number, number, number, number])[]): Paint =>
+  (q, c, r) => {
+    for (const [x, y, w, h] of at) cloud(q, r, c, x, y, w, h);
+  };
 /** Weather a very long way off, going by on its own. */
 const HIGH = clouds([-60, 210, 420, 90], [470, 120, 380, 80], [300, 470, 460, 90], [-40, 700, 360, 80], [560, 800, 420, 90]);
 
@@ -66,7 +104,13 @@ const meadow: Place = {
   },
   far(q, c, r) {
     const f = ridge(q, r, c, 640, 60, 1.4, 10);
-    for (const [x, s] of [[610, 40], [668, 52], [742, 36], [120, 34]] as const) house(q, r, c, x, f(x) + 6, s, 0.5);
+    for (const [x, s] of [
+      [610, 40],
+      [668, 52],
+      [742, 36],
+      [120, 34],
+    ] as const)
+      house(q, r, c, x, f(x) + 6, s, 0.5);
     for (const x of [560, 806, 850, 180, 216]) tree(q, r, c, x, f(x) + 6, 52 + r() * 26);
   },
   mid(q, c, r) {
@@ -95,7 +139,23 @@ const meadow: Place = {
         house(q, r, c, 80, 300, 160, 0.5);
         const door = () => cut(q, box(124, 214, 62, 96), 1.2, 4);
         card(q, door, c.dim, 4);
-        card(q, () => cut(q, [[124, 214], [96, 222], [96, 318], [124, 310]], 1, 5), mix(c.body, c.lit, 0.5), 5);
+        card(
+          q,
+          () =>
+            cut(
+              q,
+              [
+                [124, 214],
+                [96, 222],
+                [96, 318],
+                [124, 310],
+              ],
+              1,
+              5
+            ),
+          mix(c.body, c.lit, 0.5),
+          5
+        );
         growth(q, { ...c, lit: mix(c.dim, c.th.edge, 0.4) }, 188, 262, 20, 4, 18);
       },
     },
@@ -107,7 +167,12 @@ const hall: Place = {
   wrap: null,
   deep(q, c, r) {
     const f = ridge(q, r, c, 470, 40, 1.2, 8);
-    for (const [x, s] of [[520, 30], [640, 38], [866, 34]] as const) house(q, r, c, x, f(x) + 5, s, 0.9);
+    for (const [x, s] of [
+      [520, 30],
+      [640, 38],
+      [866, 34],
+    ] as const)
+      house(q, r, c, x, f(x) + 5, s, 0.9);
     for (const x of [560, 690, 770, 906]) tree(q, r, c, x, f(x) + 5, 44 + r() * 18);
   },
   far(q, c, r) {
@@ -157,7 +222,11 @@ const hall: Place = {
     }
   },
   mid(q, c, r) {
-    for (const [x, w] of [[26, 74], [900, 74]] as const) column(q, r, c, x, 110, w, 900);
+    for (const [x, w] of [
+      [26, 74],
+      [900, 74],
+    ] as const)
+      column(q, r, c, x, 110, w, 900);
     // A gallery, for looking down on people from.
     const base = () => {
       cut(q, box(-30, 806, 1060, 240), 2.4, 8);
@@ -212,13 +281,33 @@ function tower(q: Ctx, c: Tones, r: Rand, x: number, w: number, k: number, squar
     }
   });
 }
-const balcony = (q: Ctx, c: Tones, x: number, w: number, y: number): void => card(q, () => cut(q, [[x - 18, y], [x + w + 18, y], [x + w + 4, y + 26], [x - 4, y + 26]], 1.6, y), mix(c.body, c.lit, 0.4), 10);
+const balcony = (q: Ctx, c: Tones, x: number, w: number, y: number): void =>
+  card(
+    q,
+    () =>
+      cut(
+        q,
+        [
+          [x - 18, y],
+          [x + w + 18, y],
+          [x + w + 4, y + 26],
+          [x - 4, y + 26],
+        ],
+        1.6,
+        y
+      ),
+    mix(c.body, c.lit, 0.4),
+    10
+  );
 
 /** Bits of weather in the corners, near enough to touch. */
 const WISPS = clouds([-150, 420, 210, 90], [946, 900, 210, 100]);
 const PUFFS: Paint = (q, c) => {
   q.fillStyle = css(c.body);
-  for (const [x, y, s] of [[-40, 300, 110], [1040, 760, 120]] as const) {
+  for (const [x, y, s] of [
+    [-40, 300, 110],
+    [1040, 760, 120],
+  ] as const) {
     q.beginPath();
     blob(q, x, y, s, 8, x);
     blob(q, x, y + s * 0.8, s * 0.7, 6, y);
@@ -226,21 +315,23 @@ const PUFFS: Paint = (q, c) => {
   }
 };
 /** All the weather that hangs in the way. It is pale, because you have to see through it. */
-const banks = (...at: readonly (readonly [number, number, number, number])[]): Paint => (q, c, r) => {
-  const pale = paler(c, 0.34);
-  for (const [x, y, w, h] of at) {
-    q.strokeStyle = css(pale.lit, 0.5);
-    q.lineWidth = 1.6;
-    q.beginPath();
-    // It is held up like everything else.
-    for (const u of [0.3, 0.7]) {
-      q.moveTo(x + w * u, y - h * 0.2);
-      q.lineTo(x + w * u, y - 340);
+const banks =
+  (...at: readonly (readonly [number, number, number, number])[]): Paint =>
+  (q, c, r) => {
+    const pale = paler(c, 0.34);
+    for (const [x, y, w, h] of at) {
+      q.strokeStyle = css(pale.lit, 0.5);
+      q.lineWidth = 1.6;
+      q.beginPath();
+      // It is held up like everything else.
+      for (const u of [0.3, 0.7]) {
+        q.moveTo(x + w * u, y - h * 0.2);
+        q.lineTo(x + w * u, y - 340);
+      }
+      q.stroke();
+      cloud(q, r, pale, x, y, w, h);
     }
-    q.stroke();
-    cloud(q, r, pale, x, y, w, h);
-  }
-};
+  };
 
 /** The first road: a town built on top of itself, with weather in it. */
 const climb: Place = {
@@ -248,7 +339,11 @@ const climb: Place = {
   drift: { deep: 5, mid: -7 },
   deep: HIGH,
   far(q, c, r) {
-    for (const [x, w, k] of [[110, 100, 0], [560, 74, 1], [790, 120, 2]] as const) {
+    for (const [x, w, k] of [
+      [110, 100, 0],
+      [560, 74, 1],
+      [790, 120, 2],
+    ] as const) {
       tower(q, c, r, x, w, k, true);
       for (const y of [240 + k * 90, 720 + k * 60]) balcony(q, c, x, w, y);
     }
@@ -261,7 +356,24 @@ const climb: Place = {
       q.closePath();
     };
     card(q, bridge, c.body, 14);
-    card(q, () => cut(q, [[632, 890], [752, 890], [730, 912], [700, 906], [634, 930]], 2, 4), c.body, 12);
+    card(
+      q,
+      () =>
+        cut(
+          q,
+          [
+            [632, 890],
+            [752, 890],
+            [730, 912],
+            [700, 906],
+            [634, 930],
+          ],
+          2,
+          4
+        ),
+      c.body,
+      12
+    );
   },
   mid: banks([80, 260, 260, 80], [610, 640, 300, 90]),
   near(q, c, r) {
@@ -269,11 +381,39 @@ const climb: Place = {
     for (const way of [1, -1]) {
       const at = (x: number) => (way > 0 ? x : SIZE - x);
       const wall = () => {
-        cut(q, [[at(-40), -30], [at(92), -30], [at(92), 1030], [at(-40), 1030]], 3, way + 4, 40);
+        cut(
+          q,
+          [
+            [at(-40), -30],
+            [at(92), -30],
+            [at(92), 1030],
+            [at(-40), 1030],
+          ],
+          3,
+          way + 4,
+          40
+        );
         for (const y of [220, 610]) taken(q, at(62), y + way * 60, 26);
       };
       card(q, wall, c.body, 20);
-      for (const y of [120, 480, 820]) card(q, () => cut(q, [[at(80), y + way * 40], [at(116), y + way * 40], [at(110), y + way * 40 + 16], [at(80), y + way * 40 + 16]], 1.4, y), c.body, 8);
+      for (const y of [120, 480, 820])
+        card(
+          q,
+          () =>
+            cut(
+              q,
+              [
+                [at(80), y + way * 40],
+                [at(116), y + way * 40],
+                [at(110), y + way * 40 + 16],
+                [at(80), y + way * 40 + 16],
+              ],
+              1.4,
+              y
+            ),
+          c.body,
+          8
+        );
     }
     void r;
   },
@@ -292,7 +432,23 @@ const climb: Place = {
         const shop = () => cut(q, box(46, 80, 208, 190), 2, 3);
         card(q, shop, mix(c.body, c.dim, 0.35), 14);
         inside(q, shop, () => round(q, r, c, 46, 80, 208, 190));
-        card(q, () => cut(q, [[30, 84], [60, 30], [240, 30], [270, 84]], 2, 6), c.dim, 8);
+        card(
+          q,
+          () =>
+            cut(
+              q,
+              [
+                [30, 84],
+                [60, 30],
+                [240, 30],
+                [270, 84],
+              ],
+              2,
+              6
+            ),
+          c.dim,
+          8
+        );
         q.fillStyle = css(c.glow, 0.34);
         q.fillRect(66, 132, 116, 78);
         q.fillStyle = css(c.dim);
@@ -302,7 +458,25 @@ const climb: Place = {
           q.fill();
         }
         q.fillRect(200, 142, 36, 128);
-        for (let i = 0; i < 7; i++) card(q, () => cut(q, [[56 + i * 27, 100], [83 + i * 27, 100], [83 + i * 27, 122], [69 + i * 27, 130], [56 + i * 27, 122]], 0.8, i), i % 2 ? c.lit : c.body, 4);
+        for (let i = 0; i < 7; i++)
+          card(
+            q,
+            () =>
+              cut(
+                q,
+                [
+                  [56 + i * 27, 100],
+                  [83 + i * 27, 100],
+                  [83 + i * 27, 122],
+                  [69 + i * 27, 130],
+                  [56 + i * 27, 122],
+                ],
+                0.8,
+                i
+              ),
+            i % 2 ? c.lit : c.body,
+            4
+          );
       },
     },
   ],
@@ -314,11 +488,25 @@ const steeples: Place = {
   drift: { deep: 6, mid: 8 },
   deep: HIGH,
   far(q, c, r) {
-    for (const [x, w, y] of [[96, 150, 330], [690, 170, 760]] as const) {
+    for (const [x, w, y] of [
+      [96, 150, 330],
+      [690, 170, 760],
+    ] as const) {
       // A belfry, open on both sides, on a stalk.
       tower(q, c, r, x + w * 0.2, w * 0.6, x % 3, false);
       const room = () => {
-        cut(q, [[x, y], [x + w / 2, y - w * 1.3], [x + w, y], [x + w, y + w * 1.1], [x, y + w * 1.1]], 2, x);
+        cut(
+          q,
+          [
+            [x, y],
+            [x + w / 2, y - w * 1.3],
+            [x + w, y],
+            [x + w, y + w * 1.1],
+            [x, y + w * 1.1],
+          ],
+          2,
+          x
+        );
         lancet(q, x + w * 0.18, y + w * 0.12, w * 0.64, w * 0.82);
       };
       card(q, room, mix(c.body, c.lit, 0.16), 14);
@@ -350,7 +538,10 @@ const flies: Place = {
   drift: { deep: 4 },
   far(q, c, r) {
     // Pieces of weather, let down on ropes.
-    for (const [x, y, w, h] of [[90, 330, 300, 90], [600, 820, 320, 90]] as const) {
+    for (const [x, y, w, h] of [
+      [90, 330, 300, 90],
+      [600, 820, 320, 90],
+    ] as const) {
       q.strokeStyle = css(c.lit, 0.6);
       q.lineWidth = 3;
       q.beginPath();
@@ -410,7 +601,18 @@ const loft: Place = {
     // What he has in mind, pinned up in order.
     for (const i of [0, 1, 2, 3]) {
       const [x, y] = [206 + i * 196, 440 + wander(i * 4) * 16];
-      const paper = () => cut(q, [[x - 46, y - 52], [x + 46, y - 54 + i], [x + 44, y + 54], [x - 47, y + 50]], 1.4, i);
+      const paper = () =>
+        cut(
+          q,
+          [
+            [x - 46, y - 52],
+            [x + 46, y - 54 + i],
+            [x + 44, y + 54],
+            [x - 47, y + 50],
+          ],
+          1.4,
+          i
+        );
       card(q, paper, mix(c.body, c.lit, 0.55), 6, 0.2);
       q.strokeStyle = css(c.dim, 0.75);
       q.lineWidth = 2.4;
@@ -435,12 +637,32 @@ const loft: Place = {
     card(q, bench, c.body, 14);
     inside(q, bench, () => marks(q, r, [0, 812, 1000, 9], 60, c.lit, 0.7, LEVEL, 50, 2));
     shears(q, c, 352, 806, 62, 1.35);
-    for (const [x, s, a] of [[612, 24, 0.5], [652, 17, 2.7], [700, 28, 1.7]] as const) card(q, () => spare(q, x, 812 - s * 0.7, s, a), mix(c.body, c.lit, 0.3), 5);
+    for (const [x, s, a] of [
+      [612, 24, 0.5],
+      [652, 17, 2.7],
+      [700, 28, 1.7],
+    ] as const)
+      card(q, () => spare(q, x, 812 - s * 0.7, s, a), mix(c.body, c.lit, 0.3), 5);
     // A square sheet, with one of those cut out of it.
-    card(q, () => {
-      cut(q, [[428, 812], [436, 738], [512, 744], [506, 812]], 1.4, 9);
-      spare(q, 471, 780, 24, -1.4);
-    }, mix(c.body, c.lit, 0.4), 7);
+    card(
+      q,
+      () => {
+        cut(
+          q,
+          [
+            [428, 812],
+            [436, 738],
+            [512, 744],
+            [506, 812],
+          ],
+          1.4,
+          9
+        );
+        spare(q, 471, 780, 24, -1.4);
+      },
+      mix(c.body, c.lit, 0.4),
+      7
+    );
   },
   near(q, c, r) {
     beam(q, r, c, 34, -40, 34, 1050, 96);
@@ -464,15 +686,37 @@ const roofs: Place = {
   drift: { deep: 4 },
   deep: HIGH,
   far(q, c, r) {
-    for (const [x, y, w] of [[-20, 600, 130], [96, 520, 104], [330, 610, 120], [470, 540, 96], [580, 480, 110], [712, 560, 120], [850, 420, 170]] as const) {
-      const block = () => cut(q, [[x, y], [x + w / 2, y - w * 0.7], [x + w, y], [x + w, 1060], [x, 1060]], 2, x);
+    for (const [x, y, w] of [
+      [-20, 600, 130],
+      [96, 520, 104],
+      [330, 610, 120],
+      [470, 540, 96],
+      [580, 480, 110],
+      [712, 560, 120],
+      [850, 420, 170],
+    ] as const) {
+      const block = () =>
+        cut(
+          q,
+          [
+            [x, y],
+            [x + w / 2, y - w * 0.7],
+            [x + w, y],
+            [x + w, 1060],
+            [x, 1060],
+          ],
+          2,
+          x
+        );
       card(q, block, c.body, 12);
       inside(q, block, () => {
         round(q, r, c, x, y - w, w, 700);
-        for (let j = 0; j < 7; j++) for (let i = 0; i < 3; i++) if (r() < 0.5) {
-          q.fillStyle = css(r() < 0.6 ? c.glow : c.dim, 0.25 + r() * 0.3);
-          q.fillRect(x + w * (0.16 + i * 0.27), y + 26 + j * 48, w * 0.14, 18);
-        }
+        for (let j = 0; j < 7; j++)
+          for (let i = 0; i < 3; i++)
+            if (r() < 0.5) {
+              q.fillStyle = css(r() < 0.6 ? c.glow : c.dim, 0.25 + r() * 0.3);
+              q.fillRect(x + w * (0.16 + i * 0.27), y + 26 + j * 48, w * 0.14, 18);
+            }
       });
     }
   },
@@ -494,20 +738,49 @@ const roofs: Place = {
         }
       });
     };
-    for (const [x, y, w, h] of [[66, 640, 54, 180], [872, 560, 58, 160]] as const) {
+    for (const [x, y, w, h] of [
+      [66, 640, 54, 180],
+      [872, 560, 58, 160],
+    ] as const) {
       const stack = () => cut(q, box(x, y, w, h), 2, x);
       card(q, stack, c.body, 14);
       inside(q, stack, () => round(q, r, c, x, y, w, h));
       card(q, () => cut(q, box(x - 8, y - 10, w + 16, 18), 1.6, x + 3), mix(c.body, c.lit, 0.3), 8);
     }
-    roof([[-60, 800], [220, 720], [520, 1060], [-60, 1060]], 3);
-    roof([[360, 1060], [680, 800], [1060, 660], [1060, 1060]], 9);
+    roof(
+      [
+        [-60, 800],
+        [220, 720],
+        [520, 1060],
+        [-60, 1060],
+      ],
+      3
+    );
+    roof(
+      [
+        [360, 1060],
+        [680, 800],
+        [1060, 660],
+        [1060, 1060],
+      ],
+      9
+    );
     // Put out by the chimney, as you would.
     flats(q, c, 128, 752, 74, 3, 1);
   },
   near(q, c, r) {
     const eave = (x: number, way: number) => {
-      const trace = () => cut(q, [[x, 560], [x + way * 150, 1060], [x, 1060]], 3, x + 2);
+      const trace = () =>
+        cut(
+          q,
+          [
+            [x, 560],
+            [x + way * 150, 1060],
+            [x, 1060],
+          ],
+          3,
+          x + 2
+        );
       card(q, trace, c.body, 20);
       inside(q, trace, () => marks(q, r, [way > 0 ? x : x - 200, 560, 200, 500], 70, c.lit, 0.35, () => (way > 0 ? 1.2 : 1.94), 50, 3));
     };
@@ -559,10 +832,21 @@ const ruins: Place = {
     }
   },
   front(q, c, r) {
-    for (const [x, l] of [[60, 60], [110, 100], [780, 50], [830, 90]] as const) vine(q, r, c, x, 24, l, 26);
+    for (const [x, l] of [
+      [60, 60],
+      [110, 100],
+      [780, 50],
+      [830, 90],
+    ] as const)
+      vine(q, r, c, x, 24, l, 26);
   },
   close(q, c, r) {
-    for (const [x, l] of [[240, 90], [310, 130], [380, 80]] as const) vine(q, r, { ...c, lit: c.body }, x, 0, l, 60);
+    for (const [x, l] of [
+      [240, 90],
+      [310, 130],
+      [380, 80],
+    ] as const)
+      vine(q, r, { ...c, lit: c.body }, x, 0, l, 60);
   },
   marks: [
     {
@@ -576,7 +860,23 @@ const ruins: Place = {
       paint(q, c, r) {
         const [x, y, R] = [200, 170, 112];
         const body = () => him(q, x, y, R, 3, 0, [1.7, 3.1]);
-        card(q, () => cut(q, [[x - 26, y + 80], [x + 26, y + 80], [x + 36, PLINTH], [x - 36, PLINTH]], 2, 3), c.body, 8);
+        card(
+          q,
+          () =>
+            cut(
+              q,
+              [
+                [x - 26, y + 80],
+                [x + 26, y + 80],
+                [x + 36, PLINTH],
+                [x - 36, PLINTH],
+              ],
+              2,
+              3
+            ),
+          c.body,
+          8
+        );
         card(q, body, c.body, 14);
         inside(q, body, () => round(q, r, c, x - R, y - R, R * 2, R * 2));
         q.fillStyle = css(c.dim);
@@ -601,12 +901,42 @@ const ruins: Place = {
       w: 380,
       h: 300,
       paint(q, c, r) {
-        const wall = () => cut(q, [[10, 300], [16, 70], [90, 52], [150, 84], [260, 40], [362, 66], [370, 300]], 3, 7);
+        const wall = () =>
+          cut(
+            q,
+            [
+              [10, 300],
+              [16, 70],
+              [90, 52],
+              [150, 84],
+              [260, 40],
+              [362, 66],
+              [370, 300],
+            ],
+            3,
+            7
+          );
         card(q, wall, c.body, 14);
         inside(q, wall, () => marks(q, r, [0, 40, 380, 260], 60, c.dim, 0.5, LEVEL, 40, 3));
         for (const i of [0, 1, 2]) {
           const x = 84 + i * 104;
-          card(q, () => cut(q, [[x - 36, 118], [x + 36, 116 + i * 2], [x + 35, 204], [x - 34 + i * 8, 208]], 1.2, i), mix(c.body, c.lit, 0.24 + i * 0.16), 5);
+          card(
+            q,
+            () =>
+              cut(
+                q,
+                [
+                  [x - 36, 118],
+                  [x + 36, 116 + i * 2],
+                  [x + 35, 204],
+                  [x - 34 + i * 8, 208],
+                ],
+                1.2,
+                i
+              ),
+            mix(c.body, c.lit, 0.24 + i * 0.16),
+            5
+          );
           q.fillStyle = css(c.dim, 0.7);
           q.beginPath();
           him(q, x, 162, 31, i);
@@ -628,7 +958,14 @@ const street: Place = {
   mid(q, c, r) {
     const f = ridge(q, r, c, 800, 24, 1.1, 14);
     // They were all home once.
-    for (const [x, s] of [[60, 84], [176, 70], [560, 92], [690, 74], [800, 84]] as const) house(q, r, c, x, f(x) + 8, s, 0);
+    for (const [x, s] of [
+      [60, 84],
+      [176, 70],
+      [560, 92],
+      [690, 74],
+      [800, 84],
+    ] as const)
+      house(q, r, c, x, f(x) + 8, s, 0);
     for (const x of [320, 480]) tree(q, r, c, x, f(x) + 8, 84);
   },
   marks: [
@@ -644,7 +981,23 @@ const street: Place = {
         const shop = () => cut(q, box(50, 110, 250, 240), 2, 3);
         card(q, shop, c.body, 14);
         inside(q, shop, () => round(q, r, c, 50, 110, 250, 240));
-        card(q, () => cut(q, [[26, 114], [66, 50], [284, 50], [324, 114]], 2, 6), c.dim, 8);
+        card(
+          q,
+          () =>
+            cut(
+              q,
+              [
+                [26, 114],
+                [66, 50],
+                [284, 50],
+                [324, 114],
+              ],
+              2,
+              6
+            ),
+          c.dim,
+          8
+        );
         q.fillStyle = css(c.glow, 0.24);
         q.fillRect(74, 170, 136, 92);
         q.fillStyle = css(c.dim);
@@ -654,7 +1007,25 @@ const street: Place = {
           q.fill();
         }
         q.fillRect(236, 186, 44, 164);
-        for (let i = 0; i < 9; i++) card(q, () => cut(q, [[60 + i * 26, 130], [86 + i * 26, 130], [86 + i * 26, 154], [73 + i * 26, 164], [60 + i * 26, 154]], 0.8, i), mix(c.body, c.lit, i % 2 ? 0.7 : 0.1), 4);
+        for (let i = 0; i < 9; i++)
+          card(
+            q,
+            () =>
+              cut(
+                q,
+                [
+                  [60 + i * 26, 130],
+                  [86 + i * 26, 130],
+                  [86 + i * 26, 154],
+                  [73 + i * 26, 164],
+                  [60 + i * 26, 154],
+                ],
+                0.8,
+                i
+              ),
+            mix(c.body, c.lit, i % 2 ? 0.7 : 0.1),
+            4
+          );
       },
     },
   ],
@@ -669,8 +1040,14 @@ const thicket: Place = {
   },
   far(q, c, r) {
     // Trees that gave up.
-    for (const [x, s] of [[70, 1.1], [250, 0.7], [770, 0.8], [940, 1.15]] as const) {
-      for (let i = 0; i < 6; i++) briar(q, r, c, x + (i - 3) * 6, 860, -Math.PI / 2 + (i - 2.5) * 0.22, 520 * s * (0.7 + r() * 0.4), 18 * s, (r() - 0.5) * 1.6);
+    for (const [x, s] of [
+      [70, 1.1],
+      [250, 0.7],
+      [770, 0.8],
+      [940, 1.15],
+    ] as const) {
+      for (let i = 0; i < 6; i++)
+        briar(q, r, c, x + (i - 3) * 6, 860, -Math.PI / 2 + (i - 2.5) * 0.22, 520 * s * (0.7 + r() * 0.4), 18 * s, (r() - 0.5) * 1.6);
     }
     ridge(q, r, c, 760, 26, 2.6, 12);
     house(q, r, c, 470, 756, 56, 0);
@@ -734,7 +1111,8 @@ function cliffs(q: Ctx, c: Tones, r: Rand, reaches: readonly (readonly [number, 
       const at = (x: number) => (way > 0 ? x : SIZE - x);
       const pts: Pt[] = [[at(-60), -40]];
       const n = 13;
-      for (let i = 0; i <= n; i++) pts.push([at(Math.max(30, reach + wander(i * 0.9 + reach + way * 3) * 74 * rough + (i % 2 ? 14 : -12))), -40 + (i / n) * 1120]);
+      for (let i = 0; i <= n; i++)
+        pts.push([at(Math.max(30, reach + wander(i * 0.9 + reach + way * 3) * 74 * rough + (i % 2 ? 14 : -12))), -40 + (i / n) * 1120]);
       pts.push([at(-60), 1080]);
       const trace = () => cut(q, pts, 4, reach + way);
       card(q, trace, tone.body, 24);
@@ -752,21 +1130,23 @@ function cliffs(q: Ctx, c: Tones, r: Rand, reaches: readonly (readonly [number, 
 }
 
 /** A sheet with a hole in it the shape of him. */
-const holed = (fight: number, R: number, a: number, worn = 90): Paint => (q, c, r) => {
-  const [x, y] = [500, 440];
-  const trace = () => {
-    cut(q, box(-60, -60, 1120, 1160), 0, 1);
-    him(q, x, y, R, fight, a);
+const holed =
+  (fight: number, R: number, a: number, worn = 90): Paint =>
+  (q, c, r) => {
+    const [x, y] = [500, 440];
+    const trace = () => {
+      cut(q, box(-60, -60, 1120, 1160), 0, 1);
+      him(q, x, y, R, fight, a);
+    };
+    card(q, trace, c.body, 26);
+    inside(q, trace, () => marks(q, r, [0, 0, 1000, 1030], worn, c.lit, 0.3, (px, py) => Math.atan2(py - y, px - x), 40, 2));
+    // The knife went over twice.
+    q.strokeStyle = css(c.lit, 0.5);
+    q.lineWidth = 2;
+    q.beginPath();
+    him(q, x, y, R + 13, fight, a);
+    q.stroke();
   };
-  card(q, trace, c.body, 26);
-  inside(q, trace, () => marks(q, r, [0, 0, 1000, 1030], worn, c.lit, 0.3, (px, py) => Math.atan2(py - y, px - x), 40, 2));
-  // The knife went over twice.
-  q.strokeStyle = css(c.lit, 0.5);
-  q.lineWidth = 2;
-  q.beginPath();
-  him(q, x, y, R + 13, fight, a);
-  q.stroke();
-};
 
 /** And the same again with nothing left in it: only him, and him, and him, all the way in. */
 const nowhere: Place = {

@@ -27,12 +27,17 @@ for (const { on, axis, way } of CELLS) {
 /** The six sides of a cube, each the right way round from outside. */
 const SIDES: readonly V3[][] = [0, 1, 2].flatMap((axis) =>
   [-1, 1].map((way) =>
-    [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]): V3 => {
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([a, b]): V3 => {
       const p = [0, 0, 0];
       [p[axis], p[(axis + 1) % 3], p[(axis + 2) % 3]] = [way, a * -way, b];
       return p as unknown as V3;
-    }),
-  ),
+    })
+  )
 );
 
 /** Turned about the side it shares with the one it is joined to, as an edge does about a corner; and so is that one, and so on. */
@@ -83,7 +88,7 @@ function cross(ctx: Ctx, g: Game, h: Hypercube): void {
           if (i) p[axis] -= way * (c[axis] * way + 1) * HALF * (1 - out);
           const [x, y, z] = flatten(turnedIn(p, i, bend));
           return turned([x + shiver(i, 1) * 16, y + shiver(i, 2) * 16, z], [0, 1, 0], yaw);
-        }),
+        })
       );
   });
   ctx.save();
@@ -114,7 +119,9 @@ function put(ctx: Ctx, g: Game, all: readonly V3[][], calm: number, sealed = fal
 }
 
 const CORNERS: readonly V4[] = Array.from({ length: 16 }, (_, i): V4 => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, i & 8 ? 1 : -1]);
-const EDGES: readonly [number, number][] = CORNERS.flatMap((_, i) => [1, 2, 4, 8].filter((b) => !(i & b)).map((b): [number, number] => [i, i | b]));
+const EDGES: readonly [number, number][] = CORNERS.flatMap((_, i) =>
+  [1, 2, 4, 8].filter((b) => !(i & b)).map((b): [number, number] => [i, i | b])
+);
 
 /** The thing itself: sixteen corners and thirty-two edges, all the same length, turning two ways at once. */
 function tesseract(ctx: Ctx, g: Game, h: Hypercube): void {
@@ -153,8 +160,14 @@ function tesseract(ctx: Ctx, g: Game, h: Hypercube): void {
 
 /** Where they end up: across, up, over on its side, and how far its lid has come undone. */
 const PILE: readonly (readonly [number, number, number, number])[] = [
-  [-62, -22, -0.5, 0.9], [58, -30, 0.42, 0.5], [-24, -58, 0.12, 0.2], [26, -66, -0.22, 1],
-  [-78, -58, -0.9, 0.15], [82, -64, 0.95, 0.8], [2, -104, 0.5, 0.35], [-40, -96, -0.35, 0.7],
+  [-62, -22, -0.5, 0.9],
+  [58, -30, 0.42, 0.5],
+  [-24, -58, 0.12, 0.2],
+  [26, -66, -0.22, 1],
+  [-78, -58, -0.9, 0.15],
+  [82, -64, 0.95, 0.8],
+  [2, -104, 0.5, 0.35],
+  [-40, -96, -0.35, 0.7],
 ];
 
 /** All of them where they have come to rest, drawn once. */
@@ -197,9 +210,14 @@ function boxes(ctx: Ctx, g: Game, h: Hypercube, kx: number, ky: number): void {
     // Every one of them comes a little open when it lands.
     const lid = 1 - slack * u;
     const bends = [1.57 - 0.3 * slack * u, 1.57, 1.57 - 0.5 * slack * u, 1.57, 1.57 * lid];
-    const faces = fold(NETS.cube, bends).map((f) => f.map(([x, y, z]): V3 => turned([(x * EDGE) / 64, ((y + 32) * EDGE) / 64, (z * EDGE) / 64], [0, 0, 1], spin)));
+    const faces = fold(NETS.cube, bends).map((f) =>
+      f.map(([x, y, z]): V3 => turned([(x * EDGE) / 64, ((y + 32) * EDGE) / 64, (z * EDGE) / 64], [0, 0, 1], spin))
+    );
     ctx.save();
-    ctx.translate(lerp(cx, kx + px, u) + off * Math.sign(px) * 150, lerp(cy, ky + py - 8, u * u) - Math.sin(off * Math.PI) * 30 + off * 330);
+    ctx.translate(
+      lerp(cx, kx + px, u) + off * Math.sign(px) * 150,
+      lerp(cy, ky + py - 8, u * u) - Math.sin(off * Math.PI) * 30 + off * 330
+    );
     ctx.globalAlpha = 1 - clamp(h.off * 1.3 - 0.3);
     put(ctx, g, faces, 0.55 * u);
     ctx.restore();

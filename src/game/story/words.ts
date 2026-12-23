@@ -20,13 +20,25 @@ export const RETURNS: readonly (readonly [string, string])[] = [
 ];
 
 /** Beaten, he stops where he is. One for each act. */
-export const LISTENS = ["I know that song.", "Don't play that here.", "Then farther.", "How does it end?", "Stand less straight. Please.", "No. No, no."] as const;
+export const LISTENS = [
+  "I know that song.",
+  "Don't play that here.",
+  "Then farther.",
+  "How does it end?",
+  "Stand less straight. Please.",
+  "No. No, no.",
+] as const;
 
 /** On the first fall in a fight, and then every third. By corner, in order, carrying on from wherever he had got to last time. */
 export const AFTER_FALL = [
   ["Count your sides. Four.", "Plain things break plainly.", "Grow a side. It only hurts once."],
   ["Seven, and you brought four.", "Why do you keep standing up?", "I used to lie flat. I miss that."],
-  ["Nothing can reach me here.", "Nine was enough. I didn't stop.", "You could go home. It's one corner on.", "I forget what they were for."],
+  [
+    "Nothing can reach me here.",
+    "Nine was enough. I didn't stop.",
+    "You could go home. It's one corner on.",
+    "I forget what they were for.",
+  ],
 ] as const;
 
 export const FOUR = "Four.";

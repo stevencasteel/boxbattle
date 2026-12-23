@@ -133,7 +133,8 @@ function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
       const n = Math.round((s.w - 6) / w);
       const each = (s.w - 6) / n;
       ctx.lineTo(s.x + 3, y + drop - 7 + dy);
-      for (let k = 0; k < n; k++) ctx.quadraticCurveTo(s.x + 3 + (k + 0.5) * each, y + drop + 9 + dy, s.x + 3 + (k + 1) * each, y + drop - 7 + dy);
+      for (let k = 0; k < n; k++)
+        ctx.quadraticCurveTo(s.x + 3 + (k + 0.5) * each, y + drop + 9 + dy, s.x + 3 + (k + 1) * each, y + drop - 7 + dy);
       ctx.lineTo(s.x + s.w - 3, y + 8);
       ctx.closePath();
     };
@@ -191,7 +192,10 @@ function sheet(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
   ctx.fill("evenodd");
   lip(ctx, th.edge, s.x, y, s.w);
   // Curled a little where something has been through it.
-  for (const [x, d] of [[s.x, 1], [s.x + s.w, -1]] as const) {
+  for (const [x, d] of [
+    [s.x, 1],
+    [s.x + s.w, -1],
+  ] as const) {
     if (x < L + 4 || x > R - 4) continue;
     ctx.beginPath();
     ctx.moveTo(x + d * 16, y + 3);
@@ -264,7 +268,8 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
         over(ctx, "shade", isDay(th) ? 0.07 : 0.32);
         ctx.fillStyle = css(mix(th.slab, INK, 0.5), isDay(th) ? 0.2 : 0.5);
         ctx.beginPath();
-        for (let i = 0; i < s.w / 30; i++) gouge(ctx, s.x + 8 + hash(i + s.id.charCodeAt(0)) * (s.w - 60), y + 14 + hash(i * 2.3) * 30, 0, 26 + hash(i * 3.1) * 34, 2.2, 2);
+        for (let i = 0; i < s.w / 30; i++)
+          gouge(ctx, s.x + 8 + hash(i + s.id.charCodeAt(0)) * (s.w - 60), y + 14 + hash(i * 2.3) * 30, 0, 26 + hash(i * 3.1) * 34, 2.2, 2);
         ctx.fill();
       } else if (s.w > 30) {
         ctx.beginPath();
@@ -274,7 +279,8 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
     }
     lip(ctx, th.edge, s.x, y, s.w);
   }
-  if (lock?.opens && lock.at && !g.arena.opened.has(lock.opens) && seen(v, lock.at.x - 90, lock.at.y - 90, 180, 180)) ring(ctx, g, lock.at.x, lock.at.y, lock.ward, 42);
+  if (lock?.opens && lock.at && !g.arena.opened.has(lock.opens) && seen(v, lock.at.x - 90, lock.at.y - 90, 180, 180))
+    ring(ctx, g, lock.at.x, lock.at.y, lock.ward, 42);
 }
 
 /** Stuck? This is the way: your own arc from one thing to the next, in your colour. */
@@ -290,7 +296,7 @@ export function trail(ctx: Ctx, g: Game, v: View): void {
     for (let k = 1; k < 9; k++) {
       const t = k / 9;
       // They run along it, so you can see which way.
-      const near = 1 - Math.abs((((g.time * 1.1 - i - t) % 3) + 3) % 3 - 0.5);
+      const near = 1 - Math.abs(((((g.time * 1.1 - i - t) % 3) + 3) % 3) - 0.5);
       disc(ctx, lerp(a.x, b.x, t), lerp(a.y, b.y, t) - 58 - 4 * rise * t * (1 - t), 3 + 2.5 * Math.max(0, near));
       ctx.fill();
     }

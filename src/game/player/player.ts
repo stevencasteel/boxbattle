@@ -363,7 +363,8 @@ export class Player {
       else this.squash(0.86, 1.2);
       audio.swing();
     }
-    if (this.swing && !this.swing.hit && this.swing.t <= P.swingTime) this.swing.hit = this.g.strike(this.reach(this.swing.dir, this.swing.face), this.swing.dir);
+    if (this.swing && !this.swing.hit && this.swing.t <= P.swingTime)
+      this.swing.hit = this.g.strike(this.reach(this.swing.dir, this.swing.face), this.swing.dir);
   }
 
   reach(dir: Dir, face: number): Box {
@@ -543,7 +544,8 @@ export class Player {
     else if (!this.onWall) want = Math.max(-0.2, Math.min(0.2, this.vx * 0.0005));
     this.lean += (want - this.lean) * Math.min(1, 16 * dt);
     if (this.ground && ax * this.vx < -80 && Math.random() < 0.4) g.dust(this.x + Math.sign(this.vx) * 16, this.y + 20, 1);
-    if (this.onWall && this.vy > 40 && Math.random() < 0.2) g.fx.burst(this.x + this.onWall * 20, this.y - 14, 1, g.theme.slab, 90, -Math.PI / 2, 0.6, 300);
+    if (this.onWall && this.vy > 40 && Math.random() < 0.2)
+      g.fx.burst(this.x + this.onWall * 20, this.y - 14, 1, g.theme.slab, 90, -Math.PI / 2, 0.6, 300);
 
     if (this.roll) {
       this.roll += this.rollV * 17 * dt;
@@ -559,7 +561,7 @@ export class Player {
     if (this.swing) [lx, ly] = this.swing.dir === "side" ? [this.face, 0] : [this.face * 0.4, this.swing.dir === "up" ? -1 : 1];
     this.eyeing = Math.max(0, this.eyeing - dt);
     if (this.eyeing > 0) [lx, ly] = [this.eyeX, this.eyeY];
-    const at = this.eyeing > 0 ? null : g.gaze ?? (this.idle > 0.5 ? g.focus : null);
+    const at = this.eyeing > 0 ? null : (g.gaze ?? (this.idle > 0.5 ? g.focus : null));
     if (at) {
       const d = Math.hypot(at.x - this.x, at.y - this.y) || 1;
       lx = (at.x - this.x) / d;
@@ -592,7 +594,12 @@ export class Player {
     const k = 1 - Math.exp(-14 * dt);
     this.tipX += (Math.max(-6, Math.min(6, -this.vx * 0.012 - this.lookX * 1.4)) - this.tipX) * k;
     this.tipY += (Math.max(-2, Math.min(5, 3 - this.vy * 0.006)) - this.tipY) * k;
-    const up = this.dashT > 0 ? 1 : this.ground ? 0.1 + 0.05 * Math.sin(this.idle * 1.3) : Math.min(0.85, 0.12 + Math.max(0, this.vy) / 900 + Math.abs(this.vx) / 2600);
+    const up =
+      this.dashT > 0
+        ? 1
+        : this.ground
+          ? 0.1 + 0.05 * Math.sin(this.idle * 1.3)
+          : Math.min(0.85, 0.12 + Math.max(0, this.vy) / 900 + Math.abs(this.vx) / 2600);
     this.earV += ((up - this.ear) * 300 - this.earV * 13) * dt;
     this.ear = Math.max(0, Math.min(1.1, this.ear + this.earV * dt));
   }
@@ -638,7 +645,8 @@ export class Player {
     if (this.vy < 0) {
       for (const s of slabs) {
         const under = s.y + s.h;
-        if (s.solid && this.x + h - 2 > s.x && this.x - h + 2 < s.x + s.w && wasHead >= under - 4 && this.y - h < under) roof = Math.max(roof, under);
+        if (s.solid && this.x + h - 2 > s.x && this.x - h + 2 < s.x + s.w && wasHead >= under - 4 && this.y - h < under)
+          roof = Math.max(roof, under);
       }
     }
     if (this.y - h < roof && roof > t) {

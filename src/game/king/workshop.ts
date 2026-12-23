@@ -297,7 +297,17 @@ export class Workshop {
     const { x, y } = this.fitted(b);
     const out = b.x < 500 ? -1 : 1;
     if (this.rejects.length > 7) this.rejects.shift();
-    this.rejects.push({ what: this.holding, x, y, vx: out * (b.catches ? -40 - Math.random() * 90 : 62 + Math.random() * 30), vy: -330, a: 0, va: out * (3 + Math.random() * 3), stop: b.catches ?? Infinity, stuck: false });
+    this.rejects.push({
+      what: this.holding,
+      x,
+      y,
+      vx: out * (b.catches ? -40 - Math.random() * 90 : 62 + Math.random() * 30),
+      vy: -330,
+      a: 0,
+      va: out * (3 + Math.random() * 3),
+      stop: b.catches ?? Infinity,
+      stuck: false,
+    });
   }
 
   /** Where on him the thing he is trying goes. */

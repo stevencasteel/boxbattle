@@ -32,13 +32,14 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const toggle = () => setPanel((p) => {
-      const next: Panel = p === "none" ? "pause" : "none";
-      game.setPaused(next !== "none");
-      if (next === "none") audio.resume();
-      else audio.suspend();
-      return next;
-    });
+    const toggle = () =>
+      setPanel((p) => {
+        const next: Panel = p === "none" ? "pause" : "none";
+        game.setPaused(next !== "none");
+        if (next === "none") audio.resume();
+        else audio.suspend();
+        return next;
+      });
     const key = (e: KeyboardEvent) => {
       audio.unlock();
       if (e.code === "Escape" || (e.code === "KeyP" && !game.paused)) {
@@ -136,7 +137,12 @@ function Title() {
       {KEYS.map(({ name, actions, pad: button }) => {
         const caps = pad ? [button] : actions.map((a) => keyName(save.bindings[a][0]));
         return (
-          <span key={name} role="img" aria-label={`${name}: ${caps.join(", ")}`} className={actions.some((a) => used.split(",").includes(a)) ? "used" : ""}>
+          <span
+            key={name}
+            role="img"
+            aria-label={`${name}: ${caps.join(", ")}`}
+            className={actions.some((a) => used.split(",").includes(a)) ? "used" : ""}
+          >
             {caps.map((c) => (
               <kbd key={c}>{c}</kbd>
             ))}

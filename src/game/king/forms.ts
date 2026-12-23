@@ -69,7 +69,13 @@ const corner = (a: number, reach: number, sheet: number): LimbShape => ({ a, roo
 const point = (a: number, root: number, reach: number, wide: number, lean = 0): LimbShape => ({ a, root, reach, wide, lean });
 
 /** Ten of them, and the crooked one where the eleventh would be. */
-const ring = (root: number, wide: number, lean: number, reach: (i: number) => number, off: (i: number) => number = () => 0): LimbShape[] => [
+const ring = (
+  root: number,
+  wide: number,
+  lean: number,
+  reach: (i: number) => number,
+  off: (i: number) => number = () => 0
+): LimbShape[] => [
   ...Array.from({ length: 10 }, (_, i) => point(CROOKED.a + ((i + 1) / 11) * TAU + off(i), root, reach(i), wide, lean)),
   { ...CROOKED, root: 0.88, reach: 1.48 },
 ];
@@ -94,7 +100,15 @@ export const FORMS: readonly Form[] = [
     material: "paint",
     carry: "lop",
     idle: 0.7,
-    limbs: [corner(-2.33, 1.13, 0), corner(-0.8, 1.17, 0), corner(0.77, 1.13, 0), corner(2.38, 1.17, 0), point(0.14, 0.74, 1.5, 1.12, 0.06), point(2.95, 0.78, 1.3, 0.56, -0.2), CROOKED],
+    limbs: [
+      corner(-2.33, 1.13, 0),
+      corner(-0.8, 1.17, 0),
+      corner(0.77, 1.13, 0),
+      corner(2.38, 1.17, 0),
+      point(0.14, 0.74, 1.5, 1.12, 0.06),
+      point(2.95, 0.78, 1.3, 0.56, -0.2),
+      CROOKED,
+    ],
     sheets: [{ a: 0, corners: [0, 1, 2, 3] }],
     inner: 0.78,
     fixing: { pull: 170, damp: 8, drag: 1 },
@@ -106,8 +120,19 @@ export const FORMS: readonly Form[] = [
     carry: "roll",
     idle: 0.3,
     // Two squares, one across the other. One corner of the second tore off, and he taped the old point over the next.
-    limbs: [corner(-2.33, 1.17, 0), corner(-0.8, 1.2, 0), corner(0.77, 1.17, 0), corner(2.38, 1.2, 0), corner(0.02, 1.3, 1), corner(1.63, 1.27, 1), CROOKED],
-    sheets: [{ a: 0, corners: [0, 1, 2, 3] }, { a: 0.8, corners: [null, 4, 5, null] }],
+    limbs: [
+      corner(-2.33, 1.17, 0),
+      corner(-0.8, 1.2, 0),
+      corner(0.77, 1.17, 0),
+      corner(2.38, 1.2, 0),
+      corner(0.02, 1.3, 1),
+      corner(1.63, 1.27, 1),
+      CROOKED,
+    ],
+    sheets: [
+      { a: 0, corners: [0, 1, 2, 3] },
+      { a: 0.8, corners: [null, 4, 5, null] },
+    ],
     inner: 0.8,
     fixing: { pull: 230, damp: 10, drag: 0.6 },
     bits: [hex("#a4a9b6"), hex("#6d6c80"), hex("#b5573b"), hex("#dfe2e8")],
@@ -128,7 +153,13 @@ export const FORMS: readonly Form[] = [
     material: "creep",
     carry: "turn",
     idle: 0.5,
-    limbs: ring(0.72, 0.48, 0, (i) => [1.47, 1.29, 1.41, 1.5, 1.27, 1.45, 1.33, 1.5, 1.29, 1.43][i], (i) => [0.03, -0.05, 0.04, -0.02, 0.05, -0.04, 0.02, 0.04, -0.05, 0.02][i]),
+    limbs: ring(
+      0.72,
+      0.48,
+      0,
+      (i) => [1.47, 1.29, 1.41, 1.5, 1.27, 1.45, 1.33, 1.5, 1.29, 1.43][i],
+      (i) => [0.03, -0.05, 0.04, -0.02, 0.05, -0.04, 0.02, 0.04, -0.05, 0.02][i]
+    ),
     sheets: [],
     inner: 0.84,
     fixing: { pull: 520, damp: 16, drag: 0.25 },
@@ -160,7 +191,12 @@ export function outline(index: number, n = 132): [number, number][] {
       edges.push([x, y, u, v]);
     });
   const at = (a: number, d: number): [number, number] => [Math.cos(a) * d, Math.sin(a) * d];
-  for (const s of f.sheets) add(s.corners.flatMap((l, j): [number, number][] => (l === null ? [-0.3, 0.3].map((o) => at(cornerAt(s, j) + o, 0.94)) : [at(f.limbs[l].a, f.limbs[l].reach)])));
+  for (const s of f.sheets)
+    add(
+      s.corners.flatMap((l, j): [number, number][] =>
+        l === null ? [-0.3, 0.3].map((o) => at(cornerAt(s, j) + o, 0.94)) : [at(f.limbs[l].a, f.limbs[l].reach)]
+      )
+    );
   if (!f.sheets.length) add(Array.from({ length: 44 }, (_, i) => at((i / 44) * TAU, Math.max(0.7, f.inner))));
   for (const l of f.limbs) {
     if (l.sheet !== undefined) continue;
@@ -168,7 +204,12 @@ export function outline(index: number, n = 132): [number, number][] {
     const [c, s] = at(l.a + l.lean, 1);
     const w = l.wide / 2;
     const waist = f.material === "glass" && l.root < 0.5 ? 0.42 : 0;
-    add([[x + s * w + c * waist, y - c * w + s * waist], [x + c * (l.reach - l.root), y + s * (l.reach - l.root)], [x - s * w + c * waist, y + c * w + s * waist], [x * 0.4, y * 0.4]]);
+    add([
+      [x + s * w + c * waist, y - c * w + s * waist],
+      [x + c * (l.reach - l.root), y + s * (l.reach - l.root)],
+      [x - s * w + c * waist, y + c * w + s * waist],
+      [x * 0.4, y * 0.4],
+    ]);
   }
   /** As far as you can go that way before you are off him. */
   const far = (a: number): number => {
@@ -185,6 +226,9 @@ export function outline(index: number, n = 132): [number, number][] {
     return best;
   };
   // Every tip exactly, and the rest evenly.
-  const ways = [...Array.from({ length: n }, (_, i) => (i / n) * TAU - Math.PI), ...edges.flatMap(([x, y]) => [Math.atan2(y, x) - 1e-4, Math.atan2(y, x), Math.atan2(y, x) + 1e-4])].sort((a, b) => a - b);
+  const ways = [
+    ...Array.from({ length: n }, (_, i) => (i / n) * TAU - Math.PI),
+    ...edges.flatMap(([x, y]) => [Math.atan2(y, x) - 1e-4, Math.atan2(y, x), Math.atan2(y, x) + 1e-4]),
+  ].sort((a, b) => a - b);
   return ways.map((a) => at(a, far(a)));
 }

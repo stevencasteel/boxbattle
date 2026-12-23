@@ -130,7 +130,10 @@ function lean(f: Minion, i: number): number {
 
 export function foe(ctx: Ctx, g: Game, f: Minion, alpha: number): void {
   // The first of them lays out what any of them is about to do, so that nobody is underneath it.
-  if (f === g.minions[0]) for (const o of g.minions) if (o.tell > 0 && o.path.length) lane(ctx, g, { pts: straightUp(o) ? o.path.slice(0, 11) : o.path, w: o.wide }, o.tell, o.tell >= LOCK);
+  if (f === g.minions[0])
+    for (const o of g.minions)
+      if (o.tell > 0 && o.path.length)
+        lane(ctx, g, { pts: straightUp(o) ? o.path.slice(0, 11) : o.path, w: o.wide }, o.tell, o.tell >= LOCK);
   const spots = bodies(f);
   const color = f.flash > 0 ? BONE : RED;
   const gap = mix(g.theme.field, g.theme.wall, 0.6);
@@ -138,7 +141,14 @@ export function foe(ctx: Ctx, g: Game, f: Minion, alpha: number): void {
   if (f.age < BIRTH) {
     const u = 1 - clamp((f.age - 0.12) / (BIRTH - 0.2));
     // Falling, and turning over as it goes, and it can see what is coming.
-    unfolding(ctx, SHEETS[f.kind], pose(f, 1), f.x + lag[0], f.y + lag[1], { u, size: SIZES[f.kind] * lerp(1, 0.6, easeOut(u)), spin: u * 4 * f.way, gap, scared: true, look: [f.homeX > f.x ? 0.6 : -0.6, 0.5] });
+    unfolding(ctx, SHEETS[f.kind], pose(f, 1), f.x + lag[0], f.y + lag[1], {
+      u,
+      size: SIZES[f.kind] * lerp(1, 0.6, easeOut(u)),
+      spin: u * 4 * f.way,
+      gap,
+      scared: true,
+      look: [f.homeX > f.x ? 0.6 : -0.6, 0.5],
+    });
     return;
   }
   spots.forEach(([x0, y0], i) => {
@@ -231,12 +241,25 @@ const FACES: Record<Kind, Paint> = {
   dart(ctx, f, at, look) {
     const [a, b] = [at[0], at[2]];
     const s = SIZES.dart;
-    bead(ctx, lerp(a[0], b[0], 0.95) * s, (lerp(a[1], b[1], 0.95) - 0.06) * s, 5.2, look, f.mode === 1 ? 0.62 : f.mode === 2 ? 1.1 : blinks(f), mood(f), f.mode ? 0.28 * f.way : 0);
+    bead(
+      ctx,
+      lerp(a[0], b[0], 0.95) * s,
+      (lerp(a[1], b[1], 0.95) - 0.06) * s,
+      5.2,
+      look,
+      f.mode === 1 ? 0.62 : f.mode === 2 ? 1.1 : blinks(f),
+      mood(f),
+      f.mode ? 0.28 * f.way : 0
+    );
   },
   frog(ctx, f, at, look) {
     const s = SIZES.frog;
     const open = f.mode === 3 ? 0.1 : f.mode === 1 ? 0.75 : f.mode === 2 ? 1.2 : blinks(f);
-    for (const [k, d] of [[3, 1], [9, -1]]) bead(ctx, (at[k][0] + d * 0.12) * s, (at[k][1] + 0.3 * (1 - f.sq)) * s, 7.5, look, open, mood(f), f.mode === 1 ? 0.35 * d : 0);
+    for (const [k, d] of [
+      [3, 1],
+      [9, -1],
+    ])
+      bead(ctx, (at[k][0] + d * 0.12) * s, (at[k][1] + 0.3 * (1 - f.sq)) * s, 7.5, look, open, mood(f), f.mode === 1 ? 0.35 * d : 0);
     // As wide as it is, and turned down at the ends.
     const y = (at[2][1] - 0.18 * (1 - f.sq)) * s;
     ctx.strokeStyle = css(mix(RED, INK, 0.7));
@@ -273,7 +296,16 @@ const FACES: Record<Kind, Paint> = {
       ctx.lineTo(h[0] * s * 1.06, h[1] * s + 5 + wag);
       ctx.stroke();
     }
-    bead(ctx, (h[0] * 0.24 + b[0] * 0.44 + n[0] * 0.32) * s, (h[1] * 0.24 + b[1] * 0.44 + n[1] * 0.32) * s, 5, look, f.mode === 2 ? 1.3 : f.gag > 0 ? 0.3 : blinks(f), BONE, f.mode === 1 && f.gag <= 0 ? 0.3 * f.way : 0);
+    bead(
+      ctx,
+      (h[0] * 0.24 + b[0] * 0.44 + n[0] * 0.32) * s,
+      (h[1] * 0.24 + b[1] * 0.44 + n[1] * 0.32) * s,
+      5,
+      look,
+      f.mode === 2 ? 1.3 : f.gag > 0 ? 0.3 : blinks(f),
+      BONE,
+      f.mode === 1 && f.gag <= 0 ? 0.3 * f.way : 0
+    );
   },
   dolls(ctx, f, at, look, i) {
     const s = SIZES.dolls;
@@ -301,7 +333,10 @@ const FACES: Record<Kind, Paint> = {
 function streamer(ctx: Ctx, f: Minion, color: RGB): void {
   const { x, y } = f.tail!;
   ctx.lineCap = "round";
-  for (const [w, c] of [[3.4, mix(color, INK, 0.35)], [2, mix(color, BONE, 0.3)]] as const) {
+  for (const [w, c] of [
+    [3.4, mix(color, INK, 0.35)],
+    [2, mix(color, BONE, 0.3)],
+  ] as const) {
     ctx.strokeStyle = css(c);
     ctx.lineWidth = w;
     ctx.beginPath();
@@ -326,7 +361,10 @@ function streamer(ctx: Ctx, f: Minion, color: RGB): void {
 /** Pushed into the ground, or whatever there is, and it bends when it blows. */
 function stick(ctx: Ctx, g: Game, f: Minion, x: number, y: number): void {
   const foot = Math.max(y + 60, g.arena.groundAt(f.homeX) ?? 1000);
-  for (const [w, c, d] of [[7, mix(INK, g.theme.wall, 0.4), 2], [4.4, mix(BONE, g.theme.slab, 0.45), 0]] as const) {
+  for (const [w, c, d] of [
+    [7, mix(INK, g.theme.wall, 0.4), 2],
+    [4.4, mix(BONE, g.theme.slab, 0.45), 0],
+  ] as const) {
     ctx.strokeStyle = css(c);
     ctx.lineWidth = w;
     ctx.lineCap = "butt";

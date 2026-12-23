@@ -34,7 +34,6 @@ const EACH = (AT.proud - AT.out) / CELLS.length;
 const DROP = 0.42;
 const UNDER = 4.6;
 
-
 export class Hypercube {
   /** He has just lost all but the last of himself, and has had an idea. */
   due = false;
@@ -130,7 +129,8 @@ export class Hypercube {
     this.down += dt;
     if (was <= DROP && this.down > DROP) this.land();
     if (this.off >= 1) {
-      for (let i = 0; i < 9; i++) fx.scrap(king.x + (i - 4) * 16, king.y - king.r * 0.6, -Math.PI / 2 + (i - 4) * 0.22, 380 + (i % 3) * 120, 15, i % 3 ? BONE : RED);
+      for (let i = 0; i < 9; i++)
+        fx.scrap(king.x + (i - 4) * 16, king.y - king.r * 0.6, -Math.PI / 2 + (i - 4) * 0.22, 380 + (i % 3) * 120, 15, i % 3 ? BONE : RED);
       this.t = null;
     }
   }
@@ -144,7 +144,8 @@ export class Hypercube {
     king.st = -0.5;
     king.vy = 380;
     fx.ring(king.x, king.y, king.r, 380, theme.text, 9, 0.5);
-    for (let i = 0; i < 12; i++) fx.chunk(king.x, king.y - king.r * 0.5, -Math.PI / 2 + (i - 5.5) * 0.28, 300 + (i % 4) * 110, 26, 22, i % 3 ? theme.slab : RED);
+    for (let i = 0; i < 12; i++)
+      fx.chunk(king.x, king.y - king.r * 0.5, -Math.PI / 2 + (i - 5.5) * 0.28, 300 + (i % 4) * 110, 26, 22, i % 3 ? theme.slab : RED);
     fx.shake(15, 0, 1);
     g.quake(king.x, 0.9);
     g.freeze(0.1);

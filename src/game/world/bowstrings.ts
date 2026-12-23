@@ -64,7 +64,7 @@ export class Bowstring {
     private readonly g: Game,
     def: StringDef,
     dx: number,
-    dy: number,
+    dy: number
   ) {
     this.x = def.x + dx;
     this.y = def.y + dy;

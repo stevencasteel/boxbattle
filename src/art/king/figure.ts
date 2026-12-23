@@ -39,7 +39,14 @@ export interface Figure {
   seed: number;
 }
 
-const LID: Record<Form["material"], RGB> = { card: hex("#7c3226"), paint: hex("#74293f"), tin: hex("#54506a"), steel: hex("#3a4056"), creep: hex("#20233c"), glass: hex("#07060c") };
+const LID: Record<Form["material"], RGB> = {
+  card: hex("#7c3226"),
+  paint: hex("#74293f"),
+  tin: hex("#54506a"),
+  steel: hex("#3a4056"),
+  creep: hex("#20233c"),
+  glass: hex("#07060c"),
+};
 const EYE = 38;
 
 /** Him, as far as this one of his points is concerned: still the last form, if it hasn't changed yet. */
@@ -79,7 +86,10 @@ function shape(f: Figure): Path2D {
     const l = q.form.limbs[i];
     if (l.sheet !== undefined || len < 0.02) return;
     const m = new DOMMatrix();
-    m.rotateSelf((a * 360) / TAU).translateSelf(l.root * 100, 0).rotateSelf(((l.lean + bend) * 360) / TAU).scaleSelf(len, 0.55 + 0.45 * Math.min(1, len));
+    m.rotateSelf((a * 360) / TAU)
+      .translateSelf(l.root * 100, 0)
+      .rotateSelf(((l.lean + bend) * 360) / TAU)
+      .scaleSelf(len, 0.55 + 0.45 * Math.min(1, len));
     const s = stuckOn(q, i);
     all.addPath(s ? stuckRim(q, s) : bladeRim(q, i), m);
   });

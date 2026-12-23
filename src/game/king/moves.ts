@@ -11,7 +11,6 @@ import { FLOOR, L, LANES, LANE_W, R, T, laneMid } from "@/game/tuning";
 
 /** What he does to you, and what goes on in his head in between. What he is made of is in king.ts. */
 
-
 /** The ones where he comes at you himself. */
 const CHARGES: ReadonlySet<Move> = new Set<Move>(["swing", "swings", "skip", "skips", "roll", "slam", "lunge", "lunges", "feint", "saw"]);
 
@@ -200,7 +199,8 @@ export function* swing(k: King, times: number): Script {
     const start = from;
     const pts = Array.from({ length: 25 }, (_, i) => on(start * (1 - i / 12)));
     const back = Math.sign(start);
-    yield* warn(k, 
+    yield* warn(
+      k,
       n ? 0.6 : 1.05,
       () => [{ pts, w: k.r * 1.5 }],
       (t) => {
@@ -211,7 +211,7 @@ export function* swing(k: King, times: number): Script {
         k.stTo = 0.16 * t;
         k.spinV = -5 * t * back;
       },
-      0.7,
+      0.7
     );
     const s = 1.42 / k.tempo;
     k.clear = s;
@@ -249,7 +249,8 @@ export function* skip(k: King, times: number, tired = true): Script {
       from[1] = k.y;
       to = clamp(g.player.x, L + k.r, R - k.r);
       // Never only up and down.
-      if (Math.abs(to - from[0]) < 120) to = from[0] + 120 * (from[0] > R - 220 ? -1 : from[0] < L + 220 ? 1 : Math.sign(to - from[0]) || 1);
+      if (Math.abs(to - from[0]) < 120)
+        to = from[0] + 120 * (from[0] > R - 220 ? -1 : from[0] < L + 220 ? 1 : Math.sign(to - from[0]) || 1);
       const end = seat(k, to);
       const up = Math.max(170, Math.min(from[1] - (T + k.r * 0.8), 300 - Math.max(0, end - from[1]) * 0.4));
       pts = Array.from({ length: 19 }, (_, i) => {
@@ -259,7 +260,8 @@ export function* skip(k: King, times: number, tired = true): Script {
       return [{ pts, w: k.r * 1.5 }];
     };
     k.free = false;
-    yield* warn(k, 
+    yield* warn(
+      k,
       n ? 0.5 : 0.85,
       plan,
       (t) => {
@@ -270,7 +272,7 @@ export function* skip(k: King, times: number, tired = true): Script {
         k.stTo = -0.34 * t;
         k.limbTo = 1 - 0.25 * t;
       },
-      0.5,
+      0.5
     );
     const s = 0.62 / k.tempo;
     launch(k, -Math.PI / 2);
@@ -312,9 +314,18 @@ export function* roll(k: King): Script {
   const [a, b] = way > 0 ? [L + pad, R - pad] : [R - pad, L + pad];
   k.free = false;
   let beat = 0;
-  yield* warn(k, 
+  yield* warn(
+    k,
     0.95,
-    () => [{ pts: [[a, y], [b, y]], w: k.r * 1.5 }],
+    () => [
+      {
+        pts: [
+          [a, y],
+          [b, y],
+        ],
+        w: k.r * 1.5,
+      },
+    ],
     (t) => {
       carry(k, k.x + (a - way * 8 * t - k.x) * 0.25, k.y + (y - k.y) * 0.25);
       k.axis = Math.PI / 2;
@@ -326,7 +337,7 @@ export function* roll(k: King): Script {
       audio.rumble(t * 0.5);
       if (g.arena.groundAt(k.x) !== null) g.fx.burst(k.x - way * 20, FLOOR, 4, g.theme.text, 260 + 240 * t, Math.PI / 2 + way * 1.35, 0.4);
     },
-    0.7,
+    0.7
   );
   launch(k, way > 0 ? 0 : Math.PI);
   k.stTo = 0.1;
@@ -398,7 +409,7 @@ export function* saw(k: King): Script {
       k.spinV = way * (3 + 27 * t * t);
       if (t > 0.25) shower(k.x - way * k.r * 0.8, k.y, -Math.PI / 2 + way * 0.35, t);
     },
-    0.7,
+    0.7
   );
   launch(k, Math.PI / 2);
   k.stTo = 0;
@@ -420,7 +431,8 @@ export function* saw(k: King): Script {
     const a = Math.atan2(by - ay, bx - ax);
     // The side of him that is against something.
     const side = a + (way * Math.PI) / 2;
-    if (Math.abs(ax - bx) < 1 || g.arena.groundAt(k.x) !== null) shower(k.x + Math.cos(side) * k.r * 0.78, k.y + Math.sin(side) * k.r * 0.78, a + Math.PI + way * 0.35, 1);
+    if (Math.abs(ax - bx) < 1 || g.arena.groundAt(k.x) !== null)
+      shower(k.x + Math.cos(side) * k.r * 0.78, k.y + Math.sin(side) * k.r * 0.78, a + Math.PI + way * 0.35, 1);
     g.arena.brush(k.x, k.y, k.r + 26, k.vx);
     yield;
   }
@@ -456,7 +468,13 @@ function cut(k: King, way: number): [number, number][] {
       return [mix(0), mix(1)];
     });
   const cuts = 5;
-  return [[from[0], 470], ...bend([from[0], from[1] - cuts * step], from, along[cuts]), ...along.slice(cuts + 1, -cuts - 1), ...bend(along[along.length - 1 - cuts], to, [to[0], to[1] - cuts * step]), [to[0], 560]];
+  return [
+    [from[0], 470],
+    ...bend([from[0], from[1] - cuts * step], from, along[cuts]),
+    ...along.slice(cuts + 1, -cuts - 1),
+    ...bend(along[along.length - 1 - cuts], to, [to[0], to[1] - cuts * step]),
+    [to[0], 560],
+  ];
 }
 
 /**
@@ -471,7 +489,10 @@ export function* stakes(k: King, count: number): Script {
   yield* wait(0.25 / k.tempo);
   const lane = clamp(Math.floor((g.player.x - L) / LANE_W), 0, LANES - 1);
   // The first where you are, and then out to either side, never two next to each other.
-  const lanes = [0, 2, -2, 4, -4, 6, -6].map((d) => lane + d).filter((i) => i >= 0 && i < LANES).slice(0, count);
+  const lanes = [0, 2, -2, 4, -4, 6, -6]
+    .map((d) => lane + d)
+    .filter((i) => i >= 0 && i < LANES)
+    .slice(0, count);
   const beat = 0.5 / k.tempo;
   burst(k);
   const mine: Shot[] = [];
@@ -513,9 +534,18 @@ export function* slam(k: King): Script {
   k.free = false;
   const x = clamp(player.x, L + k.r, R - k.r);
   const end = seat(k, x);
-  yield* warn(k, 
+  yield* warn(
+    k,
     0.62,
-    () => [{ pts: [[x, 180], [x, end]], w: k.r * 1.5 }],
+    () => [
+      {
+        pts: [
+          [x, 180],
+          [x, end],
+        ],
+        w: k.r * 1.5,
+      },
+    ],
     (t) => {
       k.vx = (x - k.x) * 14;
       // He draws himself up and gathers before he lets go.
@@ -524,7 +554,7 @@ export function* slam(k: King): Script {
       k.stTo = -0.24 * t;
       k.limbTo = 1 - 0.3 * t;
     },
-    0.7,
+    0.7
   );
   launch(k, Math.PI / 2);
   k.vx = 0;
@@ -564,7 +594,15 @@ export function* lunge(k: King, times: number): Script {
       const [c, q] = [Math.cos(a), Math.sin(a)];
       const wall = (o: number, d: number, lo: number, hi: number) => (d > 0.001 ? (hi - o) / d : d < -0.001 ? (lo - o) / d : 9999);
       const far = Math.max(60, Math.min(775, wall(k.x, c, L + pad, R - pad), wall(k.y, q, T + pad, FLOOR - pad)));
-      return [{ pts: [[k.x, k.y], [k.x + c * far, k.y + q * far]] as [number, number][], w: k.r * 1.5 }];
+      return [
+        {
+          pts: [
+            [k.x, k.y],
+            [k.x + c * far, k.y + q * far],
+          ] as [number, number][],
+          w: k.r * 1.5,
+        },
+      ];
     };
     yield* warn(k, n === 0 ? 0.78 : 0.56, aim, (t) => {
       // Back, back, and flat, like something pulled on a string.
@@ -708,7 +746,13 @@ export function limbAt(k: King, a: number, taken: ReadonlySet<number>): number {
 
 /** How far a point goes before it turns round. */
 export function throwing(k: King, a: number, far = k.r + 415): Way {
-  return { pts: [[k.x + Math.cos(a) * k.r, k.y + Math.sin(a) * k.r], [k.x + Math.cos(a) * far, k.y + Math.sin(a) * far]], w: 46 };
+  return {
+    pts: [
+      [k.x + Math.cos(a) * k.r, k.y + Math.sin(a) * k.r],
+      [k.x + Math.cos(a) * far, k.y + Math.sin(a) * far],
+    ],
+    w: 46,
+  };
 }
 
 /** One at a time, each at you, on the beat. Anyone who can count can send them all back. */
@@ -718,7 +762,8 @@ export function* volley(k: King, count: number): Script {
   for (let n = 0; n < count; n++) {
     let a = 0;
     let far = 0;
-    yield* warn(k, 
+    yield* warn(
+      k,
       n ? 0.7 : 0.9,
       () => {
         a = Math.atan2(g.player.y - k.y, g.player.x - k.x);
@@ -730,7 +775,7 @@ export function* volley(k: King, count: number): Script {
         k.axis = a;
         k.stTo = -0.2 * t;
       },
-      0.55,
+      0.55
     );
     const i = limbAt(k, a, new Set());
     if (i < 0) break;
@@ -756,7 +801,8 @@ export function* toss(k: King, count: number, rounds: number): Script {
   for (let n = 0; n < rounds; n++) {
     const angles = new Array<number>(count).fill(0);
     const spin = k.spinV;
-    yield* warn(k, 
+    yield* warn(
+      k,
       n === 0 ? 0.8 : 0.6,
       () => {
         const a = Math.atan2(g.player.y - k.y, g.player.x - k.x);
@@ -767,7 +813,7 @@ export function* toss(k: King, count: number, rounds: number): Script {
         k.axis = (angles[0] + angles[count - 1]) / 2;
         k.stTo = -0.2 * t;
         k.spinV = -3 * t * Math.sign(spin);
-      },
+      }
     );
     const taken = new Set<number>();
     const flung: Shot[] = [];
@@ -810,7 +856,15 @@ export function* halo(k: King): Script {
   k.ty = 470;
   k.limbTo = 0.7;
   // As far out as they will go.
-  const round = () => [{ pts: Array.from({ length: 33 }, (_, i): [number, number] => [k.x + Math.cos((i / 32) * TAU) * (k.r * 0.9 + 184), k.y + Math.sin((i / 32) * TAU) * (k.r * 0.9 + 184)]), w: 42 }];
+  const round = () => [
+    {
+      pts: Array.from({ length: 33 }, (_, i): [number, number] => [
+        k.x + Math.cos((i / 32) * TAU) * (k.r * 0.9 + 184),
+        k.y + Math.sin((i / 32) * TAU) * (k.r * 0.9 + 184),
+      ]),
+      w: 42,
+    },
+  ];
   yield* warn(k, 1, round, undefined, 0.75);
   const way = k.spinV < 0 ? -1 : 1;
   const mine: Shot[] = [];

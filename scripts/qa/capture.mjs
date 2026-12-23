@@ -170,7 +170,11 @@ const helpers = () => {
     /** So many of them, from the left. */
     rung(n) {
       g.chain = n;
-      g.rung = g.arena.bells.filter((b) => b.marks.length && !b.letter).sort((a, b) => a.x - b.x).slice(0, n).flatMap((b) => b.marks);
+      g.rung = g.arena.bells
+        .filter((b) => b.marks.length && !b.letter)
+        .sort((a, b) => a.x - b.x)
+        .slice(0, n)
+        .flatMap((b) => b.marks);
       g.plates.set(g.rung);
     },
     /** One plate left on him, `ticks` after getting there. */
@@ -220,7 +224,7 @@ try {
       await p.evaluate(stage);
       await p.waitForTimeout(name === "21-results" ? 900 : 150);
       await p.screenshot({ path: path.join(out, `${name}.png`) });
-    }),
+    })
   );
 } finally {
   await close();

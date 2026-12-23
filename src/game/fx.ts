@@ -108,7 +108,14 @@ export class Fx {
   private phase = 0;
 
   clear(): void {
-    this.shards.length = this.rings.length = this.streaks.length = this.flyers.length = this.ghosts.length = this.scraps.length = this.shocks.length = 0;
+    this.shards.length =
+      this.rings.length =
+      this.streaks.length =
+      this.flyers.length =
+      this.ghosts.length =
+      this.scraps.length =
+      this.shocks.length =
+        0;
     this.amp = this.flash = this.shakeX = this.shakeY = 0;
   }
 
@@ -142,13 +149,38 @@ export class Fx {
   /** Directional when given a direction: the frame lurches along the blow instead of wobbling. */
   /** One large piece of something, tumbling away. */
   chunk(x: number, y: number, a: number, v: number, len: number, wide: number, color: RGB): void {
-    this.shards.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, a, va: (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 7), len, wide, g: 1100, life: 0.8, max: 0.8, color });
+    this.shards.push({
+      x,
+      y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v - 160,
+      a,
+      va: (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 7),
+      len,
+      wide,
+      g: 1100,
+      life: 0.8,
+      max: 0.8,
+      color,
+    });
   }
 
   scrap(x: number, y: number, a: number, v: number, size: number, color: RGB): void {
     if (this.scraps.length > 90) return;
     const r = () => Math.random() - 0.5;
-    this.scraps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: r() * 6, va: r() * 9, size, turn: r() * 6, turnV: 6 + r() * 8, life: 1.1 + Math.random() * 0.6, color });
+    this.scraps.push({
+      x,
+      y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      a: r() * 6,
+      va: r() * 9,
+      size,
+      turn: r() * 6,
+      turnV: 6 + r() * 8,
+      life: 1.1 + Math.random() * 0.6,
+      color,
+    });
   }
 
   shock(x: number, y: number, from: number, to: number): void {

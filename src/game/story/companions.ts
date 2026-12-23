@@ -60,7 +60,19 @@ export class Companions {
   win(x: number, y: number): void {
     const { player: p } = this.g;
     if (!this.n++) this.follow(p.x, p.y);
-    this.leaves.push({ x, y, vx: 420 * (Math.sign(p.x - x) || 1), vy: -330, a: 0.4, turn: 0, size: 46, red: 1, t: 0, way: Math.sign(p.x - x) || 1, his: false });
+    this.leaves.push({
+      x,
+      y,
+      vx: 420 * (Math.sign(p.x - x) || 1),
+      vy: -330,
+      a: 0.4,
+      turn: 0,
+      size: 46,
+      red: 1,
+      t: 0,
+      way: Math.sign(p.x - x) || 1,
+      his: false,
+    });
   }
 
   /** The whole of it somewhere else, at once. */
@@ -74,7 +86,20 @@ export class Companions {
     const { carton: c, g } = this;
     if (!c.here) return;
     c.here = false;
-    for (let i = 0; i < 6; i++) this.leaves.push({ x: c.x + (i - 2.5) * 12, y: c.mouth[1] + 40, vx: (i - 2.5) * 130, vy: -520 - (i % 3) * 90, a: i, turn: i, size: 34, red: 0, t: -i * 0.07, way: i % 2 ? 1 : -1, his: true });
+    for (let i = 0; i < 6; i++)
+      this.leaves.push({
+        x: c.x + (i - 2.5) * 12,
+        y: c.mouth[1] + 40,
+        vx: (i - 2.5) * 130,
+        vy: -520 - (i % 3) * 90,
+        a: i,
+        turn: i,
+        size: 34,
+        red: 0,
+        t: -i * 0.07,
+        way: i % 2 ? 1 : -1,
+        his: true,
+      });
     audio.flap(c.x);
     g.wind.push(c.x, c.mouth[1], 0, -700, 260);
   }

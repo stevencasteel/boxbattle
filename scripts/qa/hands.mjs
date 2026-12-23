@@ -18,7 +18,9 @@ const only = arg("road", "");
 const tries = Number(arg("tries", "60"));
 
 const { page, errors, close } = await open();
-const jobs = SIDES.filter((r) => !only || only.split(",").includes(r)).flatMap((road) => Array.from({ length: LEGS[road] }, (_, leg) => ({ road, leg })));
+const jobs = SIDES.filter((r) => !only || only.split(",").includes(r)).flatMap((road) =>
+  Array.from({ length: LEGS[road] }, (_, leg) => ({ road, leg }))
+);
 const rows = await Promise.all(
   jobs.map(async ({ road, leg }) => {
     const p = await page();
@@ -33,9 +35,9 @@ const rows = await Promise.all(
         }
         return row;
       },
-      [SIDES.indexOf(road), road, leg, tries],
+      [SIDES.indexOf(road), road, leg, tries]
     );
-  }),
+  })
 );
 await close();
 console.table(rows);

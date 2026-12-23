@@ -57,15 +57,26 @@ const rows = await Promise.all(
         }
         row["behind it"] = `${Math.round(guarded / 60 / n)}s`;
         row.stuck = stuck;
-        row.why = Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(", ");
+        row.why = Object.entries(why)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(", ");
         return row;
       },
-      [n - 1, skills, seeds],
+      [n - 1, skills, seeds]
     );
-  }),
+  })
 );
 await close();
-for (const { why, ...r } of rows) console.log(Object.entries(r).map(([k, v]) => `${k} ${v}`).join(" | "), "\n    ", why);
+for (const { why, ...r } of rows)
+  console.log(
+    Object.entries(r)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(" | "),
+    "\n    ",
+    why
+  );
 if (errors.length) console.error([...new Set(errors)].join("\n"));
 const bad = errors.length > 0 || rows.some((r) => r.stuck);
 console.log(bad ? "FAILED" : "Nobody was left there.");

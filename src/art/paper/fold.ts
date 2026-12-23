@@ -79,7 +79,13 @@ export function paper(ctx: Ctx, s: Sheet, at: readonly V3[], size: number, color
     const way = nz < 0 ? -1 : 1;
     const k = ((nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) * way) / (Math.hypot(nx, ny, nz) || 1) - SUN[2];
     const c0 = way > 0 ? front : back;
-    return { p, q: way > 0 ? q : r, r: way > 0 ? r : q, z: p[2] + q[2] + r[2], c: k > 0 ? mix(c0, BONE, k * 0.62) : mix(c0, dark, Math.min(0.85, -k * 0.95)) };
+    return {
+      p,
+      q: way > 0 ? q : r,
+      r: way > 0 ? r : q,
+      z: p[2] + q[2] + r[2],
+      c: k > 0 ? mix(c0, BONE, k * 0.62) : mix(c0, dark, Math.min(0.85, -k * 0.95)),
+    };
   });
   faces.sort((a, b) => a.z - b.z);
   const all = new Path2D();

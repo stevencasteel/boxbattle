@@ -22,7 +22,27 @@ import { asleep, change, collapse, corner, ending, flee, intro } from "@/game/st
 import type { Mood } from "@/audio/score";
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
-import { FAR, FIGHT, FLOOR, L, MAX_NOTES, MERCY_FLOOR, MERCY_HUSH, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, PHRASE, R, REST, SIZE, SPIKE_Y, SUN, T } from "./tuning";
+import {
+  FAR,
+  FIGHT,
+  FLOOR,
+  L,
+  MAX_NOTES,
+  MERCY_FLOOR,
+  MERCY_HUSH,
+  MERCY_NOTES,
+  MERCY_STEP,
+  MERCY_WHOLE,
+  PHASES,
+  PLAYER,
+  PHRASE,
+  R,
+  REST,
+  SIZE,
+  SPIKE_Y,
+  SUN,
+  T,
+} from "./tuning";
 import { LEFT, NUMBER, PETALS, perNote, rack, spots, ward, type At, type Ward } from "@/game/world/wards";
 import { WORDMARK } from "@/game/story/wordmark";
 import { Workshop } from "@/game/king/workshop";
@@ -439,10 +459,11 @@ export class Game {
       home.y = (a.y + b.y) / 2;
       const slip = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)].map((d) => 1 - Math.min(0.4, (d * FAR) / 2 / 440));
       // A wheel is one thing, and stays round.
-      if (w.shape !== "rose") for (const q of at) {
-        q[0] = 500 + (q[0] - 500) * slip[0];
-        q[1] = 430 + (q[1] - 430) * slip[1];
-      }
+      if (w.shape !== "rose")
+        for (const q of at) {
+          q[0] = 500 + (q[0] - 500) * slip[0];
+          q[1] = 430 + (q[1] - 430) * slip[1];
+        }
     }
     this.organ = { ward: w, spots: at, home, dx: 0, dy: 0, far: !!road, glow: perNote(), in: instant ? 1 : 0 };
     this.sung = 0;
@@ -490,14 +511,20 @@ export class Game {
       ...arena.wheels.map((q) => round(q.x, q.y, q.r + 20)),
       ...arena.thorns.map((t) => ({ x: t.x + t.w / 2, y: t.y + t.h / 2, w: t.w / 2, h: t.h / 2 })),
       // He will be about, up there, behind his shield.
-      ...(road ? this.workshop.benches.map((b) => round(b.x, b.y, 130)) : FIGHTS[Math.min(this.fight, FIGHTS.length - 1)].aloof.map(([x, y]) => round(x, y, king.r * 1.6))),
+      ...(road
+        ? this.workshop.benches.map((b) => round(b.x, b.y, 130))
+        : FIGHTS[Math.min(this.fight, FIGHTS.length - 1)].aloof.map(([x, y]) => round(x, y, king.r * 1.6))),
       // He is standing there now, and he will be about, later, behind his shield.
       ...(king.here && !road ? [round(king.tx, king.ty, king.r * 1.5)] : []),
     ];
     const cost = ([x, y]: readonly [number, number]) =>
-      things.reduce((s, q) => s + Math.max(0, hw + q.w - Math.abs(q.x - at.x - x)) * Math.max(0, hh + q.h - Math.abs(q.y - at.y - y)), 0) + Math.abs(y - w.y) * 2 + Math.abs(x - 500);
+      things.reduce((s, q) => s + Math.max(0, hw + q.w - Math.abs(q.x - at.x - x)) * Math.max(0, hh + q.h - Math.abs(q.y - at.y - y)), 0) +
+      Math.abs(y - w.y) * 2 +
+      Math.abs(x - 500);
     const side = Math.max(0, 440 - hw);
-    const places = [w.y, 104, 160, 330, 430, ...(road ? [540, 640, 800] : [])].flatMap((y) => [0, -side / 2, side / 2, -side, side].map((d) => [500 + d, y] as const));
+    const places = [w.y, 104, 160, 330, 430, ...(road ? [540, 640, 800] : [])].flatMap((y) =>
+      [0, -side / 2, side / 2, -side, side].map((d) => [500 + d, y] as const)
+    );
     [w.x, w.y] = places.reduce((a, b) => (cost(b) < cost(a) ? b : a));
   }
 
@@ -529,14 +556,36 @@ export class Game {
       this.owed = null;
       return;
     }
-    const busy = this.exposed || this.snapped < 2 || this.solids.grand.on || king.warning || king.pipes.length || this.word || this.silent < 3 || this.hushed < 9;
+    const busy =
+      this.exposed ||
+      this.snapped < 2 ||
+      this.solids.grand.on ||
+      king.warning ||
+      king.pipes.length ||
+      this.word ||
+      this.silent < 3 ||
+      this.hushed < 9;
     if (busy || (this.scene !== "fight" && this.scene !== "road") || (!this.fight && !this.bloodied)) return;
     this.owed = null;
     this.muttered.add(owed.key);
     this.hushed = 0;
     const text = MUTTERS[owed.key];
     const x = this.road ? 500 : Math.max(230, Math.min(770, king.tx));
-    this.word = { text, x, y: 82, size: 30, t: 0, life: 2.4, title: false, a: 0, av: 0.3, hw: text.length * 7.5 + 36, hh: 22, up: 0, late: 0 };
+    this.word = {
+      text,
+      x,
+      y: 82,
+      size: 30,
+      t: 0,
+      life: 2.4,
+      title: false,
+      a: 0,
+      av: 0.3,
+      hw: text.length * 7.5 + 36,
+      hh: 22,
+      up: 0,
+      late: 0,
+    };
   }
 
   setTheme(to: Theme, x: number, y: number): void {
@@ -888,12 +937,25 @@ export class Game {
     if (this.king.live && near(this.king.x, this.king.y, this.king.r * 0.9, b)) return true;
     if (this.minions.some((f) => f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r, b)))) return true;
     if (this.shots.some((s) => s.kind === "point" && s.mode !== "struck" && near(s.x, s.y, s.r, b))) return true;
-    return this.hazards.anythingIn(b) || this.solids.anythingIn(b) || this.arena.bells.some((c) => this.bellIn(c, b)) || this.arena.wheels.some((w) => near(w.x, w.y, w.r, b));
+    return (
+      this.hazards.anythingIn(b) ||
+      this.solids.anythingIn(b) ||
+      this.arena.bells.some((c) => this.bellIn(c, b)) ||
+      this.arena.wheels.some((w) => near(w.x, w.y, w.r, b))
+    );
   }
 
   private bellIn(c: Bell, b: Box): boolean {
     const top = c.hat?.on ? 16 : 0;
-    return !c.falling && c.born > 0.6 && c.lift < 20 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 - top && b.y0 < c.y + c.h / 2;
+    return (
+      !c.falling &&
+      c.born > 0.6 &&
+      c.lift < 20 &&
+      b.x1 > c.x - c.w / 2 &&
+      b.x0 < c.x + c.w / 2 &&
+      b.y1 > c.y - c.h / 2 - top &&
+      b.y0 < c.y + c.h / 2
+    );
   }
 
   private drumIn(b: Box): Slab | undefined {
@@ -903,7 +965,8 @@ export class Game {
   /** Light the piece this belongs to, if there is anything shut and it hasn't been lit already. Which one, or -1. */
   private toll(marks: readonly number[]): number {
     const { scene } = this;
-    if (scene === "fight" ? this.exposed : scene === "road" ? this.unlocked : scene !== "title" && scene !== "home" && scene !== "done") return -1;
+    if (scene === "fight" ? this.exposed : scene === "road" ? this.unlocked : scene !== "title" && scene !== "home" && scene !== "done")
+      return -1;
     const i = marks.find((k) => !this.rung.includes(k)) ?? -1;
     if (i < 0) return -1;
     this.rung.push(i);
@@ -986,7 +1049,9 @@ export class Game {
     const mutes = met.map((b) => this.mute(b));
     const bells = met.filter((_, i) => !mutes[i]);
     const wheels = this.arena.wheels.filter((w) => near(w.x, w.y, w.r + 4, box));
-    const shots = this.shots.filter((s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box));
+    const shots = this.shots.filter(
+      (s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box)
+    );
 
     const drum = dir === "down" && !hitKing ? this.drumIn(box) : undefined;
     const solid = this.solids.strike(box, dir);
@@ -1019,7 +1084,13 @@ export class Game {
     ].filter((q) => q.i >= 0);
     const done = tolled.length > 0 && this.lit === n;
     // Before they are tired out by this one.
-    const give = foes.length ? Math.max(...foes.map((f) => springIn(f, dir))) : solid ? solid.give : hitKing || wheels.length || shots.length || drum || snag || !bells.length ? 1 : Math.max(...bells.map((b) => this.spring(b)));
+    const give = foes.length
+      ? Math.max(...foes.map((f) => springIn(f, dir)))
+      : solid
+        ? solid.give
+        : hitKing || wheels.length || shots.length || drum || snag || !bells.length
+          ? 1
+          : Math.max(...bells.map((b) => this.spring(b)));
     this.hum();
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
@@ -1157,7 +1228,9 @@ export class Game {
   /** The bells there is still something to be had from: all of them, or of a tune only the next. */
   private get wantedBells(): Bell[] {
     const { due } = this;
-    return this.arena.bells.filter((b) => b.of === "here" && !b.going && (!b.nth || b === due) && b.marks.some((i) => !this.rung.includes(i)));
+    return this.arena.bells.filter(
+      (b) => b.of === "here" && !b.going && (!b.nth || b === due) && b.marks.some((i) => !this.rung.includes(i))
+    );
   }
 
   /** You have hit the shield, which does nothing. What would have done something shivers, and catches the light. */
@@ -1203,7 +1276,9 @@ export class Game {
     fx.shake(5, 0, 1);
     audio.drum(s.hits, p.x - this.cam.x);
     // The lowest layer of it.
-    if (s.hits) for (let x = s.x + 20; x < s.x + s.w; x += 38) fx.chunk(x, s.y + s.h + s.hits * 11, Math.PI / 2 + (Math.random() - 0.5), 60 + Math.random() * 160, 30, 12, LEFT[s.hits]);
+    if (s.hits)
+      for (let x = s.x + 20; x < s.x + s.w; x += 38)
+        fx.chunk(x, s.y + s.h + s.hits * 11, Math.PI / 2 + (Math.random() - 0.5), 60 + Math.random() * 160, 30, 12, LEFT[s.hits]);
     if (s.hits) return;
     this.arena.slabs = this.arena.slabs.filter((q) => q !== s);
     // And whatever was running about on it.
@@ -1215,7 +1290,8 @@ export class Game {
       }
       return !rode;
     });
-    for (let x = s.x + 24; x < s.x + s.w; x += 46) fx.chunk(x, s.y + s.h / 2, Math.PI / 2 + (Math.random() - 0.5) * 1.6, 180 + Math.random() * 260, 46, 32, this.theme.slab);
+    for (let x = s.x + 24; x < s.x + s.w; x += 46)
+      fx.chunk(x, s.y + s.h / 2, Math.PI / 2 + (Math.random() - 0.5) * 1.6, 180 + Math.random() * 260, 46, 32, this.theme.slab);
     fx.ring(p.x, s.y, 30, 260, this.theme.text, 8, 0.4);
     fx.shake(12, 0, 1);
     this.freeze(0.07);
@@ -1315,7 +1391,15 @@ export class Game {
     fx.ring(king.x, king.y, king.r, 260, this.theme.text, 8, 0.4);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * TAU;
-      fx.chunk(king.x + Math.cos(a) * king.r * 1.5, king.y + Math.sin(a) * king.r * 1.5, a, 420 + Math.random() * 300, 24 + Math.random() * 22, 18, i % 3 ? w.hue : this.theme.text);
+      fx.chunk(
+        king.x + Math.cos(a) * king.r * 1.5,
+        king.y + Math.sin(a) * king.r * 1.5,
+        a,
+        420 + Math.random() * 300,
+        24 + Math.random() * 22,
+        18,
+        i % 3 ? w.hue : this.theme.text
+      );
     }
     fx.shake(14);
     this.quake(king.x, 0.9);
@@ -1379,7 +1463,14 @@ export class Game {
     fx.shock(king.x, king.y, king.r, 620);
     for (let i = 0; i < 26; i++) {
       const a = (i / 26) * TAU + Math.random() * 0.2;
-      fx.scrap(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a, 500 + Math.random() * 700, 8 + Math.random() * 16, king.bit(i));
+      fx.scrap(
+        king.x + Math.cos(a) * king.r,
+        king.y + Math.sin(a) * king.r,
+        a,
+        500 + Math.random() * 700,
+        8 + Math.random() * 16,
+        king.bit(i)
+      );
     }
     this.gust(king.x, king.y, 1500);
     fx.shake(16);
@@ -1400,10 +1491,12 @@ export class Game {
   private refuge(): [number, number] {
     const { player: p, king } = this;
     const way = Math.sign(p.x - king.x) || -p.face;
-    const spots = this.arena.slabs.filter((s) => s.of === "here" && !s.leaving).map((s): [number, number] => {
-      const pad = Math.min(44, s.w / 2);
-      return [Math.max(s.x + pad, Math.min(s.x + s.w - pad, king.x + way * 330)), s.y];
-    });
+    const spots = this.arena.slabs
+      .filter((s) => s.of === "here" && !s.leaving)
+      .map((s): [number, number] => {
+        const pad = Math.min(44, s.w / 2);
+        return [Math.max(s.x + pad, Math.min(s.x + s.w - pad, king.x + way * 330)), s.y];
+      });
     const cost = ([x, y]: [number, number]) => Math.abs(x - p.x) + Math.abs(y - p.y) * 0.5 + Math.max(0, 280 - (x - king.x) * way) * 3;
     return spots.sort((a, b) => cost(a) - cost(b))[0] ?? [p.x, p.y];
   }
@@ -1423,7 +1516,9 @@ export class Game {
     this.slow(0.16, 0.5);
     king.hush();
     this.pulse.fill(1);
-    this.organ.spots.forEach(([x, y], i) => fx.flyers.push({ x, y, sx: x, sy: y, t: 0, delay: 0.1 + i * 0.045, bend: (x - 500) * 0.35, lane: null }));
+    this.organ.spots.forEach(([x, y], i) =>
+      fx.flyers.push({ x, y, sx: x, sy: y, t: 0, delay: 0.1 + i * 0.045, bend: (x - 500) * 0.35, lane: null })
+    );
     king.live = false;
     king.quiet();
     this.clearShots();
@@ -1521,7 +1616,9 @@ export class Game {
   /** The court comes on in acts: never the next until this one is finished with. */
   private muster(): void {
     const court = COURTS[this.fight];
-    if (!this.exposed) for (const b of this.arena.bells) if (b.guard && !b.going && b.born >= 1 && !b.to && !this.minions.some((f) => f.bell === b)) perch(this, b);
+    if (!this.exposed)
+      for (const b of this.arena.bells)
+        if (b.guard && !b.going && b.born >= 1 && !b.to && !this.minions.some((f) => f.bell === b)) perch(this, b);
     this.foeTimer -= DT;
     if (!court.waves.length || this.foeTimer > 0 || this.king.pipes.length || this.minions.some((f) => f.kind !== "crane")) return;
     // Nor anything while there is something of his still lying about.
@@ -1550,7 +1647,15 @@ export class Game {
     // Thorns only bite what is coming at them. Brushing past on the way out is free.
     const thorn = this.arena.pricks(p.x - 17, p.y - 17, p.x + 17, p.y + 17, 10);
     const into = thorn && { u: p.vy >= 0, d: p.vy <= 0, l: p.vx >= 0, r: p.vx <= 0 }[thorn.way];
-    if (thorn && into && p.hurt(thorn.way === "l" ? p.x + 40 : thorn.way === "r" ? p.x - 40 : p.x, thorn.way === "u" ? p.y + 60 : thorn.way === "d" ? p.y - 60 : p.y)) return;
+    if (
+      thorn &&
+      into &&
+      p.hurt(
+        thorn.way === "l" ? p.x + 40 : thorn.way === "r" ? p.x - 40 : p.x,
+        thorn.way === "u" ? p.y + 60 : thorn.way === "d" ? p.y - 60 : p.y
+      )
+    )
+      return;
     if (king.live && !king.harmless && near(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
     const bite = this.hazards.touch(box) ?? this.solids.touch(box);
     if (bite && p.hurt(bite.x, bite.y)) return;
@@ -1601,15 +1706,22 @@ export class Game {
     const act = side < 2 ? FIGHTS[this.fight] : null;
     this.arena.pave(path, act?.layout ?? OPEN_FLOOR, act ? rack(act.wards[0], act.mood) : []);
     // A floor of paper isn't for breaking. Not by you.
-    this.arena.slabs.filter((s) => s.id === "drum").forEach((s, i) => {
-      if (path.drums?.[i].paper) Object.assign(s, { id: "sheet", hits: 0 });
-    });
+    this.arena.slabs
+      .filter((s) => s.id === "drum")
+      .forEach((s, i) => {
+        if (path.drums?.[i].paper) Object.assign(s, { id: "sheet", hits: 0 });
+      });
     this.shedMarks = tally(path).shed;
     this.workshop.clear();
     if (side === 3) this.arena.stand(WORDMARK.letters, -long, "next");
     if (side === 3) this.freed.gather();
     this.road = { plan: path, side, leg: 0 };
-    this.bounds = { l: L + Math.min(0, dx * long), r: R + Math.max(0, dx * long), t: T + Math.min(0, dy * long), bed: side < 2 ? SPIKE_Y : Infinity };
+    this.bounds = {
+      l: L + Math.min(0, dx * long),
+      r: R + Math.max(0, dx * long),
+      t: T + Math.min(0, dy * long),
+      bed: side < 2 ? SPIKE_Y : Infinity,
+    };
     this.shedN = this.slips = 0;
     this.chain = this.blaze = this.open = this.shield = 0;
     this.raise(path.locks[0].ward, path.mood);
@@ -1728,7 +1840,26 @@ export class Game {
     king.here = false;
     king.awe = 0;
     this.transformation.clear();
-    this.core = { x, y, px: x, py: y, vx: 0, vy: 200, sq: 0.5, sqV: 0, calm: 0, landed: false, soft: false, open: 0, openTo: 0, blink: 3, lookX: 0, lookY: 0.4, size: 40, to: null };
+    this.core = {
+      x,
+      y,
+      px: x,
+      py: y,
+      vx: 0,
+      vy: 200,
+      sq: 0.5,
+      sqV: 0,
+      calm: 0,
+      landed: false,
+      soft: false,
+      open: 0,
+      openTo: 0,
+      blink: 3,
+      lookX: 0,
+      lookY: 0.4,
+      size: 40,
+      to: null,
+    };
     audio.pop();
   }
 
@@ -1839,7 +1970,8 @@ export class Game {
     this.arena.clear();
     this.shots.length = this.minions.length = 0;
     this.fx.clear();
-    for (const o of [this.wind, this.hazards, this.solids, this.freed, this.companions, this.plates, this.workshop, this.transformation]) o.clear();
+    for (const o of [this.wind, this.hazards, this.solids, this.freed, this.companions, this.plates, this.workshop, this.transformation])
+      o.clear();
     this.gone.x = this.gone.y = this.saved = 0;
     this.king.quiet();
     this.king.here = this.king.live = false;
@@ -2076,7 +2208,20 @@ export class Game {
     fx.shake(quick ? 8 : 14);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * TAU - Math.PI / 2;
-      fx.shards.push({ x: p.x + Math.cos(a) * 18, y: p.y + Math.sin(a) * 18, vx: Math.cos(a) * 210, vy: Math.sin(a) * 210 - 160, a: a + Math.PI / 2, va: (Math.random() - 0.5) * 9, len: 38, wide: 7, g: 1000, life: 1.1, max: 1.1, color: this.theme.player });
+      fx.shards.push({
+        x: p.x + Math.cos(a) * 18,
+        y: p.y + Math.sin(a) * 18,
+        vx: Math.cos(a) * 210,
+        vy: Math.sin(a) * 210 - 160,
+        a: a + Math.PI / 2,
+        va: (Math.random() - 0.5) * 9,
+        len: 38,
+        wide: 7,
+        g: 1000,
+        life: 1.1,
+        max: 1.1,
+        color: this.theme.player,
+      });
     }
     fx.burst(p.x, p.y, 16, this.theme.player, 420);
   }

@@ -122,9 +122,40 @@ const PERCH = 32;
 function make(g: Game, kind: Kind, homeX: number, homeY: number): Minion {
   const { x, y } = g.king;
   const f: Minion = {
-    kind, x, y, px: x, py: y, vx: 0, vy: 0, hp: HP[kind], r: RADIUS[kind], a: 0, pa: 0, yaw: homeX < 500 ? 1 : -1, roll: kind === "pinwheel" ? -Math.PI / 2 : 0,
-    age: 0, flash: 0, alive: true, fromX: x, fromY: y, homeX, homeY, mode: 0, t: 0, sq: 0, sqV: 0, sqTo: 0, way: homeX < 500 ? 1 : -1,
-    path: [], wide: 0, tell: 0, seat: null, bell: null, gag: 0, dolls: [], arm: 58,
+    kind,
+    x,
+    y,
+    px: x,
+    py: y,
+    vx: 0,
+    vy: 0,
+    hp: HP[kind],
+    r: RADIUS[kind],
+    a: 0,
+    pa: 0,
+    yaw: homeX < 500 ? 1 : -1,
+    roll: kind === "pinwheel" ? -Math.PI / 2 : 0,
+    age: 0,
+    flash: 0,
+    alive: true,
+    fromX: x,
+    fromY: y,
+    homeX,
+    homeY,
+    mode: 0,
+    t: 0,
+    sq: 0,
+    sqV: 0,
+    sqTo: 0,
+    way: homeX < 500 ? 1 : -1,
+    path: [],
+    wide: 0,
+    tell: 0,
+    seat: null,
+    bell: null,
+    gag: 0,
+    dolls: [],
+    arm: 58,
     tail: kind === "dart" || kind === "pinwheel" ? new Rope(x, y, 6, kind === "dart" ? 9 : 8, 0.93) : null,
   };
   if (kind === "dolls") f.dolls = [0, 1, 2].map(() => ({ x, y, px: x, py: y }));
@@ -233,7 +264,8 @@ export function stepMinion(g: Game, f: Minion, dt: number): void {
 }
 
 /** One thing at a time: nothing starts while he is winding up, or another of them is. */
-const clear = (g: Game): boolean => g.scene === "fight" && !g.player.dead && !g.king.pipes.length && !g.king.warning && !g.minions.some((f) => f.tell > 0);
+const clear = (g: Game): boolean =>
+  g.scene === "fight" && !g.player.dead && !g.king.pipes.length && !g.king.warning && !g.minions.some((f) => f.tell > 0);
 
 /** Show them. `where` is asked again until it is fixed. True once, when it is time to go. */
 function telling(f: Minion, s: number, wide: number, where: () => At[]): boolean {
@@ -280,7 +312,9 @@ const MINDS: Record<Kind, (g: Game, f: Minion, dt: number) => void> = {
       f.way = Math.abs(p.x - f.x) > 60 && f.tell < LOCK ? Math.sign(p.x - f.x) : f.way;
       f.vx = ease(f.vx, -f.way * back, 5, dt);
       f.vy = ease(f.vy, -back, 5, dt);
-      const ready = telling(f, 1.25, 50, () => swoop(f.x, f.y, Math.max(L + 60, Math.min(R - 60, p.x)), Math.min(850, Math.max(f.y + 120, p.y)), f.way));
+      const ready = telling(f, 1.25, 50, () =>
+        swoop(f.x, f.y, Math.max(L + 60, Math.min(R - 60, p.x)), Math.min(850, Math.max(f.y + 120, p.y)), f.way)
+      );
       if (f.path.length) f.path[0] = [f.x, f.y];
       if (ready) {
         f.mode = 2;
@@ -388,7 +422,12 @@ const MINDS: Record<Kind, (g: Game, f: Minion, dt: number) => void> = {
       f.arm = ease(f.arm, 5 + f.tell * 22, 4, dt);
       if (f.tell < LOCK) f.roll = ease(f.roll, want, 5, dt);
       const [c, s] = [Math.cos(f.roll), Math.sin(f.roll)];
-      if (telling(f, 1.35, GUST.half * 2, () => [[f.x + c * 40, f.y + s * 40], [f.x + c * GUST.long, f.y + s * GUST.long]])) {
+      if (
+        telling(f, 1.35, GUST.half * 2, () => [
+          [f.x + c * 40, f.y + s * 40],
+          [f.x + c * GUST.long, f.y + s * GUST.long],
+        ])
+      ) {
         f.mode = 2;
         f.t = 0;
         f.vx -= c * 160;
@@ -486,7 +525,14 @@ const MINDS: Record<Kind, (g: Game, f: Minion, dt: number) => void> = {
       f.vx = ease(f.vx, 0, 8, dt);
       f.vy = ease(f.vy, 0, 8, dt);
       [turn, arm] = [0.5, 46];
-      if (telling(f, 1.35, 52, () => Array.from({ length: 37 }, (_, i): At => [f.x + Math.cos((i / 36) * TAU * f.way) * SWING, f.y + Math.sin((i / 36) * TAU * f.way) * SWING]))) {
+      if (
+        telling(f, 1.35, 52, () =>
+          Array.from(
+            { length: 37 },
+            (_, i): At => [f.x + Math.cos((i / 36) * TAU * f.way) * SWING, f.y + Math.sin((i / 36) * TAU * f.way) * SWING]
+          )
+        )
+      ) {
         f.mode = 2;
         f.t = 0;
         audio.whirl(f.x, 1.2);
@@ -538,7 +584,14 @@ function hop(g: Game, f: Minion): At[] {
   const p = g.player;
   const far = ([x, y]: At) => Math.abs(x - p.x) + Math.abs(y - p.y) * 0.3;
   const [x, y] = ledges(g)
-    .flatMap((s) => [s.x + 34, s.x + s.w - 34, Math.max(s.x + 34, Math.min(s.x + s.w - 34, p.x)), Math.max(s.x + 34, Math.min(s.x + s.w - 34, f.x + f.way * 190))].map((at): At => [at, s.y - FEET]))
+    .flatMap((s) =>
+      [
+        s.x + 34,
+        s.x + s.w - 34,
+        Math.max(s.x + 34, Math.min(s.x + s.w - 34, p.x)),
+        Math.max(s.x + 34, Math.min(s.x + s.w - 34, f.x + f.way * 190)),
+      ].map((at): At => [at, s.y - FEET])
+    )
     .filter(([tx, ty]) => Math.abs(tx - f.x) > 100 && Math.abs(tx - f.x) < 300 && f.y - ty < 170)
     .sort((a, b) => far(a) - far(b))[0] ?? [f.x, f.y];
   const top = Math.min(f.y, y) - 120;

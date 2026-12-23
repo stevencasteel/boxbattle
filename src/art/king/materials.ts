@@ -101,7 +101,8 @@ export function tape(ctx: Ctx, x: number, y: number, a: number, len: number, wid
   ctx.translate(x, y);
   ctx.rotate(a);
   const [l, w] = [len / 2, wide / 2];
-  const end = (s: number) => [-1, -0.4, 0.1, 0.6, 1].map((v, i): Pt => [s * (l + wander(seed + i * 1.7 + s) * 2.6 - (i % 2 ? 2.4 : 0)), v * w * s]);
+  const end = (s: number) =>
+    [-1, -0.4, 0.1, 0.6, 1].map((v, i): Pt => [s * (l + wander(seed + i * 1.7 + s) * 2.6 - (i % 2 ? 2.4 : 0)), v * w * s]);
   const pts = [...end(1), ...end(-1)];
   ctx.translate(1.4, 2.4);
   fillOf(ctx, pts, "rgb(0 0 0 / 0.24)");
@@ -182,12 +183,17 @@ export function bolt(ctx: Ctx, x: number, y: number, r: number, s: Stuff, slot: 
 export function torn(ctx: Ctx, x: number, y: number, h: number, a: number, seed: number, lip: RGB): void {
   const pts = Array.from({ length: 16 }, (_, q): Pt => {
     const b = (q / 16) * TAU;
-    const o = (h / Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b)))) * (0.96 + wander(seed * 7 + q * 1.9) * 0.24) * (q % 4 === 2 ? 0.92 : 1);
+    const o =
+      (h / Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b)))) * (0.96 + wander(seed * 7 + q * 1.9) * 0.24) * (q % 4 === 2 ? 0.92 : 1);
     return [x + Math.cos(b + a) * o, y + Math.sin(b + a) * o];
   });
   // The thickness of what it was torn out of, on the side you can see down.
   fillOf(ctx, pts, css(lip));
-  fillOf(ctx, pts.map(([u, v]): Pt => [x + (u - x) * 0.9 + h * 0.07, y + (v - y) * 0.9 + h * 0.1]), css(HOLE));
+  fillOf(
+    ctx,
+    pts.map(([u, v]): Pt => [x + (u - x) * 0.9 + h * 0.07, y + (v - y) * 0.9 + h * 0.1]),
+    css(HOLE)
+  );
 }
 
 /** How far a baked piece goes from its middle, and how many dots there are to a hundredth of him. */
@@ -204,6 +210,11 @@ export function bake(ctx: Ctx, key: string, spin: number, paint: (q: Ctx) => voi
     paint(q);
     baked.set(key, (p = ctx.createPattern(c, "no-repeat")!));
   }
-  p.setTransform(new DOMMatrix().rotateSelf((spin * 180) / Math.PI).scaleSelf(1 / FINE).translateSelf(-HALF * FINE, -HALF * FINE));
+  p.setTransform(
+    new DOMMatrix()
+      .rotateSelf((spin * 180) / Math.PI)
+      .scaleSelf(1 / FINE)
+      .translateSelf(-HALF * FINE, -HALF * FINE)
+  );
   return p;
 }

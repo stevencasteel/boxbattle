@@ -133,7 +133,8 @@ function looking(g: Game, cx: number, cy: number, sx: number, sy: number): Look 
   return { cx, cy, ox: g.gone.x, oy: g.gone.y, time, sx, sy, nx: leanX, ny: leanY, up: g.staged, leaving: false, long };
 }
 /** The place being left folds away again. Not at the end: there the light only changes. */
-const from = (g: Game, th: Theme, v: Look): Look => (g.wipe?.from !== th ? v : g.theme === THEMES.light ? { ...v, up: 99 } : { ...v, leaving: true });
+const from = (g: Game, th: Theme, v: Look): Look =>
+  g.wipe?.from !== th ? v : g.theme === THEMES.light ? { ...v, up: 99 } : { ...v, leaving: true };
 
 /** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
 function through(ctx: Ctx, g: Game, paint: (th: Theme) => void): void {
@@ -168,7 +169,10 @@ function ready(g: Game): void {
   if (busy ? g.held : beat % 4 === 0) printNext();
 }
 let beat = 0;
-const ORDER: readonly Theme[] = [THEMES.light, ...FIGHTS.flatMap((a, i) => [a.theme, ...(FIGHTS[i + 1]?.corner === a.corner ? [] : ROADS[a.corner].themes)])];
+const ORDER: readonly Theme[] = [
+  THEMES.light,
+  ...FIGHTS.flatMap((a, i) => [a.theme, ...(FIGHTS[i + 1]?.corner === a.corner ? [] : ROADS[a.corner].themes)]),
+];
 const next = (th: Theme): Theme[] => {
   const i = ORDER.indexOf(th);
   return i < 0 ? [] : [...new Set(ORDER.slice(i + 1, i + 3))].filter((t) => t !== th);
@@ -232,7 +236,7 @@ function shafts(ctx: Ctx, g: Game, th: Theme): void {
 /** Dust, near and far. The near ones are out of focus and go by faster. */
 function motes(ctx: Ctx, g: Game, cx: number, cy: number, front: boolean): void {
   const { theme: th } = g;
-  const wrap = (v: number) => ((v % 1080) + 1080) % 1080 - 40;
+  const wrap = (v: number) => (((v % 1080) + 1080) % 1080) - 40;
   const color = isDay(th) ? mix(th.slab, BONE, 0.3) : mix(th.haze, BONE, 0.5);
   const n = front ? 9 : 30;
   for (let i = 0; i < n; i++) {
@@ -269,7 +273,10 @@ function surround(ctx: Ctx, g: Game, scale: number): void {
     const [c, q] = sheet(SIZE * scale, SIZE * scale);
     q.scale(scale, scale);
     // Its shadow, thickest under the edges the light comes over.
-    for (const [blur, dx, dy, a] of [[26, 10, 16, 0.7], [90, 0, 0, 0.5]] as const) {
+    for (const [blur, dx, dy, a] of [
+      [26, 10, 16, 0.7],
+      [90, 0, 0, 0.5],
+    ] as const) {
       q.save();
       q.clip(hole, "nonzero");
       q.shadowColor = `rgb(0 0 0 / ${a})`;
@@ -289,7 +296,12 @@ function surround(ctx: Ctx, g: Game, scale: number): void {
   // There is none of it in the middle.
   const [e, k] = [Math.round(150 * scale), 1 / scale];
   const [w, h] = [depth.width, depth.height];
-  for (const [x, y, dw, dh] of [[0, 0, e, h], [w - e, 0, e, h], [e, 0, w - e * 2, e]]) ctx.drawImage(depth, x, y, dw, dh, x * k, y * k, dw * k, dh * k);
+  for (const [x, y, dw, dh] of [
+    [0, 0, e, h],
+    [w - e, 0, e, h],
+    [e, 0, w - e * 2, e],
+  ])
+    ctx.drawImage(depth, x, y, dw, dh, x * k, y * k, dw * k, dh * k);
   ctx.globalAlpha = 1;
   ctx.fillStyle = css(g.wall);
   ctx.fill(hole, "evenodd");

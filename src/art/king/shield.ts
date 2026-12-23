@@ -153,7 +153,11 @@ function cord(ctx: Ctx, g: Game): void {
     ctx.lineTo(strand.x[n - 1], strand.y[n - 1]);
   };
   ctx.lineCap = "round";
-  for (const [wide, color, dash] of [[9, css(INK, 0.75), []], [5.5, css(mix(RED, BONE, 0.62 + 0.3 * taut)), []], [5.5, css(mix(g.ward.hue, BONE, taut)), [7, 9]]] as [number, string, number[]][]) {
+  for (const [wide, color, dash] of [
+    [9, css(INK, 0.75), []],
+    [5.5, css(mix(RED, BONE, 0.62 + 0.3 * taut)), []],
+    [5.5, css(mix(g.ward.hue, BONE, taut)), [7, 9]],
+  ] as [number, string, number[]][]) {
     ctx.lineWidth = wide;
     ctx.strokeStyle = color;
     ctx.setLineDash(dash);

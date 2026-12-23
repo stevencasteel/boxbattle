@@ -21,7 +21,7 @@ export class Rope {
     /** Between one point and the next. */
     private readonly gap: number,
     /** How much of its speed it keeps from one tick to the next: heavy things more than paper. */
-    private readonly keep = 0.96,
+    private readonly keep = 0.96
   ) {
     this.x = Array.from({ length: n }, () => x);
     this.y = Array.from({ length: n }, (_, i) => y + i * gap);
@@ -70,7 +70,8 @@ export class Rope {
   trace(ctx: CanvasRenderingContext2D): void {
     const n = this.x.length;
     ctx.moveTo(this.x[0], this.y[0]);
-    for (let i = 1; i < n - 1; i++) ctx.quadraticCurveTo(this.x[i], this.y[i], (this.x[i] + this.x[i + 1]) / 2, (this.y[i] + this.y[i + 1]) / 2);
+    for (let i = 1; i < n - 1; i++)
+      ctx.quadraticCurveTo(this.x[i], this.y[i], (this.x[i] + this.x[i + 1]) / 2, (this.y[i] + this.y[i + 1]) / 2);
     ctx.lineTo(this.x[n - 1], this.y[n - 1]);
   }
 

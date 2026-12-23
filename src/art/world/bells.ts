@@ -58,7 +58,14 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
       ctx.fillStyle = css(RED, 0.16 * g.stir + 0.3 * throb);
       ctx.fillRect(-c / 2, -c / 2, c, c);
     }
-    sleeper(ctx, c * (1 + 0.3 * g.stir + 0.25 * throb), g.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1), g.player.x - b.x, g.player.y - b.y, save.wins > 0);
+    sleeper(
+      ctx,
+      c * (1 + 0.3 * g.stir + 0.25 * throb),
+      g.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1),
+      g.player.x - b.x,
+      g.player.y - b.y,
+      save.wins > 0
+    );
   }
   ctx.restore();
 }
@@ -70,7 +77,10 @@ function rail(ctx: Ctx, g: Game, b: Bell): void {
   const stops = b.rail!;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  for (const [w, color, a] of [[9, th.wall, 0.45], [2.5, hue, 0.5]] as const) {
+  for (const [w, color, a] of [
+    [9, th.wall, 0.45],
+    [2.5, hue, 0.5],
+  ] as const) {
     ctx.strokeStyle = css(color, a * b.born);
     ctx.lineWidth = w;
     ctx.beginPath();
@@ -103,7 +113,14 @@ function petals(ctx: Ctx, i: number, turn: number, flash: number, dull: number, 
     for (let k = 0; k < n; k++) {
       const a = turn + k * half * 2;
       if (!k) ctx.moveTo(Math.cos(a - half) * r * 0.8, Math.sin(a - half) * r * 0.8);
-      ctx.bezierCurveTo(Math.cos(a - half * 0.8) * r * 1.16, Math.sin(a - half * 0.8) * r * 1.16, Math.cos(a + half * 0.8) * r * 1.16, Math.sin(a + half * 0.8) * r * 1.16, Math.cos(a + half) * r * 0.8, Math.sin(a + half) * r * 0.8);
+      ctx.bezierCurveTo(
+        Math.cos(a - half * 0.8) * r * 1.16,
+        Math.sin(a - half * 0.8) * r * 1.16,
+        Math.cos(a + half * 0.8) * r * 1.16,
+        Math.sin(a + half * 0.8) * r * 1.16,
+        Math.cos(a + half) * r * 0.8,
+        Math.sin(a + half) * r * 0.8
+      );
     }
     ctx.closePath();
   };
@@ -352,10 +369,12 @@ function tag(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
   card();
   ink(ctx, front ? (lit ? hue : BONE) : mix(hue, INK, 0.4), 0.24);
   ctx.fillStyle = css(front ? INK : BONE, front ? 1 : 0.35);
-  if (front) for (let i = 0; i < b.nth; i++) {
-    disc(ctx, (i - (b.nth - 1) / 2) * 11, 15.5, 4.6);
-    ctx.fill();
-  } else ctx.fillRect(-9, 13, 18, 2.4);
+  if (front)
+    for (let i = 0; i < b.nth; i++) {
+      disc(ctx, (i - (b.nth - 1) / 2) * 11, 15.5, 4.6);
+      ctx.fill();
+    }
+  else ctx.fillRect(-9, 13, 18, 2.4);
   ctx.restore();
 }
 
@@ -364,7 +383,12 @@ function bound(ctx: Ctx, th: Theme): void {
   dome(ctx, 1.08);
   ctx.save();
   ctx.clip();
-  for (const [y, a] of [[-15, 0.42], [6, 0.36], [-5, -0.4], [15, -0.34]]) {
+  for (const [y, a] of [
+    [-15, 0.42],
+    [6, 0.36],
+    [-5, -0.4],
+    [15, -0.34],
+  ]) {
     ctx.save();
     ctx.translate(0, y);
     ctx.rotate(a);
@@ -405,7 +429,8 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
   const { hue } = g.ward;
   const day = isDay(th);
   for (const b of g.arena.bells) {
-    if (b.rail && b.born > 0 && seen(v, Math.min(...b.rail.map((p) => p[0])) - 20, Math.min(...b.rail.map((p) => p[1])) - 20, 2000, 2000)) rail(ctx, g, b);
+    if (b.rail && b.born > 0 && seen(v, Math.min(...b.rail.map((p) => p[0])) - 20, Math.min(...b.rail.map((p) => p[1])) - 20, 2000, 2000))
+      rail(ctx, g, b);
     if (b.sway && !b.to && !b.going && seen(v, b.x - 300, b.y - 300, 600, 600)) arc(ctx, th, b);
   }
   // Once it is open, or he is, a bell is only something to bounce on.
@@ -433,7 +458,15 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     // Its turn, and it has begun to wonder whether you know.
     const asks = rung ? 0 : b.tag;
     if (b.beads) halo(ctx, b.x, y, 84 + layers * 26 + b.ring * 60 + beat * 14, LEFT[layers], 0.5 + beat * 0.16);
-    else halo(ctx, b.x, y, 74 + b.ring * 70 + beat * 16 + asks * 34, rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12), (idle ? 0 : due ? 0.34 + beat * 0.14 + asks * 0.24 : rung ? 0.24 * (1 - ebb) : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
+    else
+      halo(
+        ctx,
+        b.x,
+        y,
+        74 + b.ring * 70 + beat * 16 + asks * 34,
+        rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12),
+        (idle ? 0 : due ? 0.34 + beat * 0.14 + asks * 0.24 : rung ? 0.24 * (1 - ebb) : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4
+      );
 
     // The thread. A bell that swings pulls it over; any other only shivers it.
     const from = b.sway ? b.home.x : b.x;
@@ -475,7 +508,13 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     const color = idle ? dull : b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(th.field, hue, 0.5) : th.text;
     body(ctx, g, b, k, {
       color,
-      mark: !marked ? null : idle ? mix(dull, th.field, 0.45) : rung ? mix(mix(hue, BONE, 0.35 + b.ring * 0.4), th.field, ebb * 0.7) : mix(th.field, hue, day ? 0.6 : 0.3),
+      mark: !marked
+        ? null
+        : idle
+          ? mix(dull, th.field, 0.45)
+          : rung
+            ? mix(mix(hue, BONE, 0.35 + b.ring * 0.4), th.field, ebb * 0.7)
+            : mix(th.field, hue, day ? 0.6 : 0.3),
       rim: rung ? mix(hue, th.field, ebb * 0.7) : null,
       full,
       ebb,

@@ -65,8 +65,28 @@ const HOME = 12;
 
 const KINDS = Object.keys(SHEETS) as Kind[];
 const little = (kind: Kind, was: Minion | null, x: number, y: number): Little => ({
-  kind, was, x, y, px: x, py: y, vx: 0, vy: 0, doing: "opening", t: 0, sq: 0, sqV: 0, a: 0, lookX: 0, lookY: 0, open: 1,
-  leap: null, bell: null, seat: null, wait: 0, joy: 0, place: 0,
+  kind,
+  was,
+  x,
+  y,
+  px: x,
+  py: y,
+  vx: 0,
+  vy: 0,
+  doing: "opening",
+  t: 0,
+  sq: 0,
+  sqV: 0,
+  a: 0,
+  lookX: 0,
+  lookY: 0,
+  open: 1,
+  leap: null,
+  bell: null,
+  seat: null,
+  wait: 0,
+  joy: 0,
+  place: 0,
 });
 
 /**
@@ -103,7 +123,11 @@ export class Freed {
   gather(): void {
     const n = Math.min(HOME, this.g.saved);
     // They come in from the wings, a good way behind.
-    this.all = Array.from({ length: n }, (_, i) => ({ ...little(KINDS[i % KINDS.length], null, R + 40 + i * 24, FLOOR - HALF), doing: "walking" as const, place: i }));
+    this.all = Array.from({ length: n }, (_, i) => ({
+      ...little(KINDS[i % KINDS.length], null, R + 40 + i * 24, FLOOR - HALF),
+      doing: "walking" as const,
+      place: i,
+    }));
   }
 
   /** Something loud. Down they go. */
@@ -178,7 +202,9 @@ export class Freed {
   }
 
   private wanted(b: Bell): boolean {
-    return !b.going && !b.held && !b.guard && b.born >= 1 && b.marks.some((i) => !this.g.rung.includes(i)) && !this.all.some((k) => k.bell === b);
+    return (
+      !b.going && !b.held && !b.guard && b.born >= 1 && b.marks.some((i) => !this.g.rung.includes(i)) && !this.all.some((k) => k.bell === b)
+    );
   }
 
   /** On its way to somewhere, a hop at a time. */
@@ -249,7 +275,12 @@ export class Freed {
     const last = k.place === n - 1 && n > 1;
     // Two rows of them, more or less.
     const row = Math.min(24, 190 / n);
-    let want = Math.max(g.player.x + 172, (g.core?.x ?? 0) + 96) + g.player.vx * 0.12 + k.place * row + Math.sin(k.place * 5.1) * 7 + (last ? 46 : 0);
+    let want =
+      Math.max(g.player.x + 172, (g.core?.x ?? 0) + 96) +
+      g.player.vx * 0.12 +
+      k.place * row +
+      Math.sin(k.place * 5.1) * 7 +
+      (last ? 46 : 0);
     // He is going to sleep. They hang back.
     if (g.scene === "done" || g.core === null || g.core.to !== null) want = R - 170 + (k.place * 150) / n;
     if (k.leap) {
@@ -276,7 +307,9 @@ export class Freed {
     k.vx += (Math.sin(k.t * 4.2) * 34 - k.vx) * Math.min(1, 3 * dt);
     k.x = Math.max(L + 20, Math.min(R - 20, k.x + k.vx * dt));
     k.y += k.vy * dt;
-    const s = this.g.arena.slabs.find((q) => q.of === "here" && k.x > q.x && k.x < q.x + q.w && k.y + HALF > q.y && k.py + HALF <= q.y + 12);
+    const s = this.g.arena.slabs.find(
+      (q) => q.of === "here" && k.x > q.x && k.x < q.x + q.w && k.y + HALF > q.y && k.py + HALF <= q.y + 12
+    );
     if (s) {
       if (k.vy > 20) k.sqV += 4;
       k.y = s.y - HALF;
@@ -330,12 +363,20 @@ export class Freed {
     const slabs = this.g.arena.slabs.filter((q) => q.of === "here" && !q.leaving && q.w > 90);
     if (slabs.length > 1) for (const slab of slabs) for (const side of [-1, 1]) free.push({ slab, side, y: 0 });
     for (const y of [330, 430, 530]) for (const side of [-1, 1]) free.push({ slab: null, side, y });
-    const taken = (s: Seat) => this.all.some((o) => o !== k && o.seat && o.doing !== "leaving" && o.seat.slab === s.slab && o.seat.side === s.side && o.seat.y === s.y);
+    const taken = (s: Seat) =>
+      this.all.some(
+        (o) => o !== k && o.seat && o.doing !== "leaving" && o.seat.slab === s.slab && o.seat.side === s.side && o.seat.y === s.y
+      );
     // Those who were holding hands sit as near to each other as they can.
     const pals = k.kind === "dolls" ? this.all.filter((o) => o !== k && o.kind === "dolls" && o.seat) : [];
     const cost = (s: Seat) => {
       const [x, y] = this.at(s);
-      return Math.hypot(x - k.x, y - k.y) + (Math.hypot(x - p.x, y - p.y) < 190 ? 900 : 0) + (s.slab ? 0 : 160) + pals.reduce((sum, o) => sum + Math.hypot(x - this.at(o.seat!)[0], y - this.at(o.seat!)[1]), 0) * 1.5;
+      return (
+        Math.hypot(x - k.x, y - k.y) +
+        (Math.hypot(x - p.x, y - p.y) < 190 ? 900 : 0) +
+        (s.slab ? 0 : 160) +
+        pals.reduce((sum, o) => sum + Math.hypot(x - this.at(o.seat!)[0], y - this.at(o.seat!)[1]), 0) * 1.5
+      );
     };
     k.seat = free.filter((s) => !taken(s)).sort((a, b) => cost(a) - cost(b))[0] ?? null;
   }

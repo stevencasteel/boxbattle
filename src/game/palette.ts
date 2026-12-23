@@ -10,11 +10,7 @@ export type RGB = readonly [number, number, number];
 
 export const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
-export const mix = (a: RGB, b: RGB, t: number): RGB => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
+export const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 export const css = (c: RGB, a = 1): string =>
   a >= 1 ? `rgb(${c[0] | 0} ${c[1] | 0} ${c[2] | 0})` : `rgb(${c[0] | 0} ${c[1] | 0} ${c[2] | 0} / ${a.toFixed(3)})`;
@@ -98,5 +94,15 @@ export const THEMES = {
   down: dark("#1a1530", "#30284e", "#463c6a", "#645a8c", "#7a1c2e", "#8877b4", "#b98fae"),
   downB: dark("#3a3356", "#5b5080", "#73689a", "#968bbd", "#7a1c34", "#c0a6cf", "#e0a9b4"),
   /** The first light, with thorns still in it. */
-  morning: { ...LIGHT, wall: hex("#d3cad3"), field: hex("#e6dee0"), pipe: hex("#dcd3d8"), slab: hex("#aa9fb2"), spike: hex("#a01d30"), spikeTip: RED, haze: hex("#fff3e6"), tint: hex("#d9a9b8") },
+  morning: {
+    ...LIGHT,
+    wall: hex("#d3cad3"),
+    field: hex("#e6dee0"),
+    pipe: hex("#dcd3d8"),
+    slab: hex("#aa9fb2"),
+    spike: hex("#a01d30"),
+    spikeTip: RED,
+    haze: hex("#fff3e6"),
+    tint: hex("#d9a9b8"),
+  },
 } as const;

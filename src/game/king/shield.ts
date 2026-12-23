@@ -58,7 +58,19 @@ export class Shield {
 
   /** A whole new ring of them, but for any that are off to begin with. */
   set(off: readonly number[]): void {
-    this.all = Array.from({ length: this.g.ward.n }, (_, i) => ({ on: !off.includes(i), x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, lies: false, creep: 0, rattle: 0, since: 9 }));
+    this.all = Array.from({ length: this.g.ward.n }, (_, i) => ({
+      on: !off.includes(i),
+      x: 0,
+      y: 0,
+      a: 0,
+      vx: 0,
+      vy: 0,
+      va: 0,
+      lies: false,
+      creep: 0,
+      rattle: 0,
+      since: 9,
+    }));
     this.cord = null;
   }
 
@@ -116,7 +128,17 @@ export class Shield {
     const [x, y] = this.home(i);
     const out = cord ? Math.atan2(cord.bell.y - y, cord.bell.x - x) : this.angle(i);
     const v = cord ? 560 : 380;
-    Object.assign(p, { on: false, x, y, a: this.angle(i) + Math.PI / 2, vx: Math.cos(out) * v, vy: Math.sin(out) * v * 0.6 - 260, va: (Math.cos(out) < 0 ? -1 : 1) * 7, lies: !g.fight, creep: 0 });
+    Object.assign(p, {
+      on: false,
+      x,
+      y,
+      a: this.angle(i) + Math.PI / 2,
+      vx: Math.cos(out) * v,
+      vy: Math.sin(out) * v * 0.6 - 260,
+      va: (Math.cos(out) < 0 ? -1 : 1) * 7,
+      lies: !g.fight,
+      creep: 0,
+    });
   }
 
   /** Click. */

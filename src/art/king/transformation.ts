@@ -50,7 +50,12 @@ function leaves(ctx: Ctx, s: Strip): void {
     const c = -Math.cos(u * Math.PI);
     const lift = Math.sin(u * Math.PI) * 0.16 * s.side;
     const x = x0 + i * w;
-    const pts: Pt[] = [[x, y0], [x + w * c, y0 - lift], [x + w * c, y0 + s.side + lift * 0.5], [x, y0 + s.side]];
+    const pts: Pt[] = [
+      [x, y0],
+      [x + w * c, y0 - lift],
+      [x + w * c, y0 + s.side + lift * 0.5],
+      [x, y0 + s.side],
+    ];
     const trace = () => {
       ctx.beginPath();
       cut(ctx, pts, u % 1 ? 0.4 : 1.4, i + 3, 24);
@@ -86,7 +91,10 @@ function staples(ctx: Ctx, r: number, { t }: Skin): void {
     ctx.translate(Math.cos(a) * d, Math.sin(a) * d);
     ctx.rotate(a + wander(i * 3.1) * 1.2);
     const w = 13;
-    for (const [c, wide, o] of [[INK, 7, 1.5], [mix(LAYER.steel, BONE, 0.5), 3.6, 0]] as const) {
+    for (const [c, wide, o] of [
+      [INK, 7, 1.5],
+      [mix(LAYER.steel, BONE, 0.5), 3.6, 0],
+    ] as const) {
       ctx.strokeStyle = css(c, o ? 0.5 : 1);
       ctx.lineWidth = wide;
       ctx.beginPath();
@@ -130,7 +138,19 @@ function creeping(ctx: Ctx, r: number, { t }: Skin): void {
     const deep = R * (1 - 0.68 * easeOut(u));
     const wide = (TAU / n) * lerp(0.4, 0.86, u);
     const c = facet(LAYER.glass, a + (i % 2) * 1.8);
-    pane(ctx, [at(a - wide, R), at(a, R * 1.04), at(a + wide, R), at(a + wide * 0.42, lerp(R, deep, 0.55)), at(a + 0.06, deep), at(a - wide * 0.6, lerp(R, deep, 0.42))], mix(c, INK, 0.25), mix(LAYER.glass, COLD, 0.7));
+    pane(
+      ctx,
+      [
+        at(a - wide, R),
+        at(a, R * 1.04),
+        at(a + wide, R),
+        at(a + wide * 0.42, lerp(R, deep, 0.55)),
+        at(a + 0.06, deep),
+        at(a - wide * 0.6, lerp(R, deep, 0.42)),
+      ],
+      mix(c, INK, 0.25),
+      mix(LAYER.glass, COLD, 0.7)
+    );
   }
 }
 
@@ -148,7 +168,12 @@ function closing(ctx: Ctx, r: number, { t }: Skin): void {
     const [ox, oy] = at(a, out);
     ctx.save();
     ctx.translate(ox, oy);
-    pane(ctx, [at(a - half, R * 0.98), at(a - half * 0.2, R * 1.07), at(a + half, R * 0.96), at(a + half, r * 0.34), at(a - half, r * 0.34)], facet(LAYER.obsidian, a), mix(LAYER.obsidian, COLD, 0.62));
+    pane(
+      ctx,
+      [at(a - half, R * 0.98), at(a - half * 0.2, R * 1.07), at(a + half, R * 0.96), at(a + half, r * 0.34), at(a - half, r * 0.34)],
+      facet(LAYER.obsidian, a),
+      mix(LAYER.obsidian, COLD, 0.62)
+    );
     ctx.restore();
   }
 }
@@ -171,7 +196,7 @@ function under(ctx: Ctx, r: number, a: number, { i, t }: Peel): void {
   ctx.rotate(a);
   ctx.translate(r * 0.62, 0);
   for (let q = from; q <= Math.min(going, LAYERS.length - 1); q++) {
-    const size = r * (0.46 - (q - from) * 0.07) * (q === going ? overshoot(clamp((t / FLASH) % 1 + 0.25)) : 1) * (1 - shut);
+    const size = r * (0.46 - (q - from) * 0.07) * (q === going ? overshoot(clamp(((t / FLASH) % 1) + 0.25)) : 1) * (1 - shut);
     const c = LAYER[LAYERS[q]];
     ctx.beginPath();
     for (let k = 0; k < 9; k++) {

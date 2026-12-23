@@ -19,7 +19,10 @@ export function faces(ctx: Ctx, g: Game, _alpha: number): void {
     ctx.moveTo(tail.x[0], tail.y[0]);
     const end = f.slack ? 7 : f.on + 1;
     for (let i = 1; i <= end; i++) ctx.lineTo(tail.x[i], tail.y[i]);
-    for (const [w, c] of [[4, css(th.wall, 0.45)], [1.4, css(th.text, 0.85)]] as const) {
+    for (const [w, c] of [
+      [4, css(th.wall, 0.45)],
+      [1.4, css(th.text, 0.85)],
+    ] as const) {
       ctx.strokeStyle = c;
       ctx.lineWidth = w;
       ctx.stroke();

@@ -44,11 +44,15 @@ try {
           spent[at] = (spent[at] ?? 0) + g.run - run;
           deaths[at] = (deaths[at] ?? 0) + g.deaths - falls;
         }
-        const row = Object.fromEntries(Object.entries(spent).filter(([k]) => k !== "home" && k !== "act 7").map(([k, v]) => [k, `${Math.round(v)}s${deaths[k] ? ` x${deaths[k]}` : ""}`]));
+        const row = Object.fromEntries(
+          Object.entries(spent)
+            .filter(([k]) => k !== "home" && k !== "act 7")
+            .map(([k, v]) => [k, `${Math.round(v)}s${deaths[k] ? ` x${deaths[k]}` : ""}`])
+        );
         if (!stuck && g.scene !== "done") stuck = `out of time in ${g.scene}`;
         return { skill, seed, finished: g.scene === "done", stuck, seconds: Math.round(g.run), falls: g.deaths, notes: g.notes, ...row };
       }, job);
-    }),
+    })
   );
   console.table(runs);
   failed = runs.some((r) => !r.finished) || errors.length > 0;

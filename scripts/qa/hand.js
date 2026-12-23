@@ -98,7 +98,8 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         }
         seen.push([p.x, p.vx, it.mode, it.x]);
         const [x, vx, mode, px] = seen[Math.max(0, seen.length - 1 - Math.round(H.delay * 60))];
-        const hole = !g.arena.slabs.some((b) => b.id === "sheet" && Math.abs(b.y - goal.y) < 5 && b.x < px && b.x + b.w > px) && it.mode !== "down";
+        const hole =
+          !g.arena.slabs.some((b) => b.id === "sheet" && Math.abs(b.y - goal.y) < 5 && b.x < px && b.x + b.w > px) && it.mode !== "down";
         const side = x < 240 ? 1 : x > goal.x + 150 ? -1 : x + vx * 0.1 < px ? -1 : 1;
         const to = (hole ? px : mode === "warn" || mode === "down" ? px + side * 140 : goal.x) + aim * 0.5;
         const off = to - x - vx * H.delay;
@@ -122,7 +123,9 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
           orb = g.shots.filter((o) => ahead(o) > 10 && ahead(o) < 260).sort((a, b) => ahead(b) - ahead(a))[0];
         }
         // Lead it: aim where it is going to be.
-        spot = orb ? { x: orb.x + orb.vx * Math.min(0.5, Math.max(0, (p.vy < 0 ? -p.vy / 2600 : 0) + 0.3)), y: orb.y } : { x: p.x, y: p.y + 60 };
+        spot = orb
+          ? { x: orb.x + orb.vx * Math.min(0.5, Math.max(0, (p.vy < 0 ? -p.vy / 2600 : 0) + 0.3)), y: orb.y }
+          : { x: p.x, y: p.y + 60 };
       }
       seen.push([p.x, p.vx]);
       const [ox, ovx] = seen[Math.max(0, seen.length - 1 - Math.round(H.delay * 60))];
@@ -207,7 +210,10 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         }
         const hop = route[at + 1];
         // Still shut, and there is one back there that is still bright.
-        const missed = hop?.needs && !g.arena.opened.has(hop.needs) ? route.findIndex((q, i) => i < at && bellAt(q)?.marks.some((m) => !g.rung.includes(m))) : -1;
+        const missed =
+          hop?.needs && !g.arena.opened.has(hop.needs)
+            ? route.findIndex((q, i) => i < at && bellAt(q)?.marks.some((m) => !g.rung.includes(m)))
+            : -1;
         if (missed >= 0) {
           at = missed;
           next();
@@ -244,5 +250,12 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
     g.tick();
     g.hold = 0;
   }
-  return { won, tries, rate: Math.round((100 * won) / tries), seconds: +(ticks / 60 / tries).toFixed(1), bounces: +(bounces / tries).toFixed(1), lost };
+  return {
+    won,
+    tries,
+    rate: Math.round((100 * won) / tries),
+    seconds: +(ticks / 60 / tries).toFixed(1),
+    bounces: +(bounces / tries).toFixed(1),
+    lost,
+  };
 };

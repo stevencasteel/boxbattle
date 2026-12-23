@@ -64,7 +64,17 @@ export function inside(q: Ctx, trace: () => void, work: () => void): void {
 }
 
 /** Gouge marks scattered over an area, all going the way they are told. */
-export function marks(q: Ctx, r: Rand, [x, y, w, h]: readonly [number, number, number, number], n: number, color: RGB, alpha: number, way: (x: number, y: number) => number, len = 34, wide = 2.4): void {
+export function marks(
+  q: Ctx,
+  r: Rand,
+  [x, y, w, h]: readonly [number, number, number, number],
+  n: number,
+  color: RGB,
+  alpha: number,
+  way: (x: number, y: number) => number,
+  len = 34,
+  wide = 2.4
+): void {
   q.fillStyle = css(color, alpha);
   q.beginPath();
   for (let i = 0; i < n; i++) {
@@ -84,7 +94,18 @@ export function round(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number
 }
 
 export function column(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number, broken = false): void {
-  const top: Pt[] = broken ? [[x, y + 26], [x + w * 0.3, y - 6], [x + w * 0.55, y + 22], [x + w * 0.8, y + 4], [x + w, y + 34]] : [[x, y], [x + w, y]];
+  const top: Pt[] = broken
+    ? [
+        [x, y + 26],
+        [x + w * 0.3, y - 6],
+        [x + w * 0.55, y + 22],
+        [x + w * 0.8, y + 4],
+        [x + w, y + 34],
+      ]
+    : [
+        [x, y],
+        [x + w, y],
+      ];
   const shaft = () => cut(q, [...top, [x + w, y + h], [x, y + h]], 2.4, x + 3);
   card(q, shaft, c.body, 16);
   inside(q, shaft, () => {
@@ -92,11 +113,16 @@ export function column(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: numbe
     const flutes = Math.max(2, Math.round(w / 18));
     q.fillStyle = css(c.dim, 0.42);
     q.beginPath();
-    for (let i = 1; i < flutes; i++) for (let t = 0; t < h; t += 90) gouge(q, x + (i * w) / flutes, y + t + r() * 14, Math.PI / 2, 78, 2.2, 1);
+    for (let i = 1; i < flutes; i++)
+      for (let t = 0; t < h; t += 90) gouge(q, x + (i * w) / flutes, y + t + r() * 14, Math.PI / 2, 78, 2.2, 1);
     q.fill();
   });
   if (broken) return;
-  for (const [cy, k] of [[y - 4, 1.35], [y + 16, 1.18]] as const) card(q, () => cut(q, box(x - (w * (k - 1)) / 2, cy, w * k, 20), 1.6, cy + x), mix(c.body, c.lit, 0.24), 8);
+  for (const [cy, k] of [
+    [y - 4, 1.35],
+    [y + 16, 1.18],
+  ] as const)
+    card(q, () => cut(q, box(x - (w * (k - 1)) / 2, cy, w * k, 20), 1.6, cy + x), mix(c.body, c.lit, 0.24), 8);
 }
 
 /** A pointed window or doorway, as a hole. */
@@ -178,7 +204,8 @@ export function ridge(q: Ctx, r: Rand, c: Tones, y: number, amp: number, seed: n
       const down = 10 + k * (13 + k * 2.2);
       q.fillStyle = css(k % 3 ? c.dim : c.lit, 0.44 - k * 0.022);
       q.beginPath();
-      for (let x = -40 + r() * 60; x < SIZE + 40; x += 40 + r() * 70) gouge(q, x, f(x) + down, Math.atan2(f(x + 30) - f(x), 30), 30 + r() * 54, 2.6 + r() * 1.6, 2);
+      for (let x = -40 + r() * 60; x < SIZE + 40; x += 40 + r() * 70)
+        gouge(q, x, f(x) + down, Math.atan2(f(x + 30) - f(x), 30), 30 + r() * 54, 2.6 + r() * 1.6, 2);
       q.fill();
     }
   });
@@ -237,7 +264,15 @@ export function briar(q: Ctx, r: Rand, c: Tones, x: number, y: number, a: number
     const [ax, ay] = pts[i];
     const [bx, by] = pts[i + 2];
     const up = ny * -0.7 + nx * -0.7 > 0 ? 1 : -1;
-    gouge(q, ax + nx * w(i) * 0.5 * up, ay + ny * w(i) * 0.5 * up, Math.atan2(by - ay, bx - ax), (len / n) * 2.6 * (0.8 + r() * 0.4), 1.8, 0);
+    gouge(
+      q,
+      ax + nx * w(i) * 0.5 * up,
+      ay + ny * w(i) * 0.5 * up,
+      Math.atan2(by - ay, bx - ax),
+      (len / n) * 2.6 * (0.8 + r() * 0.4),
+      1.8,
+      0
+    );
   }
   q.fill();
 }
@@ -266,7 +301,12 @@ export function greatBell(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: nu
   card(q, trace, c.body, 18);
   inside(q, trace, () => {
     round(q, r, c, -s * 0.6, 0, s * 1.2, s);
-    for (const [t, w] of [[0.2, 3], [0.74, 6], [0.8, 3], [0.92, 4]] as const) {
+    for (const [t, w] of [
+      [0.2, 3],
+      [0.74, 6],
+      [0.8, 3],
+      [0.92, 4],
+    ] as const) {
       q.fillStyle = css(c.lit, 0.45);
       q.fillRect(-s, s * t, s * 2, w);
     }
@@ -276,7 +316,23 @@ export function greatBell(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: nu
 
 /** Clipped into a box, as trees are where he comes from. */
 export function tree(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: number): void {
-  card(q, () => cut(q, [[x - s * 0.05, y], [x - s * 0.03, y - s], [x + s * 0.03, y - s], [x + s * 0.06, y]], 1.5, x), c.dim, 4);
+  card(
+    q,
+    () =>
+      cut(
+        q,
+        [
+          [x - s * 0.05, y],
+          [x - s * 0.03, y - s],
+          [x + s * 0.03, y - s],
+          [x + s * 0.06, y],
+        ],
+        1.5,
+        x
+      ),
+    c.dim,
+    4
+  );
   const crown = () => cut(q, box(x - s * 0.33, y - s * 1.4, s * 0.66, s * 0.74), s * 0.014, x * 0.3, 14);
   card(q, crown, c.body, 10);
   inside(q, crown, () => {
@@ -290,7 +346,22 @@ export function house(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: number
   const wall = () => cut(q, box(x, y - s, s, s + 30), 1.4, x);
   card(q, wall, c.body, 8);
   inside(q, wall, () => round(q, r, c, x, y - s, s, s + 20));
-  card(q, () => cut(q, [[x - s * 0.14, y - s], [x + s * 0.5, y - s * 1.62], [x + s * 1.14, y - s]], 1.5, x + 9), c.dim, 7);
+  card(
+    q,
+    () =>
+      cut(
+        q,
+        [
+          [x - s * 0.14, y - s],
+          [x + s * 0.5, y - s * 1.62],
+          [x + s * 1.14, y - s],
+        ],
+        1.5,
+        x + 9
+      ),
+    c.dim,
+    7
+  );
   // Lit, or, a good way from home, not.
   q.fillStyle = css(lamp ? mix(c.tint, c.th.haze, 0.35) : c.dim, lamp || 0.8);
   for (const i of [0, 1]) q.fillRect(x + s * (0.2 + i * 0.36), y - s * 0.7, s * 0.22, s * 0.26);
@@ -361,7 +432,16 @@ export function drape(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number
       const u = (i + 0.4) / 9;
       q.fillStyle = css(i % 2 ? c.lit : c.dim, i % 2 ? 0.3 : 0.6);
       q.beginPath();
-      for (let k = 0; k < 4; k++) gouge(q, x + way * w * u * (1 - 0.34 * Math.sin((k / 4) * 2.5)), y + (k * h) / 4 - 10, Math.PI / 2 + way * 0.05 * (k - 1.5), h / 3.4, 3 + r() * 5, 6 * way);
+      for (let k = 0; k < 4; k++)
+        gouge(
+          q,
+          x + way * w * u * (1 - 0.34 * Math.sin((k / 4) * 2.5)),
+          y + (k * h) / 4 - 10,
+          Math.PI / 2 + way * 0.05 * (k - 1.5),
+          h / 3.4,
+          3 + r() * 5,
+          6 * way
+        );
       q.fill();
     }
   });
@@ -400,7 +480,19 @@ export function brokenPipe(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: n
   q.save();
   q.translate(x, y);
   q.rotate(a);
-  const trace = () => cut(q, [[-w / 2, -h / 2 + 20], [0, -h / 2 - 8], [w / 2, -h / 2 + 12], [w / 2, h / 2], [-w / 2, h / 2]], 2, x + y);
+  const trace = () =>
+    cut(
+      q,
+      [
+        [-w / 2, -h / 2 + 20],
+        [0, -h / 2 - 8],
+        [w / 2, -h / 2 + 12],
+        [w / 2, h / 2],
+        [-w / 2, h / 2],
+      ],
+      2,
+      x + y
+    );
   card(q, trace, c.body, 14);
   inside(q, trace, () => {
     round(q, r, c, -w / 2, -h / 2, w, h);
@@ -419,7 +511,23 @@ export function shard(q: Ctx, c: Tones, x: number, y: number, s: number, a: numb
   q.save();
   q.translate(x, y);
   q.rotate(a);
-  card(q, () => cut(q, [[-s, s * 0.2], [s * 0.2, -s * 0.5], [s, s * 0.1], [s * 0.1, s * 0.46]], 1.6, x), c.body, 10);
+  card(
+    q,
+    () =>
+      cut(
+        q,
+        [
+          [-s, s * 0.2],
+          [s * 0.2, -s * 0.5],
+          [s, s * 0.1],
+          [s * 0.1, s * 0.46],
+        ],
+        1.6,
+        x
+      ),
+    c.body,
+    10
+  );
   q.fillStyle = css(c.lit, 0.5);
   q.beginPath();
   q.moveTo(-s, s * 0.2);
@@ -505,14 +613,34 @@ export function growth(q: Ctx, c: Tones, x: number, y: number, step: number, to:
 }
 
 /** Round the outside of six squares, all joined: as wide as three and as long as four. */
-export const NET = [[-0.5, 0], [0.5, 0], [0.5, 2], [1.5, 2], [1.5, 3], [0.5, 3], [0.5, 4], [-0.5, 4], [-0.5, 2], [-1.5, 2], [-1.5, 1], [-0.5, 1]] as const;
+export const NET = [
+  [-0.5, 0],
+  [0.5, 0],
+  [0.5, 2],
+  [1.5, 2],
+  [1.5, 3],
+  [0.5, 3],
+  [0.5, 4],
+  [-0.5, 4],
+  [-0.5, 2],
+  [-1.5, 2],
+  [-1.5, 1],
+  [-0.5, 1],
+] as const;
 
 /** Six squares, all joined. Nobody has said what it is for. */
 export function net(q: Ctx, c: Tones, x: number, y: number, s: number, a: number): void {
   q.save();
   q.translate(x, y);
   q.rotate(a);
-  const trace = () => cut(q, NET.map(([u, v]) => [u * s, (v - 2) * s] as const), 1, x, 18);
+  const trace = () =>
+    cut(
+      q,
+      NET.map(([u, v]) => [u * s, (v - 2) * s] as const),
+      1,
+      x,
+      18
+    );
   card(q, trace, mix(c.body, c.lit, 0.4), 8);
   q.strokeStyle = css(c.dim, 0.8);
   q.lineWidth = 1.6;
@@ -530,7 +658,23 @@ export function net(q: Ctx, c: Tones, x: number, y: number, s: number, a: number
 export function flats(q: Ctx, c: Tones, x: number, y: number, s: number, n: number, way = 1): void {
   for (let i = 0; i < n; i++) {
     const [dx, lean] = [x + way * i * s * 0.2, way * (0.24 + i * 0.06) * s];
-    card(q, () => cut(q, [[dx + lean, y - s], [dx + lean + way * s * 0.09, y - s], [dx + way * s * 0.09, y], [dx, y]], 1, i + x), i % 2 ? c.body : mix(c.body, c.lit, 0.35), 5);
+    card(
+      q,
+      () =>
+        cut(
+          q,
+          [
+            [dx + lean, y - s],
+            [dx + lean + way * s * 0.09, y - s],
+            [dx + way * s * 0.09, y],
+            [dx, y],
+          ],
+          1,
+          i + x
+        ),
+      i % 2 ? c.body : mix(c.body, c.lit, 0.35),
+      5
+    );
   }
 }
 
@@ -548,7 +692,22 @@ export function shears(q: Ctx, c: Tones, x: number, y: number, s: number, a: num
   q.translate(x, y);
   q.rotate(a);
   for (const way of [1, -1]) {
-    card(q, () => cut(q, [[way * -s * 0.1, 0], [way * s * 0.13, -s], [way * s * 0.05, 0]], 0.8, x), mix(c.body, c.lit, 0.6), 4);
+    card(
+      q,
+      () =>
+        cut(
+          q,
+          [
+            [way * -s * 0.1, 0],
+            [way * s * 0.13, -s],
+            [way * s * 0.05, 0],
+          ],
+          0.8,
+          x
+        ),
+      mix(c.body, c.lit, 0.6),
+      4
+    );
     q.strokeStyle = css(c.body);
     q.lineWidth = s * 0.09;
     q.beginPath();

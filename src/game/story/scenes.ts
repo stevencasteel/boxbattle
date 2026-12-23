@@ -29,7 +29,8 @@ export function* intro(g: Game, x: number, y: number): Script {
   fx.shake(12);
   g.freeze(0.2);
   for (const b of arena.bells) {
-    if (b.letter) b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, va: (Math.random() - 0.5) * 7 };
+    if (b.letter)
+      b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, va: (Math.random() - 0.5) * 7 };
   }
   g.setTheme(act.theme, x, y);
   // Up into the roof, to put something on.
@@ -116,7 +117,13 @@ function* fifth(g: Game): Script {
     }
   };
   yield* wait(0.3);
-  for (const [x, y] of [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]]) yield* look(x, y, 0.15);
+  for (const [x, y] of [
+    [-0.9, -0.9],
+    [0.9, -0.9],
+    [0.9, 0.9],
+    [-0.9, 0.9],
+  ])
+    yield* look(x, y, 0.15);
   yield* look(Math.sign(p.x - king.x), 0.2, 0.42);
   king.sv -= 1.6;
   yield* look(0.1, -1, 0.2);
@@ -270,7 +277,16 @@ export function* flee(g: Game): Script {
   audio.slam();
   g.quake(king.x, 1.2);
   fx.burst(king.x, king.y, 26, g.theme.slab, 620, Math.atan2(-dy, -dx), 1.3);
-  for (let i = 0; i < 7; i++) fx.chunk(king.x + (Math.random() - 0.5) * 160 * Math.abs(dy), king.y + (Math.random() - 0.5) * 160 * Math.abs(dx), Math.atan2(-dy, -dx) + (Math.random() - 0.5) * 2, 420, 46, 34, g.theme.slab);
+  for (let i = 0; i < 7; i++)
+    fx.chunk(
+      king.x + (Math.random() - 0.5) * 160 * Math.abs(dy),
+      king.y + (Math.random() - 0.5) * 160 * Math.abs(dx),
+      Math.atan2(-dy, -dx) + (Math.random() - 0.5) * 2,
+      420,
+      46,
+      34,
+      g.theme.slab
+    );
   fx.ring(king.x, king.y, 30, 380, g.theme.text, 14, 0.6);
   g.lay(side);
   g.setTheme(themes[0], king.x, king.y);
@@ -512,7 +528,26 @@ export function* six(g: Game): Script {
   g.gaze = { x: box.x, y: FLOOR - 40 };
   yield* wait(0.35);
   // That is a noise he knows.
-  const c: Core = (g.core = { x: 500, y: WORDMARK.eyeY, px: 500, py: WORDMARK.eyeY, vx: 0, vy: 0, sq: 1.3, sqV: 0, calm: 0, landed: true, soft: false, open: 1, openTo: 1, blink: 2, lookX: -0.5, lookY: 0.8, size: 26, to: null });
+  const c: Core = (g.core = {
+    x: 500,
+    y: WORDMARK.eyeY,
+    px: 500,
+    py: WORDMARK.eyeY,
+    vx: 0,
+    vy: 0,
+    sq: 1.3,
+    sqV: 0,
+    calm: 0,
+    landed: true,
+    soft: false,
+    open: 1,
+    openTo: 1,
+    blink: 2,
+    lookX: -0.5,
+    lookY: 0.8,
+    size: 26,
+    to: null,
+  });
   g.eye = 0;
   audio.pop();
   // Not quite his whole height, or he would think he was going for a walk.

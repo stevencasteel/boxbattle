@@ -62,7 +62,7 @@ function pose(s: Solid, alpha: number): V3[][] {
       if (nod) q = turned(q, nodding, nod);
       if (s.tip) q = turned(q, [1, 0, 0], s.tip);
       return roll ? turned(q, [0, 0, 1], roll) : q;
-    }),
+    })
   );
   if (flying) return all;
   // Whatever is lowest is what it is resting on.
@@ -164,7 +164,8 @@ export function sides(all: readonly V3[][], stock: Stuff, inside: RGB): Face[] {
 }
 
 /** Paler on the inside, and paler still once it has nothing more to do with him. */
-export const lining = (g: Game, stock: Stuff, calm: number): RGB => mix(mix(stock.body, g.theme.slab, 0.45), mix(g.theme.slab, BONE, 0.12), calm);
+export const lining = (g: Game, stock: Stuff, calm: number): RGB =>
+  mix(mix(stock.body, g.theme.slab, 0.45), mix(g.theme.slab, BONE, 0.12), calm);
 
 function solid(ctx: Ctx, g: Game, s: Solid, alpha: number): void {
   const { theme: th } = g;
@@ -217,7 +218,12 @@ export function paint(ctx: Ctx, stock: Stuff, { on, outer, color }: Pick<Face, "
     const at = (a: number, b: number, u: number): P2 => [lerp(on[a][0], on[b][0], u), lerp(on[a][1], on[b][1], u)];
     const last = on.length - 1;
     ctx.beginPath();
-    trace(ctx, [at(0, 1, 0.52), at(0, 1, 0.74), at(last, last - 1, on.length > 3 ? 0.4 : 0.2), at(last, last - 1, on.length > 3 ? 0.18 : 0.04)]);
+    trace(ctx, [
+      at(0, 1, 0.52),
+      at(0, 1, 0.74),
+      at(last, last - 1, on.length > 3 ? 0.4 : 0.2),
+      at(last, last - 1, on.length > 3 ? 0.18 : 0.04),
+    ]);
     ctx.fillStyle = css(stock.rim, 0.13);
     ctx.fill();
   }
@@ -275,7 +281,9 @@ function marks(ctx: Ctx, g: Game, s: Solid, faces: readonly Face[], all: Path2D)
   ctx.stroke(all);
   ctx.setLineDash([]);
   if (s.mode !== "open") return;
-  const near = faces.flatMap((f) => f.at.map((a, i) => [a, f.at[(i + 1) % f.at.length]] as const)).filter(([a, b]) => Math.abs(a[2] - b[2]) < 1);
+  const near = faces
+    .flatMap((f) => f.at.map((a, i) => [a, f.at[(i + 1) % f.at.length]] as const))
+    .filter(([a, b]) => Math.abs(a[2] - b[2]) < 1);
   ctx.beginPath();
   for (const [a, b] of near) {
     // Only an edge with nothing of it in front.

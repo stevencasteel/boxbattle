@@ -69,7 +69,18 @@ export interface Track {
 }
 
 /** Seconds of each part of it. */
-const LASTS = { flick: 0.95, flat: 0.45, rest: 0.8, tell: 1.2, over: 0.36, leap: 1.1, glide: 1, fallOpen: 0.3, open: 4.8, tremble: 0.8 } as const;
+const LASTS = {
+  flick: 0.95,
+  flat: 0.45,
+  rest: 0.8,
+  tell: 1.2,
+  over: 0.36,
+  leap: 1.1,
+  glide: 1,
+  fallOpen: 0.3,
+  open: 4.8,
+  tremble: 0.8,
+} as const;
 /** How many journeys before it is put away. */
 const TRIPS: Record<SolidKind, number> = { cube: 5, pyramid: 3, gem: 3 };
 /** How high a pyramid goes. */
@@ -88,7 +99,8 @@ export const along = (roll: number, half: number): number => Math.sign(roll) * h
 export function body(s: Solid): { x: number; y: number; r: number } {
   const { side, tall } = NETS[s.kind];
   const r = RADIUS[s.kind];
-  if (s.kind === "cube" && !PAPER.has(s.mode)) return { x: s.x + along(s.roll, side / 2), y: s.y - (side / 2) * (Math.cos(s.roll) + Math.abs(Math.sin(s.roll))), r };
+  if (s.kind === "cube" && !PAPER.has(s.mode))
+    return { x: s.x + along(s.roll, side / 2), y: s.y - (side / 2) * (Math.cos(s.roll) + Math.abs(Math.sin(s.roll))), r };
   return { x: s.x, y: s.y - (PAPER.has(s.mode) ? 12 : s.kind === "pyramid" ? tall * 0.36 : tall / 2), r };
 }
 
@@ -110,11 +122,39 @@ export class Solids {
     const lane = Math.abs(laneMid(wanted) - p.x) < 170 ? LANES - 1 - wanted : wanted;
     const left = laneMid(lane) < (track.x0 + track.x1) / 2;
     const half = NETS[kind].side / 2;
-    const x = kind === "cube" ? (left ? track.x0 + half : track.x1 - half) : Math.max(track.x0 + half, Math.min(track.x1 - half, laneMid(lane)));
+    const x =
+      kind === "cube" ? (left ? track.x0 + half : track.x1 - half) : Math.max(track.x0 + half, Math.min(track.x1 - half, laneMid(lane)));
     const shut = new Array<number>(NETS[kind].leaves.length - 1).fill(Math.PI);
     this.all.push({
-      kind, x: king.x, y: king.y, px: king.x, py: king.y, vx: 0, vy: 0, mode: "flicked", t: 0, bends: shut, from: [...shut], tip: 0, spin: kind === "cube" && !left ? Math.PI : 0, roll: 0, pRoll: 0,
-      way: left ? 1 : -1, path: [[x, track.y]], tell: 0, calm: 0, sq: 0, sqV: 0, flash: 0, trips: 0, steps: 0, wait: 0, fromX: king.x, fromY: king.y, slab: null, alive: true,
+      kind,
+      x: king.x,
+      y: king.y,
+      px: king.x,
+      py: king.y,
+      vx: 0,
+      vy: 0,
+      mode: "flicked",
+      t: 0,
+      bends: shut,
+      from: [...shut],
+      tip: 0,
+      spin: kind === "cube" && !left ? Math.PI : 0,
+      roll: 0,
+      pRoll: 0,
+      way: left ? 1 : -1,
+      path: [[x, track.y]],
+      tell: 0,
+      calm: 0,
+      sq: 0,
+      sqV: 0,
+      flash: 0,
+      trips: 0,
+      steps: 0,
+      wait: 0,
+      fromX: king.x,
+      fromY: king.y,
+      slab: null,
+      alive: true,
     });
     this.track = track;
     king.sv += 1.8;
@@ -214,7 +254,8 @@ export class Solids {
 }
 
 const THIRD = TAU / 3;
-const meets = (b: Box, x: number, y: number, r: number): boolean => Math.hypot(Math.max(b.x0, Math.min(b.x1, x)) - x, Math.max(b.y0, Math.min(b.y1, y)) - y) <= r;
+const meets = (b: Box, x: number, y: number, r: number): boolean =>
+  Math.hypot(Math.max(b.x0, Math.min(b.x1, x)) - x, Math.max(b.y0, Math.min(b.y1, y)) - y) <= r;
 const strikable = (s: Solid, b: Box): boolean => {
   if (!SHUT.has(s.mode) && !PAPER.has(s.mode)) return false;
   const { x, y, r } = body(s);
@@ -251,7 +292,12 @@ function bend(s: Solid, to: number, gap: number, lasts: number, clicks: boolean,
 }
 
 /** One thing at a time: nothing sets off while he is winding up to something himself. */
-const quiet = (g: Game, s: Solid): boolean => g.scene === "fight" && !g.player.dead && !g.king.pipes.length && !g.king.warning && !g.solids.all.some((o) => o !== s && (o.mode === "telling" || o.mode === "moving"));
+const quiet = (g: Game, s: Solid): boolean =>
+  g.scene === "fight" &&
+  !g.player.dead &&
+  !g.king.pipes.length &&
+  !g.king.warning &&
+  !g.solids.all.some((o) => o !== s && (o.mode === "telling" || o.mode === "moving"));
 
 /** Something to stand on, for as long as it lies there. */
 function stand(g: Game, s: Solid): void {
@@ -379,9 +425,15 @@ const PLANS: Record<SolidKind, (g: Game, s: Solid, track: Track) => At[]> = {
   cube(_, s, { x0, x1 }) {
     const { side } = NETS.cube;
     const room = s.way > 0 ? x1 - s.x - side / 2 : s.x - side / 2 - x0;
-    return [[s.x, s.y], [s.x + s.way * Math.floor(room / side + 0.1) * side, s.y]];
+    return [
+      [s.x, s.y],
+      [s.x + s.way * Math.floor(room / side + 0.1) * side, s.y],
+    ];
   },
-  pyramid: (_, s) => [[s.x, s.y], [s.x, s.y - LEAP - NETS.pyramid.tall * 0.6]],
+  pyramid: (_, s) => [
+    [s.x, s.y],
+    [s.x, s.y - LEAP - NETS.pyramid.tall * 0.6],
+  ],
   /** After you, more or less, and never only a step. The thread gives in the middle. */
   gem(g, s, { x0, x1 }) {
     const [lo, hi] = [x0 + 30, x1 - 30];

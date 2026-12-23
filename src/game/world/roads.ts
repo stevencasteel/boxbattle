@@ -175,7 +175,18 @@ const UP: RoadPlan = {
     { x: 620, y: -2400 },
     { x: 620, y: -2610 },
     // One bell, that won't wait for you.
-    { x: 640, y: -2810, rail: [[640, -2810], [780, -2900], [800, -3005], [700, -3100], [590, -3200], [450, -3290]] },
+    {
+      x: 640,
+      y: -2810,
+      rail: [
+        [640, -2810],
+        [780, -2900],
+        [800, -3005],
+        [700, -3100],
+        [590, -3200],
+        [450, -3290],
+      ],
+    },
     // One to a page, and each of them turns all the pages over.
     { x: 480, y: -3510 },
     { x: 620, y: -3715 },
@@ -253,7 +264,17 @@ const RIGHT: RoadPlan = {
   themes: [THEMES.right, THEMES.right, THEMES.rightB, THEMES.rightB, THEMES.right],
   bells: [
     // The first few steps of it have the ground still under them.
-    { x: 1060, y: 780, rail: [[1060, 780], [1220, 760], [1385, 780], [1550, 760], [1710, 780]] },
+    {
+      x: 1060,
+      y: 780,
+      rail: [
+        [1060, 780],
+        [1220, 760],
+        [1385, 780],
+        [1550, 760],
+        [1710, 780],
+      ],
+    },
     // Over the gaps, there are strings.
     { x: 2020, y: 710 },
     { x: 2590, y: 740 },
@@ -414,7 +435,7 @@ export const strips = (p: RoadPlan): Strip[] => [
       if (way === "d") return { x: b.x, y: b.y + b.h, w: b.w, h: THORN, way };
       if (way === "l") return { x: b.x - THORN, y: b.y, w: THORN, h: Math.min(b.h, SIZE * 2), way };
       return { x: b.x + b.w, y: b.y, w: THORN, h: b.h, way };
-    }),
+    })
   ),
 ];
 
@@ -447,7 +468,9 @@ export function way(p: RoadPlan, leg: number): { x: number; y: number }[] {
   const to = p.rests[leg];
   const stones = p.bells.flatMap((b) => (b.rail ? b.rail.map(([x, y]) => ({ x, y })) : [b]));
   const strung = (p.hazards ?? []).flatMap((h) => (h.kind === "string" && !h.quick ? [{ x: (h.x + h.x1) / 2, y: (h.y + h.y1) / 2 }] : []));
-  const between = [...stones, ...strung, ...p.wheels].filter((q) => along(p, q) > along(p, from) + 20 && (!to || along(p, q) < along(p, to) + 10));
+  const between = [...stones, ...strung, ...p.wheels].filter(
+    (q) => along(p, q) > along(p, from) + 20 && (!to || along(p, q) < along(p, to) + 10)
+  );
   return [from, ...between.sort((a, b) => along(p, a) - along(p, b)), ...(to ? [to] : [])];
 }
 

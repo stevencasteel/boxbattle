@@ -39,7 +39,8 @@ function make(w: Word, scale: number): Label {
   const seed = w.text.length * 7 + w.text.charCodeAt(0);
   const [x, y] = [pw / 2, ph / 2];
   // Cut along the top and bottom; torn off at the ends.
-  const torn = (side: number): [number, number][] => [0, 1, 2, 3, 4, 5].map((i) => [side * (x + wander(seed + i * 2.3 + side) * 7 - 3), side * (-y + (i / 5) * ph)]);
+  const torn = (side: number): [number, number][] =>
+    [0, 1, 2, 3, 4, 5].map((i) => [side * (x + wander(seed + i * 2.3 + side) * 7 - 3), side * (-y + (i / 5) * ph)]);
   const strip = [...torn(1), ...torn(-1)];
   q.translate(5, 8);
   q.beginPath();
@@ -56,7 +57,17 @@ function make(w: Word, scale: number): Label {
   if (w.title) {
     // His own idea.
     q.beginPath();
-    cut(q, [[-x + 14, y - 13], [x - 16, y - 15], [x - 18, y - 9], [-x + 16, y - 7]], 1, seed);
+    cut(
+      q,
+      [
+        [-x + 14, y - 13],
+        [x - 16, y - 15],
+        [x - 18, y - 9],
+        [-x + 16, y - 7],
+      ],
+      1,
+      seed
+    );
     ink(q, RED, 0.4);
   }
   q.font = font;
@@ -104,7 +115,10 @@ export function word(ctx: Ctx, g: Game): void {
   ctx.rotate(w.a * 0.42);
   const ends = [-1, 1].map((d): [number, number] => [d * (pw / 2 - 13), -ph / 2 + 9]);
   const up = y - T + 14;
-  for (const [c, wide] of [[css(g.theme.field, 0.5), 4], [css(g.theme.text, 0.75), 1.4]] as const) {
+  for (const [c, wide] of [
+    [css(g.theme.field, 0.5), 4],
+    [css(g.theme.text, 0.75), 1.4],
+  ] as const) {
     ctx.strokeStyle = c;
     ctx.lineWidth = wide;
     ctx.beginPath();

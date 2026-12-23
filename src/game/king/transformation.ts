@@ -20,7 +20,19 @@ export const LAYER: Record<Layer, RGB> = {
 };
 
 /** What each of his eleven points is, in the order they come off him. The last is the first he ever made. */
-export const SHED: readonly Layer[] = ["obsidian", "obsidian", "obsidian", "obsidian", "glass", "glass", "steel", "steel", "tin", "tin", "card"];
+export const SHED: readonly Layer[] = [
+  "obsidian",
+  "obsidian",
+  "obsidian",
+  "obsidian",
+  "glass",
+  "glass",
+  "steel",
+  "steel",
+  "tin",
+  "tin",
+  "card",
+];
 
 /** And which of his forms that was, for as long as there is any of it on him. */
 const FORM_OF: Record<Layer, Form> = { obsidian: FORMS[5], glass: FORMS[4], steel: FORMS[3], tin: FORMS[2], card: FORMS[0] };

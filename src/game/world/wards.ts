@@ -81,14 +81,23 @@ export function spots({ shape, n }: Ward, mood: Mood): [number, number][] {
     if (shape === "moons") return [across(i), 372 - Math.sin(u * Math.PI) * 170 + (hash(i) - 0.5) * 46];
     if (shape === "lanterns") return [across(i) + (hash(i + 3) - 0.5) * 26, 250 + (y - 300) * 0.62];
     if (shape === "chimes") return [across(i), 300 + (640 - y) * 0.62];
-    if (shape === "rose") return [HEART.x + Math.cos(u * 2 * Math.PI - Math.PI / 2) * 205, HEART.y + Math.sin(u * 2 * Math.PI - Math.PI / 2) * 205];
+    if (shape === "rose")
+      return [HEART.x + Math.cos(u * 2 * Math.PI - Math.PI / 2) * 205, HEART.y + Math.sin(u * 2 * Math.PI - Math.PI / 2) * 205];
     if (shape === "stars") {
       // Across and back, the way you draw a star without lifting the pen.
       const hop = n === 5 ? 2 : n === 7 ? 3 : n === 11 ? 4 : Math.max(1, Math.floor((n - 1) / 2));
       const a = ((i * hop) / n) * 2 * Math.PI - Math.PI / 2;
       return [HEART.x + Math.cos(a) * 330, HEART.y + Math.sin(a) * 300];
     }
-    if (shape === "square") return ([[500, 250], [730, 480], [500, 710], [270, 480]] as [number, number][])[i % 4];
+    if (shape === "square")
+      return (
+        [
+          [500, 250],
+          [730, 480],
+          [500, 710],
+          [270, 480],
+        ] as [number, number][]
+      )[i % 4];
     return [across(i), y];
   });
 }

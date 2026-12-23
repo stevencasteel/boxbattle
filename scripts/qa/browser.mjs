@@ -31,7 +31,13 @@ export async function open() {
     server = spawn("npx", ["vite", "preview", "--port", port, "--strictPort"], { stdio: "ignore", detached: true });
     base = `http://localhost:${port}/`;
     for (let i = 0; ; i++) {
-      if (await fetch(base).then((r) => r.ok, () => false)) break;
+      if (
+        await fetch(base).then(
+          (r) => r.ok,
+          () => false
+        )
+      )
+        break;
       if (i > 60) throw new Error("The preview server did not start. Has `npm run build` been run?");
       await new Promise((r) => setTimeout(r, 150));
     }

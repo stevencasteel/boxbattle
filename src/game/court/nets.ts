@@ -69,12 +69,20 @@ function net(n: number, side: number, shut: number, joins: readonly (readonly [n
   const leaves: Leaf[] = [{ pts: regular(n, side), on: -1, a: [0, 0, 0], along: [1, 0, 0] }];
   for (const [on, edge] of joins) leaves.push({ ...beside(leaves[on].pts, edge), on });
   const flat = { leaves, shut, side, core: [0, 0, 0] as V3, stand: { axis: [1, 0, 0] as V3, turn: 0 }, tall: 0 };
-  const faces = fold(flat, joins.map(() => shut));
+  const faces = fold(
+    flat,
+    joins.map(() => shut)
+  );
   const all = faces.flat();
   const core = middle(all);
   if (!onPoint) return { ...flat, core, tall: Math.max(...all.map((p) => -p[1])) };
   const up = unit(sub(faces[0][0], core));
-  return { ...flat, core, tall: 2 * Math.hypot(...sub(faces[0][0], core)), stand: { axis: unit(cross(up, [0, 1, 0])), turn: Math.acos(up[1]) } };
+  return {
+    ...flat,
+    core,
+    tall: 2 * Math.hypot(...sub(faces[0][0], core)),
+    stand: { axis: unit(cross(up, [0, 1, 0])), turn: Math.acos(up[1]) },
+  };
 }
 
 /** Every face, with each crease turned this far. */
@@ -83,15 +91,51 @@ export function fold({ leaves }: Pick<Net, "leaves">, bends: readonly number[]):
     leaf.pts.map((p) => {
       for (let j = i; j > 0; j = leaves[j].on) p = add(leaves[j].a, turned(sub(p, leaves[j].a), leaves[j].along, bends[j - 1]));
       return p;
-    }),
+    })
   );
 }
 
 export const NETS: Record<SolidKind, Net> = {
   /** A cross. The last of it is the lid. */
-  cube: net(4, 64, Math.PI / 2, [[0, 0], [0, 3], [0, 2], [0, 1], [3, 2]], false),
+  cube: net(
+    4,
+    64,
+    Math.PI / 2,
+    [
+      [0, 0],
+      [0, 3],
+      [0, 2],
+      [0, 1],
+      [3, 2],
+    ],
+    false
+  ),
   /** One triangle, and one on each side of it. */
-  pyramid: net(3, 112, Math.PI - Math.acos(1 / 3), [[0, 0], [0, 1], [0, 2]], false),
+  pyramid: net(
+    3,
+    112,
+    Math.PI - Math.acos(1 / 3),
+    [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+    ],
+    false
+  ),
   /** Six in a row, pointing up and down in turn, and one more on either side. */
-  gem: net(3, 68, Math.PI - Math.acos(-1 / 3), [[0, 1], [1, 2], [2, 1], [3, 2], [4, 1], [1, 1], [4, 2]], true),
+  gem: net(
+    3,
+    68,
+    Math.PI - Math.acos(-1 / 3),
+    [
+      [0, 1],
+      [1, 2],
+      [2, 1],
+      [3, 2],
+      [4, 1],
+      [1, 1],
+      [4, 2],
+    ],
+    true
+  ),
 };

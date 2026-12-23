@@ -10,7 +10,10 @@ export function scraps(ctx: Ctx, g: Game): void {
     const r = lerp(s.from, s.to, easeOut(s.t));
     const thick = 58 * (1 - s.t) ** 1.3;
     const n = 20;
-    for (const [grow, color] of [[1.35, BLOOD], [1, BONE]] as const) {
+    for (const [grow, color] of [
+      [1.35, BLOOD],
+      [1, BONE],
+    ] as const) {
       ctx.fillStyle = css(color);
       ctx.beginPath();
       for (let i = 0; i < n; i++) {

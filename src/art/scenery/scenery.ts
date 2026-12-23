@@ -59,7 +59,11 @@ export function tones(th: Theme, depth: Depth): Tones {
   const day = isDay(th);
   const air = airOf(th);
   const body = day
-    ? mix(mix(th.field, th.slab, { deep: 0.12, far: 0.24, mid: 0.42, near: 0.62, front: 0.95, close: 1 }[depth]), th.tint, { deep: 0.34, far: 0.24, mid: 0.1, near: 0, front: 0, close: 0 }[depth])
+    ? mix(
+        mix(th.field, th.slab, { deep: 0.12, far: 0.24, mid: 0.42, near: 0.62, front: 0.95, close: 1 }[depth]),
+        th.tint,
+        { deep: 0.34, far: 0.24, mid: 0.1, near: 0, front: 0, close: 0 }[depth]
+      )
     : {
         deep: mix(mix(th.field, th.haze, 0.5 * air), th.tint, 0.1),
         far: mix(mix(th.field, th.haze, 0.22 * air), th.tint, 0.09),
@@ -73,8 +77,12 @@ export function tones(th: Theme, depth: Depth): Tones {
     th,
     day,
     body,
-    lit: day ? mix(body, th.haze, 0.55) : mix(body, mix(th.haze, th.tint, 0.3), { deep: 0.2, far: 0.3, mid: 0.3, near: 0.2, front: 0.1, close: 0 }[depth]),
-    dim: day ? mix(body, mix(th.slab, INK, 0.3), 0.26) : mix(body, BLACK, { deep: 0.1, far: 0.22, mid: 0.36, near: 0.4, front: 0.4, close: 0 }[depth]),
+    lit: day
+      ? mix(body, th.haze, 0.55)
+      : mix(body, mix(th.haze, th.tint, 0.3), { deep: 0.2, far: 0.3, mid: 0.3, near: 0.2, front: 0.1, close: 0 }[depth]),
+    dim: day
+      ? mix(body, mix(th.slab, INK, 0.3), 0.26)
+      : mix(body, BLACK, { deep: 0.1, far: 0.22, mid: 0.36, near: 0.4, front: 0.4, close: 0 }[depth]),
     glow: day ? th.haze : mix(th.haze, BONE, 0.3),
     tint: th.tint,
   };
@@ -103,7 +111,10 @@ function sky(th: Theme): HTMLCanvasElement {
     q.fill();
     q.restore();
     // Strokes that go round with it.
-    for (const [color, n, a] of [[mix(tone, day ? th.tint : BLACK, 0.3), R / 7, 0.4], [mix(tone, day ? BONE : th.haze, 0.5), R / 12, 0.42]] as const) {
+    for (const [color, n, a] of [
+      [mix(tone, day ? th.tint : BLACK, 0.3), R / 7, 0.4],
+      [mix(tone, day ? BONE : th.haze, 0.5), R / 12, 0.42],
+    ] as const) {
       q.fillStyle = css(color, a);
       q.beginPath();
       for (let k = 0; k < n; k++) {
@@ -115,7 +126,10 @@ function sky(th: Theme): HTMLCanvasElement {
     }
   }
   // Down the middle, where the two pages meet.
-  for (const [x, w, color] of [[486, 14, BLACK], [500, 5, day ? BONE : th.haze]] as const) {
+  for (const [x, w, color] of [
+    [486, 14, BLACK],
+    [500, 5, day ? BONE : th.haze],
+  ] as const) {
     const g = q.createLinearGradient(x, 0, x + w, 0);
     g.addColorStop(0, css(color, 0));
     g.addColorStop(1, css(color, day ? 0.05 : 0.22));
@@ -187,7 +201,15 @@ function press(th: Theme, place: Place, depth: Depth): HTMLCanvasElement {
 }
 
 /** The light on it, and the air in front of it. */
-function finish(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, mist: number, tiles: readonly (readonly [number, number])[] = [[0, 0]]): void {
+function finish(
+  c: HTMLCanvasElement,
+  q: Ctx,
+  th: Theme,
+  depth: Depth,
+  k: number,
+  mist: number,
+  tiles: readonly (readonly [number, number])[] = [[0, 0]]
+): void {
   if (RIM[depth]) rim(c, q, th, depth, k, tiles);
   if (!mist) return;
   const g = q.createLinearGradient(0, 380 * k, 0, 960 * k);
@@ -237,7 +259,8 @@ function pieces(img: HTMLCanvasElement): Print["parts"] {
   const { data } = q.getImageData(0, 0, c.width, c.height);
   const inked = (x0: number, y0: number) => {
     // Looks a little past its own edges, in case something fell between the samples.
-    for (let y = Math.max(0, y0 - 2); y < Math.min(c.height, y0 + cell + 2); y++) for (let x = Math.max(0, x0 - 2); x < Math.min(c.width, x0 + cell + 2); x++) if (data[(y * c.width + x) * 4 + 3]) return true;
+    for (let y = Math.max(0, y0 - 2); y < Math.min(c.height, y0 + cell + 2); y++)
+      for (let x = Math.max(0, x0 - 2); x < Math.min(c.width, x0 + cell + 2); x++) if (data[(y * c.width + x) * 4 + 3]) return true;
     return false;
   };
   const size = step * cell;
@@ -319,7 +342,9 @@ export function fit(to: number, here: Theme): void {
   scale = next;
   for (const th of prints.keys()) if (th !== here) prints.delete(th);
   const had = prints.get(here) ?? {};
-  stale = keysOf(here).filter((k) => had[k]).map((k): Job => [here, k]);
+  stale = keysOf(here)
+    .filter((k) => had[k])
+    .map((k): Job => [here, k]);
 }
 
 function get(th: Theme, key: Key): Print {
@@ -338,7 +363,11 @@ function get(th: Theme, key: Key): Print {
 
 /** Somewhere we are about to be. Printed a sheet at a time, while nobody is looking. */
 export function prepare(...themes: readonly Theme[]): void {
-  queue = themes.flatMap((th) => keysOf(th).filter((k) => !prints.get(th)?.[k]).map((k): Job => [th, k]));
+  queue = themes.flatMap((th) =>
+    keysOf(th)
+      .filter((k) => !prints.get(th)?.[k])
+      .map((k): Job => [th, k])
+  );
 }
 export function printNext(): void {
   const job = queue.shift();
@@ -416,7 +445,8 @@ function stamp(ctx: Ctx, { img, parts, isles }: Print, x: number, y: number, ben
   const k = SIZE / img.width;
   for (const [px, py, w, h] of bent || Math.abs(img.width - SIZE * wanted) > 0.5 ? isles : parts) {
     const [dx, dy] = [x + px * k, y + py * k];
-    if (dx < SIZE + BLEED && dx + w * k > -BLEED && dy < SIZE + BLEED && dy + h * k > -BLEED) ctx.drawImage(img, px, py, w, h, dx, dy, w * k, h * k);
+    if (dx < SIZE + BLEED && dx + w * k > -BLEED && dy < SIZE + BLEED && dy + h * k > -BLEED)
+      ctx.drawImage(img, px, py, w, h, dx, dy, w * k, h * k);
   }
 }
 

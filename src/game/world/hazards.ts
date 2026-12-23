@@ -76,7 +76,7 @@ export class SwingingPage implements Hazard {
     private readonly g: Game,
     private readonly def: PageDef,
     dx: number,
-    dy: number,
+    dy: number
   ) {
     const { x, y, w } = def;
     this.span = { x0: x + dx, x1: x + dx + w, y0: y + dy - PAGE.thorns, y1: y + dy + PAGE.h + PAGE.thorns };
@@ -113,7 +113,9 @@ export class SwingingPage implements Hazard {
 
   private get bite(): Box {
     const { x0, x1, y0, y1 } = this.span;
-    return this.thorny ? { x0: x0 + 8, x1: x1 - 8, y0: y0 + 7, y1: y0 + PAGE.thorns + 8 } : { x0: x0 + 8, x1: x1 - 8, y0: y1 - PAGE.thorns - 2, y1: y1 - 7 };
+    return this.thorny
+      ? { x0: x0 + 8, x1: x1 - 8, y0: y0 + 7, y1: y0 + PAGE.thorns + 8 }
+      : { x0: x0 + 8, x1: x1 - 8, y0: y1 - PAGE.thorns - 2, y1: y1 - 7 };
   }
 
   touch(b: Box): Pt | null {
@@ -173,7 +175,7 @@ export class Shears implements Hazard {
     private readonly g: Game,
     readonly def: ShearsDef,
     dx: number,
-    dy: number,
+    dy: number
   ) {
     this.at = { x: def.x + dx, y: def.y + dy };
     this.wide = def.wide ?? SHEARS.wide;
@@ -280,7 +282,7 @@ export class Punch implements Hazard {
     private readonly g: Game,
     readonly def: PunchDef,
     dx: number,
-    dy: number,
+    dy: number
   ) {
     this.x = def.x + dx;
     this.y = def.y + dy;

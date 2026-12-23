@@ -7,7 +7,31 @@ import { wander } from "@/engine/noise";
 import { cut, over, print } from "@/art/paper/ink";
 import { type Ctx } from "@/art/paper/pen";
 import type { Figure } from "./figure";
-import { BRICK, CARD, HOLE, KRAFT, PLUM, ROSE, TAPE, TIN, bake, bolt, fillOf, lit, pin, recut, red, serrate, staple, stitches, tape, torn, trace, type Pt, type Stuff } from "./materials";
+import {
+  BRICK,
+  CARD,
+  HOLE,
+  KRAFT,
+  PLUM,
+  ROSE,
+  TAPE,
+  TIN,
+  bake,
+  bolt,
+  fillOf,
+  lit,
+  pin,
+  recut,
+  red,
+  serrate,
+  staple,
+  stitches,
+  tape,
+  torn,
+  trace,
+  type Pt,
+  type Stuff,
+} from "./materials";
 
 /** While he is still a square, or two of them: cardboard, then whatever paint he could find, then tin. */
 
@@ -28,8 +52,14 @@ function ends(cs: ReturnType<typeof cornersOf>, seed: number): Pt[][] {
     if (gone < 0.02) return [[x, y]];
     const [p, n] = [cs[(j + 3) % 4].at, cs[(j + 1) % 4].at];
     const k = gone * 0.33;
-    const [a, b]: Pt[] = [[x + (p[0] - x) * k, y + (p[1] - y) * k], [x + (n[0] - x) * k, y + (n[1] - y) * k]];
-    const rough = (u: number, i: number): Pt => [a[0] + (b[0] - a[0]) * u + wander(seed + j * 5 + i * 2.7) * 9 * gone, a[1] + (b[1] - a[1]) * u + wander(seed + j * 7 + i * 3.1) * 9 * gone];
+    const [a, b]: Pt[] = [
+      [x + (p[0] - x) * k, y + (p[1] - y) * k],
+      [x + (n[0] - x) * k, y + (n[1] - y) * k],
+    ];
+    const rough = (u: number, i: number): Pt => [
+      a[0] + (b[0] - a[0]) * u + wander(seed + j * 5 + i * 2.7) * 9 * gone,
+      a[1] + (b[1] - a[1]) * u + wander(seed + j * 7 + i * 3.1) * 9 * gone,
+    ];
     return [a, rough(0.25, 1), rough(0.45, 2), rough(0.72, 3), b];
   });
 }
@@ -59,7 +89,12 @@ function patchwork(q: Ctx, make: Boxes, gone: number): void {
     const [cx, cy] = [n % 3, Math.floor(n / 3)];
     const e = (k: number) => wander(n * 7.1 + k * 3.3) * 0.055;
     const [u0, v0] = [(cx * 2) / 3 - 1, (cy * 2) / 3 - 1];
-    const [l, t, r, b] = [u0 - 0.02 - out(+(cx === 0)), v0 - 0.02 - out(+(cy === 0)), u0 + 0.69 + out(+(cx === 2)), v0 + 0.69 + out(+(cy === 2))];
+    const [l, t, r, b] = [
+      u0 - 0.02 - out(+(cx === 0)),
+      v0 - 0.02 - out(+(cy === 0)),
+      u0 + 0.69 + out(+(cx === 2)),
+      v0 + 0.69 + out(+(cy === 2)),
+    ];
     const cell = [at(l + e(1), t + e(2)), at(r + e(3), t + e(4)), at(r + e(5), b + e(6)), at(l + e(7), b + e(8))];
     const s = QUILT[make][n];
     q.save();
@@ -135,10 +170,15 @@ export function quilt(ctx: Ctx, f: Figure, i: number, torn: number): void {
   ctx.strokeStyle = css(KRAFT.hi, 0.8);
   ctx.lineWidth = 1.7;
   ctx.beginPath();
-  for (const { at: [x, y], gone: k } of cs) if (k < 0.4) for (const d of [0.86, 0.79]) {
-    ctx.moveTo(x * d - y * 0.09 * (1.9 - d), y * d + x * 0.09 * (1.9 - d));
-    ctx.lineTo(x * d + y * 0.07, y * d - x * 0.07);
-  }
+  for (const {
+    at: [x, y],
+    gone: k,
+  } of cs)
+    if (k < 0.4)
+      for (const d of [0.86, 0.79]) {
+        ctx.moveTo(x * d - y * 0.09 * (1.9 - d), y * d + x * 0.09 * (1.9 - d));
+        ctx.lineTo(x * d + y * 0.07, y * d - x * 0.07);
+      }
   ctx.stroke();
   if (make === "card" && cs[3].gone < 0.3) {
     const [[a, b], [c, d]] = [cs[3].at, cs[0].at];
@@ -237,7 +277,10 @@ function battered(q: Ctx, gone: number): void {
     q.stroke();
     q.setLineDash([]);
     // The edge of it, turned over.
-    for (const [d, c, w] of [[0.95, css(TIN.lo, 0.8), 2.4], [0.915, css(TIN.hi, 0.75), 1.8]] as const) {
+    for (const [d, c, w] of [
+      [0.95, css(TIN.lo, 0.8), 2.4],
+      [0.915, css(TIN.hi, 0.75), 1.8],
+    ] as const) {
       q.strokeStyle = c;
       q.lineWidth = w;
       q.beginPath();
@@ -245,9 +288,20 @@ function battered(q: Ctx, gone: number): void {
       q.lineTo(...on(j, 0.94, d));
       q.stroke();
     }
-    for (let t = 0.24; t < 0.84; t += 0.17) staple(q, ...on(j, t + wander(j * 9 + t * 20) * 0.03, 0.85), 0.8 - Math.PI / 2 + j * (Math.PI / 2) + Math.PI / 2 + wander(j * 4 + t * 30) * 0.5, 13);
+    for (let t = 0.24; t < 0.84; t += 0.17)
+      staple(
+        q,
+        ...on(j, t + wander(j * 9 + t * 20) * 0.03, 0.85),
+        0.8 - Math.PI / 2 + j * (Math.PI / 2) + Math.PI / 2 + wander(j * 4 + t * 30) * 0.5,
+        13
+      );
   }
-  const holes: readonly Pt[] = [[-46, 30], [48, 34], [44, -40], [-52, -18]];
+  const holes: readonly Pt[] = [
+    [-46, 30],
+    [48, 34],
+    [44, -40],
+    [-52, -18],
+  ];
   for (let j = 0; j < gone; j++) {
     const [x, y] = holes[j];
     torn(q, x, y, 17, 0.3 + j, j + 3, TIN.hi);
@@ -307,7 +361,20 @@ export interface Stuck {
   crooked: boolean;
 }
 
-export const stuckRim = (f: Figure, q: Stuck): Path2D => recut(`stuck/${f.form.index}/${q.i}`, f.time, (p, seed) => cut(p as unknown as Ctx, [[-12, -q.wide / 2], [q.long, q.wide * 0.04], [-12, q.wide / 2]], 1.5, seed + q.i, 15));
+export const stuckRim = (f: Figure, q: Stuck): Path2D =>
+  recut(`stuck/${f.form.index}/${q.i}`, f.time, (p, seed) =>
+    cut(
+      p as unknown as Ctx,
+      [
+        [-12, -q.wide / 2],
+        [q.long, q.wide * 0.04],
+        [-12, q.wide / 2],
+      ],
+      1.5,
+      seed + q.i,
+      15
+    )
+  );
 
 /** Cut out with safety scissors, and one side of it painted. */
 export function stuck(ctx: Ctx, f: Figure, q: Stuck, lean: number): void {
@@ -321,7 +388,15 @@ export function stuck(ctx: Ctx, f: Figure, q: Stuck, lean: number): void {
   ctx.fillStyle = css(lit(stuff, lean - 1));
   ctx.fill(path);
   // Folded down the middle once, to make it stand up.
-  fillOf(ctx, [[-12, 0], [long, wide * 0.04], [-12, wide / 2]], css(lit(stuff, lean + 1.1), 0.85));
+  fillOf(
+    ctx,
+    [
+      [-12, 0],
+      [long, wide * 0.04],
+      [-12, wide / 2],
+    ],
+    css(lit(stuff, lean + 1.1), 0.85)
+  );
   ctx.save();
   if (stuff === PLUM) {
     ctx.strokeStyle = css(TAPE, 0.7);
@@ -342,13 +417,17 @@ export function stuck(ctx: Ctx, f: Figure, q: Stuck, lean: number): void {
   ctx.restore();
   // The first one he painted properly. He has been in more of a hurry since.
   const edge = q.crooked ? { teeth: 5, deep: 8.5, rough: 0.45 } : { teeth: 7, deep: 9, rough: 0.95 };
-  const p = recut(`edge/${f.form.index}/${q.i}`, f.time, (e, seed) => serrate(e, [-4, -wide * 0.46], [long, wide * 0.04], edge, q.i * 9 + seed * 0.01, 7));
+  const p = recut(`edge/${f.form.index}/${q.i}`, f.time, (e, seed) =>
+    serrate(e, [-4, -wide * 0.46], [long, wide * 0.04], edge, q.i * 9 + seed * 0.01, 7)
+  );
   red(ctx, p, f.hot);
   if (!q.crooked) serrateOther(ctx, f, q);
 }
 
 function serrateOther(ctx: Ctx, f: Figure, { i, long, wide }: Stuck): void {
-  const p = recut(`edge2/${f.form.index}/${i}`, f.time, (e, seed) => serrate(e, [long, wide * 0.04], [long * 0.45, wide * 0.27], { teeth: 4, deep: 6.5, rough: 1 }, i * 5 + seed * 0.01, 5));
+  const p = recut(`edge2/${f.form.index}/${i}`, f.time, (e, seed) =>
+    serrate(e, [long, wide * 0.04], [long * 0.45, wide * 0.27], { teeth: 4, deep: 6.5, rough: 1 }, i * 5 + seed * 0.01, 5)
+  );
   red(ctx, p, f.hot);
 }
 
@@ -378,7 +457,10 @@ export function tears(ctx: Ctx, f: Figure, hurt: number): void {
     const long = 0.26 + hurt * 0.2 + wander(k * 3) * 0.06;
     const side = 2 + hurt * 4;
     const d = Math.hypot(x, y);
-    const at = (t: number, o: number): Pt => [x * (1.03 - t * long) - (y / d) * (o + wander(k * 5 + t * 9) * 7 * t), y * (1.03 - t * long) + (x / d) * (o + wander(k * 5 + t * 9) * 7 * t)];
+    const at = (t: number, o: number): Pt => [
+      x * (1.03 - t * long) - (y / d) * (o + wander(k * 5 + t * 9) * 7 * t),
+      y * (1.03 - t * long) + (x / d) * (o + wander(k * 5 + t * 9) * 7 * t),
+    ];
     const slit = (w: number) => [at(0, -w), at(0.4, -w * 0.7), at(0.7, -w * 0.4), at(1, 0), at(0.7, w * 0.4), at(0.4, w * 0.7), at(0, w)];
     fillOf(ctx, slit(side + 2.6), css(metal ? TIN.hi : KRAFT.hi));
     fillOf(ctx, slit(side), css(HOLE));

@@ -102,7 +102,7 @@ function aim(ctx: Ctx, th: Theme, dots: readonly [number, number][], k: number, 
   dots.forEach(([x, y], i) => {
     const u = i / dots.length;
     // It runs along, so there is no doubt which way.
-    const run = 1 - Math.abs((((time * 2.2 - i * 0.16) % 1) + 1) % 1 - 0.5) * 2;
+    const run = 1 - Math.abs(((((time * 2.2 - i * 0.16) % 1) + 1) % 1) - 0.5) * 2;
     ctx.fillStyle = css(th.lit, k * (0.95 - u * 0.35));
     disc(ctx, x, y, (4.6 - u * 1.8) * (0.8 + 0.45 * run));
     ctx.fill();
@@ -141,7 +141,8 @@ function one(ctx: Ctx, g: Game, s: Bowstring): void {
   ctx.strokeStyle = css(mix(th.wall, INK, 0.3), 0.9);
   ctx.lineWidth = w + 5;
   ctx.stroke();
-  const color = s.taut < 1 ? mix(th.slab, BONE, 0.35 + 0.65 * s.taut) : mix(mix(BONE, hue, clamp(lively * 1.3) * 0.8), th.lit, tight * 0.55);
+  const color =
+    s.taut < 1 ? mix(th.slab, BONE, 0.35 + 0.65 * s.taut) : mix(mix(BONE, hue, clamp(lively * 1.3) * 0.8), th.lit, tight * 0.55);
   ctx.strokeStyle = css(color);
   ctx.lineWidth = w;
   ctx.stroke();
@@ -156,7 +157,8 @@ function one(ctx: Ctx, g: Game, s: Bowstring): void {
     const { mid } = s;
     const d = (p.x - mid.x) * s.nx + (p.y - mid.y) * s.ny;
     const k = clamp(1.5 - d / 150) * clamp(2.2 - Math.abs(p.x - mid.x) / (s.len / 2));
-    if (d > 0 && k > 0.02) aim(ctx, th, s.flight({ x: mid.x + s.nx * (21 - s.deep), y: mid.y + s.ny * (21 - s.deep) }, s.power), k * 0.5, g.time);
+    if (d > 0 && k > 0.02)
+      aim(ctx, th, s.flight({ x: mid.x + s.nx * (21 - s.deep), y: mid.y + s.ny * (21 - s.deep) }, s.power), k * 0.5, g.time);
   }
 }
 
