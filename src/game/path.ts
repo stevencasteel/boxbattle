@@ -171,7 +171,7 @@ const UP: Path = {
     { x: 740, y: -1410 },
     { x: 590, y: -1475 },
     { x: 430, y: -1530 },
-    { x: 260, y: -1580 },
+    { x: 285, y: -1575 },
     // Every other rung is a saw, right and then left. A saw is only a bell that moves.
     { x: 620, y: -2190 },
     { x: 620, y: -2400 },
@@ -259,7 +259,7 @@ const gate = (x: number, top: number, bottom: number): Block[] => [
 
 /** The same bounce, sideways, after a bell that runs. Then: what he throws at you is a bell that comes to meet you. */
 const RIGHT: Path = {
-  long: 7580,
+  long: 7430,
   dx: 1,
   dy: 0,
   mood: "right",
@@ -278,58 +278,60 @@ const RIGHT: Path = {
     { x: 4450, y: 690 },
     { x: 4600, y: 590 },
     // One this side of the shears, one that side, one in the jaws of another pair, and one to say well done.
-    { x: 5370, y: 740 },
-    { x: 5970, y: 740 },
-    { x: 6170, y: 780 },
-    { x: 6380, y: 740 },
+    { x: 5360, y: 740 },
+    { x: 5840, y: 700 },
+    { x: 6030, y: 780 },
+    { x: 6230, y: 740 },
     // Out over nothing, and then in under the ceiling. What he throws goes by underneath, and will hold you too.
-    { x: 6770, y: 760 },
-    { x: 6980, y: 780 },
-    { x: 7190, y: 770 },
+    { x: 6620, y: 760 },
+    { x: 6830, y: 780 },
+    { x: 7040, y: 770 },
   ],
   locks: [
     { ward: ward("harp", 5, "rose"), opens: "right0", at: { x: 1850, y: 800 } },
     { ward: ward("pipes", 4, "sky"), opens: "right1", at: { x: 4060, y: 800 } },
     { ward: ward("windows", 3, "moon"), opens: "right2", at: { x: 4708, y: 465 } },
-    { ward: ward("moons", 4, "teal"), opens: "right3", at: { x: 6560, y: 800 } },
-    { ward: ward("lanterns", 3, "lilac"), opens: "right4", at: { x: 7430, y: 750 } },
+    { ward: ward("moons", 4, "teal"), opens: "right3", at: { x: 6410, y: 800 } },
+    { ward: ward("lanterns", 3, "lilac"), opens: "right4", at: { x: 7280, y: 750 } },
   ],
   blocks: [
     { x: R, y: FLOOR, w: 480, h: 200, from: FLOOR + 140 },
     // Something under the first of them.
-    { x: 1990, y: 890, w: 700, h: 200 },
+    { x: 1990, y: 890, w: 880, h: 200 },
+    // And somewhere to come down.
+    { x: 3590, y: 890, w: 340, h: 200 },
     { x: 4692, y: 226, w: 32, h: 480, door: { when: "right2", dx: 0, dy: -486 } },
     ...gate(4340, 330, 800),
     ...gate(4680, 230, 700),
     ...gate(4900, 230, 840),
-    { x: 6880, y: T, w: 340, h: 320, thorns: "dlr" },
+    { x: 6730, y: T, w: 340, h: 320, thorns: "dlr" },
   ],
   wheels: [{ x: 4810, y: 640, r: 32, ay: 40, w: 1.2, ph: 0 }],
   hazards: [
     { kind: "string", x: 2120, y: 700, x1: 2280, y1: 800, power: 1200 },
-    { kind: "string", x: 2680, y: 670, x1: 2840, y1: 770 },
+    { kind: "string", x: 2690, y: 675, x1: 2850, y1: 775 },
     // From one to another.
     { kind: "string", x: 3210, y: 660, x1: 3370, y1: 760, power: 1200 },
-    { kind: "shears", x: 5800, y: 770, len: 300, a: Math.PI },
-    { kind: "shears", x: 6170, y: 960, len: 290, a: -Math.PI / 2, ph: 1 },
+    { kind: "shears", x: 5730, y: 770, len: 270, a: Math.PI },
+    { kind: "shears", x: 6030, y: 960, len: 280, a: -Math.PI / 2, wide: 0.4, ph: 1 },
     // And out.
-    { kind: "string", x: 7350, y: 700, x1: 7510, y1: 800, needs: "right4" },
+    { kind: "string", x: 7200, y: 700, x1: 7360, y1: 800, needs: "right4" },
   ],
-  streams: [{ x: 7440, y: 860, vx: -170, vy: 0, every: 0.8, ph: 0, leg: 4 }],
+  streams: [{ x: 7290, y: 860, vx: -170, vy: 0, every: 0.8, ph: 0, leg: 4 }],
   rests: [
     { x: 1850, y: 800, w: 240, needs: "right0" },
     { x: 4060, y: 800, w: 240, needs: "right1" },
     { x: 5170, y: 800, w: 230 },
-    { x: 6560, y: 800, w: 230, needs: "right3" },
+    { x: 6410, y: 800, w: 230, needs: "right3" },
   ],
   perches: [
     { x: 1850, y: 430 },
     { x: 3000, y: 300 },
     { x: 4060, y: 430 },
     { x: 5200, y: 460 },
-    { x: 6600, y: 430 },
-    { x: 7530, y: 520 },
-    { x: 8080, y: 420 },
+    { x: 6450, y: 430 },
+    { x: 7380, y: 520 },
+    { x: 7930, y: 420 },
   ],
 };
 

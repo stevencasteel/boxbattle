@@ -220,7 +220,7 @@ export class Shears implements Hazard {
   touch(b: Box): Pt | null {
     const q = middle(b);
     const at = this.near(q);
-    return Math.hypot(at.x - q.x, at.y - q.y) < 13 + 11 ? at : null;
+    return Math.hypot(at.x - q.x, at.y - q.y) < 13 + 7 ? at : null;
   }
 
   meets(b: Box): Pt | null {
@@ -263,7 +263,7 @@ export interface PunchDef {
 }
 
 /** How wide a hole, and seconds of each part of it. */
-export const PUNCH = { half: 60, look: 0.9, warn: 0.7, down: 0.07, stay: 0.3, up: 0.5 } as const;
+export const PUNCH = { half: 60, look: 1, warn: 0.9, down: 0.07, stay: 0.3, up: 0.5 } as const;
 
 export class Punch implements Hazard {
   readonly span: Box;
@@ -310,7 +310,8 @@ export class Punch implements Hazard {
       this.vx += ((to - this.x) * 34 - this.vx * 9) * dt;
       this.vx = Math.max(-420, Math.min(420, this.vx));
       this.x += this.vx * dt;
-      if (!here) this.t = 0;
+      // Not until they have landed.
+      if (!here || (this.t < 0.1 && !p.ground)) this.t = 0;
       else if (this.t > PUNCH.look && Math.abs(to - this.x) < 46) {
         this.next("warn");
         audio.lock();

@@ -13,7 +13,7 @@ import { arg, open } from "./browser.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FLOOR = { first: 40, good: 80 };
 const SIDES = ["up", "right", "down"];
-const LEGS = { up: 5, right: 3, down: 3 };
+const LEGS = { up: 7, right: 5, down: 4 };
 const only = arg("road", "");
 const tries = Number(arg("tries", "60"));
 

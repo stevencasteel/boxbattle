@@ -221,7 +221,7 @@ function page(ctx: Ctx, g: Game, p: Page): void {
   }
   // The card side has the bright line on it that means you can stand there; the other is red to the root.
   const lip = (up < 0 ? -1 : 1) * (h / 2 - 2);
-  ctx.fillStyle = css(th.edge);
+  ctx.fillStyle = css(mix(th.slab, th.edge, clamp(0.55 + up)));
   ctx.fillRect(from - 1, lip - 2.2, w + 2, 4.6);
   ctx.fillStyle = css(th.spike);
   ctx.fillRect(from + 4, -lip - 2, w - 8, 4);
@@ -288,8 +288,10 @@ function shears(ctx: Ctx, g: Game, s: Shears): void {
   }
   const shake = s.warn ? Math.sin(g.time * 90) * 0.012 * (0.4 + s.warn) : 0;
   const tone = (c: RGB) => mix(mix(c, AMBER, s.warn * 0.4), BONE, clamp(s.kick * 2 - 1.2));
+  // Whichever is on top, or to the left, has the light on it.
+  const lower = Math.cos(a) - Math.sin(a) > 0 ? 1 : -1;
   for (const shadow of [true, false]) {
-    for (const k of [1, -1] as const) {
+    for (const k of [lower, -lower]) {
       ctx.save();
       ctx.translate(x + (shadow ? 9 : 0), y + (shadow ? 14 : 0));
       ctx.rotate(a + k * (s.gape * s.wide + 0.035) + shake * k + s.kick * 0.05 * Math.sin(s.kick * 20));
@@ -309,10 +311,10 @@ function shears(ctx: Ctx, g: Game, s: Shears): void {
         ctx.quadraticCurveTo(len * 0.5, 14, 0, 16);
         ctx.fill();
       } else {
-        ctx.fillStyle = css(mix(mix(th.slab, th.haze, 0.25), th.wall, k > 0 ? 0.3 : 0));
+        ctx.fillStyle = css(mix(mix(th.slab, th.haze, 0.25), th.wall, k === lower ? 0.3 : 0));
         ctx.fill("evenodd");
         // The lower one is in its own shade.
-        blade(ctx, len, tone(k > 0 ? mix(RED, BLOOD, 0.72) : RED), tone(k > 0 ? mix(RED, BLOOD, 0.2) : BRIGHT));
+        blade(ctx, len, tone(k === lower ? mix(RED, BLOOD, 0.72) : RED), tone(k === lower ? mix(RED, BLOOD, 0.2) : BRIGHT));
       }
       ctx.restore();
     }

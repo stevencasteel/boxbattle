@@ -267,7 +267,9 @@ export class Player {
     const wall = !wasGround && this.wallT > 0;
     const double = !wasGround && !wall;
     this.vy = double ? -P.double : -P.jump;
-    this.hang = this.flung = false;
+    this.hang = false;
+    // A second jump goes on the way you were being thrown.
+    if (!double) this.flung = false;
     if (wall) {
       this.vx = this.wallN * P.wallKick;
       this.recoil = 0.13;
