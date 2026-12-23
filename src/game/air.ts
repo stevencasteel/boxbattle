@@ -16,7 +16,7 @@ interface Puff {
 /** Seconds one takes to die away. */
 const LIFE = 0.9;
 /** How fast one gets about, so that whatever is farther off hears of it later. */
-const SPREAD = 1600;
+const SPREAD = 2600;
 
 export class Air {
   private puffs: Puff[] = [];

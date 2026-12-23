@@ -116,7 +116,7 @@ function sky(th: Theme): HTMLCanvasElement {
   for (const [x, w, color] of [[486, 14, BLACK], [500, 5, day ? BONE : th.haze]] as const) {
     const g = q.createLinearGradient(x, 0, x + w, 0);
     g.addColorStop(0, css(color, 0));
-    g.addColorStop(1, css(color, day ? 0.12 : 0.26));
+    g.addColorStop(1, css(color, day ? 0.05 : 0.22));
     q.fillStyle = g;
     q.fillRect(x, 0, w, SIZE);
   }
@@ -132,28 +132,28 @@ const MIST: Record<Depth, number> = { deep: 0.55, far: 0.5, mid: 0.34, near: 0, 
 /** How strongly the edges that face the sun catch it. */
 const RIM: Record<Depth, number> = { deep: 0.22, far: 0.4, mid: 0.6, near: 0.55, front: 0.4, close: 0 };
 
-/** A thin line of light along every edge on the side the sun is. */
-function rim(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number): void {
-  const [w, h] = [c.width, c.height];
+/** A thin line of light along every edge on the side the sun is. Worked out at half the size: it is soft anyway. */
+function rim(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, tiles: readonly (readonly [number, number])[]): void {
+  const [w, h] = [Math.round(c.width / 2), Math.round(c.height / 2)];
   const [solid, s] = sheet(w, h);
-  s.drawImage(c, 0, 0);
+  s.drawImage(c, 0, 0, w, h);
   // Only what is card, and not the shadows it throws: anything half there is soon gone if you multiply it by itself.
   s.globalCompositeOperation = "destination-in";
   for (let i = 0; i < 3; i++) s.drawImage(solid, 0, 0);
   const [edge, e] = sheet(w, h);
   e.drawImage(solid, 0, 0);
   e.globalCompositeOperation = "destination-out";
-  const [dx, dy] = [2.2 * k, 2.8 * k];
-  for (const [ox, oy] of [[0, 0], [-w, 0], [0, -h], [-w, -h]]) e.drawImage(solid, dx + ox, dy + oy);
+  for (const [x, y] of tiles) e.drawImage(solid, 1.2 * k + x * w, 1.5 * k + y * h);
   e.globalCompositeOperation = "source-in";
-  const g = e.createRadialGradient(SUN.x * k, SUN.y * k, 0, SUN.x * k, SUN.y * k, 1100 * k);
+  const [sx, sy] = [(SUN.x * k) / 2, (SUN.y * k) / 2];
+  const g = e.createRadialGradient(sx, sy, 0, sx, sy, 550 * k);
   const color = isDay(th) ? BONE : mix(th.haze, BONE, 0.45);
   g.addColorStop(0, css(color));
   g.addColorStop(1, css(color, PLACES.get(th)!.wrap ? 0.7 : 0.25));
   e.fillStyle = g;
   e.fillRect(0, 0, w, h);
-  q.globalAlpha = RIM[depth] * (isDay(th) ? 1 : 0.4 + airOf(th) * 0.6);
-  q.drawImage(edge, 0, 0);
+  q.globalAlpha = RIM[depth] * (isDay(th) ? 1 : 0.4 + Math.min(1, airOf(th)) * 0.6);
+  q.drawImage(edge, 0, 0, c.width, c.height);
   q.globalAlpha = 1;
 }
 
@@ -179,18 +179,19 @@ function press(th: Theme, place: Place, depth: Depth): HTMLCanvasElement {
     }
   }
   q.setTransform(1, 0, 0, 1, 0, 0);
-  finish(c, q, th, depth, k, down ? 0 : MIST[depth]);
+  const tiles = [0, -1].flatMap((x) => [0, -1].map((y) => [x, y] as const)).filter(([x, y]) => (across || !x) && (down || !y));
+  finish(c, q, th, depth, k, down ? 0 : MIST[depth], tiles);
   return c;
 }
 
 /** The light on it, and the air in front of it. */
-function finish(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, mist: number): void {
-  if (RIM[depth]) rim(c, q, th, depth, k);
+function finish(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, mist: number, tiles: readonly (readonly [number, number])[] = [[0, 0]]): void {
+  if (RIM[depth]) rim(c, q, th, depth, k, tiles);
   if (!mist) return;
   const g = q.createLinearGradient(0, 380 * k, 0, 960 * k);
   const color = isDay(th) ? th.haze : mix(th.field, th.haze, 0.62 * airOf(th));
   g.addColorStop(0, css(color, 0));
-  g.addColorStop(1, css(color, mist));
+  g.addColorStop(1, css(color, isDay(th) ? mist * 0.4 : mist));
   q.globalCompositeOperation = "source-atop";
   q.fillStyle = g;
   q.fillRect(0, 0, c.width, c.height);
@@ -336,7 +337,7 @@ export interface Look {
   /** Seconds since the page was turned to this place, or, if it is the one being left, away from it. */
   up: number;
   leaving: boolean;
-  /** How long the road is, if this is one, and which way it goes. */
+  /** How long the road is, if this is one: less than nothing, if it goes up or back. */
   long: number;
 }
 
@@ -426,7 +427,7 @@ export function drawSheet(ctx: Ctx, th: Theme, depth: Depth, v: Look): void {
 function landmarks(ctx: Ctx, th: Theme, place: Place, depth: Depth, v: Look): void {
   place.marks?.forEach((m, i) => {
     if (m.depth !== depth) return;
-    const gone = snap((m.at * v.long - Math.hypot(v.cx, v.cy)) * SPEED[depth] * (v.cy < 0 || v.cx < 0 ? -1 : 1));
+    const gone = snap((m.at * v.long - (place.wrap === "x" ? v.cx : v.cy)) * SPEED[depth]);
     const [x, y] = place.wrap === "x" ? [m.x + gone, m.y] : [m.x, m.y + gone];
     if (x > SIZE || y > SIZE || x + m.w < 0 || y + m.h < 0) return;
     ctx.drawImage(get(th, i).img, x, y, m.w, m.h);

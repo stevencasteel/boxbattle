@@ -189,7 +189,7 @@ function nailed(depth: Layer, x: number, y: number, body: Body, crooked = 0): Th
     at: [x, y],
     step(w) {
       const [ax, ay] = w.at(x, y + 50);
-      v += (-70 * (a - crooked) - 1.7 * v - (ax + ay * 0.3) * 0.006) * DT;
+      v += (-70 * (a - crooked) - 1.7 * v - (ax + ay * 0.3) * 0.011) * DT;
       a += v * DT;
     },
     draw(ctx, c) {
@@ -648,14 +648,14 @@ const RIGS = new Map<Theme, () => Thing[]>([
     hung("near", 872, 78, 120, shears(38)),
   ]],
   [THEMES.twoB, () => {
-    const wire = strung("front", [-30, 74], [1030, 52], 1.012, Array<Wash>(9).fill("gap"), 10);
+    const wire = strung("front", [-30, 74], [1030, 52], 1.003, Array<Wash>(9).fill("gap"), 10);
     return [
       smoke("mid", 93, 622, 16),
       smoke("mid", 901, 542, 18),
       vane("mid", 700, 790, 40),
       strung("near", [20, 236], [360, 60], 1.03, ["square", "shirt", "net", "square"], 40),
       wire,
-      strung("front", [-30, 96], [1030, 88], 1.02, Array<Wash>(9).fill("gap"), 10),
+      strung("front", [-30, 96], [1030, 88], 1.006, Array<Wash>(9).fill("gap"), 10),
       birds("front", [4, 6, 7, 9].map((i) => () => [wire.s.x[i], wire.s.y[i] - 2] as const), 14),
     ];
   }],
@@ -670,8 +670,8 @@ const RIGS = new Map<Theme, () => Thing[]>([
   ]],
   [THEMES.three, () => [
     nailed("far", 236, 420, portrait(92, 11), 0.2),
-    hung("near", 118, 176, 60, scrap(26, 3), 2, 500),
-    hung("near", 884, 170, 46, net(20), 2, 600),
+    hung("mid", 196, 262, 60, scrap(26, 3), 2, 500),
+    hung("mid", 806, 236, 56, net(19), 2, 600),
     hung("front", 88, 300, 50, scrap(20, 9), 2, 500),
     falling("mid", 8, 7, [3], 36, 4),
   ]],

@@ -186,8 +186,8 @@ const hall: Place = {
     drape(q, r, c, 1000, 40, 74, 520, -1);
   },
   close(q, c) {
-    corner(q, c, 0, 0, 230, 420);
-    corner(q, c, 1000, 0, -230, 420);
+    corner(q, c, 0, 0, 170, 280);
+    corner(q, c, 1000, 0, -170, 280);
   },
 };
 
@@ -202,7 +202,7 @@ function tower(q: Ctx, c: Tones, r: Rand, x: number, w: number, k: number, squar
       q.fillRect(x, y, w, 7);
       q.fillStyle = css(c.lit, 0.6);
       q.fillRect(x, y - 4, w, 4);
-      q.fillStyle = css(r() < 0.6 ? c.glow : c.dim, 0.7);
+      q.fillStyle = css(r() < 0.6 ? c.glow : c.dim, 0.5);
       q.beginPath();
       if (square) q.rect(x + w / 2 - 11, y + 60, 22, 26);
       else lancet(q, x + w / 2 - 10, y + 56, 20, 52);
@@ -561,7 +561,6 @@ const ruins: Place = {
   },
   close(q, c, r) {
     for (const [x, l] of [[240, 90], [310, 130], [380, 80]] as const) vine(q, r, { ...c, lit: c.body }, x, 0, l, 60);
-    reeds(q, r, { ...c, lit: c.body, dim: c.body }, 600, 860, 1010, 90);
   },
   marks: [
     {
@@ -700,10 +699,9 @@ const thicket: Place = {
     briar(q, r, c, -30, 330, -0.85, 420, 46, 2.8);
     briar(q, r, c, 1030, 330, -2.3, 420, 46, -2.8);
   },
-  close(q, c, r) {
-    const flat = { ...c, lit: c.body };
-    briar(q, r, flat, -40, 1040, -0.7, 330, 90, 2.4);
-    briar(q, r, flat, 1040, 1040, -2.44, 330, 90, -2.4);
+  close(q, c) {
+    corner(q, c, 0, 0, 200, 220);
+    corner(q, c, 1000, 0, -200, 220);
   },
 };
 
@@ -723,6 +721,7 @@ const gorge: Place = {
       beam(q, r, c, x, 380, x, 480, 16);
       beam(q, r, c, x + (x < 500 ? -120 : 120), 470, x + (x < 500 ? 24 : -24), 470, 14);
     }
+    flats(q, c, 836, 464, 50, 3, 1);
   },
   near: (q, c, r) => cliffs(q, c, r, [[92, 0.6]], 0),
   front: (q, c, r) => cliffs(q, c, r, [[36, 0.4]], 0),
@@ -779,13 +778,16 @@ const nowhere: Place = {
   wrap: null,
   rock: { deep: 0.03, far: -0.026, mid: 0.018 },
   deep: holed(22, 236, 0.1),
-  far: holed(11, 370, -Math.PI / 2),
+  far(q, c, r) {
+    holed(11, 370, -Math.PI / 2)(q, c, r);
+    net(q, { ...c, lit: c.body }, 216, 806, 40, 0.24);
+  },
   mid: holed(7, 520, -Math.PI / 2 + 0.2, 60),
   near: holed(5, 700, -Math.PI / 2, 40),
   front: nothing,
   close(q, c) {
-    corner(q, c, 0, 1010, 150, -200);
-    corner(q, c, 1000, 1010, -150, -200);
+    corner(q, c, 0, 0, 170, 190);
+    corner(q, c, 1000, 0, -170, 190);
   },
 };
 

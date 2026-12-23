@@ -274,7 +274,7 @@ export function greatBell(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: nu
 /** Clipped into a box, as trees are where he comes from. */
 export function tree(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: number): void {
   card(q, () => cut(q, [[x - s * 0.05, y], [x - s * 0.03, y - s], [x + s * 0.03, y - s], [x + s * 0.06, y]], 1.5, x), c.dim, 4);
-  const crown = () => cut(q, box(x - s * 0.38, y - s * 1.42, s * 0.76, s * 0.8), s * 0.03, x * 0.3, 14);
+  const crown = () => cut(q, box(x - s * 0.33, y - s * 1.4, s * 0.66, s * 0.74), s * 0.014, x * 0.3, 14);
   card(q, crown, c.body, 10);
   inside(q, crown, () => {
     marks(q, r, [x - s * 0.5, y - s * 1.6, s * 0.55, s], s / 3, c.lit, 0.6, () => -0.9, s * 0.16, 2.4);
