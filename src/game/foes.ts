@@ -526,7 +526,7 @@ function hop(g: Game, f: Foe): At[] {
   const far = ([x, y]: At) => Math.abs(x - p.x) + Math.abs(y - p.y) * 0.3;
   const [x, y] = ledges(g)
     .flatMap((s) => [s.x + 34, s.x + s.w - 34, Math.max(s.x + 34, Math.min(s.x + s.w - 34, p.x)), Math.max(s.x + 34, Math.min(s.x + s.w - 34, f.x + f.way * 190))].map((at): At => [at, s.y - FEET]))
-    .filter(([tx, ty]) => Math.abs(tx - f.x) > 60 && Math.abs(tx - f.x) < 300 && f.y - ty < 170)
+    .filter(([tx, ty]) => Math.abs(tx - f.x) > 100 && Math.abs(tx - f.x) < 300 && f.y - ty < 170)
     .sort((a, b) => far(a) - far(b))[0] ?? [f.x, f.y];
   const top = Math.min(f.y, y) - 120;
   // Up to that and down again, in one curve that goes through all three.
@@ -586,7 +586,7 @@ export interface Court {
 export const COURTS: readonly Court[] = [
   { waves: [], lull: 0 },
   { waves: [[["frog", 6]], [["frog", 1]]], lull: 4.5 },
-  { waves: [[["dart", 5]], [["frog", 1]], [["dart", 6], ["frog", 2]]], lull: 3 },
+  { waves: [[["dart", 5]], [["frog", 1]], [["dart", 6], ["frog", 2]]], lull: 4.5 },
   { waves: [[["dart", 5]], [["frog", 1]], [["dart", 2], ["dart", 6]]], lull: 3 },
   { waves: [[["pinwheel", 1]], [["dart", 5]], [["pinwheel", 6], ["frog", 3]]], lull: 2.5 },
   { waves: [[["dolls", 5]], [["pinwheel", 1], ["dart", 5]], [["dolls", 2]], [["dart", 2], ["dart", 6]]], lull: 2.5 },
