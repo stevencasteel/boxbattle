@@ -1,6 +1,7 @@
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
-import type { Box, Dir } from "@/game/player/player";
+import type { Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/player";
 import { DT } from "@/engine/time";
 import { L, PLAYER, R, STRING as S } from "@/game/tuning";
 

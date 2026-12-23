@@ -30,13 +30,12 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       slabs: g.arena.slabs.map((b) => [b, copy(b)]),
       opened: [...g.arena.opened],
       shots: g.shots.map(copy),
-      cam: copy(g.cam),
-      anchor: copy(g.anchor),
+      cam: [g.cam.x, g.cam.y, g.cam.px, g.cam.py, g.cam.foot],
       bed: g.bounds.bed,
       leg: g.road.leg,
       shed: g.shedN,
       hazards: g.hazards.snapshot(),
-      gone: copy(g.gone),
+      gone: copy(g.cam.gone),
       king: [g.king.x, g.king.y, g.king.vx, g.king.vy],
       here: g.king.here,
       act: g.king.fight,
@@ -68,13 +67,12 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.arena.opened.clear();
     for (const id of s.opened) g.arena.opened.add(id);
     g.shots = s.shots.map(copy);
-    Object.assign(g.cam, s.cam);
-    g.anchor = copy(s.anchor);
+    [g.cam.x, g.cam.y, g.cam.px, g.cam.py, g.cam.foot] = s.cam;
     g.bounds.bed = s.bed;
     g.road.leg = s.leg;
     g.shedN = s.shed;
     g.hazards.restore(s.hazards);
-    Object.assign(g.gone, s.gone);
+    Object.assign(g.cam.gone, s.gone);
     [g.king.x, g.king.y, g.king.vx, g.king.vy] = s.king;
     g.king.here = s.here;
     g.king.fight = s.act;

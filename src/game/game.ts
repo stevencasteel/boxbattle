@@ -10,6 +10,7 @@ import { Hazards } from "@/game/world/hazards";
 import { Freed } from "@/game/story/freed";
 import { Solids } from "@/game/court/solids";
 import { orb, point, stepShot, type Shot } from "@/game/court/shots";
+import { Camera } from "./camera";
 import { Clock } from "./clock";
 import { Fx } from "./fx";
 import { Input } from "@/game/player/input";
@@ -17,9 +18,10 @@ import { King } from "@/game/king/king";
 import { BONE, BLOOD, RED, THEMES, mix, type RGB, type Theme } from "./palette";
 import { ROADS, tally, type Lock, type RoadPlan } from "@/game/world/roads";
 import { Shield } from "@/game/king/shield";
-import { Player, type Box, type Dir } from "@/game/player/player";
+import { Player, type Dir } from "@/game/player/player";
 import { nextOf, persist, save } from "./save";
 import { asleep, change, collapse, corner, ending, flee, intro } from "@/game/story/scenes";
+import { inBox, type Box } from "@/engine/shapes";
 import type { Mood } from "@/audio/score";
 import { wait, type Script } from "@/engine/script";
 import { Dice } from "@/engine/dice";
@@ -136,15 +138,10 @@ export interface Organ {
   in: number;
 }
 
-const near = (x: number, y: number, r: number, b: Box): boolean => {
-  const cx = Math.max(b.x0, Math.min(b.x1, x));
-  const cy = Math.max(b.y0, Math.min(b.y1, y));
-  return (cx - x) ** 2 + (cy - y) ** 2 <= r * r;
-};
-
 export class Game {
   readonly input = new Input();
   readonly clock = new Clock();
+  readonly cam = new Camera(this);
   readonly dice = new Dice(1);
   readonly fx = new Fx();
   readonly arena = new Arena();
@@ -251,10 +248,6 @@ export class Game {
   private shedMarks: readonly (readonly number[])[] = [];
   /** The road is still lying about, just out of the window. */
   private littered = false;
-  /** What the window is looking at. It moves along the road and nowhere else. */
-  readonly cam = { x: 0, y: 0, px: 0, py: 0 };
-  /** How much of the road has been folded away behind us, so that the scenery doesn't notice when we arrive. */
-  readonly gone = { x: 0, y: 0 };
   /** The edges of what can be reached, and how deep the thorns lie. */
   bounds = { l: L, r: R, t: T, bed: SPIKE_Y };
   /** How far out the thorns at the bottom are, 0 to 1. */
@@ -432,7 +425,7 @@ export class Game {
     if (road) {
       // Square on half way along the stretch. Closer together, too, so that none of it is ever out of sight.
       const { rests, from } = road.plan;
-      const [a, b] = [this.seeFrom(rests[road.leg - 1] ?? from), this.seeFrom(rests[road.leg] ?? from)];
+      const [a, b] = [this.cam.aim(rests[road.leg - 1] ?? from), this.cam.aim(rests[road.leg] ?? from)];
       home.x = (a.x + b.x) / 2;
       home.y = (a.y + b.y) / 2;
       const slip = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)].map((d) => 1 - Math.min(0.4, (d * FAR) / 2 / 440));
@@ -480,7 +473,7 @@ export class Game {
   private findRoom(w: Word): void {
     const { cam, player: p, king, road, arena } = this;
     // On a road the window is about to move.
-    const at = road ? this.seeFrom(road.plan.rests[road.leg - 1] ?? road.plan.from) : cam;
+    const at = road ? this.cam.aim(road.plan.rests[road.leg - 1] ?? road.plan.from) : cam;
     const { hw, hh } = w;
     const round = (x: number, y: number, r: number) => ({ x, y, w: r, h: r });
     const things = [
@@ -627,7 +620,8 @@ export class Game {
     if (this.road) this.travel(this.road);
     this.workshop.update(DT);
     this.transformation.update(DT);
-    this.stepCam();
+    this.cam.update();
+    this.afterCam();
     this.stepFlyers();
     this.stepCore();
     this.fx.update(DT);
@@ -897,14 +891,14 @@ export class Game {
   /** Is there anything here to strike? A floor that breaks only counts from above. */
   anythingIn(b: Box, below = false): boolean {
     if (below && this.drumIn(b)) return true;
-    if (this.king.live && near(this.king.x, this.king.y, this.king.r * 0.9, b)) return true;
-    if (this.minions.some((f) => f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r, b)))) return true;
-    if (this.shots.some((s) => s.kind === "point" && s.mode !== "struck" && near(s.x, s.y, s.r, b))) return true;
+    if (this.king.live && inBox(this.king.x, this.king.y, this.king.r * 0.9, b)) return true;
+    if (this.minions.some((f) => f.age > BIRTH && bodies(f).some(([x, y]) => inBox(x, y, f.r, b)))) return true;
+    if (this.shots.some((s) => s.kind === "point" && s.mode !== "struck" && inBox(s.x, s.y, s.r, b))) return true;
     return (
       this.hazards.anythingIn(b) ||
       this.solids.anythingIn(b) ||
       this.arena.bells.some((c) => this.bellIn(c, b)) ||
-      this.arena.wheels.some((w) => near(w.x, w.y, w.r, b))
+      this.arena.wheels.some((w) => inBox(w.x, w.y, w.r, b))
     );
   }
 
@@ -1006,14 +1000,14 @@ export class Game {
   /** The blade's box this tick. One swing is one note, however much it meets. */
   strike(box: Box, dir: Dir): boolean {
     const { king, player: p, fx } = this;
-    const hitKing = king.live && near(king.x, king.y, king.r * 0.9, box);
-    const foes = this.minions.filter((f) => f.alive && f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r + 4, box)));
+    const hitKing = king.live && inBox(king.x, king.y, king.r * 0.9, box);
+    const foes = this.minions.filter((f) => f.alive && f.age > BIRTH && bodies(f).some(([x, y]) => inBox(x, y, f.r + 4, box)));
     const met = this.arena.bells.filter((b) => this.bellIn(b, box));
     const mutes = met.map((b) => this.mute(b));
     const bells = met.filter((_, i) => !mutes[i]);
-    const wheels = this.arena.wheels.filter((w) => near(w.x, w.y, w.r + 4, box));
+    const wheels = this.arena.wheels.filter((w) => inBox(w.x, w.y, w.r + 4, box));
     const shots = this.shots.filter(
-      (s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box)
+      (s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && inBox(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box)
     );
 
     const drum = dir === "down" && !hitKing ? this.drumIn(box) : undefined;
@@ -1119,7 +1113,7 @@ export class Game {
     } else if (points.length || wheels.length || snag) audio.knock("steel", main.x - this.cam.x);
     else if (foes.length || (shots.length && !tolled.length)) audio.knock(foes.length ? "mote" : "shot", main.x - this.cam.x);
     p.recoilFrom(dir, hitKing, give);
-    this.anchor = { x: p.x, y: main.y - 60 };
+    this.cam.foot = main.y - 60;
     this.clock.freeze(hurts ? 0.075 : hitKing ? 0.045 : drum ? 0.05 : points.length ? 0.075 : wheels.length ? 0.045 : 0.03);
 
     if (hurts) this.wound(flying ? FIGHT.air : FIGHT.ground, out);
@@ -1606,7 +1600,7 @@ export class Game {
     if (p.dead) return;
     const h = 13;
     const box: Box = { x0: p.x - h, x1: p.x + h, y0: p.y - h, y1: p.y + h };
-    for (const w of this.arena.wheels) if (near(w.x, w.y, w.r * 0.84, box) && p.hurt(w.x, w.y)) return;
+    for (const w of this.arena.wheels) if (inBox(w.x, w.y, w.r * 0.84, box) && p.hurt(w.x, w.y)) return;
     // Thorns only bite what is coming at them. Brushing past on the way out is free.
     const thorn = this.arena.pricks(p.x - 17, p.y - 17, p.x + 17, p.y + 17, 10);
     const into = thorn && { u: p.vy >= 0, d: p.vy <= 0, l: p.vx >= 0, r: p.vx <= 0 }[thorn.way];
@@ -1619,7 +1613,7 @@ export class Game {
       )
     )
       return;
-    if (king.live && !king.harmless && near(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
+    if (king.live && !king.harmless && inBox(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
     const bite = this.hazards.touch(box) ?? this.solids.touch(box);
     if (bite && p.hurt(bite.x, bite.y)) return;
     const pipe = king.pipeHits(box.x0, box.x1);
@@ -1628,7 +1622,7 @@ export class Game {
     for (const s of this.shots) {
       // Yours, or not down yet, or stuck fast.
       if (s.mode === "struck" || s.mode === "hang" || s.mode === "stuck") continue;
-      if (near(s.x, s.y, s.r * 0.75, box) && p.hurt(s.x, s.y)) {
+      if (inBox(s.x, s.y, s.r * 0.75, box) && p.hurt(s.x, s.y)) {
         // His points go on their way; they are still his.
         if (s.kind !== "point") s.alive = false;
         return;
@@ -1652,19 +1646,13 @@ export class Game {
 
   // --- the way round ----------------------------------------------------------------------------------------------------
 
-  /** Is any of this near enough to the window to matter? */
-  sees(b: Box): boolean {
-    const { x, y } = this.cam;
-    return b.x1 > x - 200 && b.x0 < x + SIZE + 200 && b.y1 > y - 200 && b.y0 < y + SIZE + 200;
-  }
-
   /** Open the frame on one side, and put a road there. */
   lay(side: number): void {
     const path = ROADS[side];
     const { dx, dy, long } = path;
     // The sheets of the scenery only come round again every four thousand. No corner has any that go by, so
     // that is where to begin again from nothing.
-    if (side < 3) this.gone.x = this.gone.y = 0;
+    if (side < 3) this.cam.gone.x = this.cam.gone.y = 0;
     this.hazards.set(path.hazards ?? []);
     const act = side < 2 ? FIGHTS[this.fight] : null;
     this.arena.pave(path, act?.layout ?? OPEN_FLOOR, act ? rack(act.wards[0], act.mood) : []);
@@ -1828,8 +1816,6 @@ export class Game {
 
   private arrive(r: Journey): void {
     const { dx, dy, long } = r.plan;
-    this.gone.x += dx * long;
-    this.gone.y += dy * long;
     this.heave(-dx * long, -dy * long);
     this.road = null;
     this.stop = r.side + 1;
@@ -1849,7 +1835,7 @@ export class Game {
   /** Corners are all the same place. It is the rest of the world that moves. */
   private heave(dx: number, dy: number): void {
     const { player, king, core, fx, cam } = this;
-    for (const o of [player, core, cam]) {
+    for (const o of [player, core]) {
       if (!o) continue;
       o.x += dx;
       o.px += dx;
@@ -1861,7 +1847,8 @@ export class Game {
       o.y += dy;
     }
     fx.streaks.length = 0;
-    for (const o of [king, this.arena, this.wind, this.hazards, this.freed, this.companions, this.plates, this.workshop]) o.shift(dx, dy);
+    for (const o of [cam, king, this.arena, this.wind, this.hazards, this.freed, this.companions, this.plates, this.workshop])
+      o.shift(dx, dy);
     for (const o of [this.organ, this.organWas]) {
       if (!o) continue;
       o.home.x += dx;
@@ -1869,34 +1856,8 @@ export class Game {
     }
   }
 
-  /** The window follows along the road and nowhere else. It never zooms, and it never turns. */
-  private anchor = { x: 0, y: 0 };
-  /** Where the window goes on the road, for somebody at `q` who last touched something at `foot`. */
-  private seeFrom(q: { x: number; y: number }, foot = q.y): { x: number; y: number } {
-    const { dx, dy, long } = this.road!.plan;
-    let [x, y] = [0, 0];
-    if (dx) x = dx > 0 ? Math.max(0, Math.min(long, q.x - 360)) : Math.min(0, Math.max(-long, q.x - 600));
-    if (dy < 0) y = Math.min(0, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
-    if (dy > 0) y = Math.max(0, Math.min(long, q.y - 300));
-    return { x, y };
-  }
-
-  private stepCam(): void {
-    const { cam, player: p, road } = this;
-    cam.px = cam.x;
-    cam.py = cam.y;
-    let x = 0;
-    let y = 0;
-    if (road) {
-      // Hold on the last thing they stood on or bounced off, not on them: a window that bobs is a window you
-      // can't aim through. It only follows the body itself when that is about to leave.
-      if (p.ground) this.anchor = { x: p.x, y: p.y };
-      else if (p.string) this.anchor = p.string.mid;
-      ({ x, y } = this.seeFrom(p, this.anchor.y));
-    }
-    const k = 1 - Math.exp(-(road ? 7 : 4.5) * DT);
-    cam.x += (x - cam.x) * k;
-    cam.y += (y - cam.y) * k;
+  private afterCam(): void {
+    const { cam, road } = this;
     for (const o of [this.organ, this.organWas]) {
       if (!o) continue;
       o.dx = (o.home.x - cam.x) * FAR;
@@ -1935,7 +1896,7 @@ export class Game {
     this.fx.clear();
     for (const o of [this.wind, this.hazards, this.solids, this.freed, this.companions, this.plates, this.workshop, this.transformation])
       o.clear();
-    this.gone.x = this.gone.y = this.saved = 0;
+    this.saved = 0;
     this.king.quiet();
     this.king.here = this.king.live = false;
     this.wipe = null;
@@ -1944,7 +1905,7 @@ export class Game {
     this.gaze = null;
     this.road = null;
     this.littered = false;
-    this.cam.x = this.cam.y = this.cam.px = this.cam.py = 0;
+    this.cam.clear();
     this.bounds = { l: L, r: R, t: T, bed: SPIKE_Y };
     this.rise = 0;
     this.fight = this.stop = this.kept = this.sparks = this.shedN = 0;
@@ -2131,7 +2092,7 @@ export class Game {
     const at = r.leg ? r.plan.rests[r.leg - 1] : r.plan.from;
     p.place(at.x, r.leg ? at.y - 21 : at.y);
     p.invuln = 0.5;
-    this.anchor = { x: p.x, y: p.y };
+    cam.foot = p.y;
     this.arena.rewind();
     this.hazards.rewind();
     this.arena.settle();
@@ -2139,10 +2100,7 @@ export class Game {
     if (!this.unlocked && r.side !== 2) this.rung = [];
     this.fx.clear();
     this.stock(r);
-    // Look where they are going to be, before they can.
-    for (let i = 0; i < 90; i++) this.stepCam();
-    cam.px = cam.x;
-    cam.py = cam.y;
+    cam.jump();
     this.go("road");
     yield* this.shut(false);
   }
@@ -2289,7 +2247,7 @@ export class Game {
     }
     if (side < 2) this.workshop.settle();
     p.invuln = 0.5;
-    for (let i = 0; i < 90; i++) this.stepCam();
+    this.cam.jump();
   }
 
   destroy(): void {

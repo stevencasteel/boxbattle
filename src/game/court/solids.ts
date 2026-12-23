@@ -5,7 +5,8 @@ import type { Game } from "@/game/game";
 import { Hypercube } from "./hypercube";
 import { NETS, type SolidKind } from "./nets";
 import { BONE, RED } from "@/game/palette";
-import type { Box, Dir } from "@/game/player/player";
+import type { Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/player";
 import { LANES, laneMid } from "@/game/tuning";
 
 /**

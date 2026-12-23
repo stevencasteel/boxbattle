@@ -1,4 +1,5 @@
 import { TAU } from "@/engine/math";
+import type { Box } from "@/engine/shapes";
 import type { Slab } from "@/game/world/arena";
 import type { Game } from "@/game/game";
 import type { Bowstring } from "@/game/world/bowstrings";
@@ -6,12 +7,6 @@ import { FLOAT, BOUNCE, PLAYER as P, SPIKE_Y } from "@/game/tuning";
 import { audio } from "@/audio/audio";
 
 export type Dir = "side" | "up" | "down";
-export interface Box {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
 
 /** Edge order: top, right, bottom, left. Four edges, four hits. */
 export type Edges = [boolean, boolean, boolean, boolean];

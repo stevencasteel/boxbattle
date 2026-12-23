@@ -3,7 +3,7 @@ import type { Game } from "@/game/game";
 import { PAGE, PUNCH, type SwingingPage, type Punch, type Shears } from "@/game/world/hazards";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "@/game/palette";
 import { THORN } from "@/game/world/roads";
-import type { Box } from "@/game/player/player";
+import type { Box } from "@/engine/shapes";
 import { L, SIZE } from "@/game/tuning";
 import { box, cut, ink, over } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";

@@ -3,7 +3,8 @@ import type { Slab } from "./arena";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import { RED } from "@/game/palette";
-import type { Box, Dir } from "@/game/player/player";
+import { overlap, type Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/player";
 import { Bowstring, type StringDef } from "./bowstrings";
 import { SIZE } from "@/game/tuning";
 
@@ -29,7 +30,6 @@ interface Hazard {
   shift(dx: number, dy: number): void;
 }
 
-const cross = (a: Box, b: Box) => a.x1 > b.x0 && a.x0 < b.x1 && a.y1 > b.y0 && a.y0 < b.y1;
 const middle = (b: Box): Pt => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
 const slide = (b: Box, dx: number, dy: number): void => {
   b.x0 += dx;
@@ -121,12 +121,12 @@ export class SwingingPage implements Hazard {
   touch(b: Box): Pt | null {
     const { vy } = this.g.player;
     // Thorns only bite what is coming at them.
-    if (this.t < PAGE.turn + 0.1 || (this.thorny ? vy < 0 : vy > 0) || !cross(b, this.bite)) return null;
+    if (this.t < PAGE.turn + 0.1 || (this.thorny ? vy < 0 : vy > 0) || !overlap(b, this.bite)) return null;
     return { x: middle(b).x, y: middle(b).y + (this.thorny ? 60 : -60) };
   }
 
   meets(b: Box, dir: Dir): Pt | null {
-    if (dir !== (this.thorny ? "down" : "up") || !cross(b, this.bite)) return null;
+    if (dir !== (this.thorny ? "down" : "up") || !overlap(b, this.bite)) return null;
     return { x: middle(b).x, y: middle(this.bite).y };
   }
 
@@ -355,12 +355,12 @@ export class Punch implements Hazard {
   }
 
   touch(b: Box): Pt | null {
-    if (this.mode !== "down" || !cross(b, this.die)) return null;
+    if (this.mode !== "down" || !overlap(b, this.die)) return null;
     return { x: this.x, y: b.y0 - 40 };
   }
 
   meets(b: Box, dir: Dir): Pt | null {
-    return dir === "side" && this.drop > 0.3 && cross(b, this.die) ? { x: this.x, y: middle(b).y } : null;
+    return dir === "side" && this.drop > 0.3 && overlap(b, this.die) ? { x: this.x, y: middle(b).y } : null;
   }
 
   struck(): void {}
@@ -400,7 +400,7 @@ export class Hazards {
     // The bell has only just been struck, and hasn't begun to fade.
     if (this.pages.length && g.arena.bells.some((b) => b.ring === 1)) for (const p of this.pages) p.turn();
     for (const s of this.strings) s.update(dt);
-    for (const h of this.red) if (g.sees(h.span)) h.update(dt);
+    for (const h of this.red) if (g.cam.sees(h.span)) h.update(dt);
     const { player: p } = g;
     // What an arrow looks like from the side.
     if (p.flung && Math.hypot(p.vx, p.vy) > 640) g.fx.ghosts.push({ x: p.x, y: p.y, sx: p.sx, sy: p.sy, life: 1 });
@@ -409,7 +409,7 @@ export class Hazards {
   /** Is any of it biting this box? From where, if so. */
   touch(box: Box): Pt | null {
     for (const h of this.red) {
-      const at = this.g.sees(h.span) && h.touch(box);
+      const at = this.g.cam.sees(h.span) && h.touch(box);
       if (at) return at;
     }
     return null;

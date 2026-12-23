@@ -130,7 +130,7 @@ function looking(g: Game, cx: number, cy: number, sx: number, sy: number): Look 
   leanX += ((road ? 0 : (p.x - 500) / 460) - leanX) * k;
   leanY += ((road ? 0 : (p.y - 600) / 460) - leanY) * k;
   const long = road ? road.plan.long * (road.plan.dx + road.plan.dy) : 0;
-  return { cx, cy, ox: g.gone.x, oy: g.gone.y, time, sx, sy, nx: leanX, ny: leanY, up: g.staged, leaving: false, long };
+  return { cx, cy, ox: g.cam.gone.x, oy: g.cam.gone.y, time, sx, sy, nx: leanX, ny: leanY, up: g.staged, leaving: false, long };
 }
 /** The place being left folds away again. Not at the end: there the light only changes. */
 const from = (g: Game, th: Theme, v: Look): Look =>
