@@ -4,6 +4,21 @@ export const ACTIONS: readonly Action[] = ["left", "right", "up", "down", "jump"
 
 export type Bindings = Record<Action, string[]>;
 
+/** A run that isn't over, as it stood at the start of a fight or of a road. */
+export interface Kept {
+  /** `bottom` is where the two of you stand after the way down. */
+  kind: "fight" | "road" | "bottom";
+  /** Which fight, or which side of the square. */
+  i: number;
+  time: number;
+  falls: number;
+  notes: number;
+  saved: number;
+  /** Falls in this fight, which mercy counts, and what he had left. */
+  here: number;
+  hp: number;
+}
+
 export interface Save {
   sound: number;
   music: number;
@@ -17,6 +32,7 @@ export interface Save {
   bestTime: number | null;
   /** How far down each of his lists he had got, so that he goes on from there and not from the top. */
   said: Record<string, number>;
+  kept: Kept | null;
 }
 
 export const DEFAULT_BINDINGS: Bindings = {
@@ -69,11 +85,24 @@ const fresh = (): Save => ({
   wins: 0,
   bestTime: null,
   said: {},
+  kept: null,
 });
 
 /** Whether the shake was ever chosen. Until it is, it isn't written down, so it can go on following the device. */
 let chosen = false;
 let untouched = true;
+
+/** Anything odd about it and there is no run: never half of one. */
+function sound(k: Partial<Kept> | null | undefined): Kept | null {
+  if (!k || typeof k !== "object") return null;
+  const last = { fight: 5, road: 3, bottom: 3 };
+  const count = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
+  const amount = (v: unknown) => Number.isFinite(v) && (v as number) >= 0;
+  const { kind, i, time, falls, notes, saved, here, hp } = k;
+  if (!kind || !Object.keys(last).includes(kind) || !count(i) || i! > last[kind]) return null;
+  if (![falls, notes, saved, here].every(count) || !amount(time) || !amount(hp)) return null;
+  return { kind, i, time, falls, notes, saved, here, hp } as Kept;
+}
 
 function load(): Save {
   const base = fresh();
@@ -93,6 +122,7 @@ function load(): Save {
       wins: same ? Number(raw.wins) || 0 : 0,
       bestTime: same && typeof raw.bestTime === "number" ? raw.bestTime : null,
       said: raw.said && typeof raw.said === "object" ? raw.said : {},
+      kept: same ? sound(raw.kept) : null,
     };
   } catch {
     return base;

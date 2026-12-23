@@ -77,16 +77,23 @@ export function App() {
       else audio.suspend();
     };
     const back = () => !game.paused && audio.resume();
-    // Phones may hide the page and never say it has lost focus.
-    const seen = () => (document.hidden ? away() : back());
+    // Phones may hide the page and never say it has lost focus, and may throw it away without another word.
+    const seen = () => {
+      game.tally();
+      if (document.hidden) away();
+      else back();
+    };
+    const leaving = () => game.tally();
+    window.addEventListener("pagehide", leaving);
     window.addEventListener("keydown", key);
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("blur", away);
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", seen);
     game.input.onStart = () => {
-      audio.unlock();
-      if (game.scene === "title" || game.scene === "done") game.begin();
+      unlock();
+      // With a sheet open it puts that away, wherever we are.
+      if (!game.paused && (game.scene === "title" || game.scene === "done")) game.begin();
       else toggle();
     };
     return () => {
@@ -94,6 +101,7 @@ export function App() {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("blur", away);
       window.removeEventListener("focus", back);
+      window.removeEventListener("pagehide", leaving);
       document.removeEventListener("visibilitychange", seen);
     };
   }, [open]);
