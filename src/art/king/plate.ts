@@ -1,6 +1,6 @@
 import { emblem } from "@/art/paper/emblem";
-import { print } from "@/art/paper/ink";
-import { sheet, type Ctx } from "@/art/paper/pen";
+import { inkPattern } from "@/art/paper/ink";
+import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { ringing } from "@/engine/chladni";
 import { TAU, lerp } from "@/engine/math";
 import { rng } from "@/engine/noise";
@@ -48,8 +48,8 @@ const widthOf = ({ far, half }: PlateShape) => 2 * (far + DEEP) * Math.sin(Math.
 const depthOf = ({ far, half }: PlateShape) => far + DEEP - (far - DEEP) * Math.cos(half) + ROOM * 2;
 
 function paint(q: PlateShape, pale: boolean): HTMLCanvasElement {
-  const { ward: w, i, far, half, size, dark } = q;
-  const [c, ctx] = sheet(widthOf(q) * FINE, depthOf(q) * FINE);
+  const { ward: w, far, half, size, dark } = q;
+  const [c, ctx] = newCanvas(widthOf(q) * FINE, depthOf(q) * FINE);
   ctx.scale(FINE, FINE);
   // From here on (0, 0) is his middle.
   ctx.translate(widthOf(q) / 2, far + DEEP + ROOM);
@@ -105,14 +105,13 @@ function paint(q: PlateShape, pale: boolean): HTMLCanvasElement {
   line(ctx, far - DEEP + 4.6, half - 0.05, css(mix(hue, BONE, 0.4), 0.55), 1);
   for (const side of [-1, 1]) rivet(ctx, far, UP + side * (half - 9.5 / far), hue, dark);
   boss(ctx, w, far, size, hue, dark);
-  void i;
   return c;
 }
 
 function texture(ctx: Ctx, kind: "gleam" | "drag" | "worn", alpha: number): void {
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = print(ctx, kind);
+  ctx.fillStyle = inkPattern(ctx, kind);
   ctx.fill();
   ctx.restore();
 }

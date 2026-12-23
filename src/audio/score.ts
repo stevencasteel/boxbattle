@@ -25,11 +25,7 @@
  * Whatever is lighting up behind you, its pieces stand as high as the notes of the tune.
  * Where the ideas came from is in docs/MUSIC.md.
  */
-export interface Mode {
-  /** Pitch class of the home note, C = 0. */
-  root: number;
-  scale: readonly number[];
-}
+import { bars, tune, type Zone } from "./notation";
 
 const [D, E, F, G, A] = [2, 4, 5, 7, 9];
 
@@ -41,89 +37,6 @@ const harmonicMajor = [0, 2, 4, 5, 7, 8, 11];
 const dorian = [0, 2, 3, 5, 7, 9, 10];
 const aeolian = [0, 2, 3, 5, 7, 8, 10];
 const harmonicMinor = [0, 2, 3, 5, 7, 8, 11];
-
-/** A bar: which step of which mode its chord is built on, and whether its third is being kept from you. */
-export interface Bar {
-  mode: Mode;
-  on: number;
-  hung: boolean;
-}
-type Chord = readonly [on: number, scale: readonly number[], hung?: "hung"];
-const bars = (root: number, ...list: Chord[]): Bar[] => list.map(([on, scale, hung]) => ({ on, mode: { root, scale }, hung: !!hung }));
-
-/** A note of a tune: when in its bar and for how long, in sixteenths, and which step of the mode. */
-export interface Note {
-  at: number;
-  len: number;
-  step: number;
-  /** A flick of the note above first; that and the one below in the middle; or coming at it from underneath. */
-  turn: "" | "^" | "~" | "/";
-}
-
-/** `7:4` is step 7 for four sixteenths, `-:4` is a breath, and a mark on the front is an ornament. A bar to a line. */
-const tune = (...lines: string[]): Note[][] =>
-  lines.map((line) => {
-    let at = 0;
-    const notes: Note[] = [];
-    for (const word of line.split(" ")) {
-      const [, turn, step, len] = /^([\^~/]?)(-|\d+):(\d+)$/.exec(word)!;
-      if (step !== "-") notes.push({ at, len: +len, step: +step, turn: turn as Note["turn"] });
-      at += +len;
-    }
-    return notes;
-  });
-
-type Shape = readonly (number | null)[];
-
-/** Eight bars or so of something. */
-export interface Section {
-  /** One chord to a bar. */
-  bars: readonly Bar[];
-  tune?: readonly (readonly Note[])[];
-  /** Bars where, if the tune hasn't been let in, somebody is humming it to themselves all the same. */
-  overheard?: readonly number[];
-  /**
-   * The second guitar, one bar in eighths, or two: which note of the chord, low to high, or a rest. The same
-   * shape every time. The gaps are where the player goes.
-   */
-  tap: Shape;
-  /** And a third, whose shape isn't as long as a bar, so it is somewhere else each time and comes round in the end. */
-  weave?: Shape;
-  /** A line for the bass, in eighths, when there is no drum for it to stand on. */
-  walk?: Shape;
-  /**
-   * The drums, a bar to a string, in turn. Kick, snare, ghost, rim, open hat, crash; high, middle and low toms;
-   * and the low and high of a skin played with a stick.
-   */
-  kit: readonly string[];
-  /** The last bar, likewise. */
-  fill?: readonly string[];
-  /** Keeping time on the big cymbal, not the small ones. */
-  ride?: boolean;
-}
-
-export interface Zone {
-  bpm: number;
-  /** One bar in sixteenths, cut where the accents fall. */
-  groups: readonly number[];
-  /** How far apart the steady beats are, in sixteenths. */
-  foot: number;
-  /** Where in the bar the beat is that he has stuck on. */
-  stuck?: number;
-  /** The tune as it is written over the door: eight notes, in steps of the mode from the home note. */
-  riff: readonly number[];
-  /** Your bells, in the same steps: always up, and always from home to home. */
-  climb: readonly number[];
-  /** What is played, in order, and round again. */
-  form: readonly Section[];
-  /** What is played instead if nothing much is happening. No drums: a lot of room, and something slow in it. */
-  calm?: Section;
-  /** Who has the tune, and whether they have to wait for you to let it in. On a road they don't. */
-  lead: "guitar" | "harp" | "whistle" | "pipes";
-  waits?: boolean;
-  /** Bars the drums sit out at the very beginning. */
-  alone?: number;
-}
 
 const _ = null;
 const THEME = [4, 7, 9, 8, 4, 7, 11, 9] as const;
@@ -698,6 +611,7 @@ const HOME: Zone = {
   form: [{ bars: bars(F, [0, ionian], [5, ionian], [3, ionian], [0, ionian]), tap: [0, 1, 3, 4, 3, 1, 5, 4], kit: ["k.......s..g..g."] }],
 };
 
+/** Everything that is played, by the place it is played in. */
 export const SCORE = {
   title: TITLE,
   one: ONE,
@@ -712,31 +626,8 @@ export const SCORE = {
   home: HOME,
 } as const;
 
+/** A place, by its music. */
 export type Mood = keyof typeof SCORE;
 
-/** The longest note in a bar, which is the one it was about. */
-export const bone = (bar: readonly Note[]): Note | undefined =>
-  bar.reduce<Note | undefined>((a, b) => (a && a.len >= b.len ? a : b), undefined);
-
-/** Where the `k`th bell of `n` comes in that. The first is always home, and so is the last. */
+/** The step of the mode that the `k`th bell of `n` rings in that place. The first is always home, and so is the last. */
 export const climb = (m: Mood, k: number, n: number): number => SCORE[m].climb[n < 2 ? 7 : Math.round((7 * Math.min(k, n - 1)) / (n - 1))];
-
-export const barLength = (z: Zone): number => z.groups.reduce((a, b) => a + b, 0);
-
-/** The `step`th note of a mode, counting from the first home note at or above `anchor` (a MIDI number). */
-export function tone(m: Mode, anchor: number, step: number): number {
-  const n = m.scale.length;
-  const home = m.root + 12 * Math.ceil((anchor - m.root) / 12);
-  return home + m.scale[((step % n) + n) % n] + 12 * Math.floor(step / n);
-}
-
-/** Root, fifth, octave, ninth, tenth, twelfth, seventh over the top: wide apart, no two next to each other low down. */
-const VOICE = [0, 4, 7, 8, 9, 11, 13] as const;
-/** The same with a fourth where the third was going to be. */
-const HELD = [0, 4, 7, 8, 10, 11, 14] as const;
-
-/** Note `i` of a bar's chord, its root within an octave of `anchor`. */
-export function voice(b: Bar, anchor: number, i: number): number {
-  const root = tone(b.mode, anchor, b.on);
-  return tone(b.mode, anchor, b.on + (b.hung ? HELD : VOICE)[i]) - (root >= anchor + 12 ? 12 : 0);
-}

@@ -24,11 +24,24 @@ export function viewpoint(g: Game, x: number, y: number, shakeX: number, shakeY:
   leanX += ((road ? 0 : (p.x - 500) / 460) - leanX) * k;
   leanY += ((road ? 0 : (p.y - 600) / 460) - leanY) * k;
   const long = road ? road.plan.long * (road.plan.dx + road.plan.dy) : 0;
-  return { x, y, pastX: g.gone.x, pastY: g.gone.y, time, shakeX, shakeY, leanX, leanY, since: g.staged, leaving: false, road: long };
+  return {
+    x,
+    y,
+    pastX: g.cam.gone.x,
+    pastY: g.cam.gone.y,
+    time,
+    shakeX,
+    shakeY,
+    leanX,
+    leanY,
+    since: g.backdrop.age,
+    leaving: false,
+    road: long,
+  };
 }
 /** The place being left folds away again. Not at the end: there the light only changes. */
 const viewOf = (g: Game, th: Theme, v: Viewpoint): Viewpoint =>
-  g.wipe?.from !== th ? v : g.theme === THEMES.light ? { ...v, since: 99 } : { ...v, leaving: true };
+  g.backdrop.wipe?.from !== th ? v : g.backdrop.theme === THEMES.light ? { ...v, since: 99 } : { ...v, leaving: true };
 
 /** From the sky forward, as far as the fight. */
 export function behind(ctx: Ctx, g: Game, th: Theme, from: Viewpoint): void {
@@ -36,7 +49,7 @@ export function behind(ctx: Ctx, g: Game, th: Theme, from: Viewpoint): void {
   ctx.save();
   // The sky is too far away to be shaken.
   ctx.translate(-v.shakeX, -v.shakeY);
-  drawSky(ctx, th, g.sun);
+  drawSky(ctx, th, g.backdrop.sun);
   ctx.restore();
   drawSheet(ctx, th, "deep", v);
   drawSheet(ctx, th, "far", v);
@@ -61,12 +74,12 @@ export function inFront(ctx: Ctx, g: Game, th: Theme, from: Viewpoint): void {
 
 /** What fills up as you play. On the road it is a part of the distance, and goes by as slowly as that does. */
 function instruments(ctx: Ctx, g: Game, th: Theme, v: Viewpoint, far: boolean): void {
-  for (const o of [g.organWas, g.organ]) {
+  for (const o of [g.instruments.old, g.instruments.now]) {
     if (!o || o.far !== far) continue;
     const [x, y] = [snap((o.home.x - v.x) * FAR), snap((o.home.y - v.y) * FAR)];
     ctx.save();
     ctx.translate(x - v.shakeX * 0.45, y - v.shakeY * 0.45);
-    if (o === g.organ) drawInstrument(ctx, o, th, g.time, g.pulse, g.jolt, x, y);
+    if (o === g.instruments.now) drawInstrument(ctx, o, th, g.time, g.instruments.pulse, g.instruments.jolt, x, y);
     else drawInstrument(ctx, o, th, g.time, STILL, STILL, x, y);
     ctx.restore();
   }

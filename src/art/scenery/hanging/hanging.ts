@@ -1,3 +1,8 @@
+/**
+ * Whatever hangs in the scenery and moves by itself. It is tied to the sheet it belongs to, so it goes by with it and
+ * stands up with it, and it leans in the same draught as everything else: less, and later, the farther away it is.
+ */
+
 import type { Ctx } from "@/art/paper/pen";
 import { DEPTHS } from "@/art/scenery/depths";
 import { moveToSheet, scrolled, type Viewpoint } from "@/art/scenery/parallax";
@@ -9,11 +14,6 @@ import type { Game } from "@/game/game";
 import type { Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
-/**
- * Whatever hangs in the scenery and moves by itself. It is tied to the sheet it belongs to, so it goes by with it and
- * stands up with it, and it leans in the same draught as everything else: less, and later, the farther away it is.
- */
-
 /** How much of the draught gets as far as each sheet. */
 const FEELS: Record<Layer, number> = { far: 0.45, mid: 0.7, near: 1, front: 1.1 };
 
@@ -24,7 +24,7 @@ function step(g: Game, th: Theme, v: Viewpoint): Hanging[] {
   let rig = rigs.get(th);
   if (!rig) {
     // As if it had been hanging there for a while.
-    for (const old of rigs.keys()) if (old !== g.theme && old !== g.wipe?.from) rigs.delete(old);
+    for (const old of rigs.keys()) if (old !== g.backdrop.theme && old !== g.backdrop.wipe?.from) rigs.delete(old);
     rig = { things: PLACES.get(th)!.hanging?.() ?? [], time: g.time - 3, x: v.x, y: v.y };
     rigs.set(th, rig);
   }

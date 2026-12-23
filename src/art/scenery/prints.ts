@@ -3,7 +3,7 @@
  * then only copied. It is done before anyone needs it, one sheet a frame, while there is something else to look at.
  */
 
-import { sheet } from "@/art/paper/pen";
+import { newCanvas } from "@/art/paper/pen";
 import type { Game } from "@/game/game";
 import { THEMES, type Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
@@ -58,11 +58,11 @@ const whole = (img: HTMLCanvasElement): Print => {
   const all: Area[] = [[0, 0, img.width, img.height]];
   return { img, width: img.width, left: 0, top: 0, tiles: all, islands: all };
 };
-const NONE: Print = { img: sheet(1, 1)[0], width: 1, left: 0, top: 0, tiles: [], islands: [] };
+const NONE: Print = { img: newCanvas(1, 1)[0], width: 1, left: 0, top: 0, tiles: [], islands: [] };
 
 /** Blown up to the size it will be seen, so that it isn't done again every frame. */
 function enlarged(img: HTMLCanvasElement, k: number): HTMLCanvasElement {
-  const [c, q] = sheet(img.width * k, img.height * k);
+  const [c, q] = newCanvas(img.width * k, img.height * k);
   q.drawImage(img, 0, 0, c.width, c.height);
   return c;
 }
@@ -79,7 +79,7 @@ function trimmed(img: HTMLCanvasElement, tiles: readonly Area[], isles: readonly
     const [x0, y0] = [Math.max(left, x), Math.max(top, y)];
     return [x0, y0, Math.min(right, x + w) - x0, Math.min(bottom, y + h) - y0];
   };
-  const [c, q] = sheet(right - left, bottom - top);
+  const [c, q] = newCanvas(right - left, bottom - top);
   q.drawImage(img, -left, -top);
   return { img: c, width, left, top, tiles, islands: isles.map(within) };
 }
@@ -93,8 +93,7 @@ function print([th, key]: Job): Print {
   // The closest is only a few smudges, and one that turns has to be stretched whatever size it is.
   const coarse = Math.abs(raw.width - SIZE * scale) > 1;
   const img = coarse && key === "deep" && !place.rock ? enlarged(raw, (SIZE * scale) / raw.width) : raw;
-  const isles = islands(img);
-  return trimmed(img, isles, isles);
+  return trimmed(img, inkedTiles(img), islands(img));
 }
 
 /** One of them, printed now if it has to be. */
@@ -148,9 +147,9 @@ let queuedFor: Theme | null = null;
 let frames = 0;
 /** Called every frame: at most one sheet is printed, and in the middle of anything, only while the world holds its breath. */
 export function printAhead(g: Game): void {
-  if (g.theme !== queuedFor) {
-    queuedFor = g.theme;
-    queue = [g.theme, ...after(g.theme)].flatMap((th) =>
+  if (g.backdrop.theme !== queuedFor) {
+    queuedFor = g.backdrop.theme;
+    queue = [g.backdrop.theme, ...after(g.backdrop.theme)].flatMap((th) =>
       keysOf(th)
         .filter((k) => !prints.get(th)?.[k])
         .map((k): Job => [th, k])
@@ -165,7 +164,7 @@ export function printAhead(g: Game): void {
     return;
   }
   const busy = g.scene === "fight" || g.scene === "road";
-  if (busy ? !g.held : frames % 4) return;
+  if (busy ? !g.clock.held : frames % 4) return;
   const job = queue.shift();
   if (job) printOf(...job);
 }

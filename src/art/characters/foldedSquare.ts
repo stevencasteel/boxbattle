@@ -1,4 +1,4 @@
-import { print } from "@/art/paper/ink";
+import { inkPattern } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { clamp } from "@/engine/math";
 import { stepAt, type Sheet, type V3 } from "@/game/court/animals";
@@ -82,7 +82,7 @@ export function paper(ctx: Ctx, s: Sheet, at: readonly V3[], size: number, color
   }
   const a = ctx.globalAlpha;
   ctx.globalAlpha = a * 0.3;
-  ctx.fillStyle = print(ctx, "worn");
+  ctx.fillStyle = inkPattern(ctx, "worn");
   ctx.fill(all);
   ctx.globalAlpha = a;
   if (clean < 0.3) return;

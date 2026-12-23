@@ -1,8 +1,11 @@
+/** The one eye in the middle of him, for `figure`. */
+
 import { disc, type Ctx } from "@/art/paper/pen";
 import { clamp } from "@/engine/math";
 import { BONE, INK, RED, css, type RGB } from "@/game/palette";
 
-export interface Look {
+/** What an eye is doing. */
+export interface EyeLook {
   lid: number;
   tilt: number;
   pupil: number;
@@ -11,7 +14,7 @@ export interface Look {
 }
 
 /** One eye with a square in it. The lid does all the acting. */
-export function glare(ctx: Ctx, k: Look, r: number, skin: RGB, hot: boolean): void {
+export function drawEye(ctx: Ctx, k: EyeLook, r: number, skin: RGB, hot: boolean): void {
   if (k.lid > 0.86) {
     // Shut tight.
     ctx.save();

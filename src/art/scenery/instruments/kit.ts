@@ -1,11 +1,11 @@
+/** What the instruments share: a piece of one, the colours it is drawn in, and how it rings. */
+
 import { gouge } from "@/art/paper/edges";
 import { ink } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { isDay } from "@/art/scenery/tones";
 import { wander } from "@/engine/noise";
 import { BONE, css, mix, type RGB, type Theme } from "@/game/palette";
-
-/** What the instruments share: a piece of one, the colours it is drawn in, and how it rings. */
 
 /** One pipe, moon, petal or side: there is one to every bell. */
 export interface Piece {

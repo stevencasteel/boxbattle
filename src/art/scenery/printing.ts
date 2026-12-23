@@ -7,8 +7,8 @@
  */
 
 import { blob, gouge } from "@/art/paper/edges";
-import { over } from "@/art/paper/ink";
-import { sheet, type Ctx } from "@/art/paper/pen";
+import { inkOver } from "@/art/paper/ink";
+import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { setPrintScale } from "@/art/scenery/cutouts/card";
 import { DEPTHS, type Depth } from "./depths";
 import { type Mark, type Place } from "./place";
@@ -24,7 +24,7 @@ export const BLEED = 30;
 
 /** Rings of card round the sun, each a little darker than the last, and worked over with a gouge. */
 export function printSky(th: Theme, scale: number): HTMLCanvasElement {
-  const [c, q] = sheet(SIZE * scale, SIZE * scale);
+  const [c, q] = newCanvas(SIZE * scale, SIZE * scale);
   q.scale(scale, scale);
   const r = rng(41);
   const day = isDay(th);
@@ -72,20 +72,20 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
   }
   q.beginPath();
   q.rect(0, 0, SIZE, SIZE);
-  over(q, "worn", day ? 0.1 : 0.32);
-  over(q, "bare", day ? 0.4 : 0.05);
+  inkOver(q, "worn", day ? 0.1 : 0.32);
+  inkOver(q, "bare", day ? 0.4 : 0.05);
   return c;
 }
 
 /** A thin line of light along every edge on the side the sun is. Worked out at half the size: it is soft anyway. */
 function catchLight(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, tiles: readonly (readonly [number, number])[]): void {
   const [w, h] = [Math.round(c.width / 2), Math.round(c.height / 2)];
-  const [solid, s] = sheet(w, h);
+  const [solid, s] = newCanvas(w, h);
   s.drawImage(c, 0, 0, w, h);
   // Only what is card, and not the shadows it throws: anything half there is soon gone if you multiply it by itself.
   s.globalCompositeOperation = "destination-in";
   for (let i = 0; i < 3; i++) s.drawImage(solid, 0, 0);
-  const [edge, e] = sheet(w, h);
+  const [edge, e] = newCanvas(w, h);
   e.drawImage(solid, 0, 0);
   e.globalCompositeOperation = "destination-out";
   for (const [x, y] of tiles) e.drawImage(solid, 1.2 * k + x * w, 1.5 * k + y * h);
@@ -111,7 +111,7 @@ export function printSheet(th: Theme, place: Place, depth: Depth, scale: number)
   const [across, down] = wraps(place, depth);
   const k = scale * DEPTHS[depth].grain;
   const tall = down ? SIZE : SIZE + BLEED;
-  const [c, q] = sheet(SIZE * k, tall * k);
+  const [c, q] = newCanvas(SIZE * k, tall * k);
   setPrintScale(k);
   q.scale(k, k);
   for (const ox of across ? [-SIZE, 0, SIZE] : [0]) {
@@ -152,7 +152,7 @@ function finish(
 
 /** Something there is only one of, on a sheet of its own. */
 export function printMark(th: Theme, m: Mark, scale: number): HTMLCanvasElement {
-  const [c, q] = sheet(m.w * scale, m.h * scale);
+  const [c, q] = newCanvas(m.w * scale, m.h * scale);
   setPrintScale(scale);
   q.scale(scale, scale);
   m.paint(q, tones(th, m.depth), rng(m.w));

@@ -1,17 +1,15 @@
+/** Him between two forms: the lights going down, and the skin of the last one coming off in strips. */
+
 import { cut } from "@/art/paper/edges";
 import { LIGHT, cast, face } from "@/art/paper/fold";
 import { ink } from "@/art/paper/ink";
-import { stretch, type Ctx } from "@/art/paper/pen";
+import { stretch, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp, overshoot } from "@/engine/math";
 import { LAYER, LAYERS, SHED, type Peel, type Skin, type Strip } from "@/game/king/transformation";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 import { wander } from "@/engine/noise";
-
-/** Him, on the way from being one thing to being another. */
-
-type Pt = readonly [number, number];
 
 /** The lights, lowered. Behind everybody. */
 export function dimmed(ctx: Ctx, g: Game): void {

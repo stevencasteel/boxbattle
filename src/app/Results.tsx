@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { Result } from "@/game/game";
+import type { Result } from "@/game/run";
 
 export const clock = (s: number): string => {
   const m = Math.floor(s / 60);

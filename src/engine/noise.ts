@@ -1,12 +1,9 @@
-/** Dice that always fall the same way, for the same seed. */
+import { Dice } from "./dice";
+
+/** Throws of a pair of dice that belong to this seed and nobody else. */
 export function rng(seed: number): () => number {
-  let s = (seed * 2654435761) | 0;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const dice = new Dice((seed * 2654435761) | 0);
+  return () => dice.roll();
 }
 
 /** Smooth wandering between -1 and 1, the same every time for the same place. */

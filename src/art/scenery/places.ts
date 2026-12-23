@@ -1,27 +1,28 @@
-import { type Place } from "./place";
-import { climb } from "@/art/scenery/places/climb";
-import { flies } from "@/art/scenery/places/flies";
-import { gorge } from "@/art/scenery/places/gorge";
-import { hall } from "@/art/scenery/places/hall";
-import { loft } from "@/art/scenery/places/loft";
-import { meadow } from "@/art/scenery/places/meadow";
-import { nowhere } from "@/art/scenery/places/nowhere";
-import { roofs } from "@/art/scenery/places/roofs";
-import { ruins } from "@/art/scenery/places/ruins";
-import { steeples } from "@/art/scenery/places/steeples";
-import { street } from "@/art/scenery/places/street";
-import { thicket } from "@/art/scenery/places/thicket";
-import { tumbling } from "@/art/scenery/places/tumbling";
-import { THEMES, type Theme } from "@/game/palette";
-
 /** Which place goes with which theme. To add one: write its file in places/, and add it here. */
 
+import { type Place } from "./place";
+import { stackedTown } from "./places/stackedTown";
+import { aboveStage } from "./places/aboveStage";
+import { gorge } from "./places/gorge";
+import { hall } from "./places/hall";
+import { loft } from "./places/loft";
+import { meadow } from "./places/meadow";
+import { nowhere } from "./places/nowhere";
+import { roofs } from "./places/roofs";
+import { ruins } from "./places/ruins";
+import { steeples } from "./places/steeples";
+import { street } from "./places/street";
+import { thicket } from "./places/thicket";
+import { fallingPaper } from "./places/fallingPaper";
+import { THEMES, type Theme } from "@/game/palette";
+
+/** Looked up by theme, because a theme is what a fight or a stretch of road says it is in. */
 export const PLACES = new Map<Theme, Place>([
   [THEMES.light, meadow],
   [THEMES.one, hall],
-  [THEMES.up, climb],
+  [THEMES.up, stackedTown],
   [THEMES.upB, steeples],
-  [THEMES.upC, flies],
+  [THEMES.upC, aboveStage],
   [THEMES.two, loft],
   [THEMES.twoB, roofs],
   [THEMES.right, ruins],
@@ -29,7 +30,7 @@ export const PLACES = new Map<Theme, Place>([
   [THEMES.three, thicket],
   [THEMES.threeB, gorge],
   [THEMES.threeC, nowhere],
-  [THEMES.down, { ...tumbling, air: 0.46 }],
-  [THEMES.downB, { ...tumbling, air: 0.4 }],
-  [THEMES.morning, tumbling],
+  [THEMES.down, { ...fallingPaper, air: 0.46 }],
+  [THEMES.downB, { ...fallingPaper, air: 0.4 }],
+  [THEMES.morning, fallingPaper],
 ]);

@@ -1,10 +1,10 @@
 import type { Game } from "@/game/game";
 import { audio } from "@/audio/audio";
-import { FLOOR } from "@/game/tuning";
+import { FLOOR, PLAYER } from "@/game/tuning";
 
 /**
  * Six squares, laid out as a cross and folded up. This is only how far along that is, and who is in it: the
- * order of things is in game.ts, and what it looks like in render/carton.ts.
+ * order of things is in scenes.ts.
  */
 
 /** One of the six, on its way to its place, and then opening out flat. */
@@ -119,7 +119,7 @@ export class Carton {
       const was = s.t;
       s.t += dt;
       if (was < FLIGHT && s.t >= FLIGHT) {
-        audio.unfold(i, this.x);
+        audio.paper.unfold(i, this.x);
         g.wind.push(this.x, FLOOR - 30, 160, -60, 160);
       }
     }
@@ -149,4 +149,19 @@ export class Carton {
       if (q.blink < -0.12) q.blink = 1.6 + Math.random() * 3;
     }
   }
+}
+
+/** You have thought of something else to do. He will keep your place. */
+export function climbOut(g: Game): void {
+  const { player: p } = g;
+  const { carton } = g.companions;
+  carton.you.in = false;
+  carton.him.to = 0;
+  carton.jog(-3);
+  p.place(...carton.mouth);
+  p.vy = -PLAYER.jump * 0.8;
+  p.vx = 260 * (p.face = g.input.x || 1);
+  p.squash(0.75, 1.3);
+  audio.player.jump(false);
+  g.dust(carton.x, FLOOR - 90, 4);
 }

@@ -1,18 +1,23 @@
+/**
+ * How the pieces of him are cut out: paths kept between frames, red serrated edges, and textures painted once. Everything here
+ * is measured in hundredths of his radius.
+ */
+
 import { boil } from "@/art/paper/edges";
-import { sheet, type Ctx, type Pt } from "@/art/paper/pen";
+import { newCanvas, type Ctx, type Pt } from "@/art/paper/pen";
 import { wander } from "@/engine/noise";
 import { BONE, RED, css, mix } from "@/game/palette";
 
-/** How his pieces are cut out, given red teeth, and kept so that nothing is worked out twice. Measured in hundredths of his radius. */
-
-export function trace(ctx: Ctx | Path2D, pts: readonly Pt[]): void {
+/** These points, joined up, added to the path. */
+export function tracePoints(ctx: Ctx | Path2D, pts: readonly Pt[]): void {
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
 }
 
-export function fillOf(ctx: Ctx, pts: readonly Pt[], color: string): void {
+/** The same, filled. */
+export function fillPoints(ctx: Ctx, pts: readonly Pt[], color: string): void {
   ctx.beginPath();
-  trace(ctx, pts);
+  tracePoints(ctx, pts);
   ctx.fillStyle = color;
   ctx.fill();
 }
@@ -20,7 +25,7 @@ export function fillOf(ctx: Ctx, pts: readonly Pt[], color: string): void {
 const made = new Map<string, Path2D>();
 
 /** Cut out four times over, a little differently, and shown one after another; so nothing is worked out twice. */
-export function recut(key: string, time: number, build: (p: Path2D, seed: number) => void): Path2D {
+export function keptPath(key: string, time: number, build: (p: Path2D, seed: number) => void): Path2D {
   const seed = boil(time);
   const k = `${key}/${seed}`;
   let p = made.get(k);
@@ -62,7 +67,8 @@ export function serrate(p: Ctx | Path2D, [ax, ay]: Pt, [bx, by]: Pt, { teeth, de
 /** Only the last of an edge, from `u` of the way along it to the end. */
 export const nearer = ([ax, ay]: Pt, [bx, by]: Pt, u: number): Pt => [ax + (bx - ax) * u, ay + (by - ay) * u];
 
-export function red(ctx: Ctx, p: Path2D, hot: boolean, pale = 0): void {
+/** Filled in the red that hurts. */
+export function fillRed(ctx: Ctx, p: Path2D, hot: boolean, pale = 0): void {
   ctx.fillStyle = css(hot ? BONE : mix(RED, BONE, pale));
   ctx.fill(p);
 }
@@ -75,10 +81,10 @@ const FINE = 2;
 const baked = new Map<string, CanvasPattern>();
 
 /** Something with a great deal on it, painted once, to fill a shape with. It turns with him, and slides with nothing. */
-export function bake(ctx: Ctx, key: string, spin: number, paint: (q: Ctx) => void): CanvasPattern {
+export function keptPattern(ctx: Ctx, key: string, spin: number, paint: (q: Ctx) => void): CanvasPattern {
   let p = baked.get(key);
   if (!p) {
-    const [c, q] = sheet(HALF * 2 * FINE, HALF * 2 * FINE);
+    const [c, q] = newCanvas(HALF * 2 * FINE, HALF * 2 * FINE);
     q.scale(FINE, FINE);
     q.translate(HALF, HALF);
     paint(q);

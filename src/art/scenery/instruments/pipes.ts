@@ -1,6 +1,8 @@
+/** Organ pipes, as tall as they sound. */
+
 import { box, cut } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { paint, part, ring, shine, sinceStruck, type Kit, type Piece } from "./kit";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
@@ -25,7 +27,6 @@ function puffs(k: Kit, p: Piece, top: number): void {
   }
 }
 
-/** Organ pipes, as tall as they sound. */
 export function pipes(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   for (const p of ps) {
@@ -39,7 +40,7 @@ export function pipes(k: Kit, ps: readonly Piece[]): void {
     shine(ctx, x + w * 0.15, top + 22, SIZE - top, w * 0.055, mix(c, BONE, 0.34), p.i);
     ctx.beginPath();
     ctx.rect(x + w * 0.58, top, w * 0.42, SIZE);
-    over(ctx, "shade", 0.5 * k.hatch);
+    inkOver(ctx, "shade", 0.5 * k.hatch);
     // The lip, and the mouth it speaks out of.
     ctx.beginPath();
     cut(ctx, box(x - 5, top - 4, w + 10, 15), 1.4, p.i + 9);

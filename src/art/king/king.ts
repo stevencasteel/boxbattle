@@ -1,4 +1,6 @@
-import { figure, shadow, type Figure } from "./figure";
+/** Him in a fight: how he is standing this frame, his halo, his shadow, and the bits of tape he trails. */
+
+import { figure, shadow, shape, type Figure } from "./figure";
 import { boil } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { stretch, type Ctx } from "@/art/paper/pen";
@@ -6,11 +8,10 @@ import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { AMBER, BLOOD, BONE, RED, css, mix } from "@/game/palette";
 
-/** Him in a fight, with his points on and his bits of tape trailing. */
-
 /** How he is standing, this instant. */
 function posed(g: Game): Figure {
-  const { king: k, theme: th } = g;
+  const { king: k } = g;
+  const { theme: th } = g.backdrop;
   const planning = k.warning !== null || k.pipes.some((p) => p.t < p.warn);
   return {
     form: k.form,
@@ -20,7 +21,7 @@ function posed(g: Game): Figure {
     limbs: k.limbs.map((l, i) => ({ a: k.angle(i), len: Math.max(0, l.len), bend: l.bend })),
     look: k,
     gone: Math.max(g.companions.missing, k.form.index),
-    hurt: g.scene === "fight" ? 1 - g.hp / g.hpMax : 0,
+    hurt: g.scene === "fight" ? 1 - g.duel.hp / g.duel.hpMax : 0,
     gape: k.gape,
     hot: k.flash > 0,
     warn: planning ? AMBER : undefined,
@@ -30,11 +31,13 @@ function posed(g: Game): Figure {
   };
 }
 
+/** Him, wherever he has got to, with his halo and his shadow. */
 export function king(ctx: Ctx, g: Game, alpha: number): void {
   const { king: k } = g;
   const x = lerp(k.px, k.x, alpha);
   const y = lerp(k.py, k.y, alpha);
   const f = posed(g);
+  const all = shape(f);
   // The less there is of him to see, the more there is round him.
   halo(ctx, x, y, k.r * 2.9, RED, f.hot ? 0.5 : [0.14, 0.16, 0.18, 0.26, 0.32, 0.46][k.form.index]);
   dangling(ctx, g);
@@ -46,13 +49,14 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
     work();
     ctx.restore();
   };
-  put(12, 18, () => shadow(ctx, f, "rgb(0 0 0 / 0.3)"));
-  put(0, 0, () => figure(ctx, f));
+  put(12, 18, () => shadow(ctx, f, all, "rgb(0 0 0 / 0.3)"));
+  put(0, 0, () => figure(ctx, f, all));
 }
 
 /** The bits of thread and tape that he trails about. Behind him, so that they only show where they stick out. */
 function dangling(ctx: Ctx, g: Game): void {
-  const { king: k, theme: th } = g;
+  const { king: k } = g;
+  const { theme: th } = g.backdrop;
   ctx.lineCap = "round";
   for (const [j, { strand: q }] of k.scraps.entries()) {
     ctx.strokeStyle = css(th.field);

@@ -1,3 +1,5 @@
+/** One whole frame, from the sky forward. This is the order everything goes on in; what each thing looks like is elsewhere. */
+
 import { faces } from "@/art/characters/companions";
 import { kin } from "@/art/characters/freed";
 import { hypercube } from "@/art/characters/hypercube";
@@ -20,7 +22,7 @@ import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
 import { fitPrints, printAhead } from "@/art/scenery/prints";
 import { bells } from "@/art/world/bells";
-import { effects, flyers, streaks } from "@/art/world/effects";
+import { effects, lights, streaks } from "@/art/world/effects";
 import { hazards, spikes, thorns, wheels } from "@/art/world/hazards";
 import { slabs, trail } from "@/art/world/ledges";
 import type { View } from "@/art/world/view";
@@ -30,10 +32,9 @@ import type { Game } from "@/game/game";
 import { INK, RED, css, mix, type Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
-/** One whole frame, from the sky forward. This is the order everything goes on in; what each thing looks like is elsewhere. */
-
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
-  const { fx, theme } = g;
+  const { fx } = g;
+  const { theme } = g.backdrop;
   fitPrints(scale, theme);
   printAhead(g);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -52,15 +53,15 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     ctx.fillRect(0, 0, SIZE, SIZE);
   }
   // With his shield off he is the only thing there is to look at.
-  if (g.dusk > 0.01) {
-    ctx.fillStyle = css(mix(theme.wall, INK, 0.6), 0.42 * g.dusk);
+  if (g.backdrop.dusk > 0.01) {
+    ctx.fillStyle = css(mix(theme.wall, INK, 0.6), 0.42 * g.backdrop.dusk);
     ctx.fillRect(0, 0, SIZE, SIZE);
-    if (g.king.here && !g.road) halo(ctx, g.king.x - cx, g.king.y - cy, 330, RED, 0.34 * g.dusk);
+    if (g.king.here && !g.road) halo(ctx, g.king.x - cx, g.king.y - cy, 330, RED, 0.34 * g.backdrop.dusk);
   }
   dimmed(ctx, g);
   // The window stays where it is. The world goes past behind it.
   const above = g.scene === "fight" || !!g.road || g.scene === "turn";
-  const under = g.word && (!above || g.word.title);
+  const under = g.speech.word && (!above || g.speech.word.title);
   if (under) word(ctx, g);
   pipesOfWar(ctx, g);
   ctx.save();
@@ -80,9 +81,9 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   wheels(ctx, g, view, alpha);
   hazards(ctx, g, view, alpha);
   bells(ctx, g, view);
-  if (g.road && g.slips > 1) trail(ctx, g, view);
+  if (g.road && g.road.slips > 1) trail(ctx, g, view);
   solids(ctx, g, alpha);
-  for (const f of g.minions) foe(ctx, g, f, alpha);
+  for (const f of g.court.minions) foe(ctx, g, f, alpha);
   // His shots come out from under him.
   shots(ctx, g, alpha);
   if (g.king.here && !away) {
@@ -104,11 +105,11 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   if (away) sparklight(ctx, g);
   effects(ctx, g);
   ctx.restore();
-  flyers(ctx, g);
+  lights(ctx, g);
   through(ctx, g, (th) => inFront(ctx, g, th, from));
   motes(ctx, g, from, true);
-  if (g.word && !under) word(ctx, g);
-  if (g.shutter > 0) shutters(ctx, g);
+  if (g.speech.word && !under) word(ctx, g);
+  if (g.falls.shutter > 0) shutters(ctx, g);
   windowFrame(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
@@ -116,16 +117,16 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
 
 /** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
 function through(ctx: Ctx, g: Game, paint: (th: Theme) => void): void {
-  if (!g.wipe) {
-    paint(g.theme);
+  if (!g.backdrop.wipe) {
+    paint(g.backdrop.theme);
     return;
   }
-  const { x, y, r, from } = g.wipe;
+  const { x, y, r, from } = g.backdrop.wipe;
   paint(from);
   ctx.save();
   ctx.beginPath();
   if (r > 0) blob(ctx, x, y, r, 9, 3);
   ctx.clip();
-  paint(g.theme);
+  paint(g.backdrop.theme);
   ctx.restore();
 }

@@ -186,7 +186,7 @@ function* tangled(k: King, s: number): Script {
   k.vx = 0;
   k.vy = 260;
   k.sv += 2;
-  audio.cap(k.x);
+  audio.bells.clonk(k.x);
   k.look = { lid: 0.62, pupil: 0.8, at: [-way * 0.2, 1] };
   k.free = true;
   yield* wait(0.3);
@@ -215,7 +215,7 @@ function* planted(k: King, s: number): Script {
   }
   // Out it comes, and over he goes with it.
   nose.v = 17;
-  audio.cap(k.x);
+  audio.bells.clonk(k.x);
   if (k.g.arena.groundAt(k.x) !== null) k.g.dust(k.x, y + k.r * 0.72, 8);
   k.look = { lid: -0.05, pupil: 0.7 };
   k.stTo = null;
@@ -247,7 +247,7 @@ function* toppled(k: King, s: number): Script {
         k.axis = DOWN;
         k.st = -0.2;
         k.g.fx.shake(4, 0, 1);
-        audio.rumble(0.8);
+        audio.king.rumble(0.8);
       }
       k.look = t < s * 0.75 ? { lid: 0.95 } : { lid: 0.45, tilt: way * 0.25 };
       steady(k, rock(t - falls, 2));
@@ -295,7 +295,7 @@ function* jammed(k: King, s: number): Script {
     k.vx = (x + away * 10 * pull - k.x) * 16;
     k.vy = (y - k.y) * 16;
     k.steer = Math.sin(t * 46) * 3 * (1 - u * 0.6);
-    if (Math.random() < 0.25) g.fx.burst(x - away * k.r * 0.8, y, 2, g.theme.text, 300, away > 0 ? 0 : Math.PI, 0.9);
+    if (Math.random() < 0.25) g.fx.burst(x - away * k.r * 0.8, y, 2, g.backdrop.theme.text, 300, away > 0 ? 0 : Math.PI, 0.9);
     yield;
   }
   k.look = null;
@@ -304,5 +304,5 @@ function* jammed(k: King, s: number): Script {
   k.sv += 2;
   k.steer = null;
   k.spinV = away * 6;
-  audio.cap(k.x);
+  audio.bells.clonk(k.x);
 }

@@ -1,3 +1,5 @@
+/** You join them up. It turns out to be him. */
+
 import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
 import { sinceStruck, type Kit, type Piece } from "./kit";
@@ -5,7 +7,6 @@ import { TAU, clamp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { BONE, css, mix } from "@/game/palette";
 
-/** You join them up. It turns out to be him. */
 export function stars(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   const { n } = ps[0];

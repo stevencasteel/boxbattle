@@ -1,16 +1,16 @@
-import { fillOf, nearer, recut, red, serrate } from "./cutting";
+/** The points he cuts out and sticks on himself, while he still has to. The crooked one stays on to the end. */
+
+import { fillPoints, keptPath, nearer, fillRed, serrate } from "./cutting";
 import { pin, tape } from "./fastenings";
 import type { Figure } from "./figure";
 import { KRAFT, PLUM, TAPE, lit, type Stuff } from "./materials";
 import { cut } from "@/art/paper/edges";
-import { print } from "@/art/paper/ink";
+import { inkPattern } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { css, hex, mix } from "@/game/palette";
 
-/** The points he cuts out and sticks on himself, while he still has to. The crooked one stays on to the end. */
-
 /** One of the points he has stuck on, in its own space: `x` is outwards, from where it is fixed. */
-export interface Stuck {
+export interface StuckPoint {
   i: number;
   long: number;
   wide: number;
@@ -18,8 +18,9 @@ export interface Stuck {
   crooked: boolean;
 }
 
-export const stuckRim = (f: Figure, q: Stuck): Path2D =>
-  recut(`stuck/${f.form.index}/${q.i}`, f.time, (p, seed) =>
+/** The outline of one. */
+export const stuckRim = (f: Figure, q: StuckPoint): Path2D =>
+  keptPath(`stuck/${f.form.index}/${q.i}`, f.time, (p, seed) =>
     cut(
       p as unknown as Ctx,
       [
@@ -34,7 +35,7 @@ export const stuckRim = (f: Figure, q: Stuck): Path2D =>
   );
 
 /** Cut out with safety scissors, and one side of it painted. */
-export function stuck(ctx: Ctx, f: Figure, q: Stuck, lean: number): void {
+export function stuckPoint(ctx: Ctx, f: Figure, q: StuckPoint, lean: number): void {
   const { long, wide, stuff } = q;
   const path = stuckRim(f, q);
   ctx.save();
@@ -45,7 +46,7 @@ export function stuck(ctx: Ctx, f: Figure, q: Stuck, lean: number): void {
   ctx.fillStyle = css(lit(stuff, lean - 1));
   ctx.fill(path);
   // Folded down the middle once, to make it stand up.
-  fillOf(
+  fillPoints(
     ctx,
     [
       [-12, 0],
@@ -66,31 +67,31 @@ export function stuck(ctx: Ctx, f: Figure, q: Stuck, lean: number): void {
     }
     ctx.stroke();
   }
-  ctx.fillStyle = print(ctx, "drag");
+  ctx.fillStyle = inkPattern(ctx, "drag");
   ctx.globalAlpha *= 0.42;
   ctx.fill(path);
-  ctx.fillStyle = print(ctx, "worn");
+  ctx.fillStyle = inkPattern(ctx, "worn");
   ctx.fill(path);
   ctx.restore();
   // The first one he painted properly. He has been in more of a hurry since.
   const dull = 1 - f.form.sharp * (q.crooked && f.form.sharp === 1 ? 0.5 : 1);
   const edge = q.crooked ? { teeth: 3, deep: 8, rough: 0.45 } : { teeth: 4, deep: 8, rough: 0.95 };
-  const p = recut(`edge/${f.form.index}/${q.i}`, f.time, (e, seed) =>
+  const p = keptPath(`edge/${f.form.index}/${q.i}`, f.time, (e, seed) =>
     serrate(e, nearer([-4, -wide * 0.46], [long, wide * 0.04], dull), [long, wide * 0.04], edge, q.i * 9 + seed * 0.01, 7)
   );
-  red(ctx, p, f.hot);
+  fillRed(ctx, p, f.hot);
   if (!q.crooked) serrateOther(ctx, f, q);
 }
 
-function serrateOther(ctx: Ctx, f: Figure, { i, long, wide }: Stuck): void {
-  const p = recut(`edge2/${f.form.index}/${i}`, f.time, (e, seed) =>
+function serrateOther(ctx: Ctx, f: Figure, { i, long, wide }: StuckPoint): void {
+  const p = keptPath(`edge2/${f.form.index}/${i}`, f.time, (e, seed) =>
     serrate(e, [long, wide * 0.04], [long * 0.72, wide * 0.17], { teeth: 2, deep: 6.5, rough: 1 }, i * 5 + seed * 0.01, 5)
   );
-  red(ctx, p, f.hot);
+  fillRed(ctx, p, f.hot);
 }
 
 /** What holds one on. It goes over both, so it is drawn when they have been. */
-export function fastened(ctx: Ctx, q: Stuck): void {
+export function stuckPointFastening(ctx: Ctx, q: StuckPoint): void {
   if (q.crooked) {
     // The same two bits of tape, all the way through.
     tape(ctx, -5, 1, Math.PI / 2 + 0.2, q.wide * 1.24, 11, 2);

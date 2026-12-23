@@ -1,17 +1,18 @@
+/** And at the top there is no more sky, only what the sky was hanging from. */
+
 import { blob, box, cut } from "@/art/paper/edges";
 import { beam, frame } from "@/art/scenery/cutouts/buildings";
 import { card } from "@/art/scenery/cutouts/card";
-import { HIGH, PUFFS, WISPS, cloud, paler } from "@/art/scenery/cutouts/weather";
+import { HIGH_CLOUDS, CLOSE_PUFFS, CORNER_WISPS, cloud, paler } from "@/art/scenery/cutouts/weather";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { sandbag } from "@/art/scenery/hanging/shapes";
 import { type Place } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 
-/** And at the top there is no more sky, only what the sky was hanging from. */
-export const flies: Place = {
+export const aboveStage: Place = {
   air: 0.58,
   wrap: "y",
-  deep: HIGH,
+  deep: HIGH_CLOUDS,
   drift: { deep: 4 },
   far(q, c, r) {
     // Pieces of weather, let down on ropes.
@@ -54,8 +55,8 @@ export const flies: Place = {
       }
     }
   },
-  front: WISPS,
-  close: PUFFS,
+  front: CORNER_WISPS,
+  close: CLOSE_PUFFS,
   hanging: () => [
     hung("mid", 160, 188, 150, sandbag(30), 3),
     hung("mid", 846, 688, 120, sandbag(30), 3),

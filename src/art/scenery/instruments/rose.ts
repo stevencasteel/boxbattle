@@ -1,13 +1,14 @@
+/** A round window, a petal to a note. */
+
 import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { disc } from "@/art/paper/pen";
 import { part, ring, type Kit, type Piece } from "./kit";
 import { TAU, clamp } from "@/engine/math";
 import { BONE, css, mix } from "@/game/palette";
 import { HEART } from "@/game/world/wards";
 
-/** A round window, a petal to a note. */
 export function rose(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   const t = ps[0].t;
@@ -19,7 +20,7 @@ export function rose(k: Kit, ps: readonly Piece[]): void {
   part(k, () => blob(ctx, 0, 0, 330, 3, 6), mix(k.body, k.dim, 0.5));
   ctx.beginPath();
   blob(ctx, 0, 0, 330, 3, 6);
-  over(ctx, "shade", 0.3 * k.hatch);
+  inkOver(ctx, "shade", 0.3 * k.hatch);
   const { n } = ps[0];
   for (const p of ps) {
     const a = ((p.i + 0.5) / n) * TAU;

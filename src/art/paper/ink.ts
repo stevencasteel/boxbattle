@@ -1,15 +1,15 @@
-import { gouge } from "./edges";
-import { sheet, type Ctx } from "./pen";
-import { rng } from "@/engine/noise";
-import { css, type RGB } from "@/game/palette";
-
 /**
  * Colour as if printed off a block: ink that didn't take everywhere, hatching, a dry brush. The textures are worked
  * out once, from numbers, and laid over whatever has been filled.
  */
 
+import { gouge } from "./edges";
+import { newCanvas, type Ctx } from "./pen";
+import { rng } from "@/engine/noise";
+import { css, type RGB } from "@/game/palette";
+
 function tile(size: number, paint: (px: Uint8ClampedArray, at: (x: number, y: number) => number) => void): HTMLCanvasElement {
-  const [c, ctx] = sheet(size, size);
+  const [c, ctx] = newCanvas(size, size);
   const img = ctx.createImageData(size, size);
   paint(img.data, (x, y) => (((y + size) % size) * size + ((x + size) % size)) * 4);
   ctx.putImageData(img, 0, 0);
@@ -60,7 +60,7 @@ function tooth(size: number, light: boolean, seed: number): HTMLCanvasElement {
 
 /** Lines cut across the block, close together, each one a little drunk. */
 function lines(size: number, gap: number, light: boolean, seed: number): HTMLCanvasElement {
-  const [c, ctx] = sheet(size, size);
+  const [c, ctx] = newCanvas(size, size);
   const r = rng(seed);
   ctx.fillStyle = light ? "#fff" : "#000";
   ctx.beginPath();
@@ -111,7 +111,7 @@ const RECIPE: Record<Kind, () => HTMLCanvasElement> = {
 };
 
 /** Something to fill a shape with, over the top of its colour. */
-export function print(ctx: Ctx, kind: Kind): CanvasPattern {
+export function inkPattern(ctx: Ctx, kind: Kind): CanvasPattern {
   let p = made.get(kind);
   if (!p) {
     p = ctx.createPattern(RECIPE[kind](), "repeat")!;
@@ -127,16 +127,16 @@ export function ink(ctx: Ctx, color: RGB, wear = 0.3, kind: Kind = "worn"): void
   if (wear <= 0) return;
   const a = ctx.globalAlpha;
   ctx.globalAlpha = a * wear;
-  ctx.fillStyle = print(ctx, kind);
+  ctx.fillStyle = inkPattern(ctx, kind);
   ctx.fill();
   ctx.globalAlpha = a;
 }
 
 /** Over whatever has just been filled, without the colour. */
-export function over(ctx: Ctx, kind: Kind, alpha: number): void {
+export function inkOver(ctx: Ctx, kind: Kind, alpha: number): void {
   const a = ctx.globalAlpha;
   ctx.globalAlpha = a * alpha;
-  ctx.fillStyle = print(ctx, kind);
+  ctx.fillStyle = inkPattern(ctx, kind);
   ctx.fill();
   ctx.globalAlpha = a;
 }

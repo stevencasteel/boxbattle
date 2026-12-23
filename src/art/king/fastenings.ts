@@ -1,11 +1,11 @@
-import { fillOf } from "./cutting";
+/** What he is held together with: tape, thread, staples, pins and bolts. And the holes torn out of him. */
+
+import { fillPoints } from "./cutting";
 import { HOLE, TAPE, type Stuff } from "./materials";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { BONE, INK, css, hex, mix, type RGB } from "@/game/palette";
-
-/** What he is held together with: tape, thread, staples, pins, bolts. And the holes. */
 
 /** Pale, a bit see-through, torn off with his teeth at both ends. */
 export function tape(ctx: Ctx, x: number, y: number, a: number, len: number, wide = 11, seed = 0): void {
@@ -17,9 +17,9 @@ export function tape(ctx: Ctx, x: number, y: number, a: number, len: number, wid
     [-1, -0.4, 0.1, 0.6, 1].map((v, i): Pt => [s * (l + wander(seed + i * 1.7 + s) * 2.6 - (i % 2 ? 2.4 : 0)), v * w * s]);
   const pts = [...end(1), ...end(-1)];
   ctx.translate(1.4, 2.4);
-  fillOf(ctx, pts, "rgb(0 0 0 / 0.24)");
+  fillPoints(ctx, pts, "rgb(0 0 0 / 0.24)");
   ctx.translate(-1.4, -2.4);
-  fillOf(ctx, pts, css(TAPE, 0.9));
+  fillPoints(ctx, pts, css(TAPE, 0.9));
   // Where it has gone on over an edge, and a long shine down it.
   ctx.fillStyle = css(mix(TAPE, INK, 0.3), 0.3);
   ctx.fillRect(-l * 0.96, w * 0.35, l * 1.9, w * 0.42);
@@ -43,6 +43,7 @@ export function stitches(ctx: Ctx, [ax, ay]: Pt, [bx, by]: Pt, gap: number, half
   }
 }
 
+/** One staple, as wide as `len`. */
 export function staple(ctx: Ctx, x: number, y: number, a: number, len = 11): void {
   ctx.save();
   ctx.translate(x, y);
@@ -76,6 +77,7 @@ export function pin(ctx: Ctx, x: number, y: number, a: number, head: RGB): void 
   ctx.fill();
 }
 
+/** A bolt with a slot across its head. */
 export function bolt(ctx: Ctx, x: number, y: number, r: number, s: Stuff, slot: number): void {
   disc(ctx, x + 0.8, y + 1.4, r + 1.2);
   ctx.fillStyle = css(HOLE, 0.65);
@@ -100,8 +102,8 @@ export function torn(ctx: Ctx, x: number, y: number, h: number, a: number, seed:
     return [x + Math.cos(b + a) * o, y + Math.sin(b + a) * o];
   });
   // The thickness of what it was torn out of, on the side you can see down.
-  fillOf(ctx, pts, css(lip));
-  fillOf(
+  fillPoints(ctx, pts, css(lip));
+  fillPoints(
     ctx,
     pts.map(([u, v]): Pt => [x + (u - x) * 0.9 + h * 0.07, y + (v - y) * 0.9 + h * 0.1]),
     css(HOLE)

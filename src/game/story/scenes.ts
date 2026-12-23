@@ -1,19 +1,20 @@
-import type { Core, Game } from "@/game/game";
-import { DOWNWARD, EIGHT } from "@/game/game";
+import type { Game } from "@/game/game";
 import { FIGHTS } from "@/game/world/fights";
 import { OPEN_FLOOR } from "@/game/world/arena";
+import { lay } from "@/game/road";
 import { audio } from "@/audio/audio";
 import { LAYER } from "@/game/king/transformation";
 import { BLOOD, RED, THEMES } from "@/game/palette";
 import { ROADS } from "@/game/world/roads";
 import { Player } from "@/game/player/player";
+import { Core, uncover } from "./core";
 import { WORDMARK } from "./wordmark";
 import { persist, save } from "@/game/save";
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import { FLOOR, PHRASE, R, SPIKE_Y, T } from "@/game/tuning";
-import { rack } from "@/game/world/wards";
-import { FOUR, HAD_FOUR, LISTENS, SO_IT_ENDS, WALK } from "./words";
+import { EIGHT, rack } from "@/game/world/wards";
+import { FOUR, HAD_FOUR, LISTENS, SO_IT_ENDS, WALK, greeting } from "./words";
 
 /** Everything that happens when nobody is fighting: how he arrives, how he leaves, and how it ends. */
 
@@ -24,19 +25,19 @@ export function* intro(g: Game, x: number, y: number): Script {
   const met = save.wins > 0 || !!save.said.met;
   save.said.met = 1;
   persist();
-  audio.bell();
-  audio.still();
+  audio.story.tollTitle();
+  audio.band.still();
   fx.shake(12);
-  g.freeze(0.2);
+  g.clock.freeze(0.2);
   for (const b of arena.bells) {
     if (b.letter)
       b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, va: (Math.random() - 0.5) * 7 };
   }
-  g.setTheme(act.theme, x, y);
+  g.backdrop.change(act.theme, x, y);
   // Up into the roof, to put something on.
   fx.streaks.push({ x0: x, y0: y, x1: x, y1: T - 60, life: 1.6, color: RED });
   fx.burst(x, y, 7, RED, 260, -Math.PI / 2, 0.6);
-  audio.rush();
+  audio.king.rush();
   g.gaze = { x: 500, y: T };
   yield* wait(met ? 0.35 : 0.6);
   yield* unfold(g, met ? 0.17 : 0.3);
@@ -48,18 +49,18 @@ export function* intro(g: Game, x: number, y: number): Script {
   king.tx = 500;
   king.ty = 390;
   king.free = true;
-  g.raise(g.guardWard, act.mood);
+  g.melody.start(g.shield.ward, act.mood);
   arena.morph(act.layout, false);
   // The bells come down once he has finished talking.
-  arena.hang(rack(g.guardWard, act.mood), false, met ? 1.2 : 1.9);
-  g.say("APHELION", 2.1, 104, 205, true);
+  arena.hang(rack(g.shield.ward, act.mood), false, met ? 1.2 : 1.9);
+  g.speech.say("APHELION", 2.1, 104, 205, true);
   yield* wait(met ? 0.9 : 1.35);
   king.gloat = 0.9;
   transformation.clear();
-  g.say(g.line(0), 1.9);
+  g.speech.say(greeting(0), 1.9);
   yield* wait(1.1);
-  g.notes = 0;
-  g.engage(4);
+  g.run.notes = 0;
+  g.duel.engage(4);
 }
 
 /** A strip of card comes down out of the ceiling and falls open, a leaf at a time, and it is him. */
@@ -97,14 +98,14 @@ function* unfold(g: Game, gap: number): Script {
   king.spin = 0;
   king.s = king.sTo = 1;
   king.sv = 1.2;
-  fx.burst(x, FLOOR, 5, g.theme.slab, 200, -Math.PI / 2, 1.3);
+  fx.burst(x, FLOOR, 5, g.backdrop.theme.slab, 200, -Math.PI / 2, 1.3);
 }
 
 function thump(g: Game, x: number, i: number): void {
   g.fx.shake(6 + i * 2, 0, 1);
   g.dust(x, FLOOR, 5);
-  g.quake(x, 0.4 + i * 0.15);
-  audio.leaf(i);
+  g.instruments.quake(x, 0.4 + i * 0.15);
+  audio.workshop.openFlap(i);
 }
 
 /** Four corners. He looks at every one of them, and then at how many you have. */
@@ -127,7 +128,7 @@ function* fifth(g: Game): Script {
   yield* look(Math.sign(p.x - king.x), 0.2, 0.42);
   king.sv -= 1.6;
   yield* look(0.1, -1, 0.2);
-  audio.tape(king.x);
+  audio.workshop.tape(king.x);
   yield* look(0.3, -1, 0.34);
 }
 
@@ -144,21 +145,21 @@ function stickOn(g: Game): void {
   fx.shake(7, 0, 1);
   const a = king.angle(king.limbs.length - 1);
   for (let i = 0; i < 5; i++) fx.scrap(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a + (i - 2) * 0.4, 260, 9, LAYER.card);
-  audio.slap(king.x);
-  audio.sour();
+  audio.workshop.slap(king.x, 1);
+  audio.workshop.wrongNote();
 }
 
 /** The phrase lands, and he has to stop and hear it ring. */
 export function* reel(g: Game): Script {
   const { king } = g;
-  audio.still();
+  audio.band.still();
   king.tx = 500;
   king.ty = 400;
   king.dizzy = 0.5;
   king.sTo = 0.8;
   yield* wait(0.5);
   king.awe = 1.3;
-  g.say(LISTENS[g.fight - 1], 1.9, 56, 215);
+  g.speech.say(LISTENS[g.fight - 1], 1.9, 56, 215);
   yield* wait(1);
 }
 
@@ -168,7 +169,7 @@ export function* change(g: Game): Script {
   const act = FIGHTS[g.fight];
   yield* reel(g);
   yield* REMAKING[g.fight]!(g);
-  g.setTheme(act.theme, king.x, king.y);
+  g.backdrop.change(act.theme, king.x, king.y);
   arena.morph(act.layout, false);
   arena.hang(rack(act.wards[0], act.mood), false, 0.7);
   king.setFight(g.fight, 1);
@@ -176,14 +177,14 @@ export function* change(g: Game): Script {
   king.flourish();
   if (transformation.skin) transformation.skin.fade = 0.01;
   transformation.dimTo = 0;
-  fx.ring(king.x, king.y, king.r, 520, g.theme.text, 14, 0.7);
+  fx.ring(king.x, king.y, king.r, 520, g.backdrop.theme.text, 14, 0.7);
   fx.shake(12);
-  g.quake(500, 1);
-  audio.slam();
-  audio.enter(act.mood);
-  g.raise(act.wards[0], act.mood);
+  g.instruments.quake(500, 1);
+  audio.king.slam();
+  audio.band.enter(act.mood);
+  g.melody.start(act.wards[0], act.mood);
   yield* wait(1);
-  g.engage(1.8);
+  g.duel.engage(1.8);
 }
 
 /** What he does to himself in between, by which fight it is for. Each is darker than the last, and none takes long. */
@@ -201,7 +202,7 @@ function* stapled(g: Game): Script {
     king.sv -= 2.2;
     king.axis = i * 2.4;
     fx.shake(4, Math.cos(i * 2.4), Math.sin(i * 2.4));
-    audio.staple(king.x);
+    audio.workshop.staple(king.x);
     yield* wait(gap);
   }
 }
@@ -219,7 +220,7 @@ function* glazed(g: Game): Script {
     const to = Math.floor(t * 9 + 1) / 9;
     skin.t += (to - skin.t) * 0.34;
     if (Math.floor(t * 9) >= cracks) {
-      audio.glaze(t);
+      audio.workshop.growGlass(t);
       king.sv += 0.7;
       cracks++;
     }
@@ -246,7 +247,7 @@ function* shut(g: Game): Script {
     skin.t = (i + 1) / 8;
     king.sv -= 1.3;
     fx.shake(5 + i, 0, 1);
-    audio.plate(i / 7);
+    audio.workshop.shutPlate(i / 7);
   }
   // Nothing at all, for as long as you can stand it.
   yield* wait(0.62);
@@ -270,13 +271,13 @@ export function* flee(g: Game): Script {
   king.vx = dx * 1900;
   king.vy = dy * 1900;
   king.spinV = 12;
-  audio.rush();
+  audio.king.rush();
   while (king.x < R - 30 && king.y > T + 30) yield;
   fx.shake(16);
-  g.freeze(0.09);
-  audio.slam();
-  g.quake(king.x, 1.2);
-  fx.burst(king.x, king.y, 26, g.theme.slab, 620, Math.atan2(-dy, -dx), 1.3);
+  g.clock.freeze(0.09);
+  audio.king.slam();
+  g.instruments.quake(king.x, 1.2);
+  fx.burst(king.x, king.y, 26, g.backdrop.theme.slab, 620, Math.atan2(-dy, -dx), 1.3);
   for (let i = 0; i < 7; i++)
     fx.chunk(
       king.x + (Math.random() - 0.5) * 160 * Math.abs(dy),
@@ -285,11 +286,11 @@ export function* flee(g: Game): Script {
       420,
       46,
       34,
-      g.theme.slab
+      g.backdrop.theme.slab
     );
-  fx.ring(king.x, king.y, 30, 380, g.theme.text, 14, 0.6);
-  g.lay(side);
-  g.setTheme(themes[0], king.x, king.y);
+  fx.ring(king.x, king.y, 30, 380, g.backdrop.theme.text, 14, 0.6);
+  lay(g, side);
+  g.backdrop.change(themes[0], king.x, king.y);
   g.player.invuln = 0.6;
   king.free = true;
   king.spinV = 0.35;
@@ -300,30 +301,30 @@ export function* flee(g: Game): Script {
 export function* corner(g: Game): Script {
   const { king, player: p } = g;
   const act = FIGHTS[g.fight];
-  audio.still();
+  audio.band.still();
   p.invuln = 9;
   while (p.heal());
-  g.raise(act.wards[0], act.mood);
+  g.melody.start(act.wards[0], act.mood);
   king.setFight(g.fight, 1);
   king.free = true;
   king.tx = 500;
   king.ty = 380;
   yield* act.corner === 1 ? presents(g) : waits(g);
-  g.engage(2.5);
+  g.duel.engage(2.5);
 }
 
 /** Look at him now. */
 function* presents(g: Game): Script {
   const { king, fx } = g;
   yield* wait(0.5);
-  g.setTheme(FIGHTS[g.fight].theme, king.x, king.y);
-  audio.slam();
+  g.backdrop.change(FIGHTS[g.fight].theme, king.x, king.y);
+  audio.king.slam();
   fx.shake(10);
-  g.quake(500, 1);
+  g.instruments.quake(500, 1);
   king.sTo = 1.18;
   for (let i = 0; i < king.limbs.length; i++) {
     king.limbs[i].v += 9;
-    audio.grow(i);
+    audio.king.growPoint(i);
     yield* wait(0.06);
   }
   king.flourish();
@@ -333,7 +334,7 @@ function* presents(g: Game): Script {
   const n = king.limbs.length - 2;
   const l = king.limbs[n];
   l.slack = 1;
-  audio.tape(king.x);
+  audio.workshop.tape(king.x);
   for (let t = 0; t < 0.62; t += DT) {
     if (t > 0.26) [king.lookX, king.lookY] = [Math.cos(king.angle(n)), Math.sin(king.angle(n))];
     yield;
@@ -344,21 +345,21 @@ function* presents(g: Game): Script {
   king.sTo = 1;
   king.sv -= 2;
   fx.shake(4);
-  audio.slap(king.x);
+  audio.workshop.slap(king.x, 1);
   yield* wait(0.3);
-  g.say(g.line(1), 1.8, 60);
+  g.speech.say(greeting(1), 1.8, 60);
   yield* wait(0.9);
 }
 
 /** Nothing to say, and nothing to show you. The lights go down, and he is there. */
 function* waits(g: Game): Script {
   const { king, transformation } = g;
-  g.word = null;
+  g.speech.word = null;
   king.x = king.px = king.tx;
   king.y = king.py = king.ty;
   king.vx = king.vy = 0;
   king.spinV = 13;
-  g.setTheme(FIGHTS[g.fight].theme, king.x, king.y);
+  g.backdrop.change(FIGHTS[g.fight].theme, king.x, king.y);
   transformation.dimTo = 0.62;
   for (let t = 0; t < 2.1; t += DT) {
     king.spinV += (4 - king.spinV) * 0.012;
@@ -370,8 +371,8 @@ function* waits(g: Game): Script {
 /** The last phrase. He lets go, and so does the floor. */
 export function* collapse(g: Game): Script {
   const { king, fx, arena, player: p } = g;
-  audio.still();
-  audio.break();
+  audio.band.still();
+  audio.king.fallApart();
   king.tx = 500;
   king.ty = 400;
   king.spinV = 0.12;
@@ -379,7 +380,7 @@ export function* collapse(g: Game): Script {
   arena.morph({ slabs: [], start: OPEN_FLOOR.start }, false);
   arena.hang([], false);
   yield* wait(0.9);
-  g.say(LISTENS[g.fight - 1], 1.7, 60, 215);
+  g.speech.say(LISTENS[g.fight - 1], 1.7, 60, 215);
   for (let t = 0; t < 1; t += DT) {
     king.sTo = 1 - t * 0.2;
     king.x += (Math.random() - 0.5) * 8 * t;
@@ -387,8 +388,8 @@ export function* collapse(g: Game): Script {
   }
   const { x, y, a } = g.transformation.peel(king, 0);
   fx.chunk(x, y, a, 420, 44, 30, LAYER.obsidian);
-  audio.shed(0);
-  audio.glass(0);
+  audio.king.losePoint(0);
+  audio.workshop.loseGlass(0);
   yield* wait(0.45);
   king.free = false;
   king.vx = 0;
@@ -397,13 +398,13 @@ export function* collapse(g: Game): Script {
     king.vy += 2600 * DT;
     yield;
   }
-  audio.slam();
+  audio.king.slam();
   fx.shake(16, 0, 1);
-  g.quake(king.x, 1.4);
+  g.instruments.quake(king.x, 1.4);
   fx.burst(king.x, SPIKE_Y, 26, BLOOD, 700, -Math.PI / 2, 1.1);
   // And there is nothing under you either.
-  g.lay(2);
-  g.setTheme(DOWNWARD, king.x, SPIKE_Y);
+  lay(g, 2);
+  g.backdrop.change(ROADS[2].themes[0], king.x, SPIKE_Y);
   p.invuln = 0.8;
   g.go("road");
 }
@@ -411,10 +412,10 @@ export function* collapse(g: Game): Script {
 /** Four of them, and four of you. */
 export function* ending(g: Game): Script {
   const { player: p, king, arena } = g;
-  if (!g.core) g.square(king.x, Math.min(king.y, 700));
+  if (!g.core) uncover(g, king.x, Math.min(king.y, 700));
   const c = g.core!;
-  g.setTheme(THEMES.light, p.x, p.y);
-  audio.still();
+  g.backdrop.change(THEMES.light, p.x, p.y);
+  audio.band.still();
   p.invuln = 99;
   while (p.heal());
   while (!c.landed) yield;
@@ -422,12 +423,12 @@ export function* ending(g: Game): Script {
   // The first thing he sees is himself.
   c.openTo = 1;
   yield* wait(0.75);
-  g.say(FOUR, 1.7, 60, 330);
+  g.speech.say(FOUR, 1.7, 60, 330);
   yield* wait(1.1);
   c.lookX = Math.sign(p.x - c.x) || 1;
   c.lookY = 0;
   yield* wait(0.9);
-  g.say(HAD_FOUR, 3, 60, 330);
+  g.speech.say(HAD_FOUR, 3, 60, 330);
   // Walk over to him. Or don't; he will understand.
   for (let t = 0; t < 12 && Math.abs(p.x - c.x) > 66; t += DT) {
     c.lookX = Math.sign(p.x - c.x);
@@ -440,13 +441,13 @@ export function* ending(g: Game): Script {
   while (Math.abs(g.cam.y) > 0) yield;
   if (arena.wheels.length) arena.sweep();
   g.gaze = { x: 40, y: 700 };
-  g.lay(3);
+  lay(g, 3);
   g.go("home");
   yield* wait(0.9);
   g.gaze = null;
   for (const [i, line] of WALK.entries()) {
     while (500 - p.x < 560 + i * 900) yield;
-    g.say(line, 2.8, 54, 330);
+    g.speech.say(line, 2.8, 54, 330);
   }
   for (;;) yield;
 }
@@ -459,12 +460,12 @@ export function* asleep(g: Game): Script {
   for (let t = 0; t < 6 && Math.abs(c.x - 500) > 6; t += DT) yield;
   g.gaze = { x: 500, y: WORDMARK.eyeY };
   yield* wait(0.8);
-  g.say(SO_IT_ENDS, 2.4, 54, 250);
+  g.speech.say(SO_IT_ENDS, 2.4, 54, 250);
   yield* wait(1.9);
-  audio.still();
+  audio.band.still();
   c.sq = 0.6;
   yield* wait(0.18);
-  audio.jump(true);
+  audio.player.jump(true);
   const [x0, y0] = [c.x, c.y];
   for (let t = 0; t < 1; t += DT / 0.62) {
     c.landed = true;
@@ -475,21 +476,20 @@ export function* asleep(g: Game): Script {
     yield;
   }
   g.core = null;
-  g.eye = 1;
+  g.sleeper.eye = 1;
   fx.ring(500, WORDMARK.eyeY, 20, 180, RED, 6, 0.5);
   fx.shake(4, 0, 1);
   for (const b of g.arena.bells) if (b.letter) b.sqV = 3.5;
-  g.raise(EIGHT, "home");
-  g.blaze = 99;
+  g.melody.start(EIGHT, "home");
+  g.melody.blaze = 99;
   yield* wait(0.5);
   for (let i = 0; i < PHRASE; i++) {
-    g.rung = Array.from({ length: i + 1 }, (_, k) => k);
-    g.blaze = 99;
-    g.pulse[i] = 1;
-    g.joltV[i] += 260;
-    audio.resolve(i);
+    g.melody.lit = Array.from({ length: i + 1 }, (_, k) => k);
+    g.melody.blaze = 99;
+    g.instruments.play(i, 260);
+    audio.story.finalNote(i);
     // You both look up as it climbs.
-    const [x, y] = g.organ.spots[i];
+    const [x, y] = g.instruments.now.spots[i];
     g.gaze = { x, y };
     yield* wait(i === PHRASE - 1 ? 1.2 : 0.24);
   }
@@ -506,7 +506,7 @@ export function* afterwards(g: Game): Script {
   for (const a of ["jump", "slash", "dash"] as const) input.take(a);
   while (!scene.next().done && !(save.wins && (input.take("jump") || input.take("slash") || input.take("dash")))) yield;
   g.core = g.gaze = null;
-  g.eye = 0;
+  g.sleeper.eye = 0;
   if (!companions.carton.you.in) {
     companions.clear();
     companions.carton.stand(330, 94, true);
@@ -528,31 +528,22 @@ export function* six(g: Game): Script {
   g.gaze = { x: box.x, y: FLOOR - 40 };
   yield* wait(0.35);
   // That is a noise he knows.
-  const c: Core = (g.core = {
-    x: 500,
-    y: WORDMARK.eyeY,
-    px: 500,
-    py: WORDMARK.eyeY,
-    vx: 0,
+  const c = (g.core = new Core(500, WORDMARK.eyeY, {
     vy: 0,
     sq: 1.3,
-    sqV: 0,
-    calm: 0,
     landed: true,
-    soft: false,
     open: 1,
     openTo: 1,
     blink: 2,
     lookX: -0.5,
     lookY: 0.8,
     size: 26,
-    to: null,
-  });
-  g.eye = 0;
-  audio.pop();
+  }));
+  g.sleeper.eye = 0;
+  audio.story.pop();
   // Not quite his whole height, or he would think he was going for a walk.
   yield* hop(c, 590, FLOOR - 20, 0.6, 90, 39.9);
-  audio.thud();
+  audio.story.thud();
   g.dust(c.x, FLOOR, 5);
   c.sq = 0.6;
   while (!box.laid) yield;
@@ -563,13 +554,13 @@ export function* six(g: Game): Script {
   yield* wait(0.5);
   g.gaze = { x: box.x, y: FLOOR - 60 };
   yield* wait(0.25);
-  audio.box(0);
+  audio.story.raiseSide(0);
   box.jog(-2);
   yield* wait(0.2);
   for (const [k, i] of [1, 2, 3, 4].entries()) {
     box.to[i] = 1;
     yield* wait(0.17);
-    audio.box(k + 1);
+    audio.story.raiseSide(k + 1);
     fx.shake(2, 0, 1);
     yield* wait(0.13);
   }
@@ -579,11 +570,11 @@ export function* six(g: Game): Script {
   yield* wait(0.55);
   c.sq = 0.6;
   yield* wait(0.16);
-  audio.jump(true);
+  audio.player.jump(true);
   yield* hop(c, ...box.mouth, 0.55, 130, 39.9);
   g.core = null;
   box.receive(box.him);
-  audio.thud();
+  audio.story.thud();
   g.dust(box.x, FLOOR, 5);
   yield* wait(0.45);
   Object.assign(box.him, { want: 1, lookX: 0, lookY: 0 });
@@ -598,14 +589,14 @@ export function* six(g: Game): Script {
   yield* wait(0.6);
   p.squash(1.25, 0.72);
   yield* wait(0.1);
-  audio.jump(true);
+  audio.player.jump(true);
   p.led = null;
   yield* hop(p, ...box.mouth, 0.6, 150);
   p.tucked = true;
   box.him.want = 0;
   box.receive(box.you);
   box.cover = 1;
-  audio.box(5);
+  audio.story.raiseSide(5);
   fx.shake(3, 0, 1);
   g.dust(box.x, FLOOR, 7);
   yield* wait(0.75);

@@ -5,7 +5,8 @@ import type { Game } from "@/game/game";
 import { Hypercube } from "./hypercube";
 import { NETS, type SolidKind } from "./nets";
 import { BONE, RED } from "@/game/palette";
-import type { Box, Dir } from "@/game/player/player";
+import { inBox, type Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/player";
 import { LANES, laneMid } from "@/game/tuning";
 
 /**
@@ -158,7 +159,7 @@ export class Solids {
     });
     this.track = track;
     king.sv += 1.8;
-    audio.fold(king.x);
+    audio.paper.fold(king.x);
   }
   track: Track = { x0: 0, x1: 0, y: 0 };
 
@@ -191,7 +192,7 @@ export class Solids {
       if (!SHUT.has(s.mode)) continue;
       const { x, y, r } = body(s);
       if (s.kind !== "pyramid" && p.vy > 0 && p.y < y - r * 0.6) continue;
-      if (meets(b, x, y, r * 0.72)) return { x, y };
+      if (inBox(x, y, r * 0.72, b)) return { x, y };
     }
     return null;
   }
@@ -210,13 +211,14 @@ export class Solids {
   }
 
   private undo(s: Solid, dir: Dir): void {
-    const { fx, player: p, theme } = this.g;
+    const { fx, player: p } = this.g;
+    const { theme } = this.g.backdrop;
     const { x, y } = body(s);
     s.flash = 0.08;
     s.tell = 0;
     fx.burst(x, y, 7, RED, 400, dir === "down" ? Math.PI / 2 : p.face > 0 ? 0 : Math.PI, 1.2);
     fx.ring(x, y, 20, 90, theme.text, 5, 0.28);
-    audio.sigh(x);
+    audio.solids.deflate(x);
     if (s.kind === "gem") {
       go(s, "undone");
       s.vx = dir === "side" ? p.face * 460 : (x < p.x ? -1 : 1) * 160;
@@ -254,12 +256,10 @@ export class Solids {
 }
 
 const THIRD = TAU / 3;
-const meets = (b: Box, x: number, y: number, r: number): boolean =>
-  Math.hypot(Math.max(b.x0, Math.min(b.x1, x)) - x, Math.max(b.y0, Math.min(b.y1, y)) - y) <= r;
 const strikable = (s: Solid, b: Box): boolean => {
   if (!SHUT.has(s.mode) && !PAPER.has(s.mode)) return false;
   const { x, y, r } = body(s);
-  return meets(b, x, y, r * 1.15);
+  return inBox(x, y, r * 1.15, b);
 };
 
 function go(s: Solid, mode: Mode): void {
@@ -275,7 +275,7 @@ function leave(g: Game, s: Solid): void {
   s.vy = -90;
   s.tell = 0;
   go(s, "leaving");
-  audio.fold(s.x);
+  audio.paper.fold(s.x);
 }
 
 /** Turn every crease as far as `to`, one after another. True once they are all there. */
@@ -285,7 +285,7 @@ function bend(s: Solid, to: number, gap: number, lasts: number, clicks: boolean,
   s.bends.forEach((_, i) => {
     s.bends[i] = s.from[i] + (to - s.from[i]) * smooth(u(s.t, i));
     if (!clicks || u(s.t, i) < 1 || u(was, i) >= 1) return;
-    audio.crease(i, s.x);
+    audio.solids.crease(i, s.x);
     s.sqV += i % 2 ? 1.1 : -1.1;
   });
   return u(s.t, s.bends.length - 1) >= 1;
@@ -325,7 +325,7 @@ const DOES: Record<Mode, (g: Game, s: Solid, dt: number, track: Track) => void> 
     s.tip = 0;
     s.sqV = 5;
     go(s, "flat");
-    audio.tumble(s.x);
+    audio.solids.tumble(s.x);
   },
 
   flat(_, s) {
@@ -338,7 +338,7 @@ const DOES: Record<Mode, (g: Game, s: Solid, dt: number, track: Track) => void> 
     s.sqV = -6;
     const { x, y } = body(s);
     g.fx.ring(x, y, 24, 74, RED, 4, 0.25);
-    audio.lock();
+    audio.king.lock();
   },
 
   resting(g, s, dt, track) {
@@ -347,22 +347,22 @@ const DOES: Record<Mode, (g: Game, s: Solid, dt: number, track: Track) => void> 
     if (s.trips >= TRIPS[s.kind]) return leave(g, s);
     s.path = PLANS[s.kind](g, s, track);
     go(s, "telling");
-    audio.sight(s.x);
+    audio.minions.sight(s.x);
   },
 
   telling(_, s, dt) {
     settle(s, dt);
     const was = s.tell;
     s.tell = s.t / LASTS.tell;
-    if (was < 0.62 && s.tell >= 0.62) audio.lock();
+    if (was < 0.62 && s.tell >= 0.62) audio.king.lock();
     if (s.tell < 1) return;
     s.tell = 0;
     s.trips++;
     go(s, "moving");
     s.steps = Math.round(Math.abs(s.path[1][0] - s.path[0][0]) / NETS.cube.side);
     s.wait = 0;
-    if (s.kind === "pyramid") audio.spring();
-    if (s.kind === "gem") audio.whirl(s.x, LASTS.glide);
+    if (s.kind === "pyramid") audio.king.spring();
+    if (s.kind === "gem") audio.minions.whirl(s.x, LASTS.glide);
   },
 
   moving(g, s, dt) {
@@ -457,9 +457,9 @@ const MOVES: Record<SolidKind, (g: Game, s: Solid, dt: number) => void> = {
     s.sqV = 5;
     g.fx.shake(1.5, 0, 1);
     g.wind.push(s.x + s.way * 40, s.y, s.way * 260, -60, 120);
-    audio.tumble(s.x);
+    audio.solids.tumble(s.x);
     s.t = 0;
-    s.wait = Math.max(0.2, Math.min(1, audio.untilBeat(LASTS.over + 0.3) - LASTS.over));
+    s.wait = Math.max(0.2, Math.min(1, audio.band.untilBeat(LASTS.over + 0.3) - LASTS.over));
     if (--s.steps > 0) return;
     s.way = s.way > 0 ? -1 : 1;
     go(s, "resting");
@@ -475,7 +475,7 @@ const MOVES: Record<SolidKind, (g: Game, s: Solid, dt: number) => void> = {
     s.y = y;
     s.sqV = 7;
     g.fx.shake(3, 0, 1);
-    audio.tumble(s.x);
+    audio.solids.tumble(s.x);
     go(s, "resting");
   },
 

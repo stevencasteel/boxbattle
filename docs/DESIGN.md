@@ -288,7 +288,7 @@ Each sheet is printed once, at the size of the screen, a place or two ahead of y
 
 ## Sound
 
-It is a small math rock band, two tapped guitars, a bass and drums, that has been spending time with some people who play whistles, pipes and a harp. The strings are Karplus-Strong, a burst of noise going round a delay line, through a clean amplifier. The whole score is in [score.ts](../src/game/score.ts), and what we listened for in other people's music, and what we did with it, is in [MUSIC.md](MUSIC.md).
+It is a small math rock band, two tapped guitars, a bass and drums, that has been spending time with some people who play whistles, pipes and a harp. The strings are Karplus-Strong, a burst of noise going round a delay line, through a clean amplifier. The whole score is in [score.ts](../src/audio/score.ts), and what we listened for in other people's music, and what we did with it, is in [MUSIC.md](MUSIC.md).
 
 **He counts it in.** Five points is 5/4, seven is 7/8, eleven is 11/8. When he is a square again it is in four, for the first and only time.
 
@@ -345,30 +345,22 @@ In a fight it does not move. On a road it goes where the road goes and looks ahe
 ## Where things are
 
 ```
+src/engine/            what any game would want: time, scripts, dice, noise, boxes, anything on a thread
+src/audio/             the synthesiser, the band, and the music written down
+src/game/game.ts       the parts, the order they go in every tick, and which scene it is
 src/game/tuning.ts     every number that shapes the feel
-src/game/game.ts       the world, the melody, and the scenes from title to last word
-src/game/acts.ts       the six fights: ground, court, shields, attacks, key
-src/game/ward.ts       what is shut, the bells that open it, and where its pieces hang
-src/game/path.ts       the four roads
-src/game/score.ts      the music, written down
-src/game/player.ts     movement, striking, edges
-src/game/form.ts       the king, six times over: his points, and how he carries himself
-src/game/king.ts       what he is made of, his face, and what is done to him
-src/game/moves.ts      his mind: each attack is a short generator that reads as choreography
-src/game/manner.ts     how well he does it, fight by fight, and what it costs him
-src/game/foes.ts       his court
-src/game/kin.ts        what becomes of them once they are let go
-src/game/faces.ts      the six squares, and the box
-src/game/shots.ts      his shots and his thrown points
-src/game/arena.ts      ground, bells, thorns and saws, and how one place becomes the next
-src/game/hazards.ts    pages, shears and the punch
-src/game/strings.ts    bowstrings
-src/game/air.ts        the wind, and what pushes it
-src/game/strand.ts     anything on a thread
-src/game/audio.ts      the synthesiser and the band
-src/game/words.ts      everything he says
-src/game/render/       ink, scenery and cutouts, the things that light up, the stage, everybody on it, and the wordmark
-src/ui/                options, credits, results, touch, source viewer
+src/game/duel.ts       you and him: what he has left, and what happens when a piece of him goes
+src/game/road.ts       the way from one corner to the next, while you are on it
+src/game/falls.ts      coming apart, being put back, and what you are let off
+src/game/speech.ts     his words, and where on the screen there is room for them
+src/game/player/       movement, striking, edges, and the buttons
+src/game/bells/        ringing something: the swing, the tune, the lights that fly, and what lights up behind you
+src/game/king/         his shield, his points, how he carries himself, each of his attacks, and what he does on the road
+src/game/court/        whoever he sends, whatever he throws, and what he folds
+src/game/world/        the six fights and the four roads, and the ground, bells, thorns, saws and strings they are made of
+src/game/story/        the scenes from title to last word, everything he says, and what becomes of everybody
+src/art/               ink, scenery and cutouts, the things that light up, the stage, and everybody on it
+src/app/               the page round it: options, credits, results, touch, source viewer, and ways in for testing
 scripts/qa/            the bot that plays it, the search that proves the roads, the hands that judge them, the camera
 ```
 

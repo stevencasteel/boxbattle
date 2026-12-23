@@ -3,14 +3,14 @@
  * each frame and only those need keeping.
  */
 
-import { sheet } from "@/art/paper/pen";
+import { newCanvas } from "@/art/paper/pen";
 
 /** Left, top, width and height, in the sheet's own pixels. */
 export type Area = [x: number, y: number, w: number, h: number];
 
 /** Every `step`th pixel of a sheet. */
 function sampled(img: HTMLCanvasElement, step: number): { w: number; h: number; inked(x: number, y: number): boolean } {
-  const [c, q] = sheet(Math.ceil(img.width / step), Math.ceil(img.height / step));
+  const [c, q] = newCanvas(Math.ceil(img.width / step), Math.ceil(img.height / step));
   q.drawImage(img, 0, 0, img.width / step, img.height / step);
   const { data } = q.getImageData(0, 0, c.width, c.height);
   return { w: c.width, h: c.height, inked: (x, y) => data[(y * c.width + x) * 4 + 3] > 0 };

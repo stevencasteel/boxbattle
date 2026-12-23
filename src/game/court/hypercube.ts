@@ -109,10 +109,10 @@ export class Hypercube {
     const passed = (at: number) => was < at && this.t! >= at;
     CELLS.forEach((_, i) => {
       if (!passed(AT.out + i * EACH + EACH * 0.6)) return;
-      audio.crease(i, this.at.x);
+      audio.solids.crease(i, this.at.x);
       king.sv += 1.2;
     });
-    if (this.t > AT.fold && Math.floor(was * 7) !== Math.floor(this.t * 7) && this.wrong > 0) audio.glitch(this.wrong, this.at.x);
+    if (this.t > AT.fold && Math.floor(was * 7) !== Math.floor(this.t * 7) && this.wrong > 0) audio.solids.glitch(this.wrong, this.at.x);
     if (this.there && Math.floor(was * 9) !== Math.floor(this.t * 9)) this.g.fx.shake(3 + 5 * this.wrong);
     // Interrupted, or it has had enough.
     if (this.t > AT.fall || king.dizzy > 0 || !king.live) this.give();
@@ -120,7 +120,7 @@ export class Hypercube {
 
   private give(): void {
     this.down = 1 / 60;
-    audio.collapse(this.at.x);
+    audio.solids.collapse(this.at.x);
   }
 
   private settle(dt: number): void {
@@ -137,7 +137,8 @@ export class Hypercube {
 
   private land(): void {
     const { g } = this;
-    const { king, fx, theme } = g;
+    const { king, fx } = g;
+    const { theme } = g.backdrop;
     if (!king.live) return;
     king.stagger(UNDER);
     king.axis = Math.PI / 2;
@@ -147,10 +148,10 @@ export class Hypercube {
     for (let i = 0; i < 12; i++)
       fx.chunk(king.x, king.y - king.r * 0.5, -Math.PI / 2 + (i - 5.5) * 0.28, 300 + (i % 4) * 110, 26, 22, i % 3 ? theme.slab : RED);
     fx.shake(15, 0, 1);
-    g.quake(king.x, 0.9);
-    g.freeze(0.1);
-    audio.slam();
-    g.bare();
+    g.instruments.quake(king.x, 0.9);
+    g.clock.freeze(0.1);
+    audio.king.slam();
+    g.duel.bare();
   }
 
   clear(): void {

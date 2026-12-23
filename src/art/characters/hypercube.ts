@@ -1,4 +1,4 @@
-import { sheet, type Ctx } from "@/art/paper/pen";
+import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { CELLS, EDGE, type Hypercube } from "@/game/court/hypercube";
@@ -110,7 +110,7 @@ function put(ctx: Ctx, g: Game, all: readonly V3[][], calm: number, sealed = fal
   for (const f of faces) trace(whole, f.on);
   shadow(ctx, whole);
   ctx.lineJoin = "round";
-  ctx.strokeStyle = css(mix(g.theme.field, g.theme.wall, 0.6));
+  ctx.strokeStyle = css(mix(g.backdrop.theme.field, g.backdrop.theme.wall, 0.6));
   ctx.lineWidth = 7;
   ctx.stroke(whole);
   for (const f of faces) paint(ctx, stock, f);
@@ -174,7 +174,7 @@ const REST = { w: 340, h: 260, down: 200 } as const;
 let rest: { on: HTMLCanvasElement; scale: number; act: number } | null = null;
 function atRest(g: Game, h: Hypercube, scale: number): HTMLCanvasElement {
   if (rest?.scale === scale && rest.act === g.fight) return rest.on;
-  const [on, q] = sheet(REST.w * scale, REST.h * scale);
+  const [on, q] = newCanvas(REST.w * scale, REST.h * scale);
   q.scale(scale, scale);
   q.translate(REST.w / 2, REST.down);
   boxes(q, g, h, 0, 0);

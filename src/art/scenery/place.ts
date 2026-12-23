@@ -25,6 +25,9 @@ export type Rand = () => number;
 /** Puts something on a sheet, a thousand units square. */
 export type Paint = (q: Ctx, c: Tones, r: Rand) => void;
 
+/** What a sheet that rocks turns about, and where the light is coming from in it. */
+export const MIDDLE = { x: 500, y: 440 } as const;
+
 /** Something there is only one of, somewhere along a road. */
 export interface Mark {
   depth: "far" | "mid";
@@ -68,7 +71,7 @@ export interface Place extends Record<Depth, Paint> {
   wrap: "x" | "y" | null;
   /** Anything the wind is taking along by itself, in units a second. */
   drift?: Partial<Record<Depth, number>>;
-  /** Turned to and fro about the middle, by this much. */
+  /** Turned to and fro about the middle (`MIDDLE`), by this much. */
   rock?: Partial<Record<Depth, number>>;
   marks?: readonly Mark[];
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */

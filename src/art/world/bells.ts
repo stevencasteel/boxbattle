@@ -1,7 +1,7 @@
 import { sleeper } from "@/art/king/core";
 import { emblem } from "@/art/paper/emblem";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { isDay } from "@/art/scenery/tones";
 import { seen, type View } from "./view";
@@ -18,7 +18,7 @@ import { traceLetter } from "@/game/story/wordmark";
 /** Bells, and the letters, which are bells. */
 
 function letter(ctx: Ctx, g: Game, b: Bell): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   ctx.save();
   ctx.translate(b.x, b.y - b.lift + b.h / 2);
   ctx.rotate(b.a);
@@ -35,7 +35,7 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
   ctx.fill("evenodd");
   shape(0, 0);
   // Yours for as long as its pipe is.
-  const mine = b.marks.length ? g.organ.glow[b.marks[0]] : 0;
+  const mine = b.marks.length ? g.instruments.now.glow[b.marks[0]] : 0;
   ctx.fillStyle = css(mix(INK, th.lit, b.falling ? 0 : Math.max(b.ring, mine)));
   ctx.fill("evenodd");
   // Pulled off a wooden block that has seen a lot of use.
@@ -43,8 +43,8 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
   ctx.clip("evenodd");
   ctx.beginPath();
   ctx.rect(-b.w, -b.h, b.w * 2, b.h * 2);
-  over(ctx, "bare", 0.3);
-  over(ctx, "gleam", 0.12);
+  inkOver(ctx, "bare", 0.3);
+  inkOver(ctx, "gleam", 0.12);
   ctx.restore();
   if (b.letter === "O" && b.w > 100 && !b.falling) {
     const c = b.w * 0.34;
@@ -55,15 +55,15 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
     ctx.fillRect(-c / 2, -c / 2, c, c * 0.09);
     ctx.fillRect(-c / 2, -c / 2, c * 0.07, c);
     // The more it is awake the more it fills the place, and the redder that gets.
-    const throb = g.stir * Math.max(0, 1 - (g.time - g.throbbed) / 0.5);
-    if (g.stir) {
-      ctx.fillStyle = css(RED, 0.16 * g.stir + 0.3 * throb);
+    const throb = g.sleeper.stir * Math.max(0, 1 - (g.time - g.sleeper.throbbed) / 0.5);
+    if (g.sleeper.stir) {
+      ctx.fillStyle = css(RED, 0.16 * g.sleeper.stir + 0.3 * throb);
       ctx.fillRect(-c / 2, -c / 2, c, c);
     }
     sleeper(
       ctx,
-      c * (1 + 0.3 * g.stir + 0.25 * throb),
-      g.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1),
+      c * (1 + 0.3 * g.sleeper.stir + 0.25 * throb),
+      g.sleeper.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1),
       g.player.x - b.x,
       g.player.y - b.y,
       save.wins > 0
@@ -74,8 +74,8 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
 
 /** Somewhere it goes next, and after that. */
 function rail(ctx: Ctx, g: Game, b: Bell): void {
-  const { theme: th } = g;
-  const { hue } = g.ward;
+  const { theme: th } = g.backdrop;
+  const { hue } = g.melody.ward;
   const stops = b.rail!;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -175,7 +175,7 @@ interface Coat {
 }
 
 function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full, ebb }: Coat): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const day = isDay(th);
   const low = day ? BONE : INK;
   ctx.save();
@@ -243,7 +243,7 @@ function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full, e
   if (mark && full >= 1) {
     ctx.save();
     ctx.translate(0, -5 * k);
-    emblem(ctx, g.ward.shape, 23 * k);
+    emblem(ctx, g.melody.ward.shape, 23 * k);
     ink(ctx, mark, 0.1);
     ctx.restore();
   }
@@ -427,8 +427,8 @@ function arc(ctx: Ctx, th: Theme, b: Bell): void {
 
 export function bells(ctx: Ctx, g: Game, v: View): void {
   rigs(ctx, g, v);
-  const { theme: th } = g;
-  const { hue } = g.ward;
+  const { theme: th } = g.backdrop;
+  const { hue } = g.melody.ward;
   const day = isDay(th);
   for (const b of g.arena.bells) {
     if (b.rail && b.born > 0 && seen(v, Math.min(...b.rail.map((p) => p[0])) - 20, Math.min(...b.rail.map((p) => p[1])) - 20, 2000, 2000))
@@ -436,7 +436,7 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     if (b.sway && !b.to && !b.going && seen(v, b.x - 300, b.y - 300, 600, 600)) arc(ctx, th, b);
   }
   // Once it is open, or he is, a bell is only something to bounce on.
-  const counted = g.exposed || (!!g.lock?.opens && g.arena.opened.has(g.lock.opens));
+  const counted = g.shield.exposed || !!g.road?.unlocked;
   for (const b of g.arena.bells) {
     if (b.born <= 0 || !seen(v, b.x - 120, b.y - 800, 240, 1600)) continue;
     if (b.letter) {
@@ -450,12 +450,12 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     const k = (layers ? 0.74 : b.beads ? 1.14 : 1) * (1 + b.ring * 0.16);
     // One with a piece of its own wears the mark of it, and is the brightest thing about until it has been rung.
     const counts = !counted && b.marks.length > 0;
-    const rung = counts && b.marks.every((i) => g.alight(i));
+    const rung = counts && b.marks.every((i) => g.melody.alight(i));
     const due = counts && !rung && !b.held;
     // Standing about lets the light run out of it, from the top down.
-    const ebb = rung && b.marks.includes(g.waning) ? g.drain : 0;
+    const ebb = rung && b.marks.includes(g.melody.waning) ? g.melody.drain : 0;
     // While he is open they are none of them any use, and know it.
-    const idle = g.exposed && b.of === "here" && !b.letter;
+    const idle = g.shield.exposed && b.of === "here" && !b.letter;
     const beat = due ? 0.5 + 0.5 * Math.sin(g.time * 3.4 - b.x * 0.01) : 0;
     // Its turn, and it has begun to wonder whether you know.
     const asks = rung ? 0 : b.tag;

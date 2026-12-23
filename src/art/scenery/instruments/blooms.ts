@@ -1,3 +1,5 @@
+/** Shut until they are sung to. */
+
 import { gouge } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
@@ -7,7 +9,6 @@ import { wander } from "@/engine/noise";
 import { BONE, css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
-/** Shut until they are sung to. */
 export function blooms(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   for (const p of ps) {

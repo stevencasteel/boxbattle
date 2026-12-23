@@ -1,19 +1,19 @@
-import { fillOf, recut, red, serrate, trace } from "./cutting";
+/** His last form: black glass blades with red edges, and nothing much behind them. */
+
+import { bladeRim, glassBlade, hubRim, bladeLength, pointsAround, bladeWidth } from "./blades";
+import { fillPoints, keptPath, fillRed, serrate, tracePoints } from "./cutting";
 import type { Figure } from "./figure";
 import { HOLE, OBSIDIAN, STEEL, lit } from "./materials";
-import { bladeRim, flake, hubRim, long, round, wide } from "./saw";
 import { LIGHT } from "@/art/paper/fold";
 import type { Ctx, Pt } from "@/art/paper/pen";
 import { TAU, clamp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { BONE, css, mix } from "@/game/palette";
 
-/** The last of him: black glass with red edges, nothing behind it, and an eye. */
-
 /** What there is behind the blades: hardly anything. */
-export function hollow(ctx: Ctx, f: Figure): void {
+export function glassBack(ctx: Ctx, f: Figure): void {
   const out = hubRim(f);
-  fillOf(ctx, out, css(HOLE));
+  fillPoints(ctx, out, css(HOLE));
   // The last few threads of steel, holding it to itself.
   ctx.strokeStyle = css(mix(STEEL.lo, HOLE, 0.35));
   ctx.lineWidth = 2.4;
@@ -28,21 +28,21 @@ export function hollow(ctx: Ctx, f: Figure): void {
 }
 
 /** All of what is left in there, and it is looking at you. */
-export function heart(ctx: Ctx, f: Figure): void {
+export function glassMiddle(ctx: Ctx, f: Figure): void {
   const n = 9;
-  const pts = round(n, (i) => 50 + wander(i * 5.3) * 5, f.spin * 0.5 + 0.3);
-  fillOf(
+  const pts = pointsAround(n, (i) => 50 + wander(i * 5.3) * 5, f.spin * 0.5 + 0.3);
+  fillPoints(
     ctx,
     pts.map(([x, y]): Pt => [x * 1.07 + 1, y * 1.07 + 2]),
     css(HOLE)
   );
   pts.forEach((p, i) =>
-    fillOf(ctx, [[0, 0], p, pts[(i + 1) % n]], css(glint(f, ((i + 0.5) / n) * TAU + f.spin * 0.5 + 0.3, i * 0.7, 0.55)))
+    fillPoints(ctx, [[0, 0], p, pts[(i + 1) % n]], css(glint(f, ((i + 0.5) / n) * TAU + f.spin * 0.5 + 0.3, i * 0.7, 0.55)))
   );
   ctx.strokeStyle = css(OBSIDIAN.hi, 0.35);
   ctx.lineWidth = 1.1;
   ctx.beginPath();
-  trace(ctx, pts);
+  tracePoints(ctx, pts);
   ctx.stroke();
 }
 
@@ -50,10 +50,11 @@ export function heart(ctx: Ctx, f: Figure): void {
 const glint = (f: Figure, a: number, off: number, most = 1): ReturnType<typeof lit> =>
   mix(OBSIDIAN.base, lit(OBSIDIAN, a + Math.sin(f.time * 0.8 + off) * 0.45), most);
 
-export function shardOf(ctx: Ctx, f: Figure, i: number, lean: number): void {
-  const [l, w] = [long(f, i), wide(f, i)];
+/** One of his blades: dark, with the light in one face of it and red down one edge. */
+export function glassBladeFaces(ctx: Ctx, f: Figure, i: number, lean: number): void {
+  const [l, w] = [bladeLength(f, i), bladeWidth(f, i)];
   const path = bladeRim(f, i);
-  const [root, a, b, tip, c, d, heel] = flake(l, w);
+  const [root, a, b, tip, c, d, heel] = glassBlade(l, w);
   // The ridge it was struck along.
   const o = wander(i * 6.1) * w * 0.1;
   const [r0, r1, r2]: Pt[] = [
@@ -64,12 +65,12 @@ export function shardOf(ctx: Ctx, f: Figure, i: number, lean: number): void {
   ctx.fillStyle = css(OBSIDIAN.base);
   ctx.fill(path);
   const g = (at: number, off: number) => css(glint(f, lean + at, i * 1.3 + off));
-  fillOf(ctx, [root, a, r1, r0], g(-1.9, 0));
-  fillOf(ctx, [a, b, r2, r1], g(-1.1, 1));
-  fillOf(ctx, [b, tip, r2], g(-0.6, 2));
-  fillOf(ctx, [heel, d, r1, r0], g(1.9, 0));
-  fillOf(ctx, [d, c, r2, r1], g(1.2, 1));
-  fillOf(ctx, [c, tip, r2], g(0.7, 2));
+  fillPoints(ctx, [root, a, r1, r0], g(-1.9, 0));
+  fillPoints(ctx, [a, b, r2, r1], g(-1.1, 1));
+  fillPoints(ctx, [b, tip, r2], g(-0.6, 2));
+  fillPoints(ctx, [heel, d, r1, r0], g(1.9, 0));
+  fillPoints(ctx, [d, c, r2, r1], g(1.2, 1));
+  fillPoints(ctx, [c, tip, r2], g(0.7, 2));
   // Where it was struck, and the ripples going out from there.
   const [x, y, way] = i % 2 ? [l * 0.36, -w * 0.52, 1] : [l * 0.42, w * 0.5, -1];
   if (i % 3 !== 1) {
@@ -96,26 +97,26 @@ export function shardOf(ctx: Ctx, f: Figure, i: number, lean: number): void {
   ctx.lineTo(...r2);
   ctx.lineTo(...tip);
   ctx.stroke();
-  const p = recut(`fine/${i}`, 0, (e) => {
+  const p = keptPath(`fine/${i}`, 0, (e) => {
     const fine = (teeth: number) => ({ teeth, deep: 4.6, rough: 0.12 });
     serrate(e, a, b, fine(4), i, 2.6);
     serrate(e, b, tip, fine(7), i + 3, 2.6);
     serrate(e, tip, c, fine(7), i + 5, 2.6);
     serrate(e, c, d, fine(4), i + 8, 2.6);
   });
-  red(ctx, p, f.hot);
+  fillRed(ctx, p, f.hot);
 }
 
 /** Glass doesn't dent. It loses a scallop off the edge, and there is a crack from there to the other side. */
 export function chips(ctx: Ctx, f: Figure, i: number, hurt: number): void {
   const n = f.limbs.length;
   if (((i * 5) % n) / n >= hurt) return;
-  const [l, w] = [long(f, i), wide(f, i)];
+  const [l, w] = [bladeLength(f, i), bladeWidth(f, i)];
   const side = i % 2 ? 1 : -1;
   const x = l * (0.44 + wander(i * 9) * 0.1);
   const y = side * w * 0.42;
   const s = w * (0.2 + hurt * 0.14);
-  fillOf(
+  fillPoints(
     ctx,
     [0, 1, 2, 3, 4, 5, 6].map(
       (q): Pt => [x + Math.cos(q * 0.9) * s * (1 + wander(i * 5 + q) * 0.25), y + Math.sin(q * 0.9) * s * (1 + wander(i * 5 + q) * 0.25)]

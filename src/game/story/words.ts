@@ -1,3 +1,6 @@
+import { save } from "@/game/save";
+import { NUMBER } from "@/game/world/wards";
+
 /**
  * Everything the king says. He is the only one who speaks, never for long, and never what to do. The farther
  * round you get the less of it there is, until his saying nothing is the worst thing about him.
@@ -8,16 +11,23 @@
  * wrong about what it means.
  */
 /** At the third corner he has nothing to say. */
-export const ARRIVES = ["Four sides? How plain.", "Seven. Most of them match."] as const;
+const ARRIVES = ["Four sides? How plain.", "Seven. Most of them match."] as const;
 
 /** For somebody who has already stood next to him, by how many times. The last goes on for ever, and he puts the number in. */
-export const RETURNS: readonly (readonly [string, string])[] = [
+const RETURNS: readonly (readonly [string, string])[] = [
   ["Once more, then?", "You remember seven."],
   ["Twice, now. I kept count.", "Seven. They still fit."],
   ["Three times. One more is square.", "Seven. It never felt like seven."],
   ["Four. Of course, four.", "Mind the third one. It's loose."],
   ["{n} times. I keep a list.", "Still seven. I checked."],
 ];
+
+/** What he says when you get to a corner: the first time, or by how many times you have been. */
+export function greeting(corner: number): string {
+  const n = save.wins;
+  if (!n) return ARRIVES[corner];
+  return RETURNS[Math.min(n, RETURNS.length) - 1][corner].replace("{n}", NUMBER[n] ?? String(n));
+}
 
 /** Beaten, he stops where he is. One for each act. */
 export const LISTENS = [

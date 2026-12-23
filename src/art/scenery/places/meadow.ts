@@ -1,15 +1,16 @@
+/** Where it starts and where it ends. Hills, and houses with four sides, and trees that match. */
+
 import { box, cut } from "@/art/paper/edges";
 import { house } from "@/art/scenery/cutouts/buildings";
 import { card } from "@/art/scenery/cutouts/card";
 import { reeds, ridge, tree } from "@/art/scenery/cutouts/land";
-import { growth } from "@/art/scenery/cutouts/signs";
+import { heightMarks } from "@/art/scenery/cutouts/signs";
 import { creeper } from "@/art/scenery/hanging/onStrings";
 import { wheel } from "@/art/scenery/hanging/turning";
 import { type Place, blank } from "@/art/scenery/place";
 import { mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
-/** Where it starts and where it ends. Hills, and houses with four sides, and trees that match. */
 export const meadow: Place = {
   wrap: "x",
   deep(q, c, r) {
@@ -69,7 +70,7 @@ export const meadow: Place = {
           mix(c.body, c.lit, 0.5),
           5
         );
-        growth(q, { ...c, lit: mix(c.dim, c.th.edge, 0.4) }, 188, 262, 20, 4, 18);
+        heightMarks(q, { ...c, lit: mix(c.dim, c.th.edge, 0.4) }, 188, 262, 20, 4, 18);
       },
     },
   ],

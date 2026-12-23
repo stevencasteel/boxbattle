@@ -1,4 +1,4 @@
-import { print } from "@/art/paper/ink";
+import { inkPattern } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
@@ -130,10 +130,10 @@ function thread(ctx: Ctx, g: Game, s: Solid): void {
   ctx.strokeStyle = css(INK, 0.5);
   ctx.lineWidth = 5;
   ctx.stroke();
-  ctx.strokeStyle = css(g.theme.text, 0.5);
+  ctx.strokeStyle = css(g.backdrop.theme.text, 0.5);
   ctx.lineWidth = 1.8;
   ctx.stroke();
-  ctx.fillStyle = css(g.theme.text, 0.7);
+  ctx.fillStyle = css(g.backdrop.theme.text, 0.7);
   ctx.beginPath();
   for (const x of [x0, x1]) if (come >= 1) ctx.rect(x - 3.5, y - 3, 7, 8);
   ctx.fill();
@@ -165,10 +165,10 @@ export function sides(all: readonly V3[][], stock: Stuff, inside: RGB): Face[] {
 
 /** Paler on the inside, and paler still once it has nothing more to do with him. */
 export const lining = (g: Game, stock: Stuff, calm: number): RGB =>
-  mix(mix(stock.body, g.theme.slab, 0.45), mix(g.theme.slab, BONE, 0.12), calm);
+  mix(mix(stock.body, g.backdrop.theme.slab, 0.45), mix(g.backdrop.theme.slab, BONE, 0.12), calm);
 
 function solid(ctx: Ctx, g: Game, s: Solid, alpha: number): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const stock = stuff(g);
   const faces = sides(pose(s, alpha), stock, lining(g, stock, s.calm));
   if (s.flash > 0) for (const f of faces) f.color = BONE;
@@ -196,7 +196,7 @@ function solid(ctx: Ctx, g: Game, s: Solid, alpha: number): void {
 export function grain(ctx: Ctx, all: Path2D): void {
   const a = ctx.globalAlpha;
   ctx.globalAlpha = a * 0.4;
-  ctx.fillStyle = print(ctx, "worn");
+  ctx.fillStyle = inkPattern(ctx, "worn");
   ctx.fill(all);
   ctx.globalAlpha = a;
 }
@@ -292,7 +292,7 @@ function marks(ctx: Ctx, g: Game, s: Solid, faces: readonly Face[], all: Path2D)
     ctx.moveTo(...project(a));
     ctx.lineTo(...project(b));
   }
-  ctx.strokeStyle = css(g.theme.edge);
+  ctx.strokeStyle = css(g.backdrop.theme.edge);
   ctx.lineWidth = 3.4;
   ctx.stroke();
 }

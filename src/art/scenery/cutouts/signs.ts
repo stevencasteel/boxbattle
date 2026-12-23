@@ -1,3 +1,5 @@
+/** Signs of him, and of the squares he has been taking: nobody mentions them, but they are in every place. */
+
 import { box, cut, gouge } from "@/art/paper/edges";
 import type { Ctx } from "@/art/paper/pen";
 import { card } from "./card";
@@ -6,10 +8,8 @@ import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";
 
-/** Signs of him, and of the squares he has been taking: nobody mentions them, but they are in every place. */
-
 /** So many points, from `n` upwards; and at four, no points at all. */
-export function points(q: Ctx, x: number, y: number, R: number, n: number, a = -Math.PI / 2): void {
+export function star(q: Ctx, x: number, y: number, R: number, n: number, a = -Math.PI / 2): void {
   const deep = n === 4 ? 0 : 0.56 + Math.min(0.24, n * 0.014);
   for (let i = 0; i < (deep ? n * 2 : n); i++) {
     const t = a + (n === 4 ? Math.PI / 4 : 0) + (i / (deep ? n * 2 : n)) * TAU;
@@ -21,7 +21,7 @@ export function points(q: Ctx, x: number, y: number, R: number, n: number, a = -
 }
 
 /** One of the things he sticks on himself, before he has. */
-export function spare(q: Ctx, x: number, y: number, R: number, a: number): void {
+export function loosePoint(q: Ctx, x: number, y: number, R: number, a: number): void {
   for (let i = 0; i < 3; i++) {
     const t = a + (i / 3) * TAU;
     const s = i ? R * 0.8 : R * 1.2;
@@ -45,7 +45,7 @@ export function tally(q: Ctx, c: Tones, x: number, y: number, n: number, h = 30)
 }
 
 /** Up the side of a door, the way you would measure a child. */
-export function growth(q: Ctx, c: Tones, x: number, y: number, step: number, to: number, w: number): void {
+export function heightMarks(q: Ctx, c: Tones, x: number, y: number, step: number, to: number, w: number): void {
   q.strokeStyle = q.fillStyle = css(c.lit, 0.95);
   q.lineWidth = 2.4;
   for (let n = 4; n <= to; n++) {
@@ -55,7 +55,7 @@ export function growth(q: Ctx, c: Tones, x: number, y: number, step: number, to:
     q.lineTo(x + w, at + wander(n * 7) * 2);
     q.stroke();
     q.beginPath();
-    points(q, x + w * 0.62, at - 13, 9, n);
+    star(q, x + w * 0.62, at - 13, 9, n);
     q.fill();
   }
 }
@@ -77,7 +77,7 @@ export const NET = [
 ] as const;
 
 /** Six squares, all joined. Nobody has said what it is for. */
-export function net(q: Ctx, c: Tones, x: number, y: number, s: number, a: number): void {
+export function boxNet(q: Ctx, c: Tones, x: number, y: number, s: number, a: number): void {
   q.save();
   q.translate(x, y);
   q.rotate(a);
@@ -103,7 +103,7 @@ export function net(q: Ctx, c: Tones, x: number, y: number, s: number, a: number
 }
 
 /** Folded flat and leaned against something. */
-export function flats(q: Ctx, c: Tones, x: number, y: number, s: number, n: number, way = 1): void {
+export function flatBoxes(q: Ctx, c: Tones, x: number, y: number, s: number, n: number, way = 1): void {
   for (let i = 0; i < n; i++) {
     const [dx, lean] = [x + way * i * s * 0.2, way * (0.24 + i * 0.06) * s];
     card(
@@ -127,7 +127,7 @@ export function flats(q: Ctx, c: Tones, x: number, y: number, s: number, n: numb
 }
 
 /** A hole with corners, where somebody was. */
-export function taken(q: Ctx, x: number, y: number, s: number, a = 0): void {
+export function squareHole(q: Ctx, x: number, y: number, s: number, a = 0): void {
   q.save();
   q.translate(x, y);
   q.rotate(a);
@@ -135,6 +135,7 @@ export function taken(q: Ctx, x: number, y: number, s: number, a = 0): void {
   q.restore();
 }
 
+/** Open, and pointing along `a`. */
 export function shears(q: Ctx, c: Tones, x: number, y: number, s: number, a: number): void {
   q.save();
   q.translate(x, y);

@@ -12,7 +12,10 @@ import { defineConfig, globalIgnores } from "eslint/config";
 const stranger = (folder, ...forbidden) => ({
   files: [`src/${folder}/**/*.ts`],
   rules: {
-    "no-restricted-imports": ["error", { patterns: forbidden.map((f) => ({ group: [`@/${f}`, `@/${f}/**`], message: `${folder}/ may not know about ${f}/.` })) }],
+    "no-restricted-imports": [
+      "error",
+      { patterns: forbidden.map((f) => ({ group: [`@/${f}`, `@/${f}/**`], message: `${folder}/ may not know about ${f}/.` })) },
+    ],
   },
 });
 
@@ -20,12 +23,7 @@ export default defineConfig([
   globalIgnores(["dist"]),
   {
     files: ["**/*.{ts,tsx}"],
-    extends: [
-      js.configs.recommended,
-      tseslint.configs.recommended,
-      reactHooks.configs.flat.recommended,
-      reactRefresh.configs.vite,
-    ],
+    extends: [js.configs.recommended, tseslint.configs.recommended, reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
     languageOptions: {
       globals: globals.browser,
     },
@@ -39,7 +37,7 @@ export default defineConfig([
     },
   },
   stranger("engine", "game", "audio", "art", "app"),
-  stranger("audio", "art", "app"),
+  stranger("audio", "game", "art", "app"),
   stranger("game", "art", "app"),
   stranger("art", "app"),
 ]);

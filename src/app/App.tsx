@@ -31,6 +31,8 @@ export function App() {
     setPanel(p);
   }, []);
 
+  useEffect(() => audio.setVolumes(save.sound, save.music), []);
+
   useEffect(() => {
     const toggle = () =>
       setPanel((p) => {

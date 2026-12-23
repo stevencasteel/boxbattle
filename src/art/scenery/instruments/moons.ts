@@ -1,3 +1,5 @@
+/** They wax. */
+
 import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
@@ -6,7 +8,6 @@ import { part, ring, sinceStruck, type Kit, type Piece } from "./kit";
 import { TAU, clamp } from "@/engine/math";
 import { BONE, css, mix } from "@/game/palette";
 
-/** They wax. */
 export function moons(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   for (const p of ps) {

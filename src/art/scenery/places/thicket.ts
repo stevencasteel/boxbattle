@@ -1,12 +1,13 @@
+/** The third corner: a hedge nobody has been able to get the better of. */
+
 import { house } from "@/art/scenery/cutouts/buildings";
 import { briar, ridge } from "@/art/scenery/cutouts/land";
-import { corner } from "@/art/scenery/cutouts/weather";
+import { darkCorner } from "@/art/scenery/cutouts/weather";
 import { falling } from "@/art/scenery/hanging/flying";
 import { hung, nailed } from "@/art/scenery/hanging/onStrings";
 import { framed, hangingNet, scrap } from "@/art/scenery/hanging/shapes";
 import { type Place } from "@/art/scenery/place";
 
-/** The third corner: a hedge nobody has been able to get the better of. */
 export const thicket: Place = {
   air: 0.7,
   wrap: null,
@@ -48,8 +49,8 @@ export const thicket: Place = {
     briar(q, r, c, 1034, 300, -2.12, 270, 40, -3);
   },
   close(q, c) {
-    corner(q, c, 0, 0, 200, 220);
-    corner(q, c, 1000, 0, -200, 220);
+    darkCorner(q, c, 0, 0, 200, 220);
+    darkCorner(q, c, 1000, 0, -200, 220);
   },
   hanging: () => [
     nailed("far", 236, 420, framed(92, 3), 0.2),

@@ -1,13 +1,14 @@
+/** A harp with one string to a note. */
+
 import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { disc } from "@/art/paper/pen";
 import { part, sinceStruck, type Kit, type Piece } from "./kit";
 import { TAU, clamp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { BONE, css, mix } from "@/game/palette";
 
-/** A harp with one string to a note. */
 export function harp(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   const t = ps[0].t;
@@ -29,7 +30,7 @@ export function harp(k: Kit, ps: readonly Piece[]): void {
   part(k, sound, k.body);
   ctx.beginPath();
   sound();
-  over(ctx, "shade", 0.45 * k.hatch);
+  inkOver(ctx, "shade", 0.45 * k.hatch);
   ctx.lineCap = "round";
   for (const p of ps) {
     const y0 = neck(p.x) + 6;

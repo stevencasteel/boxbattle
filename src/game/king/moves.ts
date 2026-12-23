@@ -2,6 +2,7 @@ import { TAU, clamp } from "@/engine/math";
 import type { King, Way } from "./king";
 import { FIGHTS, type Move } from "@/game/world/fights";
 import { audio } from "@/audio/audio";
+import { RED } from "@/game/palette";
 import { fidget, recover } from "./manners";
 import { attempt } from "@/game/court/hypercube";
 import { point, stake, wave, type Shot } from "@/game/court/shots";
@@ -40,11 +41,11 @@ export function* brain(k: King, first: boolean): Script {
   // The first time you ever meet him he gives you a moment to look around.
   yield* rest(k, first ? (k.fight ? 0.8 : 2.4) : 0.35);
   for (;;) {
-    if (k.g.lesson) {
+    if (k.g.shield.lesson) {
       yield* rest(k, 0.3);
       continue;
     }
-    if (meek && k.g.exposed) {
+    if (meek && k.g.shield.exposed) {
       if (!k.fight) k.slump();
       yield* rest(k, 1.4);
       continue;
@@ -52,8 +53,8 @@ export function* brain(k: King, first: boolean): Script {
     // He opens each act with what is new about it, then never repeats himself.
     let pick = moves[0];
     if (!first) {
-      const others = (k.g.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== k.last);
-      pick = others[Math.floor(k.g.rand() * others.length)] ?? pick;
+      const others = (k.g.duel.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== k.last);
+      pick = others[Math.floor(k.g.dice.roll() * others.length)] ?? pick;
     }
     if (k.g.solids.grand.due) pick = "hypercube";
     first = false;
@@ -75,7 +76,7 @@ function* perform(k: King, move: Move): Script {
     near = Math.min(near, Math.hypot(p.x - k.x, p.y - k.y));
     yield;
   }
-  if (CHARGES.has(move) && near > 270) k.g.mutter("missed");
+  if (CHARGES.has(move) && near > 270) k.g.speech.mutter("missed");
   k.warning = null;
   k.settle();
 }
@@ -85,9 +86,9 @@ export function* rest(k: King, s: number): Script {
   const spots = k.haunts;
   const p = k.g.player;
   // With nothing between him and you he would rather not stand about.
-  if (k.g.exposed) s *= 0.75;
+  if (k.g.shield.exposed) s *= 0.75;
   const open = spots.filter(([x]) => Math.abs(x - k.tx) > 60 && Math.abs(x - p.x) > 110);
-  const [x, y] = open.length ? open[Math.floor(k.g.rand() * open.length)] : (spots[1] ?? spots[0]);
+  const [x, y] = open.length ? open[Math.floor(k.g.dice.roll() * open.length)] : (spots[1] ?? spots[0]);
   k.tx = x;
   k.ty = y;
   k.clear = s / k.tempo;
@@ -97,13 +98,13 @@ export function* rest(k: King, s: number): Script {
 /** Show them. `ways` is asked again until it is fixed, `lock` of the way through; and he leans into it throughout. */
 export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t: number) => void, lock = 0.62): Script {
   const span = s / k.tempo;
-  audio.warn(k.phase);
+  audio.king.warn(k.phase);
   let now = ways();
   for (let t = 0; t < span; t += DT) {
     const u = t / span;
     const locked = u >= lock;
     if (locked && !k.warning?.locked && t > 0) {
-      audio.lock();
+      audio.king.lock();
       // A last little gathering-in.
       k.sv -= 1.6;
       for (const l of k.limbs) l.v -= 4;
@@ -119,7 +120,8 @@ export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t:
 
 /** Off, along whatever that was. */
 export function launch(k: King, a: number): void {
-  const { fx, theme, wind } = k.g;
+  const { fx, wind } = k.g;
+  const { theme } = k.g.backdrop;
   k.steer = null;
   wind.push(k.x, k.y, Math.cos(a) * 1100, Math.sin(a) * 1100, 300);
   // Everything that isn't stuck down is left behind for a moment.
@@ -130,7 +132,7 @@ export function launch(k: King, a: number): void {
   });
   const [x, y] = [k.x - Math.cos(a) * k.r * 0.6, k.y - Math.sin(a) * k.r * 0.6];
   fx.burst(x, y, 9, theme.text, 420, a + Math.PI, 0.8);
-  fx.ring(k.x, k.y, k.r * 0.7, k.r * 1.7, k.g.red, 7, 0.26);
+  fx.ring(k.x, k.y, k.r * 0.7, k.r * 1.7, RED, 7, 0.26);
 }
 
 /** Be there by the end of k tick. */
@@ -167,8 +169,8 @@ export function land(k: King, hard: number): void {
     g.wind.push(k.x + d * 90, k.y, d * 900 * hard, -260 * hard, 300);
     g.fx.scrap(k.x + d * k.r * 0.6, k.y, d > 0 ? -0.7 : -2.4, 520 * hard, 9, k.bit());
   }
-  g.quake(k.x, hard);
-  audio.slam();
+  g.instruments.quake(k.x, hard);
+  audio.king.slam();
   if (g.arena.groundAt(k.x) !== null) g.dust(k.x, k.y + k.r * 0.72, Math.round(16 * hard));
 }
 
@@ -217,7 +219,7 @@ export function* swing(k: King, times: number): Script {
     k.clear = s;
     launch(k, start < 0 ? 0.9 : Math.PI - 0.9);
     k.stTo = null;
-    audio.swoop(s);
+    audio.king.swoop(s);
     for (let t = DT; t < s; t += DT) {
       // A pendulum: slow, quick, slow.
       const a = start * Math.cos((Math.PI * t) / s);
@@ -276,7 +278,7 @@ export function* skip(k: King, times: number, tired = true): Script {
     );
     const s = 0.62 / k.tempo;
     launch(k, -Math.PI / 2);
-    audio.spring();
+    audio.king.spring();
     k.stTo = null;
     k.st = 0.4;
     k.limbTo = 1.06;
@@ -297,7 +299,7 @@ export function* skip(k: King, times: number, tired = true): Script {
     k.limbTo = 1;
     land(k, last && tired ? 0.9 : 0.6);
     if (last && tired) {
-      g.freeze(0.05);
+      g.clock.freeze(0.05);
       if (g.arena.groundAt(k.x) !== null) for (const d of [-1, 1]) g.shots.push(wave(k.x + d * k.r * 0.7, d));
       yield* recover(k, "bounced");
     }
@@ -334,8 +336,9 @@ export function* roll(k: King): Script {
       beat += DT * (4 + 14 * t);
       if (beat < 1) return;
       beat = 0;
-      audio.rumble(t * 0.5);
-      if (g.arena.groundAt(k.x) !== null) g.fx.burst(k.x - way * 20, FLOOR, 4, g.theme.text, 260 + 240 * t, Math.PI / 2 + way * 1.35, 0.4);
+      audio.king.rumble(t * 0.5);
+      if (g.arena.groundAt(k.x) !== null)
+        g.fx.burst(k.x - way * 20, FLOOR, 4, g.backdrop.theme.text, 260 + 240 * t, Math.PI / 2 + way * 1.35, 0.4);
     },
     0.7
   );
@@ -355,8 +358,8 @@ export function* roll(k: King): Script {
     beat += DT * 13;
     if (beat >= 1) {
       beat = 0;
-      audio.rumble(1);
-      if (g.arena.groundAt(x) !== null) g.fx.burst(x - way * k.r * 0.4, FLOOR, 4, g.theme.text, 380, Math.PI / 2 + way * 1.3, 0.5);
+      audio.king.rumble(1);
+      if (g.arena.groundAt(x) !== null) g.fx.burst(x - way * k.r * 0.4, FLOOR, 4, g.backdrop.theme.text, 380, Math.PI / 2 + way * 1.3, 0.5);
     }
     yield;
   }
@@ -366,10 +369,10 @@ export function* roll(k: King): Script {
   k.stTo = 0;
   k.spinV = -way * 5;
   g.fx.shake(12, way, 0);
-  g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
-  g.quake(k.x, 0.8);
-  g.freeze(0.05);
-  audio.slam();
+  g.fx.burst(way > 0 ? R : L, k.y, 11, g.backdrop.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
+  g.instruments.quake(k.x, 0.8);
+  g.clock.freeze(0.05);
+  audio.king.slam();
   yield* recover(k, "rolled");
 }
 
@@ -390,8 +393,8 @@ export function* saw(k: King): Script {
     beat += DT * (6 + 9 * hard);
     if (beat < 1) return;
     beat = 0;
-    audio.grind(hard);
-    g.fx.burst(x, y, 3 + Math.round(3 * hard), g.theme.text, 300 + 320 * hard, a, 0.35);
+    audio.king.grind(hard);
+    g.fx.burst(x, y, 3 + Math.round(3 * hard), g.backdrop.theme.text, 300 + 320 * hard, a, 0.35);
   };
   yield* warn(
     k,
@@ -440,10 +443,10 @@ export function* saw(k: King): Script {
   k.axis = 0;
   k.st = -0.3;
   g.fx.shake(12, way, 0);
-  g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
-  g.quake(k.x, 0.7);
-  g.freeze(0.05);
-  audio.slam();
+  g.fx.burst(way > 0 ? R : L, k.y, 11, g.backdrop.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
+  g.instruments.quake(k.x, 0.7);
+  g.clock.freeze(0.05);
+  audio.king.slam();
   yield* recover(k, "sawed");
 }
 
@@ -504,16 +507,16 @@ export function* stakes(k: King, count: number): Script {
     const q = stake(laneMid(i), 1.1 / k.tempo, taken);
     mine.push(q);
     g.shots.push(q);
-    g.fx.streaks.push({ x0: k.x, y0: k.y - k.r * 0.8, x1: laneMid(i), y1: T, life: 1, color: g.red });
+    g.fx.streaks.push({ x0: k.x, y0: k.y - k.r * 0.8, x1: laneMid(i), y1: T, life: 1, color: RED });
     k.sv += 1.6;
     if (k.fight < 4) k.vy += 90;
-    if (n === 0) audio.toss();
-    audio.warn(i);
+    if (n === 0) audio.king.throwPoint();
+    audio.king.warn(i);
     yield* wait(beat);
   }
   // He can't do much without them.
   k.ty = 420;
-  k.g.mutter("stuck", 4);
+  k.g.speech.mutter("stuck", 4);
   for (let t = 0; t < 2.6 && mine.some((q) => q.alive); t += DT) yield;
 }
 
@@ -561,7 +564,7 @@ export function* slam(k: King): Script {
   k.vy = 700;
   k.stTo = 0.42;
   k.limbTo = 1.1;
-  audio.rush();
+  audio.king.rush();
   // To begin with he doesn't know which way up he will be. That crooked point does.
   const nose = k.fight ? 0 : Math.PI / 2 - k.angle(k.limbs.length - 1);
   const side = k.flat(k.spin + Math.atan2(Math.sin(nose), Math.cos(nose)));
@@ -575,7 +578,7 @@ export function* slam(k: King): Script {
   k.stTo = 0;
   k.limbTo = 1;
   land(k, 1);
-  g.freeze(0.06);
+  g.clock.freeze(0.06);
   if (g.arena.groundAt(k.x) !== null) for (const d of [-1, 1]) g.shots.push(wave(k.x + d * k.r * 0.7, d));
   k.steer = 0;
   yield* recover(k, "fell");
@@ -620,19 +623,19 @@ export function* lunge(k: King, times: number): Script {
     k.st = 0.3;
     k.limbTo = 1.08;
     k.spinV = 14 * (Math.cos(a) < 0 ? -1 : 1);
-    audio.rush();
+    audio.king.rush();
     let wall = false;
     for (let t = 0; t < 0.62; t += DT) {
       const nx = k.x + k.vx * DT;
       const ny = k.y + k.vy * DT;
       if (nx < L + pad || nx > R - pad || ny < T + pad || ny > FLOOR - pad) {
         g.fx.shake(10, Math.cos(a), Math.sin(a));
-        g.fx.burst(clamp(nx, L, R), clamp(ny, T, FLOOR), 9, g.theme.slab, 360, a + Math.PI, 1);
-        g.quake(k.x, 0.6);
+        g.fx.burst(clamp(nx, L, R), clamp(ny, T, FLOOR), 9, g.backdrop.theme.slab, 360, a + Math.PI, 1);
+        g.instruments.quake(k.x, 0.6);
         // Flat against whatever stopped him.
         k.axis = ny > FLOOR - pad || ny < T + pad ? Math.PI / 2 : 0;
         k.st = -0.42;
-        audio.slam();
+        audio.king.slam();
         wall = true;
         break;
       }
@@ -671,13 +674,13 @@ export function* organ(k: King, chords: number, beat: number): Script {
   k.tx = 500;
   k.ty = 200;
   yield* wait(0.45 / k.tempo);
-  const from = Math.floor(k.g.rand() * TRIADS.length);
+  const from = Math.floor(k.g.dice.roll() * TRIADS.length);
   const step = beat / k.tempo;
   const flair = FLAIR[k.fight];
   for (let i = 0; i < chords; i++) {
     const lanes = TRIADS[(from + i) % TRIADS.length];
     for (const lane of lanes) k.pipes.push({ lane, t: 0, warn: step, fire: 0.3 });
-    audio.warn(lanes[0]);
+    audio.king.warn(lanes[0]);
     // He conducts: up on the breath, down on the beat, leaning toward the chord.
     k.sTo = 1 - 0.12 * flair;
     k.limbTo = 1 - 0.28 * flair;
@@ -696,8 +699,8 @@ export function* organ(k: King, chords: number, beat: number): Script {
     // Was that him?
     if (flair > 1) k.awe = i ? 0.1 : 0.3;
     k.g.fx.shake(6, 0, 1);
-    for (const lane of lanes) k.g.quake(laneMid(lane), 0.4);
-    audio.chord(lanes);
+    for (const lane of lanes) k.g.instruments.quake(laneMid(lane), 0.4);
+    audio.king.fireLanes(lanes);
     yield* wait(0.12);
   }
   k.look = null;
@@ -789,7 +792,7 @@ export function* volley(k: King, count: number): Script {
     k.sv += 3;
     k.vx -= Math.cos(a) * 220;
     k.vy -= Math.sin(a) * 220;
-    audio.toss();
+    audio.king.throwPoint();
     yield* wait(0.1 / k.tempo);
   }
   for (let t = 0; t < 1.6 && mine.some((q) => q.alive); t += DT) yield;
@@ -830,7 +833,7 @@ export function* toss(k: King, count: number, rounds: number): Script {
     k.st = 0.28;
     k.spinV = 9 * Math.sign(spin);
     k.sv += 3;
-    audio.toss();
+    audio.king.throwPoint();
     const meant = k.fight > 1;
     if (!meant) k.awe = 0.45;
     let called = false;
@@ -877,7 +880,7 @@ export function* halo(k: King): Script {
     mine.push(s);
     g.shots.push(s);
   }
-  audio.toss();
+  audio.king.throwPoint();
   const base = k.angle(0);
   const span = 4.6;
   for (let t = 0; t < span; t += DT) {

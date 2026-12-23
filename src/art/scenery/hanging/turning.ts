@@ -1,11 +1,11 @@
+/** Things on a pin: wheels, sails, weather vanes. */
+
 import { crown } from "@/art/scenery/cutouts/signs";
 import { piece } from "./shapes";
 import type { Hanging, Layer } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { DT } from "@/engine/time";
 import { css, mix } from "@/game/palette";
-
-/** Things on a pin: wheels, sails, weather vanes. */
 
 /** Round and round: a gear, or the sails of a mill. */
 export function wheel(depth: Layer, x: number, y: number, r: number, speed: number, kind: "gear" | "mill", n = 9): Hanging {

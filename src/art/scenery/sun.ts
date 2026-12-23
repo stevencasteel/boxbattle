@@ -2,8 +2,8 @@
 
 import { blob } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
-import { sheet, type Ctx } from "@/art/paper/pen";
+import { ink, inkOver } from "@/art/paper/ink";
+import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { printOf } from "./prints";
 import { isDay } from "./tones";
 import { BONE, mix, type RGB, type Theme } from "@/game/palette";
@@ -22,7 +22,7 @@ function sun(ctx: Ctx, th: Theme, r: number): void {
   ctx.beginPath();
   ctx.arc(SUN.x, SUN.y, r - 2, -0.5, 1.9);
   ctx.quadraticCurveTo(SUN.x + r * 0.4, SUN.y + r * 0.4, SUN.x + Math.cos(-0.5) * r, SUN.y + Math.sin(-0.5) * r);
-  over(ctx, "shade", 0.26);
+  inkOver(ctx, "shade", 0.26);
 }
 
 /** The last couple of skies with the sun in them. It hardly ever moves. */
@@ -33,7 +33,7 @@ export function drawSky(ctx: Ctx, th: Theme, r: number): void {
   const of = printOf(th, "sky").img;
   let s = skies.find((k) => k.of === of);
   if (!s) {
-    const [img, q] = sheet(of.width, of.height);
+    const [img, q] = newCanvas(of.width, of.height);
     s = { of, r: -1, img, q };
     if (skies.push(s) > 2) skies.shift();
   }

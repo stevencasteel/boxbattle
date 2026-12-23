@@ -1,11 +1,12 @@
+/** Paper, on strings. */
+
 import { blob, box, cut } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { paint, part, ring, type Kit, type Piece } from "./kit";
 import { css, mix } from "@/game/palette";
 import { T } from "@/game/tuning";
 
-/** Paper, on strings. */
 export function lanterns(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   for (const p of ps) {
@@ -44,7 +45,7 @@ export function lanterns(k: Kit, ps: readonly Piece[]): void {
     ctx.clip();
     ctx.beginPath();
     ctx.rect(8, -60, 60, 120);
-    over(ctx, "shade", 0.4 * k.hatch);
+    inkOver(ctx, "shade", 0.4 * k.hatch);
     ctx.strokeStyle = css(mix(c, k.dim, 0.6), 0.7);
     ctx.lineWidth = 2.6;
     ctx.beginPath();

@@ -1,14 +1,14 @@
-import { fillOf, recut, red, serrate, type Edge } from "./cutting";
+/** One of his points once it is off him: thrown, or lying about. */
+
+import { fillPoints, keptPath, fillRed, serrate, type Edge } from "./cutting";
 import { pin, staple, tape } from "./fastenings";
 import { BRICK, CARD, HOLE, OBSIDIAN, PLUM, ROSE, SMOKE, STEEL, TIN, lit, type Stuff } from "./materials";
-import { over } from "@/art/paper/ink";
+import { inkOver } from "@/art/paper/ink";
 import { polygon, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU } from "@/engine/math";
 import type { Form } from "@/game/king/forms";
 import { BONE, INK, css, hex, mix, type RGB } from "@/game/palette";
 import { wander } from "@/engine/noise";
-
-/** One of his points, off him: three sides, whatever it is made of. */
 
 /** Its corners, forty from the middle. */
 const TIPS: readonly Pt[] = [0, 1, 2].map((i): Pt => [Math.cos((i / 3) * TAU) * 40, Math.sin((i / 3) * TAU) * 40]);
@@ -44,14 +44,14 @@ export function loosePoint(ctx: Ctx, f: Form, limb: number, size: number, lean: 
   TIPS.forEach((p, i) => {
     const q = TIPS[(i + 1) % 3];
     const a = lean + ((i + 0.5) / 3) * TAU;
-    fillOf(ctx, [mid, p, q], c(lit(s, a)));
+    fillPoints(ctx, [mid, p, q], c(lit(s, a)));
     if (!hard) return;
     const e = (t: number, o: number): Pt => [(p[0] + (q[0] - p[0]) * t) * o, (p[1] + (q[1] - p[1]) * t) * o];
-    fillOf(ctx, [e(0.1, 0.74), p, q, e(0.9, 0.74)], c(lit(s, a + 0.7)));
+    fillPoints(ctx, [e(0.1, 0.74), p, q, e(0.9, 0.74)], c(lit(s, a + 0.7)));
   });
   polygon(ctx, 40, 3);
-  over(ctx, hard ? "worn" : "drag", hard ? 0.25 : 0.4);
-  if (!hard) over(ctx, "worn", 0.4);
+  inkOver(ctx, hard ? "worn" : "drag", hard ? 0.25 : 0.4);
+  if (!hard) inkOver(ctx, "worn", 0.4);
   if (s === OBSIDIAN) {
     ctx.strokeStyle = c(OBSIDIAN.hi);
     ctx.lineWidth = 1.8;
@@ -78,12 +78,12 @@ export function loosePoint(ctx: Ctx, f: Form, limb: number, size: number, lean: 
   const edge = EDGE[crooked ? "card" : f.material];
   const sides = crooked ? 1 : [1, 2, 2, 3, 3, 3][f.index];
   if (spent < 0.9) {
-    const p = recut(`loose/${f.index}/${limb}`, 0, (e) => {
+    const p = keptPath(`loose/${f.index}/${limb}`, 0, (e) => {
       for (let i = 0; i < sides; i++) serrate(e, TIPS[i], TIPS[(i + 1) % 3], edge, limb * 3 + i * 7, 5);
     });
     ctx.save();
     ctx.globalAlpha *= 1 - spent;
-    red(ctx, p, false);
+    fillRed(ctx, p, false);
     ctx.restore();
   }
   // Still with a bit of whatever it was held on by.

@@ -1,3 +1,5 @@
+/** What is in the air: shafts of light from the sun, and dust. */
+
 import { halo } from "@/art/paper/halo";
 import { disc, type Ctx } from "@/art/paper/pen";
 import type { Viewpoint } from "./parallax";
@@ -8,14 +10,12 @@ import type { Game } from "@/game/game";
 import { BONE, css, mix, type RGB, type Theme } from "@/game/palette";
 import { SUN } from "@/game/tuning";
 
-/** What is in the air: shafts of light from the sun, and dust. */
-
 const SUNLIT: RGB = [255, 251, 242];
 
 /** Light from it, falling across everything that isn't close. */
 export function shafts(ctx: Ctx, g: Game, th: Theme): void {
   const day = isDay(th);
-  const strength = (day ? 0.2 : 0.085) * clamp(g.sun / 120 + 0.25);
+  const strength = (day ? 0.2 : 0.085) * clamp(g.backdrop.sun / 120 + 0.25);
   ctx.save();
   ctx.translate(SUN.x, SUN.y);
   const color = day ? SUNLIT : mix(th.haze, BONE, 0.3);
@@ -34,7 +34,7 @@ export function shafts(ctx: Ctx, g: Game, th: Theme): void {
 
 /** Dust, near and far. The near ones are out of focus and go by faster. */
 export function motes(ctx: Ctx, g: Game, v: Viewpoint, front: boolean): void {
-  const { theme: th } = g;
+  const { theme: th } = g.backdrop;
   const wrap = (o: number) => (((o % 1080) + 1080) % 1080) - 40;
   const color = isDay(th) ? mix(th.slab, BONE, 0.3) : mix(th.haze, BONE, 0.5);
   const n = front ? 9 : 30;
