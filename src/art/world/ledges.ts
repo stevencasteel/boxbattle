@@ -7,10 +7,10 @@ import { isDay } from "@/art/scenery/tones";
 import { hash } from "@/engine/noise";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
-import type { Slab } from "@/game/world/arena";
+import type { Slab } from "@/game/world/ground";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
-import { way } from "@/game/world/roads";
+import { way } from "@/game/world/roads/stretches";
 import { L, R, SIZE } from "@/game/tuning";
 import { LEFT, type Ward } from "@/game/world/wards";
 import { wander } from "@/engine/noise";
@@ -153,7 +153,7 @@ function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
   ctx.beginPath();
   ctx.rect(s.x, y + 5, s.w, s.h - 5);
   inkOver(ctx, "shine", 0.24);
-  const hurt = 1 - s.hits / s.whole;
+  const hurt = 1 - s.hits / s.hitsMax;
   // Cracks, from the middle out, more of them each time.
   ctx.strokeStyle = css(mix(th.slab, INK, 0.75));
   ctx.lineCap = "round";
@@ -172,8 +172,8 @@ function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
     ctx.stroke();
   }
   lip(ctx, th.edge, s.x, y, s.w);
-  for (let i = 0; i < s.whole; i++) {
-    const x = s.x + s.w / 2 + (i - (s.whole - 1) / 2) * 30;
+  for (let i = 0; i < s.hitsMax; i++) {
+    const x = s.x + s.w / 2 + (i - (s.hitsMax - 1) / 2) * 30;
     ctx.save();
     ctx.translate(x, y + s.h / 2 + 3);
     emblem(ctx, g.melody.ward.shape, 24);
@@ -222,19 +222,6 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
       continue;
     }
     if (!seen(v, s.x - 80, y - 10, s.w + 160, s.h + (s.sinks ? SIZE : 20))) continue;
-    if (s.glide && !s.leaving) {
-      // The rail it runs on.
-      const home = s.tx + s.tw / 2;
-      const reach = Math.abs(s.glide) + s.tw / 2;
-      ctx.fillStyle = css(th.wall, 0.5);
-      ctx.fillRect(home - reach, y + 3, reach * 2, 8);
-      ctx.fillStyle = css(th.text, 0.2);
-      ctx.fillRect(home - reach, y + 6, reach * 2, 2);
-      for (const d of [-1, 1]) {
-        disc(ctx, home + d * reach, y + 7, 6);
-        ctx.fill();
-      }
-    }
     if (s.sinks && !s.leaving) {
       // A piston: anything on a post like this is going down.
       board(ctx, th, s.x + s.w / 2 - 8, y + s.h, 16, SIZE, mix(th.slab, th.wall, 0.45), 3, v);
@@ -263,7 +250,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
         ctx.lineWidth = 5;
         ctx.stroke();
       }
-      if (s.bare) continue;
+      if (s.thorny) continue;
     } else {
       board(ctx, th, s.x, y, s.w, s.h, th.slab, s.id.charCodeAt(0), v);
       if (s.solid && s.w > 60) {

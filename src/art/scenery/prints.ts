@@ -8,7 +8,7 @@ import type { Game } from "@/game/game";
 import { THEMES, type Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
-import { ROADS } from "@/game/world/roads";
+import { ROADS } from "@/game/world/roads/roads";
 import type { Depth } from "./depths";
 import { inkedTiles, islands, type Area } from "./inkedAreas";
 import { blank } from "./place";

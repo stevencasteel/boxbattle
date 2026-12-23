@@ -4,7 +4,7 @@ import { DT } from "@/engine/time";
 import type { Shot } from "@/game/court/shots";
 import { change, collapse, flee } from "@/game/story/scenes";
 import { FIGHTS } from "@/game/world/fights";
-import type { Bell } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
 import { NUMBER, rack, type At } from "@/game/world/wards";
 import type { Game } from "./game";
 import { BONE, RED } from "./palette";
@@ -134,7 +134,7 @@ export class Duel {
     const far = (b: Bell) => Math.hypot(b.x - p.x, b.y - p.y) + (Math.hypot(b.x - king.x, b.y - king.y) < 200 ? 600 : 0);
     const last = left.sort((a, b) => a.nth - b.nth || far(a) - far(b))[0]?.marks.slice(-1)[0];
     melody.lightAllBut(last, (i) => this.chip(i, ...shield.at(i)));
-    for (const b of left) if (b.count) b.beads = b.marks.filter((i) => !melody.lit.includes(i)).length;
+    for (const b of left) if (b.beadsFull) b.beads = b.marks.filter((i) => !melody.lit.includes(i)).length;
   }
 
   /** The last plate. For a few seconds he is only a king. */

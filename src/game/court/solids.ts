@@ -1,12 +1,12 @@
 import { TAU, clamp } from "@/engine/math";
-import { slab, type Slab } from "@/game/world/arena";
+import { slab, type Slab } from "@/game/world/ground";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import { Hypercube } from "./hypercube";
 import { NETS, type SolidKind } from "./nets";
 import { BONE, RED } from "@/game/palette";
 import { inBox, type Box } from "@/engine/shapes";
-import type { Dir } from "@/game/player/player";
+import type { Dir } from "@/game/player/blade";
 import { LANES, laneMid } from "@/game/tuning";
 
 /**

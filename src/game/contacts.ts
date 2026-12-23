@@ -9,7 +9,7 @@ export function contacts(g: Game): void {
   if (p.dead) return;
   const h = PLAYER.hurtHalf;
   const box: Box = { x0: p.x - h, x1: p.x + h, y0: p.y - h, y1: p.y + h };
-  for (const w of arena.wheels) if (inBox(w.x, w.y, w.r * 0.84, box) && p.hurt(w.x, w.y)) return;
+  for (const w of arena.saws) if (inBox(w.x, w.y, w.r * 0.84, box) && p.hurt(w.x, w.y)) return;
   if (pricked(g)) return;
   if (king.live && !king.harmless && inBox(king.x, king.y, king.r * 0.74, box) && p.hurt(king.x, king.y)) return;
   const bite = g.hazards.touch(box) ?? g.solids.touch(box);

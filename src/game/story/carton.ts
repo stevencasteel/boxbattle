@@ -161,7 +161,7 @@ export function climbOut(g: Game): void {
   p.place(...carton.mouth);
   p.vy = -PLAYER.jump * 0.8;
   p.vx = 260 * (p.face = g.input.x || 1);
-  p.squash(0.75, 1.3);
+  p.pose.squash(0.75, 1.3);
   audio.player.jump(false);
   g.dust(carton.x, FLOOR - 90, 4);
 }

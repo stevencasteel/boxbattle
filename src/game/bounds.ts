@@ -1,5 +1,5 @@
 import { DT } from "@/engine/time";
-import type { RoadPlan } from "@/game/world/roads";
+import type { RoadPlan } from "@/game/world/roads/plan";
 import type { Scene } from "./game";
 import { L, R, SPIKE_Y, T } from "./tuning";
 

@@ -12,6 +12,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
   const { game: g } = window.__BOX__;
   const { player: p, input } = g;
   const ACTIONS = ["left", "right", "up", "down", "jump", "slash", "dash"];
+  /** What the player is made of, each with a state of its own. */
+  const PARTS = ["blade", "dash", "pose"];
 
   // Everything a tick can change, copied by hand.
   const copy = (o) => Object.assign(Object.create(Object.getPrototypeOf(o)), o);
@@ -20,12 +22,13 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     for (const k of Object.keys(p)) if (k !== "g" && typeof p[k] !== "function") q[k] = p[k];
     q.edges = [...p.edges];
     q.mend = [...p.mend];
-    q.swing = p.swing && copy(p.swing);
     q.ground = p.ground;
     return {
       q,
+      parts: PARTS.map((k) => copy(p[k])),
+      swing: p.blade.swing && copy(p.blade.swing),
       t: g.arena.t,
-      wheels: g.arena.wheels.map((w) => [w, copy(w)]),
+      saws: g.arena.saws.map((w) => [w, copy(w)]),
       bells: g.arena.bells.map((b) => [b, copy(b)]),
       slabs: g.arena.slabs.map((b) => [b, copy(b)]),
       opened: [...g.arena.opened],
@@ -59,10 +62,11 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     for (const k of Object.keys(s.q)) p[k] = s.q[k];
     p.edges = [...s.q.edges];
     p.mend = [...s.q.mend];
-    p.swing = s.q.swing && copy(s.q.swing);
+    PARTS.forEach((k, i) => Object.assign(p[k], s.parts[i]));
+    p.blade.swing = s.swing && copy(s.swing);
     g.arena.t = s.t;
     // Floors break and saws go with them, so it is the lists that are put back, and then what is in them.
-    for (const k of ["wheels", "bells", "slabs"]) g.arena[k] = s[k].map(([it, was]) => Object.assign(it, was));
+    for (const k of ["saws", "bells", "slabs"]) g.arena[k] = s[k].map(([it, was]) => Object.assign(it, was));
     g.arena.opened.clear();
     for (const id of s.opened) g.arena.opened.add(id);
     g.shots = s.shots.map(copy);
@@ -166,15 +170,15 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
             g.melody.lit.length * 140 +
             (path.dx ? -Math.max(0, p.y - 640) * 0.5 : 0) +
             (p.hasDouble ? 60 : 0) +
-            (p.hasDash ? 30 : 0) -
+            (p.dash.ready ? 30 : 0) -
             (p.ground ? 0 : p.vy * 0.06 * (path.dy > 0 ? 0 : 1));
           const key = [
             Math.round(p.x / 34),
             Math.round(p.y / 34),
             Math.round(p.vy / 260),
             p.hasDouble,
-            p.hasDash,
-            p.swingCd > 0.05,
+            p.dash.ready,
+            p.blade.cooldown > 0.05,
             [...g.melody.lit].sort(),
           ].join();
           const seen = next.get(key);

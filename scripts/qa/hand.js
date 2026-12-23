@@ -90,7 +90,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
       }
       if (goal.lure !== undefined) {
         // Stand there until it has made up its mind, get out from under it, and then it is a way down.
-        const it = g.hazards.punches[goal.lure];
+        const it = g.hazards.ofKind("punch")[goal.lure];
         if (p.y > goal.y + 30) {
           at++;
           next();
@@ -108,10 +108,10 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         tick(p.ground && !clear && Math.abs(off) > (hole ? 12 : 40) ? [off > 0 ? "right" : "left"] : []);
         continue;
       }
-      let spot = goal.wheel !== undefined ? g.arena.wheels[goal.wheel] : goal;
+      let spot = goal.wheel !== undefined ? g.arena.saws[goal.wheel] : goal;
       if (goal.back !== undefined) {
         // Wherever the upper of the two blades is now.
-        const it = g.hazards.shears[goal.back];
+        const it = g.hazards.ofKind("shears")[goal.back];
         const tips = [it.tip(-1), it.tip(1)].map(([x, y]) => it.at.y + ((y - it.at.y) * (goal.x - it.at.x)) / (x - it.at.x));
         spot = { x: goal.x, y: Math.min(...tips) };
       }
@@ -228,7 +228,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
           continue;
         }
         // Something in the way of the next one: stay on this one and let it pass.
-        const saw = hop?.mind !== undefined ? g.arena.wheels[hop.mind] : null;
+        const saw = hop?.mind !== undefined ? g.arena.saws[hop.mind] : null;
         if (saw && waited < 4 && Math.abs(saw.x + (saw.x - saw.px) * 60 * (hop.lead ?? 0.35) - hop.x) < 75 + H.aim) waited++;
         else {
           at = Math.min(route.length - 1, at + 1);

@@ -1,4 +1,4 @@
-/** What a person would mean to do on each stretch of road. Used by hand.js; see roads.ts for the roads. */
+/** What a person would mean to do on each stretch of road. Used by hand.js; see src/game/world/roads/ for the roads. */
 const bells = (...list) => list.map(([x, y]) => ({ x, y }));
 const saw = (wheel) => ({ wheel });
 const ledge = (x, y, needs) => ({ x, y, ledge: true, needs });
@@ -7,12 +7,12 @@ const floor = (x, y, more) => ({ x, y, drum: true, ...more });
 /** Somewhere to land and wait to be thrown. */
 const string = (x, y, needs) => ({ x, y, string: true, needs });
 /** A page, once it has its card side up. */
-const page = (i, x, y) => ({ x, y, ledge: true, lands: 170, go: (g) => !g.hazards.pages[i].thorny });
+const page = (i, x, y) => ({ x, y, ledge: true, lands: 170, go: (g) => !g.hazards.ofKind("page")[i].thorny });
 /** Off the back of a pair of shears, going when they turn amber. */
 const back = (i, x, y) => ({ x, y, back: i, go: (g) => beat(g, i) > 1.2 && beat(g, i) < 2.15 });
 /** And between them, going while they open. */
 const jaws = (i, x, y) => ({ x, y, go: (g) => beat(g, i) > 2.75 || beat(g, i) < 0.8 });
-const beat = (g, i) => (g.arena.t + (g.hazards.shears[i].def.ph ?? 0)) % 3.02;
+const beat = (g, i) => (g.arena.t + (g.hazards.ofKind("shears")[i].def.phase ?? 0)) % 3.02;
 const lure = (i, x, y) => ({ lure: i, x, y });
 
 window.ROUTES = {

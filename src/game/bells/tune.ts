@@ -1,7 +1,7 @@
 import { audio } from "@/audio/audio";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
-import type { Bell } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
 
 /** When the first note of it is played to you, and how long between one and the next. */
 const START = 0.8;

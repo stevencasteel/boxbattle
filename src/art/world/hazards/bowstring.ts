@@ -1,14 +1,13 @@
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
-import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
-import type { Bowstring } from "@/game/world/bowstrings";
+import type { Bowstring } from "@/game/world/hazards/bowstring";
 import { L, R } from "@/game/tuning";
 
-/** Bowstrings: the string itself, the pegs it is tied to, and where it is about to send you. */
+/** A bowstring: the string itself, the pegs it is tied to, and where it is about to send you. */
 
 /** How far off its line it is, `u` along it, for a string that has been let go of. */
 function shiver(s: Bowstring, u: number, late = 0): number {
@@ -114,7 +113,9 @@ function aim(ctx: Ctx, th: Theme, dots: readonly [number, number][], k: number, 
   ctx.strokeRect(x - 15, y - 15, 30, 30);
 }
 
-function one(ctx: Ctx, g: Game, s: Bowstring): void {
+export function bowstring(ctx: Ctx, g: Game, s: Bowstring): void {
+  // Not there yet.
+  if (s.after > 0) return;
   const { player: p } = g;
   const { theme: th } = g.backdrop;
   const { hue } = g.melody.ward;
@@ -161,12 +162,5 @@ function one(ctx: Ctx, g: Game, s: Bowstring): void {
     const k = clamp(1.5 - d / 150) * clamp(2.2 - Math.abs(p.x - mid.x) / (s.len / 2));
     if (d > 0 && k > 0.02)
       aim(ctx, th, s.flight({ x: mid.x + s.nx * (21 - s.deep), y: mid.y + s.ny * (21 - s.deep) }, s.power), k * 0.5, g.time);
-  }
-}
-
-export function strings(ctx: Ctx, g: Game, v: View): void {
-  for (const s of g.hazards.strings) {
-    if (s.after > 0) continue;
-    if (seen(v, s.x - 60, Math.min(s.y, s.y1) - 110, s.x1 - s.x + 120, Math.abs(s.y1 - s.y) + 220)) one(ctx, g, s);
   }
 }

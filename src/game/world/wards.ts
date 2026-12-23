@@ -25,11 +25,11 @@ export type At = readonly [number, number];
 /** A bell of his, and what there is to it besides hitting it. */
 export interface Kind {
   at: At;
-  /** Swings: how far each way along, and up and down, seconds there and back, and how far through that it begins. Both, and it goes round. */
+  /** Swings, or goes round, as in bells/swinging.ts: how far each way along, and up and down, seconds there and back, and how far through that it begins. Both, and it goes round. */
   sway?: readonly [number, number, number, number];
   /** Wears a hat. From above you only meet the hat; from anywhere else it comes off. */
   cap?: boolean;
-  /** Somebody is sitting on it. Who, and how they are got off it, is in foes.ts. */
+  /** Somebody is sitting on it. Who, and how they are got off it, is in court/minions.ts. */
   guard?: boolean;
   /** One of the tune, which only goes in order: first, second, third. */
   nth?: number;
