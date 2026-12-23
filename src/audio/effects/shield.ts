@@ -1,6 +1,6 @@
 /** The king's shield: its plates going, the last of them, and it closing again. */
 import { band } from "../band";
-import { pitch } from "../harmony";
+import { LEAD, hz, pitch } from "../harmony";
 import { makeRoom } from "../instruments/cue";
 import { mallet } from "../instruments/percussion";
 import { pluck } from "../instruments/strings";
@@ -12,6 +12,22 @@ export const shield = {
   losePlate: effect((s) => {
     hiss(s, { filter: "highpass", freq: 5200, q: 0.7, level: 0.2, attack: 0.001, decay: 0.09 });
     [0, 0.034, 0.081].forEach((d, i) => hiss(s, { freq: 3600 + i * 900, q: 7, level: 0.34 - i * 0.07, at: d, attack: 0.001, decay: 0.09 }));
+  }),
+
+  /**
+   * The plate that is tuned to bell `k` of `n`, answering it, from `x`: the same note a long way up, so soft that you
+   * notice it when it stops. It comes up after the bell and trembles, because it is about to go.
+   */
+  answer: effect((s, k: number, n: number, x: number) => {
+    const step = band.climb(k, n);
+    const freq = hz(pitch(s.mode, LEAD, step)) * (step < 7 ? 4 : 2);
+    s.from(x);
+    for (const [off, level] of [
+      [0.997, 0.016],
+      [1.003, 0.016],
+      [2.004, 0.006],
+    ])
+      tone(s, { freq: freq * off, at: 0.05, dur: 0.6, level, attack: 0.14, decay: 0.42 });
   }),
 
   /** The last of them. It all goes at once, and the whole band comes in through the gap. */

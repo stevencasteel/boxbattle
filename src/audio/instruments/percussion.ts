@@ -71,6 +71,13 @@ export function edge(cue: Cue, { level, at, out }: Tap): void {
   hiss(cue, { freq: 1500, q: 1.2, level: level * 0.7, at, attack: 0.001, decay: 0.04, out });
 }
 
+/** The flat of a fist on a wooden box: warm, square, and no note to speak of. */
+export function box(cue: Cue, { level, at }: Tap): void {
+  tone(cue, { freq: 236, to: 176, glide: 0.03, at, dur: 0.13, level, attack: 0.002, decay: 0.12 });
+  tone(cue, { wave: "triangle", freq: 590, to: 470, glide: 0.02, at, dur: 0.05, level: level * 0.6, attack: 0.001, decay: 0.045 });
+  hiss(cue, { freq: 1150, q: 1.1, level: level * 0.8, at, attack: 0.001, decay: 0.028 });
+}
+
 /** A knuckle on card. */
 export function card(cue: Cue, { level, at, out, freq = 300 }: Tap & { freq?: number }): void {
   tone(cue, { freq: freq * 1.5, to: freq, glide: 0.03, at, dur: 0.07, level, attack: 0.001, decay: 0.06, out });

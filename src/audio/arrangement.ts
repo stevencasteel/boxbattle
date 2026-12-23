@@ -6,6 +6,8 @@ import { BASS, CHORDS, LEAD, RHYTHM, chordPitch, hz, pitch, type Bar } from "./h
 import { sing } from "./instruments/choir";
 import type { Cue } from "./instruments/cue";
 import { hit, type Drum } from "./instruments/drumkit";
+import { pipe } from "./instruments/organ";
+import { box } from "./instruments/percussion";
 import { pluck } from "./instruments/strings";
 import { tone } from "./instruments/tones";
 import { blow } from "./instruments/wind";
@@ -57,6 +59,8 @@ export interface Step {
   calm: boolean;
   /** Everybody stops. */
   stop: boolean;
+  /** Which of your four beats starts in this sixteenth, and how many seconds into it. */
+  four: { beat: number; late: number } | null;
   /** Somebody has the tune in this bar. */
   singing: boolean;
   /** Every second time round. */
@@ -74,11 +78,12 @@ export interface Step {
 
 /** Everybody's part of it. */
 export function play(b: Step): void {
-  const { mixer, t: now } = b;
+  const { mixer, t: now, four } = b;
   const { layers, tuneGuitar } = mixer;
   const on = (out: AudioNode, strings = out): Cue => ({ mixer, now, out, strings });
   const [pad, bass] = [on(layers.pad), on(layers.bass)];
   guitars(b, on(layers.tap), on(layers.weave));
+  if (four) box(on(layers.four), { level: b.calm ? 0.36 : 0.5, at: four.late });
   melody(b, on(layers.tune, tuneGuitar), pad);
   chords(b, on(layers.chords), pad);
   const { walk, kit } = b.section;
@@ -88,13 +93,22 @@ export function play(b: Step): void {
 }
 
 /** The second guitar and the third. */
-function guitars({ section, chain, fills, zone, count, s, bar, six, accent, calm, stop, high }: Step, second: Cue, third: Cue): void {
+function guitars({ section, four, chain, fills, zone, count, s, bar, six, accent, calm, stop, high }: Step, second: Cue, third: Cue): void {
   if (stop) return;
   const { tap, weave } = section;
   const eighth = count >> 1;
   // The second: a shape in eighths. Once you are well up, the other hand fills in between.
   const cell = tap[eighth % tap.length];
-  if (cell !== null) {
+  if (four && section.four && (cell === null || s % 2)) {
+    // The other hand has your four, and leans on it.
+    pluck(second, {
+      midi: chordPitch(bar, RHYTHM, section.four[four.beat]),
+      at: four.late,
+      level: 0.34,
+      ring: six * 2.4,
+      touch: chain < 2 && zone.waits ? "mute" : "pick",
+    });
+  } else if (cell !== null) {
     if (s % 2 === 0) {
       const gap = tap[(eighth + 1) % tap.length] === null;
       pluck(second, {
@@ -131,6 +145,7 @@ function melody({ section, singing, again, zone, s, n, len, bar, six, calm }: St
   const dur = note.len * six;
   if (zone.lead === "whistle" || zone.lead === "pipes")
     blow(lead, { who: zone.lead, mode, note, dur: dur - (note.len > 2 ? 0.03 : 0.012), level: zone.lead === "whistle" ? 0.115 : 0.14 });
+  else if (zone.lead === "organ") pipe(lead, { midi: pitch(mode, LEAD, step), level: 0.13, dur });
   else {
     const midi = pitch(mode, LEAD, step);
     const harp = zone.lead === "harp";
@@ -158,7 +173,7 @@ function melody({ section, singing, again, zone, s, n, len, bar, six, calm }: St
     if (note.len > 5) pluck(lead, { midi: midi + 12, at: 0.004, level: 0.13, ring: dur, send: 0.4, touch: "harp" });
   }
   // Second time round it isn't alone: a third or so under it, as long as that isn't next door to a bell.
-  if (!again || calm || note.len <= 3) return;
+  if (!again || calm || note.len <= 3 || bar.kind === "dim" || bar.kind === "aug") return;
   const under = [2, 3, 4].map((d) => step - d).find((d) => [0, 2, 4].includes((((d - bar.on) % 7) + 7) % 7))!;
   const midi = pitch(mode, LEAD, under);
   if (!zone.climb.some((c) => Math.abs(pitch(mode, LEAD, c) - midi) === 1))
@@ -216,7 +231,9 @@ function drums({ section, step, hole, fill, zone, s, n, len, bar, next, six, hig
     const from = chordPitch(bar, BASS, 0);
     const to = chordPitch(next, BASS, 0);
     const leaving = kicks(part.slice(s + 1)) === 0;
-    bassNote(bass, nth === 0 ? from : leaving ? to + (from > to ? 2 : -2) : chordPitch(bar, BASS, nth % 2 ? 1 : 2), six * 3.4);
+    // The step just past where it is going, on the side it is coming from.
+    const [there, past] = [0, from > to ? 1 : -1].map((d) => pitch(next.mode, BASS, next.on + d));
+    bassNote(bass, nth === 0 ? from : leaving ? to + past - there : chordPitch(bar, BASS, nth % 2 ? 1 : 2), six * 3.4);
   }
   if (letter !== ".") {
     const [drum, level, rate, side] = LETTERS[letter];

@@ -1,11 +1,17 @@
 /** The scenes between the fights, and the end. */
 import { band } from "../band";
 import { CHORDS, LEAD, RHYTHM, hz, pitch } from "../harmony";
+import { pipe } from "../instruments/organ";
 import { card, drum, mallet } from "../instruments/percussion";
 import { pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
 import { SCORE } from "../score";
 import { effect } from "./sound";
+
+/** The last chord there is. */
+const HOME = SCORE.home.form[1].bars[0];
+/** What he plays under the first seven notes of the ending, each a third or a fifth or so below. */
+const UNDER = [2, 4, 7, 6, 2, 4, 9] as const;
 
 export const story = {
   /** The one big bell over the title. */
@@ -37,7 +43,7 @@ export const story = {
    */
   raiseSide: effect(
     (s, i: number) => {
-      const { mode } = SCORE.home.form[0].bars[0];
+      const { mode } = HOME;
       card(s, { level: 0.16 });
       hiss(s, { freq: 2600, to: 1500, q: 1.1, level: 0.4, attack: 0.03, decay: 0.06 });
       const root = [5, 3, 0, 1, 4, 0][i];
@@ -67,13 +73,16 @@ export const story = {
     () => band.hush(0.25, 2.4)
   ),
 
-  /** How it ends: the riff from home, all of it, let ring. */
+  /** How it ends: the riff from home, all of it, let ring. You have the tune and he goes under it, and at the end he has the thirds and you have the rest. */
   finalNote: effect((s, i: number) => {
-    const m = SCORE.home.form[0].bars[0].mode;
+    const m = HOME.mode;
     const d = SCORE.home.riff[i];
     pluck(s, { midi: pitch(m, LEAD, d), level: 0.5, ring: 1.8, send: 0.7 });
     mallet(s, { freq: hz(pitch(m, LEAD, d)), level: 0.1, decay: 2.4, send: 0.7 });
-    if (i === 7)
-      [0, 4, 8, 9, 13, 16].forEach((q, k) => pluck(s, { midi: pitch(m, 41, q), at: 0.02 + k * 0.03, level: 0.36, ring: 1.8, send: 0.7 }));
+    if (i < 7) pipe(s, { midi: pitch(m, LEAD, UNDER[i]), level: 0.06, dur: 0.5 });
+    else {
+      for (const third of [2, 9]) pipe(s, { midi: pitch(m, LEAD, third), level: 0.075, dur: 2.4 });
+      [0, 4, 8, 11, 13].forEach((q, k) => pluck(s, { midi: pitch(m, 41, q), at: 0.02 + k * 0.03, level: 0.36, ring: 1.8, send: 0.7 }));
+    }
   }),
 };

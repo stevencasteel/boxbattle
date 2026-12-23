@@ -6,6 +6,7 @@ import { organ } from "../instruments/organ";
 import { crackle, drum, edge, mallet, wood } from "../instruments/percussion";
 import { chug, pluck } from "../instruments/strings";
 import { envelope, hiss, tone, wave } from "../instruments/tones";
+import { orbit } from "./orbit";
 import { effect, single } from "./sound";
 
 /** All of his weight, coming down. */
@@ -90,6 +91,7 @@ export const king = {
   }),
 
   slam,
+  orbit,
 
   /** Straight at you, all of him at once. */
   rush: effect((s) => {

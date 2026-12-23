@@ -1,11 +1,10 @@
 /** How the score is written down: what a note, a section and a place are, and the shorthand for them. The notes themselves are in score.ts. */
-import type { Bar } from "./harmony";
+import type { Bar, Kind } from "./harmony";
 
-/** `hung` keeps its third from you. */
-type Chord = readonly [on: number, scale: readonly number[], hung?: "hung"];
+type Chord = readonly [on: number, scale: readonly number[], kind?: Kind];
 /** One bar for each `[step the chord is on, scale]`, all with the same home note. */
 export const bars = (root: number, ...list: Chord[]): Bar[] =>
-  list.map(([on, scale, hung]) => ({ on, mode: { root, scale }, hung: !!hung }));
+  list.map(([on, scale, kind = "plain"]) => ({ on, mode: { root, scale }, kind }));
 
 /** A note of a tune: when in its bar and for how long, in sixteenths, and which step of the mode. */
 export interface Note {
@@ -44,6 +43,8 @@ export interface Section {
    * shape every time. The gaps are where the player goes.
    */
   tap: Shape;
+  /** What it plays besides, one note of the chord on each of your four beats, which are seldom where its own are. */
+  four?: readonly [number, number, number, number];
   /** And a third, whose shape isn't as long as a bar, so it is somewhere else each time and comes round in the end. */
   weave?: Shape;
   /** A line for the bass, in eighths, when there is no drum for it to stand on. */
@@ -76,7 +77,9 @@ export interface Zone {
   /** What is played instead if nothing much is happening. No drums: a lot of room, and something slow in it. */
   calm?: Section;
   /** Who has the tune, and whether they have to wait for you to let it in. On a road they don't. */
-  lead: "guitar" | "harp" | "whistle" | "pipes";
+  lead: "guitar" | "harp" | "whistle" | "pipes" | "organ";
+  /** You aren't here yet, so nobody is counting four. */
+  empty?: boolean;
   waits?: boolean;
   /** Bars the drums sit out at the very beginning. */
   alone?: number;

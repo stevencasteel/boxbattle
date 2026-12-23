@@ -4,7 +4,7 @@
  */
 
 /** The parts of the band that have a fader each. */
-export type Layer = "bass" | "drums" | "tap" | "weave" | "chords" | "pad" | "tune";
+export type Layer = "bass" | "drums" | "tap" | "weave" | "chords" | "pad" | "tune" | "four";
 
 /** A curve for a WaveShaper: `f` of -1 to 1, in `n` steps. */
 function curve(n: number, f: (x: number) => number): Float32Array<ArrayBuffer> {
@@ -86,15 +86,17 @@ export class Mixer {
       chords: this.fader(0, this.amp(guitars, 0.35)),
       pad: this.fader(0, duck),
       tune: this.fader(0, leaning),
+      four: this.fader(0, this.panner(-0.12, duck)),
     };
     this.tuneGuitar = this.amp(this.layers.tune, 0.08);
-    const { tap, weave, chords, drums, pad } = this.layers;
+    const { tap, weave, chords, drums, pad, four } = this.layers;
     for (const [part, amount] of [
       [tap, 0.16],
       [weave, 0.3],
       [chords, 0.2],
       [drums, 0.07],
       [pad, 0.5],
+      [four, 0.12],
       [leaning, 0.3],
     ] as const)
       part.connect(this.fader(amount, this.hall));

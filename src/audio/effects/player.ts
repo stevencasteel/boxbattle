@@ -58,7 +58,11 @@ export const player = {
   hurt: effect(
     (s) => {
       const root = chordPitch(s.bar, RHYTHM, 0);
-      [0, 1, 6].forEach((d, i) => pluck(s, { midi: root - 12 + d, at: i * 0.012, level: 0.24, ring: 0.2, send: 0.3, bend: 0.985 }));
+      // Not the one note that is being kept back, all the same.
+      const third = s.mode.root + 4;
+      [0, 1, 6].forEach((d, i) =>
+        pluck(s, { midi: root - 12 + d + +((root + d - third) % 12 === 0), at: i * 0.012, level: 0.24, ring: 0.2, send: 0.3, bend: 0.985 })
+      );
       drum(s, { freq: hz(root - 13), level: 0.6, decay: 0.3 });
       hiss(s, { filter: "lowpass", freq: 1500, to: 220, q: 0.7, level: 0.5, attack: 0.001, decay: 0.16 });
     },

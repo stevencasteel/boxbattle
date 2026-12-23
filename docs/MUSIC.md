@@ -12,6 +12,44 @@ Our own tune is eight notes: **5 1' 3' 2' | 5 1' 5' 3'**. A jump up of a fourth,
 
 Until his shield is down you hear only the bones of the tune: the longest note of each bar, sung by a far-off choir. When it finally comes in, you already half know it.
 
+## A shape is a sound you can see
+
+Nobody in the game says any of this. It is here for whoever works on it next.
+
+**He counts his corners and you count four.** Over one cycle he has five even beats, or seven, or eleven, and you have four. It is a real four against five, not a trick of the accents:
+
+| | his beats | the cycle | yours fall on (in sixteenths) |
+| --- | --- | --- | --- |
+| first fight, and the way up | 5 | 1 bar | 0 5 10 15, or 0 7½ 15 22½ in the jig |
+| second and third, and the way across | 7 | 2 bars | 0 7 14 21 |
+| the last three, and the way down | 11 | 2 bars | 0 11 22 33 |
+| home | 4 | 1 bar | 0 4 8 12, and so are his |
+
+His are the small cymbal, which never stops for long. Yours are the flat of a fist on a wooden box, the same box everywhere, a little louder the longer you stay up. The two of you meet once in each cycle, on the first beat. The kick is on yours, and the bass goes with the kick, and a second hand on the guitar plays four notes there, one to each. The snares sit three or four sixteenths after yours, so that the drums say the same thing twice in a bar of eleven, or in two of seven, while the cymbal is somewhere else each time. At home every beat is both of yours, for the first time. On the title nobody is counting four, because you haven't come yet.
+
+`audio.band.cycle` says how far round the two of you are and `audio.band.corners` how many he has, for anything that wants to be drawn in time.
+
+**The tune is turned like a square of card.**
+
+| | steps | |
+| --- | --- | --- |
+| title, first fight, home | 4 7 9 8, 4 7 11 9 | the right way up |
+| second and third | 11 8 6 7, 11 8 4 6 | upside down: it falls a fourth where it used to climb one |
+| fourth and fifth | 9 11 7 4, 8 9 7 4 | back to front. The fifth goes to the floor at the end |
+| sixth | 9 7 11 14, 10 9 11 14 | both |
+
+Each was then moved up or down to where it could be sung. The upside-down one that keeps the seed's own middle came out in a tritone. The both-ways one started on the sixth and sat against the bell a semitone below it for most of the fight. It is two steps up from there now.
+
+**The scales go round the circle of fifths.** Letting one note of a mode down by a semitone gives the next one, and the note is always the next one round the circle. The first fight's tune and bells use five notes. The second fight has three sections: mixolydian, dorian, aeolian. The third starts at dorian and goes on down through aeolian to phrygian. When he loses a bar the band goes to the last and darkest.
+
+**The note he can't find.** In the last three fights the band plays eleven notes of the twelve, and the one that is missing is the major third from home, G sharp, the one that would say "home, and happy". It isn't in a chord, a tune, a bell or an ornament. On the way down it isn't there either, although everything else about the place is major: whoever reaches for it gets its neighbour. The whistle touches it once, at the top of the second half, and goes past. At home the band goes round once without it, and then he comes in with it, on his organ, softly, over your bare fifths. Neither part has the whole chord. The last eight notes are the same: you have the tune and he goes under it, and in the last chord the thirds are his.
+
+**Chords with no home.** A diminished seventh is a square on the circle of twelve and an augmented chord is a triangle. All their sides are the same, so no note of them is the bottom. He gets nearer to those as he gets nearer to round: one in the fourth fight, two diminished and one augmented in the fifth, three and one in the sixth. Each falls out into a plain major chord a step from where you would expect: E diminished into F, D sharp diminished into G, G augmented into C. A major chord is lopsided, four semitones and three and five, and it is the one that sounds like somewhere.
+
+**His song.** `audio.king.orbit(speed, x)` is one soft held voice for the last fight, two octaves from his slowest to his quickest, always on a note of the chord. `audio.shield.answer(k, n, x)` is a plate answering the bell it is tuned to, an octave or two up, just before it goes.
+
+**Where the tune beat the maths.** The eleventh and twelfth notes are mostly in the chords, because a tune with all of them in it isn't one. The harmony under the first fight was left rich: only the tune and the bells are in five. The bells at home and on the way down have no third among them, since a bell may not change its note. The way down lost its one minor chord, which was lovely, because that needed another note the bells there stand on.
+
 ## What we took
 
 ### Aquatic Ambiance (David Wise)
@@ -54,15 +92,16 @@ More than [a hundred voices tracked one over another](https://en.wikipedia.org/w
 - **An ordinary shape with one odd thing in it.** Tunes that get stuck have [ordinary shapes and unusual jumps, and are quicker than most](https://research.gold.ac.uk/19405). Ours: the seed is simple; the counting, and one chord from somewhere else, are the odd thing.
 - **Up two steps from the dark.** The [three rising chords that end a Mario level](https://gamemusictheory.blogspot.com/2011/04/mario-cadence.html). Ours: spread over three bars in the second half of the way up.
 - **Two soft chords, turn about.** [Satie's first Gymnopédie](https://en.wikipedia.org/wiki/Gymnop%C3%A9dies) rocks between them and floats. Ours: the quiet part of the road across drifts, and never leans hard on home.
-- **Chords as colour.** [Debussy slides whole chords about in parallel](https://teoria.com/en/articles/debussy-fille-aux-cheveux-de-lin/03.php). Ours: the way down is the same kind of chord going down a staircase, one step to a bar, and then one of them turns dark.
+- **Chords as colour.** [Debussy slides whole chords about in parallel](https://teoria.com/en/articles/debussy-fille-aux-cheveux-de-lin/03.php). Ours: the way down is the same kind of chord going down a staircase, one step to a bar, with a step missing.
 
 ## The rules it keeps
 
 - **No bell is ever contradicted.** A place never changes home, and the only steps of the scale that change are ones no bell uses. That is checked for every bar.
-- **No tune sits right next to a bell.** Two notes as close as neighbouring piano keys, sounding together, are what people hear as "out of tune". Of all the notes in all the tunes, three do it, and all three are short and in passing. To get there some tunes moved, the whistle on the way up went an octave higher, and outside the title, the walk home and the first fight some of the bells got other notes. They still climb from home to home.
+- **No tune sits right next to a bell.** Two notes as close as neighbouring piano keys, sounding together, are what people hear as "out of tune". Of all the notes in all the tunes, five do it, and each is an eighth note in passing. To get there some tunes moved, the whistle on the way up went an octave higher, and outside the title and the first fight some of the bells got other notes. They still climb from home to home.
 - When you ring a bell, whoever has the tune leans back for a moment.
 - What the band does about you, it does on the beat. If he loses a bar of health, it breaks off, fills, and comes back in the second half of the form.
-- The title, the walk home and the last eight notes keep their tune, key and speed.
+- The title, the walk home and the last eight notes keep their key and speed, and the title and the last eight notes their tune.
+- Nobody plays the major third in the last three fights. `npm run qa:scales` plays every place and checks this, and the bells.
 
 ## The first twenty seconds
 
@@ -70,13 +109,13 @@ What you hear if you ring a bell now and then.
 
 - **First fight:** a dry, muted guitar in fives over quick drums, with a far-off choir singing the bones of the tune. A second guitar joins after your third bell.
 - **The way up:** a whistle skipping, high, over a harp-like guitar and a bass. The skin drum comes in with your third bell.
-- **Second fight:** two guitars nearly alone for a bar, a roll on the drums, then off. High up, somebody picks out bits of the tune.
-- **The same room at night:** the same way in, from a darker chord, and it is a harp doing the picking out.
+- **Second fight:** two guitars nearly alone for a bar, a roll on the drums, then off. High up, somebody picks out bits of a tune that falls where the other one climbed.
+- **The same room at night:** the same way in and the same tune, slower, and it is a harp doing the picking out.
 - **The way across:** pipes at once, running, over one long low note. The drums hold back until you are ringing.
 - **Third fight, first corner:** one guitar in the cold, no drums at all. They come in about halfway, when you have earned them.
 - **Second corner:** the whole band from the first beat, and a choir falling where the others climbed.
-- **Last corner:** the fastest. The bones are the title's tune, gone dark, over a bass that doesn't stop.
-- **The way down:** a whistle falling in slow steps, the brightest chords in the game, and the bass going down the stairs under it.
+- **Last corner:** the fastest. The bones are the title's tune back to front and upside down, over a bass that doesn't stop.
+- **The way down:** a whistle falling in slow steps, the brightest chords in the game and one note missing from them, and the bass going down the stairs under it.
 
 The second fight was the weakest: twenty seconds of accompaniment that could have belonged to anybody. So it now starts nearly empty, the guitar's shape is two bars long and goes over the top the second time, and the tune can be overheard before it is let in.
 
@@ -84,7 +123,13 @@ The second fight was the weakest: twenty seconds of accompaniment that could hav
 
 `score.ts` has everything that is played. `7:4` is step 7 (one octave up) for four sixteenths, `-:4` is a breath, `^` a cut, `~` a roll, `/` a slide. The instruments are in `src/audio/instruments`, and who plays what on each sixteenth is in `arrangement.ts`.
 
+## Hearing it without playing
+
+`npm run qa:listen` puts every place through the game's own band and mixing desk, faster than real time, with bells being rung and the tune let in part of the way through, and leaves an mp3 of each. It also says how loud each one is, whether anything clips, and how far each bell stands out over the band at its own pitch. `-- --only journey,ending` is a minute that goes through everywhere, and how it ends.
+
 ## Somebody else's tune?
+
+*This was done before the tunes of the second to sixth fights were turned over. The new ones have not been compared with anything.*
 
 We compared every one of ours, note by note, with the openings of about thirty famous tunes, written down from memory. Six shared six or seven notes in a row with something and were changed: two of those were turning into the same well-known piece of film music about small people with hairy feet. What is left in common is five notes or fewer.
 

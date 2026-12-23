@@ -242,6 +242,10 @@ class Band {
     if (accent && this.stirred) this.setFaders(t);
     // Everybody stops, just before it comes round again, and the drums fall through the hole.
     const stop = late && n === bars.length - 1 && this.place === zone.form.length - 1 && !calm && !!section.fill;
+    // Your four, across all of his: whatever he counts, the first of yours is on the first of his. They needn't fall on a sixteenth.
+    const long = cycleLength(zone);
+    const beat = Math.ceil(((count % long) * 4) / long);
+    const into = (beat * long) / 4 - (count % long);
     return {
       mixer,
       t,
@@ -259,6 +263,7 @@ class Band {
       late,
       calm,
       stop,
+      four: beat < 4 && into < 1 && !zone.empty ? { beat, late: into * this.sixteenth } : null,
       singing: this.singing,
       again: this.pass % 2 > 0,
       fill: section.fill?.[Math.max(0, this.pass) % section.fill.length],
@@ -279,8 +284,9 @@ class Band {
     const quiet = mood === "title" || mood === "home";
     const set = (part: GainNode, level: number, secs: number) => part.gain.setTargetAtTime(playing ? level : 0, t, playing ? secs : 0.12);
     const up = c > 0 ? 0.08 : 0.25;
-    set(layers.bass, quiet ? 0.46 * c : 0.46, 0.08);
-    set(layers.drums, mood === "title" ? 0.4 * Math.max(0, c - 0.25) : quiet ? 0.2 : 0.28 + 0.16 * c, 0.08);
+    set(layers.bass, mood === "title" ? 0.46 * c : mood === "home" ? 0.34 + 0.12 * c : 0.46, 0.08);
+    set(layers.drums, mood === "title" ? 0.4 * Math.max(0, c - 0.25) : quiet ? 0.3 : 0.28 + 0.16 * c, 0.08);
+    set(layers.four, quiet ? 0.8 : 0.5 + 0.3 * c, 0.08);
     // The other guitars sit back for whoever has the tune.
     const room = this.singing ? 0.68 : 1;
     set(layers.tap, quiet ? 0.4 : (0.28 + 0.24 * c) * room, up);
