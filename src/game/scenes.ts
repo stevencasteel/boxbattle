@@ -336,6 +336,7 @@ function* presents(g: Game): Script {
 /** Nothing to say, and nothing to show you. The lights go down, and he is there. */
 function* waits(g: Game): Script {
   const { king, changes } = g;
+  g.word = null;
   king.x = king.px = king.tx;
   king.y = king.py = king.ty;
   king.vx = king.vy = 0;

@@ -59,7 +59,8 @@ function filings(ctx: Ctx, g: Game, alpha: number): void {
   for (const s of g.shots) {
     if (s.kind !== "orb") continue;
     const [x, y] = [lerp(s.px, s.x, alpha), lerp(s.py, s.y, alpha)];
-    const [bx, by] = [Math.sign(s.vx), Math.sign(s.vy)];
+    const v = Math.hypot(s.vx, s.vy) || 1;
+    const [bx, by] = [s.vx / v, s.vy / v];
     for (let i = 0; i < 3; i++) {
       const t = (s.age * 2.6 + i / 3) % 1;
       const d = s.r + 4 + t * 34;
