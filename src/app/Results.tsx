@@ -1,17 +1,37 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type KeyboardEvent as ReactKey } from "react";
 import type { Result } from "@/game/run";
+import { save } from "@/game/save";
 
 export const clock = (s: number): string => {
   const m = Math.floor(s / 60);
   return `${m}:${(s - m * 60).toFixed(1).padStart(4, "0")}`;
 };
 
-export function Results({ result: r, onAgain, onTitle }: { result: Result; onAgain: () => void; onTitle: () => void }) {
+interface Props {
+  result: Result;
+  /** A panel is over it, and nothing here can be reached. */
+  under: boolean;
+  onAgain: () => void;
+  onTitle: () => void;
+}
+
+export function Results({ result: r, under, onAgain, onTitle }: Props) {
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  const quiet = useRef(Infinity);
+  useEffect(() => {
+    first.current?.focus();
+    quiet.current = performance.now() + 1000;
+  }, []);
+  // Whoever is still jumping as these arrive presses nothing: a jump key counts once it has been left alone a moment.
+  const mashing = (e: ReactKey) => {
+    if (e.code !== "Space" && !save.bindings.jump.includes(e.code)) return;
+    const now = performance.now();
+    if (e.repeat || now < quiet.current) e.preventDefault();
+    quiet.current = Math.max(quiet.current, now + 600);
+  };
   const falls = r.deaths === 0 ? "You never fell" : r.deaths === 1 ? "You fell once" : `You fell ${r.deaths} times`;
   return (
-    <section className="results">
+    <section className="results" inert={under} onKeyDown={mashing}>
       <header>
         <h1>{clock(r.time)}</h1>
         <p>

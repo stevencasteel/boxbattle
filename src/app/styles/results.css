@@ -117,6 +117,11 @@
   .results button:first-child {
     padding: 0 var(--s6);
   }
+  /* With a mouse the links stand on that floor, so the tickets take the other side. */
+  main:not(.touch) .results .row {
+    inset: auto calc(96cqw + var(--s3)) 10cqh auto;
+    align-items: flex-end;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
