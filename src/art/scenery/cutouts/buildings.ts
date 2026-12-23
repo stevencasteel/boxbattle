@@ -1,12 +1,12 @@
+/** What people put up: houses, towers, columns, beams, and what they hang in them. */
+
 import { blob, box, cut, gouge } from "@/art/paper/edges";
 import type { Ctx, Pt } from "@/art/paper/pen";
-import { DROP, LEVEL, card, inside, marks, round } from "./card";
+import { DOWN, ALONG, card, inside, gougeMarks, shadedRound } from "./card";
 import type { Rand, Tones } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
-
-/** What people put up: houses, towers, columns, beams, and what they hang in them. */
 
 /** A pointed window or doorway, as a hole. */
 export function lancet(q: Ctx, x: number, y: number, w: number, h: number): void {
@@ -19,6 +19,7 @@ export function lancet(q: Ctx, x: number, y: number, w: number, h: number): void
   q.closePath();
 }
 
+/** A fluted column; or what is left of one. */
 export function column(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number, broken = false): void {
   const top: Pt[] = broken
     ? [
@@ -35,7 +36,7 @@ export function column(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: numbe
   const shaft = () => cut(q, [...top, [x + w, y + h], [x, y + h]], 2.4, x + 3);
   card(q, shaft, c.body, 16);
   inside(q, shaft, () => {
-    round(q, r, c, x, y, w, h);
+    shadedRound(q, r, c, x, y, w, h);
     const flutes = Math.max(2, Math.round(w / 18));
     q.fillStyle = css(c.dim, 0.42);
     q.beginPath();
@@ -55,7 +56,7 @@ export function column(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: numbe
 export function house(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: number, lamp: number): void {
   const wall = () => cut(q, box(x, y - s, s, s + 30), 1.4, x);
   card(q, wall, c.body, 8);
-  inside(q, wall, () => round(q, r, c, x, y - s, s, s + 20));
+  inside(q, wall, () => shadedRound(q, r, c, x, y - s, s, s + 20));
   card(
     q,
     () =>
@@ -82,7 +83,7 @@ export function tower(q: Ctx, c: Tones, r: Rand, x: number, w: number, k: number
   const trace = () => cut(q, box(x, -30, w, 1060), 2.4, x);
   card(q, trace, c.body, 16);
   inside(q, trace, () => {
-    round(q, r, c, x, 0, w, SIZE);
+    shadedRound(q, r, c, x, 0, w, SIZE);
     for (let y = 40 + k * 30; y < 1000; y += 200) {
       q.fillStyle = css(c.dim, 0.7);
       q.fillRect(x, y, w, 7);
@@ -97,6 +98,7 @@ export function tower(q: Ctx, c: Tones, r: Rand, x: number, w: number, k: number
   });
 }
 
+/** A ledge with a rail, across the front of something. */
 export const balcony = (q: Ctx, c: Tones, x: number, w: number, y: number): void =>
   card(
     q,
@@ -116,6 +118,7 @@ export const balcony = (q: Ctx, c: Tones, x: number, w: number, y: number): void
     10
   );
 
+/** A timber from one place to another. */
 export function beam(q: Ctx, r: Rand, c: Tones, x0: number, y0: number, x1: number, y1: number, w: number): void {
   const a = Math.atan2(y1 - y0, x1 - x0);
   const len = Math.hypot(x1 - x0, y1 - y0);
@@ -126,8 +129,8 @@ export function beam(q: Ctx, r: Rand, c: Tones, x0: number, y0: number, x1: numb
   card(q, trace, c.body, 18);
   inside(q, trace, () => {
     const up = Math.cos(a) >= 0 ? -1 : 1;
-    marks(q, r, [0, up < 0 ? -w / 2 : w * 0.2, len, w * 0.3], len / 16, c.lit, 0.5, LEVEL, 60, 2);
-    marks(q, r, [0, up < 0 ? w * 0.1 : -w / 2, len, w * 0.4], len / 9, c.dim, 0.55, LEVEL, 70, 3);
+    gougeMarks(q, r, [0, up < 0 ? -w / 2 : w * 0.2, len, w * 0.3], len / 16, c.lit, 0.5, ALONG, 60, 2);
+    gougeMarks(q, r, [0, up < 0 ? w * 0.1 : -w / 2, len, w * 0.4], len / 9, c.dim, 0.55, ALONG, 70, 3);
     // Knots.
     for (let i = 0; i < len / 260; i++) {
       const kx = 60 + r() * (len - 120);
@@ -188,10 +191,10 @@ export function frame(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: number
   };
   card(q, trace, c.body, 16);
   inside(q, trace, () => {
-    marks(q, r, [-s / 2, -s / 2, s, w], s / 12, c.lit, 0.55, LEVEL, 30, 2.2);
-    marks(q, r, [-s / 2, -s / 2, w, s], s / 12, c.lit, 0.45, DROP, 30, 2.2);
-    marks(q, r, [-s / 2, s / 2 - w, s, w], s / 8, c.dim, 0.6, LEVEL, 34, 2.8);
-    marks(q, r, [s / 2 - w, -s / 2, w, s], s / 8, c.dim, 0.6, DROP, 34, 2.8);
+    gougeMarks(q, r, [-s / 2, -s / 2, s, w], s / 12, c.lit, 0.55, ALONG, 30, 2.2);
+    gougeMarks(q, r, [-s / 2, -s / 2, w, s], s / 12, c.lit, 0.45, DOWN, 30, 2.2);
+    gougeMarks(q, r, [-s / 2, s / 2 - w, s, w], s / 8, c.dim, 0.6, ALONG, 34, 2.8);
+    gougeMarks(q, r, [s / 2 - w, -s / 2, w, s], s / 8, c.dim, 0.6, DOWN, 34, 2.8);
   });
   q.restore();
 }
@@ -219,7 +222,7 @@ export function greatBell(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: nu
   card(q, () => blob(q, 0, s * 1.06, s * 0.15, 1.5, x), c.dim, 6);
   card(q, trace, c.body, 18);
   inside(q, trace, () => {
-    round(q, r, c, -s * 0.6, 0, s * 1.2, s);
+    shadedRound(q, r, c, -s * 0.6, 0, s * 1.2, s);
     for (const [t, w] of [
       [0.2, 3],
       [0.74, 6],
@@ -233,6 +236,7 @@ export function greatBell(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: nu
   q.restore();
 }
 
+/** An organ pipe that has come down. */
 export function brokenPipe(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number, a: number): void {
   q.save();
   q.translate(x, y);
@@ -252,7 +256,7 @@ export function brokenPipe(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: n
     );
   card(q, trace, c.body, 14);
   inside(q, trace, () => {
-    round(q, r, c, -w / 2, -h / 2, w, h);
+    shadedRound(q, r, c, -w / 2, -h / 2, w, h);
     q.fillStyle = css(c.dim, 0.8);
     q.beginPath();
     q.moveTo(-w * 0.24, h * 0.24);
@@ -264,6 +268,7 @@ export function brokenPipe(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: n
   q.restore();
 }
 
+/** A long splinter of something. */
 export function shard(q: Ctx, c: Tones, x: number, y: number, s: number, a: number): void {
   q.save();
   q.translate(x, y);

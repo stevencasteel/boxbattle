@@ -1,7 +1,7 @@
+/** Folded paper: how anything made of it catches the light. */
+
 import type { Ctx } from "./pen";
 import { BLOOD, BONE, mix, type RGB } from "@/game/palette";
-
-/** Folded paper: how anything made of it catches the light. */
 
 /** The light is up and to the left, wherever the sun has got to. */
 export const LIGHT = -2.36;

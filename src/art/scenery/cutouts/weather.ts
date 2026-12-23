@@ -1,12 +1,12 @@
+/** Clouds, and the pale banks and dark wisps of them that hang in the way on the roads. */
+
 import { blob, box, cut } from "@/art/paper/edges";
-import { over } from "@/art/paper/ink";
+import { inkOver } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
-import { LEVEL, marks, scale } from "./card";
+import { ALONG, gougeMarks, scale } from "./card";
 import type { Paint, Rand, Tones } from "@/art/scenery/place";
 import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";
-
-/** Clouds, and the pale banks and dark wisps of them that hang in the way on the roads. */
 
 /** Clouds are scallops of card, one row on another, each with its own curls cut in. */
 export function cloud(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number): void {
@@ -37,7 +37,7 @@ export function cloud(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number
   q.clip("nonzero");
   q.beginPath();
   q.rect(x - 60, y - h * 2, w + 120, h * 4);
-  over(q, "worn", 0.34);
+  inkOver(q, "worn", 0.34);
   // Curls: a few arcs inside each puff, brighter to the left.
   for (const [px, py, pr] of puffs) {
     for (let k = 0; k < 3; k++) {
@@ -53,7 +53,7 @@ export function cloud(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number
       q.stroke();
     }
   }
-  marks(q, r, [x, y + h * 0.02, w, h * 0.34], w / 9, c.dim, 0.5, LEVEL, 44, 3);
+  gougeMarks(q, r, [x, y + h * 0.02, w, h * 0.34], w / 9, c.dim, 0.5, ALONG, 44, 3);
   q.restore();
 }
 
@@ -72,12 +72,12 @@ export const clouds =
   };
 
 /** Weather a very long way off, going by on its own. */
-export const HIGH = clouds([-60, 210, 420, 90], [470, 120, 380, 80], [300, 470, 460, 90], [-40, 700, 360, 80], [560, 800, 420, 90]);
+export const HIGH_CLOUDS = clouds([-60, 210, 420, 90], [470, 120, 380, 80], [300, 470, 460, 90], [-40, 700, 360, 80], [560, 800, 420, 90]);
 
 /** Bits of weather in the corners, near enough to touch. */
-export const WISPS = clouds([-150, 420, 210, 90], [946, 900, 210, 100]);
+export const CORNER_WISPS = clouds([-150, 420, 210, 90], [946, 900, 210, 100]);
 
-export const PUFFS: Paint = (q, c) => {
+export const CLOSE_PUFFS: Paint = (q, c) => {
   q.fillStyle = css(c.body);
   for (const [x, y, s] of [
     [-40, 300, 110],
@@ -91,7 +91,7 @@ export const PUFFS: Paint = (q, c) => {
 };
 
 /** All the weather that hangs in the way. It is pale, because you have to see through it. */
-export const banks =
+export const cloudBanks =
   (...at: readonly (readonly [number, number, number, number])[]): Paint =>
   (q, c, r) => {
     const pale = paler(c, 0.34);
@@ -110,7 +110,7 @@ export const banks =
   };
 
 /** Out of focus, in the corners, and nothing but dark. */
-export const corner = (q: Ctx, c: Tones, x: number, y: number, w: number, h: number): void => {
+export const darkCorner = (q: Ctx, c: Tones, x: number, y: number, w: number, h: number): void => {
   q.fillStyle = css(c.body);
   q.beginPath();
   q.moveTo(x, y);

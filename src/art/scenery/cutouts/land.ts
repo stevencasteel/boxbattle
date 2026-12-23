@@ -1,14 +1,14 @@
+/** Hills, and what grows on them. */
+
 import { box, cut, gouge } from "@/art/paper/edges";
-import { over } from "@/art/paper/ink";
+import { inkOver } from "@/art/paper/ink";
 import type { Ctx, Pt } from "@/art/paper/pen";
-import { card, inside, marks, scale } from "./card";
+import { card, inside, gougeMarks, scale } from "./card";
 import type { Rand, Tones } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
-
-/** Hills, and what grows on them. */
 
 /** The line of the land. Joins up with itself at the edges. */
 export function ridge(q: Ctx, r: Rand, c: Tones, y: number, amp: number, seed: number, lift = 18, strokes = 1): (x: number) => number {
@@ -59,8 +59,8 @@ export function tree(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: number)
   const crown = () => cut(q, box(x - s * 0.33, y - s * 1.4, s * 0.66, s * 0.74), s * 0.014, x * 0.3, 14);
   card(q, crown, c.body, 10);
   inside(q, crown, () => {
-    marks(q, r, [x - s * 0.5, y - s * 1.6, s * 0.55, s], s / 3, c.lit, 0.6, () => -0.9, s * 0.16, 2.4);
-    marks(q, r, [x, y - s * 1.4, s * 0.5, s], s / 3, c.dim, 0.5, () => -0.9, s * 0.18, 2.6);
+    gougeMarks(q, r, [x - s * 0.5, y - s * 1.6, s * 0.55, s], s / 3, c.lit, 0.6, () => -0.9, s * 0.16, 2.4);
+    gougeMarks(q, r, [x, y - s * 1.4, s * 0.5, s], s / 3, c.dim, 0.5, () => -0.9, s * 0.18, 2.6);
   });
 }
 
@@ -136,7 +136,7 @@ export function briar(q: Ctx, r: Rand, c: Tones, x: number, y: number, a: number
   q.restore();
   q.beginPath();
   trace();
-  over(q, "worn", 0.3);
+  inkOver(q, "worn", 0.3);
   // A lit edge down one side of it.
   q.fillStyle = css(c.lit, 0.6);
   q.beginPath();

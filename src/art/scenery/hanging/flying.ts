@@ -1,3 +1,5 @@
+/** Things that aren't tied to anything: birds, bits of paper, smoke. */
+
 import { blob } from "@/art/paper/edges";
 import type { Ctx } from "@/art/paper/pen";
 import type { Hanging, Layer, Tones } from "@/art/scenery/place";
@@ -5,8 +7,6 @@ import { TAU, clamp } from "@/engine/math";
 import { rng, wander } from "@/engine/noise";
 import { DT } from "@/engine/time";
 import { css, mix } from "@/game/palette";
-
-/** Things that aren't tied to anything: birds, bits of paper, smoke. */
 
 /** Folded out of one sheet each. They sit where they like until something lands too hard. */
 export function birds(depth: Layer, perches: readonly (() => readonly [number, number])[], s: number): Hanging {

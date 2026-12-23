@@ -1,13 +1,13 @@
+/** What may be on the end of a string. */
+
 import { silhouette } from "@/art/king/silhouette";
 import { blob } from "@/art/paper/edges";
 import type { Ctx } from "@/art/paper/pen";
-import { NET, points } from "@/art/scenery/cutouts/signs";
+import { NET, star } from "@/art/scenery/cutouts/signs";
 import type { Tones } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix, type RGB } from "@/game/palette";
-
-/** What may be on the end of a string. */
 
 /** A piece of card: its shadow, the edge of it the light catches, and it. */
 export function piece(ctx: Ctx, c: Tones, trace: () => void, color: RGB, drop = 6): void {
@@ -50,7 +50,7 @@ export const tassel =
 export const token =
   (n: number | null, s: number): Body =>
   (ctx, c) =>
-    piece(ctx, c, () => (n === null ? points(ctx, 0, s, s, 4) : silhouette(ctx, 0, s, s * 1.15, n)), mix(c.body, c.lit, 0.5), 5);
+    piece(ctx, c, () => (n === null ? star(ctx, 0, s, s, 4) : silhouette(ctx, 0, s, s * 1.15, n)), mix(c.body, c.lit, 0.5), 5);
 
 /** Out. */
 export const lamp =

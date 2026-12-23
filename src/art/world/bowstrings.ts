@@ -1,5 +1,5 @@
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
@@ -88,7 +88,7 @@ function peg(ctx: Ctx, g: Game, s: Bowstring, end: 0 | 1, hue: RGB): void {
   ctx.beginPath();
   ctx.ellipse(0, 25, 15, 11, 0, 0, TAU);
   ink(ctx, mix(body, th.slab, 0.45), 0.4);
-  over(ctx, "shade", 0.3);
+  inkOver(ctx, "shade", 0.3);
   disc(ctx, 0, 0, 6);
   ink(ctx, mix(BONE, hue, 0.2), 0.2);
   disc(ctx, 0, 0, 2.2);

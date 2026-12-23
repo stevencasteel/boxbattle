@@ -1,3 +1,8 @@
+/**
+ * The thing in the scene that fills up as you play. Ten of them, each with its own way of arriving, of waiting, and of
+ * being lit. They hang between the scenery and the fight, and never get in front of it.
+ */
+
 import type { Ctx } from "@/art/paper/pen";
 import { blooms } from "./blooms";
 import { chimes } from "./chimes";
@@ -15,11 +20,6 @@ import { clamp, overshoot } from "@/engine/math";
 import type { Organ } from "@/game/game";
 import { BONE, INK, mix, type Theme } from "@/game/palette";
 import { FLOOR, SIZE } from "@/game/tuning";
-
-/**
- * The thing in the scene that fills up as you play. Ten of them, each with its own way of arriving, of waiting, and of
- * being lit. They hang between the scenery and the fight, and never get in front of it.
- */
 
 /** Which of them goes with which shape. */
 const DRAW: Record<Organ["ward"]["shape"], (k: Kit, pieces: readonly Piece[]) => void> = {

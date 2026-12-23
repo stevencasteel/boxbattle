@@ -1,9 +1,10 @@
+/** Four sides. That is all it ever was. */
+
 import { cut } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { paint, part, type Kit, type Piece } from "./kit";
 import { clamp } from "@/engine/math";
 
-/** Four sides. That is all it ever was. */
 export function square(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   const w = 40;

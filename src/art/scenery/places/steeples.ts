@@ -1,7 +1,9 @@
+/** Higher: bell towers, and the poles they were put up with. */
+
 import { cut } from "@/art/paper/edges";
 import { balcony, beam, greatBell, lancet, tower } from "@/art/scenery/cutouts/buildings";
-import { card, inside, round } from "@/art/scenery/cutouts/card";
-import { HIGH, PUFFS, WISPS, banks, paler } from "@/art/scenery/cutouts/weather";
+import { card, inside, shadedRound } from "@/art/scenery/cutouts/card";
+import { HIGH_CLOUDS, CLOSE_PUFFS, CORNER_WISPS, cloudBanks, paler } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { tassel } from "@/art/scenery/hanging/shapes";
@@ -9,12 +11,11 @@ import { vane } from "@/art/scenery/hanging/turning";
 import { type Place } from "@/art/scenery/place";
 import { mix } from "@/game/palette";
 
-/** Higher: bell towers, and the poles they were put up with. */
 export const steeples: Place = {
   air: 0.66,
   wrap: "y",
   drift: { deep: 6, mid: 8 },
-  deep: HIGH,
+  deep: HIGH_CLOUDS,
   far(q, c, r) {
     for (const [x, w, y] of [
       [96, 150, 330],
@@ -38,13 +39,13 @@ export const steeples: Place = {
         lancet(q, x + w * 0.18, y + w * 0.12, w * 0.64, w * 0.82);
       };
       card(q, room, mix(c.body, c.lit, 0.16), 14);
-      inside(q, room, () => round(q, r, c, x, y - w, w, w * 2.2));
+      inside(q, room, () => shadedRound(q, r, c, x, y - w, w, w * 2.2));
       greatBell(q, r, paler(c, 0.12), x + w / 2, y + w * 0.26, w * 0.4, 0);
       balcony(q, c, x, w, y + w * 1.08);
     }
     tower(q, paler(c, 0.12), r, 470, 56, 1, false);
   },
-  mid: banks([560, 260, 280, 80], [120, 700, 260, 80]),
+  mid: cloudBanks([560, 260, 280, 80], [120, 700, 260, 80]),
   near(q, c, r) {
     for (const x of [44, 956]) {
       beam(q, r, c, x, -40, x, 1040, 26);
@@ -55,8 +56,8 @@ export const steeples: Place = {
       }
     }
   },
-  front: WISPS,
-  close: PUFFS,
+  front: CORNER_WISPS,
+  close: CLOSE_PUFFS,
   hanging: () => [
     vane("far", 171, 140, 44),
     vane("far", 775, 548, 50),

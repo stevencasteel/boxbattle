@@ -1,5 +1,5 @@
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
@@ -40,7 +40,7 @@ export function pipesOfWar(ctx: Ctx, g: Game): void {
       halo(ctx, x + w / 2, SIZE / 2, SIZE * 0.62, RED, 0.3 * k);
       bar(ww, 3 * k, 0);
       ink(ctx, RED, 0.4);
-      over(ctx, "shine", 0.1);
+      inkOver(ctx, "shine", 0.1);
       bar(ww * 0.42 * (1 - t * 0.6), 5 * k, 7);
       ink(ctx, BONE, 0.3);
     }

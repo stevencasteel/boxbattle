@@ -1,14 +1,15 @@
+/** A piece of card, and the marks of the tools on it. Everything else that is cut out for the scenery is made with these. */
+
 import { gouge } from "@/art/paper/edges";
-import { over } from "@/art/paper/ink";
+import { inkOver } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import type { Rand, Tones } from "@/art/scenery/place";
 import { css, type RGB } from "@/game/palette";
 
-/** A piece of card, and the marks of the tools on it. Everything else that is cut out for the scenery is made with these. */
-
 /** How finely this sheet is being printed. Shadows don't scale by themselves. */
 export let scale = 1;
 
+/** How many pixels there are to a unit of whatever is being printed: shadows are measured in them. */
 export const setPrintScale = (k: number): void => void (scale = k);
 
 /** A piece of card, laid on whatever is already there: its shadow, its colour, and how it printed. */
@@ -31,8 +32,8 @@ export function card(q: Ctx, trace: () => void, color: RGB, lift = 14, wear = 0.
   q.clip("evenodd");
   q.globalAlpha *= wear;
   q.fillStyle = "#000";
-  over(q, "worn", 1);
-  over(q, "bare", 0.3);
+  inkOver(q, "worn", 1);
+  inkOver(q, "bare", 0.3);
   q.restore();
 }
 
@@ -47,7 +48,7 @@ export function inside(q: Ctx, trace: () => void, work: () => void): void {
 }
 
 /** Gouge marks scattered over an area, all going the way they are told. */
-export function marks(
+export function gougeMarks(
   q: Ctx,
   r: Rand,
   [x, y, w, h]: readonly [number, number, number, number],
@@ -67,12 +68,13 @@ export function marks(
   q.fill();
 }
 
-export const LEVEL = () => 0;
+/** Ways for `marks` to go: along, and down. */
+export const ALONG = () => 0;
 
-export const DROP = () => Math.PI / 2;
+export const DOWN = () => Math.PI / 2;
 
 /** A shape with one side to the light: gouged away on the left, hatched on the right. */
-export function round(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number): void {
-  marks(q, r, [x, y, w * 0.32, h], Math.max(3, (w * h) / 1500), c.lit, 0.5, DROP, 46, 2.2);
-  marks(q, r, [x + w * 0.62, y, w * 0.4, h], Math.max(3, (w * h) / 1100), c.dim, 0.5, DROP, 54, 3);
+export function shadedRound(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number): void {
+  gougeMarks(q, r, [x, y, w * 0.32, h], Math.max(3, (w * h) / 1500), c.lit, 0.5, DOWN, 46, 2.2);
+  gougeMarks(q, r, [x + w * 0.62, y, w * 0.4, h], Math.max(3, (w * h) / 1100), c.dim, 0.5, DOWN, 54, 3);
 }

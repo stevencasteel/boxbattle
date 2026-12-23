@@ -1,8 +1,10 @@
+/** And the same again with nothing left in it: only him, and him, and him, all the way in. */
+
 import { silhouette } from "@/art/king/silhouette";
 import { box, cut } from "@/art/paper/edges";
-import { card, inside, marks } from "@/art/scenery/cutouts/card";
-import { net } from "@/art/scenery/cutouts/signs";
-import { corner } from "@/art/scenery/cutouts/weather";
+import { card, inside, gougeMarks } from "@/art/scenery/cutouts/card";
+import { boxNet } from "@/art/scenery/cutouts/signs";
+import { darkCorner } from "@/art/scenery/cutouts/weather";
 import { falling } from "@/art/scenery/hanging/flying";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { framed } from "@/art/scenery/hanging/shapes";
@@ -19,7 +21,7 @@ const holed =
       silhouette(q, x, y, R, fight, a);
     };
     card(q, trace, c.body, 26);
-    inside(q, trace, () => marks(q, r, [0, 0, 1000, 1030], worn, c.lit, 0.3, (px, py) => Math.atan2(py - y, px - x), 40, 2));
+    inside(q, trace, () => gougeMarks(q, r, [0, 0, 1000, 1030], worn, c.lit, 0.3, (px, py) => Math.atan2(py - y, px - x), 40, 2));
     // The knife went over twice.
     q.strokeStyle = css(c.lit, 0.5);
     q.lineWidth = 2;
@@ -28,7 +30,6 @@ const holed =
     q.stroke();
   };
 
-/** And the same again with nothing left in it: only him, and him, and him, all the way in. */
 export const nowhere: Place = {
   air: 1.6,
   wrap: null,
@@ -36,14 +37,14 @@ export const nowhere: Place = {
   deep: holed(5, 236, 0.1),
   far(q, c, r) {
     holed(3, 380, 0)(q, c, r);
-    net(q, { ...c, lit: c.body }, 216, 806, 40, 0.24);
+    boxNet(q, { ...c, lit: c.body }, 216, 806, 40, 0.24);
   },
   mid: holed(2, 580, 0.12, 60),
   near: holed(0, 860, -0.05, 40),
   front: blank,
   close(q, c) {
-    corner(q, c, 0, 0, 170, 190);
-    corner(q, c, 1000, 0, -170, 190);
+    darkCorner(q, c, 0, 0, 170, 190);
+    darkCorner(q, c, 1000, 0, -170, 190);
   },
   hanging: () => [
     hung("mid", 170, 0, 170, framed(96, "empty"), 2),

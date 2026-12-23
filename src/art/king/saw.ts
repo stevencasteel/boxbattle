@@ -1,63 +1,25 @@
-import { fillOf, recut, red, serrate, trace } from "./cutting";
+/** His fourth and fifth forms: a steel saw, and then a saw with dark glass growing in over it. */
+
+import { bladeRim, bladeLength, bladeWidth } from "./blades";
+import { fillPoints, keptPath, fillRed, serrate } from "./cutting";
 import { bolt, torn } from "./fastenings";
 import type { Figure } from "./figure";
 import { HOLE, SMOKE, STEEL, lit, type Stuff } from "./materials";
 import { LIGHT } from "@/art/paper/fold";
-import { over, print } from "@/art/paper/ink";
+import { inkOver, inkPattern } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, hex, mix } from "@/game/palette";
 
-/** Once he stops being a joke: a saw, and then a saw with dark glass growing in over it. */
-
-/** Round a saw's tooth. It leans the way he turns, and the side it leads with is the side that cuts. */
-const tooth = (l: number, w: number): Pt[] => [
-  [-16, -w * 0.6],
-  [l * 0.42, -w * 0.2],
-  [l, w * 0.3],
-  [l * 0.34, w * 0.36],
-  [l * 0.06, w * 0.46],
-  [-16, w * 0.56],
-];
-
-export const bladeRim = (f: Figure, i: number): Path2D =>
-  recut(`blade/${f.form.index}/${i}`, 0, (p) => trace(p, (f.form.material === "glass" ? flake : tooth)(long(f, i), wide(f, i))));
-
-/** How long this one is, from where it is fixed. */
-export const long = (f: Figure, i: number): number => (f.form.limbs[i].reach - f.form.limbs[i].root) * 100;
-
-export const wide = (f: Figure, i: number): number => f.form.limbs[i].wide * 100;
-
-/** A flake off something bigger: widest a third of the way up, and nothing about it straight. */
-export const flake = (l: number, w: number): Pt[] => [
-  [-4, -5],
-  [l * 0.34, -w * 0.5],
-  [l * 0.62, -w * 0.3],
-  [l, 0],
-  [l * 0.66, w * 0.27],
-  [l * 0.4, w * 0.49],
-  [-4, 6],
-];
-
-/** Round the middle of him, without any of them. */
-export function hubRim(f: Figure): Pt[] {
-  const glass = f.form.material === "glass";
-  const r = f.form.inner * 100;
-  return round(glass ? 26 : 44, (i) => (glass ? r * 1.56 + wander(i * 3.7) * 12 + (i % 2) * 7 : r), f.spin);
-}
-
-export const round = (n: number, d: (i: number) => number, a = 0): Pt[] =>
-  Array.from({ length: n }, (_, i): Pt => [Math.cos((i / n) * TAU + a) * d(i), Math.sin((i / n) * TAU + a) * d(i)]);
-
 /** Turned on a lathe: the shine stays where the light is, however fast he goes round. */
-function ground(ctx: Ctx, f: Figure, r: number, s: Stuff): void {
+function brushedSteel(ctx: Ctx, f: Figure, r: number, s: Stuff): void {
   const n = 32;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU;
     const k = Math.cos(2 * (a - LIGHT)) * 0.5 + 0.5;
     const c = mix(mix(s.lo, s.base, 0.3), mix(s.base, s.hi, 0.95), k ** 3.2 * (Math.cos(a - LIGHT) > 0 ? 1 : 0.6));
-    fillOf(
+    fillPoints(
       ctx,
       [
         [0, 0],
@@ -78,14 +40,15 @@ function ground(ctx: Ctx, f: Figure, r: number, s: Stuff): void {
   disc(ctx, 0, 0, r);
   ctx.save();
   ctx.rotate(f.spin);
-  over(ctx, "worn", 0.45);
+  inkOver(ctx, "worn", 0.45);
   ctx.restore();
 }
 
+/** The round plate in the middle, with what he has lost out of it. */
 export function sawPlate(ctx: Ctx, f: Figure): void {
   const s = f.form.material === "creep" ? { ...STEEL, base: hex("#69718c"), hi: hex("#c9d0e2") } : STEEL;
   const r = f.form.inner * 100;
-  ground(ctx, f, r, s);
+  brushedSteel(ctx, f, r, s);
   // A square out of it for every fight he has lost, and a strap over some of them.
   const gone = Math.min(5, f.gone);
   for (let j = 0; j < gone; j++) {
@@ -118,14 +81,15 @@ export function sawPlate(ctx: Ctx, f: Figure): void {
   ctx.stroke();
 }
 
+/** One tooth of it, in its own space: `x` is outwards. */
 export function sawTooth(ctx: Ctx, f: Figure, i: number, lean: number): void {
-  const [l, w] = [long(f, i), wide(f, i)];
+  const [l, w] = [bladeLength(f, i), bladeWidth(f, i)];
   const creep = f.form.material === "creep";
   const path = bladeRim(f, i);
   ctx.fillStyle = css(lit(STEEL, lean - 0.9));
   ctx.fill(path);
   // Ground to an edge along the front of it.
-  fillOf(
+  fillPoints(
     ctx,
     [
       [-16, w * 0.02],
@@ -137,7 +101,7 @@ export function sawTooth(ctx: Ctx, f: Figure, i: number, lean: number): void {
     ],
     css(lit(STEEL, lean + 1.3))
   );
-  ctx.fillStyle = print(ctx, "worn");
+  ctx.fillStyle = inkPattern(ctx, "worn");
   ctx.save();
   ctx.globalAlpha *= 0.26;
   ctx.fill(path);
@@ -151,20 +115,24 @@ export function sawTooth(ctx: Ctx, f: Figure, i: number, lean: number): void {
       [l * (down - 0.06), 0],
       [l * (down + 0.12), -w * 0.12],
     ];
-    fillOf(ctx, [[l * Math.max(0.46, down + 0.12), -w * 0.17], [l, w * 0.3], [l * 0.42, w * 0.35], ...ragged], css(lit(SMOKE, lean - 0.6)));
-    fillOf(ctx, [ragged[1], [l, w * 0.3], [l * 0.42, w * 0.35], ragged[0]], css(lit(SMOKE, lean + 1.2)));
+    fillPoints(
+      ctx,
+      [[l * Math.max(0.46, down + 0.12), -w * 0.17], [l, w * 0.3], [l * 0.42, w * 0.35], ...ragged],
+      css(lit(SMOKE, lean - 0.6))
+    );
+    fillPoints(ctx, [ragged[1], [l, w * 0.3], [l * 0.42, w * 0.35], ragged[0]], css(lit(SMOKE, lean + 1.2)));
     ctx.strokeStyle = css(SMOKE.hi, 0.85);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (const p of ragged) ctx.lineTo(...p);
     ctx.stroke();
   }
-  const p = recut(`teeth/${f.form.index}/${i}`, 0, (e) => {
+  const p = keptPath(`teeth/${f.form.index}/${i}`, 0, (e) => {
     // It bites with the front of it, and a little way over the top.
     serrate(e, [l, w * 0.3], [l * 0.02, w * 0.48], { teeth: creep ? 7 : 6, deep: creep ? 7 : 6.5, rough: creep ? 0.35 : 0 }, i * 7, 6.5);
     serrate(e, [l * 0.42, -w * 0.2], [l, w * 0.3], { teeth: 4, deep: 5, rough: creep ? 0.35 : 0 }, i * 5, 3);
   });
-  red(ctx, p, f.hot);
+  fillRed(ctx, p, f.hot);
 }
 
 /** Dark glass, coming in over the steel from outside, like frost on a window. */
@@ -180,10 +148,10 @@ function creeping(ctx: Ctx, f: Figure, r: number): void {
     const at = (t: number, d: number): Pt => [Math.cos(f.spin + a + t * half) * r * d, Math.sin(f.spin + a + t * half) * r * d];
     const inner = [1, 0.62, 0.36, 0.02, -0.3, -0.66, -1].map((t, i): Pt => at(t, 1 - deep * (1 - t * t) * (i % 2 ? 1.1 : 0.62) - 0.02));
     const pts = [...[-1, -0.6, -0.2, 0.2, 0.6, 1].map((t) => at(t, 1.005)), ...inner];
-    fillOf(ctx, pts, css(lit(SMOKE, f.spin + a + 0.8)));
+    fillPoints(ctx, pts, css(lit(SMOKE, f.spin + a + 0.8)));
     // Two or three faces to it, and one of them has the light.
-    fillOf(ctx, [at(-0.5, 1), inner[4], inner[3], at(0.1, 1)], css(lit(SMOKE, f.spin + a - 0.9)));
-    fillOf(ctx, [at(0.3, 1), inner[2], inner[1]], css(lit(SMOKE, f.spin + a + 2.2)));
+    fillPoints(ctx, [at(-0.5, 1), inner[4], inner[3], at(0.1, 1)], css(lit(SMOKE, f.spin + a - 0.9)));
+    fillPoints(ctx, [at(0.3, 1), inner[2], inner[1]], css(lit(SMOKE, f.spin + a + 2.2)));
     ctx.strokeStyle = css(SMOKE.hi, 0.75);
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -207,12 +175,12 @@ export function dents(ctx: Ctx, f: Figure, hurt: number): void {
       x + Math.cos(q) * s * k2 * (1 + wander(k * 7 + q * 2) * 0.35),
       y + Math.sin(q) * s * k2 * (1 + wander(k * 7 + q * 2) * 0.35),
     ];
-    fillOf(
+    fillPoints(
       ctx,
       [0, 1, 2, 3, 4, 5].map((q) => at(LIGHT + q * 1.047)),
       css(mix(STEEL.lo, HOLE, 0.45))
     );
-    fillOf(ctx, [at(LIGHT + 2), at(LIGHT + 3.1), at(LIGHT + 4.2), at(LIGHT + 3.1, 0.25)], css(STEEL.hi));
+    fillPoints(ctx, [at(LIGHT + 2), at(LIGHT + 3.1), at(LIGHT + 4.2), at(LIGHT + 3.1, 0.25)], css(STEEL.hi));
     // And a scratch, from something that slid off.
     const way = a + 1.2 + wander(k * 9);
     for (const [o, c, w] of [

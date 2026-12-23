@@ -1,3 +1,5 @@
+/** Things tied up by one end, or by both. */
+
 import type { Ctx } from "@/art/paper/pen";
 import { hangingNet, lamp, piece, token, type Body } from "./shapes";
 import type { Hanging, Layer } from "@/art/scenery/place";
@@ -6,8 +8,6 @@ import { wander } from "@/engine/noise";
 import { Rope } from "@/engine/rope";
 import { DT } from "@/engine/time";
 import { css, mix, type RGB } from "@/game/palette";
-
-/** Things tied up by one end, or by both. */
 
 function line(ctx: Ctx, s: Rope, color: RGB, w: number): void {
   ctx.strokeStyle = css(color);

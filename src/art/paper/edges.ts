@@ -1,11 +1,11 @@
-import type { Ctx, Pt } from "./pen";
-import { TAU } from "@/engine/math";
-import { wander } from "@/engine/noise";
-
 /**
  * Shapes with edges that waver, as if cut with a knife. Each adds to the current path. Nothing on screen is meant
  * to look like a clean shape.
  */
+
+import type { Ctx, Pt } from "./pen";
+import { TAU } from "@/engine/math";
+import { wander } from "@/engine/noise";
 
 /** Drawn again seven times a second, the way a pencil test is, so nothing is ever quite still. */
 export const boil = (time: number): number => (Math.floor(time * 7) % 4) * 37;
@@ -34,6 +34,7 @@ export function cut(ctx: Ctx, pts: readonly Pt[], amp: number, seed: number, ste
   ctx.closePath();
 }
 
+/** The corners of a rectangle, for `cut`. */
 export const box = (x: number, y: number, w: number, h: number): Pt[] => [
   [x, y],
   [x + w, y],

@@ -1,9 +1,9 @@
+/** The shape of each instrument, in little: what is on his shield and on the bells that open it. */
+
 import { gouge } from "./edges";
 import type { Ctx } from "./pen";
 import { TAU } from "@/engine/math";
 import type { Shape } from "@/game/world/wards";
-
-/** The shape of each instrument, in little: what is on his shield and on the bells that open it. */
 
 /** One plate, in the shape of whatever is being filled up behind it. Its outside is towards -y. */
 export function emblem(ctx: Ctx, shape: Shape, s: number): void {

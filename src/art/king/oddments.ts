@@ -1,10 +1,10 @@
+/** The things he tries on in his workshops, and the pale colours and lines anything there is drawn with. */
+
 import { cut } from "@/art/paper/edges";
 import { ink } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import type { Oddment } from "@/game/king/workshop";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
-
-/** The things he tries on in his workshops, and how anything there is drawn. */
 
 /** What the light leaves of a colour, back there. */
 export interface Wood {
@@ -14,18 +14,21 @@ export interface Wood {
   gap: RGB;
 }
 
-export const wood = (th: Theme): Wood => ({
+/** What a workshop is made of, in a given place. */
+export const woodOf = (th: Theme): Wood => ({
   body: mix(mix(th.slab, th.haze, 0.4), [170, 126, 98], 0.3),
   dark: mix(th.slab, th.field, 0.72),
   lit: mix(th.haze, BONE, 0.42),
   gap: mix(th.field, th.wall, 0.6),
 });
 
-export const TAPE: RGB = [226, 208, 168];
+/** Tape, from this far away. */
+export const PALE_TAPE: RGB = [226, 208, 168];
 
 /** Hot enough to see by. */
 export const HOT: RGB = [255, 233, 196];
 
+/** A piece of card with nothing behind it but a thin line of the air colour. */
 export function card(ctx: Ctx, trace: () => void, color: RGB, gap: RGB, wear = 0.4): void {
   ctx.save();
   ctx.translate(5, 8);
@@ -43,6 +46,7 @@ export function card(ctx: Ctx, trace: () => void, color: RGB, gap: RGB, wear = 0
   ink(ctx, color, wear);
 }
 
+/** Some lines, all of a colour and a width. */
 export function lines(ctx: Ctx, color: RGB, w: number, ...paths: (readonly Pt[])[]): void {
   ctx.strokeStyle = css(color);
   ctx.lineWidth = w;

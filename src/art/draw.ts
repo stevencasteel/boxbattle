@@ -1,3 +1,5 @@
+/** One whole frame, from the sky forward. This is the order everything goes on in; what each thing looks like is elsewhere. */
+
 import { faces } from "@/art/characters/companions";
 import { kin } from "@/art/characters/freed";
 import { hypercube } from "@/art/characters/hypercube";
@@ -29,8 +31,6 @@ import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { INK, RED, css, mix, type Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
-
-/** One whole frame, from the sky forward. This is the order everything goes on in; what each thing looks like is elsewhere. */
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx, theme } = g;

@@ -1,6 +1,6 @@
 /** The board with a hole in it that everything is seen through, and the shutters that come down over it. */
 
-import { sheet, type Ctx } from "@/art/paper/pen";
+import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { isDay } from "@/art/scenery/tones";
 import { clamp, easeOut } from "@/engine/math";
 import { wander } from "@/engine/noise";
@@ -28,7 +28,7 @@ const BOARD = new Path2D();
 
 /** The shadow it throws on whatever is behind it, thickest under the edges the light comes over. */
 function shadowOf(scale: number): HTMLCanvasElement {
-  const [c, q] = sheet(SIZE * scale, SIZE * scale);
+  const [c, q] = newCanvas(SIZE * scale, SIZE * scale);
   q.scale(scale, scale);
   for (const [blur, dx, dy, a] of [
     [26, 10, 16, 0.7],
@@ -60,7 +60,7 @@ export function windowFrame(ctx: Ctx, g: Game, scale: number): void {
   const spare = Math.round(SPARE * scale);
   if (shadow?.width !== px) {
     shadow = shadowOf(scale);
-    const [c, q] = sheet(px + spare * 2, px + spare * 2);
+    const [c, q] = newCanvas(px + spare * 2, px + spare * 2);
     framed = { c, q, like: "" };
   }
   const { c, q } = framed!;

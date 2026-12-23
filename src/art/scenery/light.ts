@@ -1,3 +1,5 @@
+/** What is in the air: shafts of light from the sun, and dust. */
+
 import { halo } from "@/art/paper/halo";
 import { disc, type Ctx } from "@/art/paper/pen";
 import type { Viewpoint } from "./parallax";
@@ -7,8 +9,6 @@ import { wander } from "@/engine/noise";
 import type { Game } from "@/game/game";
 import { BONE, css, mix, type RGB, type Theme } from "@/game/palette";
 import { SUN } from "@/game/tuning";
-
-/** What is in the air: shafts of light from the sun, and dust. */
 
 const SUNLIT: RGB = [255, 251, 242];
 

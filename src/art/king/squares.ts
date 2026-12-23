@@ -1,17 +1,17 @@
-import { bake, fillOf, red, serrate, trace } from "./cutting";
+/** His first three forms, while he is still a square or two of them: cardboard, then paint, then tin. */
+
+import { keptPattern, fillPoints, fillRed, serrate, tracePoints } from "./cutting";
 import { bolt, staple, stitches, tape, torn } from "./fastenings";
 import type { Figure } from "./figure";
 import { BRICK, CARD, HOLE, KRAFT, PLUM, ROSE, TAPE, TIN, lit, type Stuff } from "./materials";
 import { cut } from "@/art/paper/edges";
 import { LIGHT } from "@/art/paper/fold";
-import { over } from "@/art/paper/ink";
+import { inkOver } from "@/art/paper/ink";
 import type { Ctx, Pt } from "@/art/paper/pen";
 import { clamp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { cornerAt, type SheetShape } from "@/game/king/forms";
 import { BONE, INK, css, hex, mix } from "@/game/palette";
-
-/** While he is still a square, or two of them: cardboard, then whatever paint he could find, then tin. */
 
 /** Where a sheet's corners have got to. They are limbs, so each of them is on its own springs. */
 function cornersOf(f: Figure, s: SheetShape): { at: Pt; gone: number }[] {
@@ -78,9 +78,9 @@ function patchwork(q: Ctx, make: Boxes, gone: number): void {
     const s = QUILT[make][n];
     q.save();
     q.translate(1.5, 3);
-    fillOf(q, cell, "rgb(0 0 0 / 0.26)");
+    fillPoints(q, cell, "rgb(0 0 0 / 0.26)");
     q.restore();
-    fillOf(q, cell, css(mix(s.base, n % 2 ? s.hi : s.lo, 0.16 + 0.3 * Math.abs(wander(n * 5.3)))));
+    fillPoints(q, cell, css(mix(s.base, n % 2 ? s.hi : s.lo, 0.16 + 0.3 * Math.abs(wander(n * 5.3)))));
     q.save();
     q.clip();
     printed(q, make, n, at, s, u0, v0);
@@ -88,10 +88,10 @@ function patchwork(q: Ctx, make: Boxes, gone: number): void {
     // The grain of each runs its own way.
     q.save();
     q.beginPath();
-    trace(q, cell);
+    tracePoints(q, cell);
     q.rotate(n % 2 ? Math.PI / 2 : 0);
-    over(q, "drag", 0.4);
-    over(q, "worn", 0.5);
+    inkOver(q, "drag", 0.4);
+    inkOver(q, "worn", 0.5);
     q.restore();
     q.strokeStyle = css(mix(s.hi, BONE, 0.2), 0.5);
     q.lineWidth = 1.1;
@@ -139,7 +139,7 @@ export function quilt(ctx: Ctx, f: Figure, i: number, torn: number): void {
   ctx.setLineDash([]);
   ctx.restore();
 
-  ctx.fillStyle = bake(ctx, `quilt/${make}/${gone}`, f.spin, (q) => patchwork(q, make, gone));
+  ctx.fillStyle = keptPattern(ctx, `quilt/${make}/${gone}`, f.spin, (q) => patchwork(q, make, gone));
   ctx.fill(path);
   sunned(ctx, path);
   ctx.strokeStyle = css(CARD.lo, 0.9);
@@ -242,8 +242,8 @@ function battered(q: Ctx, gone: number): void {
   q.beginPath();
   q.rect(-150, -150, 300, 300);
   q.rotate(0.8);
-  over(q, "gleam", 0.45);
-  over(q, "worn", 0.55);
+  inkOver(q, "gleam", 0.45);
+  inkOver(q, "worn", 0.55);
   q.restore();
   for (let j = 0; j < 4; j++) {
     // Rust, where it was cut.
@@ -294,7 +294,7 @@ function battered(q: Ctx, gone: number): void {
 export function tinSheet(ctx: Ctx, f: Figure, i: number, torn: number): void {
   const corners = ends(cornersOf(f, f.form.sheets[i]), i * 11);
   const path = new Path2D();
-  trace(path, corners.flat());
+  tracePoints(path, corners.flat());
   ctx.save();
   ctx.translate(4, 7);
   ctx.fillStyle = "rgb(0 0 0 / 0.4)";
@@ -304,20 +304,20 @@ export function tinSheet(ctx: Ctx, f: Figure, i: number, torn: number): void {
   const mid: Pt = [Math.cos(f.spin + 1) * 9, Math.sin(f.spin + 1) * 9];
   corners.forEach((c, j) => {
     const [p, q] = [c[c.length - 1], corners[(j + 1) % 4][0]];
-    if (c.length > 1) fillOf(ctx, [mid, ...c], css(lit(TIN, Math.atan2(c[2][1], c[2][0]))));
+    if (c.length > 1) fillPoints(ctx, [mid, ...c], css(lit(TIN, Math.atan2(c[2][1], c[2][0]))));
     const m: Pt = [(p[0] + q[0]) * 0.36 + wander(j * 3) * 8, (p[1] + q[1]) * 0.36 + wander(j * 5) * 8];
     const lean = Math.atan2(p[1] + q[1], p[0] + q[0]);
-    fillOf(ctx, [mid, p, m], css(lit(TIN, lean - 0.75)));
-    fillOf(ctx, [mid, m, q], css(lit(TIN, lean + 0.8)));
-    fillOf(ctx, [p, q, m], css(lit(TIN, lean + Math.PI)));
+    fillPoints(ctx, [mid, p, m], css(lit(TIN, lean - 0.75)));
+    fillPoints(ctx, [mid, m, q], css(lit(TIN, lean + 0.8)));
+    fillPoints(ctx, [p, q, m], css(lit(TIN, lean + Math.PI)));
   });
   const gone = Math.min(torn, 4);
-  ctx.fillStyle = bake(ctx, `tin/${gone}`, f.spin, (q) => battered(q, gone));
+  ctx.fillStyle = keptPattern(ctx, `tin/${gone}`, f.spin, (q) => battered(q, gone));
   ctx.fill(path);
 }
 
 /** The torn red edges of whichever of a sheet's corners have been made to hurt. */
-export function reddened(ctx: Ctx, f: Figure, i: number, which: readonly number[]): void {
+export function redCorners(ctx: Ctx, f: Figure, i: number, which: readonly number[]): void {
   const cs = cornersOf(f, f.form.sheets[i]);
   const p = new Path2D();
   for (const j of which) {
@@ -328,7 +328,7 @@ export function reddened(ctx: Ctx, f: Figure, i: number, which: readonly number[
     serrate(p, from(b, 0.34), c, { teeth: 5, deep: 8, rough: 0.8 }, f.seed + j * 3, 5);
     serrate(p, c, from(n, 0.27), { teeth: 4, deep: 8, rough: 0.8 }, f.seed + j * 5, 5);
   }
-  red(ctx, p, f.hot);
+  fillRed(ctx, p, f.hot);
 }
 
 /** Coming apart: slits, with pale lips to them, from the edge in. */
@@ -349,7 +349,7 @@ export function tears(ctx: Ctx, f: Figure, hurt: number): void {
       y * (1.03 - t * long) + (x / d) * (o + wander(k * 5 + t * 9) * 7 * t),
     ];
     const slit = (w: number) => [at(0, -w), at(0.4, -w * 0.7), at(0.7, -w * 0.4), at(1, 0), at(0.7, w * 0.4), at(0.4, w * 0.7), at(0, w)];
-    fillOf(ctx, slit(side + 2.6), css(metal ? TIN.hi : KRAFT.hi));
-    fillOf(ctx, slit(side), css(HOLE));
+    fillPoints(ctx, slit(side + 2.6), css(metal ? TIN.hi : KRAFT.hi));
+    fillPoints(ctx, slit(side), css(HOLE));
   }
 }

@@ -1,7 +1,7 @@
 import { sleeper } from "@/art/king/core";
 import { emblem } from "@/art/paper/emblem";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { isDay } from "@/art/scenery/tones";
 import { seen, type View } from "./view";
@@ -43,8 +43,8 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
   ctx.clip("evenodd");
   ctx.beginPath();
   ctx.rect(-b.w, -b.h, b.w * 2, b.h * 2);
-  over(ctx, "bare", 0.3);
-  over(ctx, "gleam", 0.12);
+  inkOver(ctx, "bare", 0.3);
+  inkOver(ctx, "gleam", 0.12);
   ctx.restore();
   if (b.letter === "O" && b.w > 100 && !b.falling) {
     const c = b.w * 0.34;

@@ -1,4 +1,4 @@
-import { print } from "@/art/paper/ink";
+import { inkPattern } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
@@ -196,7 +196,7 @@ function solid(ctx: Ctx, g: Game, s: Solid, alpha: number): void {
 export function grain(ctx: Ctx, all: Path2D): void {
   const a = ctx.globalAlpha;
   ctx.globalAlpha = a * 0.4;
-  ctx.fillStyle = print(ctx, "worn");
+  ctx.fillStyle = inkPattern(ctx, "worn");
   ctx.fill(all);
   ctx.globalAlpha = a;
 }

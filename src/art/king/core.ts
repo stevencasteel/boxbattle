@@ -1,11 +1,11 @@
+/** The small red square that is left of him at the end, and the same eye asleep in the title. */
+
 import { eyes } from "@/art/characters/player";
 import { ink } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BLOOD, BONE, INK, RED, css, mix } from "@/game/palette";
-
-/** Him with nothing on him: asleep in the O of the title, and at the very end. */
 
 /** The eye in the O, before there is anyone around it. */
 export function sleeper(ctx: Ctx, size: number, open: number, lookX: number, lookY: number, met: boolean): void {

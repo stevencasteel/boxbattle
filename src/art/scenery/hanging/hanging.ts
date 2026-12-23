@@ -1,3 +1,8 @@
+/**
+ * Whatever hangs in the scenery and moves by itself. It is tied to the sheet it belongs to, so it goes by with it and
+ * stands up with it, and it leans in the same draught as everything else: less, and later, the farther away it is.
+ */
+
 import type { Ctx } from "@/art/paper/pen";
 import { DEPTHS } from "@/art/scenery/depths";
 import { moveToSheet, scrolled, type Viewpoint } from "@/art/scenery/parallax";
@@ -8,11 +13,6 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import type { Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
-
-/**
- * Whatever hangs in the scenery and moves by itself. It is tied to the sheet it belongs to, so it goes by with it and
- * stands up with it, and it leans in the same draught as everything else: less, and later, the farther away it is.
- */
 
 /** How much of the draught gets as far as each sheet. */
 const FEELS: Record<Layer, number> = { far: 0.45, mid: 0.7, near: 1, front: 1.1 };

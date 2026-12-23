@@ -1,3 +1,5 @@
+/** Him in a fight: how he is standing this frame, his halo, his shadow, and the bits of tape he trails. */
+
 import { figure, shadow, shape, type Figure } from "./figure";
 import { boil } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
@@ -5,8 +7,6 @@ import { stretch, type Ctx } from "@/art/paper/pen";
 import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { AMBER, BLOOD, BONE, RED, css, mix } from "@/game/palette";
-
-/** Him in a fight, with his points on and his bits of tape trailing. */
 
 /** How he is standing, this instant. */
 function posed(g: Game): Figure {
@@ -30,6 +30,7 @@ function posed(g: Game): Figure {
   };
 }
 
+/** Him, wherever he has got to, with his halo and his shadow. */
 export function king(ctx: Ctx, g: Game, alpha: number): void {
   const { king: k } = g;
   const x = lerp(k.px, k.x, alpha);

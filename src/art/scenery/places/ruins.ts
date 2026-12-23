@@ -1,10 +1,12 @@
+/** The second road: a long way across, past what was put up in his honour. */
+
 import { silhouette } from "@/art/king/silhouette";
 import { blob, box, cut } from "@/art/paper/edges";
 import { beam, brokenPipe, column, lancet, shard } from "@/art/scenery/cutouts/buildings";
-import { DROP, LEVEL, card, inside, marks, round } from "@/art/scenery/cutouts/card";
+import { DOWN, ALONG, card, inside, gougeMarks, shadedRound } from "@/art/scenery/cutouts/card";
 import { ridge, vine } from "@/art/scenery/cutouts/land";
-import { flats, taken, tally } from "@/art/scenery/cutouts/signs";
-import { HIGH } from "@/art/scenery/cutouts/weather";
+import { flatBoxes, squareHole, tally } from "@/art/scenery/cutouts/signs";
+import { HIGH_CLOUDS } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
 import { creeper, strung } from "@/art/scenery/hanging/onStrings";
 import { type Place, type Paint } from "@/art/scenery/place";
@@ -19,23 +21,22 @@ const arches: Paint = (q, c, r) => {
     cut(q, box(-60, 470, 1120, 600), 0, 2);
     for (let i = -1; i < 9; i++) lancet(q, i * 125 + 22, 530, 82, 600);
     // Somebody has been taking the squares out of it.
-    for (let i = -1; i < 17; i++) if ((i + 34) % 8 < 5) taken(q, i * 62.5 + 31, 500, 20, wander(((i + 16) % 16) * 5) * 0.1);
+    for (let i = -1; i < 17; i++) if ((i + 34) % 8 < 5) squareHole(q, i * 62.5 + 31, 500, 20, wander(((i + 16) % 16) * 5) * 0.1);
   };
   card(q, trace, c.body, 14);
   inside(q, trace, () => {
-    marks(q, r, [0, 470, 1000, 14], 60, c.lit, 0.6, LEVEL, 46, 2.4);
-    marks(q, r, [0, 510, 1000, 500], 130, c.dim, 0.45, DROP, 60, 2.6);
+    gougeMarks(q, r, [0, 470, 1000, 14], 60, c.lit, 0.6, ALONG, 46, 2.4);
+    gougeMarks(q, r, [0, 510, 1000, 500], 130, c.dim, 0.45, DOWN, 60, 2.6);
   });
 };
 
 const PLINTH = 360;
 
-/** The second road: a long way across, past what was put up in his honour. */
 export const ruins: Place = {
   air: 0.62,
   wrap: "x",
   drift: { deep: 4 },
-  deep: HIGH,
+  deep: HIGH_CLOUDS,
   far: arches,
   mid(q, c, r) {
     const f = ridge(q, r, c, 800, 30, 3.1, 14);
@@ -99,7 +100,7 @@ export const ruins: Place = {
           8
         );
         card(q, body, c.body, 14);
-        inside(q, body, () => round(q, r, c, x - R, y - R, R * 2, R * 2));
+        inside(q, body, () => shadedRound(q, r, c, x - R, y - R, R * 2, R * 2));
         q.fillStyle = css(c.dim);
         q.beginPath();
         blob(q, x, y, 30, 1, 5);
@@ -138,7 +139,7 @@ export const ruins: Place = {
             7
           );
         card(q, wall, c.body, 14);
-        inside(q, wall, () => marks(q, r, [0, 40, 380, 260], 60, c.dim, 0.5, LEVEL, 40, 3));
+        inside(q, wall, () => gougeMarks(q, r, [0, 40, 380, 260], 60, c.dim, 0.5, ALONG, 40, 3));
         for (const i of [0, 1, 2]) {
           const x = 84 + i * 104;
           card(
@@ -167,7 +168,7 @@ export const ruins: Place = {
           q.arc(x, 162, 6, 0, TAU);
           q.fill();
         }
-        flats(q, c, 330, 292, 70, 3, 1);
+        flatBoxes(q, c, 330, 292, 70, 3, 1);
       },
     },
   ],

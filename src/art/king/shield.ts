@@ -1,3 +1,5 @@
+/** The ring of plates round him that the bells take down, and the pieces of it as they fall. */
+
 import { emblem } from "@/art/paper/emblem";
 import { LIGHT, face } from "@/art/paper/fold";
 import { halo } from "@/art/paper/halo";

@@ -1,8 +1,10 @@
+/** The first road: a town built on top of itself, with weather in it. */
+
 import { box, cut } from "@/art/paper/edges";
 import { balcony, tower } from "@/art/scenery/cutouts/buildings";
-import { card, inside, round } from "@/art/scenery/cutouts/card";
-import { crown, taken } from "@/art/scenery/cutouts/signs";
-import { HIGH, PUFFS, WISPS, banks } from "@/art/scenery/cutouts/weather";
+import { card, inside, shadedRound } from "@/art/scenery/cutouts/card";
+import { crown, squareHole } from "@/art/scenery/cutouts/signs";
+import { HIGH_CLOUDS, CLOSE_PUFFS, CORNER_WISPS, cloudBanks } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
 import { hung, strung } from "@/art/scenery/hanging/onStrings";
 import { lamp } from "@/art/scenery/hanging/shapes";
@@ -10,12 +12,11 @@ import { type Place } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
-/** The first road: a town built on top of itself, with weather in it. */
-export const climb: Place = {
+export const stackedTown: Place = {
   air: 0.74,
   wrap: "y",
   drift: { deep: 5, mid: -7 },
-  deep: HIGH,
+  deep: HIGH_CLOUDS,
   far(q, c, r) {
     for (const [x, w, k] of [
       [110, 100, 0],
@@ -53,8 +54,8 @@ export const climb: Place = {
       12
     );
   },
-  mid: banks([80, 260, 260, 80], [610, 640, 300, 90]),
-  near(q, c, r) {
+  mid: cloudBanks([80, 260, 260, 80], [610, 640, 300, 90]),
+  near(q, c) {
     // The backs of two houses, close enough to climb.
     for (const way of [1, -1]) {
       const at = (x: number) => (way > 0 ? x : SIZE - x);
@@ -71,7 +72,7 @@ export const climb: Place = {
           way + 4,
           40
         );
-        for (const y of [220, 610]) taken(q, at(62), y + way * 60, 26);
+        for (const y of [220, 610]) squareHole(q, at(62), y + way * 60, 26);
       };
       card(q, wall, c.body, 20);
       for (const y of [120, 480, 820])
@@ -93,10 +94,9 @@ export const climb: Place = {
           8
         );
     }
-    void r;
   },
-  front: WISPS,
-  close: PUFFS,
+  front: CORNER_WISPS,
+  close: CLOSE_PUFFS,
   marks: [
     {
       // Somebody up here sells crowns. They come with as many points as you like.
@@ -109,7 +109,7 @@ export const climb: Place = {
       paint(q, c, r) {
         const shop = () => cut(q, box(46, 80, 208, 190), 2, 3);
         card(q, shop, mix(c.body, c.dim, 0.35), 14);
-        inside(q, shop, () => round(q, r, c, 46, 80, 208, 190));
+        inside(q, shop, () => shadedRound(q, r, c, 46, 80, 208, 190));
         card(
           q,
           () =>

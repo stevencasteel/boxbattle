@@ -1,5 +1,5 @@
 import { box, cut } from "@/art/paper/edges";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { hash } from "@/engine/noise";
 import { seen, type View } from "./view";
@@ -225,7 +225,7 @@ function page(ctx: Ctx, g: Game, p: SwingingPage): void {
     ctx.rect(from + 14, -h / 2 + 8, w - 28, h - 16);
     ctx.fillStyle = css(mix(RED, BLOOD, 0.5), 0.6 * Math.sin(a));
     ctx.fill();
-    over(ctx, "shade", 0.4);
+    inkOver(ctx, "shade", 0.4);
   }
   // The card side has the bright line on it that means you can stand there; the other is red to the root.
   const lip = (up < 0 ? -1 : 1) * (h / 2 - 2);
@@ -276,7 +276,7 @@ function shears(ctx: Ctx, g: Game, s: Shears): void {
     ctx.beginPath();
     ctx.rect(x - 13, y, 26, SIZE);
     fitting(ctx, th, 0.35);
-    over(ctx, "shade", 0.4);
+    inkOver(ctx, "shade", 0.4);
   }
   if (s.warn) {
     // All of where they are about to be.
@@ -409,7 +409,7 @@ function punch(ctx: Ctx, g: Game, p: Punch): void {
   cut(ctx, box(x - 66, y + 13, 132, 58), 1.4, 9);
   ctx.fillStyle = css(mix(th.slab, th.wall, 0.4));
   ctx.fill();
-  over(ctx, "shade", 0.4);
+  inkOver(ctx, "shade", 0.4);
   for (const [dx, dy] of [
     [-73, 7],
     [73, 7],

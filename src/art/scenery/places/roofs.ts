@@ -1,20 +1,21 @@
+/** The same corner with the room tipped over: out on the roofs, and everybody at home. */
+
 import { box, cut } from "@/art/paper/edges";
 import type { Pt } from "@/art/paper/pen";
-import { card, inside, marks, round } from "@/art/scenery/cutouts/card";
-import { flats } from "@/art/scenery/cutouts/signs";
-import { HIGH, corner } from "@/art/scenery/cutouts/weather";
+import { card, inside, gougeMarks, shadedRound } from "@/art/scenery/cutouts/card";
+import { flatBoxes } from "@/art/scenery/cutouts/signs";
+import { HIGH_CLOUDS, darkCorner } from "@/art/scenery/cutouts/weather";
 import { birds, smoke } from "@/art/scenery/hanging/flying";
 import { strung, type Wash } from "@/art/scenery/hanging/onStrings";
 import { vane } from "@/art/scenery/hanging/turning";
 import { type Place, blank } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 
-/** The same corner with the room tipped over: out on the roofs, and everybody at home. */
 export const roofs: Place = {
   air: 0.7,
   wrap: null,
   drift: { deep: 4 },
-  deep: HIGH,
+  deep: HIGH_CLOUDS,
   far(q, c, r) {
     for (const [x, y, w] of [
       [-20, 600, 130],
@@ -40,7 +41,7 @@ export const roofs: Place = {
         );
       card(q, block, c.body, 12);
       inside(q, block, () => {
-        round(q, r, c, x, y - w, w, 700);
+        shadedRound(q, r, c, x, y - w, w, 700);
         for (let j = 0; j < 7; j++)
           for (let i = 0; i < 3; i++)
             if (r() < 0.5) {
@@ -74,7 +75,7 @@ export const roofs: Place = {
     ] as const) {
       const stack = () => cut(q, box(x, y, w, h), 2, x);
       card(q, stack, c.body, 14);
-      inside(q, stack, () => round(q, r, c, x, y, w, h));
+      inside(q, stack, () => shadedRound(q, r, c, x, y, w, h));
       card(q, () => cut(q, box(x - 8, y - 10, w + 16, 18), 1.6, x + 3), mix(c.body, c.lit, 0.3), 8);
     }
     roof(
@@ -96,7 +97,7 @@ export const roofs: Place = {
       9
     );
     // Put out by the chimney, as you would.
-    flats(q, c, 128, 752, 74, 3, 1);
+    flatBoxes(q, c, 128, 752, 74, 3, 1);
   },
   near(q, c, r) {
     const eave = (x: number, way: number) => {
@@ -112,15 +113,17 @@ export const roofs: Place = {
           x + 2
         );
       card(q, trace, c.body, 20);
-      inside(q, trace, () => marks(q, r, [way > 0 ? x : x - 200, 560, 200, 500], 70, c.lit, 0.35, () => (way > 0 ? 1.2 : 1.94), 50, 3));
+      inside(q, trace, () =>
+        gougeMarks(q, r, [way > 0 ? x : x - 200, 560, 200, 500], 70, c.lit, 0.35, () => (way > 0 ? 1.2 : 1.94), 50, 3)
+      );
     };
     eave(-10, 1);
     eave(1010, -1);
   },
   front: blank,
   close(q, c) {
-    corner(q, c, 1000, 0, -120, 120);
-    corner(q, c, 0, 0, 160, 150);
+    darkCorner(q, c, 1000, 0, -120, 120);
+    darkCorner(q, c, 0, 0, 160, 150);
   },
   hanging: () => {
     const wire = strung("front", [-30, 74], [1030, 52], 1.003, Array<Wash>(9).fill("gap"), 10);

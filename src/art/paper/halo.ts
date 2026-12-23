@@ -2,7 +2,7 @@
 
 import { rng } from "@/engine/noise";
 import { css, type RGB } from "@/game/palette";
-import { sheet, type Ctx } from "./pen";
+import { newCanvas, type Ctx } from "./pen";
 
 /** From the middle of a printed one to its edge, in pixels. */
 const HALF = 64;
@@ -13,7 +13,7 @@ const halos = new Map<string, HTMLCanvasElement>();
 
 /** Soft, but with a grain to it, like chalk rubbed in with a thumb. */
 function printed(color: RGB): HTMLCanvasElement {
-  const [c, q] = sheet(HALF * 2, HALF * 2);
+  const [c, q] = newCanvas(HALF * 2, HALF * 2);
   const g = q.createRadialGradient(HALF, HALF, 0, HALF, HALF, HALF);
   for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, css(color, (1 - i / 8) ** FALL * 0.96));
   q.fillStyle = g;

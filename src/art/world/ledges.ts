@@ -1,7 +1,7 @@
 import { box, cut, gouge } from "@/art/paper/edges";
 import { emblem } from "@/art/paper/emblem";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { isDay } from "@/art/scenery/tones";
 import { hash } from "@/engine/noise";
@@ -96,7 +96,7 @@ function block(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
       cut(ctx, box(x, t, w, h), 1.2, i * 7 + j * 3);
       ctx.fillStyle = css(mix(th.slab, th.wall, 0.34));
       ctx.fill();
-      over(ctx, "shade", 0.34);
+      inkOver(ctx, "shade", 0.34);
       // Lit on the two edges that face the sun, and a slot down the middle.
       ctx.fillStyle = css(mix(th.slab, th.haze, 0.55), 0.7);
       ctx.fillRect(x, t + h - 2, w, 3);
@@ -152,7 +152,7 @@ function drum(ctx: Ctx, g: Game, s: Slab, y: number, v: View): void {
   board(ctx, th, s.x, y, s.w, s.h, mix(th.slab, hue, 0.42), 5, v);
   ctx.beginPath();
   ctx.rect(s.x, y + 5, s.w, s.h - 5);
-  over(ctx, "shine", 0.24);
+  inkOver(ctx, "shine", 0.24);
   const hurt = 1 - s.hits / s.whole;
   // Cracks, from the middle out, more of them each time.
   ctx.strokeStyle = css(mix(th.slab, INK, 0.75));
@@ -269,7 +269,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
         // Ground: something under it.
         ctx.beginPath();
         ctx.rect(s.x, y + 26, s.w, s.h - 26);
-        over(ctx, "shade", isDay(th) ? 0.07 : 0.32);
+        inkOver(ctx, "shade", isDay(th) ? 0.07 : 0.32);
         ctx.fillStyle = css(mix(th.slab, INK, 0.5), isDay(th) ? 0.2 : 0.5);
         ctx.beginPath();
         for (let i = 0; i < s.w / 30; i++)
@@ -278,7 +278,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
       } else if (s.w > 30) {
         ctx.beginPath();
         ctx.rect(s.x, y + s.h * 0.62, s.w, s.h * 0.4);
-        over(ctx, "shade", 0.7);
+        inkOver(ctx, "shade", 0.7);
       }
     }
     lip(ctx, th.edge, s.x, y, s.w);

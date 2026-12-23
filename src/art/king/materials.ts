@@ -1,7 +1,7 @@
+/** The colours of what he is made of, and how each of them takes the light. */
+
 import { LIGHT } from "@/art/paper/fold";
 import { hex, mix, type RGB } from "@/game/palette";
-
-/** What he is made of, and how each of them takes the light. */
 
 export interface Stuff {
   readonly base: RGB;
@@ -30,6 +30,7 @@ export const SMOKE: Stuff = { base: hex("#30355a"), hi: hex("#aebbe6"), lo: hex(
 
 export const OBSIDIAN: Stuff = { base: hex("#1b1b2c"), hi: hex("#c8d5fa"), lo: hex("#08070e"), snap: 4 };
 
+/** Tape, and what there is where something has been torn out. */
 export const TAPE = hex("#eadbb4");
 
 export const HOLE = hex("#0a0810");

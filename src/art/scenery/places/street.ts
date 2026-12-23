@@ -1,6 +1,8 @@
+/** Farther along the same road: a street with the lights off. */
+
 import { box, cut } from "@/art/paper/edges";
 import { house } from "@/art/scenery/cutouts/buildings";
-import { card, inside, round } from "@/art/scenery/cutouts/card";
+import { card, inside, shadedRound } from "@/art/scenery/cutouts/card";
 import { ridge, tree } from "@/art/scenery/cutouts/land";
 import { crown } from "@/art/scenery/cutouts/signs";
 import { creeper, strung } from "@/art/scenery/hanging/onStrings";
@@ -8,7 +10,6 @@ import { type Place } from "@/art/scenery/place";
 import { ruins } from "./ruins";
 import { css, mix } from "@/game/palette";
 
-/** Farther along the same road: a street with the lights off. */
 export const street: Place = {
   ...ruins,
   air: 0.6,
@@ -37,7 +38,7 @@ export const street: Place = {
       paint(q, c, r) {
         const shop = () => cut(q, box(50, 110, 250, 240), 2, 3);
         card(q, shop, c.body, 14);
-        inside(q, shop, () => round(q, r, c, 50, 110, 250, 240));
+        inside(q, shop, () => shadedRound(q, r, c, 50, 110, 250, 240));
         card(
           q,
           () =>

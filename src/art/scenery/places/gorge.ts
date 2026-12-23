@@ -1,9 +1,11 @@
+/** The same corner, pulled apart. There was a bridge. */
+
 import { cut, gouge } from "@/art/paper/edges";
 import type { Ctx, Pt } from "@/art/paper/pen";
 import { beam, house } from "@/art/scenery/cutouts/buildings";
 import { card, inside } from "@/art/scenery/cutouts/card";
-import { flats } from "@/art/scenery/cutouts/signs";
-import { corner, paler } from "@/art/scenery/cutouts/weather";
+import { flatBoxes } from "@/art/scenery/cutouts/signs";
+import { darkCorner, paler } from "@/art/scenery/cutouts/weather";
 import { falling } from "@/art/scenery/hanging/flying";
 import { chain } from "@/art/scenery/hanging/onStrings";
 import { type Place, type Rand, type Tones } from "@/art/scenery/place";
@@ -37,7 +39,6 @@ function cliffs(q: Ctx, c: Tones, r: Rand, reaches: readonly (readonly [number, 
   });
 }
 
-/** The same corner, pulled apart. There was a bridge. */
 export const gorge: Place = {
   air: 0.7,
   wrap: null,
@@ -54,13 +55,13 @@ export const gorge: Place = {
       beam(q, r, c, x, 380, x, 480, 16);
       beam(q, r, c, x + (x < 500 ? -120 : 120), 470, x + (x < 500 ? 24 : -24), 470, 14);
     }
-    flats(q, c, 836, 464, 50, 3, 1);
+    flatBoxes(q, c, 836, 464, 50, 3, 1);
   },
   near: (q, c, r) => cliffs(q, c, r, [[92, 0.6]], 0),
   front: (q, c, r) => cliffs(q, c, r, [[36, 0.4]], 0),
   close(q, c) {
-    corner(q, c, 0, 0, 170, 300);
-    corner(q, c, 1000, 0, -170, 300);
+    darkCorner(q, c, 0, 0, 170, 300);
+    darkCorner(q, c, 1000, 0, -170, 300);
   },
   hanging: () => [
     chain("mid", 218, 472, 9, 32, "plank"),

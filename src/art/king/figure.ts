@@ -1,18 +1,23 @@
-import { trace } from "./cutting";
-import { glare, type Look } from "./eye";
-import { chips, heart, hollow, shardOf } from "./glass";
+/**
+ * Him, put together: any of his six forms, holding himself any way. `king` draws the one in the fight with it, and `drawForm`
+ * is for everywhere else he is seen.
+ */
+
+import { bladeRim, hubRim } from "./blades";
+import { tracePoints } from "./cutting";
+import { drawEye, type EyeLook } from "./eye";
+import { chips, glassMiddle, glassBack, glassBladeFaces } from "./glass";
 import { BRICK, CARD, HOLE, PLUM } from "./materials";
-import { bladeRim, dents, hubRim, sawPlate, sawTooth } from "./saw";
-import { quilt, reddened, sheetRim, tears, tinSheet } from "./squares";
-import { fastened, stuck, stuckRim, type Stuck } from "./stuckPoints";
+import { dents, sawPlate, sawTooth } from "./saw";
+import { quilt, redCorners, sheetRim, tears, tinSheet } from "./squares";
+import { stuckPointFastening, stuckPoint, stuckRim, type StuckPoint } from "./stuckPoints";
 import { boil } from "@/art/paper/edges";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp } from "@/engine/math";
 import { FORMS, type Form } from "@/game/king/forms";
 import { BLOOD, BONE, INK, RED, css, hex, mix, type RGB } from "@/game/palette";
 
-/** Him, put together: whichever of his six forms, however he is holding himself, wherever the pen has been put. */
-
+/** Everything there is to know about him to draw him. */
 export interface Figure {
   form: Form;
   /** How big he is: the radius everything about him is measured in. */
@@ -21,7 +26,7 @@ export interface Figure {
   spin: number;
   /** Which way each of his points points, how much of it there is, and how far it is trailing. */
   limbs: readonly { a: number; len: number; bend: number }[];
-  look: Look;
+  look: EyeLook;
   /** How many squares have been torn out of him. */
   gone: number;
   /** How badly beaten, 0 to 1. */
@@ -54,10 +59,11 @@ const LID: Record<Form["material"], RGB> = {
 const EYE = 38;
 
 /** Him, as far as this one of his points is concerned: still the last form, if it hasn't changed yet. */
-const wearing = (f: Figure, i: number): Figure => (f.was && !f.form.sheets.length && !f.was.changed(i) ? { ...f, form: f.was.form } : f);
+const asLimbIsNow = (f: Figure, i: number): Figure =>
+  f.was && !f.form.sheets.length && !f.was.changed(i) ? { ...f, form: f.was.form } : f;
 
 /** One of the points he has stuck on himself, if that is the kind this is. */
-function stuckOn(f: Figure, i: number): Stuck | null {
+function stuckPointOf(f: Figure, i: number): StuckPoint | null {
   const l = f.form.limbs[i];
   const crooked = i === f.form.limbs.length - 1;
   if (!crooked && (l.sheet !== undefined || !f.form.sheets.length)) return null;
@@ -65,9 +71,9 @@ function stuckOn(f: Figure, i: number): Stuck | null {
 }
 
 /** Go to where a limb is fixed on, so that `x` is outwards along it. */
-function at(ctx: Ctx, f: Figure, i: number, work: (lean: number) => void): void {
+function atLimb(ctx: Ctx, f: Figure, i: number, work: (lean: number) => void): void {
   const { a, len, bend } = f.limbs[i];
-  const { root, lean } = wearing(f, i).form.limbs[i];
+  const { root, lean } = asLimbIsNow(f, i).form.limbs[i];
   if (len < 0.02) return;
   ctx.save();
   ctx.rotate(a);
@@ -82,11 +88,11 @@ function at(ctx: Ctx, f: Figure, i: number, work: (lean: number) => void): void 
 export function shape(f: Figure): Path2D {
   const all = new Path2D();
   const { form } = f;
-  form.sheets.forEach((_, i) => trace(all, sheetRim(f, i)));
-  if (!form.sheets.length) trace(all, hubRim(f));
+  form.sheets.forEach((_, i) => tracePoints(all, sheetRim(f, i)));
+  if (!form.sheets.length) tracePoints(all, hubRim(f));
   form.limbs.forEach((_, i) => {
     const { a, len, bend } = f.limbs[i];
-    const q = wearing(f, i);
+    const q = asLimbIsNow(f, i);
     const l = q.form.limbs[i];
     if (l.sheet !== undefined || len < 0.02) return;
     const m = new DOMMatrix();
@@ -94,7 +100,7 @@ export function shape(f: Figure): Path2D {
       .translateSelf(l.root * 100, 0)
       .rotateSelf(((l.lean + bend) * 360) / TAU)
       .scaleSelf(len, 0.55 + 0.45 * Math.min(1, len));
-    const s = stuckOn(q, i);
+    const s = stuckPointOf(q, i);
     all.addPath(s ? stuckRim(q, s) : bladeRim(q, i), m);
   });
   return all;
@@ -109,6 +115,7 @@ export function shadow(ctx: Ctx, f: Figure, all: Path2D, color: string): void {
   ctx.restore();
 }
 
+/** Him, about (0, 0). `all` is his `shape`, if you have it already. */
 export function figure(ctx: Ctx, f: Figure, all = shape(f)): void {
   ctx.save();
   ctx.scale(f.r / 100, f.r / 100);
@@ -134,51 +141,51 @@ export function figure(ctx: Ctx, f: Figure, all = shape(f)): void {
     ctx.fill(all);
   }
   if (!f.flat) {
-    if (!f.hot) made(ctx, f);
+    if (!f.hot) bodyAndPoints(ctx, f);
     socket(ctx, f);
   }
   ctx.restore();
 }
 
 /** Everything he is made of, from the back. */
-function made(ctx: Ctx, f: Figure): void {
+function bodyAndPoints(ctx: Ctx, f: Figure): void {
   const { material } = f.form;
   const last = f.form.limbs.length - 1;
-  const on = stuckOn(f, last)!;
+  const on = stuckPointOf(f, last)!;
   if (material === "card" || material === "paint" || material === "tin") {
     f.form.limbs.forEach((_, i) => {
-      const s = stuckOn(f, i);
-      if (s && i !== last) at(ctx, f, i, (lean) => stuck(ctx, f, s, lean));
+      const s = stuckPointOf(f, i);
+      if (s && i !== last) atLimb(ctx, f, i, (lean) => stuckPoint(ctx, f, s, lean));
     });
     if (material === "tin") {
-      reddened(ctx, f, 0, [0, 2]);
+      redCorners(ctx, f, 0, [0, 2]);
       quilt(ctx, f, 0, 0);
-      reddened(ctx, f, 1, [1, 2]);
+      redCorners(ctx, f, 1, [1, 2]);
       tinSheet(ctx, f, 1, f.gone);
     } else quilt(ctx, f, 0, f.gone);
     if (f.hurt > 0.04) tears(ctx, f, f.hurt);
     f.form.limbs.forEach((_, i) => {
-      const s = stuckOn(f, i);
-      if (s && i !== last) at(ctx, f, i, () => fastened(ctx, s));
+      const s = stuckPointOf(f, i);
+      if (s && i !== last) atLimb(ctx, f, i, () => stuckPointFastening(ctx, s));
     });
   } else {
-    if (material === "glass") hollow(ctx, f);
-    for (let i = 0; i < last; i++) at(ctx, f, i, (lean) => blade(ctx, f, i, lean));
-    if (material === "glass") heart(ctx, f);
+    if (material === "glass") glassBack(ctx, f);
+    for (let i = 0; i < last; i++) atLimb(ctx, f, i, (lean) => blade(ctx, f, i, lean));
+    if (material === "glass") glassMiddle(ctx, f);
     else sawPlate(ctx, f);
     if (f.hurt > 0.04 && material !== "glass") dents(ctx, f, f.hurt);
   }
-  at(ctx, f, last, (lean) => {
-    stuck(ctx, f, on, lean);
-    fastened(ctx, on);
+  atLimb(ctx, f, last, (lean) => {
+    stuckPoint(ctx, f, on, lean);
+    stuckPointFastening(ctx, on);
   });
 }
 
 /** One that isn't his first. */
 function blade(ctx: Ctx, f: Figure, i: number, lean: number): void {
-  const q = wearing(f, i);
+  const q = asLimbIsNow(f, i);
   if (q.form.material === "glass") {
-    shardOf(ctx, q, i, lean);
+    glassBladeFaces(ctx, q, i, lean);
     if (f.hurt > 0.04) chips(ctx, q, i, f.hurt);
   } else sawTooth(ctx, q, i, lean);
 }
@@ -197,7 +204,7 @@ function socket(ctx: Ctx, f: Figure): void {
   disc(ctx, 0, 0, EYE * 1.17);
   ctx.fillStyle = css(f.hot ? RED : mix(skin, INK, 0.45));
   ctx.fill();
-  glare(ctx, f.look, EYE, skin, f.hot);
+  drawEye(ctx, f.look, EYE, skin, f.hot);
   if (f.form.material === "glass" && !f.hot) {
     ctx.strokeStyle = css(mix(RED, BLOOD, 0.35));
     ctx.lineWidth = 1.8;
@@ -216,7 +223,7 @@ interface Showing {
   spin?: number;
   /** How far each of his points has come out, 0 to 1. All the way, unless you say. */
   len?: (i: number) => number;
-  look?: Partial<Look>;
+  look?: Partial<EyeLook>;
   gone?: number;
   hurt?: number;
   clear?: RGB;

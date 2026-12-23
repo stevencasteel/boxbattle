@@ -1,11 +1,12 @@
+/** Somebody has come home. */
+
 import { cut } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
-import { ink, over } from "@/art/paper/ink";
+import { ink, inkOver } from "@/art/paper/ink";
 import { part, sinceStruck, type Kit, type Piece } from "./kit";
 import { BONE, css, mix } from "@/game/palette";
 import { L, R, SIZE } from "@/game/tuning";
 
-/** Somebody has come home. */
 export function windows(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   for (const p of ps) {
@@ -32,7 +33,7 @@ export function windows(k: Kit, ps: readonly Piece[]): void {
     );
     ctx.beginPath();
     ctx.rect(p.x, top, w / 2, SIZE);
-    over(ctx, "shade", 0.45 * k.hatch);
+    inkOver(ctx, "shade", 0.45 * k.hatch);
     // Tiles on the roof of it.
     ctx.beginPath();
     cut(

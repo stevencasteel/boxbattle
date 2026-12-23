@@ -1,9 +1,11 @@
+/** The first corner: the hall he built, with home still to be seen out of the windows. */
+
 import { blob, box, cut, gouge } from "@/art/paper/edges";
 import { column, drape, house, lancet } from "@/art/scenery/cutouts/buildings";
-import { DROP, LEVEL, card, inside, marks } from "@/art/scenery/cutouts/card";
+import { DOWN, ALONG, card, inside, gougeMarks } from "@/art/scenery/cutouts/card";
 import { ridge, tree } from "@/art/scenery/cutouts/land";
-import { taken, tally } from "@/art/scenery/cutouts/signs";
-import { corner } from "@/art/scenery/cutouts/weather";
+import { squareHole, tally } from "@/art/scenery/cutouts/signs";
+import { darkCorner } from "@/art/scenery/cutouts/weather";
 import { hung, nailed } from "@/art/scenery/hanging/onStrings";
 import { framed, tassel } from "@/art/scenery/hanging/shapes";
 import { type Place } from "@/art/scenery/place";
@@ -11,7 +13,6 @@ import { TAU } from "@/engine/math";
 import { css } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
 
-/** The first corner: the hall he built, with home still to be seen out of the windows. */
 export const hall: Place = {
   air: 0.9,
   wrap: null,
@@ -30,7 +31,7 @@ export const hall: Place = {
       cut(q, box(-40, -40, 1080, 1120), 0, 1);
       blob(q, SUN.x, SUN.y, 196, 3, 5);
       for (let i = 0; i < 4; i++) lancet(q, 488 + i * 122, 130 + (i % 2) * 34, 74, 390 - (i % 2) * 34);
-      taken(q, 892, 640, 44, 0.05);
+      squareHole(q, 892, 640, 44, 0.05);
     };
     card(q, wall, c.body, 26);
     inside(q, wall, () => {
@@ -44,7 +45,7 @@ export const hall: Place = {
         }
         q.fill();
       }
-      marks(q, r, [0, 0, 1000, 1000], 200, c.lit, 0.2, (x, y) => Math.atan2(y - SUN.y, x - SUN.x) + Math.PI / 2, 30, 2);
+      gougeMarks(q, r, [0, 0, 1000, 1000], 200, c.lit, 0.2, (x, y) => Math.atan2(y - SUN.y, x - SUN.x) + Math.PI / 2, 30, 2);
     });
     tally(q, c, 268, 600, 5, 34);
     // The bars of the round window.
@@ -83,7 +84,7 @@ export const hall: Place = {
       for (let x = 116; x < 890; x += 97) lancet(q, x, 836, 58, 60);
     };
     card(q, base, c.body, 16);
-    inside(q, base, () => marks(q, r, [0, 808, 1000, 10], 60, c.lit, 0.6, LEVEL, 50, 2));
+    inside(q, base, () => gougeMarks(q, r, [0, 808, 1000, 10], 60, c.lit, 0.6, ALONG, 50, 2));
   },
   near(q, c, r) {
     drape(q, r, c, 0, 0, 128, 1040, 1);
@@ -101,14 +102,14 @@ export const hall: Place = {
         q.closePath();
       };
       card(q, scallop, c.body, 16);
-      inside(q, scallop, () => marks(q, r, [x, 0, 120, 80], 14, i % 2 ? c.lit : c.dim, 0.5, DROP, 50, 4));
+      inside(q, scallop, () => gougeMarks(q, r, [x, 0, 120, 80], 14, i % 2 ? c.lit : c.dim, 0.5, DOWN, 50, 4));
     }
     drape(q, r, c, 0, 40, 74, 520, 1);
     drape(q, r, c, 1000, 40, 74, 520, -1);
   },
   close(q, c) {
-    corner(q, c, 0, 0, 170, 280);
-    corner(q, c, 1000, 0, -170, 280);
+    darkCorner(q, c, 0, 0, 170, 280);
+    darkCorner(q, c, 1000, 0, -170, 280);
   },
   hanging: () => [
     nailed("far", 372, 560, framed(92, "turned"), 0.05),

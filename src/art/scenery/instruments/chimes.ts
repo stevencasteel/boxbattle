@@ -1,11 +1,12 @@
+/** Tubes on a rail. */
+
 import { box, cut } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
-import { over } from "@/art/paper/ink";
+import { inkOver } from "@/art/paper/ink";
 import { paint, part, ring, shine, type Kit, type Piece } from "./kit";
 import { BONE, css, mix } from "@/game/palette";
 import { L, R } from "@/game/tuning";
 
-/** Tubes on a rail. */
 export function chimes(k: Kit, ps: readonly Piece[]): void {
   const { ctx } = k;
   const drop = (1 - ps[0].t) * 700;
@@ -13,7 +14,7 @@ export function chimes(k: Kit, ps: readonly Piece[]): void {
   part(k, () => cut(ctx, box(L - 20, 108 - drop, R - L + 40, 24), 2.4, 6), k.body);
   ctx.beginPath();
   ctx.rect(L, 120 - drop, R - L, 12);
-  over(ctx, "shade", 0.6 * k.hatch);
+  inkOver(ctx, "shade", 0.6 * k.hatch);
   for (const p of ps) {
     const w = Math.min(58, ((R - L) / p.n) * 0.52);
     const len = p.y - 110;
@@ -53,7 +54,7 @@ export function chimes(k: Kit, ps: readonly Piece[]): void {
     shine(ctx, -w * 0.28, 66, len - 60, w * 0.075, mix(c, BONE, 0.42), p.i);
     ctx.beginPath();
     ctx.rect(w * 0.08, 30, w, len + 20);
-    over(ctx, "shade", 0.5 * k.hatch);
+    inkOver(ctx, "shade", 0.5 * k.hatch);
     for (const y of [48, len - 4]) {
       ctx.fillStyle = css(mix(k.dim, k.hue, p.on * 0.7), 0.8);
       ctx.fillRect(-w, y, w * 2, 7);
