@@ -171,7 +171,7 @@ export const MANNERS: readonly Manner[] = [
   {
     opening: 0.8,
     spent: 0.5,
-    rest: 1.8,
+    rest: 2.2,
     wobble: 0,
     lurch: 0,
     still: true,

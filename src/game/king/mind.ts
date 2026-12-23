@@ -87,6 +87,7 @@ export class Mind {
     const { k } = this;
     const { player: p, speech } = k.g;
     const attack = ATTACKS.find((a) => a.name === move)!;
+    k.movement.leave();
     // How near he ever got.
     let near = 999;
     for (const s = attack.run(k); !s.next().done; ) {
@@ -105,8 +106,10 @@ export class Mind {
     const { player: p, shield, dice } = k.g;
     // With nothing between him and you he would rather not stand about.
     if (shield.exposed) s *= 0.75;
-    const open = spots.filter(([x]) => Math.abs(x - k.toX) > 60 && Math.abs(x - p.x) > 110);
-    [k.toX, k.toY] = open.length ? open[Math.floor(dice.roll() * open.length)] : (spots[1] ?? spots[0]);
+    if (!k.movement.circle()) {
+      const open = spots.filter(([x]) => Math.abs(x - k.toX) > 60 && Math.abs(x - p.x) > 110);
+      [k.toX, k.toY] = open.length ? open[Math.floor(dice.roll() * open.length)] : (spots[1] ?? spots[0]);
+    }
     k.untilWarning = s / k.tempo;
     yield* wait(s / k.tempo);
   }

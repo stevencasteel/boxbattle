@@ -98,6 +98,7 @@ export class King {
     this.untilWarning = 0;
     this.crooked.clear();
     this.mind.clear();
+    this.movement.clear();
     this.face.clear();
     this.quiet();
   }
@@ -133,6 +134,7 @@ export class King {
   /** Stop everything he was doing. */
   quiet(): void {
     this.mind.stop();
+    this.movement.leave();
     this.warning = null;
     this.pipes.length = 0;
     this.settle();
@@ -186,8 +188,8 @@ export class King {
 
   private *reel(s: number): Script {
     const { body, manner } = this;
-    // Low enough to get at.
-    this.toY = manner.sags ? 795 : Math.min(620, Math.max(this.toY, 480));
+    // Low enough to get at. If he was going round, he drops to the far end of it, and hangs there.
+    if (!this.g.shield.exposed || !this.movement.circle(true)) this.toY = manner.sags ? 795 : Math.min(620, Math.max(this.toY, 480));
     if (manner.sags) body.sag();
     for (let t = 0; t < s; t += DT) {
       body.spinSpeed *= 0.965;
@@ -231,7 +233,7 @@ export class King {
     this.settle();
     // Up out of the way, to be furious in private.
     const { spots } = movement;
-    [this.toX, this.toY] = spots[Math.floor(g.dice.roll() * spots.length)];
+    if (!movement.circle()) [this.toX, this.toY] = spots[Math.floor(g.dice.roll() * spots.length)];
     yield* wait(1.3);
   }
 

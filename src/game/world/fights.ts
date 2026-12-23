@@ -4,6 +4,7 @@ import { THEMES, type Theme } from "@/game/palette";
 import type { Mood } from "@/audio/score";
 import { FLOOR, laneX } from "@/game/tuning";
 import type { Move } from "@/game/king/attacks/list";
+import type { Orbits } from "@/game/king/orbit";
 import { shield, type At, type Kind, type Ward } from "./wards";
 
 /**
@@ -38,6 +39,8 @@ export interface Fight {
   /** Where he keeps out of the way behind a shield; and where he comes within reach without one. */
   aloof: readonly At[];
   spots: readonly At[];
+  /** Round the sun instead, unless he is getting away from you. */
+  orbit?: Orbits;
   mood: Mood;
   theme: Theme;
 }
@@ -284,6 +287,11 @@ export const FIGHTS: readonly Fight[] = [
       [500, 640],
       [laneX(5.4), 560],
     ],
+    orbit: {
+      shut: { far: [216, 84], side: [0, -112], e: 1 / 3 },
+      open: { far: [264, 408], side: [125, 0], e: 1 / 2 },
+      lap: 8.5,
+    },
     mood: "threeC",
     theme: THEMES.threeC,
   },
