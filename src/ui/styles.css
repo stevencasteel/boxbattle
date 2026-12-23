@@ -217,6 +217,7 @@ kbd:nth-of-type(even) {
 /* No room to hang it. */
 @media (max-height: 580px) {
   .panel {
+    padding: 16px 34px;
     max-height: 100%;
     overflow: auto;
     background: var(--bone);
@@ -576,6 +577,13 @@ input[type="range"]::-moz-range-thumb {
   background: currentColor;
 }
 
+/* A phone has no keys to choose between. */
+@media (max-width: 600px), (max-height: 580px) {
+  .touch .binds {
+    display: none;
+  }
+}
+
 /* Upright: the square on top, thumbs below. */
 @media (max-aspect-ratio: 88/100) {
   main.touch {
@@ -613,6 +621,18 @@ input[type="range"]::-moz-range-thumb {
   .touch .pause-button {
     top: calc(100vw + env(safe-area-inset-top) + 4px);
     color: var(--bone);
+  }
+}
+
+/* Taller than the window it hangs in, but there is all this room underneath. */
+@media (max-aspect-ratio: 88/100) and (max-width: 600px) {
+  .stage:has(.panel) {
+    overflow: visible;
+    z-index: 3;
+  }
+  .panel {
+    inset: 12px 0 auto;
+    max-height: calc(100dvh - 24px);
   }
 }
 

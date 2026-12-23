@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 1:27:37 AM
+ [SYSTEM] Generated: 12/23/2026, 1:30:42 AM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -18118,8 +18118,9 @@ const thicket: Place = {
     briar(q, r, c, 1030, 90, 2.9, 420, 40, 3.4);
   },
   front(q, c, r) {
-    briar(q, r, c, -30, 330, -0.85, 420, 46, 2.8);
-    briar(q, r, c, 1030, 330, -2.3, 420, 46, -2.8);
+    // No farther in than where nobody has any business: these are in front of his warnings.
+    briar(q, r, c, -34, 300, -1.02, 270, 40, 3);
+    briar(q, r, c, 1034, 300, -2.12, 270, 40, -3);
   },
   close(q, c) {
     corner(q, c, 0, 0, 200, 220);
@@ -22373,6 +22374,7 @@ kbd:nth-of-type(even) {
 /* No room to hang it. */
 @media (max-height: 580px) {
   .panel {
+    padding: 16px 34px;
     max-height: 100%;
     overflow: auto;
     background: var(--bone);
@@ -22732,6 +22734,13 @@ input[type="range"]::-moz-range-thumb {
   background: currentColor;
 }
 
+/* A phone has no keys to choose between. */
+@media (max-width: 600px), (max-height: 580px) {
+  .touch .binds {
+    display: none;
+  }
+}
+
 /* Upright: the square on top, thumbs below. */
 @media (max-aspect-ratio: 88/100) {
   main.touch {
@@ -22769,6 +22778,18 @@ input[type="range"]::-moz-range-thumb {
   .touch .pause-button {
     top: calc(100vw + env(safe-area-inset-top) + 4px);
     color: var(--bone);
+  }
+}
+
+/* Taller than the window it hangs in, but there is all this room underneath. */
+@media (max-aspect-ratio: 88/100) and (max-width: 600px) {
+  .stage:has(.panel) {
+    overflow: visible;
+    z-index: 3;
+  }
+  .panel {
+    inset: 12px 0 auto;
+    max-height: calc(100dvh - 24px);
   }
 }
 

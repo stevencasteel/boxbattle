@@ -695,8 +695,9 @@ const thicket: Place = {
     briar(q, r, c, 1030, 90, 2.9, 420, 40, 3.4);
   },
   front(q, c, r) {
-    briar(q, r, c, -30, 330, -0.85, 420, 46, 2.8);
-    briar(q, r, c, 1030, 330, -2.3, 420, 46, -2.8);
+    // No farther in than where nobody has any business: these are in front of his warnings.
+    briar(q, r, c, -34, 300, -1.02, 270, 40, 3);
+    briar(q, r, c, 1034, 300, -2.12, 270, 40, -3);
   },
   close(q, c) {
     corner(q, c, 0, 0, 200, 220);
