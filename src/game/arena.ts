@@ -602,7 +602,7 @@ this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
     h.sqV += (-330 * h.sq - 13 * h.sqV) * dt;
     h.sq += h.sqV * dt;
     if (h.on) {
-      if (!b.to && b.born >= 1) h.down = Math.min(1, h.down + dt * 2.2);
+      if (b.born > 0.5) h.down = Math.min(1, h.down + dt * 2.2);
       h.av += (-170 * h.a - 9 * h.av) * dt;
     } else {
       // Its thread takes it up, once it has had its moment.
