@@ -147,5 +147,7 @@ export class Speech {
     this.muttered.add(owed.key);
     this.hushed = 0;
     this.word = this.strip(MUTTERS[owed.key], g.road ? 500 : Math.max(230, Math.min(770, king.tx)), 82, 30, 2.4, 0.3);
+    // A shade flatter than its size would make it: he keeps clear of these, and this is where he is used to them.
+    this.word.hh = 22;
   }
 }
