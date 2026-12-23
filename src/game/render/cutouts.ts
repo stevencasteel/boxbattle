@@ -442,13 +442,13 @@ export function points(q: Ctx, x: number, y: number, R: number, n: number, a = -
 
 /** Somebody has been counting: in fives, and he has never needed more than eleven. */
 export function tally(q: Ctx, c: Tones, x: number, y: number, n: number, h = 30): void {
-  q.fillStyle = css(c.lit, 0.9);
+  q.fillStyle = css(mix(c.lit, c.glow, 0.4), 0.9);
   q.beginPath();
   for (let i = 0; i < n; i++) {
     const [g, k] = [Math.floor(i / 5), i % 5];
     const gx = x + g * h * 1.6;
-    if (k < 4) gouge(q, gx + k * h * 0.26, y + wander(i * 3 + x) * 3, Math.PI / 2 + wander(i + x) * 0.1, h, 3, 1);
-    else gouge(q, gx - h * 0.2, y + h * 0.76, -0.5, h * 1.36, 3, 1);
+    if (k < 4) gouge(q, gx + k * h * 0.26, y + wander(i * 3 + x) * 3, Math.PI / 2 + wander(i + x) * 0.1, h, 4.4, 1);
+    else gouge(q, gx - h * 0.2, y + h * 0.76, -0.5, h * 1.36, 4.4, 1);
   }
   q.fill();
 }
@@ -469,12 +469,15 @@ export function growth(q: Ctx, c: Tones, x: number, y: number, step: number, to:
   }
 }
 
+/** Round the outside of six squares, all joined: as wide as three and as long as four. */
+export const NET = [[-0.5, 0], [0.5, 0], [0.5, 2], [1.5, 2], [1.5, 3], [0.5, 3], [0.5, 4], [-0.5, 4], [-0.5, 2], [-1.5, 2], [-1.5, 1], [-0.5, 1]] as const;
+
 /** Six squares, all joined. Nobody has said what it is for. */
 export function net(q: Ctx, c: Tones, x: number, y: number, s: number, a: number): void {
   q.save();
   q.translate(x, y);
   q.rotate(a);
-  const trace = () => cut(q, [[-s / 2, -s * 2], [s / 2, -s * 2], [s / 2, -s], [s * 1.5, -s], [s * 1.5, 0], [s / 2, 0], [s / 2, s * 2], [-s / 2, s * 2], [-s / 2, 0], [-s * 1.5, 0], [-s * 1.5, -s], [-s / 2, -s]], 1, x, 18);
+  const trace = () => cut(q, NET.map(([u, v]) => [u * s, (v - 2) * s] as const), 1, x, 18);
   card(q, trace, mix(c.body, c.lit, 0.4), 8);
   q.strokeStyle = css(c.dim, 0.8);
   q.lineWidth = 1.6;

@@ -28,6 +28,8 @@ export interface Place extends Record<Depth, Paint> {
   wrap: "x" | "y" | null;
   /** Anything the wind is taking along by itself, in units a second. */
   drift?: Partial<Record<Depth, number>>;
+  /** Turned to and fro about the middle, by this much. */
+  rock?: Partial<Record<Depth, number>>;
   marks?: readonly Mark[];
 }
 
@@ -76,11 +78,7 @@ const meadow: Place = {
       reeds(q, r, c, x, x + 26, f(x) + 8, 30);
     }
   },
-  front(q, c, r) {
-    for (let i = 0; i < 5; i++) vine(q, r, c, 700 + i * 66 + r() * 20, 20, 60 + r() * 90, 30);
-    vine(q, r, c, 80, 20, 90, 28);
-    vine(q, r, c, 140, 20, 56, 26);
-  },
+  front: nothing,
   close: nothing,
   marks: [
     {
@@ -131,7 +129,7 @@ const hall: Place = {
       }
       marks(q, r, [0, 0, 1000, 1000], 200, c.lit, 0.2, (x, y) => Math.atan2(y - SUN.y, x - SUN.x) + Math.PI / 2, 30, 2);
     });
-    tally(q, c, 446, 566, 5, 34);
+    tally(q, c, 268, 600, 5, 34);
     // The bars of the round window.
     q.strokeStyle = css(c.body);
     q.lineWidth = 12;
@@ -227,7 +225,7 @@ const PUFFS: Paint = (q, c) => {
 };
 /** All the weather that hangs in the way. It is pale, because you have to see through it. */
 const banks = (...at: readonly (readonly [number, number, number, number])[]): Paint => (q, c, r) => {
-  const pale = paler(c, 0.24);
+  const pale = paler(c, 0.34);
   for (const [x, y, w, h] of at) {
     q.strokeStyle = css(pale.lit, 0.5);
     q.lineWidth = 1.6;
@@ -293,7 +291,7 @@ const climb: Place = {
         card(q, shop, mix(c.body, c.dim, 0.35), 14);
         inside(q, shop, () => round(q, r, c, 46, 80, 208, 190));
         card(q, () => cut(q, [[30, 84], [60, 30], [240, 30], [270, 84]], 2, 6), c.dim, 8);
-        q.fillStyle = css(c.glow, 0.75);
+        q.fillStyle = css(c.glow, 0.34);
         q.fillRect(66, 132, 116, 78);
         q.fillStyle = css(c.dim);
         for (const [i, n] of [3, 5, 7].entries()) {
@@ -454,11 +452,6 @@ const loft: Place = {
   close(q, c) {
     corner(q, c, 0, 0, 200, 260);
     corner(q, c, 1000, 0, -200, 260);
-    q.fillStyle = css(c.body);
-    q.beginPath();
-    blob(q, 0, 1010, 90, 6, 3);
-    blob(q, 1010, 1000, 80, 6, 5);
-    q.fill();
   },
 };
 
@@ -520,8 +513,8 @@ const roofs: Place = {
   },
   front: nothing,
   close(q, c) {
-    corner(q, c, 0, 1010, 190, -230);
-    corner(q, c, 1000, 1010, -190, -230);
+    corner(q, c, 0, 1010, 90, -330);
+    corner(q, c, 1000, 1010, -90, -330);
     corner(q, c, 0, 0, 160, 150);
   },
 };
@@ -659,7 +652,7 @@ const street: Place = {
         card(q, shop, c.body, 14);
         inside(q, shop, () => round(q, r, c, 50, 110, 250, 240));
         card(q, () => cut(q, [[26, 114], [66, 50], [284, 50], [324, 114]], 2, 6), c.dim, 8);
-        q.fillStyle = css(c.glow, 0.5);
+        q.fillStyle = css(c.glow, 0.24);
         q.fillRect(74, 170, 136, 92);
         q.fillStyle = css(c.dim);
         for (const [i, n] of [4, 7, 11].entries()) {
@@ -698,8 +691,8 @@ const thicket: Place = {
     ridge(q, r, c, 900, 16, 4.4, 10);
   },
   near(q, c, r) {
-    briar(q, r, c, -50, 900, -1.4, 620, 60, 3.2);
-    briar(q, r, c, 1050, 930, -1.75, 620, 60, -3.1);
+    briar(q, r, c, -26, 1010, -1.72, 760, 62, 1.3);
+    briar(q, r, c, 1026, 1010, -1.42, 760, 62, -1.3);
     briar(q, r, c, -30, 120, 0.2, 420, 40, -3.2);
     briar(q, r, c, 1030, 90, 2.9, 420, 40, 3.4);
   },
@@ -784,6 +777,7 @@ const holed = (n: number, R: number, a: number, worn = 90): Paint => (q, c, r) =
 /** And the same again with nothing left in it: only him, and him, and him, all the way in. */
 const nowhere: Place = {
   wrap: null,
+  rock: { deep: 0.03, far: -0.026, mid: 0.018 },
   deep: holed(22, 236, 0.1),
   far: holed(11, 370, -Math.PI / 2),
   mid: holed(7, 520, -Math.PI / 2 + 0.2, 60),

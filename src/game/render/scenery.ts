@@ -23,8 +23,8 @@ const DRIFT: Record<Depth, number> = { deep: 0, far: 2, mid: 4, near: 6, front: 
 /** And how far it slides as you cross the room, when the window can't. */
 const LEAN: Record<Depth, number> = { deep: 1, far: 3, mid: 6, near: 10, front: 15, close: 21 };
 /** Seconds after the page is turned that each begins to stand up, and how long it takes. */
-const RISE: Record<Depth, number> = { deep: 0, far: 0.06, mid: 0.14, near: 0.23, front: 0.31, close: 0.36 };
-const UNFOLD = 0.55;
+const RISE: Record<Depth, number> = { deep: 0.06, far: 0.13, mid: 0.23, near: 0.33, front: 0.4, close: 0.42 };
+const UNFOLD = 0.52;
 /** The farthest and the closest are out of focus, and so don't need printing very finely. */
 const GRAIN: Record<Depth, number> = { deep: 0.6, far: 1, mid: 1, near: 1, front: 1, close: 0.17 };
 /** Printed a little below the bottom of the window, for when it shakes. */
@@ -35,7 +35,7 @@ const BLACK: RGB = [0, 0, 0];
 
 /** How much light there still is in the air. Less at every corner, and it comes back on the way down. */
 const AIR = new Map<Theme, number>([
-  [THEMES.one, 0.8],
+  [THEMES.one, 0.9],
   [THEMES.up, 0.9],
   [THEMES.upB, 0.82],
   [THEMES.upC, 0.72],
@@ -43,9 +43,9 @@ const AIR = new Map<Theme, number>([
   [THEMES.twoB, 0.7],
   [THEMES.right, 0.72],
   [THEMES.rightB, 0.66],
-  [THEMES.three, 0.62],
-  [THEMES.threeB, 0.6],
-  [THEMES.threeC, 0.5],
+  [THEMES.three, 0.7],
+  [THEMES.threeB, 0.7],
+  [THEMES.threeC, 1.6],
   [THEMES.down, 0.55],
   [THEMES.downB, 0.5],
 ]);
@@ -59,11 +59,11 @@ export function tones(th: Theme, depth: Depth): Tones {
   const body = day
     ? mix(mix(th.field, th.slab, { deep: 0.12, far: 0.24, mid: 0.42, near: 0.62, front: 0.95, close: 1 }[depth]), th.tint, { deep: 0.34, far: 0.24, mid: 0.1, near: 0, front: 0, close: 0 }[depth])
     : {
-        deep: mix(mix(th.field, th.haze, 0.42 * air), th.tint, 0.1),
-        far: mix(mix(th.field, th.haze, 0.2 * air), th.tint, 0.08),
+        deep: mix(mix(th.field, th.haze, 0.5 * air), th.tint, 0.1),
+        far: mix(mix(th.field, th.haze, 0.22 * air), th.tint, 0.09),
         mid: mix(th.field, th.wall, 0.4),
         near: mix(th.wall, th.field, 0.14),
-        front: mix(th.wall, BLACK, 0.5),
+        front: mix(th.wall, BLACK, 0.36),
         close: mix(th.wall, BLACK, 0.66),
       }[depth];
   // The farther away, the less there is to choose between its light side and its dark.
@@ -84,7 +84,7 @@ function sky(th: Theme): HTMLCanvasElement {
   q.scale(scale, scale);
   const r = rng(41);
   const day = isDay(th);
-  const deep = day ? mix(th.field, th.tint, 0.3) : mix(th.field, th.haze, 0.5 * airOf(th));
+  const deep = day ? mix(th.field, th.tint, 0.3) : mix(th.field, th.haze, 0.62 * airOf(th));
   q.fillStyle = css(deep);
   q.fillRect(0, 0, SIZE, SIZE);
   const rings = 8;
@@ -130,7 +130,7 @@ function sky(th: Theme): HTMLCanvasElement {
 /** Mist: every sheet is paler towards its foot, so that the one in front of it always has something to stand against. */
 const MIST: Record<Depth, number> = { deep: 0.55, far: 0.5, mid: 0.34, near: 0, front: 0, close: 0 };
 /** How strongly the edges that face the sun catch it. */
-const RIM: Record<Depth, number> = { deep: 0.22, far: 0.4, mid: 0.6, near: 0.55, front: 0.26, close: 0 };
+const RIM: Record<Depth, number> = { deep: 0.22, far: 0.4, mid: 0.6, near: 0.55, front: 0.4, close: 0 };
 
 /** A thin line of light along every edge on the side the sun is. */
 function rim(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number): void {
@@ -344,7 +344,7 @@ export interface Look {
 function upright(th: Theme, depth: Depth, v: Look): number {
   // At home the light just changes. There is nothing left to show anybody.
   if (isDay(th) && !v.leaving && PLACES.get(th)!.wrap === "x") return 1;
-  if (v.leaving) return 1 - 0.7 * clamp((v.up - 0.2 + RISE[depth] * 0.5) / 0.8) ** 2;
+  if (v.leaving) return 1 - clamp((v.up - 0.1 + RISE[depth] * 0.5) / 0.9) ** 2;
   const t = (v.up - RISE[depth]) / UNFOLD;
   return t >= 1 ? 1 : t <= 0 ? 0 : overshoot(t);
 }
@@ -357,10 +357,18 @@ export function onto(ctx: Ctx, th: Theme, depth: Depth, v: Look): boolean {
   const s = upright(th, depth, v);
   if (s <= 0.01) return false;
   if (s !== 1) {
-    // Hinged along the bottom of the page, and nearer to you the flatter it lies.
-    ctx.translate(500, SIZE);
-    ctx.scale(1 + (1 - s) * 0.16, s);
-    ctx.translate(-500, -SIZE);
+    // Hinged along the bottom of the page, or the top if it is what you are looking through; and nearer to you
+    // the flatter it lies.
+    const hinge = SPEED[depth] > 1 ? 0 : SIZE;
+    ctx.translate(500, hinge);
+    ctx.scale(1 + (1 - s) * 0.22, s);
+    ctx.translate(-500, -hinge);
+  }
+  const rock = PLACES.get(th)!.rock?.[depth];
+  if (rock) {
+    ctx.translate(500, 440);
+    ctx.rotate(Math.sin(v.time * 0.31 + SPEED[depth] * 4) * rock);
+    ctx.translate(-500, -440);
   }
   ctx.translate(snap(sway - v.sx * still - v.nx * LEAN[depth]), snap(-v.sy * still - v.ny * LEAN[depth] * 0.4));
   return true;
@@ -380,18 +388,34 @@ function stamp(ctx: Ctx, { img, parts }: Print, x: number, y: number, bent: bool
   }
 }
 
+/** Where in its thousand units a sheet has got to, as a place at or just before the edge of the window. */
+const round = (o: number) => -(snap(((-o % SIZE) + SIZE) % SIZE) % SIZE);
+/** How far it has gone by. */
+export function along(th: Theme, depth: Depth, v: Look): [number, number] {
+  const { wrap } = PLACES.get(th)!;
+  return [wrap === "x" ? round(-(v.cx + v.ox) * SPEED[depth]) : 0, wrap === "y" ? round(-(v.cy + v.oy) * SPEED[depth]) : 0];
+}
+
 export function drawSheet(ctx: Ctx, th: Theme, depth: Depth, v: Look): void {
   const place = PLACES.get(th)!;
   if (place[depth] === nothing && !place.marks) return;
   ctx.save();
   if (onto(ctx, th, depth, v)) {
-    const bent = upright(th, depth, v) !== 1;
+    const s = upright(th, depth, v);
+    const bent = !!place.rock || s !== 1;
+    if (s < 1 && SPEED[depth] < 1) {
+      // Its shadow, on whatever is already standing behind it.
+      const g = ctx.createLinearGradient(0, SIZE, 0, -200);
+      g.addColorStop(0, `rgb(0 0 0 / ${(1 - s) * (isDay(th) ? 0.24 : 0.6)})`);
+      g.addColorStop(1, "rgb(0 0 0 / 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(-100, -200, SIZE + 200, SIZE + 240);
+    }
     const print = get(th, depth);
     const [across, down] = joins(place, depth);
-    const p = SPEED[depth];
-    const round = (o: number) => snap(((o % SIZE) + SIZE) % SIZE) % SIZE;
-    const x = across ? -round((place.wrap === "x" ? (v.cx + v.ox) * p : 0) + (place.drift?.[depth] ?? 0) * v.time) : 0;
-    const y = down ? -round((v.cy + v.oy) * p) : 0;
+    const [gx, gy] = along(th, depth, v);
+    const x = across ? round(gx - (place.drift?.[depth] ?? 0) * v.time) : 0;
+    const y = down ? round(gy) : 0;
     for (const dx of across ? [x, x + SIZE] : [x]) for (const dy of down ? [y, y + SIZE] : [y]) stamp(ctx, print, dx, dy, bent);
     if (v.long) landmarks(ctx, th, place, depth, v);
   }

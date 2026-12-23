@@ -418,6 +418,8 @@ export class Game {
     this.wipe = { x: x - this.cam.x, y: y - this.cam.y, r: 0, from: this.theme };
     this.theme = to;
     this.staged = 0;
+    // Home doesn't leap out at anybody.
+    if (to !== THEMES.light) audio.popup();
   }
 
   private snapTheme(to: Theme): void {
@@ -602,6 +604,11 @@ export class Game {
       }
       this.joltV[i] += (-300 * this.jolt[i] - 9 * this.joltV[i]) * DT;
       this.jolt[i] += this.joltV[i] * DT;
+    }
+    // And the draught of it, up off the floor and out to both sides.
+    for (const q of this.quakes) {
+      if (q.t > 0) continue;
+      for (const way of [-1, 1]) this.air.push(q.x + this.cam.x + way * 60, 820 + this.cam.y, way * 1000 * q.amp, -500 * q.amp, 900);
     }
   }
 
