@@ -164,8 +164,11 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
 
   if (hurts) g.duel.wound(flying ? FIGHT.air : FIGHT.ground, out);
   if (done) {
-    if (fighting) g.shield.breaking = true;
-    else if (lock?.opens) unlock(g, lock);
+    // The last of them hears it at once, so that he is open as soon as the light gets there.
+    if (fighting) {
+      g.shield.breaking = true;
+      for (const q of lit) g.shield.answer(q.i);
+    } else if (lock?.opens) unlock(g, lock);
     else melody.shine();
   }
   if (bells.length) g.knock(bells);

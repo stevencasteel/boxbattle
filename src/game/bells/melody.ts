@@ -68,9 +68,18 @@ export class Melody {
 
   /** The bells there is still something to be had from: all of them, or of a tune only the next. */
   get wanted(): Bell[] {
-    const { arena, tune } = this.g;
-    const { due } = tune;
-    return arena.bells.filter((b) => b.of === "here" && !b.going && (!b.nth || b === due) && b.marks.some((i) => !this.lit.includes(i)));
+    return this.g.arena.bells.filter((b) => this.wants(b));
+  }
+
+  /** Is there still something to be had from this one? */
+  wants(b: Bell): boolean {
+    return b.of === "here" && !b.going && (!b.nth || b === this.g.tune.due) && b.marks.some((i) => !this.lit.includes(i));
+  }
+
+  /** Which note of the way up piece `i` was given: that of the bell that lit it. */
+  toneOf(i: number): number {
+    const b = this.g.arena.bells.find((q) => q.marks.includes(i));
+    return b && b.tone >= 0 ? b.tone : Math.max(0, this.lit.indexOf(i));
   }
 
   /** Something new to fill, unless it is what is there already. */

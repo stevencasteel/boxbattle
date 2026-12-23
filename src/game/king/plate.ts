@@ -4,6 +4,8 @@ import { FLOOR, L, R } from "@/game/tuning";
 
 /** The middle of one, lying flat. */
 const LAID = FLOOR - 9;
+/** Seconds one rings with the note of its bell before it goes. */
+const SHIVER = 0.11;
 
 /** One plate of the king's shield, and where it has got to. Plate `i` goes with note `i` of the melody: see shield.ts. */
 export class Plate {
@@ -20,15 +22,38 @@ export class Plate {
   creep = 0;
   /** Shivering, because it is about to go. */
   rattle = 0;
+  /** How hard it is ringing with the note of its own bell, 0 to 1: up until it goes, and then dying away. */
+  ringing = 0;
+  /** Is it on its way to going? */
+  private answering = false;
+  /** How much it stirs because you are beside the bell that would have it off, 0 to 1. */
+  stir = 0;
   /** Seconds since it last got home. */
   since = 9;
 
   /** `on`: round him, where it belongs. */
   constructor(public on: boolean) {}
 
+  /** Its own note, from across the room. */
+  answer(): void {
+    this.answering = this.on;
+  }
+
+  /** It never came to anything. */
+  calm(): void {
+    this.answering = false;
+  }
+
+  /** `near` is how near you are to its bell. Whether it has rung itself to pieces. */
+  tremble(near: number): boolean {
+    this.stir += (near - this.stir) * (1 - Math.exp(-10 * DT));
+    this.ringing = this.answering ? Math.min(1, this.ringing + DT / SHIVER) : Math.max(0, this.ringing - DT * 3);
+    return this.answering && this.ringing >= 1;
+  }
+
   /** Off, from here, this way and this fast. `lies` is whether you can see where it goes. */
   knockOff([x, y]: readonly [number, number], a: number, out: number, speed: number, lies: boolean): void {
-    this.on = false;
+    this.on = this.answering = false;
     this.x = x;
     this.y = y;
     this.a = a;

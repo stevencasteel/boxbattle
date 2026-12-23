@@ -107,22 +107,31 @@ export class Duel {
     melody.updateBand();
   }
 
-  /** The light of a bell has got to him. */
+  /** The light of a bell has got to him, and to the plate that is tuned to it. */
   chip(i: number, x: number, y: number): void {
-    const { king, fx, melody, lights, scene, shield } = this.g;
+    const { king, melody, lights, scene, shield } = this.g;
     if (scene !== "fight" || shield.exposed || !melody.lit.includes(i)) return;
     const a = Math.atan2(king.y - y, king.x - x);
-    shield.knock(i);
-    fx.burst(x, y, 7, melody.ward.hue, 340, a + Math.PI, 0.9);
-    fx.ring(x, y, 8, 60, BONE, 5, 0.22);
-    audio.shield.losePlate();
     if (shield.breaking) {
+      this.shed(i);
       if (!lights.bound) this.breach();
       return;
     }
+    shield.answer(i);
     king.struck(Math.cos(a), Math.sin(a), 0.5);
     const next = melody.wanted.sort((p, q) => Math.hypot(p.x - king.x, p.y - king.y) - Math.hypot(q.x - king.x, q.y - king.y))[0];
     if (next) king.face.glanceAt(next, 0.9);
+  }
+
+  /** Plate `i` has rung itself off him. */
+  shed(i: number): void {
+    const { king, fx, melody, shield } = this.g;
+    if (!shield.plates[i]?.on) return;
+    const [x, y] = shield.at(i);
+    shield.knock(i);
+    fx.burst(x, y, 7, melody.ward.hue, 340, Math.atan2(y - king.y, x - king.x), 0.9);
+    fx.ring(x, y, 8, 60, BONE, 5, 0.22);
+    audio.shield.losePlate();
   }
 
   /** Every plate but one, knocked off him by something that wasn't you. The last is still yours to do. */
@@ -143,6 +152,8 @@ export class Duel {
     const { fx, king, player: p, melody, instruments, clock, shield } = g;
     const { ward } = melody;
     const { text } = g.backdrop.theme;
+    // Any that were still answering go with it.
+    melody.lit.forEach((i) => this.shed(i));
     shield.breach();
     audio.shield.shatter();
     melody.updateBand();

@@ -23,6 +23,8 @@ export const RIM = 1.6;
 /** Seconds one takes to slide home, and how long it rattles first. */
 const SLIDE = 0.75;
 const RATTLE = 0.9;
+/** How near a bell you are when the plate that it would break begins to stir. */
+const NEAR = 170;
 
 /**
  * His shield: a plate to a bell. A bell knocks one off, and when the last has gone he is open. Their coming home
@@ -162,6 +164,15 @@ export class Shield {
     return [p.x + (x - p.x) * e, p.y + (y - p.y) * e];
   }
 
+  /** Plate `i` hears its bell. A moment later it goes, unless something else has it off sooner. */
+  answer(i: number): void {
+    const p = this.plates[i];
+    if (!p?.on) return;
+    p.answer();
+    const { melody } = this.g;
+    audio.shield.answer(melody.toneOf(i), melody.ward.n, this.at(i)[0]);
+  }
+
   /** Off, and away from whatever hit it; or towards the bell, if that is what had hold of it. */
   knock(i: number): void {
     const p = this.plates[i];
@@ -188,12 +199,28 @@ export class Shield {
   update(): void {
     const { g, cord, exposed } = this;
     this.solid += ((exposed ? 0 : 1) - this.solid) * (1 - Math.exp(-(exposed ? 30 : 9) * DT));
-    this.plates.forEach((p, i) => this.step(p, i));
+    const [due, near] = this.due();
+    this.plates.forEach((p, i) => {
+      if (p.tremble(i === due ? near : 0) && !this.breaking) g.duel.shed(i);
+      this.step(p, i);
+    });
     this.hoist();
     this.facing += turnTo(this.facing, this.toPlayer) * (1 - Math.exp(-6 * DT));
     if (!cord) return;
     cord.taut = Math.max(0, cord.taut - DT * 3);
     cord.strand.step(...this.at(0), DT, g.wind, 1500, this.knot(cord.bell));
+  }
+
+  /** The plate that the bell you are beside would break, and how near you are to that: 0 to 1. */
+  private due(): [number, number] {
+    const { arena, melody, player: p } = this.g;
+    let [due, near] = [-1, 0];
+    if (this.exposed || this.breaking) return [due, near];
+    for (const b of arena.bells) {
+      const d = 1 - Math.hypot(b.x - p.x, b.y - p.y) / NEAR;
+      if (d > near && melody.wants(b)) [due, near] = [b.marks.find((i) => !melody.lit.includes(i))!, d];
+    }
+    return [due, near];
   }
 
   /** While he is open there is only him: the bells go dim and are drawn up a little, and each comes down as its plate goes home. */
@@ -215,7 +242,11 @@ export class Shield {
   private step(p: Plate, i: number): void {
     const { g } = this;
     p.since += DT;
-    if (p.on) return;
+    if (p.on) {
+      // Its bell fell quiet before it had finished answering.
+      if (p.ringing && !g.melody.lit.includes(i)) p.calm();
+      return;
+    }
     if (this.exposed) {
       const left = this.homeIn(i);
       if (left <= 0) {
