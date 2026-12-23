@@ -24,7 +24,7 @@ const DRIFT: Record<Depth, number> = { deep: 0, far: 2, mid: 4, near: 6, front: 
 const LEAN: Record<Depth, number> = { deep: 1, far: 3, mid: 6, near: 10, front: 15, close: 21 };
 /** Seconds after the page is turned that each begins to stand up, and how long it takes. */
 const RISE: Record<Depth, number> = { deep: 0.06, far: 0.13, mid: 0.23, near: 0.33, front: 0.4, close: 0.42 };
-const UNFOLD = 0.52;
+const UNFOLD = 0.6;
 /** The farthest and the closest are out of focus, and so don't need printing very finely. */
 const GRAIN: Record<Depth, number> = { deep: 0.6, far: 1, mid: 1, near: 1, front: 1, close: 0.17 };
 /** Printed a little below the bottom of the window, for when it shakes. */
@@ -36,18 +36,18 @@ const BLACK: RGB = [0, 0, 0];
 /** How much light there still is in the air. Less at every corner, and it comes back on the way down. */
 const AIR = new Map<Theme, number>([
   [THEMES.one, 0.9],
-  [THEMES.up, 0.9],
-  [THEMES.upB, 0.82],
-  [THEMES.upC, 0.72],
+  [THEMES.up, 0.74],
+  [THEMES.upB, 0.66],
+  [THEMES.upC, 0.58],
   [THEMES.two, 0.7],
   [THEMES.twoB, 0.7],
-  [THEMES.right, 0.72],
-  [THEMES.rightB, 0.66],
+  [THEMES.right, 0.62],
+  [THEMES.rightB, 0.6],
   [THEMES.three, 0.7],
   [THEMES.threeB, 0.7],
   [THEMES.threeC, 1.6],
-  [THEMES.down, 0.55],
-  [THEMES.downB, 0.5],
+  [THEMES.down, 0.46],
+  [THEMES.downB, 0.4],
 ]);
 const airOf = (th: Theme) => AIR.get(th) ?? 1;
 
@@ -343,11 +343,12 @@ export interface Look {
 
 /** How far a sheet has got with standing up: 0 flat on the page, 1 upright, and a little over on the way. */
 function upright(th: Theme, depth: Depth, v: Look): number {
-  // At home the light just changes. There is nothing left to show anybody.
+  // At home there is nothing left to show anybody.
   if (isDay(th) && !v.leaving && PLACES.get(th)!.wrap === "x") return 1;
   if (v.leaving) return 1 - clamp((v.up - 0.1 + RISE[depth] * 0.5) / 0.9) ** 2;
   const t = (v.up - RISE[depth]) / UNFOLD;
-  return t >= 1 ? 1 : t <= 0 ? 0 : overshoot(t);
+  // Slow to leave the page, and then all at once.
+  return t >= 1 ? 1 : t <= 0 ? 0 : overshoot(t ** 1.7);
 }
 
 /** Go to where this sheet is: whatever belongs to it is drawn in its own place on it. False while it is still flat. */

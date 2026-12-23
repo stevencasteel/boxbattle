@@ -106,7 +106,8 @@ function looking(g: Game, cx: number, cy: number, sx: number, sy: number): Look 
   const long = road ? road.path.long * (road.path.dx + road.path.dy) : 0;
   return { cx, cy, ox: g.gone.x, oy: g.gone.y, time, sx, sy, nx: leanX, ny: leanY, up: g.staged, leaving: false, long };
 }
-const from = (g: Game, th: Theme, v: Look): Look => (g.wipe?.from === th ? { ...v, leaving: true } : v);
+/** The place being left folds away again. Not at the end: there the light only changes. */
+const from = (g: Game, th: Theme, v: Look): Look => (g.wipe?.from !== th ? v : g.theme === THEMES.light ? { ...v, up: 99 } : { ...v, leaving: true });
 
 /** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
 function through(ctx: Ctx, g: Game, paint: (th: Theme) => void): void {
