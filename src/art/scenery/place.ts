@@ -2,6 +2,7 @@
 
 import type { Ctx } from "@/art/paper/pen";
 import type { Depth } from "./depths";
+import type { Corners } from "./dial/shape";
 import type { Breeze } from "@/engine/rope";
 import type { RGB, Theme } from "@/game/palette";
 
@@ -62,6 +63,16 @@ export interface Hanging {
   loose?: boolean;
 }
 
+/** The dial round the sun in a place: see dial/dial.ts. */
+export interface DialPlan {
+  /** How many corners he has here. */
+  corners: Corners;
+  /** What it is cut into. On a road that has to be the sky, because everything else goes by. */
+  on: "sky" | Depth;
+  /** The ring doesn't meet. */
+  broken?: boolean;
+}
+
 /**
  * What is on each sheet. The middle of the window belongs to the bells, so from the middle distance forward
  * things keep to the edges and the foot of it, and in the far distance they keep quiet.
@@ -74,6 +85,7 @@ export interface Place extends Record<Depth, Paint> {
   /** Turned to and fro about the middle (`MIDDLE`), by this much. */
   rock?: Partial<Record<Depth, number>>;
   marks?: readonly Mark[];
+  dial: DialPlan;
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */
   air?: number;
   /** What hangs here and moves by itself, made afresh each time you arrive. A handful, none of it where a bell hangs. */

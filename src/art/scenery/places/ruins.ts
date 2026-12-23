@@ -33,6 +33,7 @@ const arches: Paint = (q, c, r) => {
 const PLINTH = 360;
 
 export const ruins: Place = {
+  dial: { corners: 7, on: "sky" },
   air: 0.62,
   wrap: "x",
   drift: { deep: 4 },

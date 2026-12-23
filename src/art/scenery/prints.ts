@@ -10,6 +10,7 @@ import { SIZE } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { ROADS } from "@/game/world/roads";
 import type { Depth } from "./depths";
+import { printDial } from "./dial/engraving";
 import { inkedTiles, islands, type Area } from "./inkedAreas";
 import { blank } from "./place";
 import { PLACES } from "./places";
@@ -29,9 +30,9 @@ export interface Print {
   islands: readonly Area[];
 }
 
-/** The sky, a sheet, or whichever of the marks along a road. */
-type Key = "sky" | Depth | number;
-const SHEETS: readonly Key[] = ["sky", "deep", "far", "mid", "near", "front", "close"];
+/** The sky, the dial in it, a sheet, or whichever of the marks along a road. */
+type Key = "sky" | "dial" | Depth | number;
+const SHEETS: readonly Key[] = ["sky", "dial", "deep", "far", "mid", "near", "front", "close"];
 const keysOf = (th: Theme): Key[] => [...SHEETS, ...(PLACES.get(th)!.marks ?? []).map((_, i) => i)];
 
 const prints = new Map<Theme, Partial<Record<Key, Print>>>();
@@ -87,6 +88,7 @@ function trimmed(img: HTMLCanvasElement, tiles: readonly Area[], isles: readonly
 function print([th, key]: Job): Print {
   if (key === "sky") return whole(printSky(th, scale));
   const place = PLACES.get(th)!;
+  if (key === "dial") return whole(printDial(th, place.dial, scale));
   if (typeof key === "number") return whole(printMark(th, place.marks![key], scale));
   if (place[key] === blank) return NONE;
   const raw = printSheet(th, place, key, scale);

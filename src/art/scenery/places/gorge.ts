@@ -40,6 +40,7 @@ function cliffs(q: Ctx, c: Tones, r: Rand, reaches: readonly (readonly [number, 
 }
 
 export const gorge: Place = {
+  dial: { corners: 11, on: "far" },
   air: 0.7,
   wrap: null,
   deep(q, c, r) {

@@ -15,6 +15,7 @@ import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";
 
 export const loft: Place = {
+  dial: { corners: 7, on: "far" },
   air: 0.7,
   wrap: null,
   drift: { deep: 3 },

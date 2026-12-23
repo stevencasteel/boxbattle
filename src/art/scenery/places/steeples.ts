@@ -12,6 +12,7 @@ import { type Place } from "@/art/scenery/place";
 import { mix } from "@/game/palette";
 
 export const steeples: Place = {
+  dial: { corners: 7, on: "sky" },
   air: 0.66,
   wrap: "y",
   drift: { deep: 6, mid: 8 },

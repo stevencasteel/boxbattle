@@ -10,6 +10,7 @@ import { type Place } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 
 export const aboveStage: Place = {
+  dial: { corners: 7, on: "sky" },
   air: 0.58,
   wrap: "y",
   deep: HIGH_CLOUDS,

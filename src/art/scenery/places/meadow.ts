@@ -12,6 +12,7 @@ import { mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
 export const meadow: Place = {
+  dial: { corners: 4, on: "sky" },
   wrap: "x",
   deep(q, c, r) {
     ridge(q, r, c, 560, 44, 3.3, 8);
