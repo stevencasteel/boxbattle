@@ -1,4 +1,4 @@
-import { him } from "@/art/king/silhouette";
+import { silhouette } from "@/art/king/silhouette";
 import { blob, box, cut } from "@/art/paper/edges";
 import { beam, brokenPipe, column, lancet, shard } from "@/art/scenery/cutouts/buildings";
 import { DROP, LEVEL, card, inside, marks, round } from "@/art/scenery/cutouts/card";
@@ -80,7 +80,7 @@ export const ruins: Place = {
       h: 440,
       paint(q, c, r) {
         const [x, y, R] = [200, 170, 112];
-        const body = () => him(q, x, y, R, 3, 0, [1.7, 3.1]);
+        const body = () => silhouette(q, x, y, R, 3, 0, [1.7, 3.1]);
         card(
           q,
           () =>
@@ -160,7 +160,7 @@ export const ruins: Place = {
           );
           q.fillStyle = css(c.dim, 0.7);
           q.beginPath();
-          him(q, x, 162, 31, i);
+          silhouette(q, x, 162, 31, i);
           q.fill();
           q.fillStyle = css(c.lit);
           q.beginPath();

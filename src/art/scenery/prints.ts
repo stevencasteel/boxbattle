@@ -93,8 +93,7 @@ function print([th, key]: Job): Print {
   // The closest is only a few smudges, and one that turns has to be stretched whatever size it is.
   const coarse = Math.abs(raw.width - SIZE * scale) > 1;
   const img = coarse && key === "deep" && !place.rock ? enlarged(raw, (SIZE * scale) / raw.width) : raw;
-  const isles = islands(img);
-  return trimmed(img, isles, isles);
+  return trimmed(img, inkedTiles(img), islands(img));
 }
 
 /** One of them, printed now if it has to be. */

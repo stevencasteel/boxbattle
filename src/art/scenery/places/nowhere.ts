@@ -1,4 +1,4 @@
-import { him } from "@/art/king/silhouette";
+import { silhouette } from "@/art/king/silhouette";
 import { box, cut } from "@/art/paper/edges";
 import { card, inside, marks } from "@/art/scenery/cutouts/card";
 import { net } from "@/art/scenery/cutouts/signs";
@@ -6,17 +6,17 @@ import { corner } from "@/art/scenery/cutouts/weather";
 import { falling } from "@/art/scenery/hanging/flying";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { framed } from "@/art/scenery/hanging/shapes";
-import { type Place, blank, type Paint } from "@/art/scenery/place";
+import { type Place, MIDDLE, blank, type Paint } from "@/art/scenery/place";
 import { css } from "@/game/palette";
 
 /** A sheet with a hole in it the shape of him. */
 const holed =
   (fight: number, R: number, a: number, worn = 90): Paint =>
   (q, c, r) => {
-    const [x, y] = [500, 440];
+    const { x, y } = MIDDLE;
     const trace = () => {
       cut(q, box(-60, -60, 1120, 1160), 0, 1);
-      him(q, x, y, R, fight, a);
+      silhouette(q, x, y, R, fight, a);
     };
     card(q, trace, c.body, 26);
     inside(q, trace, () => marks(q, r, [0, 0, 1000, 1030], worn, c.lit, 0.3, (px, py) => Math.atan2(py - y, px - x), 40, 2));
@@ -24,7 +24,7 @@ const holed =
     q.strokeStyle = css(c.lit, 0.5);
     q.lineWidth = 2;
     q.beginPath();
-    him(q, x, y, R + 13, fight, a);
+    silhouette(q, x, y, R + 13, fight, a);
     q.stroke();
   };
 

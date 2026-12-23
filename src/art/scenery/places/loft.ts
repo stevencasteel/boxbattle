@@ -1,4 +1,4 @@
-import { him } from "@/art/king/silhouette";
+import { silhouette } from "@/art/king/silhouette";
 import { box, cut } from "@/art/paper/edges";
 import { beam } from "@/art/scenery/cutouts/buildings";
 import { DROP, LEVEL, card, inside, marks } from "@/art/scenery/cutouts/card";
@@ -49,7 +49,7 @@ export const loft: Place = {
       q.strokeStyle = css(c.dim, 0.75);
       q.lineWidth = 2.4;
       q.beginPath();
-      if (i) him(q, x, y, 38, i - 1);
+      if (i) silhouette(q, x, y, 38, i - 1);
       else points(q, x, y, 32, 4);
       q.stroke();
       q.lineWidth = 1;

@@ -1,4 +1,4 @@
-import { him } from "@/art/king/silhouette";
+import { silhouette } from "@/art/king/silhouette";
 import { blob } from "@/art/paper/edges";
 import type { Ctx } from "@/art/paper/pen";
 import { NET, points } from "@/art/scenery/cutouts/signs";
@@ -50,7 +50,7 @@ export const tassel =
 export const token =
   (n: number | null, s: number): Body =>
   (ctx, c) =>
-    piece(ctx, c, () => (n === null ? points(ctx, 0, s, s, 4) : him(ctx, 0, s, s * 1.15, n)), mix(c.body, c.lit, 0.5), 5);
+    piece(ctx, c, () => (n === null ? points(ctx, 0, s, s, 4) : silhouette(ctx, 0, s, s * 1.15, n)), mix(c.body, c.lit, 0.5), 5);
 
 /** Out. */
 export const lamp =
@@ -176,7 +176,7 @@ export const framed =
       return;
     }
     ctx.beginPath();
-    him(ctx, 0, y + h * 0.53, w * 0.36, n);
+    silhouette(ctx, 0, y + h * 0.53, w * 0.36, n);
     ctx.fill();
     ctx.fillStyle = css(c.dim);
     ctx.beginPath();

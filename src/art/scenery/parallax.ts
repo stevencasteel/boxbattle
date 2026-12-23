@@ -8,7 +8,7 @@ import { clamp, overshoot } from "@/engine/math";
 import type { Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 import { DEPTHS, type Depth } from "./depths";
-import { blank, type Place } from "./place";
+import { MIDDLE, blank, type Place } from "./place";
 import { PLACES } from "./places";
 import { BLEED, wraps } from "./printing";
 import { isExact, printOf, snap, type Print } from "./prints";
@@ -65,9 +65,9 @@ export function moveToSheet(ctx: Ctx, th: Theme, depth: Depth, v: Viewpoint): bo
   }
   const rock = place.rock?.[depth];
   if (rock) {
-    ctx.translate(500, 440);
+    ctx.translate(MIDDLE.x, MIDDLE.y);
     ctx.rotate(Math.sin(v.time * 0.31 + speed * 4) * rock);
-    ctx.translate(-500, -440);
+    ctx.translate(-MIDDLE.x, -MIDDLE.y);
   }
   const still = 1 - Math.min(1, speed);
   const swaying = wraps(place, depth)[0] ? 0 : Math.sin(v.time * 0.37 + speed * 9) * sway;
@@ -83,6 +83,16 @@ function lay(ctx: Ctx, print: Print, x: number, y: number, bent: boolean): void 
     const [dx, dy] = [x + px * k, y + py * k];
     if (dx < SIZE + BLEED && dx + w * k > -BLEED && dy < SIZE + BLEED && dy + h * k > -BLEED)
       ctx.drawImage(img, px - left, py - top, w, h, dx, dy, w * k, h * k);
+  }
+}
+
+/** One that turns. A pixel of each part lies over the next, so that no join shows. */
+function layTurned(ctx: Ctx, { img, width, left, top, tiles }: Print): void {
+  const k = SIZE / width;
+  for (const [x, y, w, h] of tiles) {
+    const [x0, y0] = [Math.max(0, x - left - 1), Math.max(0, y - top - 1)];
+    const [x1, y1] = [Math.min(img.width, x - left + w + 1), Math.min(img.height, y - top + h + 1)];
+    ctx.drawImage(img, x0, y0, x1 - x0, y1 - y0, (x0 + left) * k, (y0 + top) * k, (x1 - x0) * k, (y1 - y0) * k);
   }
 }
 
@@ -115,8 +125,8 @@ export function drawSheet(ctx: Ctx, th: Theme, depth: Depth, v: Viewpoint): void
     const [sx, sy] = scrolled(th, depth, v);
     const x = across ? wrapped(sx - (place.drift?.[depth] ?? 0) * v.time) : 0;
     const y = down ? wrapped(sy) : 0;
-    const bent = !!place.rock || s !== 1;
-    for (let i = 0; i <= +across; i++) for (let j = 0; j <= +down; j++) lay(ctx, print, x + i * SIZE, y + j * SIZE, bent);
+    if (place.rock && s === 1) layTurned(ctx, print);
+    else for (let i = 0; i <= +across; i++) for (let j = 0; j <= +down; j++) lay(ctx, print, x + i * SIZE, y + j * SIZE, s !== 1);
     if (v.road) marks(ctx, th, place, depth, v);
   }
   ctx.restore();
