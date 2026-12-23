@@ -1,12 +1,15 @@
+import { trace } from "./cutting";
+import { glare, type Look } from "./eye";
+import { chips, heart, hollow, shardOf } from "./glass";
+import { BRICK, CARD, HOLE, PLUM } from "./materials";
+import { bladeRim, dents, hubRim, sawPlate, sawTooth } from "./saw";
+import { quilt, reddened, sheetRim, tears, tinSheet } from "./squares";
+import { fastened, stuck, stuckRim, type Stuck } from "./stuckPoints";
+import { boil } from "@/art/paper/edges";
+import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp } from "@/engine/math";
 import { FORMS, type Form } from "@/game/king/forms";
 import { BLOOD, BONE, INK, RED, css, hex, mix, type RGB } from "@/game/palette";
-import { boil } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
-import { bladeRim, chips, dents, heart, hollow, hubRim, sawPlate, sawTooth, shardOf } from "./blades";
-import { glare, type Look } from "./eye";
-import { fastened, quilt, reddened, sheetRim, stuck, stuckRim, tears, tinSheet, type Stuck } from "./sheets";
-import { BRICK, CARD, HOLE, PLUM, trace } from "./materials";
 
 /** Him, put together: whichever of his six forms, however he is holding himself, wherever the pen has been put. */
 
@@ -47,6 +50,7 @@ const LID: Record<Form["material"], RGB> = {
   creep: hex("#20233c"),
   glass: hex("#07060c"),
 };
+
 const EYE = 38;
 
 /** Him, as far as this one of his points is concerned: still the last form, if it hasn't changed yet. */
@@ -203,7 +207,7 @@ function socket(ctx: Ctx, f: Figure): void {
   ctx.restore();
 }
 
-export interface Showing {
+interface Showing {
   x: number;
   y: number;
   /** His radius. */

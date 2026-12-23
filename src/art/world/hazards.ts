@@ -1,3 +1,8 @@
+import { box, cut } from "@/art/paper/edges";
+import { ink, over } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import { hash } from "./hash";
+import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { PAGE, PUNCH, type SwingingPage, type Punch, type Shears } from "@/game/world/hazards";
@@ -5,9 +10,6 @@ import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB, type Theme } from "@/
 import { THORN } from "@/game/world/roads";
 import type { Box } from "@/game/player/player";
 import { L, SIZE } from "@/game/tuning";
-import { box, cut, ink, over } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
-import { hash, seen, type View } from "@/art/paper/emblems";
 import { strings } from "./bowstrings";
 
 /** Everything red that was here before you were. */

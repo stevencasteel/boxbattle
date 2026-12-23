@@ -1,13 +1,13 @@
+import { paper, undone } from "./foldedSquare";
+import { halo } from "@/art/paper/halo";
+import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import { BIRTH, LOCK, bodies, type Minion, type Kind } from "@/game/court/minions";
 import type { Game } from "@/game/game";
 import { AMBER, BONE, INK, RED, css, mix, type RGB } from "@/game/palette";
 import { SHEETS, type Sheet, type V3 } from "@/game/court/animals";
-import { paper, undone } from "@/art/paper/fold";
 import { eyes } from "./player";
 import { wander } from "@/engine/noise";
-import { halo } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
 import { lane } from "@/art/world/warnings";
 
 /** His court: what each of them is folded from, how it holds itself, and what its eyes are doing. */

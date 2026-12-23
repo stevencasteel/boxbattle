@@ -1,3 +1,6 @@
+import { halo } from "@/art/paper/halo";
+import { ink } from "@/art/paper/ink";
+import { polygon, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp, lerp, overshoot } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, RED, css, mix, type RGB } from "@/game/palette";
@@ -5,8 +8,6 @@ import { wornAt } from "@/game/king/transformation";
 import { STUCK, limbOf } from "@/game/court/shots";
 import { FLOOR } from "@/game/tuning";
 import { loosePoint } from "@/art/king/loosePoint";
-import { halo, ink } from "@/art/paper/ink";
-import { polygon, type Ctx } from "@/art/paper/pen";
 
 /** What he throws. */
 

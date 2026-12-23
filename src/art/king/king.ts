@@ -1,12 +1,12 @@
+import { figure, shadow, type Figure } from "./figure";
+import { boil } from "@/art/paper/edges";
+import { halo } from "@/art/paper/halo";
+import { stretch, type Ctx } from "@/art/paper/pen";
 import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { AMBER, BLOOD, BONE, INK, RED, css, mix } from "@/game/palette";
-import { eyes } from "@/art/characters/player";
-import { figure, shadow, type Figure } from "./figure";
-import { boil, halo, ink } from "@/art/paper/ink";
-import { stretch, type Ctx } from "@/art/paper/pen";
+import { AMBER, BLOOD, BONE, RED, css, mix } from "@/game/palette";
 
-/** Him: with his points, asleep in the O, and with everything taken off. */
+/** Him in a fight, with his points on and his bits of tape trailing. */
 
 /** How he is standing, this instant. */
 function posed(g: Game): Figure {
@@ -80,43 +80,4 @@ function dangling(ctx: Ctx, g: Game): void {
     ctx.fill();
     ctx.restore();
   }
-}
-
-/** The eye in the O, before there is anyone around it. */
-export function sleeper(ctx: Ctx, size: number, open: number, lookX: number, lookY: number, met: boolean): void {
-  if (open < 0.03) return;
-  const d = Math.hypot(lookX, lookY) || 1;
-  const p = size * 0.44;
-  const w = p * (1 + (1 - open) * 0.5);
-  const h = p * open;
-  const x = (lookX / d) * size * 0.16;
-  const y = (lookY / d) * size * 0.16;
-  ctx.fillStyle = css(RED);
-  ctx.fillRect(x - w / 2, y - h / 2, w, h);
-  // Once you have met him, you know what this is.
-  if (met) eyes(ctx, x, y, p / 40, lookX / d, lookY / d, open, BONE);
-}
-
-/** What is left of him: the same size as you, with the same eyes. */
-export function core(ctx: Ctx, g: Game, alpha: number): void {
-  const c = g.core!;
-  const w = c.size * (1 + (1 - c.sq) * 0.8);
-  const h = c.size * c.sq;
-  ctx.save();
-  ctx.translate(lerp(c.px, c.x, alpha), lerp(c.py, c.y, alpha) + 20);
-  ctx.fillStyle = "rgb(0 0 0 / 0.16)";
-  ctx.fillRect(-w / 2 + 6, -h + 9, w, h);
-  ctx.beginPath();
-  ctx.rect(-w / 2, -h, w, h);
-  ink(ctx, mix(RED, INK, c.calm * 0.12), 0.34);
-  // Folded the way you are.
-  ctx.beginPath();
-  ctx.moveTo(w / 2, -h);
-  ctx.lineTo(w / 2, 0);
-  ctx.lineTo(-w / 2, 0);
-  ctx.closePath();
-  ctx.fillStyle = css(BLOOD, 0.3);
-  ctx.fill();
-  eyes(ctx, 0, -h / 2, (c.sq * c.size) / 40, c.lookX, c.lookY, c.open, g.theme.field);
-  ctx.restore();
 }

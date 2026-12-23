@@ -1,12 +1,13 @@
+import { cut } from "@/art/paper/edges";
+import { LIGHT, cast, face } from "@/art/paper/fold";
+import { ink } from "@/art/paper/ink";
+import { stretch, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp, overshoot } from "@/engine/math";
 import { LAYER, LAYERS, SHED, type Peel, type Skin, type Strip } from "@/game/king/transformation";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
-import { LIGHT, cast, face } from "@/art/paper/fold";
 import { wander } from "@/engine/noise";
-import { cut, ink } from "@/art/paper/ink";
-import { stretch, type Ctx } from "@/art/paper/pen";
 
 /** Him, on the way from being one thing to being another. */
 

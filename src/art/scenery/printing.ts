@@ -1,0 +1,158 @@
+import { blob, gouge } from "@/art/paper/edges";
+import { over } from "@/art/paper/ink";
+import { sheet, type Ctx } from "@/art/paper/pen";
+import { pressAt } from "@/art/scenery/cutouts/card";
+import { GRAIN, MIST, RIM } from "./depths";
+import { Place, nothing, type Depth, type Mark } from "./place";
+import { PLACES } from "./places";
+import { scale } from "./prints";
+import { BLACK, airOf, isDay, tones } from "./tones";
+import { TAU } from "@/engine/math";
+import { rng } from "@/engine/noise";
+import { BONE, css, mix, type Theme } from "@/game/palette";
+import { SIZE, SUN } from "@/game/tuning";
+
+/** TEMP */
+
+/** Printed a little below the bottom of the window, for when it shakes. */
+export const BLEED = 30;
+
+/** Rings of card round the sun, each a little darker than the last, and worked over with a gouge. */
+export function sky(th: Theme): HTMLCanvasElement {
+  const [c, q] = sheet(SIZE * scale, SIZE * scale);
+  q.scale(scale, scale);
+  const r = rng(41);
+  const day = isDay(th);
+  const deep = day ? mix(th.field, th.tint, 0.3) : mix(th.field, th.haze, 0.62 * airOf(th));
+  q.fillStyle = css(deep);
+  q.fillRect(0, 0, SIZE, SIZE);
+  const rings = 8;
+  for (let i = 0; i < rings; i++) {
+    const u = i / (rings - 1);
+    const R = 1120 * (1 - u) ** 1.25 + 214;
+    const tone = mix(deep, day ? th.haze : mix(th.haze, BONE, 0.24 * airOf(th)), u ** 1.3);
+    q.save();
+    q.shadowColor = `rgb(0 0 0 / ${day ? 0.1 : 0.24})`;
+    q.shadowBlur = 22 * scale;
+    q.beginPath();
+    blob(q, SUN.x, SUN.y, R, 13, i * 3 + 1);
+    q.fillStyle = css(tone);
+    q.fill();
+    q.restore();
+    // Strokes that go round with it.
+    for (const [color, n, a] of [
+      [mix(tone, day ? th.tint : BLACK, 0.3), R / 7, 0.4],
+      [mix(tone, day ? BONE : th.haze, 0.5), R / 12, 0.42],
+    ] as const) {
+      q.fillStyle = css(color, a);
+      q.beginPath();
+      for (let k = 0; k < n; k++) {
+        const t = r() * TAU;
+        const d = R - 12 - r() ** 1.6 * 110;
+        gouge(q, SUN.x + Math.cos(t) * d, SUN.y + Math.sin(t) * d, t + Math.PI / 2, 26 + r() * 56, 1.6 + r() * 2, d * 0.02);
+      }
+      q.fill();
+    }
+  }
+  // Down the middle, where the two pages meet.
+  for (const [x, w, color] of [
+    [486, 14, BLACK],
+    [500, 5, day ? BONE : th.haze],
+  ] as const) {
+    const g = q.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, css(color, 0));
+    g.addColorStop(1, css(color, day ? 0.05 : 0.22));
+    q.fillStyle = g;
+    q.fillRect(x, 0, w, SIZE);
+  }
+  q.beginPath();
+  q.rect(0, 0, SIZE, SIZE);
+  over(q, "worn", day ? 0.1 : 0.32);
+  over(q, "bare", day ? 0.4 : 0.05);
+  return c;
+}
+
+/** A thin line of light along every edge on the side the sun is. Worked out at half the size: it is soft anyway. */
+function rim(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number, tiles: readonly (readonly [number, number])[]): void {
+  const [w, h] = [Math.round(c.width / 2), Math.round(c.height / 2)];
+  const [solid, s] = sheet(w, h);
+  s.drawImage(c, 0, 0, w, h);
+  // Only what is card, and not the shadows it throws: anything half there is soon gone if you multiply it by itself.
+  s.globalCompositeOperation = "destination-in";
+  for (let i = 0; i < 3; i++) s.drawImage(solid, 0, 0);
+  const [edge, e] = sheet(w, h);
+  e.drawImage(solid, 0, 0);
+  e.globalCompositeOperation = "destination-out";
+  for (const [x, y] of tiles) e.drawImage(solid, 1.2 * k + x * w, 1.5 * k + y * h);
+  e.globalCompositeOperation = "source-in";
+  const [sx, sy] = [(SUN.x * k) / 2, (SUN.y * k) / 2];
+  const g = e.createRadialGradient(sx, sy, 0, sx, sy, 550 * k);
+  const color = isDay(th) ? BONE : mix(th.haze, BONE, 0.45);
+  g.addColorStop(0, css(color));
+  g.addColorStop(1, css(color, PLACES.get(th)!.wrap ? 0.7 : 0.25));
+  e.fillStyle = g;
+  e.fillRect(0, 0, w, h);
+  q.globalAlpha = RIM[depth] * (isDay(th) ? 1 : 0.4 + Math.min(1, airOf(th)) * 0.6);
+  q.drawImage(edge, 0, 0, c.width, c.height);
+  q.globalAlpha = 1;
+}
+
+/** Does it come round again, and which way? */
+export const joins = (place: Place, depth: Depth): [boolean, boolean] => [place.wrap === "x" || !!place.drift?.[depth], place.wrap === "y"];
+
+/** One sheet, with everything on it that sticks out over an edge coming back in at the other. */
+export function press(th: Theme, place: Place, depth: Depth): HTMLCanvasElement {
+  const paint = place[depth];
+  const [across, down] = joins(place, depth);
+  const k = scale * GRAIN[depth];
+  const tall = down ? SIZE : SIZE + BLEED;
+  const [c, q] = sheet(SIZE * k, tall * k);
+  if (paint === nothing) return c;
+  pressAt(k);
+  q.scale(k, k);
+  for (const ox of across ? [-SIZE, 0, SIZE] : [0]) {
+    for (const oy of down ? [-SIZE, 0, SIZE] : [0]) {
+      q.save();
+      q.translate(ox, oy);
+      paint(q, tones(th, depth), rng(depth.length * 31 + 7));
+      q.restore();
+    }
+  }
+  q.setTransform(1, 0, 0, 1, 0, 0);
+  const tiles = [0, -1].flatMap((x) => [0, -1].map((y) => [x, y] as const)).filter(([x, y]) => (across || !x) && (down || !y));
+  finish(c, q, th, depth, k, down ? 0 : MIST[depth], tiles);
+  return c;
+}
+
+/** The light on it, and the air in front of it. */
+function finish(
+  c: HTMLCanvasElement,
+  q: Ctx,
+  th: Theme,
+  depth: Depth,
+  k: number,
+  mist: number,
+  tiles: readonly (readonly [number, number])[] = [[0, 0]]
+): void {
+  if (RIM[depth]) rim(c, q, th, depth, k, tiles);
+  if (!mist) return;
+  const g = q.createLinearGradient(0, 380 * k, 0, 960 * k);
+  const color = isDay(th) ? th.haze : mix(th.field, th.haze, 0.62 * airOf(th));
+  g.addColorStop(0, css(color, 0));
+  g.addColorStop(1, css(color, isDay(th) ? mist * 0.4 : mist));
+  q.globalCompositeOperation = "source-atop";
+  q.fillStyle = g;
+  q.fillRect(0, 0, c.width, c.height);
+  q.globalCompositeOperation = "source-over";
+}
+
+/** Something there is only one of, on a sheet of its own. */
+export function mint(th: Theme, m: Mark): HTMLCanvasElement {
+  const [c, q] = sheet(m.w * scale, m.h * scale);
+  pressAt(scale);
+  q.scale(scale, scale);
+  m.paint(q, tones(th, m.depth), rng(m.w));
+  q.setTransform(1, 0, 0, 1, 0, 0);
+  finish(c, q, th, m.depth, scale, 0);
+  return c;
+}

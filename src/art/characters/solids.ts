@@ -1,11 +1,11 @@
+import { print } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
 import { clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { NETS, cross, dot, fold, middle, sub, turned, unit, type SolidKind, type V3 } from "@/game/court/nets";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix, type RGB } from "@/game/palette";
 import { along, type Solid } from "@/game/court/solids";
 import { wander } from "@/engine/noise";
-import { print } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
 import { lane } from "@/art/world/warnings";
 
 /** What he folds when he has done with animals: true flat patterns, turned about their own creases, and looked at from a little above and to the right. */

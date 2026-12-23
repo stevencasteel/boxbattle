@@ -1,6 +1,6 @@
+import { disc, type Ctx } from "@/art/paper/pen";
 import { clamp } from "@/engine/math";
 import { BONE, INK, RED, css, type RGB } from "@/game/palette";
-import { disc, type Ctx } from "@/art/paper/pen";
 
 export interface Look {
   lid: number;

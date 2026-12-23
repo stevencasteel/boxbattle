@@ -1,11 +1,11 @@
+import { cast } from "@/art/paper/fold";
+import { ink } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import { seen, type View } from "./view";
 import { TAU } from "@/engine/math";
 import type { Slab } from "@/game/world/arena";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
-import { cast } from "@/art/paper/fold";
-import { ink } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
-import { seen, type View } from "@/art/paper/emblems";
 
 /** What the ledges hang from: rope, and the wheels it goes over. The ledges themselves are in stage.ts. */
 

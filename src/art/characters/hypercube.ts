@@ -1,11 +1,10 @@
+import { sheet, type Ctx } from "@/art/paper/pen";
 import { clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { CELLS, EDGE, type Hypercube } from "@/game/court/hypercube";
 import { NETS, fold, turned, type V3 } from "@/game/court/nets";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
 import { wander } from "@/engine/noise";
-import { sheet } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
 import { grain, lining, paint, project, shadow, sides, stuff, trace } from "./solids";
 
 /** What comes after a cube: the flat pattern of it, which is eight of them, and as much of the rest as can be seen from here. */

@@ -1,11 +1,12 @@
+import { cut } from "@/art/paper/edges";
+import { ink, print } from "@/art/paper/ink";
+import { sheet, type Ctx } from "@/art/paper/pen";
+import { isDay } from "@/art/scenery/tones";
 import { clamp, easeOut } from "@/engine/math";
 import type { Game, Word } from "@/game/game";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
 import { T } from "@/game/tuning";
 import { wander } from "@/engine/noise";
-import { cut, ink, print, sheet } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
-import { isDay } from "@/art/scenery/scenery";
 
 /** What he says, and his name. */
 

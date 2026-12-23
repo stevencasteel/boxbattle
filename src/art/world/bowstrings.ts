@@ -1,11 +1,12 @@
+import { halo } from "@/art/paper/halo";
+import { ink, over } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
 import type { Bowstring } from "@/game/world/bowstrings";
 import { L, R } from "@/game/tuning";
-import { halo, ink, over } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
-import { seen, type View } from "@/art/paper/emblems";
 
 /** Bowstrings: the string itself, the pegs it is tied to, and where it is about to send you. */
 

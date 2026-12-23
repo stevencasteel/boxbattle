@@ -1,84 +1,12 @@
-import { TAU } from "@/engine/math";
-import { rng, wander } from "@/engine/noise";
+import { gouge } from "./edges";
+import { sheet, type Ctx } from "./pen";
+import { rng } from "@/engine/noise";
 import { css, type RGB } from "@/game/palette";
-import { type Ctx } from "./pen";
 
 /**
- * Nothing here is a clean shape. Everything on screen is meant to look cut out of card with a knife and
- * printed off a block: edges that waver, ink that didn't take everywhere, gouge marks left in the
- * background, shadows where one sheet lies over another. It is all worked out here, from numbers.
+ * Colour as if printed off a block: ink that didn't take everywhere, hatching, a dry brush. The textures are worked
+ * out once, from numbers, and laid over whatever has been filled.
  */
-
-/** Drawn again seven times a second, the way a pencil test is, so nothing is ever quite still. */
-export const boil = (time: number): number => (Math.floor(time * 7) % 4) * 37;
-
-export function sheet(w: number, h: number): [HTMLCanvasElement, Ctx] {
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
-  return [c, c.getContext("2d") as Ctx];
-}
-
-// --- edges ---------------------------------------------------------------------------------------------------
-
-type Pt = readonly [number, number];
-
-/** Along these points with a knife: straight enough, and never quite. Adds to the current path. */
-export function cut(ctx: Ctx, pts: readonly Pt[], amp: number, seed: number, step = 26): void {
-  const n = pts.length;
-  let d = seed * 13.7;
-  for (let i = 0; i < n; i++) {
-    const [ax, ay] = pts[i];
-    const [bx, by] = pts[(i + 1) % n];
-    const len = Math.hypot(bx - ax, by - ay) || 1;
-    const k = Math.max(1, Math.round(len / step));
-    const nx = -(by - ay) / len;
-    const ny = (bx - ax) / len;
-    for (let j = 0; j < k; j++) {
-      const t = j / k;
-      const o = wander(d + (t * len) / step) * amp;
-      const x = ax + (bx - ax) * t + nx * o;
-      const y = ay + (by - ay) * t + ny * o;
-      if (i || j) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    }
-    d += len / step + 5.3;
-  }
-  ctx.closePath();
-}
-
-export const box = (x: number, y: number, w: number, h: number): Pt[] => [
-  [x, y],
-  [x + w, y],
-  [x + w, y + h],
-  [x, y + h],
-];
-
-/** Round, by hand. */
-export function blob(ctx: Ctx, x: number, y: number, r: number, amp: number, seed: number, squash = 1): void {
-  const n = Math.max(30, Math.min(96, Math.round(r / 2.2)));
-  for (let i = 0; i <= n; i++) {
-    const a = (i / n) * TAU;
-    // Comes back to where it began.
-    const q = r + wander(seed * 9.1 + 4 + Math.cos(a) * 2.2 + 40) * amp + wander(seed * 5.3 + Math.sin(a) * 2.9 + 90) * amp;
-    if (i) ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * squash);
-    else ctx.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q * squash);
-  }
-  ctx.closePath();
-}
-
-/** One stroke of the gouge: in, along, and out again. */
-export function gouge(ctx: Ctx, x: number, y: number, a: number, len: number, w: number, bend = 0): void {
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  const [bx, by] = [x + c * len, y + s * len];
-  const [mx, my] = [x + c * len * 0.55 - s * bend, y + s * len * 0.55 + c * bend];
-  ctx.moveTo(x, y);
-  ctx.quadraticCurveTo(mx - s * w, my + c * w, bx, by);
-  ctx.quadraticCurveTo(mx + s * w, my - c * w, x, y);
-}
-
-// --- ink -----------------------------------------------------------------------------------------------------
 
 function tile(size: number, paint: (px: Uint8ClampedArray, at: (x: number, y: number) => number) => void): HTMLCanvasElement {
   const [c, ctx] = sheet(size, size);
@@ -167,7 +95,9 @@ function drag(size: number, light: boolean, seed: number): HTMLCanvasElement {
 }
 
 type Kind = "worn" | "bare" | "shade" | "shine" | "drag" | "gleam";
+
 const made = new Map<Kind, CanvasPattern>();
+
 const RECIPE: Record<Kind, () => HTMLCanvasElement> = {
   /** Dark specks. */
   worn: () => tooth(512, false, 3),
@@ -208,33 +138,5 @@ export function over(ctx: Ctx, kind: Kind, alpha: number): void {
   ctx.globalAlpha = a * alpha;
   ctx.fillStyle = print(ctx, kind);
   ctx.fill();
-  ctx.globalAlpha = a;
-}
-
-// --- light ---------------------------------------------------------------------------------------------------
-
-const halos = new Map<string, HTMLCanvasElement>();
-
-/** Light coming off something. Soft, but with a grain to it, like chalk rubbed in with a thumb. */
-export function halo(ctx: Ctx, x: number, y: number, r: number, color: RGB, alpha: number): void {
-  if (alpha <= 0.004) return;
-  const key = color.map((v) => v >> 3).join();
-  let c = halos.get(key);
-  if (!c) {
-    const [made, q] = sheet(128, 128);
-    const g = q.createRadialGradient(64, 64, 0, 64, 64, 64);
-    for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, css(color, (1 - i / 8) ** 2.1 * 0.96));
-    q.fillStyle = g;
-    q.fillRect(0, 0, 128, 128);
-    const img = q.getImageData(0, 0, 128, 128);
-    const n = rng(21);
-    for (let i = 3; i < img.data.length; i += 4) img.data[i] *= 0.72 + n() * 0.42;
-    q.putImageData(img, 0, 0);
-    if (halos.size > 40) halos.clear();
-    halos.set(key, (c = made));
-  }
-  const a = ctx.globalAlpha;
-  ctx.globalAlpha = a * Math.min(1, alpha);
-  ctx.drawImage(c, x - r, y - r, r * 2, r * 2);
   ctx.globalAlpha = a;
 }

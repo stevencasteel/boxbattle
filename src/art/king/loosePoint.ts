@@ -1,31 +1,12 @@
+import { fillOf, recut, red, serrate, type Edge } from "./cutting";
+import { pin, staple, tape } from "./fastenings";
+import { BRICK, CARD, HOLE, OBSIDIAN, PLUM, ROSE, SMOKE, STEEL, TIN, lit, type Stuff } from "./materials";
+import { over } from "@/art/paper/ink";
+import { polygon, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU } from "@/engine/math";
 import type { Form } from "@/game/king/forms";
 import { BONE, INK, css, hex, mix, type RGB } from "@/game/palette";
 import { wander } from "@/engine/noise";
-import { over } from "@/art/paper/ink";
-import { polygon, type Ctx } from "@/art/paper/pen";
-import {
-  BRICK,
-  CARD,
-  HOLE,
-  OBSIDIAN,
-  PLUM,
-  ROSE,
-  SMOKE,
-  STEEL,
-  TIN,
-  fillOf,
-  lit,
-  pin,
-  recut,
-  red,
-  serrate,
-  staple,
-  tape,
-  type Edge,
-  type Pt,
-  type Stuff,
-} from "./materials";
 
 /** One of his points, off him: three sides, whatever it is made of. */
 

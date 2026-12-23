@@ -1,11 +1,12 @@
+import { halo } from "@/art/paper/halo";
+import { ink, over } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import type { Way } from "@/game/king/king";
 import { AMBER, BONE, INK, RED, css, mix } from "@/game/palette";
 import { LANE_W, SIZE, SPIKE_Y, T, laneX } from "@/game/tuning";
 import { wander } from "@/engine/noise";
-import { halo, ink, over } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
 
 /** What is about to happen. */
 

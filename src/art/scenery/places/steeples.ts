@@ -1,0 +1,68 @@
+import { cut } from "@/art/paper/edges";
+import { balcony, beam, greatBell, lancet, tower } from "@/art/scenery/cutouts/buildings";
+import { card, inside, round } from "@/art/scenery/cutouts/card";
+import { HIGH, PUFFS, WISPS, banks, paler } from "@/art/scenery/cutouts/weather";
+import { birds, sit } from "@/art/scenery/hanging/flying";
+import { hung } from "@/art/scenery/hanging/onStrings";
+import { tassel } from "@/art/scenery/hanging/shapes";
+import { vane } from "@/art/scenery/hanging/turning";
+import { Place } from "@/art/scenery/place";
+import { mix } from "@/game/palette";
+
+/** Higher: bell towers, and the poles they were put up with. */
+export const steeples: Place = {
+  air: 0.66,
+  wrap: "y",
+  drift: { deep: 6, mid: 8 },
+  deep: HIGH,
+  far(q, c, r) {
+    for (const [x, w, y] of [
+      [96, 150, 330],
+      [690, 170, 760],
+    ] as const) {
+      // A belfry, open on both sides, on a stalk.
+      tower(q, c, r, x + w * 0.2, w * 0.6, x % 3, false);
+      const room = () => {
+        cut(
+          q,
+          [
+            [x, y],
+            [x + w / 2, y - w * 1.3],
+            [x + w, y],
+            [x + w, y + w * 1.1],
+            [x, y + w * 1.1],
+          ],
+          2,
+          x
+        );
+        lancet(q, x + w * 0.18, y + w * 0.12, w * 0.64, w * 0.82);
+      };
+      card(q, room, mix(c.body, c.lit, 0.16), 14);
+      inside(q, room, () => round(q, r, c, x, y - w, w, w * 2.2));
+      greatBell(q, r, paler(c, 0.12), x + w / 2, y + w * 0.26, w * 0.4, 0);
+      balcony(q, c, x, w, y + w * 1.08);
+    }
+    tower(q, paler(c, 0.12), r, 470, 56, 1, false);
+  },
+  mid: banks([560, 260, 280, 80], [120, 700, 260, 80]),
+  near(q, c, r) {
+    for (const x of [44, 956]) {
+      beam(q, r, c, x, -40, x, 1040, 26);
+      const way = x < 500 ? 1 : -1;
+      for (const y of [140, 640]) {
+        beam(q, r, c, x - way * 60, y, x + way * 62, y, 18);
+        beam(q, r, c, x - way * 50, y + 330, x + way * 40, y + 20, 14);
+      }
+    }
+  },
+  front: WISPS,
+  close: PUFFS,
+  hanging: () => [
+    vane("far", 171, 140, 44),
+    vane("far", 775, 548, 50),
+    hung("far", 171, 500, 210, tassel(18), 3),
+    hung("far", 775, 950, 190, tassel(18), 3),
+    birds("near", [sit(98, 629), sit(84, 629), sit(898, 129)], 12),
+    hung("near", 104, 148, 90, null, 5, 500),
+  ],
+};

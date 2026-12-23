@@ -1,6 +1,18 @@
 import { TAU } from "@/engine/math";
 
+/** The few things every drawing needs: a context, a point, a circle, a polygon, a spare canvas. */
+
 export type Ctx = CanvasRenderingContext2D;
+
+export type Pt = readonly [number, number];
+
+export function sheet(w: number, h: number): [HTMLCanvasElement, Ctx] {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  return [c, c.getContext("2d") as Ctx];
+}
+
 export function polygon(ctx: Ctx, r: number, n: number, a = 0): void {
   ctx.beginPath();
   for (let i = 0; i < n; i++) ctx.lineTo(Math.cos(a + (i / n) * TAU) * r, Math.sin(a + (i / n) * TAU) * r);

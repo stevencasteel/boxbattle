@@ -1,3 +1,5 @@
+import { ink } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
 import { clamp, easeOut, lerp } from "@/engine/math";
 import { FLIGHT, OPENING, type Carton, type Guest } from "@/game/story/carton";
 import type { Game } from "@/game/game";
@@ -5,8 +7,6 @@ import { BLOOD, BONE, INK, RED, css, mix, type RGB } from "@/game/palette";
 import { FLOOR } from "@/game/tuning";
 import { eyes, square } from "./player";
 import { wander } from "@/engine/noise";
-import { ink } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
 
 /** The only thing here with an inside. Seen from a little above and a little to one side. */
 type V3 = readonly [number, number, number];

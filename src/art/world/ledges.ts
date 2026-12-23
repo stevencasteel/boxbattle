@@ -1,3 +1,11 @@
+import { box, cut, gouge } from "@/art/paper/edges";
+import { emblem } from "@/art/paper/emblem";
+import { halo } from "@/art/paper/halo";
+import { ink, over } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import { isDay } from "@/art/scenery/tones";
+import { hash } from "./hash";
+import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Slab } from "@/game/world/arena";
 import type { Game } from "@/game/game";
@@ -6,10 +14,6 @@ import { way } from "@/game/world/roads";
 import { L, R, SIZE } from "@/game/tuning";
 import { LEFT, type Ward } from "@/game/world/wards";
 import { wander } from "@/engine/noise";
-import { box, cut, gouge, halo, ink, over } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
-import { hash, emblem, seen, type View } from "@/art/paper/emblems";
-import { isDay } from "@/art/scenery/scenery";
 
 /** Everything you stand on, or open. */
 

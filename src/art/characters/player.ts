@@ -1,8 +1,9 @@
+import { halo } from "@/art/paper/halo";
+import { ink, over } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
 import { clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
-import { halo, ink, over } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
 
 /** You. */
 
