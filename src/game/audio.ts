@@ -22,7 +22,7 @@ const CHORDS = 38;
 const BASS = 28;
 
 /** As many sounds as there may be at one time. */
-const MOST = 38;
+const MOST = 33;
 
 /** Plucked with a pick, with the side of the hand on it, or with the soft of a finger half way along. */
 type Touch = "pick" | "mute" | "harp";
@@ -321,16 +321,21 @@ class Audio {
    * where it is, strings and voices only: nobody will miss it.
    */
   private count(at: number, until: number, vel = 0, cut?: (t: number) => void): void {
+    this.room(1);
+    this.sounding.push({ at, until, vel, cut });
+  }
+
+  /** See that there is space for `n` more. */
+  private room(n: number): void {
     const t = this.ctx!.currentTime;
     this.sounding = this.sounding.filter((v) => v.until > t);
-    while (this.sounding.length >= MOST) {
+    while (this.sounding.length > MOST - n) {
       const left = (v: { at: number; vel: number }) => v.vel * Math.exp(-2.5 * Math.max(0, t - v.at));
       const quiet = this.sounding.filter((v) => v.cut && v.at < t).sort((a, b) => left(a) - left(b))[0];
       if (!quiet) break;
       quiet.cut!(t);
       this.sounding = this.sounding.filter((v) => v !== quiet);
     }
-    this.sounding.push({ at, until, vel, cut });
   }
 
   /** Gone in a fiftieth of a second, which is quick, but isn't a click. */
@@ -732,7 +737,7 @@ class Audio {
       this.skin(this.chordal(CHORDS), t, 0.42, 0.18, out);
     } else if (on === "shield") {
       // Glass in the way: shorter, and with a chink to it.
-      this.chug(CHORDS, [0, 2], t, 0.35, 0.06);
+      this.chug(CHORDS, [0, 2], t, 0.4, 0.06);
       this.mallet(this.chordal(CHORDS + 36, 1), t, 0.1, 0.2, out, 0.3);
       this.skin(this.chordal(CHORDS), t, 0.3, 0.1, out);
     } else if (on === "steel") {
@@ -741,7 +746,7 @@ class Audio {
       for (const p of [1, 2.76, 5.4]) this.osc("triangle", f * p, t, 0.26, this.env(0.17 / p, t, 0.001, 0.24, out));
     } else {
       const big = on === "mote";
-      this.chug(RHYTHM, [0, 2], t, big ? 0.42 : 0.34, 0.08);
+      this.chug(RHYTHM, [0, 2], t, big ? 0.42 : 0.37, 0.08);
       this.wood(this.chordal(RHYTHM + (big ? 0 : 12), big ? 0 : 1), t, big ? 0.42 : 0.3, 0.2, out);
     }
   }
@@ -796,9 +801,11 @@ class Audio {
     if (t === null) return;
     const m = this.modeAt(t);
     this.hush(0.1, 0.42);
-    [0, 4, 7, 11, 14, 16].forEach((d, i) => this.pluck(tone(m, 40, d), t + i * 0.012, 0.36, this.lead, 1.5, 0.5));
+    this.release();
+    this.room(18);
+    [0, 4, 7, 11, 16].forEach((d, i) => this.pluck(tone(m, 40, d), t + i * 0.012, 0.36, this.lead, 1.5, 0.5));
     // Glass, falling: a handful of bright pieces, none of them on the beat.
-    for (let i = 0; i < 5; i++) this.mallet(this.deg(18 - i * 1 + (i % 3) * 2, 2), t + 0.02 + i * 0.065 + Math.random() * 0.02, 0.07, 0.4, this.sfx, 0.6);
+    for (let i = 0; i < 5; i++) this.mallet(this.deg(18 - i * 1 + (i % 3) * 2, 2), t + 0.07 + i * 0.06 + Math.random() * 0.02, 0.07, 0.4, this.sfx, 0.6);
     this.osc("sine", 140, t, 0.5, this.env(0.6, t, 0.002, 0.42, this.sfx), 38);
     this.hiss("highpass", 3600, 0.6, 0.3, t, 0.001, 0.5, this.sfx, 7800);
   }
@@ -827,8 +834,8 @@ class Audio {
     const t = this.now();
     if (t === null) return;
     this.edge(t, 0.55, this.sfx);
-    this.chug(CHORDS, deep ? [0, 1, 2, 4] : [0, 1, 2], t, deep ? 0.4 : 0.34, deep ? 0.42 : 0.24, 0.25);
-    this.skin(this.chordal(BASS + 5), t, deep ? 0.54 : 0.44, deep ? 0.3 : 0.2, this.sfx);
+    this.chug(CHORDS, deep ? [0, 1, 2, 4] : [0, 1, 2], t, deep ? 0.36 : 0.32, deep ? 0.42 : 0.24, 0.25);
+    this.skin(this.chordal(BASS + 5), t, deep ? 0.46 : 0.4, deep ? 0.3 : 0.2, this.sfx);
     this.hiss("bandpass", 900, 0.8, deep ? 0.5 : 0.36, t, 0.001, 0.09, this.sfx, 380);
     if (deep) this.mallet(this.chordal(CHORDS + 24, 0), t, 0.12, 0.5, this.sfx, 0.5);
   }
@@ -1094,8 +1101,8 @@ class Audio {
     const t = this.once("squat");
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    [0, 0.06, 0.11, 0.15].forEach((d, i) => this.hiss("bandpass", 1500 - i * 200, 4, 0.9, t + d, 0.004, 0.03, out));
-    this.osc("triangle", 260, t, 0.2, this.env(0.12, t, 0.03, 0.15, out), 170);
+    [0, 0.06, 0.11, 0.15].forEach((d, i) => this.hiss("bandpass", 1500 - i * 200, 4, 1.9, t + d, 0.004, 0.035, out));
+    this.osc("triangle", 260, t, 0.2, this.env(0.22, t, 0.03, 0.15, out), 170);
   }
 
   /** And off. A bent card, let go. */
@@ -1103,9 +1110,9 @@ class Audio {
     const t = this.once("hop");
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    this.card(t, 0.36, out, 330);
-    this.osc("triangle", 210, t, 0.15, this.env(0.3, t, 0.004, 0.13, out), 560, 0.1);
-    this.hiss("bandpass", 1300, 0.9, 0.7, t, 0.012, 0.11, out, 3200);
+    this.card(t, 0.5, out, 330);
+    this.osc("triangle", 210, t, 0.15, this.env(0.44, t, 0.004, 0.13, out), 560, 0.1);
+    this.hiss("bandpass", 1300, 0.9, 1.1, t, 0.012, 0.11, out, 3200);
   }
 
   /** And down, on its stomach. */
@@ -1114,7 +1121,7 @@ class Audio {
     if (t === null) return;
     const out = this.pan(x, this.sfx);
     this.skin(130, t, 0.4, 0.12, out);
-    this.hiss("bandpass", 1200, 0.8, 0.9, t, 0.001, 0.05, out, 600);
+    this.hiss("bandpass", 1200, 0.8, 1.6, t, 0.001, 0.05, out, 700);
   }
 
   /** You came down on it while it was flat. It has been waiting all its life for this. */
@@ -1122,7 +1129,8 @@ class Audio {
     const t = this.once("fling");
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    this.skin(this.chordal(CHORDS), t, 0.6, 0.2, out);
+    this.edge(t, 0.6, out);
+    this.skin(this.chordal(CHORDS), t, 0.45, 0.2, out);
     this.card(t, 0.6, out, 380);
     // Boing: a ruler on the edge of a desk, being let further and further in.
     const o = this.ctx!.createOscillator();
@@ -1137,13 +1145,13 @@ class Audio {
     wide.gain.exponentialRampToValueAtTime(60, t + 0.45);
     shake.connect(wide);
     wide.connect(o.detune);
-    o.connect(this.env(0.5, t, 0.004, 0.44, out));
+    o.connect(this.env(0.72, t, 0.004, 0.44, out));
     for (const q of [o, shake]) {
       q.start(t);
       q.stop(t + 0.5);
       this.count(t, t + 0.5);
     }
-    this.hiss("bandpass", 700, 0.8, 1.9, t + 0.02, 0.05, 0.38, out, 4200);
+    this.hiss("bandpass", 700, 0.8, 2.6, t + 0.02, 0.05, 0.38, out, 4200);
     this.crackle(t + 0.05, 0.3, 4, 3000, 0.7, out);
   }
 
@@ -1152,7 +1160,7 @@ class Audio {
     const t = this.once("sight");
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    for (let i = 0; i < 7; i++) this.hiss("bandpass", 1700 + i * 170, 5, 0.35 + i * 0.09, t + 0.5 * (1 - (1 - i / 7) ** 1.7), 0.003, 0.03, out);
+    for (let i = 0; i < 7; i++) this.hiss("bandpass", 1700 + i * 170, 5, 0.5 + i * 0.12, t + 0.5 * (1 - (1 - i / 7) ** 1.7), 0.003, 0.03, out);
   }
 
   /** And down its line. It takes `s` seconds, and it is loudest where it is lowest. */
@@ -1160,7 +1168,7 @@ class Audio {
     const t = this.once("dive");
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    this.hiss("bandpass", 1100, 1.6, 1.7, t, s * 0.45, s * 0.4, out, 3000);
+    this.hiss("bandpass", 1100, 1.6, 1.1, t, s * 0.45, s * 0.4, out, 3000);
     this.osc("triangle", 680, t, s, this.env(0.1, t, s * 0.45, s * 0.4, out), 300, s * 0.55);
   }
 
@@ -1209,7 +1217,7 @@ class Audio {
     lp.Q.value = 0.8;
     lp.connect(out);
     // Two lips, or whatever it has: a flap of paper opening and shutting too slowly to be a note.
-    [0, 0.031, 0.06, 0.09, 0.121, 0.154, 0.19, 0.229, 0.272].forEach((d, i) => this.osc("sawtooth", 172 - i * 6, t + d, 0.02, this.env(0.55 - i * 0.03, t + d, 0.002, 0.02, lp), 118));
+    [0, 0.031, 0.06, 0.09, 0.121, 0.154, 0.19, 0.229, 0.272].forEach((d, i) => this.osc("sawtooth", 172 - i * 6, t + d, 0.02, this.env(0.8 - i * 0.04, t + d, 0.002, 0.02, lp), 118));
     this.hiss("bandpass", 1900, 0.8, 0.5, t, 0.03, 0.26, out, 1200);
   }
 
@@ -1218,7 +1226,7 @@ class Audio {
     const t = this.once("grip");
     if (t === null) return;
     const out = this.pan(x, this.sfx);
-    [0, 0.09, 0.18].forEach((d, i) => this.card(t + d, 0.2, out, 330 + i * 60));
+    [0, 0.09, 0.18].forEach((d, i) => this.card(t + d, 0.3, out, 330 + i * 60));
   }
 
   /** Round once, all together, skirts out, in `s` seconds. */
