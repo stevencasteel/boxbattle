@@ -59,5 +59,16 @@ export function rose(k: Kit, ps: readonly Piece[]): void {
   ctx.beginPath();
   blob(ctx, 0, 0, 60, 2, 5);
   ink(ctx, mix(k.dim, k.hue, 0.5 * (ps.reduce((s, p) => s + p.on, 0) / n)), 0.4);
+  // The star of as many points as there are petals, in lead.
+  const hop = Math.floor((n - 1) / 2);
+  const tip = (i: number) => [Math.sin((i / n) * TAU) * 56, -Math.cos((i / n) * TAU) * 56] as const;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    ctx.moveTo(...tip(i));
+    ctx.lineTo(...tip(i + hop));
+  }
+  ctx.strokeStyle = css(k.lit, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.restore();
 }
