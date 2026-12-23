@@ -183,14 +183,11 @@ export class Workshop {
     this.walk();
     const { bench } = this;
     if (!bench) return;
+    const { king } = this.g;
+    // Not until he has got there.
+    if (!this.t && Math.hypot(king.x - bench.x, king.y - bench.y) > 60) return;
     const was = this.t;
     this.t += dt;
-    // Not until he has got there.
-    const { king } = this.g;
-    if (Math.hypot(king.x - bench.x, king.y - bench.y) > 60) {
-      this.t = was < 0.1 ? 0 : was;
-      return;
-    }
     this.work(bench, was);
   }
 
@@ -408,7 +405,7 @@ export class Workshop {
     king.spinV += (15 - king.spinV) * 0.05;
     if (this.t > 0.7 && this.t < 1.15) king.tx = b.x + 34;
     if (this.t >= 1.15 && this.t < 1.6) king.tx = b.x + b.way * 130;
-    if (!at(1.35)) return;
+    if (!at(1.42)) return;
     this.parted = 0.001;
     this.heat = 1;
     const { x, y } = picture(b);

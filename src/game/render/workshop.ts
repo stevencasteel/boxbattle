@@ -211,7 +211,7 @@ function portrait(ctx: Ctx, w: Wood, b: Bench, parted: number): void {
   const [hw, hh] = [40, 52];
   // The cut goes across it, and up towards him.
   const slope = 26 * b.way;
-  const half = (upper: boolean) => {
+  const half = (upper: boolean | null) => {
     const e = easeOut(parted);
     ctx.save();
     if (parted) {
@@ -219,8 +219,8 @@ function portrait(ctx: Ctx, w: Wood, b: Bench, parted: number): void {
       ctx.translate(x + (upper ? b.way * (20 * e + 46 * d) : 0), y + (upper ? 10 * e + 620 * d : 0));
       ctx.rotate(upper ? b.way * (0.12 * e + 1.7 * d) : 0);
     } else ctx.translate(x, y);
-    const frame = (g: number): Pt[] => (upper
-      ? [[-hw - g, -hh - g], [hw + g, -hh - g], [hw + g, -slope * ((hw + g) / hw) - (parted ? 1 : -1)], [-hw - g, slope * ((hw + g) / hw) - (parted ? 1 : -1)]]
+    const frame = (g: number): Pt[] => (upper === null ? box(-hw - g, -hh - g, (hw + g) * 2, (hh + g) * 2) : upper
+      ? [[-hw - g, -hh - g], [hw + g, -hh - g], [hw + g, -slope * ((hw + g) / hw) - 1], [-hw - g, slope * ((hw + g) / hw) - 1]]
       : [[-hw - g, slope * ((hw + g) / hw)], [hw + g, -slope * ((hw + g) / hw)], [hw + g, hh + g], [-hw - g, hh + g]]);
     card(ctx, () => cut(ctx, frame(7), 1, 3, 20), w.body, w.gap);
     ctx.beginPath();
@@ -231,8 +231,11 @@ function portrait(ctx: Ctx, w: Wood, b: Bench, parted: number): void {
     ctx.restore();
   };
   lines(ctx, w.body, 5, [[x - 30, DECK], [x, y - 40], [x + 30, DECK]]);
-  half(false);
-  half(true);
+  if (!parted) half(null);
+  else {
+    half(false);
+    half(true);
+  }
 }
 
 /** Who it is a picture of. */

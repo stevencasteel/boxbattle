@@ -40,6 +40,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       king: [g.king.x, g.king.y, g.king.vx, g.king.vy],
       here: g.king.here,
       limbs: g.king.limbs.map(copy),
+      peels: g.changes.peels.map(copy),
       core: g.core && copy(g.core),
       chain: g.chain,
       rung: [...g.rung],
@@ -74,7 +75,9 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     Object.assign(g.gone, s.gone);
     [g.king.x, g.king.y, g.king.vx, g.king.vy] = s.king;
     g.king.here = s.here;
-    s.limbs.forEach((l, i) => Object.assign(g.king.limbs[i], l));
+    // On the way up and across he may have more of them by now.
+    s.limbs.forEach((l, i) => g.king.limbs[i] && Object.assign(g.king.limbs[i], l));
+    g.changes.peels = s.peels.map(copy);
     g.core = s.core && copy(s.core);
     g.chain = s.chain;
     g.rung = [...s.rung];
