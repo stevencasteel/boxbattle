@@ -2,7 +2,7 @@
 
 import { LIGHT } from "@/art/paper/fold";
 import { halo } from "@/art/paper/halo";
-import { plate } from "./plate";
+import { plate, type PlateState } from "./plate";
 import type { Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
@@ -11,6 +11,15 @@ import { RIM, type Plate } from "@/game/king/shield";
 
 /** How much of a circle the biggest plate covers, either side of its middle. */
 const WIDEST = 0.82;
+
+/** Seconds a plate goes on ringing once the light of its bell is in it, and then takes to go to pieces. */
+const RINGS = 0.13;
+const FALLS = 0.3;
+/** How near a bell you are when what it would break begins to stir. */
+const NEAR = 170;
+
+/** When each of them was last seen on him, because the game forgets one as soon as it is off. */
+const seen = new WeakMap<Plate, number>();
 
 interface Ring {
   g: Game;
@@ -21,6 +30,21 @@ interface Ring {
   /** Half of what each plate covers, and the size of the shape on it. */
   half: number;
   size: number;
+  /** The plate that the bell you are beside would break, and how near you are to it, 0 to 1. */
+  due: number;
+  stir: number;
+}
+
+/** What the nearest bell would break, if you are beside one. */
+function dueOf(g: Game): { due: number; stir: number } {
+  const { melody, player: p } = g;
+  let [due, stir] = [-1, 0];
+  if (g.shield.exposed) return { due, stir };
+  for (const b of melody.wanted) {
+    const near = 1 - Math.hypot(b.x - p.x, b.y - p.y) / NEAR;
+    if (near > stir) [due, stir] = [b.marks.find((i) => !melody.lit.includes(i))!, near];
+  }
+  return { due, stir };
 }
 
 /**
@@ -35,7 +59,15 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
   const [x, y] = [lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha)];
   const step = TAU / n;
   const far = k.r * (g.shield.exposed ? RIM : lerp(3.4, RIM, easeOut(s)) * (1 + Math.sin(g.time * 2.2) * 0.012));
-  const ring: Ring = { g, x, y, far, half: Math.min(step * 0.41, WIDEST), size: Math.min(n === 1 ? 52 : 40, far * step * 0.62) };
+  const ring: Ring = {
+    g,
+    x,
+    y,
+    far,
+    half: Math.min(step * 0.41, WIDEST),
+    size: Math.min(n === 1 ? 52 : 40, far * step * 0.62),
+    ...dueOf(g),
+  };
   ctx.save();
   ctx.lineCap = "butt";
   cord(ctx, g);
@@ -45,6 +77,7 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
     if (p.on) standing(ctx, ring, p, i);
     else {
       gap(ctx, ring, i);
+      going(ctx, ring, p, i);
       if (p.lies) lying(ctx, ring, p, i);
       else if (p.creep > 0) creeping(ctx, ring, p, i);
     }
@@ -64,14 +97,33 @@ function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
   ctx.setLineDash([]);
 }
 
-/** Plate `i`, its middle at (0, 0) and its outside upwards. `pale` is how white it has gone, `dim` how dark, and `k` its size. */
-function piece(ctx: Ctx, { g, half, size }: Ring, i: number, pale: number, dim: number, k = 1): void {
+/** Plate `i`, its middle at (0, 0) and its outside upwards. `dim` is how dark it is, and `k` its size. */
+function piece(ctx: Ctx, { g, half, size }: Ring, i: number, look: Partial<PlateState>, dim: number, k = 1): void {
   const { theme: th } = g.backdrop;
   const { ward } = g.melody;
   ctx.save();
   ctx.scale(k, k);
   if (dim) ctx.globalAlpha *= 1 - dim;
-  plate(ctx, { ward, i, far: Math.round(g.king.r * RIM), half, size, dark: mix(th.field, th.wall, 0.6) }, pale);
+  plate(
+    ctx,
+    { ward, i, far: Math.round(g.king.r * RIM), half, size, dark: mix(th.field, th.wall, 0.6) },
+    { pale: 0, leap: 0, broken: 0, time: g.time, ...look }
+  );
+  ctx.restore();
+}
+
+/** The light has got to it: one hard shiver, with all the sand on it back in its lines, and then it goes. */
+function going(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
+  const { g, x, y, far } = ring;
+  const since = g.time - (seen.get(p) ?? -9);
+  if (p.lies || g.shield.exposed || since > RINGS + FALLS) return;
+  const a = g.shield.angle(i);
+  const shiver = since < RINGS ? Math.sin(g.time * 150) * 3 : 0;
+  ctx.save();
+  ctx.translate(x + Math.cos(a) * far, y + Math.sin(a) * far);
+  ctx.rotate(a + Math.PI / 2);
+  ctx.translate(shiver, 0);
+  piece(ctx, ring, i, { pale: 0.35, broken: clamp((since - RINGS) / FALLS) }, 0);
   ctx.restore();
 }
 
@@ -84,6 +136,9 @@ function standing(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   if (home <= 0) return;
   const a = g.shield.angle(i);
   // The last one standing knows it.
+  seen.set(p, g.time);
+  const light = g.lights.all.find((f) => f.to === "plate" && f.i === i);
+  const leap = light ? 13 * Math.sin(Math.PI * Math.min(1, light.t * 0.8 + 0.1)) : i === ring.due ? 3.4 * ring.stir : 0;
   const last = n > 1 && g.melody.lit.length === n - 1 && !g.shield.exposed ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
   const fresh = Math.max(clamp(1 - (g.duel.snapped - 0.17 - nth) / 0.16), clamp(1 - p.since / 0.22));
   const R = far * lerp(2.3, 1, home * home) * (1 + fresh * home * 0.05);
@@ -91,7 +146,8 @@ function standing(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2);
   // While he is open those that are back are only small, except the first time, when they are what you are watching.
-  piece(ctx, ring, i, Math.max(last * 0.5, fresh, 0.28 * Math.max(0, Math.cos(a - LIGHT))), 0, g.shield.exposed && g.fight ? 0.55 : 1);
+  const pale = Math.max(last * 0.5, fresh, 0.28 * Math.max(0, Math.cos(a - LIGHT)));
+  piece(ctx, ring, i, { pale, leap }, 0, g.shield.exposed && g.fight ? 0.55 : 1);
   ctx.restore();
 }
 
@@ -111,7 +167,7 @@ function lying(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.translate(x + shiver * 1.6, y - sag - Math.abs(shiver) * 3);
   ctx.rotate(p.a + turn * p.creep ** 2 + shiver * 0.06);
   if (p.rattle) halo(ctx, 0, 0, 90, g.melody.ward.hue, 0.3);
-  piece(ctx, ring, i, 0, p.rattle ? 0 : 0.3);
+  piece(ctx, ring, i, { leap: p.rattle * 4 }, p.rattle ? 0 : 0.3);
   ctx.restore();
 }
 
@@ -125,7 +181,7 @@ function creeping(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.globalAlpha *= clamp(0.25 + p.creep * 0.75) * clamp(p.creep * 6);
   ctx.translate(x + Math.cos(a) * R, y + Math.sin(a) * R);
   ctx.rotate(a + Math.PI / 2 + Math.sin(g.time * 24) * 0.05 * p.creep);
-  piece(ctx, ring, i, 0, 0.35 * (1 - p.creep), near);
+  piece(ctx, ring, i, {}, 0.35 * (1 - p.creep), near);
   ctx.restore();
 }
 
