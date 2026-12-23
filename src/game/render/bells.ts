@@ -420,7 +420,7 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     const no = b.no > 0 ? Math.sin(b.no * 34) * Math.min(1, b.no * 3) * 0.42 : 0;
     const want = asks * Math.sign(g.player.x - b.x) * (0.2 + 0.07 * Math.sin(g.time * 7));
     ctx.translate(0, -26);
-    ctx.rotate(b.tip + lean + ax * 0.0015 - want + no);
+    ctx.rotate(b.tip + lean + Math.max(-0.3, Math.min(0.3, ax * 0.0015)) - want + no);
     ctx.translate(0, 26);
     ctx.scale(1 + b.sq, 1 - b.sq);
     for (let i = layers; i > 0; i--) {
