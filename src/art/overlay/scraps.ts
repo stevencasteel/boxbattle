@@ -1,8 +1,8 @@
+import type { Ctx } from "@/art/paper/pen";
 import { TAU, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BLOOD, BONE, css, mix } from "@/game/palette";
 import { wander } from "@/engine/noise";
-import { type Ctx } from "@/art/paper/pen";
 
 /** Torn paper: a ring of it going outwards when he comes apart, and what flutters down afterwards. */
 export function scraps(ctx: Ctx, g: Game): void {

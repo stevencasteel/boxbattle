@@ -1,11 +1,12 @@
+import { cut } from "@/art/paper/edges";
+import { ink, inkPattern } from "@/art/paper/ink";
+import { newCanvas, type Ctx } from "@/art/paper/pen";
+import { isDay } from "@/art/scenery/tones";
 import { clamp, easeOut } from "@/engine/math";
 import type { Game, Word } from "@/game/game";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
 import { T } from "@/game/tuning";
 import { wander } from "@/engine/noise";
-import { cut, ink, print, sheet } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
-import { isDay } from "@/art/scenery/scenery";
 
 /** What he says, and his name. */
 
@@ -25,7 +26,7 @@ let label: Label | null = null;
 /** A torn strip with the letters set on it by hand, one at a time, and none of them quite level. */
 function make(w: Word, scale: number): Label {
   const font = `${w.title ? 700 : 500} ${w.size}px ${FONT}`;
-  const [, probe] = sheet(4, 4);
+  const [, probe] = newCanvas(4, 4);
   probe.font = font;
   const wide = w.title ? w.size * 0.13 : w.size * 0.012;
   // Whole words at a time to begin with, so that pairs of letters sit together as they should.
@@ -33,7 +34,7 @@ function make(w: Word, scale: number): Label {
   const long = probe.measureText(w.text).width + (at.length - 1) * wide;
   const [pw, ph] = [long + w.size * 1.15, w.size * (w.title ? 1.42 : 1.5)];
   const [bw, bh] = [pw + 30, ph + 34];
-  const [pic, q] = sheet(bw * scale, bh * scale);
+  const [pic, q] = newCanvas(bw * scale, bh * scale);
   q.scale(scale, scale);
   q.translate(bw / 2, bh / 2);
   const seed = w.text.length * 7 + w.text.charCodeAt(0);
@@ -80,7 +81,7 @@ function make(w: Word, scale: number): Label {
     q.fillStyle = css(INK);
     q.fillText(c, 0, 0);
     q.globalAlpha = 0.24;
-    q.fillStyle = print(q, "bare");
+    q.fillStyle = inkPattern(q, "bare");
     q.fillText(c, 0, 0);
     q.restore();
   }
@@ -150,7 +151,7 @@ function plain(ctx: Ctx, g: Game, w: Word): void {
   ctx.fillText(w.text, w.x, w.y);
   // Set in wood, inked once too few times.
   ctx.globalAlpha = a * 0.34;
-  ctx.fillStyle = print(ctx, isDay(g.theme) ? "bare" : "worn");
+  ctx.fillStyle = inkPattern(ctx, isDay(g.theme) ? "bare" : "worn");
   ctx.fillText(w.text, w.x, w.y);
   ctx.globalAlpha = 1;
 }

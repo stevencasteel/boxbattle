@@ -1,3 +1,7 @@
+import { halo } from "@/art/paper/halo";
+import { ink } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
+import { isDay } from "@/art/scenery/tones";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { HALF, OPENING, type Little } from "@/game/story/freed";
@@ -5,9 +9,6 @@ import { BONE, INK, RED, css, mix, type RGB } from "@/game/palette";
 import { SHEETS } from "@/game/court/animals";
 import { SIZES, pose, unfolding } from "./minions";
 import { eyes } from "./player";
-import { halo, ink } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
-import { isDay } from "@/art/scenery/scenery";
 
 /** Little squares, just let out of whatever they had been folded into. Drawn in front of the king. */
 export function kin(ctx: Ctx, g: Game, alpha: number): void {

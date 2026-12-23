@@ -1,17 +1,9 @@
-import { TAU } from "@/engine/math";
-import { type Ctx } from "./pen";
-import { gouge } from "./ink";
-import type { Shape } from "@/game/world/wards";
+/** The shape of each instrument, in little: what is on his shield and on the bells that open it. */
 
-/** What part of the world the window is showing. */
-export interface View {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-export const seen = (v: View, x: number, y: number, w: number, h: number): boolean => x < v.x1 && x + w > v.x0 && y < v.y1 && y + h > v.y0;
-export const hash = (i: number): number => Math.abs(Math.sin(i * 91.7 + 3.1) * 43758.5453) % 1;
+import { gouge } from "./edges";
+import type { Ctx } from "./pen";
+import { TAU } from "@/engine/math";
+import type { Shape } from "@/game/world/wards";
 
 /** One plate, in the shape of whatever is being filled up behind it. Its outside is towards -y. */
 export function emblem(ctx: Ctx, shape: Shape, s: number): void {

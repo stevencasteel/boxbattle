@@ -1,0 +1,84 @@
+/** What a place is made of. Each one is a file in places/, and places.ts lists them. */
+
+import type { Ctx } from "@/art/paper/pen";
+import type { Depth } from "./depths";
+import type { Breeze } from "@/engine/rope";
+import type { RGB, Theme } from "@/game/palette";
+
+/** The colours one sheet is printed in. */
+export interface Tones {
+  th: Theme;
+  day: boolean;
+  /** What this sheet is cut from, what catches the light on it, and what doesn't. */
+  body: RGB;
+  lit: RGB;
+  dim: RGB;
+  /** The second ink. */
+  tint: RGB;
+  /** A window with somebody in. */
+  glow: RGB;
+}
+
+/** Dice, from 0 to 1, that fall the same way every time a sheet is printed. */
+export type Rand = () => number;
+
+/** Puts something on a sheet, a thousand units square. */
+export type Paint = (q: Ctx, c: Tones, r: Rand) => void;
+
+/** What a sheet that rocks turns about, and where the light is coming from in it. */
+export const MIDDLE = { x: 500, y: 440 } as const;
+
+/** Something there is only one of, somewhere along a road. */
+export interface Mark {
+  depth: "far" | "mid";
+  /** How far along, from 0 to 1, you have come when it is where it says it is. */
+  at: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  paint: Paint;
+}
+
+/** The sheets that things hang from. */
+export type Layer = "far" | "mid" | "near" | "front";
+
+/** The wind where a thing is, and what moves it. */
+export interface Wind extends Breeze {
+  time: number;
+  /** How far the window has moved since the last tick. */
+  dx: number;
+  dy: number;
+}
+
+/** Something that hangs in the scenery and moves by itself, tied to the sheet it belongs to. */
+export interface Hanging {
+  depth: Layer;
+  /** Where it is tied. Nothing reaches more than half a window from there. */
+  at: readonly [number, number];
+  step(w: Wind): void;
+  draw(ctx: Ctx, c: Tones): void;
+  /** In the window, and not on the sheet. */
+  loose?: boolean;
+}
+
+/**
+ * What is on each sheet. The middle of the window belongs to the bells, so from the middle distance forward
+ * things keep to the edges and the foot of it, and in the far distance they keep quiet.
+ */
+export interface Place extends Record<Depth, Paint> {
+  /** Which way it goes by. */
+  wrap: "x" | "y" | null;
+  /** Anything the wind is taking along by itself, in units a second. */
+  drift?: Partial<Record<Depth, number>>;
+  /** Turned to and fro about the middle (`MIDDLE`), by this much. */
+  rock?: Partial<Record<Depth, number>>;
+  marks?: readonly Mark[];
+  /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */
+  air?: number;
+  /** What hangs here and moves by itself, made afresh each time you arrive. A handful, none of it where a bell hangs. */
+  hanging?: () => Hanging[];
+}
+
+/** A sheet with nothing on it, which costs nothing. */
+export const blank: Paint = () => {};

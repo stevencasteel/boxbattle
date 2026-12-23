@@ -1,11 +1,11 @@
+import { ink } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
 import { clamp } from "@/engine/math";
 import { FIGHTS } from "@/game/world/fights";
 import type { Game } from "@/game/game";
 import { BONE, RED, css, mix } from "@/game/palette";
 import { L, R } from "@/game/tuning";
 import { square } from "@/art/characters/player";
-import { ink } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
 
 /** In the wall above the window: your four edges, and the four sides of the world. No words. */
 export function hud(ctx: Ctx, g: Game): void {

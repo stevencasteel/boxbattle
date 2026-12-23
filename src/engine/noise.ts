@@ -20,3 +20,6 @@ export function wander(t: number): number {
   const u = f * f * (3 - 2 * f);
   return TABLE[i & 1023] * (1 - u) + TABLE[(i + 1) & 1023] * u;
 }
+
+/** One number between 0 and 1 for each `i`, with nothing to do with its neighbours. */
+export const hash = (i: number): number => Math.abs(Math.sin(i * 91.7 + 3.1) * 43758.5453) % 1;

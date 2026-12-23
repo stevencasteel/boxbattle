@@ -1,8 +1,9 @@
+import { halo } from "@/art/paper/halo";
+import { ink, inkOver } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
 import { clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
-import { halo, ink, over } from "@/art/paper/ink";
-import { type Ctx } from "@/art/paper/pen";
 
 /** You. */
 
@@ -121,7 +122,7 @@ export function square(
   ctx.closePath();
   ctx.fillStyle = css(line === BONE ? INK : mix(fill, INK, 0.6), 0.2);
   ctx.fill();
-  over(ctx, "shade", 0.3);
+  inkOver(ctx, "shade", 0.3);
   if (pose !== FLAT) {
     ctx.beginPath();
     ctx.moveTo(...c);
@@ -262,7 +263,7 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
     ctx.closePath();
     ctx.fill();
     // Dry at the edges, the way a brush is when it moves that fast.
-    over(ctx, "drag", 0.4);
+    inkOver(ctx, "drag", 0.4);
   };
   ctx.save();
   ctx.translate(lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));

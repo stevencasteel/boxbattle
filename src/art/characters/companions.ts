@@ -1,8 +1,8 @@
+import type { Ctx } from "@/art/paper/pen";
 import { clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { INK, css } from "@/game/palette";
 import { carton, leaf } from "./carton";
-import { type Ctx } from "@/art/paper/pen";
 import { scraps } from "@/art/overlay/scraps";
 
 /** The six: on a thread behind you, on their way to it, and what they were for. Drawn just behind you. */

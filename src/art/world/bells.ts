@@ -1,3 +1,10 @@
+import { sleeper } from "@/art/king/core";
+import { emblem } from "@/art/paper/emblem";
+import { halo } from "@/art/paper/halo";
+import { ink, inkOver } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import { isDay } from "@/art/scenery/tones";
+import { seen, type View } from "./view";
 import { TAU, easeOut, lerp } from "@/engine/math";
 import type { Bell, Hat } from "@/game/world/arena";
 import type { Game } from "@/game/game";
@@ -5,12 +12,7 @@ import { BONE, INK, RED, css, mix, type RGB, type Theme } from "@/game/palette";
 import { save } from "@/game/save";
 import { T } from "@/game/tuning";
 import { LEFT, PETALS } from "@/game/world/wards";
-import { halo, ink, over } from "@/art/paper/ink";
-import { sleeper } from "@/art/king/king";
-import { disc, type Ctx } from "@/art/paper/pen";
-import { emblem, seen, type View } from "@/art/paper/emblems";
 import { rigs } from "./rigging";
-import { isDay } from "@/art/scenery/scenery";
 import { traceLetter } from "@/game/story/wordmark";
 
 /** Bells, and the letters, which are bells. */
@@ -41,8 +43,8 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
   ctx.clip("evenodd");
   ctx.beginPath();
   ctx.rect(-b.w, -b.h, b.w * 2, b.h * 2);
-  over(ctx, "bare", 0.3);
-  over(ctx, "gleam", 0.12);
+  inkOver(ctx, "bare", 0.3);
+  inkOver(ctx, "gleam", 0.12);
   ctx.restore();
   if (b.letter === "O" && b.w > 100 && !b.falling) {
     const c = b.w * 0.34;
