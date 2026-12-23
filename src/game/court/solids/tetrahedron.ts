@@ -4,8 +4,8 @@ import { netOf } from "./nets";
 import { go, type Shape } from "./solid";
 
 /**
- * Four triangles, all the same: a tetrahedron. It stands there with its point up, and then goes where it is pointing.
- * Struck, its sides slap down and throw you.
+ * Four triangles. It is too pointed to go along at all: it stands there with its point up, and then goes where it is
+ * pointing. Struck, its sides slap down and throw you.
  */
 
 const SIDE = 112;
@@ -26,7 +26,7 @@ const net = netOf({
   ],
 });
 
-export const PYRAMID: Shape = {
+export const TETRAHEDRON: Shape = {
   net,
   r: 34,
   trips: 3,
@@ -54,7 +54,7 @@ export const PYRAMID: Shape = {
     s.y = y;
     s.sqV = 7;
     g.fx.shake(3, 0, 1);
-    audio.solids.tumble(s.x);
+    audio.solids.tumble(s.x, 1);
     go(s, "resting");
   },
 
@@ -62,7 +62,7 @@ export const PYRAMID: Shape = {
     s.spin = Math.round(s.spin / THIRD) * THIRD;
     return "falling open";
   },
-  floor: (s) => [s.x - SIDE * 0.9, SIDE * 1.8],
+  inset: 0.1,
   /** Three sides held up by nothing in particular go down slowly. */
   sinks: 14,
 };

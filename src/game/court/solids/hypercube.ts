@@ -4,10 +4,10 @@ import type { Game } from "@/game/game";
 import type { King } from "@/game/king/king";
 import { goTo } from "@/game/king/attacks/common";
 import { BONE, RED } from "@/game/palette";
-import type { Script } from "@/engine/script";
+import { wait, type Script } from "@/engine/script";
 
 /**
- * What comes after a cube. He has worked out what the flat pattern of it would be, which is eight cubes in a cross,
+ * What comes after the last of the solids, which is nothing, so he looks somewhere else: what comes after a cube. He has worked out what the flat pattern of it would be, which is eight cubes in a cross,
  * and he is right. But there is nowhere here to fold it into.
  */
 
@@ -32,12 +32,17 @@ const AT = { out: 0.25, proud: 1.95, fold: 2.5, wrong: 4.2, fall: 5 } as const;
 const EACH = (AT.proud - AT.out) / CELLS.length;
 /** How long they take to come down on him, and how long he is under them. */
 const DROP = 0.42;
+/** How long he looks for another solid first, and when he looks at the other end of the thread for it. */
+const LOOK = 1.7;
+const AGAIN = 0.95;
 const UNDER = 4.6;
 
 export class Hypercube {
   /** He has just lost all but the last of himself, and has had an idea. */
   due = false;
   private tried = false;
+  /** Seconds since he flicked out a thread with nothing on it, while he is still looking. */
+  looking: number | null = null;
   /** Seconds since he began, or nothing. */
   t: number | null = null;
   /** Seconds since it gave up. */
@@ -54,6 +59,7 @@ export class Hypercube {
   begin(): void {
     this.due = false;
     this.tried = true;
+    this.looking = null;
     this.t = this.down = 0;
   }
 
@@ -98,6 +104,7 @@ export class Hypercube {
   }
 
   update(dt: number): void {
+    if (this.looking !== null && (this.looking += dt) > LOOK) this.looking = null;
     if (this.t === null) return;
     const { king } = this.g;
     const was = this.t;
@@ -109,7 +116,7 @@ export class Hypercube {
     const passed = (at: number) => was < at && this.t! >= at;
     CELLS.forEach((_, i) => {
       if (!passed(AT.out + i * EACH + EACH * 0.6)) return;
-      audio.solids.crease(i, this.at.x);
+      audio.solids.crease(i, this.at.x, CELLS.length);
       king.body.sizeV += 1.2;
     });
     if (this.t > AT.fold && Math.floor(was * 7) !== Math.floor(this.t * 7) && this.wrong > 0) audio.solids.glitch(this.wrong, this.at.x);
@@ -155,10 +162,32 @@ export class Hypercube {
   }
 
   clear(): void {
-    this.t = null;
+    this.t = this.looking = null;
     this.down = 0;
     this.due = this.tried = false;
   }
+}
+
+/** Out comes the thread, the way it always does, and there isn't anything on it. There were only the five. */
+function* lookForAnother(k: King): Script {
+  const { hypercube, track } = k.g.solids;
+  // He never got as far as the last of them.
+  if (!track.y) return;
+  hypercube.looking = 0;
+  k.body.sizeV += 1.8;
+  audio.paper.fold(k.x);
+  const ends = [track.x0, track.x1].map((x) => ({ x: x + (x < 250 ? 60 : -60), y: track.y }));
+  const peer = (at: { x: number; y: number }, s: number) => {
+    k.face.glanceAt(at, s);
+    k.body.stretchAxis = Math.atan2(at.y - k.y, at.x - k.x);
+    k.body.stretch = 0.2;
+  };
+  peer(ends[1], AGAIN);
+  yield* wait(AGAIN);
+  // One note, where there were nineteen.
+  audio.solids.crease(5, ends[0].x, 5);
+  peer(ends[0], LOOK - AGAIN);
+  yield* wait(LOOK - AGAIN - 0.1);
 }
 
 /** What he does while all that is going on, which is hold it up, and lean into it, and not believe it. */
@@ -166,6 +195,7 @@ export function* attempt(k: King): Script {
   const { hypercube } = k.g.solids;
   k.g.solids.dismiss();
   yield* goTo(k, FEET[0], FEET[1], 0.8);
+  yield* lookForAnother(k);
   hypercube.begin();
   while (hypercube.on) {
     k.toX = FEET[0];

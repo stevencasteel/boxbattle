@@ -22,15 +22,15 @@ interface Company {
 /**
  * One for each fight. The first has nobody in it: there is enough to learn. All the animals are in the two after
  * that, somebody new at a time. Then he has no more use for them, but for the cranes, and folds solids instead: one at
- * a time, since there is only the one thread.
+ * a time, since there is only the one thread, and each with more sides to it than the last, until there are no more.
  */
 const COMPANIES: readonly Company[] = [
   { waves: [], lull: 0 },
   { waves: [[["frog", 6]], [["pinwheel", 1]], [["frog", 1]]], lull: 4.5 },
   { waves: [[["dart", 5]], [["dolls", 5]], [["frog", 1]], [["dart", 6]], [["pinwheel", 7]]], lull: 4.5 },
-  { waves: [[["cube", 2]], [["cube", 5]]], lull: 2.5, track: { x0: 306, x1: 694, y: 768 } },
-  { waves: [[["pyramid", 1]], [["gem", 5]], [["pyramid", 6]], [["gem", 2]]], lull: 4.5, track: { x0: 170, x1: 830, y: 788 } },
-  { waves: [[["cube", 1]], [["gem", 6]]], lull: 3, track: { x0: 84, x1: 410, y: 800 } },
+  { waves: [[["tetrahedron", 2]], [["cube", 5]]], lull: 3, track: { x0: 306, x1: 694, y: 768 } },
+  { waves: [[["octahedron", 5]], [["dodecahedron", 1]]], lull: 4.5, track: { x0: 170, x1: 830, y: 788 } },
+  { waves: [[["icosahedron", 1]]], lull: 4, track: { x0: 84, x1: 410, y: 800 } },
 ];
 
 const isSolid = (kind: MinionKind | SolidKind): kind is SolidKind => kind in SOLIDS;

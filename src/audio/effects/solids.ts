@@ -5,20 +5,25 @@ import { hiss, tone } from "../instruments/tones";
 import { effect, single } from "./sound";
 
 export const solids = {
-  /** A thumbnail down a crease, and the card clicking over: the `k`th of them, and each is higher. */
-  crease: effect((s, k: number, x: number) => {
+  /**
+   * A thumbnail down a crease, and the card clicking over: the `k`th of `n`, and each is a step higher. Where there are a lot
+   * of them it is one long run up from low down, and none of it is loud.
+   */
+  crease: effect((s, k: number, x: number, n: number) => {
     s.from(x);
-    hiss(s, { freq: 2300 + 260 * k, to: 3600 + 320 * k, q: 2.6, level: 0.9, attack: 0.012, decay: 0.045 });
-    wood(s, { freq: s.degree(k, 1), at: 0.02, level: 0.42, decay: 0.09 });
-    edge(s, { at: 0.02, level: 0.3 });
+    const few = Math.min(1, 7 / n);
+    const up = (k * 5) / Math.max(5, n);
+    hiss(s, { freq: 2300 + 260 * up, to: 3600 + 320 * up, q: 2.6, level: 0.9 * few, attack: 0.012, decay: 0.045 });
+    wood(s, { freq: s.degree(k, n > 8 ? 0 : 1), at: 0.02, level: 0.24 + 0.18 * few, decay: 0.09 });
+    edge(s, { at: 0.02, level: 0.3 * few });
   }),
 
-  /** An empty box going over on to its next side. */
-  tumble: single((s, x: number) => {
+  /** An empty box going over on to its next side. The more sides it has the less there is in each: `heft` is 1 for a cube. */
+  tumble: single((s, x: number, heft: number) => {
     s.from(x);
-    drum(s, { freq: s.chord(BASS + 12), level: 0.55, decay: 0.13 });
-    card(s, { level: 0.5, freq: 210 });
-    hiss(s, { filter: "lowpass", freq: 420, q: 0.7, level: 0.4, attack: 0.002, decay: 0.07 });
+    drum(s, { freq: s.chord(BASS + 12), level: 0.55 * heft, decay: 0.05 + 0.08 * heft });
+    card(s, { level: 0.2 + 0.3 * heft, freq: 330 - 120 * heft });
+    hiss(s, { filter: "lowpass", freq: 420, q: 0.7, level: 0.4 * heft, attack: 0.002, decay: 0.07 });
   }),
 
   /** All the air in it, let out; and the sides of it coming down flat. */

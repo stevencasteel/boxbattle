@@ -15,25 +15,20 @@ interface Look {
   lane: { up: number; wide: number };
   /** It keeps to its own bit of the thread: so far either side of it. */
   web?: number;
-  /** A top is never quite upright, and goes round about that as well. */
-  nods?: boolean;
 }
 
-const { cube, gem } = SOLIDS;
+/** Red everywhere but along the top of it, whichever side the top is by now. */
+const rolling = (kind: SolidKind): Look => ({
+  bite: ([, y], tall) => clamp((y + tall * 0.86) / (tall * 0.3)),
+  leading: true,
+  lane: { up: SOLIDS[kind].net.tall / 2, wide: 74 },
+});
 
 export const LOOKS: Record<SolidKind, Look> = {
-  // Nothing along the top of it, whichever side the top is by now.
-  cube: {
-    bite: ([, y], tall) => clamp((y + tall * 0.86) / (tall * 0.3)),
-    leading: true,
-    lane: { up: cube.net.side / 2, wide: cube.net.side + 8 },
-  },
   // Up the three edges to the point.
-  pyramid: { bite: (_, __, slope) => clamp((slope - 0.35) * 6), lane: { up: 0, wide: 74 }, web: 96 },
-  // Round its waist.
-  gem: {
-    bite: ([, y], tall, slope) => (Math.abs(y + tall / 2) < tall * 0.17 && slope < 0.4 ? 1 : 0),
-    lane: { up: gem.net.tall / 2, wide: 74 },
-    nods: true,
-  },
+  tetrahedron: { bite: (_, __, slope) => clamp((slope - 0.35) * 6), lane: { up: 0, wide: 74 }, web: 96 },
+  cube: rolling("cube"),
+  octahedron: rolling("octahedron"),
+  dodecahedron: rolling("dodecahedron"),
+  icosahedron: rolling("icosahedron"),
 };

@@ -27,11 +27,15 @@ export interface Solid {
   /** How far each crease has turned, and had when it began to. */
   bends: number[];
   from: number[];
-  /** Head over heels, round and round, and over on its side. */
+  /** Head over heels, round and round, and over on its side: and which way that is, 0 being to the right. */
   tip: number;
   spin: number;
   roll: number;
   pRoll: number;
+  heading: number;
+  /** How far behind its thread it is. Things with an odd number of edges go from side to side. */
+  z: number;
+  pz: number;
   way: 1 | -1;
   /** All of where it is about to go, and how near it is to going: 0 to 1. */
   path: At[];
@@ -43,11 +47,16 @@ export interface Solid {
   sqV: number;
   /** Seconds left of being white from a blow. */
   flash: number;
-  /** Journeys it has made; and for a cube, how many times it has still to go over in this one, and when. */
+  /** Journeys it has made. */
   trips: number;
+  /** For one that rolls: how many faces it means to go over, each of them and which way, how many it has, and when the next is. */
   steps: number;
+  clumps: number[];
+  gone: number;
   wait: number;
-  /** Where he let go of it. */
+  /** Seconds since it was struck, if it has been. */
+  spent: number;
+  /** Where he let go of it; and after that, where its middle was when it was struck. */
   fromX: number;
   fromY: number;
   /** What there is to stand on, once it is open. */
@@ -88,8 +97,8 @@ export interface Shape {
   move(g: Game, s: Solid, dt: number): void;
   /** Struck, and whether it falls open or comes undone. */
   struck(g: Game, s: Solid, dir: Dir): "falling open" | "undone";
-  /** What there is of it to stand on when it has fallen open: from where, and how wide. And how fast that goes down. */
-  floor?(s: Solid): [x: number, w: number];
+  /** Once it has fallen open: how much of either end of it won't hold you, and how fast it goes down. */
+  inset?: number;
   sinks?: number;
 }
 
@@ -104,15 +113,16 @@ export function go(s: Solid, mode: Mode): void {
   s.from = [...s.bends];
 }
 
-/** Turn every crease as far as `to`, one after another. True once they are all there. */
-export function bend(s: Solid, to: number, gap: number, lasts: number, { clicks = false, late = 0 } = {}): boolean {
+/** Turn every crease as far as `to`, one after another from the middle out. However many there are it is no longer than seven would take. */
+export function bend(s: Solid, to: number, each: number, lasts: number, { clicks = false, late = 0 } = {}): boolean {
+  const gap = each * Math.min(1, 6 / (s.bends.length - 1));
   const was = s.t - DT;
   const u = (t: number, i: number) => clamp((t - late - i * gap) / lasts);
   s.bends.forEach((_, i) => {
     s.bends[i] = s.from[i] + (to - s.from[i]) * smooth(u(s.t, i));
     if (!clicks || u(s.t, i) < 1 || u(was, i) >= 1) return;
-    audio.solids.crease(i, s.x);
-    s.sqV += i % 2 ? 1.1 : -1.1;
+    audio.solids.crease(i, s.x, s.bends.length);
+    s.sqV += ((i % 2 ? 1 : -1) * 5) / Math.max(5, s.bends.length);
   });
   return u(s.t, s.bends.length - 1) >= 1;
 }
