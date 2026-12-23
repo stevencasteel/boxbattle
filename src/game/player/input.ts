@@ -56,7 +56,13 @@ export class Input {
   };
 
   clear = () => {
-    for (const a of ACTIONS) this.keys[a] = this.latched[a] = this.touch[a] = this.scripted[a] = false;
+    for (const a of ACTIONS) {
+      this.keys[a] = this.latched[a] = this.touch[a] = this.scripted[a] = false;
+      this.buffer[a] = 0;
+    }
+    // What a pad is still holding when play goes on is not a new press: it has to come up first.
+    this.pad = none();
+    this.padWas = { left: true, right: true, up: true, down: true, jump: true, slash: true, dash: true };
   };
 
   press(a: Action, down: boolean): void {
@@ -101,9 +107,13 @@ export class Input {
 
   /** Once per rendered frame, so the start button works while the simulation is paused. */
   private pad = none();
+  private padWas = none();
   poll(): void {
-    this.pad = none();
-    this.readPad(this.pad);
+    const next = none();
+    this.readPad(next);
+    // Latched as it goes down, like a key, so a tap that no tick sees still counts.
+    if (this.enabled) for (const a of ACTIONS) if (next[a] && !this.padWas[a]) this.latched[a] = true;
+    this.pad = this.padWas = next;
   }
 
   /** Once per simulated tick. */
@@ -111,7 +121,8 @@ export class Input {
     for (const a of ACTIONS) {
       const was = this.held[a];
       const now = this.enabled && (this.latched[a] || this.keys[a] || this.pad[a] || this.touch[a] || this.scripted[a]);
-      if (this.enabled && (this.latched[a] || (now && !was))) this.buffer[a] = PLAYER.buffer;
+      // Every way of pressing latches, so only the latch is a press: still holding something is not.
+      if (this.enabled && this.latched[a]) this.buffer[a] = PLAYER.buffer;
       else this.buffer[a] = Math.max(0, this.buffer[a] - DT);
       if (now) this.used.add(a);
       this.released[a] = was && !now;

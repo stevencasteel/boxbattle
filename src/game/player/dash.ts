@@ -24,6 +24,11 @@ export class Dash {
     return this.left > 0;
   }
 
+  /** One would start if you asked now. */
+  get can(): boolean {
+    return this.ready && this.cooldown <= 0;
+  }
+
   /** Going up; or down. */
   get rising(): boolean {
     return this.on && this.dy < 0;
@@ -47,7 +52,7 @@ export class Dash {
 
   /** Off, if you can: the way the buttons say, or the way you are facing. */
   start(ax: number): boolean {
-    if (!this.ready || this.cooldown > 0) return false;
+    if (!this.can) return false;
     const { p } = this;
     const { input, fx, wind, clock, backdrop } = this.g;
     const down = (input.held.down ? 1 : 0) - (input.held.up ? 1 : 0);

@@ -204,7 +204,8 @@ export class Player extends Body {
     this.vy = Math.min(this.maxFall, this.vy + P.gravity * (light ? P.apexGravity : 1) * dt);
     if (sliding) this.vy = Math.min(this.vy, P.wallSlide);
 
-    if (input.take("dash")) this.startDash(ax);
+    // Only taken once it can be used, so a press made a moment early waits, as a jump does.
+    if (this.dash.can && input.take("dash")) this.startDash(ax);
     if (!this.dashing) this.tryJump();
     this.blade.use();
     this.travel(dt);
