@@ -98,7 +98,7 @@ const DOLL: Sheet = (() => {
 
 export const SHEETS: Record<Kind, Sheet> = { dart: DART, frog: FROG, pinwheel: PINWHEEL, crane: CRANE, dolls: DOLL };
 /** Half a side of the square each was. */
-export const SIZES: Record<Kind, number> = { dart: 34, frog: 30, pinwheel: 32, crane: 36, dolls: 25 };
+export const SIZES: Record<Kind, number> = { dart: 34, frog: 30, pinwheel: 32, crane: 36, dolls: 28 };
 
 /** How each holds itself, this instant. `i` is which, if there are several of it. */
 export function pose(f: Foe, alpha: number, i = 0): V3[] {

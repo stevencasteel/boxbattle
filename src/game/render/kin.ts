@@ -51,7 +51,7 @@ function square(ctx: Ctx, g: Game, k: Little, alpha: number, gap: RGB): void {
   ctx.stroke();
   ink(ctx, day ? mix(BONE, [255, 255, 255], 0.5) : BONE, 0.2);
   const s = SHEETS[k.kind];
-  ctx.strokeStyle = css(RED, 0.34);
+  ctx.strokeStyle = css(RED, 0.27);
   ctx.lineWidth = 0.9;
   ctx.beginPath();
   for (const f of s.faces) {

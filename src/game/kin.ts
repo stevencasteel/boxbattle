@@ -58,7 +58,7 @@ export interface Little {
 
 /** Seconds it takes to come undone, and half of how big it is after that. */
 export const OPENING = 1.4;
-export const HALF = 11.5;
+export const HALF = 12.5;
 /** As many as there is room for. */
 const MOST = 4;
 const HOME = 12;
@@ -159,8 +159,12 @@ export class Kin {
   /** Where am I? Oh. It's you. */
   dazed(k: Little, dt: number): void {
     this.float(k, dt);
-    if (k.t < 0.95) k.a = Math.sin(k.t * 9) * 0.22 * (1 - k.t);
-    if (k.t < 1.15) return;
+    if (k.t < 0.85) k.a = Math.sin(k.t * 9) * 0.22 * (1 - k.t);
+    else if (k.t - dt < 0.85) {
+      k.vy = -190;
+      k.sqV -= 5;
+    }
+    if (k.t < 1.25) return;
     k.a = 0;
     // Bells first, the one you are farthest from. If there is one left that is any use.
     const p = this.g.player;
@@ -181,9 +185,8 @@ export class Kin {
     if (k.bell) {
       const b = k.bell;
       k.bell = null;
-      this.g.chime(b);
-      b.sqV = 3.5;
-      this.g.fx.ring(b.x, b.y, 18, 46, this.g.theme.text, 3, 0.3);
+      // It may have been taken down while they were on their way.
+      if (this.g.arena.bells.includes(b) && this.g.chime(b)) this.g.fx.ring(b.x, b.y, 18, 46, this.g.theme.text, 3, 0.3);
       this.sit(k);
     } else if (k.seat) {
       const [x, y] = this.at(k.seat);
@@ -320,14 +323,16 @@ export class Kin {
   private sit(k: Little): void {
     const p = this.g.player;
     const free: Seat[] = [];
-    for (const slab of this.g.arena.slabs) if (slab.of === "here" && !slab.leaving && slab.w > 90) for (const side of [-1, 1]) free.push({ slab, side, y: 0 });
+    // Not if it is the only one there is. You need that.
+    const slabs = this.g.arena.slabs.filter((q) => q.of === "here" && !q.leaving && q.w > 90);
+    if (slabs.length > 1) for (const slab of slabs) for (const side of [-1, 1]) free.push({ slab, side, y: 0 });
     for (const y of [330, 430, 530]) for (const side of [-1, 1]) free.push({ slab: null, side, y });
     const taken = (s: Seat) => this.all.some((o) => o !== k && o.seat && o.doing !== "leaving" && o.seat.slab === s.slab && o.seat.side === s.side && o.seat.y === s.y);
     // Those who were holding hands sit as near to each other as they can.
     const pals = k.kind === "dolls" ? this.all.filter((o) => o !== k && o.kind === "dolls" && o.seat) : [];
     const cost = (s: Seat) => {
       const [x, y] = this.at(s);
-      return Math.hypot(x - k.x, y - k.y) + (Math.hypot(x - p.x, y - p.y) < 190 ? 900 : 0) + pals.reduce((sum, o) => sum + Math.hypot(x - this.at(o.seat!)[0], y - this.at(o.seat!)[1]), 0) * 1.5;
+      return Math.hypot(x - k.x, y - k.y) + (Math.hypot(x - p.x, y - p.y) < 190 ? 900 : 0) + (s.slab ? 0 : 160) + pals.reduce((sum, o) => sum + Math.hypot(x - this.at(o.seat!)[0], y - this.at(o.seat!)[1]), 0) * 1.5;
     };
     k.seat = free.filter((s) => !taken(s)).sort((a, b) => cost(a) - cost(b))[0] ?? null;
   }

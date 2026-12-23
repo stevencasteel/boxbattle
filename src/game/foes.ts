@@ -99,7 +99,7 @@ export function summon(g: Game, [kind, wanted]: Call): void {
   if (kind === "frog") {
     const seat = ledges(g).sort((a, b) => Math.abs(a.x + a.w / 2 - x) - Math.abs(b.x + b.w / 2 - x))[0];
     if (seat) make(g, kind, seat.x + seat.w / 2, seat.y - FEET).seat = seat;
-  } else make(g, kind, x, { dart: 440, pinwheel: 800, dolls: 470, crane: 0 }[kind]);
+  } else make(g, kind, x, { dart: 440, pinwheel: 800, dolls: 570, crane: 0 }[kind]);
 }
 
 /** Somebody to sit on this bell. */
@@ -111,7 +111,7 @@ const PERCH = 32;
 function make(g: Game, kind: Kind, homeX: number, homeY: number): Foe {
   const { x, y } = g.king;
   const f: Foe = {
-    kind, x, y, px: x, py: y, vx: 0, vy: 0, hp: HP[kind], r: RADIUS[kind], a: 0, pa: 0, yaw: homeX < 500 ? 1 : -1, roll: 0,
+    kind, x, y, px: x, py: y, vx: 0, vy: 0, hp: HP[kind], r: RADIUS[kind], a: 0, pa: 0, yaw: homeX < 500 ? 1 : -1, roll: kind === "pinwheel" ? -Math.PI / 2 : 0,
     age: 0, flash: 0, alive: true, fromX: x, fromY: y, homeX, homeY, mode: 0, t: 0, sq: 0, sqV: 0, sqTo: 0, way: homeX < 500 ? 1 : -1,
     path: [], wide: 0, tell: 0, seat: null, bell: null, gag: 0, dolls: [], arm: 58,
     tail: kind === "dart" || kind === "pinwheel" ? new Strand(x, y, 6, kind === "dart" ? 9 : 8, 0.93) : null,
@@ -128,9 +128,9 @@ const ledges = (g: Game): Slab[] => g.arena.slabs.filter((s) => s.of === "here" 
 /** Every circle of it that can be struck. */
 export const bodies = (f: Foe): At[] => (f.kind === "dolls" ? f.dolls.map((d): At => [d.x, d.y]) : [[f.x, f.y]]);
 
-/** Whether touching this point would hurt. One with its wings round a bell has its hands full. */
+/** Whether touching this point would hurt. Not while it is giddy, or squashed flat, or has its wings round a bell. */
 export function stings(f: Foe, x: number, y: number, pad: number): boolean {
-  if (f.age < BIRTH || f.kind === "crane") return false;
+  if (f.age < BIRTH || f.kind === "crane" || f.mode === 3 || (f.kind === "frog" && flat(f))) return false;
   return bodies(f).some(([bx, by]) => Math.hypot(bx - x, by - y) < f.r * 0.7 + pad);
 }
 
@@ -361,28 +361,29 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
    */
   pinwheel(g, f, dt) {
     const p = g.player;
-    const want = Math.atan2(p.y - f.y, p.x - f.x);
+    // It has its foot in the ground, and can only lean so far.
+    const want = Math.max(-2.45, Math.min(-0.69, Math.atan2(Math.min(-1, p.y - f.y), p.x - f.x)));
     f.vx += ((f.homeX - f.x) * 60 - f.vx * 7) * dt;
     f.vy += ((f.homeY - f.y) * 60 - f.vy * 7) * dt;
     f.x += f.vx * dt;
     f.y += f.vy * dt;
     if (f.mode === 0) {
       f.arm = ease(f.arm, 1.6 + Math.sin(f.t * 1.3), 3, dt);
-      f.roll += Math.atan2(Math.sin(want - f.roll), Math.cos(want - f.roll)) * Math.min(1, 3 * dt);
+      f.roll = ease(f.roll, want, 3, dt);
       if (f.t > 2 && clear(g)) {
         go(f, 1);
         audio.creak();
       }
     } else if (f.mode === 1) {
       f.arm = ease(f.arm, 5 + f.tell * 22, 4, dt);
-      if (f.tell < LOCK) f.roll += Math.atan2(Math.sin(want - f.roll), Math.cos(want - f.roll)) * Math.min(1, 5 * dt);
+      if (f.tell < LOCK) f.roll = ease(f.roll, want, 5, dt);
       const [c, s] = [Math.cos(f.roll), Math.sin(f.roll)];
       if (telling(f, 1.35, GUST.half * 2, () => [[f.x + c * 40, f.y + s * 40], [f.x + c * GUST.long, f.y + s * GUST.long]])) {
         f.mode = 2;
         f.t = 0;
         f.vx -= c * 160;
         f.vy -= s * 160;
-        audio.rush();
+        audio.swoop(1.5);
       }
     } else if (f.mode === 2) {
       f.tell = 0;
@@ -457,7 +458,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
     const p = g.player;
     if (f.mode < 2) {
       f.vx = ease(f.vx, Math.sign(p.x - f.x) * 40, 0.9, dt);
-      f.vy = ease(f.vy, Math.sign(Math.min(640, p.y) - f.y) * 30, 0.9, dt);
+      f.vy = ease(f.vy, Math.sign(Math.max(550, Math.min(640, p.y)) - f.y) * 30, 0.9, dt);
     } else {
       f.vx = ease(f.vx, 0, 5, dt);
       f.vy = ease(f.vy, 0, 5, dt);
