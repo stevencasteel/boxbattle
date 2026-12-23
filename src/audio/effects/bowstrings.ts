@@ -1,9 +1,27 @@
 /** The bowstrings you can stand on. */
-import { CHORDS, chordPitch } from "../harmony";
+import { CHORDS, chordPitch, type Bar } from "../harmony";
 import { drum, edge } from "../instruments/percussion";
 import { pluck } from "../instruments/strings";
 import { hiss, shiver, tone } from "../instruments/tones";
 import { effect } from "./sound";
+
+/** How long one is that sounds the bottom of the chord. Strung tight it has to be longer. */
+const PLAIN = { slack: 200, tight: 384 } as const;
+
+/** As any string does: half as long, an octave higher. A MIDI number, and not a whole one. */
+const lengthPitch = (bar: Bar, long: number, tight: boolean): number =>
+  chordPitch(bar, CHORDS, 0) + 12 * Math.log2(PLAIN[tight ? "tight" : "slack"] / long);
+
+/** So that no string is ever out of tune with the band: the note of the chord it is closest to. */
+function nearestInChord(bar: Bar, want: number): number {
+  let best = Infinity;
+  for (let k = 0; k < 7; k++)
+    for (const down of [0, 12]) {
+      const note = chordPitch(bar, CHORDS, k) - down;
+      if (Math.abs(note - want) < Math.abs(best - want)) best = note;
+    }
+  return best;
+}
 
 /** When one was last heard being drawn. */
 let lastDraw = -1;
@@ -28,16 +46,18 @@ export const bowstrings = {
   }),
 
   /** And let go of. The thump of it, the string shivering, and the air you have just been thrown through. */
-  release: effect((s, power: number, x: number) => {
+  release: effect((s, power: number, x: number, long: number, tight: boolean) => {
     s.from(x);
     const p = 0.55 + 0.45 * Math.min(1, power);
     edge(s, { level: 0.4 * p });
     drum(s, { freq: s.chord(CHORDS), level: 0.7 * p, decay: 0.2 });
-    for (const [k, vel] of [
+    const want = lengthPitch(s.bar, long, tight);
+    // Itself, and the fifth in it.
+    for (const [above, vel] of [
       [0, 0.52],
-      [1, 0.3],
+      [7, 0.3],
     ]) {
-      const string = pluck(s, { midi: chordPitch(s.bar, CHORDS, k), level: vel * p, ring: 0.5 + 0.35 * p, send: 0.25 });
+      const string = pluck(s, { midi: nearestInChord(s.bar, want + above), level: vel * p, ring: 0.5 + 0.35 * p, send: 0.25 });
       // It goes sharp as it is let go, and shakes itself still.
       shiver(s, string.detune, { rate: [27, 15], depth: [95 * p, 1], over: 0.6, dur: 0.7 });
       string.playbackRate.setValueAtTime(1.12, s.now);
