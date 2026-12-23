@@ -1,9 +1,9 @@
-import { LAYER, LAYERS, SHED, type Layer, type Peel, type Skin, type Strip } from "../changes";
+import { LAYER, LAYERS, SHED, type Peel, type Skin, type Strip } from "../changes";
 import type { Game } from "../game";
-import { BLOOD, BONE, INK, RED, css, mix, type RGB } from "../palette";
+import { BONE, INK, css, mix, type RGB } from "../palette";
 import { SIZE } from "../tuning";
 import { LIGHT, cast, face } from "./fold";
-import { box, cut, ink, wander } from "./ink";
+import { cut, ink, wander } from "./ink";
 import { TAU, clamp, easeOut, lerp, overshoot, stretch, type Ctx } from "./pen";
 
 /** Him, on the way from being one thing to being another. */
@@ -158,19 +158,18 @@ const SKINS = { staples, glass: creeping, obsidian: closing } as const;
 /** Seconds that each of the older ones shows for. */
 const FLASH = 0.13;
 
-/** Where one came off. For a moment you can see all the way down, and then it stays as far down as he has got. */
+/** Where one came off. For a moment you can see all the way down, through every one of the others, to the card. */
 function under(ctx: Ctx, r: number, a: number, { i, t }: Peel): void {
-  const deepest = LAYERS.length - 1;
-  const rest = Math.max(1, LAYERS.indexOf(SHED[i]) + (i % 2));
-  const going = 1 + Math.floor(t / FLASH);
-  // Down through all of them; a moment of card; and back to the one that is really there now.
-  const top = going <= deepest ? going : Math.min(rest, deepest);
+  const from = LAYERS.indexOf(SHED[i]) + 1;
+  const going = from + Math.floor(t / FLASH);
+  // And it heals over again, from the outside.
+  const shut = clamp((t - (LAYERS.length - from) * FLASH - 0.1) / 0.16);
+  if (shut === 1) return;
   ctx.save();
   ctx.rotate(a);
-  ctx.translate(r * 0.6, 0);
-  for (let q = 1; q <= top; q++) {
-    const fresh = q === going ? overshoot(clamp((t / FLASH) % 1 + 0.25)) : 1;
-    const size = r * (0.44 - q * 0.055) * fresh;
+  ctx.translate(r * 0.62, 0);
+  for (let q = from; q <= Math.min(going, LAYERS.length - 1); q++) {
+    const size = r * (0.46 - (q - from) * 0.07) * (q === going ? overshoot(clamp((t / FLASH) % 1 + 0.25)) : 1) * (1 - shut);
     const c = LAYER[LAYERS[q]];
     ctx.beginPath();
     for (let k = 0; k < 9; k++) {
@@ -179,68 +178,10 @@ function under(ctx: Ctx, r: number, a: number, { i, t }: Peel): void {
       ctx.lineTo(Math.cos(b) * d, Math.sin(b) * d);
     }
     ctx.closePath();
-    ink(ctx, q === 1 ? mix(c, INK, 0.2) : c, 0.45);
+    ink(ctx, c, 0.45);
     ctx.strokeStyle = css(q === going ? BONE : mix(c, BONE, 0.45), 0.9);
     ctx.lineWidth = q === going ? 2.6 : 1.4;
     ctx.stroke();
   }
   ctx.restore();
-}
-
-/** One of them, on its own, along x with its tip at `r`: the edge that hurts is always the red one. */
-export function blade(ctx: Ctx, r: number, layer: Layer, gap: RGB, seed: number, turn: number): void {
-  const w = r * (layer === "card" ? 0.62 : 0.5);
-  const pts: Pt[] = layer === "card" || layer === "tin"
-    ? [[-r * 0.72, -w * 0.9], [r, w * 0.12], [-r * 0.66, w]]
-    : [[-r * 0.8, -w * 0.3], [-r * 0.16, -w], [r * 0.4, -w * 0.55], [r, 0], [r * 0.32, w * 0.6], [-r * 0.24, w * 0.86], [-r * 0.7, w * 0.4]];
-  const trace = () => {
-    ctx.beginPath();
-    cut(ctx, pts, layer === "card" ? 1.8 : 0.7, seed, 12);
-  };
-  trace();
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = css(gap);
-  ctx.lineWidth = 9;
-  ctx.stroke();
-  const cold = layer === "obsidian" || layer === "glass";
-  ink(ctx, (cold ? facet : face)(LAYER[layer], turn), 0.4);
-  // The side of it away from the light.
-  ctx.beginPath();
-  ctx.moveTo(...pts[0]);
-  ctx.lineTo(r, 0);
-  ctx.lineTo(...pts[pts.length - 1]);
-  ctx.closePath();
-  ctx.fillStyle = css(mix(LAYER[layer], cold ? COLD : INK, 0.26), 0.8);
-  ctx.fill();
-  if (layer === "card") {
-    // The same tape.
-    ctx.save();
-    ctx.translate(-r * 0.4, 0);
-    ctx.rotate(0.2);
-    ctx.beginPath();
-    cut(ctx, box(-5, -w * 1.1, 11, w * 2.2), 1, 4, 10);
-    ink(ctx, mix(BONE, LAYER.card, 0.14), 0.3);
-    ctx.restore();
-  }
-  // Teeth, all the way up one side and over.
-  const [from, to] = [pts[pts.length - 1], [r, 0] as Pt];
-  const n = layer === "card" ? 4 : 7;
-  const deep = layer === "card" ? 7 : 5.5;
-  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-  const len = Math.hypot(dx, dy);
-  const [nx, ny] = [-dy / len, dx / len];
-  ctx.beginPath();
-  ctx.moveTo(from[0] - nx * 3, from[1] - ny * 3);
-  for (let i = 0; i < n; i++) {
-    const q = (i + 0.7) / n;
-    const d = deep * (1 + wander(seed + i * 2.7) * (layer === "card" ? 0.5 : 0.15));
-    ctx.lineTo(from[0] + dx * q + nx * d, from[1] + dy * q + ny * d);
-    ctx.lineTo(from[0] + (dx * (i + 1)) / n, from[1] + (dy * (i + 1)) / n);
-  }
-  ctx.lineTo(to[0] - nx * 3, to[1] - ny * 3);
-  ctx.closePath();
-  ink(ctx, RED, 0.25);
-  ctx.strokeStyle = css(BLOOD, 0.8);
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
 }

@@ -367,9 +367,8 @@ export function* collapse(g: Game): Script {
     king.x += (Math.random() - 0.5) * 8 * t;
     yield;
   }
-  const { x, y, a } = king.lose(0);
+  const { x, y, a } = g.changes.peel(king, 0);
   fx.chunk(x, y, a, 420, 44, 30, LAYER.obsidian);
-  g.changes.peel(king, a);
   audio.shed(0);
   audio.glass(0);
   yield* wait(0.45);

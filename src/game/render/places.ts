@@ -1,7 +1,7 @@
 import { THEMES, css, mix, type Theme } from "../palette";
 import { SIZE, SUN } from "../tuning";
 import {
-  beam, briar, brokenPipe, card, cloud, column, crown, drape, flats, frame, greatBell, growth, house, inside, lancet, marks, net, points, reeds, ridge, round, shard, shears, taken, tally, tree, vine,
+  beam, briar, brokenPipe, card, cloud, column, crown, drape, flats, frame, greatBell, growth, him, house, inside, lancet, marks, net, points, reeds, ridge, round, shard, shears, spare, taken, tally, tree, vine,
   type Paint, type Pt, type Rand, type Tones,
 } from "./cutouts";
 import { blob, box, cut, gouge, wander } from "./ink";
@@ -406,14 +406,15 @@ const loft: Place = {
       });
     }
     // What he has in mind, pinned up in order.
-    for (const [i, n] of [4, 5, 7, 11].entries()) {
+    for (const i of [0, 1, 2, 3]) {
       const [x, y] = [206 + i * 196, 440 + wander(i * 4) * 16];
       const paper = () => cut(q, [[x - 46, y - 52], [x + 46, y - 54 + i], [x + 44, y + 54], [x - 47, y + 50]], 1.4, i);
       card(q, paper, mix(c.body, c.lit, 0.55), 6, 0.2);
       q.strokeStyle = css(c.dim, 0.75);
       q.lineWidth = 2.4;
       q.beginPath();
-      points(q, x, y, 32, n);
+      if (i) him(q, x, y, 38, i - 1);
+      else points(q, x, y, 32, 4);
       q.stroke();
       q.lineWidth = 1;
       q.beginPath();
@@ -432,11 +433,11 @@ const loft: Place = {
     card(q, bench, c.body, 14);
     inside(q, bench, () => marks(q, r, [0, 812, 1000, 9], 60, c.lit, 0.7, LEVEL, 50, 2));
     shears(q, c, 352, 806, 62, 1.35);
-    for (const [x, n, s] of [[620, 5, 30], [690, 7, 34]] as const) card(q, () => points(q, x, 812 - s * 0.7, s, n, 0.3 + x), mix(c.body, c.lit, 0.3), 5);
+    for (const [x, s, a] of [[612, 24, 0.5], [652, 17, 2.7], [700, 28, 1.7]] as const) card(q, () => spare(q, x, 812 - s * 0.7, s, a), mix(c.body, c.lit, 0.3), 5);
     // A square sheet, with one of those cut out of it.
     card(q, () => {
       cut(q, [[428, 812], [436, 738], [512, 744], [506, 812]], 1.4, 9);
-      points(q, 471, 778, 25, 5);
+      spare(q, 471, 780, 24, -1.4);
     }, mix(c.body, c.lit, 0.4), 7);
   },
   near(q, c, r) {
@@ -572,19 +573,7 @@ const ruins: Place = {
       h: 440,
       paint(q, c, r) {
         const [x, y, R] = [200, 170, 112];
-        const body = () => {
-          const n = 11;
-          for (let i = 0; i < n * 2; i++) {
-            const a = -Math.PI / 2 + (i / (n * 2)) * TAU;
-            // The rest is still only the block it was coming out of.
-            const rough = i > 11 && i < 18;
-            const s = rough ? R * (0.96 + wander(i * 3) * 0.05) : i % 2 ? R * 0.7 : R;
-            const [px, py] = [x + Math.cos(a) * s, y + Math.sin(a) * s];
-            if (i) q.lineTo(px, py);
-            else q.moveTo(px, py);
-          }
-          q.closePath();
-        };
+        const body = () => him(q, x, y, R, 3, 0, [1.7, 3.1]);
         card(q, () => cut(q, [[x - 26, y + 80], [x + 26, y + 80], [x + 36, PLINTH], [x - 36, PLINTH]], 2, 3), c.body, 8);
         card(q, body, c.body, 14);
         inside(q, body, () => round(q, r, c, x - R, y - R, R * 2, R * 2));
@@ -613,12 +602,16 @@ const ruins: Place = {
         const wall = () => cut(q, [[10, 300], [16, 70], [90, 52], [150, 84], [260, 40], [362, 66], [370, 300]], 3, 7);
         card(q, wall, c.body, 14);
         inside(q, wall, () => marks(q, r, [0, 40, 380, 260], 60, c.dim, 0.5, LEVEL, 40, 3));
-        for (const [i, n] of [5, 7, 11].entries()) {
+        for (const i of [0, 1, 2]) {
           const x = 84 + i * 104;
           card(q, () => cut(q, [[x - 36, 118], [x + 36, 116 + i * 2], [x + 35, 204], [x - 34 + i * 8, 208]], 1.2, i), mix(c.body, c.lit, 0.24 + i * 0.16), 5);
           q.fillStyle = css(c.dim, 0.7);
           q.beginPath();
-          points(q, x, 160, 25, n);
+          him(q, x, 162, 31, i);
+          q.fill();
+          q.fillStyle = css(c.lit);
+          q.beginPath();
+          q.arc(x, 162, 6, 0, TAU);
           q.fill();
         }
         flats(q, c, 330, 292, 70, 3, 1);
@@ -757,11 +750,11 @@ function cliffs(q: Ctx, c: Tones, r: Rand, reaches: readonly (readonly [number, 
 }
 
 /** A sheet with a hole in it the shape of him. */
-const holed = (n: number, R: number, a: number, worn = 90): Paint => (q, c, r) => {
+const holed = (fight: number, R: number, a: number, worn = 90): Paint => (q, c, r) => {
   const [x, y] = [500, 440];
   const trace = () => {
     cut(q, box(-60, -60, 1120, 1160), 0, 1);
-    points(q, x, y, R, n, a);
+    him(q, x, y, R, fight, a);
   };
   card(q, trace, c.body, 26);
   inside(q, trace, () => marks(q, r, [0, 0, 1000, 1030], worn, c.lit, 0.3, (px, py) => Math.atan2(py - y, px - x), 40, 2));
@@ -769,7 +762,7 @@ const holed = (n: number, R: number, a: number, worn = 90): Paint => (q, c, r) =
   q.strokeStyle = css(c.lit, 0.5);
   q.lineWidth = 2;
   q.beginPath();
-  points(q, x, y, R + 13, n, a);
+  him(q, x, y, R + 13, fight, a);
   q.stroke();
 };
 
@@ -777,13 +770,13 @@ const holed = (n: number, R: number, a: number, worn = 90): Paint => (q, c, r) =
 const nowhere: Place = {
   wrap: null,
   rock: { deep: 0.03, far: -0.026, mid: 0.018 },
-  deep: holed(22, 236, 0.1),
+  deep: holed(5, 236, 0.1),
   far(q, c, r) {
-    holed(11, 370, -Math.PI / 2)(q, c, r);
+    holed(3, 380, 0)(q, c, r);
     net(q, { ...c, lit: c.body }, 216, 806, 40, 0.24);
   },
-  mid: holed(7, 520, -Math.PI / 2 + 0.2, 60),
-  near: holed(5, 700, -Math.PI / 2, 40),
+  mid: holed(2, 580, 0.12, 60),
+  near: holed(0, 860, -0.05, 40),
   front: nothing,
   close(q, c) {
     corner(q, c, 0, 0, 170, 190);

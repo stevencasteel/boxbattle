@@ -1,6 +1,7 @@
 import type { Game } from "../game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "../palette";
 import { LODGED, TRY, picture, type Bench, type Oddment } from "../workshop";
+import { drawForm } from "./him/figure";
 import { box, blob, cut, halo, ink, wander } from "./ink";
 import { king } from "./king";
 import { clamp, disc, easeOut, lerp, type Ctx } from "./pen";
@@ -205,7 +206,7 @@ function bucket(ctx: Ctx, w: Wood, x: number, tin: number): void {
 }
 
 /** Himself, at five, in a frame. In one piece, or in two. */
-function portrait(ctx: Ctx, w: Wood, b: Bench, parted: number): void {
+function portrait(ctx: Ctx, g: Game, w: Wood, b: Bench, parted: number): void {
   const p = picture(b);
   const [x, y] = [p.x - b.x, p.y - b.y];
   const [hw, hh] = [40, 52];
@@ -227,7 +228,7 @@ function portrait(ctx: Ctx, w: Wood, b: Bench, parted: number): void {
     cut(ctx, frame(0), 0.8, 4, 20);
     ink(ctx, mix(w.lit, TAPE, 0.4), 0.3);
     ctx.clip();
-    sitter(ctx, w);
+    drawForm(ctx, 0, { x: 0, y: 8, r: 25, time: g.time, gone: 0, clear: w.lit });
     ctx.restore();
   };
   lines(ctx, w.body, 5, [[x - 30, DECK], [x, y - 40], [x + 30, DECK]]);
@@ -236,18 +237,6 @@ function portrait(ctx: Ctx, w: Wood, b: Bench, parted: number): void {
     half(false);
     half(true);
   }
-}
-
-/** Who it is a picture of. */
-function sitter(ctx: Ctx, w: Wood): void {
-  ctx.beginPath();
-  cut(ctx, [[-22, -16], [-2, -20], [7, -44], [16, -18], [23, -17], [21, 26], [-23, 25]], 1.2, 9, 14);
-  ink(ctx, mix([181, 87, 59], w.body, 0.35), 0.5);
-  disc(ctx, 0, 5, 11);
-  ctx.fillStyle = css(BONE);
-  ctx.fill();
-  ctx.fillStyle = css(INK);
-  ctx.fillRect(-5, 0, 10, 10);
 }
 
 /** Down which whatever comes off the last of the stones is sent. */
@@ -361,7 +350,7 @@ function furnish(ctx: Ctx, g: Game, b: Bench, i: number, w: Wood): void {
     if (b.ladder) ladder(ctx, w, -b.way * 70, b.ladder);
     pile(ctx, w, b.way * 106, b.way, RUNGS.slice(i % 3, (i % 3) + (i >= s.at ? 3 : 2)));
     pot(ctx, w, b.way * 66);
-  } else if (b.job === "test") portrait(ctx, w, b, s.far > i ? 1 : s.parted);
+  } else if (b.job === "test") portrait(ctx, g, w, b, s.far > i ? 1 : s.parted);
   else {
     treadle(ctx, w, b, here ? s.turn : i, here ? s.heat : 0);
     bucket(ctx, w, -b.way * 68, i < 2 ? i + 1 : 3);

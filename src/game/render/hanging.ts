@@ -2,7 +2,7 @@ import type { Game } from "../game";
 import { THEMES, css, mix, type RGB, type Theme } from "../palette";
 import { Strand, type Breeze } from "../strand";
 import { DT, SIZE } from "../tuning";
-import { NET, crown, points, type Tones } from "./cutouts";
+import { NET, crown, him, points, type Tones } from "./cutouts";
 import { blob, rng, wander } from "./ink";
 import { TAU, clamp, type Ctx } from "./pen";
 import { PLACES } from "./places";
@@ -66,8 +66,8 @@ const tassel = (s: number): Body => (ctx, c) => {
     ctx.lineTo(s * 0.2, s * 0.5);
   }, mix(c.body, c.lit, 0.4), 4);
 };
-/** A shape with so many sides, or points. */
-const token = (n: number, s: number): Body => (ctx, c) => piece(ctx, c, () => points(ctx, 0, s, s, n), mix(c.body, c.lit, 0.5), 5);
+/** A square; or him, as he was in one of the fights. */
+const token = (n: number | null, s: number): Body => (ctx, c) => piece(ctx, c, () => (n === null ? points(ctx, 0, s, s, 4) : him(ctx, 0, s, s * 1.15, n)), mix(c.body, c.lit, 0.5), 5);
 /** Out. */
 const lamp = (s: number): Body => (ctx, c) => {
   piece(ctx, c, () => blob(ctx, 0, s, s * 0.8, 1, s, 1.1), mix(c.body, c.lit, 0.3));
@@ -147,11 +147,11 @@ const portrait = (s: number, n: number | "turned" | "empty"): Body => (ctx, c) =
     return;
   }
   ctx.beginPath();
-  points(ctx, 0, y + h / 2, w * 0.31, n);
+  him(ctx, 0, y + h * 0.53, w * 0.36, n);
   ctx.fill();
   ctx.fillStyle = css(c.dim);
   ctx.beginPath();
-  points(ctx, 0, y + h / 2, w * 0.1, 4);
+  ctx.arc(0, y + h * 0.53, w * 0.085, 0, TAU);
   ctx.fill();
 };
 const scrap = (s: number, seed: number): Body => (ctx, c) => piece(ctx, c, () => {
@@ -262,7 +262,7 @@ function strung(depth: Layer, [x0, y0]: readonly [number, number], [x1, y1]: rea
 }
 
 /** Three shapes on two sticks, forever turning. */
-function mobile(depth: Layer, x: number, y: number, len: number, s: number, sides: readonly number[]): Thing {
+function mobile(depth: Layer, x: number, y: number, len: number, s: number, sides: readonly (number | null)[]): Thing {
   const top = new Strand(x, y, 4, len / 3, 0.985);
   let [turn, v] = [0, 0.3];
   return {
@@ -614,7 +614,7 @@ const RIGS = new Map<Theme, () => Thing[]>([
   ]],
   [THEMES.one, () => [
     nailed("far", 372, 560, portrait(92, "turned"), 0.05),
-    nailed("far", 650, 556, portrait(104, 5), -0.07),
+    nailed("far", 650, 556, portrait(104, 0), -0.07),
     hung("near", 128, 40, 400, tassel(34), 5),
     hung("near", 872, 40, 330, tassel(34), 5),
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => hung("front", 41 + i * 120, 66, 30, tassel(15), 3)),
@@ -641,10 +641,10 @@ const RIGS = new Map<Theme, () => Thing[]>([
     hung("near", 916, 130, 170, null, 5),
   ]],
   [THEMES.two, () => [
-    nailed("far", 884, 560, portrait(96, 7), 0.06),
+    nailed("far", 884, 560, portrait(96, 1), 0.06),
     nailed("far", 136, 566, portrait(82, "turned"), -0.08),
     wheel("mid", 786, 780, 60, 0.35, "gear", 9),
-    mobile("mid", 176, 70, 70, 34, [4, 5, 7]),
+    mobile("mid", 176, 70, 70, 34, [null, 0, 1]),
     hung("near", 872, 78, 120, shears(38)),
   ]],
   [THEMES.twoB, () => {
@@ -669,7 +669,7 @@ const RIGS = new Map<Theme, () => Thing[]>([
     ...[[420, 80], [474, 120], [872, 90]].map(([x, l]) => creeper("front", x, 24, l, 24)),
   ]],
   [THEMES.three, () => [
-    nailed("far", 236, 420, portrait(92, 11), 0.2),
+    nailed("far", 236, 420, portrait(92, 3), 0.2),
     hung("mid", 196, 262, 60, scrap(26, 3), 2, 500),
     hung("mid", 806, 236, 56, net(19), 2, 600),
     hung("front", 88, 300, 50, scrap(20, 9), 2, 500),

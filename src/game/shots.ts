@@ -29,6 +29,9 @@ export interface Shot {
   wait: number;
 }
 
+/** Which of his points it used to be. On the way down the first has gone before they are counted. */
+export const limbOf = (s: Shot): number => (s.mode === "loose" ? s.index + 1 : Math.max(0, s.index));
+
 /** How long one stays in the floor before he gets it back. */
 export const STUCK = 3.6;
 

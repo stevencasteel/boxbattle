@@ -1,5 +1,6 @@
-import type { RGB } from "./palette";
+import { FORMS, type Form } from "./form";
 import type { King } from "./king";
+import type { RGB } from "./palette";
 
 /**
  * What can be seen of him turning into something else: a folded strip opening into a square, whatever closes over
@@ -20,6 +21,12 @@ export const LAYER: Record<Layer, RGB> = {
 
 /** What each of his eleven points is, in the order they come off him. The last is the first he ever made. */
 export const SHED: readonly Layer[] = ["obsidian", "obsidian", "obsidian", "obsidian", "glass", "glass", "steel", "steel", "tin", "tin", "card"];
+
+/** And which of his forms that was, for as long as there is any of it on him. */
+const FORM_OF: Record<Layer, Form> = { obsidian: FORMS[5], glass: FORMS[4], steel: FORMS[3], tin: FORMS[2], card: FORMS[0] };
+
+/** The form he was in when he stuck on the `i`th of them. The last is on every one of them, so any will do. */
+export const wornAt = (i: number): Form => (i === SHED.length - 1 ? FORMS[5] : FORM_OF[SHED[i]]);
 
 /** Him, folded up small: a quarter of his width, and then so many leaves of it open. */
 export interface Strip {
@@ -63,13 +70,27 @@ export class Changes {
   update(dt: number): void {
     this.dim += (this.dimTo - this.dim) * (1 - Math.exp(-4.5 * dt));
     for (const p of this.peels) p.t += dt;
+    this.peels = this.peels.filter((p) => p.t < 1);
     const { skin } = this;
     if (!skin?.fade) return;
     skin.fade += dt / 0.35;
     if (skin.fade >= 1) this.skin = null;
   }
 
-  peel(k: King, a: number): void {
-    this.peels.push({ a: a - k.spin, i: this.peels.length, t: 0 });
+  /**
+   * The `i`th of his points comes off, and with the last of each sort he is back to what he was before it.
+   * Returns where it was.
+   */
+  peel(k: King, i: number): { x: number; y: number; a: number } {
+    // There were fewer of them, farther down.
+    const at = k.lose(k.limbs.length - SHED.length + i);
+    this.peels.push({ a: at.a - k.spin, i, t: 0 });
+    const next = SHED[i + 1];
+    if (next && next !== SHED[i]) {
+      k.form = k.was = FORM_OF[next];
+      k.limbs = k.limbs.slice(-k.form.limbs.length);
+      k.sv += 2;
+    }
+    return at;
   }
 }

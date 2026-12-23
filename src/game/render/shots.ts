@@ -1,10 +1,9 @@
 import type { Game } from "../game";
-import { BLOOD, BONE, INK, RED, css, mix, type RGB } from "../palette";
-import { SHED } from "../changes";
-import { STUCK } from "../shots";
+import { BONE, RED, css, mix, type RGB } from "../palette";
+import { wornAt } from "../changes";
+import { STUCK, limbOf } from "../shots";
 import { FLOOR } from "../tuning";
-import { blade } from "./changes";
-import { folded } from "./fold";
+import { loosePoint } from "./him/loose";
 import { halo, ink } from "./ink";
 import { TAU, clamp, lerp, overshoot, polygon, type Ctx } from "./pen";
 
@@ -97,20 +96,15 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
     const size = (s.mode === "stuck" ? 1.22 : overshoot(clamp(s.age / 0.16))) * s.r;
     halo(ctx, 0, 0, size * 3, yours ? g.theme.player : mix(RED, BONE, spent), 0.3);
     ctx.rotate(s.a);
-    if (s.mode === "loose") {
-      blade(ctx, size * 1.62, SHED[s.index + 1], mix(g.theme.field, g.theme.wall, 0.5), s.index, s.a);
-      ctx.restore();
-      continue;
-    }
     polygon(ctx, size * 1.42 + 5, 3);
     ctx.fillStyle = css(mix(g.theme.field, g.theme.wall, 0.5));
     ctx.fill();
     if (yours) {
       polygon(ctx, size * 1.42, 3);
       ink(ctx, g.theme.player, 0.3);
-    } else folded(ctx, size * 1.42, 3, mix(RED, BONE, spent * 0.92), s.a);
-    polygon(ctx, size * 0.72, 3, Math.PI);
-    ink(ctx, yours ? BONE : mix(BLOOD, mix(BONE, INK, 0.45), spent), 0.3);
+      polygon(ctx, size * 0.72, 3, Math.PI);
+      ink(ctx, BONE, 0.3);
+    } else loosePoint(ctx, s.mode === "loose" ? wornAt(limbOf(s)) : g.king.form, limbOf(s), size * 1.42, s.a, spent);
     ctx.restore();
   }
 }

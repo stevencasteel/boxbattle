@@ -222,9 +222,10 @@ export class Workshop {
       king.setAct(act, 1, false);
       king.spin = spin;
     }
-    const n = king.limbs.length;
+    const last = king.limbs.length - 1;
     king.limbs.forEach((l, i) => {
-      l.out ||= i === n - 1 || (road!.side ? i < TEETH[this.far - 1] : i < 4 || i - 4 < this.kept);
+      const on = i === last || (road!.side ? i < TEETH[this.far - 1] : i < 4 || i - 4 < this.kept);
+      if (on && !l.out) [l.out, l.len] = [true, 1];
     });
   }
 
