@@ -469,32 +469,6 @@ export class King {
     yield* brain(this, false);
   }
 
-  /** His points come out one after another, each a step up the scale. He may be keeping the last of them for later. */
-  *unfurl(gap: number, kept = 0): Script {
-    for (let i = 0; i < this.limbs.length - kept; i++) {
-      const l = this.limbs[i];
-      l.out = true;
-      l.v = 15;
-      this.sv += 0.9;
-      audio.grow(i);
-      yield* wait(gap);
-    }
-    yield* wait(0.12);
-    this.flourish();
-  }
-
-  /** The one he has been saving. On, with the flat of his hand. */
-  slap(): void {
-    const l = this.limbs[this.limbs.length - 1];
-    l.out = true;
-    l.v = 22;
-    this.axis = this.angle(this.limbs.length - 1);
-    this.stV -= 6;
-    this.sv -= 1.5;
-    audio.grow(this.limbs.length - 1);
-    audio.land(1);
-  }
-
   flourish(): void {
     for (const l of this.limbs) l.v += 6;
     this.sv += 3;
@@ -541,7 +515,7 @@ export class King {
       this.vx += ((this.tx - this.x) * 9 - this.vx * 5) * dt;
       // He keeps out from behind his own words.
       const { word: w, scene } = this.g;
-      const under = w && !w.title && scene === "fight" && w.y < 200 && Math.abs(this.x - w.x) < w.hw + this.r * 1.6 ? w.y + w.hh + this.r * 1.9 : 0;
+      const under = w && !w.title && scene === "fight" && w.y < 200 && Math.abs(this.x - w.x) < w.hw + this.r * 1.6 ? w.y + w.hh + this.r * 1.9 : -Infinity;
       this.vy += ((Math.max(under, this.ty) + bob - this.y) * 9 - this.vy * 5) * dt;
     }
     this.x += this.vx * dt;

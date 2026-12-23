@@ -7,15 +7,16 @@
  * come. He does not remember why he started. He counts things: he is always right about how many, and
  * wrong about what it means.
  */
-export const ARRIVES = ["Four sides? How plain.", "Seven. Most of them match.", "You laughed at five."] as const;
+/** At the third corner he has nothing to say. */
+export const ARRIVES = ["Four sides? How plain.", "Seven. Most of them match."] as const;
 
 /** For somebody who has already stood next to him, by how many times. The last goes on for ever, and he puts the number in. */
-export const RETURNS: readonly (readonly [string, string, string])[] = [
-  ["Once more, then?", "You remember seven.", "And this. Show me again."],
-  ["Twice, now. I kept count.", "Seven. They still fit.", "I know how this goes. Go on."],
-  ["Three times. One more is square.", "Seven. It never felt like seven.", "Eleven, and I looked for you."],
-  ["Four. Of course, four.", "Mind the third one. It's loose.", "It's darker when you're late."],
-  ["{n} times. I keep a list.", "Still seven. I checked.", "Take your time. I would."],
+export const RETURNS: readonly (readonly [string, string])[] = [
+  ["Once more, then?", "You remember seven."],
+  ["Twice, now. I kept count.", "Seven. They still fit."],
+  ["Three times. One more is square.", "Seven. It never felt like seven."],
+  ["Four. Of course, four.", "Mind the third one. It's loose."],
+  ["{n} times. I keep a list.", "Still seven. I checked."],
 ];
 
 /** Beaten, he stops where he is. One for each act. */

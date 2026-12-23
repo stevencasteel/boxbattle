@@ -3,11 +3,12 @@ import { DOWNWARD, EIGHT } from "./game";
 import { ACTS } from "./acts";
 import { OPEN_FLOOR } from "./arena";
 import { audio } from "./audio";
+import { LAYER } from "./changes";
 import { BLOOD, RED, THEMES } from "./palette";
 import { PATHS } from "./path";
 import { Player } from "./player";
 import { WORDMARK } from "./render/wordmark";
-import { save } from "./save";
+import { persist, save } from "./save";
 import { wait, type Script } from "./script";
 import { DT, FLOOR, PHRASE, R, SPIKE_Y, T } from "./tuning";
 import { rack } from "./ward";
@@ -16,8 +17,12 @@ import { FOUR, HAD_FOUR, LISTENS, SO_IT_ENDS, WALK } from "./words";
 /** Everything that happens when nobody is fighting: how he arrives, how he leaves, and how it ends. */
 
 export function* intro(g: Game, x: number, y: number): Script {
-  const { king, arena, fx } = g;
+  const { king, arena, fx, changes } = g;
   const [act] = ACTS;
+  // The first time, he takes his time over it.
+  const met = save.wins > 0 || !!save.said.met;
+  save.said.met = 1;
+  persist();
   audio.bell();
   audio.still();
   fx.shake(12);
@@ -26,38 +31,113 @@ export function* intro(g: Game, x: number, y: number): Script {
     if (b.letter) b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, va: (Math.random() - 0.5) * 7 };
   }
   g.setTheme(act.theme, x, y);
-  king.setAct(0, 1, false);
-  king.here = true;
-  king.x = king.px = x;
-  king.y = king.py = y;
-  king.vx = king.vy = 0;
+  // Up into the roof, to put something on.
+  fx.streaks.push({ x0: x, y0: y, x1: x, y1: T - 60, life: 1.6, color: RED });
+  fx.burst(x, y, 7, RED, 260, -Math.PI / 2, 0.6);
+  audio.rush();
+  g.gaze = { x: 500, y: T };
+  yield* wait(met ? 0.35 : 0.6);
+  yield* unfold(g, met ? 0.17 : 0.3);
+  king.gloat = 0;
+  if (!met) yield* fifth(g);
+  g.gaze = null;
+  stickOn(g);
+  yield* wait(met ? 0.35 : 0.75);
   king.tx = 500;
   king.ty = 390;
-  king.s = 0.2;
-  king.sTo = 0.72;
-  king.awe = 0.7;
-  yield* wait(0.62);
-  // One point at a time, up to four. The fifth he is saving.
-  king.sTo = 1;
-  yield* king.unfurl(0.13, 1);
-  fx.shake(9);
-  fx.ring(king.x, king.y, king.r, 330, g.theme.text, 10, 0.5);
-  g.quake(500, 0.8);
-  audio.slam();
+  king.free = true;
   g.raise(g.guardWard, act.mood);
   arena.morph(act.layout, false);
   // The bells come down once he has finished talking.
-  arena.hang(rack(g.guardWard, act.mood), false, 2.6);
+  arena.hang(rack(g.guardWard, act.mood), false, met ? 1.2 : 1.9);
   g.say("APHELION", 2.1, 104, 205, true);
-  yield* wait(1.2);
-  king.slap();
-  fx.shake(6);
-  yield* wait(0.25);
+  yield* wait(met ? 0.9 : 1.35);
   king.gloat = 0.9;
+  changes.clear();
   g.say(g.line(0), 1.9);
   yield* wait(1.1);
   g.notes = 0;
   g.engage(4);
+}
+
+/** A strip of card comes down out of the ceiling and falls open, a leaf at a time, and it is him. */
+function* unfold(g: Game, gap: number): Script {
+  const { king, fx, changes, player: p } = g;
+  king.setAct(0, 1);
+  const crooked = king.limbs.length - 1;
+  Object.assign(king.limbs[crooked], { out: false, len: 0 });
+  const side = king.r * 1.7;
+  // Beside you, so that you can see how much of him there is.
+  const x = p.x < 500 ? Math.max(500, p.x + 190) : Math.min(500, p.x - 190);
+  const floor = FLOOR - side / 2;
+  const strip = (changes.strip = { x, y: T - side, side, open: 0 });
+  for (let v = 500; strip.y < floor; v += 5200 * DT) {
+    strip.y = Math.min(floor, strip.y + v * DT);
+    yield;
+  }
+  thump(g, x - side * 0.37, 0);
+  yield* wait(gap * 1.25);
+  for (let i = 1; i <= 3; i++) {
+    for (let t = 0; t < 1; t += DT / 0.15) {
+      strip.open = i - 1 + t * t;
+      yield;
+    }
+    strip.open = i;
+    thump(g, x + side * (i / 4 - 0.25), i);
+    yield* wait(gap);
+  }
+  changes.strip = null;
+  king.here = true;
+  king.free = false;
+  king.x = king.px = king.tx = x;
+  king.y = king.py = king.ty = floor;
+  king.vx = king.vy = 0;
+  king.spin = 0;
+  king.s = king.sTo = 1;
+  king.sv = 1.2;
+  fx.burst(x, FLOOR, 5, g.theme.slab, 200, -Math.PI / 2, 1.3);
+}
+
+function thump(g: Game, x: number, i: number): void {
+  g.fx.shake(6 + i * 2, 0, 1);
+  g.dust(x, FLOOR, 5);
+  g.quake(x, 0.4 + i * 0.15);
+  audio.leaf(i);
+}
+
+/** Four corners. He looks at every one of them, and then at how many you have. */
+function* fifth(g: Game): Script {
+  const { king, player: p } = g;
+  const look = function* (x: number, y: number, s: number): Script {
+    for (let t = 0; t < s; t += DT) {
+      [king.lookX, king.lookY] = [x, y];
+      yield;
+    }
+  };
+  yield* wait(0.3);
+  for (const [x, y] of [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]]) yield* look(x, y, 0.15);
+  yield* look(Math.sign(p.x - king.x), 0.2, 0.42);
+  king.sv -= 1.6;
+  yield* look(0.1, -1, 0.2);
+  audio.tape(king.x);
+  yield* look(0.3, -1, 0.34);
+}
+
+/** On it goes, with the flat of his hand, not quite straight, and it doesn't stay up. */
+function stickOn(g: Game): void {
+  const { king, fx } = g;
+  const l = king.limbs[king.limbs.length - 1];
+  l.out = true;
+  l.len = 0.7;
+  l.v = 9;
+  l.bv = 11;
+  king.axis = Math.PI / 2;
+  king.sv += 2.6;
+  fx.shake(7, 0, 1);
+  const a = king.angle(king.limbs.length - 1);
+  for (let i = 0; i < 5; i++) fx.scrap(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a + (i - 2) * 0.4, 260, 9, LAYER.card);
+  audio.slap(king.x);
+  audio.sour();
 }
 
 /** The phrase lands, and he has to stop and hear it ring. */
@@ -74,17 +154,20 @@ export function* reel(g: Game): Script {
   yield* wait(1);
 }
 
-/** Same corner, another room entirely. */
+/** Same corner, another room entirely, and somebody worse in it. */
 export function* change(g: Game): Script {
-  const { king, fx, arena } = g;
+  const { king, fx, arena, changes } = g;
   const act = ACTS[g.act];
   yield* reel(g);
+  yield* REMAKING[g.act]!(g);
   g.setTheme(act.theme, king.x, king.y);
   arena.morph(act.layout, false);
   arena.hang(rack(act.wards[0], act.mood), false, 0.7);
   king.setAct(g.act, 1);
-  king.s = 0.6;
+  king.s = 0.7;
   king.flourish();
+  if (changes.skin) changes.skin.fade = 0.01;
+  changes.dimTo = 0;
   fx.ring(king.x, king.y, king.r, 520, g.theme.text, 14, 0.7);
   fx.shake(12);
   g.quake(500, 1);
@@ -93,6 +176,72 @@ export function* change(g: Game): Script {
   g.raise(act.wards[0], act.mood);
   yield* wait(1);
   g.engage(1.8);
+}
+
+/** What he does to himself in between, by which fight it is for. Each is darker than the last, and none takes long. */
+const REMAKING: Partial<Record<number, (g: Game) => Script>> = { 2: stapled, 4: glazed, 5: shut };
+
+/** Anything that will hold him together. */
+function* stapled(g: Game): Script {
+  const { king, fx, changes } = g;
+  const skin = (changes.skin = { kind: "staples" as const, t: 0, fade: 0 });
+  king.awe = 0;
+  king.sTo = 0.85;
+  yield* wait(0.1);
+  for (const [i, gap] of [0.2, 0.17, 0.12, 0.1, 0.08, 0.08, 0.07].entries()) {
+    skin.t = (i + 1) / 7;
+    king.sv -= 2.2;
+    king.axis = i * 2.4;
+    fx.shake(4, Math.cos(i * 2.4), Math.sin(i * 2.4));
+    audio.staple(king.x);
+    yield* wait(gap);
+  }
+}
+
+/** Something dark, coming in over the steel from outside. He lets it. */
+function* glazed(g: Game): Script {
+  const { king, changes } = g;
+  const skin = (changes.skin = { kind: "glass" as const, t: 0, fade: 0 });
+  changes.dimTo = 0.42;
+  king.awe = 1.4;
+  king.spinV = 0.12;
+  let cracks = 0;
+  for (let t = 0; t < 1; t += DT / 1.15) {
+    // It comes in jumps, the way cracks do.
+    const to = Math.floor(t * 9 + 1) / 9;
+    skin.t += (to - skin.t) * 0.34;
+    if (Math.floor(t * 9) >= cracks) {
+      audio.glaze(t);
+      king.sv += 0.7;
+      cracks++;
+    }
+    king.x += (Math.random() - 0.5) * 5 * t;
+    yield;
+  }
+  skin.t = 1;
+}
+
+/** The last of the steel, and the last of the light. */
+function* shut(g: Game): Script {
+  const { king, fx, changes } = g;
+  const skin = (changes.skin = { kind: "obsidian" as const, t: 0, fade: 0 });
+  changes.dimTo = 0.72;
+  king.awe = 0;
+  king.spinV = 0.05;
+  yield* wait(0.35);
+  for (let i = 0; i < 8; i++) {
+    const s = 0.17 - i * 0.012;
+    for (let t = 0; t < 1; t += DT / s) {
+      skin.t = (i + t) / 8;
+      yield;
+    }
+    skin.t = (i + 1) / 8;
+    king.sv -= 1.3;
+    fx.shake(5 + i, 0, 1);
+    audio.plate(i / 7);
+  }
+  // Nothing at all, for as long as you can stand it.
+  yield* wait(0.62);
 }
 
 /** He goes through the wall. What he leaves is a way out. */
@@ -130,38 +279,75 @@ export function* flee(g: Game): Script {
   g.go("path");
 }
 
-/** Another corner, two more points or four. */
+/** Another corner, and he has been busy on the way. */
 export function* corner(g: Game): Script {
-  const { king, fx, player: p } = g;
+  const { king, player: p } = g;
   const act = ACTS[g.act];
   audio.still();
   p.invuln = 9;
   while (p.heal());
+  g.raise(act.wards[0], act.mood);
+  king.setAct(g.act, 1);
   king.free = true;
   king.tx = 500;
   king.ty = 380;
-  king.awe = 0.5;
-  yield* wait(0.55);
-  // He holds his breath.
-  king.sTo = 0.6;
-  for (let t = 0; t < 0.4; t += DT) {
-    king.x += (Math.random() - 0.5) * 7 * (t / 0.4);
-    yield;
-  }
-  g.setTheme(act.theme, king.x, king.y);
-  g.raise(act.wards[0], act.mood);
-  king.setAct(g.act, 1, false);
-  king.awe = 0.35;
-  king.s = 0.6;
+  yield* act.corner === 1 ? presents(g) : waits(g);
+  g.engage(2.5);
+}
+
+/** Look at him now. */
+function* presents(g: Game): Script {
+  const { king, fx } = g;
+  yield* wait(0.5);
+  g.setTheme(ACTS[g.act].theme, king.x, king.y);
   audio.slam();
   fx.shake(10);
   g.quake(500, 1);
-  yield* king.unfurl(act.corner === 1 ? 0.075 : 0.055);
-  king.gloat = 1;
-  // The last time he hardly raises his voice.
-  g.say(g.line(act.corner), 2, act.corner === 2 ? 42 : 60);
-  yield* wait(1.1);
-  g.engage(2.5);
+  king.sTo = 1.18;
+  for (let i = 0; i < king.limbs.length; i++) {
+    king.limbs[i].v += 9;
+    audio.grow(i);
+    yield* wait(0.06);
+  }
+  king.flourish();
+  king.gloat = 0.5;
+  yield* wait(0.62);
+  // One of them has never been stuck on properly, and he hopes you didn't see.
+  const n = king.limbs.length - 2;
+  const l = king.limbs[n];
+  l.slack = 1;
+  audio.tape(king.x);
+  for (let t = 0; t < 0.62; t += DT) {
+    if (t > 0.26) [king.lookX, king.lookY] = [Math.cos(king.angle(n)), Math.sin(king.angle(n))];
+    yield;
+  }
+  l.slack = 0;
+  l.v = 12;
+  l.bv = 0;
+  king.sTo = 1;
+  king.sv -= 2;
+  fx.shake(4);
+  audio.slap(king.x);
+  yield* wait(0.3);
+  g.say(g.line(1), 1.8, 60);
+  yield* wait(0.9);
+}
+
+/** Nothing to say, and nothing to show you. The lights go down, and he is there. */
+function* waits(g: Game): Script {
+  const { king, changes } = g;
+  g.word = null;
+  king.x = king.px = king.tx;
+  king.y = king.py = king.ty;
+  king.vx = king.vy = 0;
+  king.spinV = 13;
+  g.setTheme(ACTS[g.act].theme, king.x, king.y);
+  changes.dimTo = 0.62;
+  for (let t = 0; t < 2.1; t += DT) {
+    king.spinV += (4 - king.spinV) * 0.012;
+    yield;
+  }
+  changes.dimTo = 0;
 }
 
 /** The last phrase. He lets go, and so does the floor. */
@@ -182,9 +368,10 @@ export function* collapse(g: Game): Script {
     king.x += (Math.random() - 0.5) * 8 * t;
     yield;
   }
-  const { x, y, a } = king.lose(0);
-  fx.chunk(x, y, a, 420, 44, 30, king.bit(0));
+  const { x, y, a } = g.changes.peel(king, 0);
+  fx.chunk(x, y, a, 420, 44, 30, LAYER.obsidian);
   audio.shed(0);
+  audio.glass(0);
   yield* wait(0.45);
   king.free = false;
   king.vx = 0;

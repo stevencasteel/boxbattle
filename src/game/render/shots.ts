@@ -1,5 +1,6 @@
 import type { Game } from "../game";
 import { BONE, RED, css, mix, type RGB } from "../palette";
+import { wornAt } from "../changes";
 import { STUCK, limbOf } from "../shots";
 import { FLOOR } from "../tuning";
 import { loosePoint } from "./him/loose";
@@ -43,9 +44,32 @@ export function shots(ctx: Ctx, g: Game, alpha: number): void {
     }
     ctx.fill();
   };
+  if (g.road) filings(ctx, g, alpha);
   pass(4, th.field, false);
   pass(0, RED, true);
   pass(-5.5, BONE, false);
+}
+
+/** On the road they come hot off a grindstone, and leave a little of it behind them. */
+function filings(ctx: Ctx, g: Game, alpha: number): void {
+  ctx.strokeStyle = css(mix(RED, BONE, 0.45), 0.75);
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const s of g.shots) {
+    if (s.kind !== "orb") continue;
+    const [x, y] = [lerp(s.px, s.x, alpha), lerp(s.py, s.y, alpha)];
+    const v = Math.hypot(s.vx, s.vy) || 1;
+    const [bx, by] = [s.vx / v, s.vy / v];
+    for (let i = 0; i < 3; i++) {
+      const t = (s.age * 2.6 + i / 3) % 1;
+      const d = s.r + 4 + t * 34;
+      const off = (i - 1) * 6 + Math.sin(s.age * 9 + i * 2) * 3;
+      ctx.moveTo(x - bx * d + by * off, y - by * d + bx * off);
+      ctx.lineTo(x - bx * (d + 8 * (1 - t)) + by * off, y - by * (d + 8 * (1 - t)) + bx * off);
+    }
+  }
+  ctx.stroke();
 }
 
 export function points(ctx: Ctx, g: Game, alpha: number): void {
@@ -81,7 +105,7 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
       ink(ctx, g.theme.player, 0.3);
       polygon(ctx, size * 0.72, 3, Math.PI);
       ink(ctx, BONE, 0.3);
-    } else loosePoint(ctx, g.king.form, limbOf(s), size * 1.42, s.a, spent);
+    } else loosePoint(ctx, s.mode === "loose" ? wornAt(limbOf(s)) : g.king.form, limbOf(s), size * 1.42, s.a, spent);
     ctx.restore();
   }
 }

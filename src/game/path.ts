@@ -138,8 +138,6 @@ export interface Path {
   shed?: readonly { x: number; y: number }[];
   streams?: readonly Stream[];
   rests: readonly Rest[];
-  /** Where he waits, looking back: the last one you haven't nearly caught up with. */
-  perches: readonly { x: number; y: number }[];
 }
 
 /** Bounce, and what is shut opens. */
@@ -237,18 +235,6 @@ const UP: Path = {
     { x: 290, y: -3390, w: 250, needs: "up4" },
     { x: 290, y: -4490, w: 250, needs: "up5" },
   ],
-  perches: [
-    { x: 300, y: -480 },
-    { x: 700, y: -980 },
-    { x: 300, y: -1500 },
-    { x: 240, y: -2440 },
-    { x: 200, y: -2720 },
-    { x: 300, y: -3080 },
-    { x: 700, y: -3500 },
-    { x: 500, y: -4080 },
-    { x: 760, y: -5020 },
-    { x: 500, y: -5780 },
-  ],
 };
 
 /** A pair of teeth with a gap between them, from `top` to `bottom`. */
@@ -325,15 +311,6 @@ const RIGHT: Path = {
     { x: 5210, y: 800, w: 340 },
     { x: 6410, y: 800, w: 230, needs: "right3" },
   ],
-  perches: [
-    { x: 1850, y: 430 },
-    { x: 3000, y: 300 },
-    { x: 4060, y: 430 },
-    { x: 5200, y: 460 },
-    { x: 6450, y: 430 },
-    { x: 7380, y: 520 },
-    { x: 7930, y: 420 },
-  ],
 };
 
 /** Falling, slowly enough to look around, and breaking whatever is in the way. */
@@ -408,7 +385,6 @@ const DOWN: Path = {
     { x: 240, y: 3950, w: 380, needs: "down1" },
     { x: 500, y: 5060, w: 240 },
   ],
-  perches: [],
 };
 
 const HOME_LONG = 4000;
@@ -424,7 +400,6 @@ const HOME: Path = {
   wheels: [],
   rests: [],
   locks: [{ ward: ward("square", 4, "sky") }],
-  perches: [],
 };
 
 export const PATHS: readonly Path[] = [UP, RIGHT, DOWN, HOME];

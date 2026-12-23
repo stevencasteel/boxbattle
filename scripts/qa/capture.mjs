@@ -26,11 +26,17 @@ const SCENES = {
     step(2, ["up", "slash"]);
     step(3);
   },
-  "03-he-wakes": () => {
+  "03-he-unfolds": () => {
     const { step, game: g } = window.__BOX__;
     step(80);
     g.begin();
-    step(100);
+    step(108);
+  },
+  "03b-and-one-more": () => {
+    const { step, game: g } = window.__BOX__;
+    step(80);
+    g.begin();
+    step(355);
   },
   "04-five": () => {
     const { step, game: g } = window.__BOX__;
@@ -63,6 +69,12 @@ const SCENES = {
   },
   "07-bowstrings": () => window.qa.along(0, 1, 6),
   "08-saw-ladder": () => window.qa.along(0, 2, 4),
+  "08b-trying-things-on": () => {
+    const { step, game: g } = window.__BOX__;
+    step(1, [], false);
+    g.debugRoad(0, 3);
+    step(100);
+  },
   "09-both": () => window.qa.along(0, 3, 4),
   "10-chords": () => {
     const { step, game: g } = window.__BOX__;
@@ -83,6 +95,12 @@ const SCENES = {
   },
   "12-gates": () => window.qa.along(1, 2, 9),
   "12b-shears": () => window.qa.along(1, 3, 8),
+  "12c-at-the-stone": () => {
+    const { step, game: g } = window.__BOX__;
+    step(1, [], false);
+    g.debugRoad(1, 3);
+    step(121);
+  },
   "13-in-the-stream": () => window.qa.along(1, 4, 6),
   "14-eleven": () => {
     const { step, game: g } = window.__BOX__;

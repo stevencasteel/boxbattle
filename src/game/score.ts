@@ -108,6 +108,8 @@ export interface Zone {
   groups: readonly number[];
   /** How far apart the steady beats are, in sixteenths. */
   foot: number;
+  /** Where in the bar the beat is that he has stuck on. */
+  stuck?: number;
   /** The tune as it is written over the door: eight notes, in steps of the mode from the home note. */
   riff: readonly number[];
   /** Your bells, in the same steps: always up, and always from home to home. */
@@ -154,6 +156,7 @@ const ONE: Zone = {
   bpm: 148,
   groups: [6, 6, 4, 4],
   foot: 4,
+  stuck: 16,
   riff: THEME,
   climb: PLAIN,
   lead: "guitar",

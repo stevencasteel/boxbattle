@@ -4,6 +4,7 @@ import { audio } from "./audio";
 import { Air } from "./air";
 import { Faces } from "./faces";
 import { BIRTH, COURTS, bodies, drop, invite, perch, springIn, stepFoe, stings, struck, type Foe } from "./foes";
+import { Changes, LAYER, SHED } from "./changes";
 import { Hazards } from "./hazards";
 import { Kin } from "./kin";
 import { Solids } from "./solids";
@@ -22,6 +23,7 @@ import { wait, type Script } from "./script";
 import { DT, FAR, FIGHT, FLOOR, L, MAX_NOTES, MERCY_FLOOR, MERCY_HUSH, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, PHRASE, R, REST, SIZE, SPIKE_Y, SUN, T } from "./tuning";
 import { LEFT, NUMBER, PETALS, perNote, rack, spots, ward, type At, type Ward } from "./ward";
 import { WORDMARK } from "./render/wordmark";
+import { Workshop } from "./workshop";
 import { AFTER_FALL, ARRIVES, MUTTERS, ON_THE_ROAD, RETURNS, ROAD_AGAIN, type Mutter } from "./words";
 
 /** `turn` is everything between a phrase and whatever comes after it: he is talking, you can't be hurt. */
@@ -129,6 +131,10 @@ export class Game {
   readonly kin = new Kin(this);
   readonly faces = new Faces(this);
   readonly plates = new Plates(this);
+  /** What he is up to on the road, and what he does it with. */
+  readonly workshop = new Workshop(this);
+  /** What he looks like while he is turning into something else. */
+  readonly changes = new Changes();
   shots: Shot[] = [];
   foes: Foe[] = [];
 
@@ -481,9 +487,10 @@ export class Game {
       ...arena.bells.filter((b) => !b.going).map((b) => (b.to ? round(b.to[0], b.to[1], 36) : round(b.x, b.y, 36))),
       ...arena.wheels.map((q) => round(q.x, q.y, q.r + 20)),
       ...arena.thorns.map((t) => ({ x: t.x + t.w / 2, y: t.y + t.h / 2, w: t.w / 2, h: t.h / 2 })),
+      // He will be about, up there, behind his shield.
+      ...(road ? this.workshop.benches.map((b) => round(b.x, b.y, 130)) : ACTS[Math.min(this.act, ACTS.length - 1)].aloof.map(([x, y]) => round(x, y, king.r * 1.6))),
       // He is standing there now, and he will be about, later, behind his shield.
       ...(king.here && !road ? [round(king.tx, king.ty, king.r * 1.5)] : []),
-      ...(road ? [] : ACTS[Math.min(this.act, ACTS.length - 1)].aloof.map(([x, y]) => round(x, y, king.r * 1.6))),
     ];
     const cost = ([x, y]: readonly [number, number]) =>
       things.reduce((s, q) => s + Math.max(0, hw + q.w - Math.abs(q.x - at.x - x)) * Math.max(0, hh + q.h - Math.abs(q.y - at.y - y)), 0) + Math.abs(y - w.y) * 2 + Math.abs(x - 500);
@@ -604,6 +611,8 @@ export class Game {
     if (this.scene === "fight") this.muster();
     if (this.scene === "fight" || this.scene === "path") this.contacts();
     if (this.road) this.travel(this.road);
+    this.workshop.update(DT);
+    this.changes.update(DT);
     this.stepCam();
     this.stepFlyers();
     this.stepCore();
@@ -1594,6 +1603,7 @@ export class Game {
       if (path.drums?.[i].paper) Object.assign(s, { id: "sheet", hits: 0 });
     });
     this.shedMarks = tally(path).shed;
+    this.workshop.clear();
     if (side === 3) this.arena.stand(WORDMARK.letters, -long, "next");
     if (side === 3) this.kin.gather();
     this.road = { path, side, leg: 0 };
@@ -1607,7 +1617,7 @@ export class Game {
 
   private travel(r: Road): void {
     const { path, side } = r;
-    const { player: p, king } = this;
+    const { player: p } = this;
     const ahead = (q: { x: number; y: number }) => (q.x - p.x) * path.dx + (q.y - p.y) * path.dy;
     if (this.scene === "path") {
       const rest = path.rests[r.leg];
@@ -1630,13 +1640,7 @@ export class Game {
       const { bounds: b } = this;
       b.bed = Math.max(path.rests[r.leg - 1].y + 190, Math.min(b.bed, this.cam.y + SIZE + 40) - 700 * DT);
     }
-    if (side < 2) {
-      const [last] = path.perches.slice(-1);
-      const at = path.perches.find((q) => ahead(q) > 330) ?? last;
-      king.tx = at.x;
-      king.ty = at.y;
-      king.sTo = 0.8;
-    } else if (side === 2) this.tumble(path);
+    if (side === 2) this.tumble(path);
 
     const { x, y } = p;
     const there = [y < FLOOR - 30 - path.long, x > path.long + L + 36, !!p.ground && y > path.long + 800, x < 760 - path.long][side];
@@ -1694,11 +1698,17 @@ export class Game {
     const shed = path.shed ?? [];
     const next = shed[this.shedN];
     if (next && king.y > next.y - 30) {
-      const { x, y, a } = king.lose(this.shedN + 1);
+      const { x, y, a } = this.changes.peel(king, this.shedN + 1);
       this.shots.push({ ...point(next.x, next.y, a, 0, this.shedN, "loose") });
-      fx.burst(x, y, 6, king.bit(0), 260, a);
+      // One layer after another, and under each of them all the ones he was before.
+      const layer = SHED[this.shedN + 1];
+      fx.burst(x, y, 6, LAYER[layer], 260, a);
+      for (let i = 0; i < 4; i++) fx.chunk(x, y, a + (i - 1.5) * 0.5, 240, 26, 14, LAYER[layer]);
       fx.ring(next.x, next.y, 60, 20, RED, 5, 0.3);
       audio.shed(this.shedN);
+      if (layer === "card") audio.tape(king.x - this.cam.x);
+      else if (layer === "tin") audio.tin(king.x - this.cam.x);
+      else audio.glass(this.shedN);
       this.shedN++;
     } else if (!next) this.square(king.x, king.y);
   }
@@ -1715,6 +1725,7 @@ export class Game {
     fx.burst(x, y, 12, RED, 340);
     king.here = false;
     king.awe = 0;
+    this.changes.clear();
     this.core = { x, y, px: x, py: y, vx: 0, vy: 200, sq: 0.5, sqV: 0, calm: 0, landed: false, soft: false, open: 0, openTo: 0, blink: 3, lookX: 0, lookY: 0.4, size: 40, to: null };
     audio.pop();
   }
@@ -1729,6 +1740,7 @@ export class Game {
     this.littered = true;
     this.bounds = { l: L, r: R, t: T, bed: r.side < 2 ? SPIKE_Y : Infinity };
     this.shots.length = 0;
+    this.workshop.clear();
     if (r.side < 2) {
       this.go("turn");
       this.show = corner(this);
@@ -1753,7 +1765,7 @@ export class Game {
       o.y += dy;
     }
     fx.streaks.length = 0;
-    for (const o of [king, this.arena, this.air, this.hazards, this.kin, this.faces, this.plates]) o.shift(dx, dy);
+    for (const o of [king, this.arena, this.air, this.hazards, this.kin, this.faces, this.plates, this.workshop]) o.shift(dx, dy);
     for (const o of [this.organ, this.organWas]) {
       if (!o) continue;
       o.home.x += dx;
@@ -1825,7 +1837,7 @@ export class Game {
     this.arena.clear();
     this.shots.length = this.foes.length = 0;
     this.fx.clear();
-    for (const o of [this.air, this.hazards, this.solids, this.kin, this.faces, this.plates]) o.clear();
+    for (const o of [this.air, this.hazards, this.solids, this.kin, this.faces, this.plates, this.workshop, this.changes]) o.clear();
     this.gone.x = this.gone.y = this.saved = 0;
     this.king.quiet();
     this.king.here = this.king.live = false;
@@ -2144,7 +2156,7 @@ export class Game {
     king.quiet();
     this.act = before + 1;
     if (side === 2) {
-      king.lose(0);
+      this.changes.peel(king, 0);
       this.arena.clear();
     }
     this.lay(side);
@@ -2164,9 +2176,10 @@ export class Game {
       // He is always just below you, and what he has already lost stays where he lost it.
       king.x = king.px = 500;
       king.y = king.py = p.y + 300;
-      for (const q of r.path.shed ?? []) if (q.y < king.y) king.lose(++this.shedN);
+      for (const q of r.path.shed ?? []) if (q.y < king.y) this.changes.peel(king, ++this.shedN);
       this.stock(r);
     }
+    if (side < 2) this.workshop.settle();
     p.invuln = 0.5;
     for (let i = 0; i < 90; i++) this.stepCam();
   }
