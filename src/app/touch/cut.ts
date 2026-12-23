@@ -61,3 +61,33 @@ export function scratches(r: number, long: number, seed: number, n = 12): string
     return path([p(r, -wide / 2), p(far, -wide * 0.35), p(far - 1, wide * 0.3), p(r + 1, wide / 2)]);
   }).join("");
 }
+
+/** Strokes of the gouge along the side away from the light. */
+export function hatch(r: number, seed: number, n = 13): string {
+  return Array.from({ length: n }, (_, i) => {
+    const a = (-0.12 + (i / (n - 1)) * 0.6) * Math.PI;
+    const long = r * (0.12 + hash(seed + i) * 0.24);
+    const [x, y] = [Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93];
+    return path([
+      [x, y],
+      [x - long * 0.75, y - long * 0.66],
+      [x - 1.3, y + 1.4],
+    ]);
+  }).join("");
+}
+
+/** Where the ink didn't take. */
+export function specks(r: number, seed: number, n = 16): string {
+  return Array.from({ length: n }, (_, i) => {
+    const a = hash(seed + i * 2) * TAU;
+    const q = Math.sqrt(hash(seed + i * 3)) * r;
+    const big = 0.5 + hash(seed + i * 11) ** 3 * 1.3;
+    const [x, y] = [Math.cos(a) * q, Math.sin(a) * q];
+    return path([
+      [x - big, y],
+      [x + big * 0.3, y - big * 0.8],
+      [x + big * 1.4, y + big * 0.2],
+      [x, y + big * 0.7],
+    ]);
+  }).join("");
+}

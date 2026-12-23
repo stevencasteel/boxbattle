@@ -178,6 +178,14 @@
   transform: translate(1.5px, 2.5px);
 }
 
+.buttons .hatch {
+  fill: rgb(0 0 0 / 0.16);
+}
+
+.buttons .specks {
+  fill: var(--card);
+}
+
 .buttons .scratches {
   fill: var(--mark);
   visibility: hidden;
@@ -188,7 +196,7 @@
   visibility: visible;
 }
 
-.held :is(.shadow, .thick) {
+.held :is(.shadow, .thick, .specks) {
   visibility: hidden;
 }
 
@@ -274,6 +282,10 @@
     --lift: clamp(0px, (100dvh - 390px) * 0.2, 64px);
     --rest: calc(var(--beside) / 2);
   }
+  /* On the title the links hang in the same margin, and it is Strike that would run into them. */
+  .scene-title .pad {
+    --room-h: calc((100dvh - var(--bottom) - var(--top) - var(--tap) * 3 - var(--s3)) * 1.45);
+  }
   /* A thumb that comes down a little way over the picture still means it. */
   .stick {
     width: 50vw;
@@ -285,6 +297,13 @@
   .pause-button {
     top: var(--top);
     right: var(--right);
+  }
+}
+
+/* The smallest of all, on its side, has room for the links or for Dash. */
+@media (max-height: 340px) and (max-width: 700px) {
+  .scene-title .pad-dash {
+    display: none;
   }
 }
 

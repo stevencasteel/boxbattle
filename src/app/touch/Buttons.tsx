@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Input } from "@/game/player/input";
 import type { Action } from "@/game/save";
-import { crescent, round, scratches, shape } from "./cut";
+import { crescent, hatch, round, scratches, shape, specks } from "./cut";
 
 interface Pad {
   action: Action;
@@ -83,6 +83,9 @@ const PADS: readonly Pad[] = [
   },
 ];
 
+const HATCH = PADS.map((_, i) => hatch(50, i * 40 + 7));
+const SPECKS = PADS.map((_, i) => specks(34, i * 60 + 5));
+
 /** A thumb that comes down this far outside the edge of one still meant it. */
 const NEAR = 24;
 /** And one that has pressed it may wander this far off it before it is let go: how long you hold a jump matters. */
@@ -159,15 +162,17 @@ export function Buttons({ input }: { input: Input }) {
       onLostPointerCapture={up}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {PADS.map(({ action, name, card, sign, scratches }) => (
+      {PADS.map(({ action, name, card, sign, scratches }, i) => (
         <button key={action} className={`pad-${action} ${held.includes(action) ? "held" : ""}`} aria-label={name}>
           <svg viewBox="-50 -50 100 100" aria-hidden="true">
             <path className="scratches" d={scratches} />
             <path className="shadow" d={card} />
             <path className="thick" d={card} />
             <path className="face" d={card} />
+            <path className="hatch" d={HATCH[i]} />
             <path className="sign shadow" d={sign} />
             <path className="sign" d={sign} />
+            <path className="specks" d={SPECKS[i]} />
           </svg>
         </button>
       ))}

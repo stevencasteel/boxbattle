@@ -9,7 +9,7 @@ const SLIDE = 42;
 /** A thumb that goes farther than this takes the whole thing along, so that turning round is never far. */
 const LEASH = 64;
 
-const WELL = round(60, 31, 21);
+const WELL = round(60, 12, 19);
 const CARD = shape(
   [
     [-25, -26],
