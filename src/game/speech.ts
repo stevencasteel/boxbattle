@@ -1,6 +1,6 @@
 import { DT } from "@/engine/time";
 import { FIGHTS } from "@/game/world/fights";
-import { MUTTERS, type Mutter } from "@/game/story/words";
+import { MUTTERS, readingTime, type Mutter } from "@/game/story/words";
 import type { Game } from "./game";
 import { Glass } from "./glass";
 import { L, R } from "./tuning";
@@ -196,7 +196,8 @@ export class Speech {
     this.owed = null;
     this.muttered.add(owed.key);
     this.hushed = 0;
-    this.word = this.strip(MUTTERS[owed.key], g.road ? 500 : Math.max(230, Math.min(770, king.toX)), 82, 30, 2.4, 0.3);
+    const text = MUTTERS[owed.key];
+    this.word = this.strip(text, g.road ? 500 : Math.max(230, Math.min(770, king.toX)), 82, 30, readingTime(text, 2.4), 0.3);
     // A shade flatter than its size would make it: he keeps clear of these, and this is where he is used to them.
     this.word.hh = 22;
     this.word.shown = this.overhead(this.word);

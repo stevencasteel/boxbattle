@@ -54,6 +54,9 @@ export const AFTER_FALL = [
   ],
 ] as const;
 
+/** Long enough to read `text` while busy with something else, and never less than `least` seconds. */
+export const readingTime = (text: string, least: number): number => Math.max(least, 0.8 + text.split(" ").length / 3);
+
 export const FOUR = "Four.";
 export const HAD_FOUR = "I had four.";
 /** On the last side, walking. */
