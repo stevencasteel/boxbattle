@@ -13,7 +13,7 @@ import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import { FLOOR, PHRASE, R, SPIKE_Y, T } from "@/game/tuning";
 import { rack } from "@/game/world/wards";
-import { FOUR, HAD_FOUR, LISTENS, SO_IT_ENDS, WALK } from "./words";
+import { FOUR, HAD_FOUR, LISTENS, SO_IT_ENDS, WALK, greeting } from "./words";
 
 /** Everything that happens when nobody is fighting: how he arrives, how he leaves, and how it ends. */
 
@@ -52,11 +52,11 @@ export function* intro(g: Game, x: number, y: number): Script {
   arena.morph(act.layout, false);
   // The bells come down once he has finished talking.
   arena.hang(rack(g.guardWard, act.mood), false, met ? 1.2 : 1.9);
-  g.say("APHELION", 2.1, 104, 205, true);
+  g.speech.say("APHELION", 2.1, 104, 205, true);
   yield* wait(met ? 0.9 : 1.35);
   king.gloat = 0.9;
   transformation.clear();
-  g.say(g.line(0), 1.9);
+  g.speech.say(greeting(0), 1.9);
   yield* wait(1.1);
   g.notes = 0;
   g.engage(4);
@@ -158,7 +158,7 @@ export function* reel(g: Game): Script {
   king.sTo = 0.8;
   yield* wait(0.5);
   king.awe = 1.3;
-  g.say(LISTENS[g.fight - 1], 1.9, 56, 215);
+  g.speech.say(LISTENS[g.fight - 1], 1.9, 56, 215);
   yield* wait(1);
 }
 
@@ -346,14 +346,14 @@ function* presents(g: Game): Script {
   fx.shake(4);
   audio.slap(king.x);
   yield* wait(0.3);
-  g.say(g.line(1), 1.8, 60);
+  g.speech.say(greeting(1), 1.8, 60);
   yield* wait(0.9);
 }
 
 /** Nothing to say, and nothing to show you. The lights go down, and he is there. */
 function* waits(g: Game): Script {
   const { king, transformation } = g;
-  g.word = null;
+  g.speech.word = null;
   king.x = king.px = king.tx;
   king.y = king.py = king.ty;
   king.vx = king.vy = 0;
@@ -379,7 +379,7 @@ export function* collapse(g: Game): Script {
   arena.morph({ slabs: [], start: OPEN_FLOOR.start }, false);
   arena.hang([], false);
   yield* wait(0.9);
-  g.say(LISTENS[g.fight - 1], 1.7, 60, 215);
+  g.speech.say(LISTENS[g.fight - 1], 1.7, 60, 215);
   for (let t = 0; t < 1; t += DT) {
     king.sTo = 1 - t * 0.2;
     king.x += (Math.random() - 0.5) * 8 * t;
@@ -422,12 +422,12 @@ export function* ending(g: Game): Script {
   // The first thing he sees is himself.
   c.openTo = 1;
   yield* wait(0.75);
-  g.say(FOUR, 1.7, 60, 330);
+  g.speech.say(FOUR, 1.7, 60, 330);
   yield* wait(1.1);
   c.lookX = Math.sign(p.x - c.x) || 1;
   c.lookY = 0;
   yield* wait(0.9);
-  g.say(HAD_FOUR, 3, 60, 330);
+  g.speech.say(HAD_FOUR, 3, 60, 330);
   // Walk over to him. Or don't; he will understand.
   for (let t = 0; t < 12 && Math.abs(p.x - c.x) > 66; t += DT) {
     c.lookX = Math.sign(p.x - c.x);
@@ -446,7 +446,7 @@ export function* ending(g: Game): Script {
   g.gaze = null;
   for (const [i, line] of WALK.entries()) {
     while (500 - p.x < 560 + i * 900) yield;
-    g.say(line, 2.8, 54, 330);
+    g.speech.say(line, 2.8, 54, 330);
   }
   for (;;) yield;
 }
@@ -459,7 +459,7 @@ export function* asleep(g: Game): Script {
   for (let t = 0; t < 6 && Math.abs(c.x - 500) > 6; t += DT) yield;
   g.gaze = { x: 500, y: WORDMARK.eyeY };
   yield* wait(0.8);
-  g.say(SO_IT_ENDS, 2.4, 54, 250);
+  g.speech.say(SO_IT_ENDS, 2.4, 54, 250);
   yield* wait(1.9);
   audio.still();
   c.sq = 0.6;

@@ -196,7 +196,7 @@ export class Bowstring {
     g.clock.freeze(0.035 + 0.045 * draw);
     g.wind.push(p.x, p.y, nx * 1000, ny * 1000, 260);
     audio.twang(draw, x - g.cam.x);
-    g.mutter("strung", 4);
+    g.speech.mutter("strung", 4);
     // The ones beside it feel it too.
     for (const s of g.hazards.strings) {
       const d = Math.hypot(s.mid.x - x, s.mid.y - y);

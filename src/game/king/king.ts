@@ -307,7 +307,7 @@ export class King {
     if (this.dizzy > 0) return;
     if (++this.crowded < [4, 4, 3, 3, 3, 2][this.fight] || !this.free || this.pipes.length) return;
     this.crowded = 0;
-    this.g.mutter("drummed", 6);
+    this.g.speech.mutter("drummed", 6);
     this.darting = 0.9;
     const p = this.g.player;
     const far = [...this.haunts].sort((a, b) => Math.abs(b[0] - p.x) - Math.abs(a[0] - p.x))[0];
@@ -527,7 +527,8 @@ export class King {
       const bob = Math.sin(this.g.time * 1.9) * 12;
       this.vx += ((this.tx - this.x) * 9 - this.vx * 5) * dt;
       // He keeps out from behind his own words.
-      const { word: w, scene } = this.g;
+      const { scene } = this.g;
+      const { word: w } = this.g.speech;
       const under =
         w && !w.title && scene === "fight" && w.y < 200 && Math.abs(this.x - w.x) < w.hw + this.r * 1.6
           ? w.y + w.hh + this.r * 1.9

@@ -13,6 +13,7 @@ import { orb, point, stepShot, type Shot } from "@/game/court/shots";
 import { Backdrop } from "./backdrop";
 import { Camera } from "./camera";
 import { Clock } from "./clock";
+import { Speech } from "./speech";
 import { Fx } from "./fx";
 import { Input } from "@/game/player/input";
 import { King } from "@/game/king/king";
@@ -51,7 +52,7 @@ import {
 import { LEFT, NUMBER, PETALS, perNote, rack, spots, ward, type At, type Ward } from "@/game/world/wards";
 import { WORDMARK } from "@/game/story/wordmark";
 import { Workshop } from "@/game/king/workshop";
-import { AFTER_FALL, ARRIVES, MUTTERS, ON_THE_ROAD, RETURNS, ROAD_AGAIN, type Mutter } from "@/game/story/words";
+import { AFTER_FALL, ON_THE_ROAD, ROAD_AGAIN } from "@/game/story/words";
 
 /** `turn` is everything between a phrase and whatever comes after it: he is talking, you can't be hurt. */
 export type Scene = "title" | "intro" | "fight" | "turn" | "road" | "dead" | "ending" | "home" | "done";
@@ -63,26 +64,6 @@ export interface Result {
   best: number;
   record: boolean;
   first: boolean;
-}
-
-export interface Word {
-  text: string;
-  x: number;
-  y: number;
-  size: number;
-  t: number;
-  life: number;
-  /** Display lettering for the king's name; otherwise it is speech. */
-  title: boolean;
-  /** It is on a strip of paper, on two threads, and this is how far that has swung. */
-  a: number;
-  av: number;
-  /** Half of how much room it takes up. */
-  hw: number;
-  hh: number;
-  /** Pulled up out of somebody's way, 0 to 1; and how long it has been, in all. */
-  up: number;
-  late: number;
 }
 
 export interface Core {
@@ -144,6 +125,7 @@ export class Game {
   readonly clock = new Clock();
   readonly cam = new Camera(this);
   readonly backdrop = new Backdrop(this);
+  readonly speech = new Speech(this);
   readonly dice = new Dice(1);
   readonly fx = new Fx();
   readonly arena = new Arena();
@@ -165,7 +147,6 @@ export class Game {
 
   scene: Scene = "title";
   paused = false;
-  word: Word | null = null;
 
   /** Strikes since the player last stood on something. */
   chain = 0;
@@ -182,7 +163,7 @@ export class Game {
   /** One has gone already since your feet touched the ground, and the next goes quicker. */
   private ebbing = false;
   /** You have seen one go, so the rest of them needn't wait for you to notice. */
-  private ebbed = false;
+  ebbed = false;
   /** What it takes, and what in the scene is counting. The one before it is still on its way out. */
   organ: Organ = { ward: EIGHT, spots: spots(EIGHT, "title"), home: { x: 0, y: 0 }, dx: 0, dy: 0, far: false, glow: perNote(), in: 1 };
   organWas: Organ | null = null;
@@ -213,14 +194,6 @@ export class Game {
   snapped = 99;
   /** He has counted eleven, and been pleased with it. */
   private counted = false;
-  /** What he would like to say under his breath, for how long he will go on wanting to, and what he has had his turn at. */
-  private owed: { key: Mutter; t: number } | null = null;
-  private readonly muttered = new Set<Mutter>();
-  /** Seconds since he said anything, and since he muttered. */
-  private silent = 0;
-  private hushed = 99;
-  /** Seconds you have been standing about. */
-  private stood = 0;
   private quakes: { x: number; t: number; amp: number }[] = [];
   blaze = 0;
 
@@ -446,103 +419,6 @@ export class Game {
     this.fx.burst(x, y, n, this.backdrop.theme.slab, 200, -Math.PI / 2, 1.3, 500);
   }
 
-  say(text: string, life = 2.2, size = 48, y = 230, title = false): void {
-    const [hw, hh] = [text.length * size * 0.25 + 36, size * 0.75];
-    this.word = { text, x: 500, y, size, t: 0, life, title, a: 0, av: (Math.random() < 0.5 ? -1 : 1) * 0.35, hw, hh, up: 0, late: 0 };
-    if (!title && this.scene !== "ending" && this.scene !== "home") this.findRoom(this.word);
-    this.silent = 0;
-  }
-
-  /** Nothing he says is worth covering a bell for, or a thorn, or you, or himself. Hang it where there is a space. */
-  private findRoom(w: Word): void {
-    const { cam, player: p, king, road, arena } = this;
-    // On a road the window is about to move.
-    const at = road ? this.cam.aim(road.plan.rests[road.leg - 1] ?? road.plan.from) : cam;
-    const { hw, hh } = w;
-    const round = (x: number, y: number, r: number) => ({ x, y, w: r, h: r });
-    const things = [
-      round(p.x, p.y, 60),
-      ...arena.bells.filter((b) => !b.going).map((b) => (b.to ? round(b.to[0], b.to[1], 36) : round(b.x, b.y, 36))),
-      ...arena.wheels.map((q) => round(q.x, q.y, q.r + 20)),
-      ...arena.thorns.map((t) => ({ x: t.x + t.w / 2, y: t.y + t.h / 2, w: t.w / 2, h: t.h / 2 })),
-      // He will be about, up there, behind his shield.
-      ...(road
-        ? this.workshop.benches.map((b) => round(b.x, b.y, 130))
-        : FIGHTS[Math.min(this.fight, FIGHTS.length - 1)].aloof.map(([x, y]) => round(x, y, king.r * 1.6))),
-      // He is standing there now, and he will be about, later, behind his shield.
-      ...(king.here && !road ? [round(king.tx, king.ty, king.r * 1.5)] : []),
-    ];
-    const cost = ([x, y]: readonly [number, number]) =>
-      things.reduce((s, q) => s + Math.max(0, hw + q.w - Math.abs(q.x - at.x - x)) * Math.max(0, hh + q.h - Math.abs(q.y - at.y - y)), 0) +
-      Math.abs(y - w.y) * 2 +
-      Math.abs(x - 500);
-    const side = Math.max(0, 440 - hw);
-    const places = [w.y, 104, 160, 330, 430, ...(road ? [540, 640, 800] : [])].flatMap((y) =>
-      [0, -side / 2, side / 2, -side, side].map((d) => [500 + d, y] as const)
-    );
-    [w.x, w.y] = places.reduce((a, b) => (cost(b) < cost(a) ? b : a));
-  }
-
-  /** Is anything behind it that somebody would want to see? */
-  private crowding(w: Word): boolean {
-    const { cam, player: p, king, scene } = this;
-    if (scene !== "fight" && scene !== "road") return false;
-    const over = (x: number, y: number, r: number) => Math.abs(x - cam.x - w.x) < w.hw + r && Math.abs(y - cam.y - w.y) < w.hh + r;
-    if (over(p.x, p.y, 34)) return true;
-    return scene === "fight" && ((!king.free && over(king.x, king.y, king.r)) || this.shots.some((s) => over(s.x, s.y, 24)));
-  }
-
-  /** Something small, if he gets a moment. Anybody may prompt him; he does each of them once at the most in a run. */
-  mutter(key: Mutter, patience = 3): void {
-    if (!this.muttered.has(key) && (this.owed?.t ?? 0) < patience) this.owed = { key, t: patience };
-  }
-
-  /** He only does it with his shield up, nothing planned, and nobody else talking. After three fights he has stopped. */
-  private murmur(): void {
-    const { king, player: p, owed } = this;
-    this.silent += DT;
-    this.hushed += DT;
-    this.stood = this.scene === "fight" && p.ground && Math.abs(p.vx) < 20 ? this.stood + DT : 0;
-    // Not while they are finding out what standing about does.
-    if (this.stood > 5 && (this.fight !== 1 || this.ebbed)) this.mutter("still");
-    if (!owed) return;
-    owed.t -= DT;
-    if (owed.t <= 0 || this.fight > 2) {
-      this.owed = null;
-      return;
-    }
-    const busy =
-      this.exposed ||
-      this.snapped < 2 ||
-      this.solids.grand.on ||
-      king.warning ||
-      king.pipes.length ||
-      this.word ||
-      this.silent < 3 ||
-      this.hushed < 9;
-    if (busy || (this.scene !== "fight" && this.scene !== "road") || (!this.fight && !this.bloodied)) return;
-    this.owed = null;
-    this.muttered.add(owed.key);
-    this.hushed = 0;
-    const text = MUTTERS[owed.key];
-    const x = this.road ? 500 : Math.max(230, Math.min(770, king.tx));
-    this.word = {
-      text,
-      x,
-      y: 82,
-      size: 30,
-      t: 0,
-      life: 2.4,
-      title: false,
-      a: 0,
-      av: 0.3,
-      hw: text.length * 7.5 + 36,
-      hh: 22,
-      up: 0,
-      late: 0,
-    };
-  }
-
   // --- the frame ---------------------------------------------------------------------------------------------
 
   /** Returns how far between ticks the picture should be drawn. */
@@ -608,19 +484,7 @@ export class Game {
     for (const q of this.quakes) q.t += DT;
     this.quakes = this.quakes.filter((q) => q.t < 0.8);
     this.backdrop.update();
-    if (this.word) {
-      const { word: w } = this;
-      const [blow] = this.wind.at(w.x + this.cam.x, w.y + this.cam.y);
-      w.av += (-26 * w.a - 1.6 * w.av - blow * 0.0011) * DT;
-      w.a += w.av * DT;
-      const inTheWay = !w.title && this.crowding(w);
-      w.up += ((inTheWay ? 1 : 0) - w.up) * (1 - Math.exp(-(inTheWay ? 20 : 7) * DT));
-      // Nobody can read it up there, so that time doesn't count. Within reason.
-      if (w.up > 0.4 && w.late < 2.5) w.late += DT;
-      else w.t += DT;
-      if (w.t > w.life) this.word = null;
-    }
-    this.murmur();
+    this.speech.update();
     if (this.scene === "title") this.wakeful();
     for (const s of this.fx.streaks) {
       if (this.player.dashing) {
@@ -691,7 +555,7 @@ export class Game {
   private count(): void {
     if (this.fight && (this.fight !== 3 || this.counted)) return;
     this.counted = this.fight === 3;
-    this.say(`${NUMBER[this.ward.n]}.`, 1.3, 64, 215);
+    this.speech.say(`${NUMBER[this.ward.n]}.`, 1.3, 64, 215);
   }
 
   /** Put his shield up, whole or nearly, and hang the bells that will take it apart. */
@@ -1315,7 +1179,7 @@ export class Game {
     this.clock.slow(0.3, 0.26);
     this.clearShots();
     king.stagger(FIGHT.reel);
-    if (this.chain >= w.n) this.mutter("aloft", 25);
+    if (this.chain >= w.n) this.speech.mutter("aloft", 25);
     // Something back for your trouble; and all of it, if you are new to this, or have had enough of it already.
     let healed = p.heal();
     while ((!this.fight || this.deathsHere >= MERCY_WHOLE) && p.heal()) healed = true;
@@ -1699,7 +1563,7 @@ export class Game {
     if (p.heal()) audio.heal();
     else audio.tick();
     const line = (save.wins ? ROAD_AGAIN : ON_THE_ROAD)[r.side];
-    if (line?.ledge === r.leg) this.say(line.text, 2.3, 38, 88);
+    if (line?.ledge === r.leg) this.speech.say(line.text, 2.3, 38, 88);
   }
 
   /** He falls ahead of you, and comes apart as he goes. */
@@ -1851,7 +1715,7 @@ export class Game {
     this.king.quiet();
     this.king.here = this.king.live = false;
     this.backdrop.clear();
-    this.word = null;
+    this.speech.clear();
     this.core = null;
     this.gaze = null;
     this.road = null;
@@ -1866,9 +1730,6 @@ export class Game {
     this.open = this.shield = this.shields = 0;
     this.raise(EIGHT, "title", true);
     this.snapped = 99;
-    this.owed = null;
-    this.muttered.clear();
-    this.stood = 0;
     this.waveN = 0;
     this.chain = this.blaze = 0;
     this.run = this.deaths = this.deathsHere = this.notes = 0;
@@ -1901,12 +1762,6 @@ export class Game {
     companions.take();
     this.show = intro(this, ...bed);
     this.go("intro");
-  }
-
-  line(corner: number): string {
-    if (!save.wins) return ARRIVES[corner];
-    const n = save.wins;
-    return RETURNS[Math.min(n, RETURNS.length) - 1][corner].replace("{n}", NUMBER[n] ?? String(n));
   }
 
   /** On the beat, and you are both allowed to hurt each other again. */
@@ -2132,8 +1987,8 @@ export class Game {
     // Each fall leaves one more bell already rung.
     this.kept = Math.min(MERCY_NOTES, this.deathsHere - 1);
     this.open = this.shield = 0;
-    this.word = null;
-    if (this.deathsHere % 3 === 1) this.say(nextOf(`fall${corner}`, AFTER_FALL[corner]), 2.1, 46);
+    this.speech.word = null;
+    if (this.deathsHere % 3 === 1) this.speech.say(nextOf(`fall${corner}`, AFTER_FALL[corner]), 2.1, 46);
     yield* wait(0.1);
     yield* this.shut(false);
     this.engage(2.5);

@@ -90,7 +90,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     for (const k of ["buffer", "held", "latched", "scripted"]) Object.assign(input[k], s[k]);
     g.clock.hold = 0;
     g.fx.clear();
-    g.word = g.backdrop.wipe = null;
+    g.speech.word = g.backdrop.wipe = null;
   };
 
   const { plan: path } = g.road;

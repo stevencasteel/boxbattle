@@ -75,7 +75,7 @@ function* perform(k: King, move: Move): Script {
     near = Math.min(near, Math.hypot(p.x - k.x, p.y - k.y));
     yield;
   }
-  if (CHARGES.has(move) && near > 270) k.g.mutter("missed");
+  if (CHARGES.has(move) && near > 270) k.g.speech.mutter("missed");
   k.warning = null;
   k.settle();
 }
@@ -515,7 +515,7 @@ export function* stakes(k: King, count: number): Script {
   }
   // He can't do much without them.
   k.ty = 420;
-  k.g.mutter("stuck", 4);
+  k.g.speech.mutter("stuck", 4);
   for (let t = 0; t < 2.6 && mine.some((q) => q.alive); t += DT) yield;
 }
 

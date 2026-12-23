@@ -1,5 +1,6 @@
 import { clamp, easeOut } from "@/engine/math";
-import type { Game, Word } from "@/game/game";
+import type { Game } from "@/game/game";
+import type { Word } from "@/game/speech";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
 import { T } from "@/game/tuning";
 import { wander } from "@/engine/noise";
@@ -95,7 +96,7 @@ function make(w: Word, scale: number): Label {
 }
 
 export function word(ctx: Ctx, g: Game): void {
-  const w = g.word!;
+  const w = g.speech.word!;
   // At the end he has nothing up his sleeve, and nothing to hang it from.
   if (g.scene === "ending" || g.scene === "home" || g.core) {
     plain(ctx, g, w);

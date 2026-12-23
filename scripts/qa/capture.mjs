@@ -142,7 +142,7 @@ const SCENES = {
   "19-four": () => {
     window.qa.landed();
     const { step, game: g } = window.__BOX__;
-    for (let i = 0; i < 900 && !(g.scene === "ending" && g.word?.text.startsWith("I had")); i++) step(1, window.qa.beside(), false);
+    for (let i = 0; i < 900 && !(g.scene === "ending" && g.speech.word?.text.startsWith("I had")); i++) step(1, window.qa.beside(), false);
     step(40);
   },
   "20-the-walk": () => {
