@@ -106,7 +106,7 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
   }
   quilt(ctx, g, r, hot);
   // What he looks at you with is painted on, and it has slipped.
-  const slip = k.gape * (g.faces.n > 2 ? 0.62 : 0.2) * r;
+  const slip = k.gape * (g.faces.missing > 2 ? 0.62 : 0.2) * r;
   ctx.translate(-slip * 0.55, -slip);
   ctx.rotate(-k.gape * 0.5);
   glare(ctx, g, k.r * 0.38, hot);
@@ -122,7 +122,7 @@ const GONE = [1, 4, 2, 5, 0, 3];
  */
 function quilt(ctx: Ctx, g: Game, r: number, hot: boolean): void {
   const { king: k, theme: th } = g;
-  const { n } = g.faces;
+  const n = g.faces.missing;
   const grown = clamp(k.limbs.reduce((s, l) => s + l.len, 0) / k.limbs.length);
   const at = (i: number): [number, number] => [-k.spin * 0.6 + (i / 6) * TAU, r * (0.36 + 0.08 * grown + 0.14 * k.gape)];
   const h = r * 0.245;

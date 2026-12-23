@@ -82,11 +82,19 @@ export class Player {
   private blink = 2;
   private shut = 0;
   private idle = 0;
+  /** Seconds left of looking at something in particular, and which way that is. */
+  private eyeing = 0;
+  private eyeX = 0;
+  private eyeY = 0;
   /** Seconds left of being astonished. */
   private wide = 0;
   /** And of having them screwed up. */
   wince = 0;
   dead = false;
+  /** Sitting in a box. The first thing you press gets you out of it. */
+  tucked = false;
+  /** Walking over there, because it is that part of the story. */
+  led: number | null = null;
 
   constructor(private readonly g: Game) {}
 
@@ -103,7 +111,8 @@ export class Player {
     this.lean = this.roll = this.bob = 0;
     this.shut = this.idle = this.wide = this.wince = 0;
     this.curlX = this.curlY = this.ear = this.earV = this.curlVx = this.curlVy = 0;
-    this.dead = false;
+    this.dead = this.tucked = false;
+    this.led = null;
     this.refresh();
   }
 
@@ -137,6 +146,11 @@ export class Player {
     this.py = this.y;
     for (let i = 0; i < 4; i++) this.mend[i] += dt;
     if (this.dead) return;
+    if (this.tucked) {
+      const { jump, slash, dash, left, right } = input.held;
+      if (!(jump || slash || dash || left || right)) return;
+      this.g.climbOut();
+    }
     this.animate(dt);
 
     this.invuln = Math.max(0, this.invuln - dt);
@@ -190,7 +204,8 @@ export class Player {
       return;
     }
 
-    const ax = input.x;
+    const off = this.led === null ? 0 : this.led - this.x;
+    const ax = this.led === null ? input.x : Math.abs(off) < 14 ? 0 : Math.sign(off);
     if (ax !== 0) this.face = ax;
     const rate = (ax !== 0 ? P.accel : P.decel) * (this.blown > 0 ? 0.04 : this.recoil > 0 ? 0.15 : 1);
     this.vx += (ax * P.speed - this.vx) * Math.min(1, rate * dt);
@@ -379,6 +394,13 @@ export class Player {
     return true;
   }
 
+  /** Look over there. */
+  glance(x: number, y: number): void {
+    const d = Math.hypot(x, y) || 1;
+    this.eyeing = 0.7;
+    [this.eyeX, this.eyeY] = [x / d, y / d];
+  }
+
   /** Off your feet, and down over there. It doesn't hurt. */
   fling(x: number, y: number, up: number): void {
     this.refresh();
@@ -490,7 +512,9 @@ export class Player {
     let ly = Math.max(-1, Math.min(1, this.vy / 420)) * 0.9;
     if (this.onWall) lx = -this.onWall;
     if (this.swing) [lx, ly] = this.swing.dir === "side" ? [this.face, 0] : [this.face * 0.4, this.swing.dir === "up" ? -1 : 1];
-    const at = g.gaze ?? (this.idle > 0.5 ? g.focus : null);
+    this.eyeing = Math.max(0, this.eyeing - dt);
+    if (this.eyeing > 0) [lx, ly] = [this.eyeX, this.eyeY];
+    const at = this.eyeing > 0 ? null : g.gaze ?? (this.idle > 0.5 ? g.focus : null);
     if (at) {
       const d = Math.hypot(at.x - this.x, at.y - this.y) || 1;
       lx = (at.x - this.x) / d;

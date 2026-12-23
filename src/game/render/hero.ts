@@ -175,7 +175,7 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
     ctx.fillStyle = css(th.player, 0.34 * s.life);
     ctx.fillRect(s.x - w / 2, s.y - h / 2, w, h);
   }
-  if (p.dead) return;
+  if (p.dead || p.tucked) return;
   // Hurt: blink, but never vanish.
   const biting = g.scene === "fight" || g.scene === "path";
   const dim = p.invuln > 0 && p.invuln < 90 && biting && Math.floor(p.invuln * 14) % 2 === 0;

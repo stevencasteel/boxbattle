@@ -795,7 +795,7 @@ export class Game {
         this.mend();
       }
     }
-    if ((this.scene === "title" || this.scene === "done") && this.eye > 0.6 && bells.some((b) => b.letter === "O")) this.begin();
+    if ((this.scene === "done" || (this.scene === "title" && this.eye > 0.6)) && bells.some((b) => b.letter === "O")) this.begin();
     return true;
   }
 
@@ -1421,6 +1421,7 @@ export class Game {
     this.player.place(OPEN_FLOOR.start.x, OPEN_FLOOR.start.y);
     this.player.edges = [true, true, true, true];
     this.eye = 0;
+    if (save.wins) this.faces.carton.stand(884, 58, false);
     audio.enter("title");
     this.go("title");
   }
@@ -1462,8 +1463,14 @@ export class Game {
   /** The eye is struck, and he wakes up. Every time. */
   begin(): void {
     if (this.scene !== "title" && this.scene !== "done") return;
+    const { faces } = this;
+    // The first time, asleep in the O. After that, wherever he has got to.
+    let bed: [number, number] = [500, WORDMARK.eyeY];
     if (this.scene === "done") {
+      if (this.player.tucked) this.climbOut();
       const { x, y, face } = this.player;
+      const { x: at, size } = faces.carton;
+      bed = faces.carton.mouth;
       this.reset();
       this.arena.morph(OPEN_FLOOR, true);
       this.arena.stand(WORDMARK.letters, 0, "here");
@@ -1471,8 +1478,10 @@ export class Game {
       this.player.face = face;
       this.player.edges = [true, true, true, true];
       this.snapTheme(THEMES.light);
+      faces.carton.stand(at, size, false);
     }
-    this.show = this.intro(500, WORDMARK.eyeY);
+    faces.take();
+    this.show = this.intro(...bed);
     this.go("intro");
   }
 
@@ -1781,7 +1790,149 @@ export class Game {
     }
     this.gaze = null;
     p.invuln = 0;
+    yield* this.afterwards();
     this.finish();
+  }
+
+  /** And then there is this. Once you have seen it you needn't again. */
+  private *afterwards(): Script {
+    const { faces, player: p, input } = this;
+    const scene = this.six();
+    for (const a of ["jump", "slash", "dash"] as const) input.take(a);
+    while (!scene.next().done && !(save.wins && (input.take("jump") || input.take("slash") || input.take("dash")))) yield;
+    this.core = this.gaze = null;
+    this.eye = 0;
+    if (!faces.carton.you.in) {
+      faces.clear();
+      faces.carton.stand(330, 94, true);
+    }
+    p.place(faces.carton.x, FLOOR - 20);
+    p.tucked = true;
+    p.invuln = 0;
+  }
+
+  /** What they were for. */
+  private *six(): Script {
+    const { faces, player: p, fx } = this;
+    const { carton: box, tail } = faces;
+    yield* wait(0.5);
+    p.led = 690;
+    faces.untie();
+    this.gaze = { x: tail.x[4], y: tail.y[4] };
+    yield* wait(0.5);
+    this.gaze = { x: box.x, y: FLOOR - 40 };
+    yield* wait(0.35);
+    // That is a noise he knows.
+    const c: Core = (this.core = { x: 500, y: WORDMARK.eyeY, px: 500, py: WORDMARK.eyeY, vx: 0, vy: 0, sq: 1.3, sqV: 0, calm: 0, landed: true, soft: false, open: 1, openTo: 1, blink: 2, lookX: -0.5, lookY: 0.8, size: 26, to: null });
+    this.eye = 0;
+    audio.pop();
+    // Not quite his whole height, or he would think he was going for a walk.
+    yield* this.hop(c, 590, FLOOR - 20, 0.6, 90, 39.9);
+    audio.thud();
+    this.dust(c.x, FLOOR, 5);
+    c.sq = 0.6;
+    while (!box.laid) yield;
+    yield* wait(0.3);
+    // You look at each other, and back at it.
+    this.gaze = { x: p.x, y: p.y };
+    p.glance(c.x - p.x, 0);
+    yield* wait(0.5);
+    this.gaze = { x: box.x, y: FLOOR - 60 };
+    yield* wait(0.25);
+    audio.box(0);
+    box.jog(-2);
+    yield* wait(0.2);
+    for (const [k, i] of [1, 2, 3, 4].entries()) {
+      box.to[i] = 1;
+      yield* wait(0.17);
+      audio.box(k + 1);
+      fx.shake(2, 0, 1);
+      yield* wait(0.13);
+    }
+    // The lid stays back. Somebody will want to get in.
+    box.cover = -0.25;
+    box.jog(2);
+    yield* wait(0.55);
+    c.sq = 0.6;
+    yield* wait(0.16);
+    audio.jump(true);
+    yield* this.hop(c, ...box.mouth, 0.55, 130, 39.9);
+    this.core = null;
+    box.receive(box.him);
+    audio.thud();
+    this.dust(box.x, FLOOR, 5);
+    yield* wait(0.45);
+    Object.assign(box.him, { want: 1, lookX: 0, lookY: 0 });
+    this.gaze = { x: box.x, y: FLOOR - 100 };
+    yield* wait(0.55);
+    box.him.lookX = 1;
+    yield* wait(0.55);
+    // Oh. He is in the middle.
+    box.him.to = -21;
+    box.him.blink = 0;
+    box.jog(0.8);
+    yield* wait(0.6);
+    p.squash(1.25, 0.72);
+    yield* wait(0.1);
+    audio.jump(true);
+    p.led = null;
+    yield* this.hop(p, ...box.mouth, 0.6, 150);
+    p.tucked = true;
+    box.him.want = 0;
+    box.receive(box.you);
+    box.cover = 1;
+    audio.box(5);
+    fx.shake(3, 0, 1);
+    this.dust(box.x, FLOOR, 7);
+    yield* wait(0.75);
+    // One of them wants to see out, and then of course the other does.
+    Object.assign(box.him, { want: 1, lookX: 0.2, lookY: -0.3 });
+    yield* wait(0.4);
+    Object.assign(box.you, { want: 1, lookX: -1, lookY: 0 });
+    yield* wait(0.35);
+    box.him.lookX = 1;
+    box.him.lookY = 0;
+    yield* wait(0.75);
+    box.him.blink = 0;
+    yield* wait(0.3);
+    for (const q of [box.him, box.you]) q.lookX = q.lookY = 0;
+    yield* wait(0.25);
+    box.you.blink = 0;
+    yield* wait(0.5);
+  }
+
+  /** From here to there, in a curve, taking exactly this long about it. */
+  private *hop(q: Core | Player, x: number, y: number, s: number, up: number, size?: number): Script {
+    const [x0, y0] = [q.x, q.y];
+    const from = "size" in q ? q.size : 0;
+    for (let t = DT / s; t < 1; t += DT / s) {
+      q.x = x0 + (x - x0) * t;
+      q.y = y0 + (y - y0) * t - Math.sin(t * Math.PI) * up;
+      q.vy = 0;
+      if ("size" in q && size) {
+        q.landed = true;
+        q.size = from + (size - from) * t;
+        q.sq = 1 + Math.sin(t * Math.PI) * 0.25;
+      } else if (q instanceof Player) q.ground = null;
+      yield;
+    }
+    q.x = x;
+    q.y = y;
+  }
+
+  /** You have thought of something else to do. He will keep your place. */
+  climbOut(): void {
+    const { player: p } = this;
+    const { carton: box } = this.faces;
+    box.you.in = false;
+    box.him.to = 0;
+    box.jog(-3);
+    p.place(...box.mouth);
+    p.vy = -PLAYER.jump * 0.8;
+    p.vx = 260 * (p.face = this.input.x || 1);
+    p.squash(0.75, 1.3);
+    audio.jump(false);
+    this.dust(box.x, FLOOR - 90, 4);
   }
 
   private stepCore(): void {
