@@ -104,7 +104,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   if (away) sparklight(ctx, g);
   effects(ctx, g);
   ctx.restore();
-  flyers(ctx, g);
+  lights(ctx, g);
   through(ctx, g, (th) => {
     const v = from(g, th, look);
     drawSheet(ctx, th, "front", v);
@@ -201,12 +201,12 @@ function room(ctx: Ctx, g: Game, th: Theme, look: Look): void {
 
 /** What fills up as you play. On the road it is a part of the distance, and goes by as slowly as that does. */
 function organs(ctx: Ctx, g: Game, th: Theme, look: Look, far: boolean): void {
-  for (const o of [g.organWas, g.organ]) {
+  for (const o of [g.instruments.old, g.instruments.now]) {
     if (!o || o.far !== far) continue;
     const [x, y] = [snap((o.home.x - look.cx) * FAR), snap((o.home.y - look.cy) * FAR)];
     ctx.save();
     ctx.translate(x - look.sx * 0.45, y - look.sy * 0.45);
-    if (o === g.organ) drawOrgan(ctx, o, th, g.time, g.pulse, g.jolt, x, y);
+    if (o === g.instruments.now) drawOrgan(ctx, o, th, g.time, g.instruments.pulse, g.instruments.jolt, x, y);
     else drawOrgan(ctx, o, th, g.time, NONE, NONE, x, y);
     ctx.restore();
   }
@@ -354,29 +354,33 @@ function effects(ctx: Ctx, g: Game): void {
   }
 }
 
-function flyers(ctx: Ctx, g: Game): void {
-  const { theme: th } = g.backdrop;
-  for (const f of g.fx.flyers) {
+/** The lights of the bells, on their way. */
+function lights(ctx: Ctx, g: Game): void {
+  const { cam, ward } = g;
+  const toKing = mix(ward.hue, BONE, 0.5);
+  const toPiece = mix(ward.hue, g.backdrop.theme.lit, 0.25);
+  for (const f of g.lights.all) {
     if (f.delay > 0) continue;
-    if (f.hits) {
+    if (f.to === "plate") {
       // Hard and straight, with a tail on it.
-      ctx.strokeStyle = css(mix(g.ward.hue, BONE, 0.5), 0.8);
+      const [x, y] = [f.x - cam.x, f.y - cam.y];
+      ctx.strokeStyle = css(toKing, 0.8);
       ctx.lineWidth = 9;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(lerp(f.sx, f.x, 0.45) - g.cam.x, lerp(f.sy, f.y, 0.45) - g.cam.y);
-      ctx.lineTo(f.x - g.cam.x, f.y - g.cam.y);
+      ctx.moveTo(lerp(f.sx, f.x, 0.45) - cam.x, lerp(f.sy, f.y, 0.45) - cam.y);
+      ctx.lineTo(x, y);
       ctx.stroke();
-      halo(ctx, f.x - g.cam.x, f.y - g.cam.y, 80, g.ward.hue, 0.7);
+      halo(ctx, x, y, 80, ward.hue, 0.7);
       ctx.fillStyle = css(BONE);
-      disc(ctx, f.x - g.cam.x, f.y - g.cam.y, 11);
+      disc(ctx, x, y, 11);
       ctx.fill();
       continue;
     }
-    const c = f.lane === null ? mix(g.ward.hue, BONE, 0.5) : mix(g.ward.hue, th.lit, 0.25);
+    const c = f.to === "king" ? toKing : toPiece;
     halo(ctx, f.x, f.y, 44, c, 0.5);
     ctx.fillStyle = css(c);
-    disc(ctx, f.x, f.y, f.lane === null ? 10 - f.t * 3 : 7);
+    disc(ctx, f.x, f.y, f.to === "king" ? 10 - f.t * 3 : 7);
     ctx.fill();
   }
 }

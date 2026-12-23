@@ -615,7 +615,7 @@ function settle(g: Game, f: Minion, give = 26): void {
   go(f, 3);
   f.sqV = 9;
   if (!s.solid) s.dipV += 160;
-  g.quake(f.x, 0.2);
+  g.instruments.quake(f.x, 0.2);
   g.dust(f.x, s.y, 5);
   audio.plop(f.x);
 }

@@ -148,7 +148,7 @@ export class Hypercube {
     for (let i = 0; i < 12; i++)
       fx.chunk(king.x, king.y - king.r * 0.5, -Math.PI / 2 + (i - 5.5) * 0.28, 300 + (i % 4) * 110, 26, 22, i % 3 ? theme.slab : RED);
     fx.shake(15, 0, 1);
-    g.quake(king.x, 0.9);
+    g.instruments.quake(king.x, 0.9);
     g.clock.freeze(0.1);
     audio.slam();
     g.bare();

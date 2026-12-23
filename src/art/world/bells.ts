@@ -33,7 +33,7 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
   ctx.fill("evenodd");
   shape(0, 0);
   // Yours for as long as its pipe is.
-  const mine = b.marks.length ? g.organ.glow[b.marks[0]] : 0;
+  const mine = b.marks.length ? g.instruments.now.glow[b.marks[0]] : 0;
   ctx.fillStyle = css(mix(INK, th.lit, b.falling ? 0 : Math.max(b.ring, mine)));
   ctx.fill("evenodd");
   // Pulled off a wooden block that has seen a lot of use.

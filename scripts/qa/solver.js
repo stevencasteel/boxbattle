@@ -45,7 +45,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       core: g.core && copy(g.core),
       chain: g.chain,
       rung: [...g.rung],
-      organ: g.organ,
+      instrument: g.instruments.now,
       time: g.time,
       run: copy(g.run),
       sparks: g.backdrop.sparks,
@@ -81,13 +81,14 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.core = s.core && copy(s.core);
     g.chain = s.chain;
     g.rung = [...s.rung];
-    g.organ = s.organ;
+    g.instruments.now = s.instrument;
     g.time = s.time;
     Object.assign(g.run, s.run);
     g.backdrop.sparks = s.sparks;
     for (const k of ["buffer", "held", "latched", "scripted"]) Object.assign(input[k], s[k]);
     g.clock.hold = 0;
     g.fx.clear();
+    g.lights.clear();
     g.speech.word = g.backdrop.wipe = null;
   };
 

@@ -1,5 +1,4 @@
 import type { Game } from "@/game/game";
-import { DOWNWARD, EIGHT } from "@/game/game";
 import { FIGHTS } from "@/game/world/fights";
 import { OPEN_FLOOR } from "@/game/world/arena";
 import { audio } from "@/audio/audio";
@@ -13,7 +12,7 @@ import { persist, save } from "@/game/save";
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import { FLOOR, PHRASE, R, SPIKE_Y, T } from "@/game/tuning";
-import { rack } from "@/game/world/wards";
+import { EIGHT, rack } from "@/game/world/wards";
 import { FOUR, HAD_FOUR, LISTENS, SO_IT_ENDS, WALK, greeting } from "./words";
 
 /** Everything that happens when nobody is fighting: how he arrives, how he leaves, and how it ends. */
@@ -104,7 +103,7 @@ function* unfold(g: Game, gap: number): Script {
 function thump(g: Game, x: number, i: number): void {
   g.fx.shake(6 + i * 2, 0, 1);
   g.dust(x, FLOOR, 5);
-  g.quake(x, 0.4 + i * 0.15);
+  g.instruments.quake(x, 0.4 + i * 0.15);
   audio.leaf(i);
 }
 
@@ -179,7 +178,7 @@ export function* change(g: Game): Script {
   transformation.dimTo = 0;
   fx.ring(king.x, king.y, king.r, 520, g.backdrop.theme.text, 14, 0.7);
   fx.shake(12);
-  g.quake(500, 1);
+  g.instruments.quake(500, 1);
   audio.slam();
   audio.enter(act.mood);
   g.raise(act.wards[0], act.mood);
@@ -276,7 +275,7 @@ export function* flee(g: Game): Script {
   fx.shake(16);
   g.clock.freeze(0.09);
   audio.slam();
-  g.quake(king.x, 1.2);
+  g.instruments.quake(king.x, 1.2);
   fx.burst(king.x, king.y, 26, g.backdrop.theme.slab, 620, Math.atan2(-dy, -dx), 1.3);
   for (let i = 0; i < 7; i++)
     fx.chunk(
@@ -320,7 +319,7 @@ function* presents(g: Game): Script {
   g.backdrop.change(FIGHTS[g.fight].theme, king.x, king.y);
   audio.slam();
   fx.shake(10);
-  g.quake(500, 1);
+  g.instruments.quake(500, 1);
   king.sTo = 1.18;
   for (let i = 0; i < king.limbs.length; i++) {
     king.limbs[i].v += 9;
@@ -400,11 +399,11 @@ export function* collapse(g: Game): Script {
   }
   audio.slam();
   fx.shake(16, 0, 1);
-  g.quake(king.x, 1.4);
+  g.instruments.quake(king.x, 1.4);
   fx.burst(king.x, SPIKE_Y, 26, BLOOD, 700, -Math.PI / 2, 1.1);
   // And there is nothing under you either.
   g.lay(2);
-  g.backdrop.change(DOWNWARD, king.x, SPIKE_Y);
+  g.backdrop.change(ROADS[2].themes[0], king.x, SPIKE_Y);
   p.invuln = 0.8;
   g.go("road");
 }
@@ -486,11 +485,10 @@ export function* asleep(g: Game): Script {
   for (let i = 0; i < PHRASE; i++) {
     g.rung = Array.from({ length: i + 1 }, (_, k) => k);
     g.blaze = 99;
-    g.pulse[i] = 1;
-    g.joltV[i] += 260;
+    g.instruments.play(i, 260);
     audio.resolve(i);
     // You both look up as it climbs.
-    const [x, y] = g.organ.spots[i];
+    const [x, y] = g.instruments.now.spots[i];
     g.gaze = { x, y };
     yield* wait(i === PHRASE - 1 ? 1.2 : 0.24);
   }

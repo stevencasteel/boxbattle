@@ -124,7 +124,7 @@ function stepStake(g: Game, s: Shot, dt: number): void {
     s.mode = "stuck";
     s.age = 0;
     g.dust(s.x, floor, 7);
-    g.quake(s.x, 0.45);
+    g.instruments.quake(s.x, 0.45);
     g.fx.shake(5, 0, 1);
     audio.stake(s.x);
   } else {

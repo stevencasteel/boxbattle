@@ -63,6 +63,9 @@ export function shield(shape: Shape, hue: keyof typeof HUES, ...set: (At | Kind)
   return { shape, n: bells.reduce((n, b) => n + (b.hits ?? 1), 0), hue: HUES[hue], bells };
 }
 
+/** The whole tune, on the first day and the last. */
+export const EIGHT = ward("pipes", 8, "sky");
+
 const W = R - L;
 const hash = (i: number): number => Math.abs(Math.sin(i * 127.1 + 11.7) * 43758.5453) % 1;
 

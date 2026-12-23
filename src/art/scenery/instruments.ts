@@ -1,5 +1,5 @@
 import { TAU, clamp, overshoot } from "@/engine/math";
-import type { Organ } from "@/game/game";
+import type { Instrument } from "@/game/bells/instruments";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
 import { FLOOR, L, R, SIZE, T } from "@/game/tuning";
 import { HEART } from "@/game/world/wards";
@@ -100,7 +100,7 @@ function shine(ctx: Ctx, x: number, y: number, h: number, w: number, color: RGB,
 
 type Draw = (k: Kit, p: Piece[]) => void;
 
-const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
+const SHAPES: Record<Instrument["ward"]["shape"], Draw> = {
   /** Organ pipes, as tall as they sound. */
   pipes(k, ps) {
     const { ctx } = k;
@@ -649,7 +649,7 @@ const SHAPES: Record<Organ["ward"]["shape"], Draw> = {
 
 export function drawOrgan(
   ctx: Ctx,
-  o: Organ,
+  o: Instrument,
   th: Theme,
   time: number,
   pulse: readonly number[],

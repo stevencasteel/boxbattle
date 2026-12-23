@@ -168,7 +168,7 @@ export function land(k: King, hard: number): void {
     g.wind.push(k.x + d * 90, k.y, d * 900 * hard, -260 * hard, 300);
     g.fx.scrap(k.x + d * k.r * 0.6, k.y, d > 0 ? -0.7 : -2.4, 520 * hard, 9, k.bit());
   }
-  g.quake(k.x, hard);
+  g.instruments.quake(k.x, hard);
   audio.slam();
   if (g.arena.groundAt(k.x) !== null) g.dust(k.x, k.y + k.r * 0.72, Math.round(16 * hard));
 }
@@ -369,7 +369,7 @@ export function* roll(k: King): Script {
   k.spinV = -way * 5;
   g.fx.shake(12, way, 0);
   g.fx.burst(way > 0 ? R : L, k.y, 11, g.backdrop.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
-  g.quake(k.x, 0.8);
+  g.instruments.quake(k.x, 0.8);
   g.clock.freeze(0.05);
   audio.slam();
   yield* recover(k, "rolled");
@@ -443,7 +443,7 @@ export function* saw(k: King): Script {
   k.st = -0.3;
   g.fx.shake(12, way, 0);
   g.fx.burst(way > 0 ? R : L, k.y, 11, g.backdrop.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
-  g.quake(k.x, 0.7);
+  g.instruments.quake(k.x, 0.7);
   g.clock.freeze(0.05);
   audio.slam();
   yield* recover(k, "sawed");
@@ -630,7 +630,7 @@ export function* lunge(k: King, times: number): Script {
       if (nx < L + pad || nx > R - pad || ny < T + pad || ny > FLOOR - pad) {
         g.fx.shake(10, Math.cos(a), Math.sin(a));
         g.fx.burst(clamp(nx, L, R), clamp(ny, T, FLOOR), 9, g.backdrop.theme.slab, 360, a + Math.PI, 1);
-        g.quake(k.x, 0.6);
+        g.instruments.quake(k.x, 0.6);
         // Flat against whatever stopped him.
         k.axis = ny > FLOOR - pad || ny < T + pad ? Math.PI / 2 : 0;
         k.st = -0.42;
@@ -698,7 +698,7 @@ export function* organ(k: King, chords: number, beat: number): Script {
     // Was that him?
     if (flair > 1) k.awe = i ? 0.1 : 0.3;
     k.g.fx.shake(6, 0, 1);
-    for (const lane of lanes) k.g.quake(laneMid(lane), 0.4);
+    for (const lane of lanes) k.g.instruments.quake(laneMid(lane), 0.4);
     audio.chord(lanes);
     yield* wait(0.12);
   }

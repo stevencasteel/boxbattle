@@ -16,6 +16,8 @@ import { Camera } from "./camera";
 import { Clock } from "./clock";
 import { Run, type Result } from "./run";
 import { Speech } from "./speech";
+import { Instruments } from "./bells/instruments";
+import { Lights } from "./bells/lights";
 import { Core, uncover } from "@/game/story/core";
 import { Sleeper } from "@/game/story/sleeper";
 import { Fx } from "./fx";
@@ -32,25 +34,8 @@ import type { Mood } from "@/audio/score";
 import { wait, type Script } from "@/engine/script";
 import { Dice } from "@/engine/dice";
 import { DT } from "@/engine/time";
-import {
-  FAR,
-  FIGHT,
-  FLOOR,
-  L,
-  MAX_NOTES,
-  MERCY_FLOOR,
-  MERCY_HUSH,
-  MERCY_NOTES,
-  MERCY_STEP,
-  MERCY_WHOLE,
-  PHASES,
-  PLAYER,
-  PHRASE,
-  REST,
-  SIZE,
-  SUN,
-} from "./tuning";
-import { LEFT, NUMBER, PETALS, perNote, rack, spots, ward, type At, type Ward } from "@/game/world/wards";
+import { FIGHT, FLOOR, L, MERCY_FLOOR, MERCY_HUSH, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, PHRASE, REST, SIZE, SUN } from "./tuning";
+import { LEFT, NUMBER, PETALS, EIGHT, rack, type At, type Ward } from "@/game/world/wards";
 import { WORDMARK } from "@/game/story/wordmark";
 import { Workshop } from "@/game/king/workshop";
 import { AFTER_FALL, ON_THE_ROAD, ROAD_AGAIN } from "@/game/story/words";
@@ -67,33 +52,16 @@ export interface Journey {
   leg: number;
 }
 
-export const DOWNWARD = ROADS[2].themes[0];
 /** Seconds the first bell you ever let fall quiet takes about it. */
 const SLOW_EBB = 6.5;
-/** The tune, on the first day and the last. */
-export const EIGHT = ward("pipes", 8, "sky");
-
-/** The thing in the scene that fills up as you play: where its pieces are, and how each of them is. */
-export interface Organ {
-  ward: Ward;
-  spots: [number, number][];
-  /** Where the window would have to be to see it square on, and how far off that it is now. */
-  home: { x: number; y: number };
-  dx: number;
-  dy: number;
-  /** On the road it is as far away as the farthest of the scenery, and goes by with it. */
-  far: boolean;
-  glow: number[];
-  /** 0 before it has arrived, 1 in place. */
-  in: number;
-}
-
 export class Game {
   readonly input = new Input();
   readonly clock = new Clock();
   readonly cam = new Camera(this);
   readonly backdrop = new Backdrop(this);
   readonly speech = new Speech(this);
+  readonly instruments = new Instruments(this);
+  readonly lights = new Lights(this);
   readonly bounds = new Bounds();
   readonly sleeper = new Sleeper(this);
   run = new Run();
@@ -135,13 +103,6 @@ export class Game {
   private ebbing = false;
   /** You have seen one go, so the rest of them needn't wait for you to notice. */
   ebbed = false;
-  /** What it takes, and what in the scene is counting. The one before it is still on its way out. */
-  organ: Organ = { ward: EIGHT, spots: spots(EIGHT, "title"), home: { x: 0, y: 0 }, dx: 0, dy: 0, far: false, glow: perNote(), in: 1 };
-  organWas: Organ | null = null;
-  readonly pulse = perNote();
-  /** All of it is loose in its sockets: anything heavy sets it rocking, nearest first. */
-  readonly jolt = perNote();
-  readonly joltV = perNote();
   /** Seconds left in which he can be hurt, and out of how many. */
   open = 0;
   private openFor = 1;
@@ -165,7 +126,6 @@ export class Game {
   snapped = 99;
   /** He has counted eleven, and been pleased with it. */
   private counted = false;
-  private quakes: { x: number; t: number; amp: number }[] = [];
   blaze = 0;
 
   time = 0;
@@ -258,11 +218,6 @@ export class Game {
     return side + Math.max(0, Math.min(1, ((x - 500) * plan.dx + (y - (plan.dy > 0 ? 500 : 880)) * plan.dy) / plan.long));
   }
 
-  /** A blow to the room, spreading out from x. */
-  quake(x: number, amp: number): void {
-    this.quakes.push({ x, t: 0, amp });
-  }
-
   /** What there is to look at. */
   get focus(): { x: number; y: number } {
     if (this.core) return this.core;
@@ -271,7 +226,7 @@ export class Game {
   }
 
   get ward(): Ward {
-    return this.organ.ward;
+    return this.instruments.now.ward;
   }
 
   /** Bells so far towards opening whatever is shut. */
@@ -334,32 +289,11 @@ export class Game {
 
   /** Something new to fill. The old one goes back where it came from. */
   raise(w: Ward, mood: Mood, instant = false): void {
-    if (w === this.organ.ward && !instant) return;
-    this.organWas = instant ? null : this.organ;
-    const { road } = this;
-    const at = spots(w, mood);
-    const home = { x: 0, y: 0 };
-    if (road) {
-      // Square on half way along the stretch. Closer together, too, so that none of it is ever out of sight.
-      const { rests, from } = road.plan;
-      const [a, b] = [this.cam.aim(rests[road.leg - 1] ?? from), this.cam.aim(rests[road.leg] ?? from)];
-      home.x = (a.x + b.x) / 2;
-      home.y = (a.y + b.y) / 2;
-      const slip = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)].map((d) => 1 - Math.min(0.4, (d * FAR) / 2 / 440));
-      // A wheel is one thing, and stays round.
-      if (w.shape !== "rose")
-        for (const q of at) {
-          q[0] = 500 + (q[0] - 500) * slip[0];
-          q[1] = 430 + (q[1] - 430) * slip[1];
-        }
-    }
-    this.organ = { ward: w, spots: at, home, dx: 0, dy: 0, far: !!road, glow: perNote(), in: instant ? 1 : 0 };
+    if (w === this.instruments.now.ward && !instant) return;
+    this.instruments.show(w, mood, instant);
     this.sung = 0;
     this.rung = [];
     this.drain = 0;
-    this.pulse.fill(0);
-    this.jolt.fill(0);
-    this.joltV.fill(0);
   }
 
   /** How much of the band is playing. */
@@ -420,7 +354,7 @@ export class Game {
     this.transformation.update(DT);
     this.cam.update();
     this.afterCam();
-    this.stepFlyers();
+    this.lights.update();
     this.core?.update(this);
     this.fx.update(DT);
 
@@ -432,10 +366,8 @@ export class Game {
       this.plates.update();
       this.hoist();
     }
-    this.lights();
+    this.instruments.update();
     this.bounds.update(this.scene);
-    for (const q of this.quakes) q.t += DT;
-    this.quakes = this.quakes.filter((q) => q.t < 0.8);
     this.backdrop.update();
     this.speech.update();
     if (this.scene === "title") this.sleeper.update();
@@ -536,12 +468,11 @@ export class Game {
       const [i] = b.marks;
       if (fresh && was < at && this.heard >= at) {
         audio.cue(k, this.ward.n, b.x);
-        this.pulse[i] = 1;
-        this.joltV[i] += 190;
+        this.instruments.play(i, 190);
         b.ring = 0.8;
         b.sqV = 3;
       }
-      if (fresh && this.heard > at && this.heard < at + 0.42) this.organ.glow[i] = 1;
+      if (fresh && this.heard > at && this.heard < at + 0.42) this.instruments.now.glow[i] = 1;
       const told = this.rung.includes(i) || (b === due && this.lost > 0.9);
       b.tag += ((told ? 1 : 0) - b.tag) * (1 - Math.exp(-11 * DT));
     });
@@ -603,33 +534,6 @@ export class Game {
     this.hum();
   }
 
-  /** The lights, coming and going, and whatever has shaken them. */
-  private lights(): void {
-    const { organ, organWas: old } = this;
-    const { n } = organ.ward;
-    organ.in += (1 - organ.in) * (1 - Math.exp(-3.4 * DT));
-    if (old) {
-      old.in -= DT * 1.5;
-      if (old.in <= 0) this.organWas = null;
-    }
-    for (let i = 0; i < MAX_NOTES; i++) {
-      const on = !this.alight(i) ? 0 : i === this.waning ? 1 - 0.85 * this.drain : 1;
-      organ.glow[i] += (on - organ.glow[i]) * (1 - Math.exp(-(on ? 24 : 7) * DT));
-      this.pulse[i] *= Math.exp(-7 * DT);
-      for (const q of this.quakes) {
-        const d = Math.abs((organ.spots[i % n][0] ?? 500) - q.x) / 1500;
-        if (d >= q.t && d < q.t + DT) this.joltV[i] += 620 * q.amp * Math.exp(-d * 2.4);
-      }
-      this.joltV[i] += (-300 * this.jolt[i] - 9 * this.joltV[i]) * DT;
-      this.jolt[i] += this.joltV[i] * DT;
-    }
-    // And the draught of it, up off the floor and out to both sides.
-    for (const q of this.quakes) {
-      if (q.t > 0) continue;
-      for (const way of [-1, 1]) this.wind.push(q.x + this.cam.x + way * 60, 820 + this.cam.y, way * 1700 * q.amp, -700 * q.amp, 1000);
-    }
-  }
-
   // --- the melody ----------------------------------------------------------------------------------------------
 
   /** Is there anything here to strike? A floor that breaks only counts from above. */
@@ -672,7 +576,7 @@ export class Game {
     if (i < 0) return -1;
     this.rung.push(i);
     this.drain = 0;
-    this.pulse[i] = 1;
+    this.instruments.play(i);
     return i;
   }
 
@@ -735,7 +639,7 @@ export class Game {
     this.answer(b);
     b.ring = 1;
     b.sqV = 3;
-    this.send(b.x, b.y, i);
+    this.lights.toPlate(b.x, b.y, i);
     this.sound(true, b, 1, b.x);
     this.hum();
     return true;
@@ -848,8 +752,8 @@ export class Game {
     fx.burst(cx, cy, hitKing ? 7 + i : 5, this.backdrop.theme.text, 420, out + Math.PI, 0.9);
     if (this.scene !== "title") fx.ring(cx, cy, 6, 30 + i * 3, this.backdrop.theme.text, 4, 0.16);
     for (const q of tolled) {
-      if (fighting) this.send(q.x, q.y, q.i);
-      else this.fly(q.x, q.y, q.i);
+      if (fighting) this.lights.toPlate(q.x, q.y, q.i);
+      else this.lights.toPiece(q.x, q.y, q.i);
     }
     this.sound(tolled.length > 0, bells.find((b) => tolled.some((q) => "b" in q && q.b === b)) ?? bells[0], give, main.x - this.cam.x);
     if (hitKing) {
@@ -895,21 +799,8 @@ export class Game {
     return Math.max(REST.least, 1 - 0.55 * Math.min(1, b.rest / REST.fight));
   }
 
-  /** A note leaves for its place in the scene. That is in the window, so the note is too. */
-  private fly(x: number, y: number, i: number): void {
-    const [sx, sy] = [x - this.cam.x, y - this.cam.y];
-    this.fx.flyers.push({ x: sx, y: sy, sx, sy, t: 0, delay: 0, bend: (sx - this.organ.spots[i][0] - this.organ.dx) * 0.25, lane: i });
-  }
-
-  /** In a fight it goes to his plate, and has it off him. The straighter, the easier to see what did it. */
-  private send(x: number, y: number, i: number): void {
-    this.fx.flyers.push({ x, y, sx: x, sy: y, t: 0, delay: 0, bend: 0, lane: i, hits: true });
-    const { cord } = this.plates;
-    if (cord) cord.taut = 1;
-  }
-
   /** The light of a bell has got to him. */
-  private chip(i: number, x: number, y: number): void {
+  chip(i: number, x: number, y: number): void {
     const { king, fx, plates, ward: w } = this;
     if (this.scene !== "fight" || this.exposed || !this.rung.includes(i)) return;
     const a = Math.atan2(king.y - y, king.x - x);
@@ -918,7 +809,7 @@ export class Game {
     fx.ring(x, y, 8, 60, BONE, 5, 0.22);
     audio.chip();
     if (this.breaking) {
-      if (!fx.flyers.some((f) => f.hits && f.t < 1)) this.breach();
+      if (!this.lights.bound) this.breach();
       return;
     }
     king.struck(Math.cos(a), Math.sin(a), 0.5);
@@ -1014,7 +905,7 @@ export class Game {
     });
     this.arena.slabs = [...this.arena.slabs.filter((s) => !torn.includes(s)), ...left];
     if (i < 0) return true;
-    this.fly(x, y, i);
+    this.lights.toPiece(x, y, i);
     this.sound(true, undefined, 1, x - this.cam.x);
     this.hum();
     if (this.lit === this.ward.n && this.lock?.opens) this.unlock(this.lock);
@@ -1036,9 +927,9 @@ export class Game {
       }
     }
     fx.shake(8);
-    this.quake(500, 0.6);
+    this.instruments.quake(500, 0.6);
     this.clock.freeze(0.07);
-    this.pulse.fill(1);
+    this.instruments.flash();
   }
 
   private spark(w: Wheel, out: number): void {
@@ -1054,7 +945,7 @@ export class Game {
     fx.ring(p.x, p.y, 20, 240, this.ward.hue, 10, 0.5);
     fx.shake(5);
     this.clock.freeze(0.06);
-    this.pulse.fill(1);
+    this.instruments.flash();
   }
 
   /** Every plate but one, knocked off him by something that wasn't you. The last is still yours to do. */
@@ -1068,7 +959,7 @@ export class Game {
     for (let i = 0; i < this.ward.n; i++) {
       if (i === last || this.rung.includes(i)) continue;
       this.rung.push(i);
-      this.pulse[i] = 1;
+      this.instruments.play(i);
       this.chip(i, ...this.plates.at(i));
     }
     for (const b of left) if (b.count) b.beads = b.marks.filter((i) => !this.rung.includes(i)).length;
@@ -1086,7 +977,7 @@ export class Game {
     this.shield = 0;
     audio.breach();
     this.hum();
-    this.pulse.fill(1);
+    this.instruments.flash();
     fx.flash = 0.45;
     fx.ring(king.x, king.y, king.r * 1.4, 460, w.hue, 16, 0.6);
     fx.ring(king.x, king.y, king.r, 260, this.backdrop.theme.text, 8, 0.4);
@@ -1103,7 +994,7 @@ export class Game {
       );
     }
     fx.shake(14);
-    this.quake(king.x, 0.9);
+    this.instruments.quake(king.x, 0.9);
     this.clock.freeze(0.17);
     this.clock.slow(0.3, 0.26);
     this.clearShots();
@@ -1175,7 +1066,7 @@ export class Game {
     }
     this.gust(king.x, king.y, 1500);
     fx.shake(16);
-    this.quake(king.x, 1.1);
+    this.instruments.quake(king.x, 1.1);
     this.clock.freeze(0.16);
     this.clock.slow(0.4, 0.14);
   }
@@ -1216,10 +1107,8 @@ export class Game {
     this.clock.freeze(0.3);
     this.clock.slow(0.16, 0.5);
     king.hush();
-    this.pulse.fill(1);
-    this.organ.spots.forEach(([x, y], i) =>
-      fx.flyers.push({ x, y, sx: x, sy: y, t: 0, delay: 0.1 + i * 0.045, bend: (x - 500) * 0.35, lane: null })
-    );
+    this.instruments.flash();
+    this.lights.toKing();
     king.live = false;
     king.quiet();
     this.clearShots();
@@ -1252,46 +1141,6 @@ export class Game {
     audio.returned();
     // Behind a shield it only makes him see stars, which is as good a time as any to ring something.
     if (this.exposed) this.wound(FIGHT.point, a);
-  }
-
-  private stepFlyers(): void {
-    const { king, fx } = this;
-    for (const f of fx.flyers) {
-      if (f.delay > 0) {
-        f.delay -= DT;
-        continue;
-      }
-      if (f.hits) {
-        f.t = Math.min(1, f.t + DT / 0.13);
-        const [x, y] = this.plates.at(f.lane!);
-        [f.x, f.y] = [f.sx + (x - f.sx) * f.t, f.sy + (y - f.sy) * f.t];
-        if (f.t >= 1) this.chip(f.lane!, x, y);
-        continue;
-      }
-      const home = f.lane !== null;
-      f.t = Math.min(1, f.t + DT / (home ? 0.22 : 0.32));
-      const e = f.t * f.t;
-      if (home) {
-        const i = f.lane as number;
-        const { spots: at, dx, dy } = this.organ;
-        const [hx, hy] = at[i] ? [at[i][0] + dx, at[i][1] + dy] : [500, 400];
-        f.x = f.sx + (hx - f.sx) * e + Math.sin(f.t * Math.PI) * f.bend;
-        f.y = f.sy + (hy - f.sy) * e - Math.sin(f.t * Math.PI) * 50;
-        if (f.t >= 1) {
-          this.joltV[i] += 190;
-          this.pulse[i] = Math.max(this.pulse[i], 0.55);
-          fx.burst(f.x + this.cam.x, f.y + this.cam.y, 3, this.ward.hue, 200, -Math.PI / 2, 0.9);
-        }
-        continue;
-      }
-      f.x = f.sx + (king.x - this.cam.x - f.sx) * e + Math.sin(f.t * Math.PI) * f.bend;
-      f.y = f.sy + (king.y - this.cam.y - f.sy) * e - Math.sin(f.t * Math.PI) * 60;
-      if (f.t >= 1) {
-        king.struck(0, 0, 2);
-        fx.burst(king.x, king.y, 4, this.ward.hue, 480);
-      }
-    }
-    fx.flyers = fx.flyers.filter((f) => f.t < 1);
   }
 
   /** Both feet on the ground. The song stops. */
@@ -1555,22 +1404,23 @@ export class Game {
       o.y += dy;
     }
     fx.streaks.length = 0;
-    for (const o of [cam, king, this.arena, this.wind, this.hazards, this.freed, this.companions, this.plates, this.workshop])
+    for (const o of [
+      cam,
+      king,
+      this.arena,
+      this.wind,
+      this.hazards,
+      this.freed,
+      this.companions,
+      this.plates,
+      this.workshop,
+      this.instruments,
+    ])
       o.shift(dx, dy);
-    for (const o of [this.organ, this.organWas]) {
-      if (!o) continue;
-      o.home.x += dx;
-      o.home.y += dy;
-    }
   }
 
   private afterCam(): void {
     const { cam, road } = this;
-    for (const o of [this.organ, this.organWas]) {
-      if (!o) continue;
-      o.dx = (o.home.x - cam.x) * FAR;
-      o.dy = (o.home.y - cam.y) * FAR;
-    }
     if (road || !this.littered) return;
     if (Math.hypot(cam.x, cam.y) < 0.6) {
       cam.x = cam.y = 0;
@@ -1602,7 +1452,18 @@ export class Game {
     this.arena.clear();
     this.shots.length = this.minions.length = 0;
     this.fx.clear();
-    for (const o of [this.wind, this.hazards, this.solids, this.freed, this.companions, this.plates, this.workshop, this.transformation])
+    this.lights.clear();
+    for (const o of [
+      this.wind,
+      this.hazards,
+      this.solids,
+      this.freed,
+      this.companions,
+      this.plates,
+      this.workshop,
+      this.transformation,
+      this.instruments,
+    ])
       o.clear();
     this.run = new Run();
     this.king.quiet();
@@ -1619,7 +1480,6 @@ export class Game {
     this.fight = this.stop = this.kept = this.shedN = 0;
     this.taught = this.ebbed = this.counted = this.breaking = false;
     this.drain = 0;
-    this.quakes.length = 0;
     this.open = this.shield = this.shields = 0;
     this.raise(EIGHT, "title", true);
     this.snapped = 99;
@@ -1733,6 +1593,7 @@ export class Game {
     // What you broke on the way down stays broken.
     if (!this.unlocked && r.side !== 2) this.rung = [];
     this.fx.clear();
+    this.lights.clear();
     this.stock(r);
     cam.jump();
     this.go("road");
@@ -1799,6 +1660,7 @@ export class Game {
     this.shots.length = this.minions.length = 0;
     this.solids.clear();
     this.fx.clear();
+    this.lights.clear();
     this.shields = 0;
     arena.morph(layout, true);
     arena.hang(rack(this.guardWard, mood), true);
