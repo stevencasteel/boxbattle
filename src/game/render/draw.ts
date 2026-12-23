@@ -44,7 +44,9 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     ctx.fillRect(0, 0, SIZE, SIZE);
   }
   // The window stays where it is. The world goes past behind it.
-  if (g.word && !g.road) word(ctx, g);
+  const above = g.scene === "fight" || !!g.road || g.scene === "turn";
+  const behind = g.word && (!above || g.word.title);
+  if (behind) word(ctx, g);
   pipesOfWar(ctx, g);
   ctx.save();
   ctx.translate(-cx, -cy);
@@ -85,7 +87,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     drawSheet(ctx, th, "close", v);
   });
   motes(ctx, g, cx + look.ox, cy + look.oy, true);
-  if (g.word && g.road) word(ctx, g);
+  if (g.word && !behind) word(ctx, g);
   if (g.shutter > 0) shutters(ctx, g);
   surround(ctx, g, scale);
 

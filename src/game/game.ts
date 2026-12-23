@@ -44,6 +44,12 @@ export interface Word {
   /** It is on a strip of paper, on two threads, and this is how far that has swung. */
   a: number;
   av: number;
+  /** Half of how much room it takes up. */
+  hw: number;
+  hh: number;
+  /** Pulled up out of somebody's way, 0 to 1; and how long it has been, in all. */
+  up: number;
+  late: number;
 }
 
 export interface Core {
@@ -421,7 +427,8 @@ export class Game {
   }
 
   private say(text: string, life = 2.2, size = 48, y = 230, title = false): void {
-    this.word = { text, x: 500, y, size, t: 0, life, title, a: 0, av: (Math.random() < 0.5 ? -1 : 1) * 0.35 };
+    const [hw, hh] = [text.length * size * 0.25 + 36, size * 0.75];
+    this.word = { text, x: 500, y, size, t: 0, life, title, a: 0, av: (Math.random() < 0.5 ? -1 : 1) * 0.35, hw, hh, up: 0, late: 0 };
     if (!title && this.scene !== "ending" && this.scene !== "home") this.findRoom(this.word);
     this.silent = 0;
   }
@@ -431,7 +438,7 @@ export class Game {
     const { cam, player: p, king, road, arena } = this;
     // On a road the window is about to move.
     const at = road ? this.seeFrom(road.path.rests[road.leg - 1] ?? road.path.from) : cam;
-    const [hw, hh] = [w.text.length * w.size * 0.25 + 36, w.size * 0.75];
+    const { hw, hh } = w;
     const round = (x: number, y: number, r: number) => ({ x, y, w: r, h: r });
     const things = [
       round(p.x, p.y, 60),
@@ -446,6 +453,15 @@ export class Game {
     const side = Math.max(0, 440 - hw);
     const places = [w.y, 104, 160, 330, 430, ...(road ? [540, 640, 800] : [])].flatMap((y) => [0, -side / 2, side / 2, -side, side].map((d) => [500 + d, y] as const));
     [w.x, w.y] = places.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+  }
+
+  /** Is anything behind it that somebody would want to see? */
+  private crowding(w: Word): boolean {
+    const { cam, player: p, king, scene } = this;
+    if (scene !== "fight" && scene !== "path") return false;
+    const over = (x: number, y: number, r: number) => Math.abs(x - cam.x - w.x) < w.hw + r && Math.abs(y - cam.y - w.y) < w.hh + r;
+    if (over(p.x, p.y, 34)) return true;
+    return scene === "fight" && ((!king.free && over(king.x, king.y, king.r)) || this.shots.some((s) => over(s.x, s.y, 24)));
   }
 
   /** Something small, if he gets a moment. Anybody may prompt him; he does each of them once at the most in a run. */
@@ -476,7 +492,7 @@ export class Game {
     const n = king.limbs.length;
     const text = nextOf(owed.key, MUTTERS[owed.key]).replace("{points}", NUMBER[n].toLowerCase()).replace("{less}", NUMBER[n - 1]);
     const x = this.road ? 500 : Math.max(230, Math.min(770, king.tx));
-    this.word = { text, x, y: 82, size: 30, t: 0, life: 2.4, title: false, a: 0, av: 0.3 };
+    this.word = { text, x, y: 82, size: 30, t: 0, life: 2.4, title: false, a: 0, av: 0.3, hw: text.length * 7.5 + 36, hh: 22, up: 0, late: 0 };
   }
 
   private setTheme(to: Theme, x: number, y: number): void {
@@ -576,7 +592,12 @@ export class Game {
       const [blow] = this.air.at(w.x + this.cam.x, w.y + this.cam.y);
       w.av += (-26 * w.a - 1.6 * w.av - blow * 0.0011) * DT;
       w.a += w.av * DT;
-      if ((w.t += DT) > w.life) this.word = null;
+      const inTheWay = !w.title && this.crowding(w);
+      w.up += ((inTheWay ? 1 : 0) - w.up) * (1 - Math.exp(-(inTheWay ? 20 : 7) * DT));
+      // Nobody can read it up there, so that time doesn't count. Within reason.
+      if (w.up > 0.4 && w.late < 2.5) w.late += DT;
+      else w.t += DT;
+      if (w.t > w.life) this.word = null;
     }
     this.murmur();
     if (this.wipe) {

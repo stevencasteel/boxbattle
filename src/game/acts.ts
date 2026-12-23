@@ -231,6 +231,8 @@ export const ACTS: readonly Act[] = [
     meek: false,
     moves: ["volley", "halo", "skips", "swings"],
     fury: ["chorale", "feint"],
+    // Strung across the corner his wheel is never in, to throw you back into the middle of things.
+    hazards: [{ kind: "string", x: 735, y: 850, x1: 875, y1: 802, power: 1180 }],
     aloof: [[260, 290], [500, 260], [740, 290]],
     spots: [[laneX(2.6), 560], [500, 640], [laneX(5.4), 560]],
     mood: "threeC",

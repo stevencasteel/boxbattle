@@ -95,7 +95,7 @@ export function word(ctx: Ctx, g: Game): void {
   const u = clamp(w.t / 0.3);
   const drop = 1 - easeOut(u) - 0.09 * Math.sin(u * Math.PI) * (u > 0.4 ? 1 : 0);
   const gone = clamp((w.t - w.life + 0.22) / 0.22);
-  const y = w.y - (w.y + ph) * (drop + gone * gone);
+  const y = w.y - (w.y + ph) * (drop + gone * gone) - (w.y - T + ph * 0.2) * w.up;
   // It swings from the top of the window, so it goes along as well as round.
   ctx.save();
   ctx.translate(w.x + w.a * (y - T) * 0.4, y);

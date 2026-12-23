@@ -571,7 +571,8 @@ this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
         const other = s.rig === "scale" ? this.slabs.find((o) => o !== s && o.rig === "scale" && o.of === s.of && !o.leaving) : undefined;
         if (s.loaded) {
           s.qv = 26 + Math.abs(s.sunk) * 0.9 + (came ? 30 : 0);
-          s.sunk = Math.min(other ? 180 : 220, s.sunk + s.qv * dt);
+          // It stops with its feet just out of the thorns. Being slow is one thing.
+          s.sunk = Math.min(other ? 128 : 206, s.sunk + s.qv * dt);
         } else if (!other?.loaded && (!other || s.x < other.x)) {
           s.qv += (-(other ? 9 : 46) * s.sunk - (other ? 1.6 : 7) * s.qv) * dt;
           s.sunk += s.qv * dt;
