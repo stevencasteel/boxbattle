@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/23/2026, 8:11:49 AM
+ [SYSTEM] Generated: 12/23/2026, 2:35:26 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -138,6 +138,7 @@
 │   │   ├── fights.mjs
 │   │   ├── hand.js
 │   │   ├── hands.mjs
+│   │   ├── layout.mjs
 │   │   ├── listen.entry.ts
 │   │   ├── listen.mjs
 │   │   ├── play.mjs
@@ -173,6 +174,24 @@
 │   └── 21-results.png
 ├── src/
 │   ├── app/
+│   │   ├── source/
+│   │   │   ├── Code.tsx
+│   │   │   ├── Files.tsx
+│   │   │   └── tree.ts
+│   │   ├── styles/
+│   │   │   ├── base.css
+│   │   │   ├── panel.css
+│   │   │   ├── results.css
+│   │   │   ├── source.css
+│   │   │   ├── styles.css
+│   │   │   ├── title.css
+│   │   │   ├── tokens.css
+│   │   │   └── touch.css
+│   │   ├── touch/
+│   │   │   ├── Buttons.tsx
+│   │   │   ├── cut.ts
+│   │   │   ├── PauseButton.tsx
+│   │   │   └── Stick.tsx
 │   │   ├── App.tsx
 │   │   ├── Credits.tsx
 │   │   ├── debug.ts
@@ -183,7 +202,6 @@
 │   │   ├── Results.tsx
 │   │   ├── Source.tsx
 │   │   ├── sourceCodeManifest.ts
-│   │   ├── styles.css
 │   │   └── Touch.tsx
 │   ├── art/
 │   │   ├── characters/
@@ -499,6 +517,7 @@
 │   │   ├── falls.ts
 │   │   ├── fx.ts
 │   │   ├── game.ts
+│   │   ├── glass.ts
 │   │   ├── palette.ts
 │   │   ├── road.ts
 │   │   ├── run.ts
@@ -624,6 +643,7 @@ npm run qa:roads     # searches for a way through every stretch of road, quick a
 npm run qa:hands     # asks how often a person would manage each one, first time and practised
 npm run qa:scales    # checks that every bell keeps its note
 npm run qa:listen    # records any fight or road to a sound file
+npm run qa:layout    # measures every menu and button at eight sizes of window
 npm run qa:capture   # photographs every scene into ./shots
 ```
 
@@ -978,7 +998,7 @@ Aphelion has five points, then seven, then eleven, and is vain about it. An aphe
 - And then the six squares lie down in a cross, and fold up into a box. It is big enough for two. That is all the name of the game ever meant. (The ending itself hasn't changed by a word or a moment. This comes after it, and can be skipped once you have seen it.)
 - After that, the thing in the O of the title has a face, and he greets you as someone he has met. *Once more, then?* He keeps count of how often, and says something else each time.
 
-Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he keeps out from behind it, and if you come its way it is pulled up until you have gone. He never says what to do. Now and then, with nothing planned, he mutters: when he misses, when you stand too long. There are six of those, never twice in a run, and none after the third fight: by then his saying nothing is worse. Every line is in [words.ts](../src/game/story/words.ts).
+Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he flies round it, and if you come its way it is pulled up until you have gone. He never says what to do. Now and then, with nothing planned, he mutters: when he misses, when you stand too long. There are six of those, never twice in a run, and none after the third fight: by then his saying nothing is worse. Every line is in [words.ts](../src/game/story/words.ts).
 
 ## His attacks
 
@@ -1166,6 +1186,66 @@ It is a small math rock band, two tapped guitars, a bass and drums, that has bee
 
 It is quiet while you stand. The band opens up as the shield comes off, plays everything it has while he is open, and closes when you touch the floor.
 
+## The page around it
+
+Everything outside a fight (the title, the options, the results, the buttons under your thumbs, his health, his words) is part of the game and is made as carefully. We read what six companies tell their own designers, kept what suits a paper game that lives in a square, and left the rest. Where they agree with each other, we took it as settled.
+
+### What we took
+
+**1. Space is how you say what belongs together.** Things that are near each other are read as related, and the more room something has round it the more it seems to matter. So groups are made with space first, and with a line only when space can't do it. ([Microsoft](https://fluent2.microsoft.design/layout), [IBM](https://carbondesignsystem.com/building-blocks/foundations/spacing/overview), [Atlassian](https://atlassian.design/foundations/spacing/), [Ant](https://ant.design/docs/spec/proximity/) and [Google](https://m3.material.io/foundations/layout/understanding-layout/spacing) all say this, nearly in the same words.)
+
+**2. There are only so many distances.** All of them build on 4 and 8. Ours are 4, 8, 12, 16, 24, 32, 48 and 64, in [tokens.css](../src/app/styles/tokens.css), and nothing in a style sheet uses any other.
+
+| Distance | What it says | For instance |
+| -------- | ------------ | ------------ |
+| 4, 8 | the same thing | a name and the note under it; a key and the next key |
+| 12, 16 | the same group | one row and the next; the inside of a button |
+| 24, 32 | another group | sound, then keys, then leaving; the edge of a sheet |
+| 48, 64 | another part of the page | the picture and what stands beside it |
+
+The distances don't change with the size of the window. A smaller window takes the next one down. (IBM)
+
+**3. Then use your eyes.** A torn edge, a slanted ticket or a letter with a tail can sit exactly on the measure and look wrong. Move it by one step until it looks right. (Atlassian calls this optical adjustment, and Ant says of its own numbers that they are for inspiration, not limitation.)
+
+**4. One thing on a page is the most important.** It is the largest, or has the most room, and it is where you look first and where your thumb already is. Nothing else is dressed the same. Anything that can't be undone stands apart from what you press without thinking, and is set differently, because things spaced alike are taken to be alike. (Microsoft)
+
+**5. One left edge.** What is read in a list starts on one line. Numbers and settings end on another. (Ant, Apple)
+
+**6. It is the room that matters, not the machine.** Apple and Google both say to go by how much space there is and never by what device it is or which way up. The game is a square, so there are only three questions: is there room **beside** it, **below** it, or **neither**? And is it so short a window that a sheet has to spread sideways instead?
+
+| Room | When | What goes there |
+| ---- | ---- | --------------- |
+| beside | wider than 118 to 100 | thumbs at both sides; the links by the picture |
+| below | narrower than 88 to 100 | thumbs underneath; the links between |
+| neither | in between | the picture gives up a strip along the bottom; under a finger, enough for both thumbs |
+| short | under 580 high, and at least 480 wide | sheets go to two columns |
+
+Whatever can be done in one can be done in all of them.
+
+**7. Big enough to hit, big enough to read.** Anything you tap is at least 48 across, counting the empty space round it that also answers, and 8 from the next; what your thumbs live on is a good deal bigger. Google asks for 48, Apple and Microsoft for 44. Words are 16 or more, and never under 14. That goes for the ones painted in the picture too: on a phone the picture is a third of the size, so what has to be read in it has a least size on the glass as well as a size in the picture: 24 for your health, 15 for a mutter. They don't all grow alike. Your health grows most and the map least, because what you care about is what you want to see better. (Apple: never under 11 on a phone, text in a game should be as easy to read as text anywhere, and not everything is equally important when things get bigger.) Words and what they are on differ by at least 4.5 to 1.
+
+**8. Thumbs.** From [Apple, on game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls):
+- The stick is wherever the thumb comes down, in as large an area as there is.
+- The button you use most is where the other thumb already rests, and the others are round it.
+- A button shows what it does with a picture, never a word or a letter.
+- It answers when pressed, at once, and so that you can tell with your thumb on top of it: by something round its edge, and by a tick in the hand where the phone can do that.
+- What isn't any use at the moment isn't shown.
+- Nothing is under a notch, a rounded corner or the bar along the bottom.
+
+**9. A list and what is in it.** Google's list-and-detail: side by side when there is room for both, one at a time when there isn't. There is room when the writing still gets its 40 letters. The source viewer is the only place here with that much in it.
+
+**10. Reading.** A line of writing is 40 to 60 letters long. (Google)
+
+### What we left
+
+- **Columns.** Twelve, or twenty-four, are for pages with a great deal on them. We have one thing in the middle.
+- **Glass, cards, rounded corners, shadows by the level.** Theirs is a material, and so is ours, and ours is paper: it is cut, torn, hung on threads and lit from the top left. A control is a piece of card.
+- **Symbols everybody knows.** For pause, yes. For the rest we draw our own.
+- **Making the layout fill a large window.** Google itself says that one pane is right for playing a game. The square stays a square.
+- **Explaining.** Apple says to teach through play and to keep any written tutorial optional. We don't have one.
+
+`npm run qa:layout` opens every screen at eight sizes of window and measures it: what you can tap, how small the words are, what overlaps, and what has fallen off the edge.
+
 ## Fairness
 
 - Nothing hurts without an amber warning and a low organ breath first, and a click when the warning has stopped moving.
@@ -1201,6 +1281,8 @@ src/game/game.ts       the parts, the order they go in every tick, and which sce
 src/game/tuning.ts     every number that shapes the feel
 src/game/duel.ts       you and him: what he has left, and what happens when a piece of him goes
 src/game/road.ts       the way from one corner to the next, while you are on it
+src/game/glass.ts      how large the picture is on the glass, and so how large its words and your health are drawn.
+                       Only for drawing: nothing that happens in the game may ask
 src/game/clock.ts      stopping dead on a blow, and time running slow after a big one
 src/game/falls.ts      coming apart, being put back, and what you are let off
 src/game/speech.ts     his words, and where on the screen there is room for them
@@ -1220,6 +1302,7 @@ src/art/characters/    you, his court, his solids, and everybody he used to be
 src/art/world/         what you stand on, strike and avoid
 src/art/overlay/       health, his words, and the frame of the window
 src/app/               the page round it: options, credits, results, touch, source viewer, and ways in for testing
+src/app/styles/        the measurements everything is laid out with (tokens.css), and a sheet to each screen
 scripts/qa/            the bot that plays it, the search that proves the roads, the hands that judge them, the camera
 ```
 
@@ -1521,7 +1604,8 @@ export default defineConfig([
     "qa:play": "node scripts/qa/play.mjs",
     "qa:capture": "node scripts/qa/capture.mjs",
     "qa:listen": "node scripts/qa/listen.mjs",
-    "qa:scales": "node scripts/qa/scales.mjs"
+    "qa:scales": "node scripts/qa/scales.mjs",
+    "qa:layout": "node scripts/qa/layout.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jost": "^5.3.1",
@@ -2687,7 +2771,7 @@ import { keyName, save, type Action } from "@/game/save";
 import { Credits } from "./Credits";
 import { Pause } from "./Pause";
 import { Results } from "./Results";
-import { Touch } from "./Touch";
+import { PauseButton, Touch } from "./Touch";
 
 const Source = lazy(() => import("./Source"));
 
@@ -2779,12 +2863,7 @@ export function App() {
           <button onClick={() => open("source")}>Source</button>
         </nav>
       )}
-      {scene !== "title" && scene !== "done" && coarse && panel === "none" && (
-        <button className="pause-button" aria-label="Pause" onClick={() => open("pause")}>
-          <i />
-          <i />
-        </button>
-      )}
+      {scene !== "title" && scene !== "done" && coarse && panel === "none" && <PauseButton onClick={() => open("pause")} />}
       {panel === "source" && (
         <Suspense fallback={null}>
           <Source onClose={() => open("none")} />
@@ -2841,24 +2920,26 @@ function Title() {
 ────────────────────────────────────────────────────
 import { useEffect, useRef } from "react";
 
+/** Who, with what, and how. */
 export function Credits({ onClose }: { onClose: () => void }) {
   const done = useRef<HTMLButtonElement>(null);
   useEffect(() => done.current?.focus(), []);
   return (
     <section className="panel credits">
-      <h2>Box Battle</h2>
-      <p>
-        A game by Steven Casteel.
-        <br />
-        <a href="https://www.stevencasteel.com" target="_blank" rel="noopener noreferrer">
-          stevencasteel.com
-        </a>
-      </p>
-      <p>AI co-pilots: Gemini 2.5 Pro, Gemini 3.5 Flash, Claude.</p>
-      <p>Every shape is drawn and every sound is synthesised as you play. The type is Jost, by Owen Earl.</p>
-      <button ref={done} className="line lead" onClick={onClose}>
-        <span>Done</span>
-      </button>
+      <div className="sheet">
+        <h2>Box Battle</h2>
+        <div className="who">
+          <p>A game by Steven Casteel.</p>
+          <a className="line" href="https://www.stevencasteel.com" target="_blank" rel="noopener noreferrer">
+            <span>stevencasteel.com</span>
+          </a>
+        </div>
+        <p className="with">AI co-pilots: Gemini&nbsp;2.5&nbsp;Pro, Gemini&nbsp;3.5&nbsp;Flash, Claude.</p>
+        <p className="how">Every shape is drawn and every sound is synthesised as you play. The type is Jost, by Owen&nbsp;Earl.</p>
+        <button ref={done} className="ticket" onClick={onClose}>
+          Done
+        </button>
+      </div>
     </section>
   );
 }
@@ -2876,6 +2957,7 @@ const LABEL: Record<Action, string> = { left: "Left", right: "Right", up: "Up", 
 /** Pause and options are the same screen: everything there is to change, in one place. */
 export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () => void; onQuit: () => void }) {
   const panel = useRef<HTMLElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
   const [, redraw] = useState(0);
   const [asking, setAsking] = useState<Action | null>(null);
   const change = (fn: () => void) => {
@@ -2885,7 +2967,8 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
     redraw((n) => n + 1);
   };
 
-  useEffect(() => panel.current?.querySelector<HTMLElement>("button")?.focus(), []);
+  // The way back is the last thing on the sheet and the first under your finger. Down from it is the first setting.
+  useEffect(() => back.current?.focus(), []);
 
   useEffect(() => {
     if (!asking) return;
@@ -2913,7 +2996,8 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
     if (!step || asking) return;
     e.preventDefault();
     const all = [...panel.current!.querySelectorAll<HTMLElement>("button, input")];
-    all[(all.indexOf(document.activeElement as HTMLElement) + step + all.length) % all.length]?.focus();
+    // It stops at both ends. If it went round, leaving the run would be one press from going on with it.
+    all[all.indexOf(document.activeElement as HTMLElement) + step]?.focus();
   };
 
   const slider = (label: string, key: "sound" | "music") => (
@@ -2932,40 +3016,45 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
   );
   const toggle = (label: string, key: "shake" | "unbreakable", note?: string) => (
     <button className="line" role="switch" aria-checked={save[key]} onClick={() => change(() => (save[key] = !save[key]))}>
-      <span>
-        {label}
-        {note && <small>{note}</small>}
-      </span>
+      <span>{label}</span>
       <b>{save[key] ? "On" : "Off"}</b>
+      <i />
+      {note && <small>{note}</small>}
     </button>
   );
 
   return (
-    <section className="panel" ref={panel} onKeyDown={walk}>
-      <h2>{inRun ? "Paused" : "Options"}</h2>
-      <button className="line lead" onClick={onClose}>
-        <span>{inRun ? "Keep going" : "Done"}</span>
-      </button>
-      {slider("Sound", "sound")}
-      {slider("Music", "music")}
-      {toggle("Screen shake", "shake")}
-      {toggle("Unbreakable", "unbreakable", "Edges never break. Best times aren’t kept.")}
-      <div className="binds">
-        {ACTIONS.map((a) => (
-          <button key={a} className={asking === a ? "asking" : ""} onClick={() => setAsking(a)}>
-            <span>{LABEL[a]}</span>
-            <kbd>{asking === a ? "…" : keyName(save.bindings[a][0])}</kbd>
+    <section className={`panel ${inRun ? "paused" : "options"}`} ref={panel} onKeyDown={walk}>
+      <div className="sheet">
+        <h2>{inRun ? "Paused" : "Options"}</h2>
+        {/* Up here by itself, as far as it can be from what you press without looking. */}
+        {inRun && (
+          <button className="line quit" onClick={onQuit}>
+            <span>Quit to title</span>
           </button>
-        ))}
-        <button onClick={() => change(() => (save.bindings = structuredClone(DEFAULT_BINDINGS)))}>
-          <span>Reset keys</span>
+        )}
+        <div className="settings">
+          {slider("Sound", "sound")}
+          {slider("Music", "music")}
+          {toggle("Screen shake", "shake")}
+          {toggle("Unbreakable", "unbreakable", "Edges never break. Best times aren’t kept.")}
+        </div>
+        {/* Where you go down one side, what you do down the other. */}
+        <div className="binds">
+          {ACTIONS.map((a) => (
+            <button key={a} className={`line ${asking === a ? "asking" : ""}`} onClick={() => setAsking(a)}>
+              <span>{LABEL[a]}</span>
+              <kbd>{asking === a ? "…" : keyName(save.bindings[a][0])}</kbd>
+            </button>
+          ))}
+          <button className="line reset" onClick={() => change(() => (save.bindings = structuredClone(DEFAULT_BINDINGS)))}>
+            <span>Reset keys</span>
+          </button>
+        </div>
+        <button ref={back} className="ticket" onClick={onClose}>
+          {inRun ? "Keep going" : "Done"}
         </button>
       </div>
-      {inRun && (
-        <button className="line" onClick={onQuit}>
-          <span>Quit to title</span>
-        </button>
-      )}
     </section>
   );
 }
@@ -2988,16 +3077,18 @@ export function Results({ result: r, onAgain, onTitle }: { result: Result; onAga
   const falls = r.deaths === 0 ? "You never fell" : r.deaths === 1 ? "You fell once" : `You fell ${r.deaths} times`;
   return (
     <section className="results">
-      <h1>{clock(r.time)}</h1>
-      <p>
-        {r.notes} notes. {falls}.
-        {!r.first && (
-          <>
-            <br />
-            {r.record ? "Your best yet." : `Your best is ${clock(r.best)}.`}
-          </>
-        )}
-      </p>
+      <header>
+        <h1>{clock(r.time)}</h1>
+        <p>
+          {r.notes} notes. {falls}.
+          {!r.first && (
+            <>
+              <br />
+              {r.record ? "Your best yet." : `Your best is ${clock(r.best)}.`}
+            </>
+          )}
+        </p>
+      </header>
       <div className="row">
         <button ref={first} onClick={onAgain}>
           Again
@@ -3012,69 +3103,71 @@ export function Results({ result: r, onAgain, onTitle }: { result: Result; onAga
 
 ● ./src/app/Source.tsx
 ────────────────────────────────────────────────────
-import { useEffect, useMemo, useState } from "react";
-import { sourceCodeManifest } from "./sourceCodeManifest";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Code } from "./source/Code";
+import { Files } from "./source/Files";
+import { folderOf, nameOf } from "./source/tree";
+import "./styles/source.css";
 
-const TOKEN =
-  /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|#!.*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\b(const|let|function|return|if|else|for|while|class|export|import|from|new|this|yield|type|interface|readonly|private|extends|null|true|false|of|in|as|break|continue|default|void)\b/g;
+const FIRST = "src/game/king/king.ts";
 
-/** Comments, strings and keywords are all the colour that code needs. */
-function paint(code: string) {
-  const out: React.ReactNode[] = [];
-  let at = 0;
-  for (const m of code.matchAll(TOKEN)) {
-    out.push(code.slice(at, m.index));
-    const kind = m[1] ? "c" : m[2] ? "s" : "k";
-    out.push(
-      <span key={m.index} className={kind}>
-        {m[0]}
-      </span>
-    );
-    at = m.index + m[0].length;
-  }
-  out.push(code.slice(at));
-  return out;
-}
-
-/** The whole game, readable inside itself. */
+/**
+ * The whole game, readable inside itself: a list, and what is in it. Side by side where there is room for both,
+ * and one at a time where there isn't, which the style sheet decides. Both are always here, so each is where you left it.
+ */
 export default function Source({ onClose }: { onClose: () => void }) {
-  const files = useMemo(
-    () =>
-      Object.keys(sourceCodeManifest).sort(
-        (a, b) => Number(b.startsWith("src/game")) - Number(a.startsWith("src/game")) || a.localeCompare(b)
-      ),
-    []
-  );
-  const [file, setFile] = useState(files.includes("src/game/king/king.ts") ? "src/game/king/king.ts" : files[0]);
-  const code = sourceCodeManifest[file] ?? "";
-  const body = useMemo(() => paint(code), [code]);
+  const [file, setFile] = useState(FIRST);
+  const [reading, setReading] = useState(false);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const list = useRef<HTMLElement>(null);
+  const code = useRef<HTMLPreElement>(null);
 
-  useEffect(() => {
-    document.querySelector<HTMLElement>(".source .on")?.focus();
+  const toggle = (folder: string) =>
+    setOpen((was) => {
+      const now = new Set(was);
+      if (!now.delete(folder)) now.add(folder);
+      return now;
+    });
+  const read = useCallback((f: string) => {
+    setFile(f);
+    setReading(true);
+    setOpen((was) => new Set(was).add(folderOf(f)));
   }, []);
 
+  // Whoever is using the keys is never left holding something that has just been put away.
+  useEffect(() => {
+    const row = list.current!.querySelector<HTMLElement>("[aria-current]");
+    row?.scrollIntoView({ block: "nearest" });
+    const away = getComputedStyle(list.current!).visibility === "hidden";
+    if (!reading) row?.focus({ preventScroll: true });
+    else if (away || !list.current!.contains(document.activeElement)) code.current?.focus();
+  }, [file, reading]);
+
   return (
-    <section className="source">
-      <header>
-        <h2>Source</h2>
-        <a href="https://github.com/stevencasteel/boxbattle" target="_blank" rel="noopener noreferrer">
-          GitHub
-        </a>
-        <a href="./boxbattle_source_code.txt" download>
-          Download as one file
-        </a>
-        <button onClick={onClose}>Close</button>
-      </header>
-      <nav>
-        {files.map((f) => (
-          <button key={f} className={f === file ? "on" : ""} onClick={() => setFile(f)}>
-            {f}
+    <section className={`source ${reading ? "reading" : ""}`} aria-label="Source">
+      <div className="spread">
+        <header>
+          <h2>Source</h2>
+          <button className="back" onClick={() => setReading(false)}>
+            Files
           </button>
-        ))}
-      </nav>
-      <pre key={file} tabIndex={0}>
-        {body}
-      </pre>
+          <p className="where">
+            {nameOf(file)}
+            <small>{folderOf(file) || "boxbattle"}</small>
+          </p>
+          <a href="https://github.com/stevencasteel/boxbattle" target="_blank" rel="noopener noreferrer">
+            GitHub
+          </a>
+          <a href="./boxbattle_source_code.txt" download title="All of it, as one file">
+            Download
+          </a>
+          <button className="close" onClick={onClose}>
+            Close
+          </button>
+        </header>
+        <Files ref={list} file={file} open={open} onToggle={toggle} onChoose={read} />
+        <Code ref={code} file={file} onFollow={read} />
+      </div>
     </section>
   );
 }
@@ -3083,78 +3176,18 @@ export default function Source({ onClose }: { onClose: () => void }) {
 
 ● ./src/app/Touch.tsx
 ────────────────────────────────────────────────────
-import { useRef, useState, type PointerEvent } from "react";
 import type { Input } from "@/game/player/input";
-import type { Action } from "@/game/save";
+import { Buttons } from "./touch/Buttons";
+import { Stick } from "./touch/Stick";
 
-const DEAD = 14;
+export { PauseButton } from "./touch/PauseButton";
 
-/** Left thumb: a stick that appears wherever it lands. Right thumb: three buttons. */
+/** What is under your thumbs, for playing without keys. */
 export function Touch({ input }: { input: Input }) {
-  const origin = useRef<{ x: number; y: number } | null>(null);
-  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
-
-  const steer = (dx: number, dy: number) => {
-    const set = (a: Action, on: boolean) => {
-      if (input.touch[a] !== on) input.press(a, on);
-    };
-    const flat = Math.abs(dx) > Math.abs(dy) * 0.45;
-    set("left", flat && dx < -DEAD);
-    set("right", flat && dx > DEAD);
-    set("up", dy < -DEAD * 1.8);
-    set("down", dy > DEAD * 1.8);
-  };
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const box = e.currentTarget.getBoundingClientRect();
-    origin.current = { x: e.clientX, y: e.clientY };
-    setStick({ x: e.clientX - box.left, y: e.clientY - box.top, dx: 0, dy: 0 });
-  };
-  const move = (e: PointerEvent) => {
-    if (!origin.current) return;
-    const dx = e.clientX - origin.current.x;
-    const dy = e.clientY - origin.current.y;
-    const k = Math.min(1, 46 / (Math.hypot(dx, dy) || 1));
-    setStick((s) => s && { ...s, dx: dx * k, dy: dy * k });
-    steer(dx, dy);
-  };
-  const up = () => {
-    origin.current = null;
-    setStick(null);
-    steer(0, 0);
-  };
-
-  const button = (a: Action, label: string) => (
-    <button
-      className={`pad-${a}`}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        input.press(a, true);
-      }}
-      onPointerUp={() => input.press(a, false)}
-      onPointerCancel={() => input.press(a, false)}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {label}
-    </button>
-  );
-
   return (
     <div className="pad">
-      <div className="stick" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        {stick ? (
-          <i style={{ left: stick.x, top: stick.y }}>
-            <b style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }} />
-          </i>
-        ) : (
-          <span>Move</span>
-        )}
-      </div>
-      <div className="buttons">
-        {button("dash", "Dash")}
-        {button("slash", "Strike")}
-        {button("jump", "Jump")}
-      </div>
+      <Stick input={input} />
+      <Buttons input={input} />
     </div>
   );
 }
@@ -3250,7 +3283,9 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
 
   const picture = pictureSize();
   const fit = () => {
-    const px = Math.max(1, Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1) * picture.size));
+    const wide = canvas.clientWidth;
+    game.speech.glass.fit(wide);
+    const px = Math.max(1, Math.round(wide * Math.min(2, window.devicePixelRatio || 1) * picture.size));
     if (canvas.width !== px) canvas.width = canvas.height = px;
   };
   const watch = new ResizeObserver(fit);
@@ -3371,15 +3406,263 @@ export function exposeForTests(game: Game): void {
 
 
 
-● ./src/app/styles.css
+● ./src/app/source/Code.tsx
 ────────────────────────────────────────────────────
+import { useMemo, type CSSProperties, type ReactNode, type Ref } from "react";
+import { sourceCodeManifest } from "../sourceCodeManifest";
+import { find } from "./tree";
+
+const TOKEN =
+  /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|#!.*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\b(const|let|function|return|if|else|for|while|class|export|import|from|new|this|yield|type|interface|readonly|private|extends|null|true|false|of|in|as|break|continue|default|void)\b/g;
+
+/** Comments, strings and keywords are all the colour that code needs, and an import goes where it says. */
+function paint(file: string, onFollow: (file: string) => void): ReactNode[][] {
+  const code = (sourceCodeManifest[file] ?? "").trimEnd();
+  const lines: ReactNode[][] = [[]];
+  // Each line is on its own, so that a long one can be folded under itself. A comment is cut up to fit.
+  const put = (text: string, dress: (piece: string, i: number) => ReactNode) =>
+    text.split("\n").forEach((piece, i) => {
+      if (i) lines.push([]);
+      if (piece) lines[lines.length - 1].push(dress(piece, i));
+    });
+  const plain = (piece: string) => piece;
+  if (file.endsWith(".md")) {
+    put(code, plain);
+    return lines;
+  }
+  let at = 0;
+  for (const m of code.matchAll(TOKEN)) {
+    put(code.slice(at, m.index), plain);
+    const kind = m[1] ? "c" : m[2] ? "s" : "k";
+    const goes = m[2] && /\b(from|import) ?\(?$/.test(code.slice(Math.max(0, m.index - 9), m.index));
+    const to = goes ? find(file, m[2].slice(1, -1)) : undefined;
+    put(m[0], (piece, i) =>
+      to ? (
+        <a
+          key={m.index}
+          className={kind}
+          href={`#${to}`}
+          onClick={(e) => {
+            e.preventDefault();
+            onFollow(to);
+          }}
+        >
+          {piece}
+        </a>
+      ) : (
+        <span key={`${m.index}.${i}`} className={kind}>
+          {piece}
+        </span>
+      )
+    );
+    at = m.index + m[0].length;
+  }
+  put(code.slice(at), plain);
+  return lines;
+}
+
+/** How far in a line starts, so that what is folded over can start a little further in than that. */
+const indent = (line: ReactNode[]) => {
+  const first = line[0];
+  return typeof first === "string" ? first.length - first.trimStart().length : 0;
+};
+
+export function Code({ file, onFollow, ref }: { file: string; onFollow: (file: string) => void; ref: Ref<HTMLPreElement> }) {
+  const lines = useMemo(() => paint(file, onFollow), [file, onFollow]);
+  return (
+    <pre key={file} ref={ref} tabIndex={0} role="region" aria-label={file}>
+      {lines.map((line, i) => (
+        <code key={i} style={{ "--in": indent(line) } as CSSProperties}>
+          {line}
+          {"\n"}
+        </code>
+      ))}
+    </pre>
+  );
+}
+
+
+
+● ./src/app/source/Files.tsx
+────────────────────────────────────────────────────
+import { useState, type KeyboardEvent, type Ref } from "react";
+import { CHAPTERS, folderOf, nameOf, type Folder } from "./tree";
+
+interface Props {
+  file: string;
+  open: ReadonlySet<string>;
+  onToggle: (folder: string) => void;
+  onChoose: (file: string) => void;
+  ref: Ref<HTMLElement>;
+}
+
+/** What comes out of a folder low down on the page would otherwise come out where nobody can see it. */
+const show = (files: HTMLElement | null) => files?.parentElement?.scrollIntoView({ block: "nearest" });
+
+/** The contents page. Every folder can be seen at once, and holds its files until it is asked for them. */
+export function Files({ file, open, onToggle, onChoose, ref }: Props) {
+  // Tab stops once in here, wherever you were last; the arrows do the rest. Otherwise the code is fifty tabs away.
+  const [at, setAt] = useState(file);
+
+  const walk = (e: KeyboardEvent<HTMLElement>) => {
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("button")];
+    const here = document.activeElement as HTMLElement;
+    const isOpen = here.getAttribute("aria-expanded");
+    const go = (to: HTMLElement | undefined) => {
+      e.preventDefault();
+      to?.focus();
+    };
+    if (e.key === "ArrowDown") go(all[all.indexOf(here) + 1]);
+    else if (e.key === "ArrowUp") go(all[all.indexOf(here) - 1]);
+    else if (e.key === "Home") go(all[0]);
+    else if (e.key === "End") go(all[all.length - 1]);
+    else if (e.key === "ArrowRight" && isOpen === "false") here.click();
+    else if (e.key === "ArrowLeft" && isOpen === "true") here.click();
+    else if (e.key === "ArrowLeft" && isOpen === null)
+      go(
+        all
+          .slice(0, all.indexOf(here))
+          .filter((b) => b.matches(".folder"))
+          .pop()
+      );
+  };
+
+  const row = (key: string) => ({ tabIndex: key === at ? 0 : -1, onFocus: () => setAt(key) });
+
+  const folder = ({ path, inside, name, files }: Folder) => {
+    const isOpen = open.has(path);
+    return (
+      <li key={path}>
+        <button
+          {...row(path)}
+          className="folder"
+          aria-expanded={isOpen}
+          // Where you are, for as long as the file itself is put away.
+          aria-current={!isOpen && folderOf(file) === path ? true : undefined}
+          onClick={() => {
+            setAt(path);
+            onToggle(path);
+          }}
+        >
+          <span>
+            {inside && <small>{inside}</small>}
+            {name}
+          </span>
+        </button>
+        {isOpen && (
+          <ul ref={show}>
+            {files.map((f) => (
+              <li key={f}>
+                <button {...row(f)} aria-current={f === file ? "page" : undefined} onClick={() => onChoose(f)}>
+                  {nameOf(f)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <nav ref={ref} aria-label="Files" onKeyDown={walk}>
+      {CHAPTERS.map((chapter) => (
+        <ul key={chapter[0].path}>{chapter.map(folder)}</ul>
+      ))}
+    </nav>
+  );
+}
+
+
+
+● ./src/app/source/tree.ts
+────────────────────────────────────────────────────
+/** The files, put back into the folders they came out of, in the order somebody would want to read them. */
+import { sourceCodeManifest } from "../sourceCodeManifest";
+
+export interface Folder {
+  path: string;
+  /** What it is inside of, if that is worth saying, and what it is called. */
+  inside: string;
+  name: string;
+  files: string[];
+}
+
+/** A chapter is a folder, and then every folder in it. The game is what you came to see. */
+const ORDER = ["src/game", "src/engine", "src/audio", "src/art", "src/app"];
+
+export const folderOf = (file: string) => file.slice(0, Math.max(0, file.lastIndexOf("/")));
+export const nameOf = (file: string) => file.slice(file.lastIndexOf("/") + 1);
+
+const folders = new Map<string, string[]>();
+for (const file of Object.keys(sourceCodeManifest).sort((a, b) => a.localeCompare(b)))
+  folders.set(folderOf(file), [...(folders.get(folderOf(file)) ?? []), file]);
+
+function folder(path: string, chapter: string): Folder {
+  const within = path.slice(chapter.length + 1);
+  const name = nameOf(path) || "boxbattle";
+  return { path, inside: within.slice(0, within.length - name.length), name, files: folders.get(path) ?? [] };
+}
+
+const paths = [...folders.keys()].sort((a, b) => a.localeCompare(b));
+const chapter = (top: string) => paths.filter((p) => p === top || p.startsWith(`${top}/`)).map((p) => folder(p, top));
+const known = ORDER.map(chapter);
+const placed = new Set(known.flat().map((f) => f.path));
+
+/** Whatever isn't in a chapter goes in a last one, so that nothing can be lost by adding a folder. */
+export const CHAPTERS: Folder[][] = [...known, paths.filter((p) => !placed.has(p)).map((p) => folder(p, ""))].filter((c) => c.length);
+
+/** Which file an import means, if it is one of ours. */
+export function find(from: string, name: string): string | undefined {
+  if (!/^(@|\.\.?)\//.test(name)) return;
+  const steps = name.startsWith("@/") ? ["src"] : folderOf(from).split("/");
+  for (const step of name.replace("@/", "").split("/")) {
+    if (step === "..") steps.pop();
+    else if (step !== ".") steps.push(step);
+  }
+  const path = steps.join("/");
+  return ["", ".ts", ".tsx"].map((end) => path + end).find((file) => file in sourceCodeManifest);
+}
+
+
+
+● ./src/app/styles/base.css
+────────────────────────────────────────────────────
+/*
+ * The picture is always a square, as large as the window will take, so all there is to ask of a window is
+ * where that leaves some room. (docs/DESIGN.md, "The page around it", 6.) This is the only place it is
+ * worked out. Whatever stands round the picture is placed from these, and changes at the same two widths.
+ *
+ *   --side     the picture
+ *   --above    the wall over it
+ *   --below    the wall under it, down to the bottom of the window
+ *   --beside   the wall at each side of it
+ *   --frame    how much of the picture, along its top and sides, is painted as more wall
+ *
+ * --below and --beside go right to the edge of the glass: keep --bottom, --left and --right clear inside them.
+ */
 :root {
-  --wall: #e9dfc9;
-  --ink: #191a28;
-  --bone: #f4ead6;
-  --green: #3fe086;
-  --red: #f2433f;
+  /* Beside: it touches the top and bottom of the window, and stands in the middle. */
   --side: min(100vw, 100dvh);
+  --above: 0px;
+  --below: calc(100dvh - var(--above) - var(--side));
+  --beside: calc((100vw - var(--side)) / 2);
+  --frame: calc(var(--side) * 0.04);
+}
+
+/* Neither: it gives up a strip along the bottom, just deep enough to tap. */
+@media (max-aspect-ratio: 118/100) {
+  :root {
+    --side: min(100vw, 100dvh - var(--tap) - var(--bottom));
+  }
+}
+
+/* Below: it touches both sides. Thumbs want about 320 under it; if there is more than that, it comes down by half of what is over. */
+@media (max-aspect-ratio: 88/100) {
+  :root {
+    --side: 100vw;
+    --above: max(env(safe-area-inset-top), (100dvh - 100vw - 320px) / 2);
+  }
 }
 
 * {
@@ -3430,15 +3713,15 @@ a {
 
 main {
   height: 100%;
-  display: grid;
-  place-items: center;
   position: relative;
 }
 
 .stage {
   width: var(--side);
   height: var(--side);
-  position: relative;
+  position: absolute;
+  top: var(--above);
+  left: var(--beside);
   container-type: size;
 }
 
@@ -3454,7 +3737,6 @@ kbd {
   display: inline-block;
   min-width: 1.7em;
   padding: 0 0.45em;
-  margin-right: 0.35em;
   text-align: center;
   color: var(--bone);
   background: var(--ink);
@@ -3465,99 +3747,21 @@ kbd:nth-of-type(even) {
   clip-path: polygon(0 0, 100% 5%, 96% 100%, 2% 95%);
 }
 
-/* --- title ------------------------------------------------------------------------------------------ */
 
-.keys {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 93.4cqh;
-  display: flex;
-  justify-content: center;
-  gap: 3cqw;
-  font-size: max(10px, 1.45cqw);
-  opacity: 0.62;
-  pointer-events: none;
-}
 
-.keys span {
-  transition: opacity 0.9s;
-}
-
-.keys .used {
-  opacity: 0;
-}
-
-.keys kbd:last-child {
-  margin-right: 0;
-}
-
-.links {
-  position: absolute;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  font-size: 16px;
-}
-
-.links button {
-  padding: 3px 4px;
-  opacity: 0.65;
-}
-
-.links button:hover,
-.links button:focus-visible {
-  opacity: 1;
-}
-
-/* When the window is close to square there is no margin to put the links in. */
-@media (max-aspect-ratio: 118/100) and (min-aspect-ratio: 88/100) {
-  :root {
-    --side: min(100vw, 100dvh - 44px);
-  }
-  main {
-    align-items: start;
-  }
-  .links {
-    flex-direction: row;
-    gap: 16px;
-    left: 0;
-    right: 0;
-    bottom: 8px;
-    justify-content: center;
-  }
-}
-
-/* --- panels ----------------------------------------------------------------------------------------- */
-
+● ./src/app/styles/panel.css
+────────────────────────────────────────────────────
+/* A sheet torn off a pad, let down on two threads like everything else. What is written on it is in .sheet, so that when
+   there is more than fits, it is the writing that moves and not the paper. */
 .panel {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: min(92cqw, 460px);
-  height: fit-content;
-  padding: 34px 34px 34px;
-  color: var(--ink);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  isolation: isolate;
-  transform-origin: 50% -30cqh;
-  filter: drop-shadow(8px 13px 0 rgb(25 26 40 / 0.3));
-  animation: let-down 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
-}
-
-/* A sheet torn off a pad, let down on two threads like everything else. */
-.panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(100deg, rgb(255 252 244 / 0.7), transparent 40%, rgb(150 128 118 / 0.13)), var(--bone);
-  clip-path: polygon(
+  --edge: var(--s6);
+  --row: 40px;
+  --between: var(--s1);
+  --apart: var(--s5);
+  --shade: #d8ccb2;
+  /* Anything cut out with scissors, in a hurry. */
+  --snipped: polygon(0.6% 6%, 34% 0, 71% 5%, 99.4% 0, 100% 52%, 99% 97%, 62% 100%, 27% 95%, 0 100%, 0.7% 48%);
+  --torn: polygon(
     0.6% 0.9%,
     24% 0,
     52% 0.7%,
@@ -3584,6 +3788,34 @@ kbd:nth-of-type(even) {
     0.9% 66%,
     0 34%
   );
+  /* How far out the corner of ink stands. */
+  --out: var(--s4);
+  position: absolute;
+  /* In the middle of the whole window, wherever in it the picture is. */
+  inset: calc(-1 * var(--above)) auto calc(-1 * var(--below)) 50%;
+  translate: -50%;
+  margin-block: auto;
+  width: min(100vw - var(--left) - var(--right), var(--wide, 460px));
+  height: fit-content;
+  max-height: calc(100dvh - var(--top) - var(--bottom));
+  display: flex;
+  color: var(--ink);
+  isolation: isolate;
+  transform-origin: 50% -30dvh;
+  filter: drop-shadow(8px 13px 0 rgb(25 26 40 / 0.3));
+  animation: let-down 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.stage:has(.panel) {
+  z-index: 3;
+}
+
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, rgb(255 252 244 / 0.7), transparent 40%, rgb(150 128 118 / 0.13)), var(--bone);
+  clip-path: var(--torn);
 }
 .panel::after {
   content: "";
@@ -3591,208 +3823,470 @@ kbd:nth-of-type(even) {
   left: 22px;
   right: 22px;
   bottom: calc(100% - 14px);
-  height: 100cqh;
+  height: 100dvh;
   border: solid color-mix(in srgb, var(--ink) 55%, var(--bone));
   border-width: 0 2px;
   pointer-events: none;
 }
-.stage:has(.panel) {
-  overflow: hidden;
-}
 
 @keyframes let-down {
   from {
-    transform: translateY(-70cqh) rotate(-3deg);
+    transform: translateY(calc(-50dvh - 60%)) rotate(-3deg);
   }
   60% {
     transform: rotate(1deg);
   }
 }
 
-/* No room to hang it. */
-@media (max-height: 580px) {
-  .panel {
-    padding: 16px 34px;
-    max-height: 100%;
-    overflow: auto;
-    background: var(--bone);
-    filter: none;
-  }
-  .panel::before,
-  .panel::after {
-    display: none;
-  }
+.sheet {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  clip-path: var(--torn);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink) transparent;
+  padding: var(--edge);
+  display: grid;
+  grid-template: "head quit" auto "settings settings" auto "binds binds" auto "back back" auto / auto 1fr;
+  row-gap: var(--apart);
 }
 
 .panel h2 {
-  font-size: 32px;
+  grid-area: head;
+  font-size: var(--t-head);
   font-weight: 600;
   line-height: 1.2;
-  margin-bottom: 10px;
+  align-self: center;
 }
 
+.settings {
+  grid-area: settings;
+  display: grid;
+  gap: var(--between) var(--s7);
+  align-content: start;
+}
+
+.binds {
+  grid-area: binds;
+  display: grid;
+  grid-template: repeat(4, auto) / 1fr 1fr;
+  grid-auto-flow: column;
+  align-content: start;
+  gap: var(--between) var(--s6);
+}
+
+/* What something is, and at the other end how it is set. */
 .line {
-  display: flex;
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 7px 0;
+  column-gap: var(--s3);
+  min-height: var(--row);
   text-align: left;
-  font-size: 19px;
+  font-size: var(--t-row);
+  line-height: 1.3;
+  text-decoration: none;
 }
-
 .line small {
-  display: block;
-  font-size: 14px;
-  opacity: 0.7;
+  grid-column: 1 / -1;
+  margin-top: calc(-1 * var(--s2));
+  font-size: var(--t-note);
+  opacity: 0.75;
 }
-
+/* The name keeps step with the others, and the note hangs under it. */
+.line:has(small) {
+  grid-template-rows: var(--row) auto;
+  padding-bottom: var(--s2);
+}
 .line b {
   font-weight: 600;
 }
 
-button.line:hover span,
-button.line:focus-visible span {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+/* Whatever you are on has a strip of card slipped in behind it, and a corner of ink turned down beside it. */
+.line::before,
+.line::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--s3));
+  background: var(--shade);
+  clip-path: var(--snipped);
+  opacity: 0;
+}
+.line::after,
+.ticket::after {
+  inset: 0 auto 0 calc(-1 * var(--out));
+  width: 14px;
+  background: var(--ink);
+  clip-path: polygon(0 18%, 100% 47%, 8% 84%);
+}
+.line:is(:focus-visible, :focus-within:has(:focus-visible), .asking)::before,
+.line:is(:focus-visible, :focus-within:has(:focus-visible), .asking)::after {
+  opacity: 1;
+}
+.panel :focus-visible {
+  outline: none;
+}
+@media (hover: hover) {
+  .line:hover::before {
+    opacity: 0.6;
+  }
+}
+button.line:active::before,
+a.line:active::before {
+  opacity: 1;
+  background: #c5b694;
+}
+button.line:active > * {
+  translate: 1px 2px;
 }
 
-.lead {
-  font-weight: 600;
+label.line {
+  grid-template-columns: minmax(3em, 1fr) minmax(0, 190px);
 }
-
-input[type="range"] {
+/* A slider is a card pushed along a line of ink, thick as far as it has gone. A switch is the same with two places to stop. */
+.panel input {
+  --card: 18px;
   appearance: none;
-  width: 190px;
-  height: 22px;
+  width: 100%;
+  height: var(--row);
+  outline: none;
   background:
-    linear-gradient(var(--ink), var(--ink)) left center / calc(var(--v) * 100%) 8px no-repeat,
-    linear-gradient(#d6c9ad, #d6c9ad) center / 100% 8px no-repeat;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath fill='%23191a28' d='M0 1.5 30 .4 62 1.4 100 0V9.6L70 8.7 41 10 0 8.8Z'/%3E%3C/svg%3E")
+      left center / calc(var(--card) / 2 + var(--v) * (100% - var(--card))) 8px no-repeat,
+    linear-gradient(179.4deg, transparent 20%, rgb(25 26 40 / 0.55) 30% 75%, transparent 85%) center / 100% 5px no-repeat;
 }
-
-input[type="range"]::-webkit-slider-thumb {
+.panel input::-webkit-slider-runnable-track {
+  height: 100%;
+}
+.panel input::-webkit-slider-thumb {
   appearance: none;
-  width: 20px;
-  height: 20px;
-  background: #1fae62;
-  box-shadow: inset 0 0 0 2.5px #0b5a35;
+  width: var(--card);
+  height: 100%;
+  background: var(--ink);
+  clip-path: polygon(8% calc(50% - 15px), 100% calc(50% - 13px), 92% calc(50% + 15px), 0 calc(50% + 13px));
 }
-
-input[type="range"]::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
+.panel input::-moz-range-track {
+  height: 100%;
+}
+.panel input::-moz-range-thumb {
+  width: var(--card);
+  height: 100%;
   border: 0;
   border-radius: 0;
-  background: #1fae62;
-  box-shadow: inset 0 0 0 2.5px #0b5a35;
+  background: var(--ink);
+  clip-path: polygon(8% calc(50% - 15px), 100% calc(50% - 13px), 92% calc(50% + 15px), 0 calc(50% + 13px));
 }
 
-.binds {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 28px;
-  margin: 10px 0 6px;
-  padding-top: 14px;
-  border-top: 2px solid var(--ink);
+.line i {
+  position: relative;
+  width: 48px;
+  height: 30px;
+}
+.line i::before,
+.line i::after {
+  content: "";
+  position: absolute;
+  background: var(--ink);
+}
+.line i::before {
+  inset: 13px 0 14px 19px;
+  opacity: 0.55;
+}
+/* Off, there is only the hole where it was. */
+.line i::after {
+  left: 0;
+  width: 20px;
+  height: 100%;
+  clip-path: polygon(evenodd, 8% 0, 100% 6%, 92% 100%, 0 94%, 8% 0, 26% 13%, 20% 82%, 75% 87%, 81% 18%, 26% 13%);
+  transition: left 0.12s;
+}
+[aria-checked="true"] i::before {
+  inset: 11px 4px 11px 0;
+  opacity: 1;
+  clip-path: polygon(0 10%, 100% 0, 100% 94%, 0 100%);
+}
+[aria-checked="true"] i::after {
+  left: calc(100% - 20px);
+  clip-path: polygon(8% 0, 100% 6%, 92% 100%, 0 94%);
 }
 
-.binds button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 0;
-  text-align: left;
+.binds .line {
+  grid-template-columns: 1fr auto;
 }
-
-.binds button:hover span {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .binds kbd {
   margin: 0;
 }
-
+.binds .line:nth-child(even) kbd {
+  clip-path: polygon(0 0, 100% 5%, 96% 100%, 2% 95%);
+}
 .binds .asking kbd {
-  background: #1fae62;
+  color: var(--ink);
+  background: #fffaf0;
 }
 
-.credits {
-  gap: 14px;
-  font-size: 19px;
+/* These two are not settings, and don't look like it. */
+.reset,
+.quit {
+  font-size: var(--t-body);
+}
+.reset span,
+.quit span,
+a.line span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.quit {
+  grid-area: quit;
+  justify-self: end;
+  grid-template-columns: auto;
 }
 
+/* The way back into the game: the only thing here made of card. */
+.ticket {
+  grid-area: back;
+  position: relative;
+  z-index: 0;
+  min-height: 56px;
+  padding: var(--s3) var(--s5);
+  font-size: calc(var(--t-row) + var(--s1));
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--bone);
+  filter: drop-shadow(3px 4px 0 rgb(25 26 40 / 0.25));
+  transition: translate 0.12s;
+}
+.ticket::before,
+.ticket::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.ticket::before {
+  inset: 0;
+  background: var(--ink);
+  clip-path: polygon(0.4% 4%, 99.4% 0, 98.4% 26%, 100% 50%, 98.6% 74%, 99.7% 97%, 0 100%, 1.4% 73%, 0.2% 50%, 1.6% 25%);
+}
+.ticket::after {
+  opacity: 0;
+}
+.ticket:focus-visible::after {
+  opacity: 1;
+}
+.ticket:is(:hover, :focus-visible)::before {
+  rotate: -0.6deg;
+}
+.ticket:active {
+  translate: 2px 3px;
+  filter: none;
+}
+
+/* Who, with what, and how. */
+.credits .sheet {
+  grid-template: "head" auto "who" auto "with" auto "how" auto "back" auto / 1fr;
+}
+.credits :is(p, a) {
+  font-size: var(--t-row);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
 .credits h2 {
-  margin: 0;
+  justify-self: start;
+}
+.who {
+  grid-area: who;
+}
+.who a {
+  width: fit-content;
+  grid-template-columns: auto;
+  margin-block: calc(-1 * var(--s2));
+}
+.with {
+  grid-area: with;
+}
+.how {
+  grid-area: how;
 }
 
-/* --- results ---------------------------------------------------------------------------------------- */
+/* Fingers. */
+.touch .panel {
+  --row: var(--tap);
+  --between: var(--s2);
+}
+@media (max-width: 600px) {
+  .panel {
+    --edge: var(--s5);
+  }
+}
+@media (max-width: 359px) {
+  .panel {
+    --edge: var(--s5) var(--s4);
+    --out: var(--s3);
+  }
+}
+@media (max-width: 600px) and (min-height: 581px) {
+  .touch .panel {
+    --row: 56px;
+    --apart: var(--s6);
+  }
+  .touch .ticket {
+    min-height: 64px;
+  }
+}
 
+/* A phone has no keys to choose between. */
+@media (max-width: 600px), (max-height: 580px) {
+  .touch .binds {
+    display: none;
+  }
+}
+
+/* Too short a window for one long sheet, so it is a wide one. */
+@media (max-height: 580px) and (min-width: 480px) {
+  .panel {
+    --wide: 780px;
+    --edge: var(--s5) var(--s6);
+    --apart: var(--s4);
+  }
+  .sheet {
+    grid-template: "head quit" auto "settings binds" auto ". back" auto / 1fr 1fr;
+    column-gap: var(--s7);
+  }
+  /* Without the keys there is a side for what slides and a side for what is on or off. */
+  .touch .panel {
+    --wide: 680px;
+    --apart: var(--s5);
+  }
+  .touch .settings {
+    grid-column: 1 / -1;
+    grid-template: auto auto / 1fr 1fr;
+    grid-auto-flow: column;
+  }
+  .panel.credits .sheet {
+    grid-template: "head head" auto "who how" auto "with how" 1fr "with back" auto / 1fr 1fr;
+  }
+}
+
+@media (max-height: 360px) and (min-width: 480px) {
+  .panel,
+  .touch .panel {
+    --edge: var(--s4) var(--s5);
+    --apart: var(--s3);
+    --between: var(--s1);
+  }
+  .ticket {
+    min-height: var(--tap);
+    padding-block: var(--s2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+  .ticket,
+  .line i::after {
+    transition: none;
+  }
+}
+
+
+
+● ./src/app/styles/results.css
+────────────────────────────────────────────────────
 /* Set around the name, which is standing again. */
 .results {
   position: absolute;
   inset: 0;
   text-align: center;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
   animation: arrive 0.7s both;
 }
 
-.results h1 {
+/* Between the top of the window and the name. The time belongs to the sentence, so it is the room round the two that gives. */
+.results header {
   position: absolute;
-  top: 8.5cqh;
-  width: 100%;
+  inset: 4cqh 0 63cqh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqh;
+}
+
+.results h1 {
   font-size: 13cqw;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
 }
 
 .results p {
-  position: absolute;
-  top: 23cqh;
-  width: 100%;
-  font-size: max(15px, 2.7cqw);
-  line-height: 1.4;
+  font-size: max(var(--t-body), 2.7cqw);
+  line-height: 1.25;
 }
 
+/* Two tickets, between the name and the bells. */
 .results .row {
   position: absolute;
-  top: 69cqh;
-  width: 100%;
+  inset: 64cqh 0 23.6cqh;
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--s4);
 }
 
-.results .row button {
+.results button {
+  position: relative;
+  isolation: isolate;
   pointer-events: auto;
+  min-height: max(var(--tap), 6cqh);
+  padding: 0 var(--s5);
+  font-size: max(var(--t-row), 2.4cqw);
+  font-weight: 600;
+  filter: drop-shadow(3px 4px 0 rgb(25 26 40 / 0.3));
+  outline: 0;
+  transition:
+    transform 0.12s,
+    filter 0.12s;
+}
+.results button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bone);
+  clip-path: polygon(1% 4%, 99% 0, 97.5% 26%, 100% 50%, 98% 74%, 99.5% 97%, 0 100%, 2% 73%, 0.5% 50%, 2.5% 25%);
 }
 
-.results .row button {
-  font-size: max(15px, 2.4cqw);
-  font-weight: 600;
-  padding: 0.3em 1.1em;
+/* The one you came for. */
+.results button:first-child {
+  padding: 0 var(--s7);
   color: var(--bone);
+}
+.results button:first-child::before {
   background: var(--ink);
 }
 
-/* Two tickets. */
-.results .row button {
-  clip-path: polygon(1% 4%, 99% 0, 97.5% 26%, 100% 50%, 98% 74%, 99.5% 97%, 0 100%, 2% 73%, 0.5% 50%, 2.5% 25%);
-  transition: transform 0.12s;
-}
-.results .row button:hover,
-.results .row button:focus-visible {
+/* Picked up, and put down again. */
+.results button:hover,
+.results button:focus-visible {
   transform: translateY(-3px) rotate(-1deg);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  filter: drop-shadow(5px 8px 0 rgb(25 26 40 / 0.3));
 }
-
-.results .row button + button {
-  color: inherit;
-  background: #d8ccb2;
+.results button:focus-visible {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.25em;
+}
+.results button:active {
+  transform: translate(2px, 3px);
+  filter: drop-shadow(1px 1px 0 rgb(25 26 40 / 0.3));
 }
 
 @keyframes arrive {
@@ -3802,71 +4296,237 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-/* --- source ----------------------------------------------------------------------------------------- */
+/*
+ * In a small picture there isn't a finger's width between the name and the bells, so the tickets go in the
+ * room outside it, if there is any: straight under it, with the links after them, or beside it, standing on the floor.
+ */
+@media (max-aspect-ratio: 88/100) and (max-width: 560px) {
+  .results .row {
+    inset: calc(100cqh + var(--s5)) 0 auto;
+  }
+  .scene-done .links {
+    top: calc(var(--above) + var(--side) + var(--s5) + var(--tap) + var(--s5));
+  }
+}
+@media (min-aspect-ratio: 17/10) and (max-height: 560px) {
+  .results .row {
+    inset: auto auto 10cqh calc(96cqw + var(--s5));
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .results button:first-child {
+    padding: 0 var(--s6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results {
+    animation: none;
+  }
+}
+
+
+
+● ./src/app/styles/source.css
+────────────────────────────────────────────────────
+/* The source viewer: a contents page, and the page it is open at. */
 
 .source {
+  --leaf: #fbf5e8;
+  /* A row is as tall as whatever is pointing at it needs. */
+  --row: var(--s6);
+  --edge: var(--s4);
+  /* Where a row of the list stops. The glass is there only while the list has it to itself. */
+  --stop: max(var(--edge), env(safe-area-inset-right));
   position: absolute;
   inset: 0;
   color: var(--ink);
   background: var(--bone);
+  /* The room there is doesn't count what is under a notch, so that is taken off before anybody asks. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  container-type: inline-size;
+}
+
+@media (pointer: coarse) {
+  .source {
+    --row: var(--tap);
+  }
+}
+
+/* The paper still goes to the edge of the glass; only the words keep in. */
+.spread {
+  height: 100%;
+  margin: 0 calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left));
   display: grid;
-  grid: auto minmax(0, 1fr) / minmax(200px, 270px) minmax(0, 1fr);
+  grid: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 .source header {
   grid-column: 1 / -1;
   display: flex;
-  align-items: baseline;
-  gap: 24px;
-  padding: 14px 24px;
+  align-items: center;
+  gap: var(--s4);
+  padding: max(var(--s1), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right)) var(--s1)
+    max(var(--edge), env(safe-area-inset-left));
   border-bottom: 2px solid var(--ink);
 }
 
 .source h2 {
-  font-size: 26px;
+  font-size: var(--t-head);
   font-weight: 600;
+  line-height: 1.2;
   margin-right: auto;
 }
 
-.source header button {
+.source header :is(a, button) {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+}
+
+.source :is(.close, .back) {
   font-weight: 600;
 }
 
-.source nav {
+.source .close {
+  min-width: var(--tap);
+  justify-content: flex-end;
+}
+
+.where {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.where small {
+  display: block;
+  font-size: var(--t-note);
+  font-weight: 400;
+}
+
+.source nav,
+.source pre {
   overflow: auto;
-  padding: 12px 0;
-  font-size: 15px;
+  overscroll-behavior: contain;
+  outline-offset: -5px;
+}
+
+.source nav {
+  padding: var(--s3) 0 max(var(--s6), env(safe-area-inset-bottom));
+}
+
+.source ul {
+  list-style: none;
+  padding: 0;
+}
+
+/* The game, the engine, the sound: another group. */
+.source nav > ul + ul {
+  margin-top: var(--s5);
 }
 
 .source nav button {
-  display: block;
   width: 100%;
+  min-height: var(--row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   text-align: left;
-  padding: 3px 24px;
+  padding: 0 var(--stop) 0 max(var(--edge), env(safe-area-inset-left));
+  outline-offset: -5px;
 }
 
-.source nav button:hover {
-  text-decoration: underline;
+.source .folder {
+  font-weight: 500;
 }
 
-.source nav .on {
+.source nav > ul > li:first-child > .folder {
+  font-size: var(--t-row);
+  font-weight: 700;
+}
+
+/* What it is inside of has been said already, so it is said quietly. */
+.source .folder small {
+  font-size: inherit;
+  font-weight: 400;
+}
+.source .folder:not([aria-current]) small {
+  color: #6e6650;
+}
+
+/* A corner of card: it points at the folder's name until it is opened, and then down at what came out. */
+.source .folder::after,
+.source .back::before {
+  content: "";
+  width: var(--s2);
+  height: var(--s3);
+  background: currentColor;
+  clip-path: polygon(8% 0, 100% 46%, 0 100%);
+}
+
+.source .folder[aria-expanded="true"]::after {
+  transform: rotate(90deg);
+}
+
+/* What comes out of a folder is written on the same paper as the page beside it. */
+.source li > ul {
+  padding: var(--s2) 0;
+  background: var(--leaf);
+}
+
+.source .back::before {
+  margin-right: var(--s2);
+  transform: scaleX(-1);
+}
+
+/* A finger leaves a hover behind it. */
+@media (hover: hover) {
+  .source nav button:hover:not([aria-current]) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.source nav [aria-current] {
   color: var(--bone);
   background: var(--ink);
+  /* Cut by hand, like the keys. */
+  clip-path: polygon(0 3%, 41% 0, 100% 6%, 99.2% 97%, 58% 100%, 0 95%);
 }
 
 .source pre {
-  overflow: auto;
-  padding: 18px 24px 40px;
-  font:
-    13.5px/1.6 ui-monospace,
-    "SF Mono",
-    Menlo,
-    Consolas,
-    monospace;
-  background: #fbf5e8;
+  padding: var(--s4) max(var(--edge), env(safe-area-inset-right)) max(var(--s7), env(safe-area-inset-bottom))
+    max(var(--edge), env(safe-area-inset-left));
+  background: var(--leaf);
+  font-size: var(--t-note);
+  line-height: 1.72;
   tab-size: 2;
   user-select: text;
   -webkit-user-select: text;
+}
+
+.source code {
+  display: block;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.source pre a {
+  text-decoration-thickness: 1px;
+}
+
+/* A finger can have the whole line. A mouse can't, or it couldn't pick the words up. */
+@media (pointer: coarse) {
+  .source code {
+    position: relative;
+  }
+  .source pre a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
 }
 
 .source .c {
@@ -3881,195 +4541,1026 @@ input[type="range"]::-moz-range-thumb {
   color: #b3202f;
 }
 
-@media (max-width: 700px) {
-  .source {
-    grid: auto minmax(0, 26%) minmax(0, 1fr) / minmax(0, 1fr);
+/* One at a time. They lie one on top of the other, and the one you aren't looking at keeps its place. */
+.source :is(nav, pre) {
+  grid-area: 2 / 1;
+}
+
+.source:not(.reading) :is(.back, .where),
+.source.reading :is(h2, header a) {
+  display: none;
+}
+
+.source:not(.reading) pre,
+.source.reading nav {
+  visibility: hidden;
+}
+
+/* A long line is folded under itself, a little further in, where there isn't the width to lay it out flat. */
+.source code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: calc((var(--in) + 2) * 1ch);
+  text-indent: calc((var(--in) + 2) * -1ch);
+}
+
+/* The narrowest there is: four things have to stand in one line. */
+@container (max-width: 340px) {
+  .source.reading header {
+    gap: var(--s3);
   }
-  .source nav {
-    border-bottom: 2px solid var(--ink);
-  }
-  .source header a {
-    font-size: 14px;
+  .source h2 {
+    font-size: var(--t-row);
   }
 }
 
-/* --- touch ------------------------------------------------------------------------------------------- */
+/* Room for the list and sixty letters of code. */
+@container (min-width: 800px) {
+  .spread {
+    --edge: var(--s5);
+    --stop: var(--edge);
+    --list: calc(4 * var(--s8) + env(safe-area-inset-left));
+    grid-template-columns: var(--list) minmax(0, 1fr);
+  }
+  .source.source :is(h2, header a) {
+    display: flex;
+  }
+  .source.source .where {
+    display: block;
+  }
+  /* The name of the file stands on the same edge as what is in it. */
+  .source h2 {
+    margin: 0;
+    width: calc(var(--list) + var(--s5) - var(--s4) - max(var(--edge), env(safe-area-inset-left)));
+  }
+  .source.source .back {
+    display: none;
+  }
+  .source.source :is(nav, pre) {
+    visibility: visible;
+  }
+  .source pre {
+    grid-column: 2;
+    padding-left: var(--s5);
+  }
+}
+
+/* And where a whole line fits however large it is written, it is written as large as everything else. */
+@container (min-width: 1600px) {
+  .source pre {
+    font-size: var(--t-body);
+  }
+}
+
+
+
+● ./src/app/styles/styles.css
+────────────────────────────────────────────────────
+@import "./tokens.css";
+@import "./base.css";
+@import "./title.css";
+@import "./panel.css";
+@import "./results.css";
+@import "./touch.css";
+
+
+
+● ./src/app/styles/title.css
+────────────────────────────────────────────────────
+/* Which keys there are: on the ground under the floor, half way down it. The hand that moves, then the hand that acts. */
+.keys {
+  position: absolute;
+  inset: 90cqh 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s3);
+  font-size: max(var(--t-body), 2.3cqw);
+  line-height: 1.5;
+  opacity: 0.86;
+  pointer-events: none;
+}
+
+.keys span {
+  display: flex;
+  gap: var(--s1);
+  transition: opacity 0.9s;
+}
+
+.keys span:first-child {
+  margin-right: var(--s5);
+}
+
+.keys .used {
+  opacity: 0;
+}
+
+/*
+ * Options, Credits, Source. They belong to the picture and stand against it: beside it, on a level with the
+ * floor, or, when a thumb wants that corner, hung from the top edge; and otherwise in a row under the middle
+ * of it, where everything else is centred.
+ */
+.links {
+  position: absolute;
+  /* In a narrow margin they come in over the frame sooner than go off the edge. */
+  left: min(calc(var(--beside) + var(--side) - var(--frame) + var(--s3)), calc(100vw - var(--s8) - var(--s5)));
+  bottom: calc(var(--side) * 0.1 - var(--s3));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: max(var(--t-body), var(--side) * 0.018);
+}
+.touch .links {
+  top: max(var(--top), var(--frame));
+  bottom: auto;
+}
+
+.links button {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(var(--s6) + var(--s2));
+  padding: 0 var(--s3);
+  color: color-mix(in srgb, var(--ink) 80%, var(--wall));
+}
+.touch .links button {
+  min-height: var(--tap);
+}
+
+/* Ruled underneath by hand when you point at one. */
+.links button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(50% + 0.6em) var(--s3) auto;
+  height: 3px;
+  background: currentColor;
+  clip-path: polygon(0 30%, 48% 0, 100% 20%, 98% 80%, 52% 100%, 1% 75%);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.15s;
+}
+
+.links button:hover,
+.links button:active,
+.links button:focus-visible {
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .links button:hover::before {
+    transform: none;
+  }
+}
+
+/* The one the keys are on is a slip of card. */
+.links button:focus-visible {
+  color: var(--bone);
+  outline: 0;
+}
+.links button:focus-visible::before {
+  inset: var(--s2) var(--s1);
+  height: auto;
+  background: var(--ink);
+  clip-path: polygon(1% 5%, 98% 0, 100% 93%, 3% 100%);
+  transform: none;
+}
+
+.links button:active {
+  transform: translateY(2px);
+}
+
+@media (max-aspect-ratio: 118/100) {
+  .links,
+  .touch .links {
+    top: calc(var(--above) + var(--side));
+    bottom: auto;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--s2);
+  }
+  .links button {
+    min-height: var(--tap);
+  }
+}
+
+
+
+● ./src/app/styles/tokens.css
+────────────────────────────────────────────────────
+/* What everything outside the picture is measured with. The reasons are in docs/DESIGN.md, "The page around it". */
+
+:root {
+  --wall: #e9dfc9;
+  --ink: #191a28;
+  --bone: #f4ead6;
+  --green: #3fe086;
+  --red: #f2433f;
+
+  /* The only distances there are. 1 and 2: the same thing. 3 and 4: the same group. 5 and 6: another group. 7 and 8: another part of the page. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+
+  /* The sizes of words: a note, reading, a row in a list, a heading. */
+  --t-note: 14px;
+  --t-body: 17px;
+  --t-row: 19px;
+  --t-head: 32px;
+
+  /* The least that a finger can be asked to hit. */
+  --tap: 48px;
+
+  /* How far in from the edge of the glass anything may start. */
+  --top: max(var(--s4), env(safe-area-inset-top));
+  --right: max(var(--s4), env(safe-area-inset-right));
+  --bottom: max(var(--s4), env(safe-area-inset-bottom));
+  --left: max(var(--s4), env(safe-area-inset-left));
+}
+
+
+
+● ./src/app/styles/touch.css
+────────────────────────────────────────────────────
+/*
+ * What is under your thumbs: card, cut by hand, lying on the page and lit from the top left. How big it is and where it
+ * goes come from the room there is beside the picture, or below it. It is never over the picture: where there isn't
+ * room enough, the picture gives some up.
+ */
+
+.pad,
+.pause-button {
+  /* Card is always a little lighter than the page it lies on, and what is stuck to it is the opposite of the page. */
+  --card: color-mix(in srgb, var(--wall), var(--bone) 24%);
+  --mark: var(--bone);
+  --shadow: rgb(0 0 0 / 0.4);
+}
+
+.scene-title .pad,
+.scene-ending .pad,
+.scene-home .pad,
+.scene-home .pause-button {
+  --mark: var(--ink);
+}
+
+/* The wall goes from one to the other in the middle of a scene, so it is better to go by that. */
+@supports (color: oklch(from red l c h)) {
+  main :is(.pad, .pause-button) {
+    /* The last part of each is 0 if the page is light and 1 if it is dark; the two ends of --mark are --ink and --bone. */
+    --card: oklch(from var(--wall) calc(l + 0.06 + 0.12 * clamp(0, (0.62 - l) * 200, 1)) calc(c * 0.8) h);
+    --mark: oklch(
+      from var(--wall) calc(0.227 + 0.715 * clamp(0, (0.62 - l) * 200, 1)) 0.028 calc(283 - 198 * clamp(0, (0.62 - l) * 200, 1))
+    );
+  }
+}
 
 .pad {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  touch-action: none;
-  color: var(--bone);
+
+  /* Strike is the biggest, and everything else goes by it. */
+  --strike: clamp(80px, min(var(--room-w) / 1.5, var(--room-h) / 2.5), 112px);
+  --jump: calc(var(--strike) * 0.88);
+  --dash: max(64px, var(--strike) * 0.74);
+  /*
+   * How far Strike stands to the left of the other two: as far as there is room for, so that a thumb lies along Strike
+   * and Jump together. The nearer they come to being one above the other, the taller it all gets, and the edges stay
+   * an eighth of Strike apart, or a little more.
+   */
+  --aside: clamp(var(--strike) * 0.56, var(--room-w) - var(--strike) * 0.94, var(--strike) * 0.75);
+  --more: calc(var(--aside) - var(--strike) * 0.56);
+  --column: calc(var(--right) + var(--strike) * 0.44);
+  --jump-y: calc(var(--bottom) + var(--lift) + var(--strike) * 0.44);
+  --strike-y: calc(var(--jump-y) + var(--strike) * 0.906 - var(--more) * 0.79);
+  --dash-y: calc(var(--strike-y) + var(--strike) * 0.86 - var(--more) * 0.84);
 }
 
-.scene-title .pad,
-.scene-ending .pad {
-  color: var(--ink);
+.pad svg,
+.pause-button svg {
+  display: block;
+  overflow: visible;
+  fill-rule: evenodd;
 }
 
-.stick {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  pointer-events: auto;
-  touch-action: none;
-  display: grid;
-  place-items: center;
-  opacity: 0.8;
+.pad .shadow,
+.pause-button .shadow {
+  fill: var(--shadow);
+  transform: translate(4px, 7px);
 }
 
-.stick span {
-  opacity: 0.6;
+.thick {
+  fill: color-mix(in srgb, var(--face) 62%, black);
+  transform: translate(1.5px, 3px);
 }
 
-.stick i {
-  position: absolute;
-  width: 116px;
-  height: 116px;
-  margin: -58px;
-  border: 3px solid currentColor;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-
-.stick b {
-  width: 46px;
-  height: 46px;
-  background: currentColor;
-  border-radius: 50%;
+.face {
+  fill: var(--face);
 }
 
 .buttons {
+  --face: var(--card);
+}
+
+.stick,
+.pause-button {
+  --face: var(--mark);
+}
+
+.stick,
+.buttons {
   position: absolute;
-  right: 0;
   bottom: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.stick {
+  left: 0;
+}
+
+.stick svg {
+  position: fixed;
+  width: 120px;
+  height: 120px;
+  translate: -50% -50%;
+}
+
+/* Opposite Strike. */
+.stick .resting {
+  position: absolute;
+  left: min(var(--left) + var(--strike) * 0.44 + var(--aside), var(--rest));
+  top: calc(100% - var(--strike-y));
+  opacity: 0.42;
+}
+
+.stick .well {
+  fill: color-mix(in srgb, var(--wall) 55%, black);
+}
+
+/* The bottom of it. What you see of the well round that is its near side, which is in shadow. */
+.stick .bottom {
+  fill: color-mix(in srgb, var(--wall) 88%, var(--mark));
+  transform: translate(2px, 3.5px) scale(0.955);
+}
+
+.stick .fold {
+  opacity: 0.22;
+}
+
+.stick .mark {
+  fill: var(--mark);
+  opacity: 0.4;
+}
+
+/* Out past the end of the thumb. */
+.stick .mark.on {
+  opacity: 1;
+  transform: translateY(-34px) scale(1.7, 1.2);
+}
+
+.buttons {
+  right: 0;
+  width: calc(var(--right) + var(--strike) * 0.94 + var(--aside) + var(--s1));
 }
 
 .buttons button {
   position: absolute;
-  pointer-events: auto;
   touch-action: none;
-  width: 84px;
-  height: 84px;
+  width: var(--size);
+  height: var(--size);
+  right: calc(var(--x) - var(--size) / 2);
+  bottom: calc(var(--y) - var(--size) / 2);
   border-radius: 50%;
-  border: 3px solid currentColor;
-  font-weight: 600;
-  font-size: 16px;
 }
 
-.buttons button:active {
-  background: currentColor;
+.pad-jump {
+  --size: var(--jump);
+  --x: var(--column);
+  --y: var(--jump-y);
+}
+
+.pad-slash {
+  --size: var(--strike);
+  --x: calc(var(--column) + var(--aside));
+  --y: var(--strike-y);
+}
+
+.pad-dash {
+  --size: var(--dash);
+  --x: var(--column);
+  --y: var(--dash-y);
+}
+
+.buttons .sign {
+  fill: var(--mark);
+}
+
+/* It is a thinner card than the one it is stuck to. */
+.buttons .sign.shadow {
+  fill: var(--shadow);
+  transform: translate(1.5px, 2.5px);
+}
+
+.buttons .hatch {
+  fill: rgb(0 0 0 / 0.16);
+}
+
+.buttons .specks {
+  fill: var(--card);
+}
+
+.buttons .scratches {
+  fill: var(--mark);
+  visibility: hidden;
+}
+
+/* Pushed flat into the page: no shadow, no thickness, the other way round in colour, and the page round it marked. */
+.held .scratches {
+  visibility: visible;
+}
+
+.held :is(.shadow, .thick, .specks) {
+  visibility: hidden;
+}
+
+.held .face {
+  fill: var(--mark);
+}
+
+.held .sign {
+  fill: var(--wall);
+}
+
+.held :is(.face, .sign) {
+  transform: translate(1.5px, 3px) scale(0.96);
 }
 
 .pause-button {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
-  padding: 12px;
-  display: flex;
-  gap: 6px;
-  color: var(--bone);
+  width: var(--tap);
+  height: var(--tap);
 }
 
-.pause-button i {
-  width: 5px;
-  height: 18px;
-  background: currentColor;
+.pause-button .shadow {
+  transform: translate(2px, 3px);
 }
 
-/* A phone has no keys to choose between. */
-@media (max-width: 600px), (max-height: 580px) {
-  .touch .binds {
+.pause-button .thick {
+  transform: translate(0.7px, 1.5px);
+}
+
+/*
+ * Below: the picture on top and thumbs underneath. When the window is too nearly square for that, the picture gives
+ * up what they need: the three buttons, and on the title the links over them.
+ */
+@media (max-aspect-ratio: 1/1) {
+  :root:has(.touch) {
+    --need: 248px;
+    --side: min(100vw, 100dvh - env(safe-area-inset-top) - var(--need));
+    --above: max(env(safe-area-inset-top), (100dvh - var(--side) - 320px) / 2);
+  }
+  .pad {
+    --links: 0px;
+    --room-w: calc(52vw - var(--right));
+    --room-h: calc(var(--below) - var(--links) - var(--bottom));
+    /* Up from the corner by a little, and by the same whether the links are there or not. */
+    --lift: clamp(0px, (var(--below) - var(--bottom) - var(--tap) - var(--strike) * 2.4) * 0.35, 64px);
+    --rest: calc((100vw - var(--room-w) - var(--right)) / 2);
+  }
+  .scene-title .pad {
+    --links: var(--tap);
+  }
+  .stick {
+    width: calc(100vw - var(--right) - var(--strike) * 0.94 - var(--aside) - var(--s2));
+    height: calc(var(--below) - var(--links));
+  }
+  .buttons {
+    height: calc(var(--below) - var(--links));
+  }
+  /* Between the thumbs, and out of reach of both. */
+  .pause-button {
+    top: calc(var(--above) + var(--side) + var(--s2));
+    left: calc(50vw - var(--tap) / 2);
+  }
+}
+
+/* A small phone with a browser's bars round it. The picture can't spare that much, and nobody dashes on the title. */
+@media (min-aspect-ratio: 62/100) and (max-aspect-ratio: 1/1) and (max-width: 600px) {
+  :root:has(.touch) {
+    --need: 204px;
+  }
+  .scene-title .pad-dash {
     display: none;
   }
 }
 
-/* Upright: the square on top, thumbs below. */
-@media (max-aspect-ratio: 88/100) {
-  main.touch {
-    align-items: start;
-    padding-top: env(safe-area-inset-top);
+/* Beside: a thumb in each margin. Here too the picture gives up what they need. */
+@media (min-aspect-ratio: 1001/1000) {
+  :root:has(.touch) {
+    --side: min(100dvh, 100vw - 2 * (128px + var(--right)));
   }
-  .touch .stick {
+  .pad {
+    --room-w: calc(var(--beside) - var(--right) - var(--s2));
+    --room-h: calc(100dvh - var(--bottom) - var(--top) - var(--tap) - var(--s2));
+    --lift: clamp(0px, (100dvh - 390px) * 0.2, 64px);
+    --rest: calc(var(--beside) / 2);
+  }
+  /* On the title the links hang in the same margin, and it is Strike that would run into them. */
+  .scene-title .pad {
+    --room-h: calc((100dvh - var(--bottom) - var(--top) - var(--tap) * 3 - var(--s3)) * 1.45);
+  }
+  /* A thumb that comes down a little way over the picture still means it. */
+  .stick {
     width: 50vw;
-    height: calc(100dvh - 100vw - 10px);
+    height: 100dvh;
   }
-  .touch .buttons {
-    width: 50vw;
-    height: calc(100dvh - 100vw - 10px);
+  .buttons {
+    height: calc(100dvh - var(--top) - var(--tap) - var(--s2));
   }
-  .touch .pad-jump {
-    right: 20px;
-    top: 42%;
-  }
-  .touch .pad-slash {
-    right: 100px;
-    top: 14%;
-  }
-  .touch .pad-dash {
-    right: 112px;
-    top: 58%;
-  }
-  .touch .links {
-    flex-direction: row;
-    top: calc(100vw + env(safe-area-inset-top) + 2px);
-    bottom: auto;
-    left: 14px;
-    right: auto;
-    gap: 18px;
-  }
-  .touch .pause-button {
-    top: calc(100vw + env(safe-area-inset-top) + 4px);
-    color: var(--bone);
+  .pause-button {
+    top: var(--top);
+    right: var(--right);
   }
 }
 
-/* Taller than the window it hangs in, but there is all this room underneath. */
-@media (max-aspect-ratio: 88/100) and (max-width: 600px) {
-  .stage:has(.panel) {
-    overflow: visible;
-    z-index: 3;
-  }
-  .panel {
-    inset: 12px 0 auto;
-    max-height: calc(100dvh - 24px);
+/* The smallest of all, on its side, has room for the links or for Dash. */
+@media (max-height: 340px) and (max-width: 700px) {
+  .scene-title .pad-dash {
+    display: none;
   }
 }
 
-/* On its side: thumbs in the margins. */
-@media (min-aspect-ratio: 88/100) {
-  .touch .stick {
-    width: max(150px, calc((100vw - 100dvh) / 2));
-    height: 70dvh;
-  }
-  .touch .pad-jump {
-    right: 22px;
-    bottom: 26px;
-  }
-  .touch .pad-slash {
-    right: 40px;
-    bottom: 124px;
-  }
-  .touch .pad-dash {
-    right: 122px;
-    bottom: 64px;
-  }
-  .touch .links {
-    left: 18px;
-    right: auto;
-    top: 14px;
-    bottom: auto;
-    align-items: flex-start;
+/* And in between, the links still have their strip along the bottom. */
+@media (min-aspect-ratio: 1001/1000) and (max-aspect-ratio: 118/100) {
+  :root:has(.touch) {
+    --side: min(100dvh - var(--tap) - var(--bottom), 100vw - 2 * (128px + var(--right)));
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .panel,
-  .results {
-    animation: none;
-  }
+
+
+● ./src/app/touch/Buttons.tsx
+────────────────────────────────────────────────────
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import type { Input } from "@/game/player/input";
+import type { Action } from "@/game/save";
+import { crescent, hatch, round, scratches, shape, specks } from "./cut";
+
+interface Pad {
+  action: Action;
+  name: string;
+  card: string;
+  /** What is stuck to the middle of it. */
+  sign: string;
+  scratches: string;
+}
+
+/** In the order a thumb meets them, from the corner up. Where they go, and how big, is in touch.css. */
+const PADS: readonly Pad[] = [
+  {
+    action: "jump",
+    name: "Jump",
+    card: round(50, 4),
+    // Up.
+    sign: shape(
+      [
+        [1, -34],
+        [31, 0],
+        [13, 0],
+        [11, 29],
+        [-12, 28],
+        [-13, -1],
+        [-30, -2],
+      ],
+      3
+    ),
+    scratches: scratches(54, 17, 3),
+  },
+  {
+    action: "slash",
+    name: "Strike",
+    card: round(50, 9),
+    sign: crescent(-13, -14, 44, 23, -0.5, 1.95),
+    scratches: scratches(54, 15, 8, 14),
+  },
+  {
+    action: "dash",
+    name: "Dash",
+    card: round(50, 23, 15),
+    // You, and where you were a moment ago.
+    sign:
+      shape(
+        [
+          [0, -18],
+          [35, -17],
+          [34, 18],
+          [1, 17],
+        ],
+        3
+      ) +
+      shape(
+        [
+          [-6, -16],
+          [-5, -7],
+          [-32, -11],
+        ],
+        4
+      ) +
+      shape(
+        [
+          [-6, -4],
+          [-5, 5],
+          [-40, 1],
+        ],
+        5
+      ) +
+      shape(
+        [
+          [-6, 8],
+          [-5, 17],
+          [-29, 12],
+        ],
+        6
+      ),
+    scratches: scratches(54, 19, 12, 11),
+  },
+];
+
+const HATCH = PADS.map((_, i) => hatch(50, i * 40 + 7));
+const SPECKS = PADS.map((_, i) => specks(34, i * 60 + 5));
+
+/** A thumb that comes down this far outside the edge of one still meant it. */
+const NEAR = 24;
+/** And one that has pressed it may wander this far off it before it is let go: how long you hold a jump matters. */
+const STRAY = 40;
+
+const buzz = () => {
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8);
+};
+
+/** Right thumb: strike, jump and dash. It can go from one to the next without being lifted. */
+export function Buttons({ input }: { input: Input }) {
+  const area = useRef<HTMLDivElement>(null);
+  /** What each finger is on, or null for nothing. */
+  const fingers = useRef(new Map<number, Action | null>());
+  const [held, setHeld] = useState<readonly Action[]>([]);
+
+  const put = (finger: number, on: Action | null) => {
+    const all = fingers.current;
+    const was = all.get(finger) ?? null;
+    all.set(finger, on);
+    if (was === on) return;
+    if (was && ![...all.values()].includes(was)) input.press(was, false);
+    if (on) {
+      input.press(on, true);
+      buzz();
+    }
+    setHeld([...all.values()].filter((a) => a !== null));
+  };
+
+  /** The one nearest to there, and how far outside its edge that is. */
+  const nearest = (e: PointerEvent): { action: Action; off: number } =>
+    [...area.current!.children]
+      .map((b, i) => {
+        const { left, top, width } = b.getBoundingClientRect();
+        return { action: PADS[i].action, off: Math.hypot(e.clientX - left - width / 2, e.clientY - top - width / 2) - width / 2 };
+      })
+      .reduce((a, b) => (b.off < a.off ? b : a));
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const { action, off } = nearest(e);
+    put(e.pointerId, off < NEAR ? action : null);
+  };
+  const move = (e: PointerEvent) => {
+    const on = fingers.current.get(e.pointerId);
+    if (on === undefined) return;
+    const { action, off } = nearest(e);
+    if (off < 0) put(e.pointerId, action);
+    // Off all of them, or over the gap: it is still on the last one, until it is well away.
+    else if (on && off > STRAY) put(e.pointerId, null);
+  };
+  const up = (e: PointerEvent) => {
+    if (!fingers.current.has(e.pointerId)) return;
+    put(e.pointerId, null);
+    fingers.current.delete(e.pointerId);
+  };
+
+  // Put away with a thumb still on it, there is nobody left to hear the thumb come up.
+  useEffect(
+    () => () => {
+      for (const { action } of PADS) if (input.touch[action]) input.press(action, false);
+    },
+    [input]
+  );
+
+  return (
+    <div
+      ref={area}
+      className="buttons"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onLostPointerCapture={up}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {PADS.map(({ action, name, card, sign, scratches }, i) => (
+        <button key={action} className={`pad-${action} ${held.includes(action) ? "held" : ""}`} aria-label={name}>
+          <svg viewBox="-50 -50 100 100" aria-hidden="true">
+            <path className="scratches" d={scratches} />
+            <path className="shadow" d={card} />
+            <path className="thick" d={card} />
+            <path className="face" d={card} />
+            <path className="hatch" d={HATCH[i]} />
+            <path className="sign shadow" d={sign} />
+            <path className="sign" d={sign} />
+            <path className="specks" d={SPECKS[i]} />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+
+
+● ./src/app/touch/PauseButton.tsx
+────────────────────────────────────────────────────
+import { shape } from "./cut";
+
+const BARS =
+  shape(
+    [
+      [-10, -11],
+      [-3, -12],
+      [-3, 11],
+      [-9, 12],
+    ],
+    2,
+    0.5
+  ) +
+  shape(
+    [
+      [3, -11],
+      [10, -12],
+      [9, 11],
+      [4, 12],
+    ],
+    6,
+    0.5
+  );
+
+/** Two strips of card. */
+export function PauseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="pause-button" aria-label="Pause" onClick={onClick}>
+      <svg viewBox="-24 -24 48 48" aria-hidden="true">
+        <path className="shadow" d={BARS} />
+        <path className="thick" d={BARS} />
+        <path className="face" d={BARS} />
+      </svg>
+    </button>
+  );
+}
+
+
+
+● ./src/app/touch/Stick.tsx
+────────────────────────────────────────────────────
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import type { Input } from "@/game/player/input";
+import type { Action } from "@/game/save";
+import { round, shape } from "./cut";
+
+const DEAD = 14;
+/** How far the card slides from the middle. */
+const SLIDE = 42;
+/** A thumb that goes farther than this takes the whole thing along, so that turning round is never far. */
+const LEASH = 64;
+
+const WELL = round(60, 12, 19);
+const CARD = shape(
+  [
+    [-25, -26],
+    [26, -25],
+    [25, 26],
+    [-26, 25],
+  ],
+  7
+);
+/** You are folded once, corner to corner, and so is this. */
+const FOLD = shape(
+  [
+    [26, -25],
+    [25, 26],
+    [-26, 25],
+  ],
+  7
+);
+const MARK = shape(
+  [
+    [0, -56],
+    [13, -43],
+    [-12, -42],
+  ],
+  5,
+  0.6
+);
+const WAYS = [
+  ["up", 0],
+  ["right", 90],
+  ["down", 180],
+  ["left", 270],
+] as const satisfies readonly (readonly [Action, number])[];
+
+interface Thumb {
+  finger: number;
+  /** The middle, and how far the thumb is from it. */
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+
+/** Left thumb: a square of card in a shallow well, which is wherever the thumb comes down. */
+export function Stick({ input }: { input: Input }) {
+  const thumb = useRef<Thumb | null>(null);
+  const [shown, setShown] = useState<Thumb | null>(null);
+
+  const steer = (dx: number, dy: number) => {
+    const set = (a: Action, on: boolean) => {
+      if (input.touch[a] !== on) input.press(a, on);
+    };
+    const flat = Math.abs(dx) > Math.abs(dy) * 0.45;
+    set("left", flat && dx < -DEAD);
+    set("right", flat && dx > DEAD);
+    set("up", dy < -DEAD * 1.8);
+    set("down", dy > DEAD * 1.8);
+  };
+  const put = (t: Thumb | null) => {
+    thumb.current = t;
+    steer(t?.dx ?? 0, t?.dy ?? 0);
+    setShown(t);
+  };
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    put({ finger: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+  };
+  const move = (e: PointerEvent) => {
+    const t = thumb.current;
+    if (t?.finger !== e.pointerId) return;
+    const [dx, dy] = [e.clientX - t.x, e.clientY - t.y];
+    const k = Math.min(1, LEASH / (Math.hypot(dx, dy) || 1));
+    put({ ...t, x: e.clientX - dx * k, y: e.clientY - dy * k, dx: dx * k, dy: dy * k });
+  };
+  const up = (e: PointerEvent) => {
+    if (thumb.current?.finger === e.pointerId) put(null);
+  };
+
+  // Put away with a thumb still on it, there is nobody left to hear the thumb come up.
+  useEffect(
+    () => () => {
+      for (const [a] of WAYS) if (input.touch[a]) input.press(a, false);
+    },
+    [input]
+  );
+
+  const found = input.used.has("left") || input.used.has("right");
+  return (
+    <div className="stick" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}>
+      {shown ? <Well {...shown} input={input} /> : !found && <Well dx={0} dy={0} input={input} />}
+    </div>
+  );
+}
+
+/** Where the thumb is; or, for somebody who hasn't used it yet, where it would like one. */
+function Well({ x, y, dx, dy, input }: { x?: number; y?: number; dx: number; dy: number; input: Input }) {
+  const k = Math.min(1, SLIDE / (Math.hypot(dx, dy) || 1));
+  const slide = `translate(${dx * k}px, ${dy * k}px)`;
+  return (
+    <svg className={x === undefined ? "resting" : ""} style={{ left: x, top: y }} viewBox="-60 -60 120 120" aria-hidden="true">
+      <path className="well" d={WELL} />
+      <path className="bottom" d={WELL} />
+      {WAYS.map(([a, turn]) => (
+        <g key={a} transform={`rotate(${turn})`}>
+          <path className={`mark ${x !== undefined && input.touch[a] ? "on" : ""}`} d={MARK} />
+        </g>
+      ))}
+      <g style={{ transform: `${slide} rotate(${dx * k * 0.2}deg)` }}>
+        <path className="shadow" d={CARD} />
+        <path className="thick" d={CARD} />
+        <path className="face" d={CARD} />
+        <path className="fold" d={FOLD} />
+      </g>
+    </svg>
+  );
+}
+
+
+
+● ./src/app/touch/cut.ts
+────────────────────────────────────────────────────
+import { TAU } from "@/engine/math";
+import { hash, wander } from "@/engine/noise";
+
+/**
+ * What lies under your thumbs, cut out of card with a pair of scissors. Everything is worked out once, about a middle
+ * at 0, 0, and given back as the `d` of an SVG path.
+ */
+
+type Pt = readonly [x: number, y: number];
+
+const path = (pts: readonly Pt[]): string => `M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
+
+/** Round, the way scissors do it: a lot of short straight cuts, no two as long as each other. */
+export function round(r: number, seed: number, cuts = 17): string {
+  return path(
+    Array.from({ length: cuts }, (_, i): Pt => {
+      const a = ((i + (hash(seed + i) - 0.5) * 0.5) / cuts) * TAU;
+      const q = r * (1 - hash(seed * 3 + i * 7) * 0.055);
+      return [Math.cos(a) * q, Math.sin(a) * q];
+    })
+  );
+}
+
+/** From corner to corner, not quite straight. */
+export function shape(corners: readonly Pt[], seed: number, amp = 0.9): string {
+  return path(
+    corners.flatMap(([x, y], i): Pt[] => {
+      const [u, v] = corners[(i + 1) % corners.length];
+      const len = Math.hypot(u - x, v - y) || 1;
+      const n = Math.max(1, Math.round(len / 9));
+      return Array.from({ length: n }, (_, j) => {
+        const o = j ? wander(seed * 13.7 + i * 5.3 + j) * amp : 0;
+        return [x + ((u - x) * j) / n - ((v - y) / len) * o, y + ((v - y) * j) / n + ((u - x) / len) * o];
+      });
+    })
+  );
+}
+
+/** Your blade when you swing it: thin where it has been and full where it is going. See `slash` in art/characters/player.ts. */
+export function crescent(x: number, y: number, r: number, thick: number, tail: number, head: number): string {
+  const N = 14;
+  const at = (i: number, q: number): Pt => {
+    const a = tail + ((head - tail) * i) / N;
+    return [x + Math.cos(a) * q, y + Math.sin(a) * q];
+  };
+  const width = (u: number) => thick * Math.sin(u ** 1.25 * 0.95 * Math.PI);
+  const steps = Array.from({ length: N + 1 }, (_, i) => i);
+  return path([
+    ...steps.map((i) => at(i, r + wander(i * 0.8 + 5) * 0.4)),
+    ...steps.reverse().map((i) => at(i, r - width(i / N) + wander(i * 0.9 + 31) * 0.5)),
+  ]);
+}
+
+/** Scratches that fly out all round the edge, for when it is pushed into the page. */
+export function scratches(r: number, long: number, seed: number, n = 12): string {
+  return Array.from({ length: n }, (_, i) => {
+    const a = ((i + hash(seed + i) * 0.5) / n) * TAU;
+    const wide = 3.4 + hash(seed + i * 5) * 2;
+    const far = r + long * (0.45 + hash(seed + i * 3) * 0.55);
+    const p = (q: number, w: number): Pt => [Math.cos(a) * q - Math.sin(a) * w, Math.sin(a) * q + Math.cos(a) * w];
+    return path([p(r, -wide / 2), p(far, -wide * 0.35), p(far - 1, wide * 0.3), p(r + 1, wide / 2)]);
+  }).join("");
+}
+
+/** Strokes of the gouge along the side away from the light. */
+export function hatch(r: number, seed: number, n = 13): string {
+  return Array.from({ length: n }, (_, i) => {
+    const a = (-0.12 + (i / (n - 1)) * 0.6) * Math.PI;
+    const long = r * (0.12 + hash(seed + i) * 0.24);
+    const [x, y] = [Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93];
+    return path([
+      [x, y],
+      [x - long * 0.75, y - long * 0.66],
+      [x - 1.3, y + 1.4],
+    ]);
+  }).join("");
+}
+
+/** Where the ink didn't take. */
+export function specks(r: number, seed: number, n = 16): string {
+  return Array.from({ length: n }, (_, i) => {
+    const a = hash(seed + i * 2) * TAU;
+    const q = Math.sqrt(hash(seed + i * 3)) * r;
+    const big = 0.5 + hash(seed + i * 11) ** 3 * 1.3;
+    const [x, y] = [Math.cos(a) * q, Math.sin(a) * q];
+    return path([
+      [x - big, y],
+      [x + big * 0.3, y - big * 0.8],
+      [x + big * 1.4, y + big * 0.2],
+      [x, y + big * 0.7],
+    ]);
+  }).join("");
 }
 
 
@@ -9612,26 +11103,52 @@ import { clamp } from "@/engine/math";
 import { FIGHTS } from "@/game/world/fights";
 import type { Game } from "@/game/game";
 import { BONE, RED, css, mix } from "@/game/palette";
-import { L, R } from "@/game/tuning";
+import { LANE_W, SIZE, laneX } from "@/game/tuning";
 import { square } from "@/art/characters/player";
 
-/** In the wall above the window: your four edges, and the four sides of the world. No words. */
+/**
+ * Hung from the top of the frame: your four edges, what he has left, and the four sides of the world, in that order of
+ * how much they matter. Their tops are on one line, and the outer two are as far in as they are down,
+ * which keeps them on the board and off whatever comes down the outer lanes. No words.
+ */
 export function hud(ctx: Ctx, g: Game): void {
   if (g.scene === "ending" || g.scene === "home" || g.scene === "done" || (g.scene === "intro" && g.backdrop.wipe)) return;
+  yours(ctx, g);
+  world(ctx, g);
+  if (g.scene === "fight" && !g.road) health(ctx, g);
+}
+
+/** What everything here hangs by. */
+const threadColour = (g: Game) => css(mix(g.backdrop.wall, g.backdrop.theme.text, 0.5));
+
+/** Down on a thread from out of sight, so that the middle of something `size` across is where we are drawing. */
+function hang(ctx: Ctx, g: Game, x: number, size: number): void {
+  const { glass } = g.speech;
+  const wide = glass.atLeast(1.5, 0.8);
+  ctx.translate(x, glass.margin + size / 2);
+  ctx.fillStyle = threadColour(g);
+  ctx.fillRect(-wide / 2, -glass.margin - size / 2 - 30, wide, glass.margin + 32);
+}
+
+/** The most important thing on the page after the two of you. */
+function yours(ctx: Ctx, g: Game): void {
   const { player: p } = g;
   const { theme: th } = g.backdrop;
+  const { health: size, margin } = g.speech.glass;
   ctx.save();
-  ctx.translate(L + 13, 20);
-  // On a nail and a thread, like the rest of it.
-  const string = css(mix(g.backdrop.wall, th.text, 0.5));
-  ctx.fillStyle = string;
-  ctx.fillRect(-0.75, -24, 1.5, 14);
+  hang(ctx, g, margin + size / 2, size);
   ctx.rotate(p.invuln > 0.6 && p.invuln < 9 ? Math.sin(g.time * 22) * 0.16 : Math.sin(g.time * 1.1) * 0.02);
-  square(ctx, p.edges, p.mend, th.player, th.playerEdge, 24);
+  square(ctx, p.edges, p.mend, th.player, th.playerEdge, size);
   ctx.restore();
+}
 
-  // The map is a square: up, right, down and home. You start at the bottom left of it.
-  const h = 11;
+/** The map is a square: up, right, down and home. You start at the bottom left of it. */
+function world(ctx: Ctx, g: Game): void {
+  const { theme: th } = g.backdrop;
+  const { glass } = g.speech;
+  const size = glass.atLeast(20, 14);
+  const line = size * 0.12;
+  const h = (size - line) / 2;
   const at = (lap: number): [number, number] => {
     const side = Math.min(3, Math.floor(lap));
     const t = lap - side;
@@ -9645,29 +11162,29 @@ export function hud(ctx: Ctx, g: Game): void {
     )[side];
   };
   ctx.save();
-  ctx.translate(R - 13, 20);
-  ctx.fillStyle = string;
-  ctx.fillRect(-0.75, -24, 1.5, 14);
-  ctx.lineWidth = 3;
+  hang(ctx, g, SIZE - glass.margin - size / 2, size);
+  ctx.lineWidth = line;
   ctx.lineCap = "square";
-  ctx.strokeStyle = css(mix(g.backdrop.wall, th.text, 0.22));
+  ctx.strokeStyle = css(mix(g.backdrop.wall, th.text, 0.25));
   ctx.strokeRect(-h, -h, h * 2, h * 2);
-  ctx.strokeStyle = css(th.text);
+  ctx.strokeStyle = css(mix(g.backdrop.wall, th.text, 0.75));
   ctx.beginPath();
   ctx.moveTo(-h, h);
   for (let i = 1; i <= g.lap; i++) ctx.lineTo(...at(i));
   const [x, y] = at(g.lap);
   ctx.lineTo(x, y);
   ctx.stroke();
+  const dot = size * 0.4;
   ctx.fillStyle = css(th.player);
-  ctx.fillRect(x - 5, y - 5, 10, 10);
+  ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
   ctx.restore();
-
-  if (g.scene === "fight" && !g.road) health(ctx, g);
 }
 
 /** Seconds a piece of it takes to come down. */
 const DROP = 1;
+/** They fill the middle four lanes of the window, from the edge of one to the edge of another. */
+const FROM = laneX(2);
+const WIDE = LANE_W * 4;
 
 /**
  * What he has left, in as many pieces as he has shields. They hang from the top of the frame like everything else,
@@ -9677,14 +11194,17 @@ function health(ctx: Ctx, g: Game): void {
   const { theme: th } = g.backdrop;
   const { bars } = FIGHTS[g.fight];
   const { hue } = g.melody.ward;
-  const gap = 12;
-  const w = (400 - gap * (bars - 1)) / bars;
-  const h = 14;
+  const { glass } = g.speech;
+  const gap = glass.atLeast(12, 8);
+  const w = (WIDE - gap * (bars - 1)) / bars;
+  const h = glass.bar;
+  const middle = glass.margin + h / 2;
+  const wide = glass.atLeast(1.5, 0.8);
   const per = g.duel.hpMax / bars;
   const solid = g.shield.exposed ? 0 : g.shield.solid;
   const lost = g.duel.snapped < DROP ? Math.ceil(g.duel.hp / per - 0.01) : -1;
   const knock = Math.exp(-g.duel.snapped * 3.2) * Math.sin(g.duel.snapped * 21);
-  const thread = css(mix(g.backdrop.wall, th.text, 0.5));
+  const thread = threadColour(g);
   const shape = (a: number, b: number) => {
     // Cut on the slant, like the ends of a ribbon.
     ctx.beginPath();
@@ -9695,20 +11215,20 @@ function health(ctx: Ctx, g: Game): void {
     ctx.closePath();
   };
   for (let i = 0; i < bars; i++) {
-    const x = 300 + i * (w + gap);
+    const x = FROM + i * (w + gap);
     const [now, was] = [g.duel.hp, g.duel.hpWas].map((v) => clamp((v - i * per) / per));
     if (i === lost) {
-      half(ctx, x, w, h, g.duel.snapped, -1);
-      half(ctx, x, w, h, g.duel.snapped, 1);
+      half(ctx, x, middle, w, h, g.duel.snapped, -1);
+      half(ctx, x, middle, w, h, g.duel.snapped, 1);
     }
     const near = lost < 0 ? 0 : knock * Math.sign(i - lost || 1);
     ctx.save();
-    ctx.translate(x, 21 + Math.abs(near) * 3);
+    ctx.translate(x, middle + Math.abs(near) * 3);
     ctx.rotate(near * 0.05);
     ctx.fillStyle = thread;
     // Where it was, the threads are still up there.
-    const cut = i > lost && now <= 0 ? 7 : 30;
-    for (const u of [0.12, 0.88]) ctx.fillRect(u * w - 0.75, -30, 1.5, cut + 4);
+    const long = middle - (i > lost && now <= 0 ? glass.margin * 0.6 : 0);
+    for (const u of [0.12, 0.88]) ctx.fillRect(u * w - wide / 2, -middle - 10, wide, long + 10);
     if (now > 0) {
       shape(0, 1);
       ink(ctx, mix(g.backdrop.wall, th.text, 0.16), 0.3);
@@ -9729,12 +11249,12 @@ function health(ctx: Ctx, g: Game): void {
 }
 
 /** One end of a piece that has broken, on its way down past the window. */
-function half(ctx: Ctx, x: number, w: number, h: number, t: number, side: number): void {
+function half(ctx: Ctx, x: number, y0: number, w: number, h: number, t: number, side: number): void {
   // It takes a moment to notice.
   const fall = Math.max(0, t - 0.05 - (side > 0 ? 0.05 : 0));
   const k = clamp((DROP - t) / 0.25);
   ctx.save();
-  ctx.translate(x + w * (0.5 + side * 0.25) + side * 26 * fall, 21 + 640 * fall * fall);
+  ctx.translate(x + w * (0.5 + side * 0.25) + side * 26 * fall, y0 + 640 * fall * fall);
   ctx.rotate(side * (0.12 * Math.min(1, fall * 12) + 1.5 * fall));
   ctx.scale(k, k);
   const e = -side * w * 0.25;
@@ -9848,14 +11368,15 @@ let label: Label | null = null;
 
 /** A torn strip with the letters set on it by hand, one at a time, and none of them quite level. */
 function make(w: Word, scale: number): Label {
-  const font = `${w.title ? 700 : 500} ${w.size}px ${FONT}`;
+  const { size } = w.shown;
+  const font = `${w.title ? 700 : 500} ${size}px ${FONT}`;
   const [, probe] = newCanvas(4, 4);
   probe.font = font;
-  const wide = w.title ? w.size * 0.13 : w.size * 0.012;
+  const wide = w.title ? size * 0.13 : size * 0.012;
   // Whole words at a time to begin with, so that pairs of letters sit together as they should.
   const at = [...w.text].map((c, i) => ({ c, x: probe.measureText(w.text.slice(0, i + 1)).width - probe.measureText(c).width + i * wide }));
   const long = probe.measureText(w.text).width + (at.length - 1) * wide;
-  const [pw, ph] = [long + w.size * 1.15, w.size * (w.title ? 1.42 : 1.5)];
+  const [pw, ph] = [long + size * 1.15, size * (w.title ? 1.42 : 1.5)];
   const [bw, bh] = [pw + 30, ph + 34];
   const [pic, q] = newCanvas(bw * scale, bh * scale);
   q.scale(scale, scale);
@@ -9899,7 +11420,7 @@ function make(w: Word, scale: number): Label {
   q.textAlign = "left";
   for (const [i, { c, x: cx }] of at.entries()) {
     q.save();
-    q.translate(cx - long / 2, w.size * (w.title ? 0.0 : 0.05) + wander(seed + i * 1.7) * w.size * 0.028);
+    q.translate(cx - long / 2, size * (w.title ? 0.0 : 0.05) + wander(seed + i * 1.7) * size * 0.028);
     q.rotate(wander(seed * 3 + i * 2.9) * 0.022);
     q.fillStyle = css(INK);
     q.fillText(c, 0, 0);
@@ -9932,10 +11453,11 @@ export function word(ctx: Ctx, g: Game): void {
   const u = clamp(w.t / 0.3);
   const drop = 1 - easeOut(u) - 0.09 * Math.sin(u * Math.PI) * (u > 0.4 ? 1 : 0);
   const gone = clamp((w.t - w.life + 0.22) / 0.22);
-  const y = w.y - (w.y + ph) * (drop + gone * gone) - (w.y - T + ph * 0.2) * w.up;
+  const at = w.shown;
+  const y = at.y - (at.y + ph) * (drop + gone * gone) - (at.y - T + ph * 0.2) * at.up;
   // It swings from the top of the window, so it goes along as well as round.
   ctx.save();
-  ctx.translate(w.x + w.a * (y - T) * 0.4, y);
+  ctx.translate(at.x + w.a * (y - T) * 0.4, y);
   ctx.rotate(w.a * 0.42);
   const ends = [-1, 1].map((d): [number, number] => [d * (pw / 2 - 13), -ph / 2 + 9]);
   const up = y - T + 14;
@@ -27124,6 +28646,61 @@ export class Game {
 
 
 
+● ./src/game/glass.ts
+────────────────────────────────────────────────────
+import { SIZE } from "./tuning";
+
+/**
+ * How large the picture is on the glass. The world is as many units across on a phone as on a wall, so whatever has to
+ * be read off it (what you have left, what he has left, what he says) asks here how large it should be.
+ * Nothing that decides what happens may ask: that has to be the same on everybody's screen.
+ */
+export class Glass {
+  /** Units to a pixel: about 1 on a desk, more than 2 on a phone. */
+  private unit = 1;
+
+  /** The picture is this many pixels wide, as the page counts them. */
+  fit(width: number): void {
+    // While the page is being put together it may have no width at all.
+    this.unit = SIZE / Math.max(280, width);
+  }
+
+  /** So many units, unless that comes out under so many pixels. */
+  atLeast(units: number, pixels: number): number {
+    return Math.max(units, pixels * this.unit);
+  }
+
+  /** From the edge of the frame to whatever hangs there: the same all round. */
+  get margin(): number {
+    return this.atLeast(8, 6);
+  }
+
+  /** How large your square is, and how thick his bars are. Yours is what matters. */
+  get health(): number {
+    return this.atLeast(28, 24);
+  }
+  get bar(): number {
+    return this.atLeast(14, 8);
+  }
+
+  /** Down here is out from under his bars. */
+  get under(): number {
+    return this.margin * 2 + this.bar;
+  }
+
+  /** And this far from the middle, to either side, is in from your square. */
+  get beside(): number {
+    return SIZE / 2 - this.margin * 2 - this.health;
+  }
+
+  /** Is a strip that goes this far to either side of the middle, with its top that far down, clear of your square? */
+  clears(half: number, top: number): boolean {
+    return half <= this.beside || top >= this.margin * 2 + this.health;
+  }
+}
+
+
+
 ● ./src/game/king/attacks/attack.ts
 ────────────────────────────────────────────────────
 import type { Script } from "@/engine/script";
@@ -32571,13 +34148,34 @@ import { DT } from "@/engine/time";
 import { FIGHTS } from "@/game/world/fights";
 import { MUTTERS, type Mutter } from "@/game/story/words";
 import type { Game } from "./game";
+import { Glass } from "./glass";
+import { L, R } from "./tuning";
 
-/** Something somebody is saying: a strip of paper with it on, on two threads. */
-export interface Word {
-  text: string;
+/** Half of the width there is to hang things in, and half of what a strip is wider than the words on it. */
+const HALF = (R - L) / 2 - 20;
+const ENDS = 36;
+/** Half of how wide a letter is, on the whole, for its height. */
+const LETTER = 0.25;
+/** On the glass, nothing he says is smaller than this, in pixels. */
+const READABLE = 15;
+
+/** Where a strip is, how tall its letters are, and half of how much room it takes up. */
+interface Strip {
   x: number;
   y: number;
   size: number;
+  hw: number;
+  hh: number;
+  /** Pulled up out of somebody's way, 0 to 1. */
+  up: number;
+}
+
+/**
+ * Something somebody is saying: a strip of paper with it on, on two threads. He flies round his own words, and how long
+ * they stay depends on who is behind them, so this is the same on every screen. Only `shown` goes by how large the picture is.
+ */
+export interface Word extends Strip {
+  text: string;
   t: number;
   life: number;
   /** Display lettering for the king's name; otherwise it is speech. */
@@ -32585,17 +34183,16 @@ export interface Word {
   /** How far it has swung, and how fast. */
   a: number;
   av: number;
-  /** Half of how much room it takes up. */
-  hw: number;
-  hh: number;
-  /** Pulled up out of somebody's way, 0 to 1; and how long it has been, in all. */
-  up: number;
+  /** How long it has been pulled up, in all. */
   late: number;
+  /** The same, as it is drawn: larger on a small picture, and hung where there is room for that. Nothing else may look. */
+  shown: Strip;
 }
 
 /** What he says, where there is room to hang it, and what he mutters when he gets a moment. One thing at a time. */
 export class Speech {
   word: Word | null = null;
+  readonly glass = new Glass();
   /** What he would like to say under his breath, and for how long he will go on wanting to. */
   private owed: { key: Mutter; t: number } | null = null;
   /** What he has had his turn at. */
@@ -32617,7 +34214,15 @@ export class Speech {
   say(text: string, life = 2.2, size = 48, y = 230, title = false): void {
     const { scene } = this.g;
     this.word = this.strip(text, 500, y, size, life, (Math.random() < 0.5 ? -1 : 1) * 0.35, title);
-    if (!title && scene !== "ending" && scene !== "home") this.findRoom(this.word);
+    // His name, and everything from the ending on, are as they are.
+    if (!title && scene !== "ending" && scene !== "home") {
+      const shown = this.enlarged(this.word);
+      const { hw, hh } = shown;
+      const { glass } = this;
+      [shown.x, shown.y] = this.findRoom(shown, glass.under + hh, (x, y) => glass.clears(Math.abs(x - 500) + hw, y - hh));
+      [this.word.x, this.word.y] = this.findRoom(this.word);
+      this.word.shown = shown;
+    }
     this.silent = 0;
   }
 
@@ -32632,7 +34237,15 @@ export class Speech {
   }
 
   private strip(text: string, x: number, y: number, size: number, life: number, av: number, title = false): Word {
-    return { text, x, y, size, t: 0, life, title, a: 0, av, hw: text.length * size * 0.25 + 36, hh: size * 0.75, up: 0, late: 0 };
+    const at = { x, y, size, hw: text.length * size * LETTER + ENDS, hh: size * 0.75, up: 0 };
+    return { ...at, text, t: 0, life, title, a: 0, av, late: 0, shown: at };
+  }
+
+  /** Large enough to read on this picture, as long as it isn't then too long for the window. */
+  private enlarged({ text, x, y, size, hh }: Word): Strip {
+    const most = (HALF - ENDS) / (text.length * LETTER);
+    const to = Math.max(size, Math.min(this.glass.atLeast(size, READABLE), most));
+    return { x, y, size: to, hw: text.length * to * LETTER + ENDS, hh: (hh * to) / size, up: 0 };
   }
 
   private swing(w: Word): void {
@@ -32640,16 +34253,20 @@ export class Speech {
     const [blow] = wind.at(w.x + cam.x, w.y + cam.y);
     w.av += (-26 * w.a - 1.6 * w.av - blow * 0.0011) * DT;
     w.a += w.av * DT;
-    const inTheWay = !w.title && this.crowding(w);
-    w.up += ((inTheWay ? 1 : 0) - w.up) * (1 - Math.exp(-(inTheWay ? 20 : 7) * DT));
+    if (!w.title) for (const q of [w, w.shown]) this.makeWay(q);
     // Nobody can read it up there, so that time doesn't count. Within reason.
     if (w.up > 0.4 && w.late < 2.5) w.late += DT;
     else w.t += DT;
     if (w.t > w.life) this.word = null;
   }
 
+  private makeWay(w: Strip): void {
+    const inTheWay = this.crowding(w);
+    w.up += ((inTheWay ? 1 : 0) - w.up) * (1 - Math.exp(-(inTheWay ? 20 : 7) * DT));
+  }
+
   /** Is anything behind it that somebody would want to see? */
-  private crowding(w: Word): boolean {
+  private crowding(w: Strip): boolean {
     const { cam, player: p, king, scene, shots } = this.g;
     if (scene !== "fight" && scene !== "road") return false;
     const over = (x: number, y: number, r: number) => Math.abs(x - cam.x - w.x) < w.hw + r && Math.abs(y - cam.y - w.y) < w.hh + r;
@@ -32657,8 +34274,8 @@ export class Speech {
     return scene === "fight" && ((!king.drifting && over(king.x, king.y, king.r)) || shots.some((s) => over(s.x, s.y, 24)));
   }
 
-  /** Nothing he says is worth covering a bell for, or a thorn, or you, or himself. Hang it where there is a space. */
-  private findRoom(w: Word): void {
+  /** Nothing he says is worth covering a bell for, or a thorn, or you, or himself. Hang it where there is a space, no higher than `top`. */
+  private findRoom(w: Strip, top = 0, allowed: (x: number, y: number) => boolean = () => true): [number, number] {
     const { cam, player: p, king, road, arena, workshop, fight } = this.g;
     // On a road the window is about to move.
     const at = road ? cam.aim(road.plan.rests[road.leg - 1] ?? road.plan.from) : cam;
@@ -32680,11 +34297,21 @@ export class Speech {
       things.reduce((s, q) => s + Math.max(0, hw + q.w - Math.abs(q.x - at.x - x)) * Math.max(0, hh + q.h - Math.abs(q.y - at.y - y)), 0) +
       Math.abs(y - w.y) * 2 +
       Math.abs(x - 500);
-    const side = Math.max(0, 440 - hw);
+    const side = Math.max(0, HALF - hw);
     const places = [w.y, 104, 160, 330, 430, ...(road ? [540, 640, 800] : [])].flatMap((y) =>
-      [0, -side / 2, side / 2, -side, side].map((d) => [500 + d, y] as const)
+      [0, -side / 2, side / 2, -side, side].map((d): [number, number] => [500 + d, Math.max(top, y)])
     );
-    [w.x, w.y] = places.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    return places.filter(([x, y]) => allowed(x, y)).reduce((a, b) => (cost(b) < cost(a) ? b : a));
+  }
+
+  /** Up over his head, or as near to that as it will go without running into your square. */
+  private overhead(w: Word): Strip {
+    const { glass } = this;
+    const shown = this.enlarged(w);
+    const side = Math.max(0, Math.min(HALF, glass.beside) - shown.hw);
+    shown.x = Math.max(500 - side, Math.min(500 + side, w.x));
+    shown.y = Math.max(w.y, glass.under + shown.hh);
+    return shown;
   }
 
   /** He only does it with his shield up, nothing planned, and nobody else talking. After three fights he has stopped. */
@@ -32718,6 +34345,7 @@ export class Speech {
     this.word = this.strip(MUTTERS[owed.key], g.road ? 500 : Math.max(230, Math.min(770, king.toX)), 82, 30, 2.4, 0.3);
     // A shade flatter than its size would make it: he keeps clear of these, and this is where he is used to them.
     this.word.hh = 22;
+    this.word.shown = this.overhead(this.word);
   }
 }
 
@@ -37982,7 +39610,7 @@ export class Wind {
 ────────────────────────────────────────────────────
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/jost";
-import "@/app/styles.css";
+import "@/app/styles/styles.css";
 import { App } from "@/app/App";
 
 createRoot(document.getElementById("root")!).render(<App />);

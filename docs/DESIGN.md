@@ -155,7 +155,7 @@ Aphelion has five points, then seven, then eleven, and is vain about it. An aphe
 - And then the six squares lie down in a cross, and fold up into a box. It is big enough for two. That is all the name of the game ever meant. (The ending itself hasn't changed by a word or a moment. This comes after it, and can be skipped once you have seen it.)
 - After that, the thing in the O of the title has a face, and he greets you as someone he has met. *Once more, then?* He keeps count of how often, and says something else each time.
 
-Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he keeps out from behind it, and if you come its way it is pulled up until you have gone. He never says what to do. Now and then, with nothing planned, he mutters: when he misses, when you stand too long. There are six of those, never twice in a run, and none after the third fight: by then his saying nothing is worse. Every line is in [words.ts](../src/game/story/words.ts).
+Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he flies round it, and if you come its way it is pulled up until you have gone. He never says what to do. Now and then, with nothing planned, he mutters: when he misses, when you stand too long. There are six of those, never twice in a run, and none after the third fight: by then his saying nothing is worse. Every line is in [words.ts](../src/game/story/words.ts).
 
 ## His attacks
 
@@ -379,7 +379,7 @@ The distances don't change with the size of the window. A smaller window takes t
 
 Whatever can be done in one can be done in all of them.
 
-**7. Big enough to hit, big enough to read.** Anything you tap is at least 48 across, counting the empty space round it that also answers, and 8 from the next; what your thumbs live on is a good deal bigger. Google asks for 48, Apple and Microsoft for 44. Words are 16 or more, and never under 14. That goes for the ones painted in the picture too: on a phone the picture is a third of the size, so what has to be read in it is drawn larger. (Apple: never under 11 on a phone, and text in a game should be as easy to read as text anywhere.) Words and what they are on differ by at least 4.5 to 1.
+**7. Big enough to hit, big enough to read.** Anything you tap is at least 48 across, counting the empty space round it that also answers, and 8 from the next; what your thumbs live on is a good deal bigger. Google asks for 48, Apple and Microsoft for 44. Words are 16 or more, and never under 14. That goes for the ones painted in the picture too: on a phone the picture is a third of the size, so what has to be read in it has a least size on the glass as well as a size in the picture: 24 for your health, 15 for a mutter. They don't all grow alike. Your health grows most and the map least, because what you care about is what you want to see better. (Apple: never under 11 on a phone, text in a game should be as easy to read as text anywhere, and not everything is equally important when things get bigger.) Words and what they are on differ by at least 4.5 to 1.
 
 **8. Thumbs.** From [Apple, on game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls):
 - The stick is wherever the thumb comes down, in as large an area as there is.
@@ -438,6 +438,8 @@ src/game/game.ts       the parts, the order they go in every tick, and which sce
 src/game/tuning.ts     every number that shapes the feel
 src/game/duel.ts       you and him: what he has left, and what happens when a piece of him goes
 src/game/road.ts       the way from one corner to the next, while you are on it
+src/game/glass.ts      how large the picture is on the glass, and so how large its words and your health are drawn.
+                       Only for drawing: nothing that happens in the game may ask
 src/game/clock.ts      stopping dead on a blow, and time running slow after a big one
 src/game/falls.ts      coming apart, being put back, and what you are let off
 src/game/speech.ts     his words, and where on the screen there is room for them
