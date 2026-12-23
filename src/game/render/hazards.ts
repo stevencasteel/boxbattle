@@ -221,7 +221,7 @@ function page(ctx: Ctx, g: Game, p: Page): void {
   }
   // The card side has the bright line on it that means you can stand there; the other is red to the root.
   const lip = (up < 0 ? -1 : 1) * (h / 2 - 2);
-  ctx.fillStyle = css(mix(th.slab, th.edge, clamp(0.55 + up)));
+  ctx.fillStyle = css(mix(th.slab, th.edge, clamp(0.55 - up)));
   ctx.fillRect(from - 1, lip - 2.2, w + 2, 4.6);
   ctx.fillStyle = css(th.spike);
   ctx.fillRect(from + 4, -lip - 2, w - 8, 4);
@@ -229,7 +229,7 @@ function page(ctx: Ctx, g: Game, p: Page): void {
   // The rod it turns on, and the rings.
   const edge = left ? x0 : x1;
   const inward = left ? 1 : -1;
-  for (const d of [16, 40]) {
+  for (const d of [22, 46]) {
     ctx.beginPath();
     ctx.ellipse(edge + inward * d, y + p.dip * 0.4, 6, 17 + Math.sin(a) * 18, 0, 0, TAU);
     ctx.lineWidth = 7;

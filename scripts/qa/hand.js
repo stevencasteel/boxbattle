@@ -74,10 +74,8 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
       }
       if (p.string) {
         // It does the rest by itself. They only have to know where they are going next.
-        if (goal.string) {
-          at++;
-          next();
-        }
+        if (goal.string) at++;
+        next();
         press = null;
         jumpFor = downFor = 0;
         doubled = false;

@@ -166,10 +166,10 @@ const UP: Path = {
     { x: 430, y: -895 },
     // The same ladder, between thorns, to a door. It is higher than a bounce, so nobody hits their head on it.
     { x: 640, y: -1090 },
-    { x: 770, y: -1190 },
-    { x: 780, y: -1300 },
-    { x: 740, y: -1410 },
-    { x: 590, y: -1475 },
+    { x: 755, y: -1180 },
+    { x: 780, y: -1290 },
+    { x: 740, y: -1395 },
+    { x: 590, y: -1470 },
     { x: 430, y: -1530 },
     { x: 285, y: -1575 },
     // Every other rung is a saw, right and then left. A saw is only a bell that moves.
@@ -215,10 +215,10 @@ const UP: Path = {
     { kind: "page", x: L, y: -4220, w: 310 },
     // The biggest there is, and then a harp to go up through.
     { kind: "string", x: 330, y: -4910, x1: 550, y1: -4910, power: 1750, needs: "up6" },
-    { kind: "string", x: 330, y: -5040, x1: 670, y1: -5040, quick: true, needs: "up6" },
-    { kind: "string", x: 350, y: -5105, x1: 650, y1: -5105, quick: true, needs: "up6" },
-    { kind: "string", x: 370, y: -5170, x1: 630, y1: -5170, quick: true, needs: "up6" },
-    { kind: "string", x: 390, y: -5235, x1: 610, y1: -5235, quick: true, needs: "up6" },
+    { kind: "string", x: 320, y: -4992, x1: 680, y1: -4992, quick: true, needs: "up6", after: 0.3 },
+    { kind: "string", x: 340, y: -5031, x1: 660, y1: -5031, quick: true, needs: "up6", after: 0.42 },
+    { kind: "string", x: 360, y: -5070, x1: 640, y1: -5070, quick: true, needs: "up6", after: 0.54 },
+    { kind: "string", x: 380, y: -5109, x1: 620, y1: -5109, quick: true, needs: "up6", after: 0.66 },
   ],
   locks: [
     { ward: ward("moons", 6, "moon"), opens: "up0", at: { x: 420, y: 20 } },
@@ -306,7 +306,7 @@ const RIGHT: Path = {
     ...gate(4900, 230, 840),
     { x: 6730, y: T, w: 340, h: 320, thorns: "dlr" },
   ],
-  wheels: [{ x: 4810, y: 640, r: 32, ay: 40, w: 1.2, ph: 0 }],
+  wheels: [{ x: 4810, y: 640, r: 32, ay: 30, w: 1.2, ph: 0 }],
   hazards: [
     { kind: "string", x: 2120, y: 700, x1: 2280, y1: 800, power: 1200 },
     { kind: "string", x: 2690, y: 675, x1: 2850, y1: 775 },
@@ -351,9 +351,9 @@ const DOWN: Path = {
     { x: L, y: 2192, w: 306, h: 36, door: { when: "down0", dx: -310, dy: 0 } },
     { x: 340, y: 2180, w: 620, h: 60 },
     // Anywhere will do for the first hole. Under the second floor it matters where.
-    { x: L, y: 3480, w: 290, h: 50, thorns: "u" },
-    { x: 670, y: 3480, w: 290, h: 50, thorns: "u" },
-    { x: 600, y: 3700, w: 360, h: 60 },
+    { x: L, y: 3450, w: 290, h: 50, thorns: "u" },
+    { x: 670, y: 3450, w: 290, h: 50, thorns: "u" },
+    { x: 600, y: 3760, w: 360, h: 60 },
     // The chute.
     { x: L, y: 4220, w: 230, h: 720, thorns: "u" },
     { x: R - 230, y: 4220, w: 230, h: 720, thorns: "u" },
@@ -364,7 +364,7 @@ const DOWN: Path = {
     // Paper. You will need some help with it.
     { x: L, y: 2880, w: 920, h: 22, hits: 1, paper: true },
     { x: L, y: 3290, w: 920, h: 22, hits: 1, paper: true },
-    { x: L, y: 3700, w: 560, h: 22, hits: 1, paper: true },
+    { x: L, y: 3760, w: 560, h: 22, hits: 1, paper: true },
     { x: 270, y: 4380, w: 460, h: 34, hits: 2 },
     { x: 270, y: 4640, w: 460, h: 34, hits: 3 },
     { x: 270, y: 4900, w: 460, h: 34, hits: 2 },
@@ -374,18 +374,18 @@ const DOWN: Path = {
     { x: 440, y: 1760 - THORN, w: 110, h: THORN, way: "u" },
   ],
   wheels: [
-    { x: 600, y: 2150, r: 32, ax: 110, w: 1.3, ph: 0 },
+    { x: 590, y: 2150, r: 32, ax: 96, w: 1.3, ph: 0 },
     { x: 610, y: 4610, r: 32, ax: 84, w: 1.4, ph: 0 },
     { x: 390, y: 4870, r: 32, ax: 84, w: 1.4, ph: 2 },
   ],
   hazards: [
     { kind: "punch", x: 500, y: 2640, reach: 380, paper: 2880 },
     { kind: "punch", x: 500, y: 3050, reach: 380, paper: 3290 },
-    { kind: "punch", x: 320, y: 3460, reach: 200, paper: 3700 },
+    { kind: "punch", x: 320, y: 3520, reach: 200, paper: 3760 },
   ],
   locks: [
     { ward: ward("lanterns", 5, "lilac"), opens: "down0", at: { x: 190, y: 2210 } },
-    { ward: ward("windows", 3, "ice"), opens: "down1", at: { x: 230, y: 3900 } },
+    { ward: ward("windows", 3, "ice"), opens: "down1", at: { x: 230, y: 3950 } },
     { ward: ward("rose", 7, "rose"), opens: "down2", at: { x: 500, y: 5060 } },
     { ward: ward("blooms", 8, "sky"), opens: "down3" },
   ],
@@ -404,7 +404,7 @@ const DOWN: Path = {
   ],
   rests: [
     { x: 190, y: 2480, w: 270 },
-    { x: 240, y: 3900, w: 380, needs: "down1" },
+    { x: 240, y: 3950, w: 380, needs: "down1" },
     { x: 500, y: 5060, w: 240 },
   ],
   perches: [],

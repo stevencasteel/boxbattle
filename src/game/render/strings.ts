@@ -37,11 +37,14 @@ function trace(ctx: Ctx, s: Bowstring, late = 0): void {
 }
 
 /** A tuning peg in a cut-out bracket, leaning the way it is pulled. */
-function peg(ctx: Ctx, th: Theme, s: Bowstring, end: 0 | 1, hue: RGB): void {
+function peg(ctx: Ctx, g: Game, s: Bowstring, end: 0 | 1, hue: RGB): void {
+  const { theme: th } = g;
   const [x, y] = s.at(end);
   const wall = x < L + 90 ? -1 : x > R - 90 && x < R + 60 ? 1 : 0;
   const pull = s.on ? s.sag / 74 : s.hum * Math.exp(-4 * s.since) * Math.cos(s.since * 62) * 0.5;
-  const body = mix(th.slab, th.haze, 0.25);
+  // Pale, and with a dark line round it, like everything you can use.
+  const body = mix(th.slab, BONE, 0.5);
+  const line = css(mix(th.wall, INK, 0.3));
   ctx.save();
   ctx.translate(x, y);
   if (wall) {
@@ -55,10 +58,11 @@ function peg(ctx: Ctx, th: Theme, s: Bowstring, end: 0 | 1, hue: RGB): void {
     // Hung from somewhere out of sight, like everything else here.
     ctx.strokeStyle = css(mix(th.slab, BONE, 0.25), 0.5);
     ctx.lineWidth = 2;
+    const lean = Math.max(-16, Math.min(16, g.air.at(x, y - 50)[0] * 0.05)) + pull * (end ? 5 : -5);
     ctx.beginPath();
     for (const d of [-7, 7]) {
       ctx.moveTo(d, -8);
-      ctx.lineTo(d * 0.4, -96);
+      ctx.quadraticCurveTo(d * 0.7 + lean, -50, d * 0.4, -96);
     }
     ctx.stroke();
   }
@@ -74,10 +78,14 @@ function peg(ctx: Ctx, th: Theme, s: Bowstring, end: 0 | 1, hue: RGB): void {
   ctx.lineTo(8, 14);
   ctx.lineTo(-8, 14);
   ctx.closePath();
+  ctx.ellipse(0, 25, 15, 11, 0, 0, TAU);
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 6;
+  ctx.stroke();
   ink(ctx, body, 0.35);
   ctx.beginPath();
   ctx.ellipse(0, 25, 15, 11, 0, 0, TAU);
-  ink(ctx, mix(body, th.wall, 0.2), 0.4);
+  ink(ctx, mix(body, th.slab, 0.45), 0.4);
   over(ctx, "shade", 0.3);
   disc(ctx, 0, 0, 6);
   ink(ctx, mix(BONE, hue, 0.2), 0.2);
@@ -136,8 +144,8 @@ function one(ctx: Ctx, g: Game, s: Bowstring): void {
   ctx.strokeStyle = css(color);
   ctx.lineWidth = w;
   ctx.stroke();
-  peg(ctx, th, s, 0, hue);
-  peg(ctx, th, s, 1, hue);
+  peg(ctx, g, s, 0, hue);
+  peg(ctx, g, s, 1, hue);
   if (s.on) {
     const [x, y] = s.at(s.u, s.sag);
     halo(ctx, x, y, 60 + 50 * tight, th.lit, 0.2 + 0.4 * tight);
@@ -153,6 +161,7 @@ function one(ctx: Ctx, g: Game, s: Bowstring): void {
 
 export function strings(ctx: Ctx, g: Game, v: View): void {
   for (const s of g.hazards.strings) {
+    if (s.after > 0) continue;
     if (seen(v, s.x - 60, Math.min(s.y, s.y1) - 110, s.x1 - s.x + 120, Math.abs(s.y1 - s.y) + 220)) one(ctx, g, s);
   }
 }

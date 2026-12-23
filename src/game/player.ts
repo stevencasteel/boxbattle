@@ -132,6 +132,8 @@ export class Player {
     this.squash(0.62, 1.5);
     this.lean = Math.atan2(vx, -vy);
     if (Math.abs(vx) < 200) return;
+    // Turning over and pulled out long at once would be a shape it isn't.
+    this.squash(0.8, 1.26);
     this.face = Math.sign(vx);
     this.rollV = this.face;
     this.roll = -Math.PI * 2 * this.face;

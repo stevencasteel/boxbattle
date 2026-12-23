@@ -62,7 +62,7 @@ export interface PageDef {
 }
 
 /** How deep the thorns are, and how long it takes to turn over. */
-export const PAGE = { h: 14, thorns: 26, turn: 0.26 } as const;
+export const PAGE = { h: 18, thorns: 26, turn: 0.26 } as const;
 
 export class Page implements Hazard {
   readonly span: Box;
@@ -197,7 +197,7 @@ export class Shears implements Hazard {
   private snap(): void {
     const { g, def, at } = this;
     const [tx, ty] = this.tip(0);
-    if (!g.sees(this.span)) return;
+    this.kick = 0.55;
     g.fx.burst(tx, ty, 6, RED, 360, def.a);
     g.fx.shake(4, -Math.sin(def.a), Math.cos(def.a));
     g.air.push((at.x + tx) / 2, (at.y + ty) / 2, Math.cos(def.a) * 700, Math.sin(def.a) * 700, def.len);

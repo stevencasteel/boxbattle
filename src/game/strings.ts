@@ -20,6 +20,8 @@ export interface StringDef {
   quick?: boolean;
   /** Hangs slack until this opens. */
   needs?: string;
+  /** And this many seconds later than that. Until then it isn't there at all. */
+  after?: number;
 }
 
 export class Bowstring {
@@ -54,6 +56,8 @@ export class Bowstring {
   since = 9;
   /** 0 hanging loose, 1 pulled straight. */
   taut: number;
+  /** Seconds before it so much as appears, once it may. */
+  after: number;
 
   constructor(
     private readonly g: Game,
@@ -72,6 +76,7 @@ export class Bowstring {
     this.quick = !!def.quick;
     this.needs = def.needs ?? null;
     this.taut = this.needs ? 0 : 1;
+    this.after = def.after ?? 0;
   }
 
   get deep(): number {
@@ -110,7 +115,12 @@ export class Bowstring {
     this.cool = Math.max(0, this.cool - dt);
     if (this.taut < 1) {
       if (!this.g.arena.opened.has(this.needs!)) return;
-      if (!this.taut) this.shiver(1);
+      this.after -= dt;
+      if (this.after > 0) return;
+      if (!this.taut) {
+        this.shiver(1);
+        audio.twang(0.3, this.mid.x - this.g.cam.x);
+      }
       this.taut = Math.min(1, this.taut + dt * 7);
       return;
     }
