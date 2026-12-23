@@ -3,7 +3,7 @@ import { Arena, OPEN_FLOOR, type Bell, type Slab, type Wheel } from "./arena";
 import { audio } from "./audio";
 import { Air } from "./air";
 import { Faces } from "./faces";
-import { BIRTH, COURTS, bodies, ends, stepFoe, stings, summon, type Foe } from "./foes";
+import { BIRTH, COURTS, bodies, drop, perch, springIn, stepFoe, stings, struck, summon, type Foe } from "./foes";
 import { Hazards } from "./hazards";
 import { Kin } from "./kin";
 import { orb, point, stepShot, type Shot } from "./shots";
@@ -205,8 +205,6 @@ export class Game {
   saved = 0;
   private foeTimer = 0;
   private waveN = 0;
-  /** Seconds until each fixture is hung again. */
-  private rehang: number[] = [];
   private hold = 0;
   private rate = 1;
   private slowT = 0;
@@ -701,12 +699,11 @@ export class Game {
     ].filter((q) => q.i >= 0);
     const done = tolled.length > 0 && this.lit === n;
     // Before they are tired out by this one.
-    const give = hitKing || foes.length || wheels.length || shots.length || drum || snag ? 1 : Math.max(...bells.map((b) => this.spring(b)));
+    const give = foes.length ? Math.max(...foes.map((f) => springIn(f, dir))) : hitKing || wheels.length || shots.length || drum || snag ? 1 : Math.max(...bells.map((b) => this.spring(b)));
     this.hum();
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
     const hurts = hitKing && fighting && exposed && !this.spent;
-    const damage = flying ? 1 + (i >> 1) : 1;
     const points = shots.filter((s) => s.kind === "point");
     const main = hitKing ? king : (points[0] ?? foes[0] ?? bells[0] ?? wheels[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
     const size = hitKing ? king.r : 18;
@@ -727,20 +724,7 @@ export class Game {
       s.alive = false;
       fx.burst(s.x, s.y, 4, RED, 240, out);
     }
-    for (const f of foes) {
-      f.flash = 0.09;
-      f.sqV += dir === "side" ? -7 : 9;
-      f.vx += Math.cos(out) * 260;
-      f.vy += Math.sin(out) * 260;
-      if (f.kind === "shell" && f.mode === 0) {
-        f.mode = 1;
-        f.t = 0;
-        audio.clank();
-        continue;
-      }
-      f.hp -= damage;
-      if (f.hp <= 0) this.slay(f, out);
-    }
+    for (const f of foes) if (struck(this, f, dir, out, box)) this.slay(f, out);
     for (const b of bells) {
       b.ring = 1;
       b.av += (b.letter ? 2.6 : 0.34) * (dir === "side" ? p.face : b.x > p.x ? 1 : -1);
@@ -1077,30 +1061,22 @@ export class Game {
   /** The court comes on in acts: never the next until this one is finished with. */
   private muster(): void {
     const court = COURTS[this.act];
-    court.fixtures.forEach((call, i) => {
-      this.rehang[i] = (this.rehang[i] ?? 0) - DT;
-      if (this.rehang[i] <= 0 && !this.foes.some((f) => f.kind === call[0] && f.lane === call[1])) {
-        summon(this, call);
-        this.rehang[i] = 9;
-      }
-    });
+    if (!this.exposed) for (const b of this.arena.bells) if (b.guard && !b.going && b.born >= 1 && !b.to && !this.foes.some((f) => f.bell === b)) perch(this, b);
     this.foeTimer -= DT;
-    if (!court.waves.length || this.foeTimer > 0 || this.king.pipes.length || this.foes.some((f) => f.kind !== "plumb")) return;
+    if (!court.waves.length || this.foeTimer > 0 || this.king.pipes.length || this.foes.some((f) => f.kind !== "crane")) return;
     for (const call of court.waves[this.waveN]) summon(this, call);
-    this.waveN = this.waveN + 1 < court.waves.length ? this.waveN + 1 : court.from;
+    this.waveN = (this.waveN + 1) % court.waves.length;
     this.foeTimer = court.lull;
   }
 
-  private slay(f: Foe, out: number): void {
+  /** Not killed. Let out. */
+  slay(f: Foe, out: number): void {
     f.alive = false;
-    this.foeTimer = Math.max(this.foeTimer, COURTS[this.act]?.lull ?? 0);
+    if (f.kind !== "crane") this.foeTimer = Math.max(this.foeTimer, COURTS[this.act]?.lull ?? 0);
+    drop(f, true);
     this.kin.free(f);
-    if (f.kind === "plumb") this.rehang = this.rehang.map(() => 9);
-    for (const [x, y] of f.kind === "twins" ? ends(f) : [[f.x, f.y]]) {
-      this.fx.burst(x, y, 8, RED, 380, out, 1);
-      this.fx.chunk(x, y, out + (Math.random() - 0.5) * 0.5, 520, f.r * 1.9, f.r * 1.7, RED);
-      this.fx.ring(x, y, f.r, f.r * 2.4, RED, 5, 0.25);
-    }
+    this.fx.burst(f.x, f.y, 7, RED, 380, out, 1);
+    this.fx.ring(f.x, f.y, f.r, f.r * 2.4, RED, 5, 0.25);
   }
 
   private contacts(): void {
@@ -1136,8 +1112,9 @@ export class Game {
     this.king.recall();
   }
 
+  /** He has let go of all of them at once. */
   private clearFoes(): void {
-    for (const f of this.foes) this.fx.burst(f.x, f.y, 7, RED, 300);
+    for (const f of this.foes) this.slay(f, -Math.PI / 2);
     this.foes.length = 0;
   }
 
@@ -1400,7 +1377,6 @@ export class Game {
     this.open = this.shield = this.shields = 0;
     this.raise(EIGHT, "title", true);
     this.waveN = 0;
-    this.rehang = [];
     this.slowT = 0;
     this.chain = this.blaze = 0;
     this.run = this.deaths = this.deathsHere = this.notes = 0;
@@ -1485,7 +1461,6 @@ export class Game {
     this.king.guard();
     this.foeTimer = company;
     this.waveN = 0;
-    this.rehang = [];
     this.blaze = this.chain = this.open = this.shields = this.rested = 0;
     this.spent = false;
     const { bars, hp, wards, mood } = ACTS[this.act];
