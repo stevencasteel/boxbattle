@@ -319,7 +319,9 @@ export class King {
       }
       k.flourish();
       k.settle();
-      yield* wait(0.4);
+      // Up out of the way, to be furious in private.
+      [k.tx, k.ty] = k.haunts[Math.floor(k.g.rand() * k.haunts.length)];
+      yield* wait(1.3);
     });
   }
 
@@ -606,7 +608,14 @@ export class King {
 
   /** Off, along whatever that was. */
   private launch(a: number): void {
-    const { fx, theme } = this.g;
+    const { fx, theme, air } = this.g;
+    air.push(this.x, this.y, Math.cos(a) * 1100, Math.sin(a) * 1100, 300);
+    // Everything that isn't stuck down is left behind for a moment.
+    this.limbs.forEach((l, i) => {
+      const across = Math.sin(this.angle(i) - a);
+      l.bv += across * 9;
+      l.v -= Math.cos(this.angle(i) - a) * 3;
+    });
     const [x, y] = [this.x - Math.cos(a) * this.r * 0.6, this.y - Math.sin(a) * this.r * 0.6];
     fx.burst(x, y, 9, theme.text, 420, a + Math.PI, 0.8);
     fx.ring(this.x, this.y, this.r * 0.7, this.r * 1.7, this.g.red, 7, 0.26);
@@ -641,6 +650,11 @@ export class King {
       l.bv += (Math.random() - 0.5) * 14 * hard;
     }
     g.fx.shake(14 * hard, 0, 1);
+    // A scrap or two off him, and the air out from under.
+    for (const d of [-1, 1]) {
+      g.air.push(this.x + d * 90, this.y, d * 900 * hard, -260 * hard, 300);
+      g.fx.scrap(this.x + d * this.r * 0.6, this.y, d > 0 ? -0.7 : -2.4, 520 * hard, 9, g.red);
+    }
     g.quake(this.x, hard);
     audio.slam();
     if (g.arena.groundAt(this.x) !== null) g.dust(this.x, this.y + this.r * 0.72, Math.round(16 * hard));

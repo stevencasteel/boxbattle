@@ -12,6 +12,11 @@ export function hud(ctx: Ctx, g: Game): void {
   const { theme: th, player: p } = g;
   ctx.save();
   ctx.translate(L + 13, 20);
+  // On a nail and a thread, like the rest of it.
+  const string = css(mix(g.wall, th.text, 0.5));
+  ctx.fillStyle = string;
+  ctx.fillRect(-0.75, -24, 1.5, 14);
+  ctx.rotate(p.invuln > 0.6 && p.invuln < 9 ? Math.sin(g.time * 22) * 0.16 : Math.sin(g.time * 1.1) * 0.02);
   square(ctx, p.edges, p.mend, th.player, th.playerEdge, 24);
   ctx.restore();
 
@@ -24,6 +29,8 @@ export function hud(ctx: Ctx, g: Game): void {
   };
   ctx.save();
   ctx.translate(R - 13, 20);
+  ctx.fillStyle = string;
+  ctx.fillRect(-0.75, -24, 1.5, 14);
   ctx.lineWidth = 3;
   ctx.lineCap = "square";
   ctx.strokeStyle = css(mix(g.wall, th.text, 0.22));
