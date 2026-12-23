@@ -196,7 +196,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         if (!p.ground) hold.push("down");
         downFor--;
       }
-      const { chain } = g;
+      const { chain } = g.melody;
       tick(hold);
       if (g.melody.chain > chain) {
         bounces++;
