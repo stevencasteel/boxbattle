@@ -3,7 +3,7 @@ import type { Ctx } from "@/art/paper/pen";
 import { lerp } from "@/engine/math";
 import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
-import { BLOOD, css, mix, type RGB, type Theme } from "@/game/palette";
+import { BLOOD, BONE, css, mix, type RGB, type Theme } from "@/game/palette";
 import { L, SIZE } from "@/game/tuning";
 import { THORN } from "@/game/world/thorns";
 import { seen, type View } from "./view";
@@ -11,7 +11,7 @@ import { seen, type View } from "./view";
 /** Thorns, wherever they grow. */
 
 /** One row of thorns, from (0, 0) along x, pointing up. No two are the same length. */
-export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0): void {
+export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0, edged = th.text === BONE): void {
   const n = Math.max(2, Math.round(len / 23));
   const w = len / n;
   const top = (i: number): [number, number] => [(i + 0.5) * w + (hash(i + from) - 0.5) * 6, -tall * (0.9 + hash(i * 3 + from + 1) * 0.16)];
@@ -31,6 +31,21 @@ export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0): v
     ctx.fill();
   };
   const k = Math.min(0.66, 21 / tall);
+  // Red on the dark is hard to find, and for some eyes nearly gone: the light catches where it was cut.
+  // Under the paint, so only a sliver outside each tooth is left, and none along the root.
+  if (edged) {
+    ctx.strokeStyle = css(mix(th.spikeTip, BONE, 0.55));
+    ctx.lineWidth = 4.5;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const [x, y] = top(i);
+      ctx.moveTo((i - 0.08) * w, -2.5);
+      ctx.quadraticCurveTo(lerp(x, (i - 0.08) * w, 0.6) + 2, y * 0.45, x, y);
+      ctx.lineTo((i + 1.08) * w, -2.5);
+    }
+    ctx.stroke();
+  }
   fill(th.spike, 0, 1);
   fill(mix(th.spike, [0, 0, 0], 0.3), 1, 1);
   fill(th.spikeTip, 0, k);
@@ -48,7 +63,7 @@ export function spikes(ctx: Ctx, g: Game, v: View): void {
   ctx.save();
   ctx.translate(first * 23 - 11, y + 34);
   ctx.globalAlpha = 0.9;
-  row(ctx, { ...th, spike: mix(th.spike, th.wall, 0.55), spikeTip: mix(th.spikeTip, th.wall, 0.62) }, 23 * 44, 56, first + 40);
+  row(ctx, { ...th, spike: mix(th.spike, th.wall, 0.55), spikeTip: mix(th.spikeTip, th.wall, 0.62) }, 23 * 44, 56, first + 40, false);
   ctx.restore();
   // Thorns grow on something. Red all the way down would be a wall of danger where there is only a roof.
   ctx.beginPath();
@@ -59,7 +74,7 @@ export function spikes(ctx: Ctx, g: Game, v: View): void {
   ink(ctx, th.spike, 0.5);
   ctx.save();
   ctx.translate(first * 23, y + 41);
-  row(ctx, th, 23 * 43, 51, first);
+  row(ctx, th, 23 * 43, 51, first, false);
   ctx.restore();
 }
 
