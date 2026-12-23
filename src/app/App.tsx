@@ -7,7 +7,7 @@ import { keyName, save, type Action } from "@/game/save";
 import { Credits } from "./Credits";
 import { Pause } from "./Pause";
 import { Results } from "./Results";
-import { Touch } from "./Touch";
+import { PauseButton, Touch } from "./Touch";
 
 const Source = lazy(() => import("./Source"));
 
@@ -99,12 +99,7 @@ export function App() {
           <button onClick={() => open("source")}>Source</button>
         </nav>
       )}
-      {scene !== "title" && scene !== "done" && coarse && panel === "none" && (
-        <button className="pause-button" aria-label="Pause" onClick={() => open("pause")}>
-          <i />
-          <i />
-        </button>
-      )}
+      {scene !== "title" && scene !== "done" && coarse && panel === "none" && <PauseButton onClick={() => open("pause")} />}
       {panel === "source" && (
         <Suspense fallback={null}>
           <Source onClose={() => open("none")} />

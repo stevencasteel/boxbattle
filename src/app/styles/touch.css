@@ -1,85 +1,275 @@
+/*
+ * What is under your thumbs: card, cut by hand, lying on the page and lit from the top left. How big it is and where it
+ * goes come from the room there is beside the picture, or below it. It is never over the picture: where there isn't
+ * room enough, the picture gives some up.
+ */
+
+.pad,
+.pause-button {
+  /* Card is always a little lighter than the page it lies on, and what is stuck to it is the opposite of the page. */
+  --card: color-mix(in srgb, var(--wall), var(--bone) 24%);
+  --mark: var(--bone);
+  --shadow: rgb(0 0 0 / 0.4);
+}
+
+.scene-title .pad,
+.scene-ending .pad,
+.scene-home .pad,
+.scene-home .pause-button {
+  --mark: var(--ink);
+}
+
+/* The wall goes from one to the other in the middle of a scene, so it is better to go by that. */
+@supports (color: oklch(from red l c h)) {
+  main :is(.pad, .pause-button) {
+    /* The last part of each is 0 if the page is light and 1 if it is dark; the two ends of --mark are --ink and --bone. */
+    --card: oklch(from var(--wall) calc(l + 0.06 + 0.12 * clamp(0, (0.62 - l) * 200, 1)) calc(c * 0.8) h);
+    --mark: oklch(
+      from var(--wall) calc(0.227 + 0.715 * clamp(0, (0.62 - l) * 200, 1)) 0.028 calc(283 - 198 * clamp(0, (0.62 - l) * 200, 1))
+    );
+  }
+}
+
 .pad {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  touch-action: none;
-  color: var(--bone);
+
+  /* Strike is the biggest, and everything else goes by it. */
+  --strike: clamp(80px, min(var(--room-w) / 1.5, var(--room-h) / 2.5), 112px);
+  --jump: calc(var(--strike) * 0.88);
+  --dash: max(64px, var(--strike) * 0.74);
+  /*
+   * How far Strike stands to the left of the other two: as far as there is room for, so that a thumb lies along Strike
+   * and Jump together. The nearer they come to being one above the other, the taller it all gets, and the edges stay
+   * an eighth of Strike apart, or a little more.
+   */
+  --aside: clamp(var(--strike) * 0.56, var(--room-w) - var(--strike) * 0.94, var(--strike) * 0.75);
+  --more: calc(var(--aside) - var(--strike) * 0.56);
+  --column: calc(var(--right) + var(--strike) * 0.44);
+  --jump-y: calc(var(--bottom) + var(--lift) + var(--strike) * 0.44);
+  --strike-y: calc(var(--jump-y) + var(--strike) * 0.906 - var(--more) * 0.79);
+  --dash-y: calc(var(--strike-y) + var(--strike) * 0.86 - var(--more) * 0.84);
 }
 
-.scene-title .pad,
-.scene-ending .pad {
-  color: var(--ink);
+.pad svg,
+.pause-button svg {
+  display: block;
+  overflow: visible;
+  fill-rule: evenodd;
 }
 
-.stick {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  pointer-events: auto;
-  touch-action: none;
-  display: grid;
-  place-items: center;
-  opacity: 0.8;
+.pad .shadow,
+.pause-button .shadow {
+  fill: var(--shadow);
+  transform: translate(4px, 7px);
 }
 
-.stick span {
-  opacity: 0.6;
+.thick {
+  fill: color-mix(in srgb, var(--face) 62%, black);
+  transform: translate(1.5px, 3px);
 }
 
-.stick i {
-  position: absolute;
-  width: 116px;
-  height: 116px;
-  margin: -58px;
-  border: 3px solid currentColor;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-
-.stick b {
-  width: 46px;
-  height: 46px;
-  background: currentColor;
-  border-radius: 50%;
+.face {
+  fill: var(--face);
 }
 
 .buttons {
+  --face: var(--card);
+}
+
+.stick,
+.pause-button {
+  --face: var(--mark);
+}
+
+.stick,
+.buttons {
   position: absolute;
-  right: 0;
   bottom: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.stick {
+  left: 0;
+}
+
+.stick svg {
+  position: fixed;
+  width: 120px;
+  height: 120px;
+  translate: -50% -50%;
+}
+
+/* Opposite Strike. */
+.stick .resting {
+  position: absolute;
+  left: min(var(--left) + var(--strike) * 0.44 + var(--aside), var(--rest));
+  top: calc(100% - var(--strike-y));
+  opacity: 0.42;
+}
+
+.stick .well {
+  fill: color-mix(in srgb, var(--wall) 55%, black);
+}
+
+/* The bottom of it. What you see of the well round that is its near side, which is in shadow. */
+.stick .bottom {
+  fill: color-mix(in srgb, var(--wall) 88%, var(--mark));
+  transform: translate(2px, 3.5px) scale(0.955);
+}
+
+.stick .fold {
+  opacity: 0.22;
+}
+
+.stick .mark {
+  fill: var(--mark);
+  opacity: 0.4;
+}
+
+/* Out past the end of the thumb. */
+.stick .mark.on {
+  opacity: 1;
+  transform: translateY(-34px) scale(1.7, 1.2);
+}
+
+.buttons {
+  right: 0;
+  width: calc(var(--right) + var(--strike) * 0.94 + var(--aside) + var(--s1));
 }
 
 .buttons button {
   position: absolute;
-  pointer-events: auto;
   touch-action: none;
-  width: 84px;
-  height: 84px;
+  width: var(--size);
+  height: var(--size);
+  right: calc(var(--x) - var(--size) / 2);
+  bottom: calc(var(--y) - var(--size) / 2);
   border-radius: 50%;
-  border: 3px solid currentColor;
-  font-weight: 600;
-  font-size: 16px;
 }
 
-.buttons button:active {
-  background: currentColor;
+.pad-jump {
+  --size: var(--jump);
+  --x: var(--column);
+  --y: var(--jump-y);
+}
+
+.pad-slash {
+  --size: var(--strike);
+  --x: calc(var(--column) + var(--aside));
+  --y: var(--strike-y);
+}
+
+.pad-dash {
+  --size: var(--dash);
+  --x: var(--column);
+  --y: var(--dash-y);
+}
+
+.buttons .sign {
+  fill: var(--mark);
+}
+
+/* It is a thinner card than the one it is stuck to. */
+.buttons .sign.shadow {
+  fill: var(--shadow);
+  transform: translate(1.5px, 2.5px);
+}
+
+.buttons .scratches {
+  fill: var(--mark);
+  visibility: hidden;
+}
+
+/* Pushed flat into the page: no shadow, no thickness, the other way round in colour, and the page round it marked. */
+.held .scratches {
+  visibility: visible;
+}
+
+.held :is(.shadow, .thick) {
+  visibility: hidden;
+}
+
+.held .face {
+  fill: var(--mark);
+}
+
+.held .sign {
+  fill: var(--wall);
+}
+
+.held :is(.face, .sign) {
+  transform: translate(1.5px, 3px) scale(0.96);
 }
 
 .pause-button {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
-  padding: 12px;
-  display: flex;
-  gap: 6px;
-  color: var(--bone);
+  width: var(--tap);
+  height: var(--tap);
 }
 
-.pause-button i {
-  width: 5px;
-  height: 18px;
-  background: currentColor;
+.pause-button .shadow {
+  transform: translate(2px, 3px);
+}
+
+.pause-button .thick {
+  transform: translate(0.7px, 1.5px);
+}
+
+/* Below: the picture on top and thumbs underneath. A window that is nearly square has to be given the room. */
+@media (max-aspect-ratio: 1/1) {
+  main.touch {
+    --side: min(100vw, 100dvh - 240px - env(safe-area-inset-top));
+    --floor: calc(100dvh - var(--side) - env(safe-area-inset-top));
+    align-items: start;
+    padding-top: env(safe-area-inset-top);
+  }
+  .pad {
+    --room-w: calc(52vw - var(--right));
+    --room-h: calc(var(--floor) - var(--bottom));
+    --lift: clamp(0px, (var(--room-h) - var(--strike) * 2.4) * 0.35, 64px);
+    --rest: calc((100vw - var(--room-w) - var(--right)) / 2);
+  }
+  .stick {
+    width: calc(100vw - var(--right) - var(--strike) * 0.94 - var(--aside) - var(--s2));
+    height: var(--floor);
+  }
+  .buttons {
+    height: var(--floor);
+  }
+  /* Between the thumbs, and out of reach of both. */
+  .pause-button {
+    top: calc(100dvh - var(--floor) + var(--s2));
+    left: calc(50vw - var(--tap) / 2);
+  }
+}
+
+/* Beside: a thumb in each margin. */
+@media (min-aspect-ratio: 1/1) and (not (aspect-ratio: 1/1)) {
+  main.touch {
+    --side: min(100dvh, 100vw - 2 * (128px + var(--right)));
+  }
+  .pad {
+    --margin: calc((100vw - var(--side)) / 2);
+    --room-w: calc(var(--margin) - var(--right) - var(--s2));
+    --room-h: calc(100dvh - var(--bottom) - var(--top) - var(--tap) - var(--s2));
+    --lift: clamp(0px, (100dvh - 390px) * 0.2, 64px);
+    --rest: calc(var(--margin) / 2);
+  }
+  /* A thumb that comes down a little way over the picture still means it. */
+  .stick {
+    width: 50vw;
+    height: 100dvh;
+  }
+  .buttons {
+    height: calc(100dvh - var(--top) - var(--tap) - var(--s2));
+  }
+  .pause-button {
+    top: var(--top);
+    right: var(--right);
+  }
 }
 
 /* A phone has no keys to choose between. */
@@ -91,30 +281,6 @@
 
 /* Upright: the square on top, thumbs below. */
 @media (max-aspect-ratio: 88/100) {
-  main.touch {
-    align-items: start;
-    padding-top: env(safe-area-inset-top);
-  }
-  .touch .stick {
-    width: 50vw;
-    height: calc(100dvh - 100vw - 10px);
-  }
-  .touch .buttons {
-    width: 50vw;
-    height: calc(100dvh - 100vw - 10px);
-  }
-  .touch .pad-jump {
-    right: 20px;
-    top: 42%;
-  }
-  .touch .pad-slash {
-    right: 100px;
-    top: 14%;
-  }
-  .touch .pad-dash {
-    right: 112px;
-    top: 58%;
-  }
   .touch .links {
     flex-direction: row;
     top: calc(100vw + env(safe-area-inset-top) + 2px);
@@ -122,10 +288,6 @@
     left: 14px;
     right: auto;
     gap: 18px;
-  }
-  .touch .pause-button {
-    top: calc(100vw + env(safe-area-inset-top) + 4px);
-    color: var(--bone);
   }
 }
 
@@ -143,22 +305,6 @@
 
 /* On its side: thumbs in the margins. */
 @media (min-aspect-ratio: 88/100) {
-  .touch .stick {
-    width: max(150px, calc((100vw - 100dvh) / 2));
-    height: 70dvh;
-  }
-  .touch .pad-jump {
-    right: 22px;
-    bottom: 26px;
-  }
-  .touch .pad-slash {
-    right: 40px;
-    bottom: 124px;
-  }
-  .touch .pad-dash {
-    right: 122px;
-    bottom: 64px;
-  }
   .touch .links {
     left: 18px;
     right: auto;
