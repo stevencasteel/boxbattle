@@ -1,0 +1,146 @@
+/** The bells, which are the player's tune, and whatever is shut until they have all been rung. */
+import { band } from "../band";
+import { CHORDS, LEAD, RHYTHM, hz, pitch } from "../harmony";
+import { drum, edge, mallet, wood } from "../instruments/percussion";
+import { chug, pluck } from "../instruments/strings";
+import { hiss, tone } from "../instruments/tones";
+import { effect } from "./sound";
+
+/** One layer off something that takes a few strikes. A shell, cracking. */
+const crackShell = effect((s, x: number) => {
+  s.from(x);
+  [0, 0.022, 0.051, 0.094].forEach((d, i) =>
+    hiss(s, { freq: 1400 + ((i * 37) % 5) * 420, q: 2.4, level: 1.1 - i * 0.2, at: d, attack: 0.001, decay: 0.035 })
+  );
+  wood(s, { freq: s.chord(RHYTHM, 1), level: 0.5, decay: 0.14 });
+});
+
+export const bells = {
+  /**
+   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before. A
+   * jingle runs up off the top of it, and it is a longer one the nearer you are to the last. One that has
+   * been rung already says its own again, with a shorter jingle; and one that hasn't had its rest is a hand
+   * laid on a ringing bell, the more so the less of a bounce there was in it (`give`).
+   */
+  ring: effect(
+    (s, k: number, n: number, x: number, fresh: boolean, give: number) => {
+      const m = s.mode;
+      const step = band.climb(k, n);
+      const f = pitch(m, LEAD, step);
+      s.from(x);
+      const jingle = (d: number, i: number, vel: number) =>
+        mallet(s, { freq: hz(pitch(m, LEAD, step + d)), at: 0.055 + i * 0.062, level: vel, decay: 0.5, send: 0.5 });
+      edge(s, { level: 0.12 });
+      if (!fresh) {
+        const open = Math.max(0, give * 1.8 - 0.8);
+        pluck(s, { midi: f, level: 0.24 + 0.16 * open, ring: 0.1 + 0.9 * open, send: 0.25 * open });
+        mallet(s, { freq: hz(f), level: 0.08 + 0.1 * open, decay: 0.2 + open, send: 0.4 * open });
+        if (open > 0.5) [4, 7].forEach((d, i) => jingle(d, i, 0.09 * open));
+        return;
+      }
+      // Two strings, a hair apart, for the shimmer, and the bell itself on top.
+      pluck(s, { midi: f, level: 0.56, ring: 1.5, send: 0.3 });
+      pluck(s, { midi: f, at: 0.011, level: 0.2, ring: 1.2, send: 0.2, bend: 1.0035 });
+      mallet(s, { freq: hz(f), level: 0.2, decay: 1.6, send: 0.5 });
+      [4, 7, 9, 11].slice(0, 2 + Math.round((2 * k) / Math.max(1, n - 1))).forEach((d, i) => jingle(d, i, 0.12 - i * 0.012));
+      // Home again. It has its octave under it.
+      if (k === n - 1) pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.36, ring: 1.6, send: 0.3 });
+    },
+    () => band.leanBack()
+  ),
+
+  /** The scene showing you which order: bell `k` of `n`, played softly by itself. */
+  preview: effect((s, k: number, n: number, x: number) => {
+    const f = pitch(s.mode, LEAD, band.climb(k, n));
+    pluck(s, { midi: f, level: 0.2, ring: 0.9, send: 0.4, touch: "harp" });
+    mallet(s, { freq: hz(f), level: 0.09, decay: 1, send: 0.6, out: s.at(x) });
+  }),
+
+  /** A bell that can't be rung yet, or not from there, or not before the others. Not a punishment. */
+  refuse: effect((s, x: number) => {
+    s.from(x);
+    // A thumb in the bell's mouth: "nuh-uh".
+    const f = s.chord(RHYTHM + 12);
+    [0, 0.12].forEach((d, i) => {
+      tone(s, {
+        freq: f * (i ? 0.92 : 1.1),
+        to: f * (i ? 0.72 : 0.98),
+        at: d,
+        dur: 0.1,
+        level: 0.6 - i * 0.08,
+        attack: 0.008,
+        decay: 0.08,
+      });
+      tone(s, {
+        wave: "triangle",
+        freq: f * (i ? 1.84 : 2.2),
+        to: f * (i ? 1.44 : 1.96),
+        at: d,
+        dur: 0.06,
+        level: 0.36,
+        attack: 0.006,
+        decay: 0.05,
+      });
+    });
+  }),
+
+  /** A bell that nobody touched, catching the light: two pinpricks, a long way up. */
+  glint: effect((s, x: number) => {
+    s.from(x);
+    [0, 0.07].forEach((d, i) => mallet(s, { freq: s.degree(18 + i * 2, 2), at: 0.09 + d, level: 0.045, decay: 0.5, send: 0.6 }));
+  }),
+
+  /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out. Always one lower than the last. */
+  fallSilent: effect((s, k: number, n: number) => {
+    mallet(s, { freq: hz(pitch(s.mode, LEAD, band.climb(k, n))), level: 0.12, decay: 0.2, send: 0.2 });
+    hiss(s, { freq: 1900, q: 2, level: 0.12, attack: 0.001, decay: 0.035 });
+  }),
+
+  /** `k` bells, and you came down, and they have all to be rung again: two damped steps from wherever it had got to. */
+  allLost: effect((s, k: number, n: number) => {
+    if (k < 2) return;
+    const from = band.climb(k - 1, n);
+    const m = s.mode;
+    pluck(s, { midi: pitch(m, LEAD, from - 2), level: 0.24, ring: 0.05 });
+    pluck(s, { midi: pitch(m, LEAD, from - 4), at: 0.09, level: 0.24, ring: 0.05 });
+  }),
+
+  /** What was shut is open: the same thing, in passing. */
+  open: effect((s) => {
+    const m = s.mode;
+    [4, 8, 9, 13, 15].forEach((d, i) => pluck(s, { midi: pitch(m, 52, d), at: i * 0.02, level: 0.3, ring: 1.2, send: 0.5 }));
+    hiss(s, { filter: "highpass", freq: 6000, q: 0.5, level: 0.06, attack: 0.004, decay: 0.4 });
+  }),
+
+  /** Something heavy, moving out of the way. */
+  moveAside: effect((s) => {
+    hiss(s, { filter: "lowpass", freq: 340, to: 170, q: 1.2, level: 0.5, at: 0.05, attack: 0.05, decay: 0.42 });
+    tone(s, { freq: 74, to: 40, at: 0.42, dur: 0.3, level: 0.5, attack: 0.002, decay: 0.26 });
+  }),
+
+  /** The hard top of a bell, knocked off. */
+  clonk: effect((s, x: number) => {
+    s.from(x);
+    edge(s, { level: 0.8 });
+    wood(s, { freq: s.chord(RHYTHM + 12, 1), level: 0.85, decay: 0.12 });
+    // And away across the floor.
+    [0.1, 0.17, 0.215, 0.245].forEach((d, i) => wood(s, { freq: 860 + i * 60, at: d, level: 0.32 - i * 0.06, decay: 0.035 }));
+  }),
+
+  crackShell,
+
+  /** A floor with a hole under it: a big drum, and it is tighter the less of it there is left. */
+  crackFloor: effect((s, left: number, x: number) => {
+    edge(s, { level: 0.4, out: s.at(x) });
+    chug(s, { low: CHORDS, notes: [0, 1], level: 0.4, ring: 0.12 });
+    drum(s, { freq: s.chord(CHORDS, Math.max(0, 2 - left)), level: 0.6, decay: 0.34 });
+    crackShell(x);
+  }),
+
+  /** Away along its rail. */
+  runAway: effect((s, x: number) => {
+    s.from(x);
+    hiss(s, { freq: 1300, to: 3600, q: 3, level: 0.8, at: 0.03, attack: 0.03, decay: 0.2 });
+    for (let i = 0; i < 5; i++) wood(s, { freq: s.chord(RHYTHM + 24), at: 0.05 + i * 0.034, level: 0.24, decay: 0.04 });
+  }),
+};

@@ -119,7 +119,7 @@ export class Carton {
       const was = s.t;
       s.t += dt;
       if (was < FLIGHT && s.t >= FLIGHT) {
-        audio.unfold(i, this.x);
+        audio.paper.unfold(i, this.x);
         g.wind.push(this.x, FLOOR - 30, 160, -60, 160);
       }
     }

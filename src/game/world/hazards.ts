@@ -102,7 +102,7 @@ export class SwingingPage implements Hazard {
     this.t = 0;
     const { x, y } = middle(this.span);
     this.g.wind.push(x, y, 0, this.thorny ? -500 : 500, this.def.w * 0.8);
-    audio.flap(x - this.g.cam.x);
+    audio.paper.turnPage(x - this.g.cam.x);
   }
 
   update(dt: number): void {
@@ -203,7 +203,7 @@ export class Shears implements Hazard {
     g.fx.burst(tx, ty, 6, RED, 360, def.a);
     g.fx.shake(4, -Math.sin(def.a), Math.cos(def.a));
     g.wind.push((at.x + tx) / 2, (at.y + ty) / 2, Math.cos(def.a) * 700, Math.sin(def.a) * 700, def.len);
-    audio.snip(tx - g.cam.x);
+    audio.paper.snip(tx - g.cam.x);
   }
 
   /** The end of one blade: -1 and 1 are the two of them, 0 is where they meet. */
@@ -316,7 +316,7 @@ export class Punch implements Hazard {
       if (!here || (this.t < 0.1 && !p.ground)) this.t = 0;
       else if (this.t > PUNCH.look && Math.abs(to - this.x) < 46) {
         this.next("warn");
-        audio.lock();
+        audio.king.lock();
       }
       return;
     }
@@ -339,7 +339,7 @@ export class Punch implements Hazard {
   private stamp(): void {
     const { g, x, span } = this;
     const y = span.y1;
-    audio.punch(x - g.cam.x);
+    audio.paper.punch(x - g.cam.x);
     g.fx.shake(11, 0, 1);
     g.freeze(0.05);
     g.wind.push(x, y, 0, 900, 300);

@@ -259,19 +259,19 @@ export class Workshop {
     if (now(TRY.slap)) {
       king.sv += 2.2;
       king.axis = 0;
-      if (seen) audio.slap(x, 0.6);
+      if (seen) audio.workshop.slap(x, 0.6);
       if (b.job === "keep") this.keep();
     }
     // Well? He would like to know what you think.
     if (t1 > TRY.slap + 0.2 && t1 < TRY.doubt) this.lookAtYou();
     if (b.job === "keep") {
-      if ((now(TRY.doubt) || now(TRY.doubt + 0.5)) && seen) audio.tape(x);
+      if ((now(TRY.doubt) || now(TRY.doubt + 0.5)) && seen) audio.workshop.tape(x);
       if (this.t > TRY.doubt + 1) this.lookAtYou();
       return;
     }
     if (now(TRY.rip) || (t1 < t0 && t0 < TRY.rip)) {
       king.sv -= 1.4;
-      if (seen) audio.tape(x);
+      if (seen) audio.workshop.tape(x);
       this.toss(b);
     }
   }
@@ -350,7 +350,7 @@ export class Workshop {
 
   private grind(b: Bench): void {
     const { king, time } = this.g;
-    const beat = audio.foot ?? Math.floor(time / 0.4);
+    const beat = audio.band.beat ?? Math.floor(time / 0.4);
     const struck = beat !== this.wasBeat;
     this.wasBeat = beat;
     if (struck) this.beats++;
@@ -372,7 +372,7 @@ export class Workshop {
     this.heat = 1;
     king.sv += 0.5;
     this.spray(b, 9, fine);
-    if (this.seen(b)) audio.whet(b.x - this.g.cam.x, fine);
+    if (this.seen(b)) audio.workshop.sharpen(b.x - this.g.cam.x, fine);
   }
 
   /** The next one round to the stone, and it comes away a tooth. */
@@ -396,7 +396,7 @@ export class Workshop {
     const { x, y } = this.contact(b);
     fx.scrap(x, y, Math.PI / 2 - b.way * 0.6, 220, 26, TIN);
     fx.scrap(x, y, Math.PI / 2 - b.way * 0.2, 160, 16, TIN);
-    if (this.seen(b)) audio.tin(b.x - cam.x);
+    if (this.seen(b)) audio.workshop.dropTin(b.x - cam.x);
   }
 
   /** Long arcs, off the top of the stone and away down the road. */
@@ -421,7 +421,7 @@ export class Workshop {
     this.heat = 1;
     const { x, y } = picture(b);
     for (let i = 0; i < 9; i++) fx.scrap(x, y, Math.random() * TAU, 260, 10, CARD);
-    audio.cleave(b.x - cam.x);
+    audio.workshop.cut(b.x - cam.x);
   }
 
   private seen(b: Bench): boolean {

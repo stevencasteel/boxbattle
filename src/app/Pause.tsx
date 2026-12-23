@@ -12,7 +12,7 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
   const change = (fn: () => void) => {
     fn();
     persist();
-    audio.volumes();
+    audio.setVolumes(save.sound, save.music);
     redraw((n) => n + 1);
   };
 

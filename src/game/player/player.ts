@@ -290,7 +290,7 @@ export class Player {
     this.roll = 0;
     this.g.freeze(0.035);
     this.g.wind.push(this.x - dx * 40, this.y - dy * 40, dx * 900, dy * 900, 200);
-    audio.dash();
+    audio.player.dash();
   }
 
   private tryJump(): void {
@@ -331,7 +331,7 @@ export class Player {
     this.ground = null;
     this.bounced = false;
     this.squash(0.8, 1.22);
-    audio.jump(double);
+    audio.player.jump(double);
   }
 
   /** While rising from a bounce, letting go of jump must not cut it short. */
@@ -361,7 +361,7 @@ export class Player {
       this.swingCd = P.swingCooldown;
       if (dir === "side") this.squash(1.2, 0.86);
       else this.squash(0.86, 1.2);
-      audio.swing();
+      audio.player.swing();
     }
     if (this.swing && !this.swing.hit && this.swing.t <= P.swingTime)
       this.swing.hit = this.g.strike(this.reach(this.swing.dir, this.swing.face), this.swing.dir);
@@ -435,7 +435,7 @@ export class Player {
     fx.burst(this.x, this.y, 12, this.g.theme.playerEdge, 460);
     fx.shake(12);
     this.g.freeze(0.11);
-    audio.hurt();
+    audio.player.hurt();
     this.g.playerHurt();
     return true;
   }
@@ -702,6 +702,6 @@ export class Player {
     if (hard > 0.4) for (const d of [-1, 1]) this.g.wind.push(this.x + d * 50, this.y, d * 420 * hard, -120 * hard, 130);
     if (!s.solid) s.dipV += 40 + 160 * hard;
     if (hard > 0.25) this.g.dust(this.x, this.y + 20, 3 + Math.round(hard * 5));
-    audio.land(hard);
+    audio.player.land(hard);
   }
 }

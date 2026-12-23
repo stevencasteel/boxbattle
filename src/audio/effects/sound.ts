@@ -1,0 +1,78 @@
+/**
+ * What every effect begins with. An effect is written as a function of `s`, the sound being made: when it is,
+ * where it comes from and what chord it has to be in tune with. `effect` and `single` make it into something
+ * the game can call, which does nothing if nobody could hear it.
+ */
+import { band } from "../band";
+import { chordPitch, hz, pitch, type Bar, type Mode } from "../harmony";
+import type { Cue } from "../instruments/cue";
+import { openMixer, type Mixer } from "../mixer";
+
+/** One sound, being made now. It is handed to the instruments as it is. */
+export class Sound implements Cue {
+  /** In the middle, or wherever `from` puts it. */
+  out: AudioNode;
+  /** The player's own guitar plays all the strings in the effects. */
+  readonly strings: AudioNode;
+
+  constructor(
+    readonly mixer: Mixer,
+    readonly now: number
+  ) {
+    this.out = mixer.sound;
+    this.strings = mixer.lead;
+  }
+
+  /** The rest of it comes from `x` across the screen, though never from quite as far over as that. */
+  from(x: number): void {
+    this.out = this.at(x);
+  }
+
+  /** Only what is sent here comes from `x`. */
+  at(x: number): AudioNode {
+    return this.mixer.panner(Math.max(-1, Math.min(1, (x - 500) / 500)) * 0.4, this.mixer.sound);
+  }
+
+  /** What the band is on. */
+  get bar(): Bar {
+    return band.barAt(this.now);
+  }
+
+  get mode(): Mode {
+    return this.bar.mode;
+  }
+
+  /** The root of the chord that is sounding, from `low` up, or another note of it. In hertz. */
+  chord(low: number, k = 0): number {
+    return hz(chordPitch(this.bar, low, k));
+  }
+
+  /** A step of the mode that is sounding, from the C below middle C. In hertz. */
+  degree(step: number, octave = 0): number {
+    return hz(pitch(this.mode, 48 + 12 * octave, step));
+  }
+}
+
+/** Two of the same within this many seconds are one, not twice as loud. */
+const TOGETHER = 0.08;
+
+/** `react` is what the band does about it, which it does even if the effects are turned right down. */
+export function effect<A extends unknown[]>(make: (s: Sound, ...a: A) => void, react?: (...a: NoInfer<A>) => void): (...a: A) => void {
+  return (...a) => {
+    const mixer = openMixer();
+    const now = mixer?.now ?? null;
+    if (!mixer || now === null) return;
+    react?.(...a);
+    if (mixer.hasSound) make(new Sound(mixer, now), ...a);
+  };
+}
+
+/** The same, for what a whole crowd may do at once. */
+export function single<A extends unknown[]>(make: (s: Sound, ...a: A) => void): (...a: A) => void {
+  let last = -1;
+  return effect((s, ...a) => {
+    if (s.now - last < TOGETHER) return;
+    last = s.now;
+    make(s, ...a);
+  });
+}

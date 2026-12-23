@@ -316,7 +316,7 @@ export class King {
     this.vx = (this.tx - this.x) * 4.5;
     this.vy = -260;
     this.spinV = 9 * Math.sign(this.vx || 1);
-    audio.rush();
+    audio.king.rush();
   }
 
   /** Behind a shield he keeps out of the way of the bells. Without one he has to come down. */
@@ -414,7 +414,7 @@ export class King {
       if (torn) {
         torn.slack = 0;
         torn.v = 13;
-        audio.cap(k.x);
+        audio.bells.clonk(k.x);
       }
       k.flourish();
       k.settle();
@@ -447,7 +447,7 @@ export class King {
     l.v = 13;
     this.sv -= 1.2;
     this.grip = 1 + Math.random() * 1.5;
-    audio.cap(this.x);
+    audio.bells.clonk(this.x);
   }
 
   /** The last blow. He only stops. */

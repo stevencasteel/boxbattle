@@ -100,7 +100,7 @@ export class Companions {
         way: i % 2 ? 1 : -1,
         his: true,
       });
-    audio.flap(c.x);
+    audio.paper.turnPage(c.x);
     g.wind.push(c.x, c.mouth[1], 0, -700, 260);
   }
 
@@ -158,7 +158,7 @@ export class Companions {
     q.turn += (2.2 + 2.6 * Math.abs(swing)) * dt;
     if (!q.his) q.red = Math.max(0, 1.25 - q.t / 1.2);
     const small = q.his ? 34 : q.t < 0.85 ? 46 : q.t < 1.3 ? 23 : 12;
-    if (small < q.size - 4 && q.size === Math.round(q.size)) audio.fold(q.x);
+    if (small < q.size - 4 && q.size === Math.round(q.size)) audio.paper.fold(q.x);
     q.size = Math.abs(q.size - small) < 0.5 ? small : q.size + (small - q.size) * Math.min(1, 18 * dt);
 
     const { king } = g;
@@ -181,7 +181,7 @@ export class Companions {
       return;
     }
     this.on++;
-    audio.stitch(q.x);
+    audio.paper.stitch(q.x);
     // A tug.
     for (let i = 2; i < tail.y.length; i++) tail.y[i] += 5;
     g.fx.burst(q.x, q.y, 3, g.theme.text, 120);

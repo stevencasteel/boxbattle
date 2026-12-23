@@ -478,8 +478,8 @@ export class Game {
   private hum(): void {
     // As far as you have got, if you are playing; and half of that while you aren't.
     const far = this.unlocked ? PHRASE : (PHRASE * this.lit) / this.ward.n;
-    audio.setChain(this.exposed ? PHRASE : Math.round(this.chain ? far : far / 2));
-    audio.solo(this.scene === "fight" && this.exposed);
+    audio.band.setChain(this.exposed ? PHRASE : Math.round(this.chain ? far : far / 2));
+    audio.band.solo(this.scene === "fight" && this.exposed);
   }
 
   /** The sun hangs in the window, not in the world. */
@@ -594,7 +594,7 @@ export class Game {
     this.theme = to;
     this.staged = 0;
     // Home doesn't leap out at anybody.
-    if (to !== THEMES.light) audio.popup();
+    if (to !== THEMES.light) audio.paper.popUp();
   }
 
   private snapTheme(to: Theme): void {
@@ -642,7 +642,7 @@ export class Game {
     for (const b of this.arena.landed) {
       this.fx.shake(b.w > 100 ? 5 : 3, 0, 1);
       this.dust(b.x, b.y + b.h / 2, 4);
-      audio.land(b.w > 100 ? 1 : 0.5);
+      audio.player.land(b.w > 100 ? 1 : 0.5);
     }
     this.player.update(DT);
     if (this.player.dashing && !this.player.dead) {
@@ -733,7 +733,7 @@ export class Game {
     // The ones next to it feel that.
     for (const b of this.arena.bells) if (b !== o && Math.hypot(b.x - o.x, b.y - o.y) < 200) b.av += Math.sign(b.x - o.x) * 0.7 * stir;
     this.fx.shake(2.4 * stir);
-    audio.land(0.4 + 0.6 * stir);
+    audio.player.land(0.4 + 0.6 * stir);
   }
 
   /** The clock on him: his plates are coming back, and when the last of them does he is shut. */
@@ -753,7 +753,7 @@ export class Game {
     const was = this.shown;
     this.open -= DT;
     if (this.open > 0) {
-      if (this.shown < was) audio.quiet(this.shown, this.ward.n);
+      if (this.shown < was) audio.bells.fallSilent(this.shown, this.ward.n);
       return;
     }
     // Hit even once, he has learned to want more than one of them.
@@ -782,7 +782,7 @@ export class Game {
     this.raise(this.guardWard, mood, this.guardWard === this.ward);
     this.arena.hang(rack(this.ward, mood), false, delay);
     this.arm();
-    audio.guard(this.ward.n, this.snapped === 0, this.hp <= FIGHTS[this.fight].hp);
+    audio.shield.close(this.ward.n, this.snapped === 0, this.hp <= FIGHTS[this.fight].hp);
     this.hum();
   }
 
@@ -823,7 +823,7 @@ export class Game {
       const at = 0.8 + k * 0.52;
       const [i] = b.marks;
       if (fresh && was < at && this.heard >= at) {
-        audio.cue(k, this.ward.n, b.x);
+        audio.bells.preview(k, this.ward.n, b.x);
         this.pulse[i] = 1;
         this.joltV[i] += 190;
         b.ring = 0.8;
@@ -887,7 +887,7 @@ export class Game {
     this.drain = 0;
     const b = this.arena.bells.find((q) => q.marks.includes(i!));
     if (b?.count) b.beads++;
-    audio.quiet(b && b.tone >= 0 ? b.tone : this.lit, this.ward.n);
+    audio.bells.fallSilent(b && b.tone >= 0 ? b.tone : this.lit, this.ward.n);
     this.hum();
   }
 
@@ -1003,7 +1003,7 @@ export class Game {
       wind.push(b.x, b.y, p.face * 500, -200, 160);
       return;
     }
-    audio.deny(b.x - this.cam.x);
+    audio.bells.refuse(b.x - this.cam.x);
     b.no = why === "turn" ? 0.55 : 0;
     if (!hat || why !== "hat") return;
     hat.sqV = 13;
@@ -1015,7 +1015,7 @@ export class Game {
     const { hat } = b;
     if (!hat?.on) return;
     Object.assign(hat, { on: false, x: b.x, y: b.y - 26, vx, vy, av: Math.sign(vx) * 13, t: 0 });
-    audio.cap(b.x - this.cam.x);
+    audio.bells.clonk(b.x - this.cam.x);
   }
 
   /**
@@ -1063,7 +1063,7 @@ export class Game {
       if (dir === "down" && (bed || this.arena.pricks(box.x0 + 14, box.y0, box.x1 - 14, box.y1, 0))) {
         p.recoilFrom("down", false);
         fx.burst(p.x, Math.min(p.y + 70, this.bounds.bed), 5, BLOOD, 220, -Math.PI / 2, 0.9);
-        audio.land(1);
+        audio.player.land(1);
         return true;
       }
       return false;
@@ -1152,9 +1152,9 @@ export class Game {
     }
     this.sound(tolled.length > 0, bells.find((b) => tolled.some((q) => "b" in q && q.b === b)) ?? bells[0], give, main.x - this.cam.x);
     if (hitKing) {
-      if (!hurts) audio.knock(fighting ? "shield" : "king", main.x - this.cam.x);
-    } else if (points.length || wheels.length || snag) audio.knock("steel", main.x - this.cam.x);
-    else if (foes.length || (shots.length && !tolled.length)) audio.knock(foes.length ? "mote" : "shot", main.x - this.cam.x);
+      if (!hurts) audio.player.strike(fighting ? "shield" : "king", main.x - this.cam.x);
+    } else if (points.length || wheels.length || snag) audio.player.strike("steel", main.x - this.cam.x);
+    else if (foes.length || (shots.length && !tolled.length)) audio.player.strike(foes.length ? "mote" : "shot", main.x - this.cam.x);
     p.recoilFrom(dir, hitKing, give);
     this.anchor = { x: p.x, y: main.y - 60 };
     this.freeze(hurts ? 0.075 : hitKing ? 0.045 : drum ? 0.05 : points.length ? 0.075 : wheels.length ? 0.045 : 0.03);
@@ -1185,7 +1185,7 @@ export class Game {
     const fresh = tolled ? !b || b.tone < 0 || b.marks.length > 1 : b!.tone < 0;
     const k = !fresh ? b!.tone : tolled ? Math.min(n - 1, this.sung++) : this.over++ % PHRASE;
     if (b) b.tone = k;
-    audio.ring(k, n, x, tolled || fresh, give);
+    audio.bells.ring(k, n, x, tolled || fresh, give);
   }
 
   /** How much of a bounce there is in a bell: all of it, once it has had its rest. */
@@ -1215,7 +1215,7 @@ export class Game {
     plates.knock(i);
     fx.burst(x, y, 7, w.hue, 340, a + Math.PI, 0.9);
     fx.ring(x, y, 8, 60, BONE, 5, 0.22);
-    audio.chip();
+    audio.shield.losePlate();
     if (this.breaking) {
       if (!fx.flyers.some((f) => f.hits && f.t < 1)) this.breach();
       return;
@@ -1242,7 +1242,7 @@ export class Game {
       b.clapV -= Math.sign(b.tipV) * 4;
       b.sqV = 2.2;
     }
-    audio.glint(this.king.x - this.cam.x);
+    audio.bells.glint(this.king.x - this.cam.x);
   }
 
   /** A bell on the road has been struck, and some of those are waiting to be. */
@@ -1252,7 +1252,7 @@ export class Game {
       this.arena.open(b.gives!);
       this.fx.ring(b.x, b.y, 24, 130, this.ward.hue, 6, 0.4);
       this.fx.burst(b.x, b.y, 8, this.ward.hue, 360);
-    } else if (did === "runs") audio.zip(b.x - this.cam.x);
+    } else if (did === "runs") audio.bells.runAway(b.x - this.cam.x);
     else if (did === "beads" && b.beads) {
       // The outermost layer goes, a petal at a time, and there is the next one.
       const hue = LEFT[b.beads];
@@ -1263,7 +1263,7 @@ export class Game {
       }
       this.fx.ring(b.x, b.y, 30, 96, hue, 6, 0.3);
       this.fx.shake(3, 0, 1);
-      audio.husk(b.x - this.cam.x);
+      audio.bells.crackShell(b.x - this.cam.x);
     }
   }
 
@@ -1274,7 +1274,7 @@ export class Game {
     s.dipV += 220;
     fx.burst(p.x, s.y, 8, this.theme.slab, 420, -Math.PI / 2, 1.2);
     fx.shake(5, 0, 1);
-    audio.drum(s.hits, p.x - this.cam.x);
+    audio.bells.crackFloor(s.hits, p.x - this.cam.x);
     // The lowest layer of it.
     if (s.hits)
       for (let x = s.x + 20; x < s.x + s.w; x += 38)
@@ -1295,7 +1295,7 @@ export class Game {
     fx.ring(p.x, s.y, 30, 260, this.theme.text, 8, 0.4);
     fx.shake(12, 0, 1);
     this.freeze(0.07);
-    audio.slam();
+    audio.king.slam();
   }
 
   /**
@@ -1324,8 +1324,8 @@ export class Game {
   private unlock({ opens, at, ward: w }: Lock): void {
     const { fx, player: p } = this;
     this.arena.open(opens!);
-    audio.mend();
-    audio.slide();
+    audio.bells.open();
+    audio.bells.moveAside();
     fx.ring(p.x, p.y, 20, 240, w.hue, 10, 0.5);
     if (at) {
       fx.ring(at.x, at.y, 30, 330, w.hue, 12, 0.6);
@@ -1349,7 +1349,7 @@ export class Game {
   /** A whole phrase, for its own sake. */
   private mend(): void {
     const { fx, player: p } = this;
-    audio.mend();
+    audio.bells.open();
     fx.ring(p.x, p.y, 20, 240, this.ward.hue, 10, 0.5);
     fx.shake(5);
     this.freeze(0.06);
@@ -1383,7 +1383,7 @@ export class Game {
     this.open = this.openFor = this.lesson ? FIGHT.lesson.open : FIGHT.reel + FIGHTS[this.fight].open;
     this.patience = this.lesson ? FIGHT.lesson.patience : 0;
     this.shield = 0;
-    audio.breach();
+    audio.shield.shatter();
     this.hum();
     this.pulse.fill(1);
     fx.flash = 0.45;
@@ -1411,7 +1411,7 @@ export class Game {
     // Something back for your trouble; and all of it, if you are new to this, or have had enough of it already.
     let healed = p.heal();
     while ((!this.fight || this.deathsHere >= MERCY_WHOLE) && p.heal()) healed = true;
-    if (healed) audio.heal();
+    if (healed) audio.player.heal();
   }
 
   private wound(d: number, out: number): void {
@@ -1422,7 +1422,7 @@ export class Game {
     const least = lesson ? this.hpMax - FIGHT.lesson.most : (Math.ceil(this.hp / bar) - 1) * bar;
     this.hp = Math.max(least, this.hp - d);
     this.patience = 0;
-    audio.wound(d > 1);
+    audio.king.wound(d > 1);
     fx.burst(king.x, king.y, 4 + d * 2, king.bit(0), 520, out, 0.8);
     fx.burst(king.x, king.y, 2 + d, king.bit(1), 520, out, 0.9);
     if (this.hp > least) return;
@@ -1447,15 +1447,15 @@ export class Game {
     const { fx, king, player: p } = this;
     const bar = FIGHTS[this.fight].hp;
     this.snapped = 0;
-    if (p.heal()) audio.heal();
+    if (p.heal()) audio.player.heal();
     this.clearShots();
     this.reshield(0.5);
     this.shield = 1;
     if (!FIGHTS[this.fight + 1] && this.hp <= bar) this.solids.grand.dare();
     king.roar(out + Math.PI);
-    audio.roar();
+    audio.king.roar();
     this.freed.cower(1.4);
-    audio.slam();
+    audio.king.slam();
     const [x, y] = this.refuge();
     // Out from under him sooner than up through him.
     p.blow(x, y, p.y > king.y + 30 ? 560 : PLAYER.jump);
@@ -1505,7 +1505,7 @@ export class Game {
   private complete(): void {
     const { fx, king, player: p } = this;
     const { corner: here } = FIGHTS[this.fight];
-    audio.phrase();
+    audio.king.beaten();
     this.open = 0;
     this.rung = Array.from({ length: this.ward.n }, (_, i) => i);
     this.shield = 0;
@@ -1548,7 +1548,7 @@ export class Game {
     fx.shake(12, Math.cos(a), Math.sin(a));
     fx.ring(king.x, king.y, king.r * 0.6, king.r * 2.6, this.theme.player, 9, 0.35);
     this.freeze(0.09);
-    audio.returned();
+    audio.king.pointReturned();
     // Behind a shield it only makes him see stars, which is as good a time as any to ring something.
     if (this.exposed) this.wound(FIGHT.point, a);
   }
@@ -1598,7 +1598,7 @@ export class Game {
     if (this.chain === 0) return;
     this.king.calm();
     if (this.scene !== "fight" && this.scene !== "road" && this.blaze <= 0) {
-      audio.dropped(this.lit, this.ward.n);
+      audio.bells.allLost(this.lit, this.ward.n);
       this.rung = [];
     }
     this.chain = this.over = 0;
@@ -1725,7 +1725,7 @@ export class Game {
     this.shedN = this.slips = 0;
     this.chain = this.blaze = this.open = this.shield = 0;
     this.raise(path.locks[0].ward, path.mood);
-    audio.enter(path.mood);
+    audio.band.enter(path.mood);
     this.hum();
   }
 
@@ -1794,8 +1794,8 @@ export class Game {
     this.setTheme(r.plan.themes[r.leg] ?? this.theme, rest.x, rest.y);
     if (this.lock) this.raise(this.lock.ward, r.plan.mood);
     this.fx.ring(rest.x, rest.y, 20, 200, this.theme.text, 5, 0.5);
-    if (p.heal()) audio.heal();
-    else audio.tick();
+    if (p.heal()) audio.player.heal();
+    else audio.story.tick();
     const line = (save.wins ? ROAD_AGAIN : ON_THE_ROAD)[r.side];
     if (line?.ledge === r.leg) this.say(line.text, 2.3, 38, 88);
   }
@@ -1819,10 +1819,10 @@ export class Game {
       fx.burst(x, y, 6, LAYER[layer], 260, a);
       for (let i = 0; i < 4; i++) fx.chunk(x, y, a + (i - 1.5) * 0.5, 240, 26, 14, LAYER[layer]);
       fx.ring(next.x, next.y, 60, 20, RED, 5, 0.3);
-      audio.shed(this.shedN);
-      if (layer === "card") audio.tape(king.x - this.cam.x);
-      else if (layer === "tin") audio.tin(king.x - this.cam.x);
-      else audio.glass(this.shedN);
+      audio.king.losePoint(this.shedN);
+      if (layer === "card") audio.workshop.tape(king.x - this.cam.x);
+      else if (layer === "tin") audio.workshop.dropTin(king.x - this.cam.x);
+      else audio.workshop.loseGlass(this.shedN);
       this.shedN++;
     } else if (!next) this.square(king.x, king.y);
   }
@@ -1860,7 +1860,7 @@ export class Game {
       size: 40,
       to: null,
     };
-    audio.pop();
+    audio.story.pop();
   }
 
   private arrive(r: Journey): void {
@@ -1962,7 +1962,7 @@ export class Game {
     this.player.edges = [true, true, true, true];
     this.eye = this.stir = this.idle = this.throb = 0;
     if (save.wins) this.companions.carton.stand(884, 58, false);
-    audio.enter("title");
+    audio.band.enter("title");
     this.go("title");
   }
 
@@ -2002,7 +2002,7 @@ export class Game {
     this.rate = 1;
     this.hold = 0;
     this.result = null;
-    audio.setChain(0);
+    audio.band.setChain(0);
   }
 
   /** The eye is struck, and he wakes up. Every time. */
@@ -2039,7 +2039,7 @@ export class Game {
   /** On the beat, and you are both allowed to hurt each other again. */
   engage(company: number): void {
     const { player: p, king } = this;
-    audio.enter(FIGHTS[this.fight].mood);
+    audio.band.enter(FIGHTS[this.fight].mood);
     this.king.guard();
     this.foeTimer = company;
     this.waveN = 0;
@@ -2070,7 +2070,7 @@ export class Game {
     p.vy = -PLAYER.jump * 0.8;
     p.vx = 260 * (p.face = this.input.x || 1);
     p.squash(0.75, 1.3);
-    audio.jump(false);
+    audio.player.jump(false);
     this.dust(box.x, FLOOR - 90, 4);
   }
 
@@ -2124,7 +2124,7 @@ export class Game {
       c.sq = 0.58;
       c.sqV = 0;
       fx.shake(4, 0, 1);
-      audio.thud();
+      audio.story.thud();
       this.dust(c.x, floor + 20, 8);
       if (this.scene !== "home") {
         c.vy *= -0.28;
@@ -2142,7 +2142,7 @@ export class Game {
     if (record) save.bestTime = this.run;
     persist();
     this.result = { time: this.run, deaths: this.deaths, notes: this.notes, best: save.bestTime ?? this.run, record, first };
-    audio.enter("title");
+    audio.band.enter("title");
     this.go("done");
   }
 
@@ -2202,7 +2202,7 @@ export class Game {
     this.deaths++;
     this.deathsHere++;
     this.dropChain();
-    audio.shatter();
+    audio.player.shatter();
     this.freeze(quick ? 0.09 : 0.26);
     if (!quick) this.slow(0.35, 0.3);
     fx.shake(quick ? 8 : 14);
@@ -2232,7 +2232,7 @@ export class Game {
     king.quiet();
     king.live = false;
     king.gloat = 1.1;
-    audio.still();
+    audio.band.still();
     this.show = this.retry();
     this.go("dead");
   }

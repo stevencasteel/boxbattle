@@ -120,7 +120,7 @@ export class Bowstring {
       if (this.after > 0) return;
       if (!this.taut) {
         this.shiver(1);
-        audio.twang(0.3, this.mid.x - this.g.cam.x);
+        audio.bowstrings.release(0.3, this.mid.x - this.g.cam.x);
       }
       this.taut = Math.min(1, this.taut + dt * 7);
       return;
@@ -157,7 +157,7 @@ export class Bowstring {
     this.brim = 0;
     p.squash(1 + 0.4 * hard, 1 - 0.36 * hard);
     this.g.fx.shake(2 + 3 * hard, 0, 1);
-    audio.land(0.4 + hard * 0.4);
+    audio.player.land(0.4 + hard * 0.4);
   }
 
   /** One tick of standing on it. It has you: all you can do is lean, press down, or go. */
@@ -172,7 +172,7 @@ export class Bowstring {
     const [x, y] = this.at(this.u, this.sag);
     [p.x, p.y] = [x + this.nx * 21, y + this.ny * 21];
     p.lean = Math.atan2(this.nx, -this.ny) * Math.min(1, this.t * 9);
-    if (Math.round(this.t * 60) % 4 === 0) audio.strain(this.draw, x - this.g.cam.x);
+    if (Math.round(this.t * 60) % 4 === 0) audio.bowstrings.draw(this.draw, x - this.g.cam.x);
     const now = input.take("slash");
     if (now) this.draw = 1;
     // A press that was meant for the landing still counts, but let them see it give first.
@@ -194,7 +194,7 @@ export class Bowstring {
     fx.shake(4 + 7 * draw, nx, ny);
     g.freeze(0.035 + 0.045 * draw);
     g.wind.push(p.x, p.y, nx * 1000, ny * 1000, 260);
-    audio.twang(draw, x - g.cam.x);
+    audio.bowstrings.release(draw, x - g.cam.x);
     g.mutter("strung", 4);
     // The ones beside it feel it too.
     for (const s of g.hazards.strings) {

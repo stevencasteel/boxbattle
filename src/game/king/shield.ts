@@ -145,7 +145,7 @@ export class Shield {
   private settle(p: Plate): void {
     Object.assign(p, { on: true, lies: false, creep: 0, rattle: 0, since: 0 });
     this.g.king.sv += 0.9;
-    audio.land(0.8);
+    audio.player.land(0.8);
   }
 
   /** The cord goes tight and lets go: what is on one end of it is felt at the other. */
@@ -183,7 +183,7 @@ export class Shield {
       }
       p.creep = Math.max(0, 1 - left / SLIDE);
       const rattling = p.lies && left < SLIDE + RATTLE;
-      if (rattling && Math.floor(left * 9) !== Math.floor((left + DT) * 9)) audio.land(0.12);
+      if (rattling && Math.floor(left * 9) !== Math.floor((left + DT) * 9)) audio.player.land(0.12);
       p.rattle = rattling ? 1 : 0;
     } else if (!g.rung.includes(i)) {
       this.settle(p);
@@ -202,7 +202,7 @@ export class Shield {
     if (p.y < LAID) return;
     // It lands, skips once or twice, and ends up flat.
     p.y = LAID;
-    if (p.vy > 200) audio.land(0.25);
+    if (p.vy > 200) audio.player.land(0.25);
     p.vy = p.vy > 200 ? p.vy * -0.34 : 0;
     p.vx *= p.vy ? 0.6 : Math.exp(-7 * DT);
     p.va *= 0.5;

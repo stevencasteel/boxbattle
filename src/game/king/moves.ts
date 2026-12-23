@@ -97,13 +97,13 @@ export function* rest(k: King, s: number): Script {
 /** Show them. `ways` is asked again until it is fixed, `lock` of the way through; and he leans into it throughout. */
 export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t: number) => void, lock = 0.62): Script {
   const span = s / k.tempo;
-  audio.warn(k.phase);
+  audio.king.warn(k.phase);
   let now = ways();
   for (let t = 0; t < span; t += DT) {
     const u = t / span;
     const locked = u >= lock;
     if (locked && !k.warning?.locked && t > 0) {
-      audio.lock();
+      audio.king.lock();
       // A last little gathering-in.
       k.sv -= 1.6;
       for (const l of k.limbs) l.v -= 4;
@@ -168,7 +168,7 @@ export function land(k: King, hard: number): void {
     g.fx.scrap(k.x + d * k.r * 0.6, k.y, d > 0 ? -0.7 : -2.4, 520 * hard, 9, k.bit());
   }
   g.quake(k.x, hard);
-  audio.slam();
+  audio.king.slam();
   if (g.arena.groundAt(k.x) !== null) g.dust(k.x, k.y + k.r * 0.72, Math.round(16 * hard));
 }
 
@@ -217,7 +217,7 @@ export function* swing(k: King, times: number): Script {
     k.clear = s;
     launch(k, start < 0 ? 0.9 : Math.PI - 0.9);
     k.stTo = null;
-    audio.swoop(s);
+    audio.king.swoop(s);
     for (let t = DT; t < s; t += DT) {
       // A pendulum: slow, quick, slow.
       const a = start * Math.cos((Math.PI * t) / s);
@@ -276,7 +276,7 @@ export function* skip(k: King, times: number, tired = true): Script {
     );
     const s = 0.62 / k.tempo;
     launch(k, -Math.PI / 2);
-    audio.spring();
+    audio.king.spring();
     k.stTo = null;
     k.st = 0.4;
     k.limbTo = 1.06;
@@ -334,7 +334,7 @@ export function* roll(k: King): Script {
       beat += DT * (4 + 14 * t);
       if (beat < 1) return;
       beat = 0;
-      audio.rumble(t * 0.5);
+      audio.king.rumble(t * 0.5);
       if (g.arena.groundAt(k.x) !== null) g.fx.burst(k.x - way * 20, FLOOR, 4, g.theme.text, 260 + 240 * t, Math.PI / 2 + way * 1.35, 0.4);
     },
     0.7
@@ -355,7 +355,7 @@ export function* roll(k: King): Script {
     beat += DT * 13;
     if (beat >= 1) {
       beat = 0;
-      audio.rumble(1);
+      audio.king.rumble(1);
       if (g.arena.groundAt(x) !== null) g.fx.burst(x - way * k.r * 0.4, FLOOR, 4, g.theme.text, 380, Math.PI / 2 + way * 1.3, 0.5);
     }
     yield;
@@ -369,7 +369,7 @@ export function* roll(k: King): Script {
   g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
   g.quake(k.x, 0.8);
   g.freeze(0.05);
-  audio.slam();
+  audio.king.slam();
   yield* recover(k, "rolled");
 }
 
@@ -390,7 +390,7 @@ export function* saw(k: King): Script {
     beat += DT * (6 + 9 * hard);
     if (beat < 1) return;
     beat = 0;
-    audio.grind(hard);
+    audio.king.grind(hard);
     g.fx.burst(x, y, 3 + Math.round(3 * hard), g.theme.text, 300 + 320 * hard, a, 0.35);
   };
   yield* warn(
@@ -443,7 +443,7 @@ export function* saw(k: King): Script {
   g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
   g.quake(k.x, 0.7);
   g.freeze(0.05);
-  audio.slam();
+  audio.king.slam();
   yield* recover(k, "sawed");
 }
 
@@ -507,8 +507,8 @@ export function* stakes(k: King, count: number): Script {
     g.fx.streaks.push({ x0: k.x, y0: k.y - k.r * 0.8, x1: laneMid(i), y1: T, life: 1, color: g.red });
     k.sv += 1.6;
     if (k.fight < 4) k.vy += 90;
-    if (n === 0) audio.toss();
-    audio.warn(i);
+    if (n === 0) audio.king.throwPoint();
+    audio.king.warn(i);
     yield* wait(beat);
   }
   // He can't do much without them.
@@ -561,7 +561,7 @@ export function* slam(k: King): Script {
   k.vy = 700;
   k.stTo = 0.42;
   k.limbTo = 1.1;
-  audio.rush();
+  audio.king.rush();
   // To begin with he doesn't know which way up he will be. That crooked point does.
   const nose = k.fight ? 0 : Math.PI / 2 - k.angle(k.limbs.length - 1);
   const side = k.flat(k.spin + Math.atan2(Math.sin(nose), Math.cos(nose)));
@@ -620,7 +620,7 @@ export function* lunge(k: King, times: number): Script {
     k.st = 0.3;
     k.limbTo = 1.08;
     k.spinV = 14 * (Math.cos(a) < 0 ? -1 : 1);
-    audio.rush();
+    audio.king.rush();
     let wall = false;
     for (let t = 0; t < 0.62; t += DT) {
       const nx = k.x + k.vx * DT;
@@ -632,7 +632,7 @@ export function* lunge(k: King, times: number): Script {
         // Flat against whatever stopped him.
         k.axis = ny > FLOOR - pad || ny < T + pad ? Math.PI / 2 : 0;
         k.st = -0.42;
-        audio.slam();
+        audio.king.slam();
         wall = true;
         break;
       }
@@ -677,7 +677,7 @@ export function* organ(k: King, chords: number, beat: number): Script {
   for (let i = 0; i < chords; i++) {
     const lanes = TRIADS[(from + i) % TRIADS.length];
     for (const lane of lanes) k.pipes.push({ lane, t: 0, warn: step, fire: 0.3 });
-    audio.warn(lanes[0]);
+    audio.king.warn(lanes[0]);
     // He conducts: up on the breath, down on the beat, leaning toward the chord.
     k.sTo = 1 - 0.12 * flair;
     k.limbTo = 1 - 0.28 * flair;
@@ -697,7 +697,7 @@ export function* organ(k: King, chords: number, beat: number): Script {
     if (flair > 1) k.awe = i ? 0.1 : 0.3;
     k.g.fx.shake(6, 0, 1);
     for (const lane of lanes) k.g.quake(laneMid(lane), 0.4);
-    audio.chord(lanes);
+    audio.king.fireLanes(lanes);
     yield* wait(0.12);
   }
   k.look = null;
@@ -789,7 +789,7 @@ export function* volley(k: King, count: number): Script {
     k.sv += 3;
     k.vx -= Math.cos(a) * 220;
     k.vy -= Math.sin(a) * 220;
-    audio.toss();
+    audio.king.throwPoint();
     yield* wait(0.1 / k.tempo);
   }
   for (let t = 0; t < 1.6 && mine.some((q) => q.alive); t += DT) yield;
@@ -830,7 +830,7 @@ export function* toss(k: King, count: number, rounds: number): Script {
     k.st = 0.28;
     k.spinV = 9 * Math.sign(spin);
     k.sv += 3;
-    audio.toss();
+    audio.king.throwPoint();
     const meant = k.fight > 1;
     if (!meant) k.awe = 0.45;
     let called = false;
@@ -877,7 +877,7 @@ export function* halo(k: King): Script {
     mine.push(s);
     g.shots.push(s);
   }
-  audio.toss();
+  audio.king.throwPoint();
   const base = k.angle(0);
   const span = 4.6;
   for (let t = 0; t < span; t += DT) {

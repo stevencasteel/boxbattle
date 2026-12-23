@@ -126,7 +126,7 @@ function stepStake(g: Game, s: Shot, dt: number): void {
     g.dust(s.x, floor, 7);
     g.quake(s.x, 0.45);
     g.fx.shake(5, 0, 1);
-    audio.stake(s.x);
+    audio.king.stake(s.x);
   } else {
     // It goes on shivering for a while.
     s.a = Math.PI / 6 + Math.sin(s.age * 46) * 0.32 * Math.exp(-s.age * 6) + (s.age > STUCK - 0.6 ? Math.sin(s.age * 60) * 0.07 : 0);
