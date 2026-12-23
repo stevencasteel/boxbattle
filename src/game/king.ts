@@ -1,10 +1,12 @@
 import type { Game } from "./game";
 import { audio } from "./audio";
 import { ACTS, type Move } from "./acts";
+import { FORMS, LATE, type Form } from "./form";
 import { brain, limbAt } from "./moves";
 import { wait, type Script } from "./script";
 import { Strand } from "./strand";
 import { DT, LANE_W, PHASES, laneX } from "./tuning";
+import type { RGB } from "./palette";
 import type { At } from "./ward";
 
 /** The way something is about to go, and how wide it is. */
@@ -54,7 +56,12 @@ export interface Scrap {
   d: number;
 }
 
-const TAU = Math.PI * 2;
+/** Turning no more than he does when he isn't doing anything. */
+const IDLE = 0.35;
+/** A box somebody else put together: never quite upright. */
+const CROOKED = -0.075;
+/** Seconds between one of his points changing into the next thing and the one after it, and before the first. */
+const CHANGE = { gap: 0.036, wait: 0.05 };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export class King {
@@ -76,7 +83,15 @@ export class King {
   /** More of these every time he is mended. */
   scraps: Scrap[] = [];
   spin = 0;
-  spinV = 0.35;
+  /** How fast what he is doing would turn him. How much of that he does is up to how he is made: see `turn`. */
+  spinV = IDLE;
+  /** How fast he is really turning. */
+  private turning = 0;
+  /** What he is made into; and what he was made into before that, while he is still changing. */
+  form: Form = FORMS[0];
+  was: Form = FORMS[0];
+  /** Seconds since he began to be this. */
+  formed = 9;
 
   // The body: overall size, and stretch along an axis. All springs, so everything he does carries through.
   s = 1;
@@ -122,12 +137,19 @@ export class King {
   setAct(act: number, ease: number, grown = true): void {
     const i = ACTS[act].corner;
     const p = PHASES[i];
+    // In the same corner of the world he changes in front of you, a point at a time.
+    const same = grown && this.here && act === this.act + 1 && this.phase === i;
+    this.form = FORMS[act];
+    this.was = same ? FORMS[act - 1] : this.form;
+    this.formed = same ? 0 : 9;
+    this.spin = Math.atan2(Math.sin(this.spin), Math.cos(this.spin));
     this.act = act;
     this.phase = i;
     this.r = p.radius;
     this.tempo = ACTS[act].pace * ease;
     this.last = "";
-    this.limbs = Array.from({ length: p.points }, () => ({ len: grown ? 1 : 0, v: 0, bend: 0, bv: 0, out: grown, away: false, slack: 0 }));
+    // A whole new sheet comes through from behind the old one, corner first.
+    this.limbs = this.form.limbs.map((l) => ({ len: grown && !(same && l.sheet) ? 1 : 0, v: 0, bend: 0, bv: 0, out: grown, away: false, slack: 0 }));
     this.scraps = Array.from({ length: 2 + Math.min(4, this.g.faces.n) }, (_, j) => ({ strand: new Strand(this.x, this.y, 4 + (j % 2) * 2, 9, 0.965), a: j * 2.4 + 0.5, d: 0.74 + (j % 3) * 0.09 }));
     this.dizzy = this.awe = this.gloat = this.wince = 0;
     this.quiet();
@@ -157,7 +179,7 @@ export class King {
     this.thread = null;
     this.sTo = this.limbTo = 1;
     this.stTo = null;
-    this.spinV = 0.35 * (this.spinV < 0 ? -1 : 1);
+    this.spinV = IDLE * (this.spinV < 0 ? -1 : 1);
   }
 
   wake(): void {
@@ -166,7 +188,20 @@ export class King {
   }
 
   angle(i: number): number {
-    return this.spin + (i / this.limbs.length) * TAU - Math.PI / 2;
+    const to = this.form.limbs[i].a;
+    const from = this.was.limbs[i].a;
+    const over = Math.atan2(Math.sin(from - to), Math.cos(from - to));
+    return this.spin + to + over * (1 - clamp(this.formed / 0.3, 0, 1)) ** 2;
+  }
+
+  /** Has this point changed into the next thing yet? */
+  changed(i: number): boolean {
+    return this.formed >= CHANGE.wait + i * CHANGE.gap;
+  }
+
+  /** Something off him, for scattering about. */
+  bit(i = Math.floor(Math.random() * 9)): RGB {
+    return this.form.bits[i % this.form.bits.length];
   }
 
   // --- what is done to him ----------------------------------------------------------------------------------
@@ -364,7 +399,9 @@ export class King {
     this.axis = a;
     this.stV += 2.2;
     this.wince = 0.12;
-    return { x: this.x + Math.cos(a) * this.r * 0.95, y: this.y + Math.sin(a) * this.r * 0.95, a };
+    const { root, reach } = this.form.limbs[i];
+    const d = (this.r * (root + reach)) / 2;
+    return { x: this.x + Math.cos(a) * d, y: this.y + Math.sin(a) * d, a };
   }
 
   update(dt: number): void {
@@ -405,7 +442,9 @@ export class King {
   }
 
   private body(dt: number): void {
-    this.spin += this.spinV * dt;
+    this.turn(dt);
+    this.change(dt);
+    this.slipping(dt);
     this.sv += ((this.sTo - this.s) * 260 - this.sv * 15) * dt;
     this.s += this.sv * dt;
     const v = Math.hypot(this.vx, this.vy);
@@ -430,21 +469,81 @@ export class King {
       q.step(x, y, dt, this.g.air, 1100);
     }
 
+    const last = this.limbs.length - 1;
     this.limbs.forEach((l, i) => {
       const a = this.angle(i);
+      const { pull, damp, drag: loose } = i === last ? LATE : this.form.fixing;
       // Drag: a point trails behind whichever way he is going, and behind his turning.
       const across = -Math.sin(a) * this.vx + Math.cos(a) * this.vy;
-      let drag = clamp(-across * 0.0007 - this.spinV * 0.025, -0.42, 0.42);
+      let drag = clamp((-across * 0.0007 - this.turning * 0.025) * loose, -0.5, 0.5);
       // Hanging off, it hangs down.
-      if (l.slack) drag = 1.05 * Math.sign(Math.cos(a) || 1);
-      l.bv += ((drag - l.bend) * 190 - l.bv * (l.slack ? 5 : 9)) * dt;
+      if (l.slack) drag = 1.05 * l.slack * Math.sign(Math.cos(a) || 1);
+      l.bv += ((drag - l.bend) * pull - l.bv * (l.slack ? 5 : damp)) * dt;
       l.bend += l.bv * dt;
-      const breath = Math.sin(this.g.time * 2.3 + i * 1.7) * 0.035;
+      const breath = Math.sin(this.g.time * 2.3 + i * 1.7) * 0.03;
       const len = l.out && !l.away ? this.limbTo + breath : 0;
-      l.v += ((len - l.len) * 300 - l.v * 12) * dt;
+      l.v += ((len - l.len) * (i === last ? 130 : 300) - l.v * (i === last ? 8 : 12)) * dt;
       l.len = Math.max(-0.1, l.len + l.v * dt);
     });
   }
+
+  /** How he gets himself round, which is the first thing you would know him by from a long way off. */
+  private turn(dt: number): void {
+    const { carry, idle } = this.form;
+    const way = this.spinV < 0 ? -1 : 1;
+    const effort = Math.max(0, Math.abs(this.spinV) - IDLE) * way;
+    if (carry === "tip") {
+      // Like somebody walking a wardrobe across a room: up on one corner, and down on to the other.
+      this.stride += (Math.abs(this.vx) * dt) / 46;
+      const rock = Math.sin(this.stride) * Math.min(0.2, Math.abs(this.vx) / 1500) + Math.sin(this.g.time * 1.3) * 0.03;
+      const reel = this.dizzy > 0 ? Math.sin(this.g.time * 8) * 0.26 * Math.min(1, this.dizzy) : 0;
+      const to = CROOKED + rock + reel + clamp(effort * 0.05 + this.vx * 0.00025, -0.5, 0.5);
+      this.turning += ((to - this.spin) * 120 - this.turning * 9) * dt;
+    } else if (carry === "lop") {
+      // His heavy side goes down with a flop, and is a long time coming up.
+      const falling = Math.cos(this.spin) * way;
+      const before = Math.sin(this.spin);
+      this.turning = way * idle * (1 + 1.5 * Math.max(-0.45, falling)) + effort;
+      if (!effort && before > 0.96 && this.flopped < 0) {
+        this.sv -= 1.5;
+        this.flopped = 1;
+        for (const l of this.limbs) l.bv += way * 2.4;
+      }
+      if (before < 0) this.flopped = -1;
+    } else if (carry === "roll") {
+      this.turning += (way * idle + (this.vx / this.r) * 0.9 * (effort ? 0 : 1) + effort - this.turning) * Math.min(1, 14 * dt);
+    } else this.turning = way * idle + effort;
+    this.spin += this.turning * dt;
+  }
+  private stride = 0;
+  private flopped = -1;
+
+  /** From one form to the next: every point in turn, with a kick. */
+  private change(dt: number): void {
+    const before = this.limbs.map((_, i) => this.changed(i));
+    this.formed += dt;
+    this.limbs.forEach((l, i) => {
+      if (before[i] || !this.changed(i)) return;
+      l.v += 8;
+      l.bv += 3;
+    });
+  }
+
+  /** At the very end the first point he ever made begins to come off, and he puts it back, and says nothing. */
+  private slipping(dt: number): void {
+    const l = this.limbs[this.limbs.length - 1];
+    if (this.act !== FORMS.length - 1 || this.g.scene !== "fight" || this.g.hp > ACTS[this.act].hp || !l || l.away) return;
+    this.slip += dt;
+    const busy = this.warning !== null || this.pipes.length > 0;
+    if (l.slack && (busy || this.slip > 3)) {
+      l.slack = 0;
+      l.v = 13;
+      l.bv = 0;
+      this.slip = 0;
+      audio.cap(this.x);
+    } else if (!busy && this.slip > 1.6) l.slack = Math.min(1, (this.slip - 1.6) / 0.9);
+  }
+  private slip = 0;
 
   private face(dt: number): void {
     const { player: p } = this.g;

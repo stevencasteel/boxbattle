@@ -1,8 +1,8 @@
 import type { Game } from "../game";
-import { BLOOD, BONE, INK, RED, css, mix, type RGB } from "../palette";
-import { STUCK } from "../shots";
+import { BONE, RED, css, mix, type RGB } from "../palette";
+import { STUCK, limbOf } from "../shots";
 import { FLOOR } from "../tuning";
-import { folded } from "./fold";
+import { loosePoint } from "./him/loose";
 import { halo, ink } from "./ink";
 import { TAU, clamp, lerp, overshoot, polygon, type Ctx } from "./pen";
 
@@ -79,9 +79,9 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
     if (yours) {
       polygon(ctx, size * 1.42, 3);
       ink(ctx, g.theme.player, 0.3);
-    } else folded(ctx, size * 1.42, 3, mix(RED, BONE, spent * 0.92), s.a);
-    polygon(ctx, size * 0.72, 3, Math.PI);
-    ink(ctx, yours ? BONE : mix(BLOOD, mix(BONE, INK, 0.45), spent), 0.3);
+      polygon(ctx, size * 0.72, 3, Math.PI);
+      ink(ctx, BONE, 0.3);
+    } else loosePoint(ctx, g.king.form, limbOf(s), size * 1.42, s.a, spent);
     ctx.restore();
   }
 }

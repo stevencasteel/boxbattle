@@ -10,7 +10,7 @@ import { orb, point, stepShot, type Shot } from "./shots";
 import { Fx } from "./fx";
 import { Input } from "./input";
 import { King } from "./king";
-import { BLOOD, BONE, RED, THEMES, mix, type RGB, type Theme } from "./palette";
+import { BLOOD, RED, THEMES, mix, type RGB, type Theme } from "./palette";
 import { PATHS, tally, type Lock, type Path } from "./path";
 import { Player, type Box, type Dir } from "./player";
 import { nextOf, persist, save } from "./save";
@@ -1171,7 +1171,8 @@ export class Game {
     const least = (Math.ceil(this.hp / bar) - 1) * bar;
     this.hp = Math.max(least, this.hp - d);
     audio.wound(d > 1);
-    fx.burst(king.x, king.y, 6 + d * 3, RED, 520, out, 0.8);
+    fx.burst(king.x, king.y, 4 + d * 2, king.bit(0), 520, out, 0.8);
+    fx.burst(king.x, king.y, 2 + d, king.bit(1), 520, out, 0.9);
     if (this.hp > least) return;
     if (!this.hp) {
       this.complete();
@@ -1204,7 +1205,7 @@ export class Game {
     fx.shock(king.x, king.y, king.r, 620);
     for (let i = 0; i < 26; i++) {
       const a = (i / 26) * Math.PI * 2 + Math.random() * 0.2;
-      fx.scrap(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a, 500 + Math.random() * 700, 8 + Math.random() * 16, i % 3 ? RED : BONE);
+      fx.scrap(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a, 500 + Math.random() * 700, 8 + Math.random() * 16, king.bit(i));
     }
     this.gust(king.x, king.y, 1500);
     fx.shake(16);
@@ -1522,7 +1523,7 @@ export class Game {
     if (next && king.y > next.y - 30) {
       const { x, y, a } = king.lose(this.shedN + 1);
       this.shots.push({ ...point(next.x, next.y, a, 0, this.shedN, "loose") });
-      fx.burst(x, y, 6, RED, 260, a);
+      fx.burst(x, y, 6, king.bit(0), 260, a);
       fx.ring(next.x, next.y, 60, 20, RED, 5, 0.3);
       audio.shed(this.shedN);
       this.shedN++;

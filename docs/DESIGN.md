@@ -259,7 +259,7 @@ Nothing on screen is meant to look like a clean shape. It is a paper theatre: ca
 
 **You can still read it.** Far things are pale, near things are dark, and what you play on is brighter than any of it, with a bone line along the top. Nothing in the scenery is red, green or amber, and none of it is ever solid.
 
-The king is one sheet folded along every line from his middle to an edge, so the light goes round him as he turns, and he tears as he loses.
+The king makes himself, six times, and gets better at it. A big square of quilted cardboard with one silly point taped on top; the same with painted scraps and pins, pulled round by its heavy side; two squares crossed, tin over card; a saw; the saw with dark glass coming in over it; and black obsidian with nothing inside but an eye. Every fight tears a square out of him and he covers it with something longer. What hurts on him is a **serrated red edge**: one, cut with safety scissors, in the first fight, and all the way round by the last. The crooked cardboard point is on him the whole time, a little late in everything he does, and it is the last thing he loses. His shape is in [form.ts](../src/game/form.ts), and what he is made of is in [render/him](../src/game/render/him).
 
 **Somebody lives here.** Washing on the lines. The door he left by, and tally marks beside it. A stall that sells crowns, with as many points as you like. His workbench, with what he has in mind pinned up over it in order, and a sheet of paper with a square cut out. Notices, on which he has improved since the last one. A statue of him that they had got as far as the ninth point of. Nobody points any of it out. Each is there once, a long way from the next.
 
@@ -331,6 +331,7 @@ src/game/ward.ts       what is shut, the bells that open it, and where its piece
 src/game/path.ts       the four roads
 src/game/score.ts      the music, written down
 src/game/player.ts     movement, striking, edges
+src/game/form.ts       the king, six times over: his points, and how he carries himself
 src/game/king.ts       his mind: each attack is a short generator that reads as choreography
 src/game/foes.ts       his court
 src/game/kin.ts        what becomes of them once they are let go
