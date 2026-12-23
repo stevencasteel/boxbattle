@@ -1,8 +1,9 @@
 import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
+import { inBox } from "@/engine/shapes";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
-import { LANE_W, PHASES, laneX } from "@/game/tuning";
+import { LANE_W, PHASES, PLAYER, laneX } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { Body, type Limb } from "./body";
 import { CrookedPoint } from "./crooked";
@@ -11,6 +12,9 @@ import { FORMS } from "./forms";
 import { MANNERS, type Manner } from "./manners";
 import { Mind } from "./mind";
 import { Movement } from "./movement";
+
+/** Seconds, at the most, that somebody he has arrived on top of is given to get off him. */
+const MERCY = 0.5;
 
 /** The way something is about to go, and how wide it is. */
 export interface Way {
@@ -84,6 +88,10 @@ export class King {
   /** Seconds, at the least, before he will next be showing you something. */
   untilWarning = 0;
 
+  /** On his way to where an attack starts, and seconds left of not hurting anybody because of it. */
+  private going = false;
+  private spare = 0;
+
   constructor(readonly g: Game) {}
 
   /** Dress him for a fight. `ease` is how much slower he goes for somebody who keeps falling. */
@@ -147,14 +155,35 @@ export class King {
     this.thread = null;
     this.tangle = 0;
     this.winded = false;
+    this.going = false;
+    this.spare = 0;
     this.face.look = null;
     this.body.relax();
   }
 
-  /** Getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
+  /** Moving into place, with nothing amber to say so yet. */
+  setOff(): void {
+    this.going = true;
+    this.spare = MERCY;
+  }
+
+  /** There. He means it again, as soon as he isn't on top of anybody, and at the latest when the amber stops moving. */
+  arrive(): void {
+    this.going = false;
+  }
+
+  /** Getting into place, getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
     const { shield, solids } = this.g;
-    return this.winded || shield.lesson || this.movement.darting || solids.hypercube.on || (shield.exposed && this.drifting);
+    return (
+      this.spare > 0 || this.winded || shield.lesson || this.movement.darting || solids.hypercube.on || (shield.exposed && this.drifting)
+    );
+  }
+
+  private get onPlayer(): boolean {
+    const { x, y } = this.g.player;
+    const h = PLAYER.hurtHalf;
+    return inBox(this.x, this.y, this.r * 0.74, { x0: x - h, x1: x + h, y0: y - h, y1: y + h });
   }
 
   /** Is a sounding pipe over this stretch of x? */
@@ -275,6 +304,7 @@ export class King {
     this.flash = Math.max(0, this.flash - dt);
     this.face.wearOff(dt);
     this.mind.update();
+    if (this.spare > 0 && !this.going) this.spare = this.warning?.locked || !this.onPlayer ? 0 : this.spare - dt;
     this.untilWarning = Math.max(0, this.untilWarning - dt);
     this.crooked.update(dt);
     this.movement.update(dt);
