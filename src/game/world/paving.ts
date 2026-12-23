@@ -27,7 +27,11 @@ export function pavingOf(p: RoadPlan): Paving {
     else put("block", true, b, { thorny: !!b.thorns?.includes("u") }, b.from);
   }
   if (p.step) put("step", false, { ...p.step, h: LEDGE_H }, {}, FLOOR);
-  p.drums?.forEach((d, i) => put("drum", true, d, { hits: d.hits, hitsMax: d.hits, marks: marks.drums[i] }));
+  p.drums?.forEach((d, i) => {
+    // A floor of paper isn't for breaking. Not by you.
+    if (d.paper) put("sheet", true, d, { marks: marks.drums[i] });
+    else put("drum", true, d, { hits: d.hits, hitsMax: d.hits, marks: marks.drums[i] });
+  });
   p.rests.forEach((r, i) => {
     const { x, y, w, needs = null } = r;
     // One that isn't there yet comes out from its middle.

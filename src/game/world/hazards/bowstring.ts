@@ -128,7 +128,7 @@ export class Bowstring implements Hazard {
       if (this.after > 0) return;
       if (!this.taut) {
         this.shiver(1);
-        audio.bowstrings.release(0.3, this.mid.x - this.g.cam.x);
+        audio.bowstrings.release(0.3, this.mid.x - this.g.cam.x, this.len, this.quick);
       }
       this.taut = Math.min(1, this.taut + dt * 7);
       return;
@@ -202,7 +202,7 @@ export class Bowstring implements Hazard {
     fx.shake(4 + 7 * draw, nx, ny);
     g.clock.freeze(0.035 + 0.045 * draw);
     g.wind.push(p.x, p.y, nx * 1000, ny * 1000, 260);
-    audio.bowstrings.release(draw, x - g.cam.x);
+    audio.bowstrings.release(draw, x - g.cam.x, this.len, this.quick);
     g.speech.mutter("strung", 4);
     // The ones beside it feel it too.
     for (const s of g.hazards.ofKind("string")) {

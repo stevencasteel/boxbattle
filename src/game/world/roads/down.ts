@@ -1,7 +1,7 @@
 import { THEMES } from "@/game/palette";
 import { L, R } from "@/game/tuning";
 import { THORN } from "../thorns";
-import { SAW_SPEED } from "../timing";
+import { SAW_LAP, SAW_LATER } from "../timing";
 import { ward } from "../wards";
 import type { RoadPlan } from "./plan";
 
@@ -44,9 +44,9 @@ export const DOWN: RoadPlan = {
     { x: 440, y: 1760 - THORN, w: 110, h: THORN, way: "u" },
   ],
   saws: [
-    { x: 590, y: 2150, r: 32, ax: 96, speed: SAW_SPEED.down, phase: 0 },
-    { x: 610, y: 4610, r: 32, ax: 84, speed: SAW_SPEED.chute, phase: 0 },
-    { x: 390, y: 4870, r: 32, ax: 84, speed: SAW_SPEED.chute, phase: 2 },
+    { x: 590, y: 2150, r: 32, ax: 96, lap: SAW_LAP.down },
+    { x: 610, y: 4610, r: 32, ax: 84, lap: SAW_LAP.down },
+    { x: 390, y: 4870, r: 32, ax: 84, lap: SAW_LAP.downSlow, from: SAW_LATER },
   ],
   hazards: [
     { kind: "punch", x: 500, y: 2640, reach: 380, paper: 2880 },

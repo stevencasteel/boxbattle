@@ -3,7 +3,7 @@ import { clamp } from "@/engine/math";
 import type { Box } from "@/engine/shapes";
 import type { Game } from "@/game/game";
 import { RED } from "@/game/palette";
-import { SHEARS_BEAT, SHEARS_TIME } from "../timing";
+import { SHEARS_LAP, SHEARS_TIME } from "../timing";
 import { middle, slide, type Hazard, type Pt } from "./hazard";
 
 /** The point of a line that is nearest to this one. */
@@ -24,7 +24,7 @@ export interface ShearsDef {
   a: number;
   /** How wide they open, each blade. */
   wide?: number;
-  /** Seconds into the beat to begin at. How long that is, is in timing.ts. */
+  /** Seconds into a bite to begin at. How long one is, is in timing.ts. */
   phase?: number;
 }
 
@@ -55,15 +55,20 @@ export class Shears implements Hazard {
     this.update(0);
   }
 
+  /** Seconds into this bite. */
+  get into(): number {
+    return (this.g.arena.t + (this.def.phase ?? 0)) % SHEARS_LAP;
+  }
+
   update(dt: number): void {
     this.kick *= Math.exp(-7 * dt);
-    const t = (this.g.arena.t + (this.def.phase ?? 0)) % SHEARS_BEAT;
+    const t = this.into;
     const { open, warn, snap } = SHEARS_TIME;
     this.warn = t > open && t < open + warn ? (t - open) / warn : 0;
     if (t < open) this.gape = 1 - (1 - Math.min(1, t / 0.32)) ** 3;
     else if (t < open + warn) this.gape = 1 + 0.1 * Math.sin(Math.PI * Math.min(1, (t - open) / 0.12));
     else this.gape = Math.max(0, 1 - (t - open - warn) / snap);
-    if (dt && t >= open + warn + snap && t - dt < open + warn + snap) this.snap();
+    if (dt && t >= open + warn + snap && t - this.g.arena.step < open + warn + snap) this.snap();
   }
 
   /** Together. */

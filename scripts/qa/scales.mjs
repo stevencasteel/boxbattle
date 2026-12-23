@@ -128,7 +128,7 @@ const EFFECTS = {
     beaten: [],
     roar: [],
   },
-  bowstrings: { release: [1, 300] },
+  bowstrings: { release: [1, 300, 200, false] },
 };
 for (const mood of Object.keys(SCORE)) {
   const zone = SCORE[mood];

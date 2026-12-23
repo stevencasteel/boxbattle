@@ -70,7 +70,7 @@ export class Road {
       if (rest && (p.ground?.id === `rest${this.leg}` || ahead(rest) < -240)) this.reach();
       for (const s of plan.streams ?? []) {
         const t = arena.t + s.phase;
-        if (s.leg === this.leg && ahead(s) > 230 && Math.floor(t / s.every) !== Math.floor((t - DT) / s.every)) this.drop(s, 0);
+        if (s.leg === this.leg && ahead(s) > 230 && Math.floor(t / s.every) !== Math.floor((t - arena.step) / s.every)) this.drop(s, 0);
       }
     }
     const { home } = this;
@@ -189,12 +189,6 @@ export function lay(g: Game, side: number): void {
   g.hazards.set(plan.hazards ?? []);
   const act = side < 2 ? FIGHTS[g.fight] : null;
   arena.pave(plan, act?.layout ?? OPEN_FLOOR, act ? rack(act.wards[0], act.mood) : []);
-  // A floor of paper isn't for breaking. Not by you.
-  arena.slabs
-    .filter((s) => s.id === "drum")
-    .forEach((s, i) => {
-      if (plan.drums?.[i].paper) Object.assign(s, { id: "sheet", hits: 0 });
-    });
   g.workshop.clear();
   if (side === 3) {
     arena.stand(WORDMARK.letters, -plan.long, "next");

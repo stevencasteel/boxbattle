@@ -1,6 +1,6 @@
 import { THEMES } from "@/game/palette";
 import { FLOOR, R, SIZE, T } from "@/game/tuning";
-import { SAW_SPEED, THROW_EVERY } from "../timing";
+import { SAW_LAP, SHEARS_LATER, THROW_EVERY } from "../timing";
 import { ward } from "../wards";
 import type { Block, RoadPlan } from "./plan";
 
@@ -69,14 +69,14 @@ export const RIGHT: RoadPlan = {
     ...gate(4900, 230, 840),
     { x: 6730, y: T, w: 340, h: 320, thorns: "dlr" },
   ],
-  saws: [{ x: 4810, y: 640, r: 32, ay: 30, speed: SAW_SPEED.right, phase: 0 }],
+  saws: [{ x: 4810, y: 640, r: 32, ay: 30, lap: SAW_LAP.right }],
   hazards: [
     { kind: "string", x: 2120, y: 700, x1: 2280, y1: 800, power: 1200 },
     { kind: "string", x: 2690, y: 675, x1: 2850, y1: 775 },
     // From one to another.
     { kind: "string", x: 3210, y: 660, x1: 3370, y1: 760, power: 1200 },
     { kind: "shears", x: 5730, y: 770, len: 225, a: Math.PI },
-    { kind: "shears", x: 6030, y: 960, len: 256, a: -Math.PI / 2, wide: 0.5, phase: 1 },
+    { kind: "shears", x: 6030, y: 960, len: 256, a: -Math.PI / 2, wide: 0.5, phase: SHEARS_LATER },
     // And out.
     { kind: "string", x: 7200, y: 700, x1: 7360, y1: 800, needs: "right4" },
   ],

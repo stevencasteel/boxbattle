@@ -1,6 +1,6 @@
 import { THEMES } from "@/game/palette";
 import { L } from "@/game/tuning";
-import { SAW_SPEED } from "../timing";
+import { SAW_LAP, SAW_LATER } from "../timing";
 import { ward } from "../wards";
 import type { RoadPlan } from "./plan";
 
@@ -72,8 +72,8 @@ export const UP: RoadPlan = {
     { x: 500, y: -5014, w: 288, h: 30, door: { when: "up6", dx: 290, dy: 0 } },
   ],
   saws: [
-    { x: 780, y: -2295, r: 32, ax: 26, speed: SAW_SPEED.up, phase: 0 },
-    { x: 450, y: -2505, r: 32, ax: 44, speed: SAW_SPEED.up, phase: 2 },
+    { x: 780, y: -2295, r: 32, ax: 26, lap: SAW_LAP.up },
+    { x: 450, y: -2505, r: 32, ax: 44, lap: SAW_LAP.upSlow, from: SAW_LATER },
   ],
   hazards: [
     // Straight up, over the ledge; straight up; and then one that leans, and so do you.
@@ -86,12 +86,13 @@ export const UP: RoadPlan = {
     { kind: "page", x: L, y: -3800, w: 310 },
     { kind: "page", x: 650, y: -4010, w: 310, thorny: true },
     { kind: "page", x: L, y: -4220, w: 310 },
-    // The biggest there is, and then a harp to go up through.
+    // The biggest there is, and then a harp to go up through, whose strings are as long as 12, 10⅔, 9 and 8:
+    // a note, the one above it, its fourth and its fifth.
     { kind: "string", x: 330, y: -4910, x1: 550, y1: -4910, power: 1750, needs: "up6" },
-    { kind: "string", x: 320, y: -4992, x1: 680, y1: -4992, quick: true, needs: "up6", after: 0.3 },
-    { kind: "string", x: 340, y: -5031, x1: 660, y1: -5031, quick: true, needs: "up6", after: 0.42 },
-    { kind: "string", x: 360, y: -5070, x1: 640, y1: -5070, quick: true, needs: "up6", after: 0.54 },
-    { kind: "string", x: 380, y: -5109, x1: 620, y1: -5109, quick: true, needs: "up6", after: 0.66 },
+    { kind: "string", x: 308, y: -4992, x1: 692, y1: -4992, quick: true, needs: "up6", after: 0.3 },
+    { kind: "string", x: 329, y: -5031, x1: 671, y1: -5031, quick: true, needs: "up6", after: 0.42 },
+    { kind: "string", x: 356, y: -5070, x1: 644, y1: -5070, quick: true, needs: "up6", after: 0.54 },
+    { kind: "string", x: 372, y: -5109, x1: 628, y1: -5109, quick: true, needs: "up6", after: 0.66 },
   ],
   locks: [
     { ward: ward("moons", 6, "moon"), opens: "up0", at: { x: 420, y: 20 } },

@@ -6,8 +6,8 @@ import { moveSwinging } from "./swinging";
 
 /** One tick of a bell: coming and going, settling down after being struck, and hanging the way a bell hangs. */
 
-/** `awake`: whatever it was waiting for has opened. */
-export function moveBell(b: Bell, awake: boolean, dt: number): void {
+/** `awake`: whatever it was waiting for has opened. `t` is the time by the clock everything in the world keeps. */
+export function moveBell(b: Bell, awake: boolean, t: number, dt: number): void {
   const wasX = b.x;
   fade(b, dt);
   if (b.going) b.born -= dt * 2.6;
@@ -15,7 +15,7 @@ export function moveBell(b: Bell, awake: boolean, dt: number): void {
   if (b.rail) moveAlongRail(b, b.rail, dt);
   if (b.to) slide(b, b.to, dt);
   if (!b.to && b.raise !== b.raised) draw(b, dt);
-  if (b.swing) moveSwinging(b, b.swing, dt);
+  if (b.swing) moveSwinging(b, b.swing, t, dt);
   if (b.hat) moveHat(b, b.hat, dt);
   b.av += (b.letter ? -260 * b.a - 11 * b.av : -26 * b.a - 1.5 * b.av) * dt;
   b.a += b.av * dt;

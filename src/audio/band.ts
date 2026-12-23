@@ -117,11 +117,16 @@ export class Band {
     return (cycleLength(zone) / zone.foot) as 4 | 5 | 7 | 11;
   }
 
+  /** Seconds from one steady beat to the next in here, whether or not anybody can hear it. */
+  get beatLength(): number {
+    return this.sixteenth * SCORE[this.mood].foot;
+  }
+
   /** Seconds to the next steady beat that is at least `least` away. With no band, whenever suits you. */
   untilBeat(least: number): number {
     const t = this.mixer?.now ?? null;
     const { foot } = SCORE[this.mood];
-    const long = this.sixteenth * foot;
+    const long = this.beatLength;
     if (t === null || !this.playing) return Math.ceil(least / long) * long;
     const next = this.nextStep + ((foot - (this.step % foot)) % foot) * this.sixteenth - t;
     return next + Math.ceil((least - next) / long) * long;

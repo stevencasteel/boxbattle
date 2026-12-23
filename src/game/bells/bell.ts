@@ -23,13 +23,33 @@ export const bellIn = (b: Bell, box: Box): boolean => {
   );
 };
 
-/** Why it won't ring: somebody has hold of it, it has its hat on, or it isn't its turn. */
-type Mute = "held" | "hat" | "turn";
-export function mute(g: Game, b: Bell): Mute | null {
-  if (b.held) return "held";
-  if (b.hat?.on) return "hat";
-  return b.nth && b !== g.tune.due && g.scene === "fight" && !g.shield.exposed && !g.melody.lit.includes(b.marks[0]) ? "turn" : null;
+/** A reason not to ring for you. It still holds you up, all the way. */
+interface Mute {
+  is(g: Game, b: Bell): boolean;
+  /** And what it does about being struck all the same. */
+  balk(g: Game, b: Bell, dir: Dir): void;
 }
+
+const refuse = (g: Game, b: Bell): void => audio.bells.refuse(b.x - g.cam.x);
+
+/** All of them, and the first that is so is the one that counts. */
+const MUTES: readonly Mute[] = [
+  // Somebody has hold of it.
+  { is: (_, b) => b.held, balk: refuse },
+  // It has its hat on. From above that is all you meet; from anywhere else it comes off.
+  { is: (_, b) => !!b.hat?.on, balk: (g, b, dir) => (dir === "down" ? dent(g, b) : knockOff(g, b, dir)) },
+  // It isn't its turn.
+  {
+    is: (g, b) => !!b.nth && b !== g.tune.due && g.scene === "fight" && !g.shield.exposed && !g.melody.lit.includes(b.marks[0]),
+    balk(g, b) {
+      refuse(g, b);
+      b.refusing = 0.55;
+    },
+  },
+];
+
+/** Why it won't ring, if it won't. */
+export const mute = (g: Game, b: Bell): Mute | null => MUTES.find((m) => m.is(g, b)) ?? null;
 
 /** How much of a bounce there is in it: all of it, once it has had its rest. */
 export function spring(b: Bell): number {
@@ -79,21 +99,26 @@ export function chime(g: Game, b: Bell): boolean {
 
 /** It held you up, all the way, and that is all it did. Or that was its hat. */
 export function balk(g: Game, b: Bell, why: Mute, dir: Dir): void {
-  const { fx, player: p, wind, cam, melody } = g;
-  const { hat } = b;
   b.sqV = dir === "side" ? -2.5 : 2.5;
-  if (why === "hat" && hat && dir !== "down") {
-    doff(g, b, dir === "up" ? (b.x < p.x ? -120 : 120) : p.face * 460, dir === "up" ? -520 : -300);
-    b.av += 0.2 * p.face;
-    fx.ring(b.x, b.y - 24, 16, 70, melody.ward.hue, 5, 0.28);
-    wind.push(b.x, b.y, p.face * 500, -200, 160);
-    return;
-  }
-  audio.bells.refuse(b.x - cam.x);
-  b.refusing = why === "turn" ? 0.55 : 0;
-  if (!hat || why !== "hat") return;
-  hat.sqV = 13;
-  hat.av += b.x > p.x ? 7 : -7;
+  b.refusing = 0;
+  why.balk(g, b, dir);
+}
+
+/** On the hat, from above. */
+function dent(g: Game, b: Bell): void {
+  refuse(g, b);
+  b.hat!.sqV = 13;
+  b.hat!.av += b.x > g.player.x ? 7 : -7;
+}
+
+/** From the side it goes that way, and from underneath, up. */
+function knockOff(g: Game, b: Bell, dir: Dir): void {
+  const { fx, player: p, wind, melody } = g;
+  if (dir === "up") doff(g, b, b.x < p.x ? -120 : 120, -520);
+  else doff(g, b, p.face * 460, -300);
+  b.av += 0.2 * p.face;
+  fx.ring(b.x, b.y - 24, 16, 70, melody.ward.hue, 5, 0.28);
+  wind.push(b.x, b.y, p.face * 500, -200, 160);
 }
 
 /** Its hat comes off, and away up its thread. */
