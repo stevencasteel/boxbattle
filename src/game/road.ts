@@ -189,12 +189,6 @@ export function lay(g: Game, side: number): void {
   g.hazards.set(plan.hazards ?? []);
   const act = side < 2 ? FIGHTS[g.fight] : null;
   arena.pave(plan, act?.layout ?? OPEN_FLOOR, act ? rack(act.wards[0], act.mood) : []);
-  // A floor of paper isn't for breaking. Not by you.
-  arena.slabs
-    .filter((s) => s.id === "drum")
-    .forEach((s, i) => {
-      if (plan.drums?.[i].paper) Object.assign(s, { id: "sheet", hits: 0 });
-    });
   g.workshop.clear();
   if (side === 3) {
     arena.stand(WORDMARK.letters, -plan.long, "next");
