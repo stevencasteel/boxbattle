@@ -166,7 +166,7 @@ function ready(g: Game): void {
   }
   // In the middle of anything, only while the world is holding its breath.
   const busy = g.scene === "fight" || g.scene === "road";
-  if (busy ? g.held : beat % 4 === 0) printNext();
+  if (busy ? g.clock.held : beat % 4 === 0) printNext();
 }
 let beat = 0;
 const ORDER: readonly Theme[] = [

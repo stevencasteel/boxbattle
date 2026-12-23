@@ -419,7 +419,7 @@ export class King {
       k.flourish();
       k.settle();
       // Up out of the way, to be furious in private.
-      [k.tx, k.ty] = k.haunts[Math.floor(k.g.rand() * k.haunts.length)];
+      [k.tx, k.ty] = k.haunts[Math.floor(k.g.dice.roll() * k.haunts.length)];
       yield* wait(1.3);
     });
   }

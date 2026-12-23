@@ -288,7 +288,7 @@ export class Player {
     else this.squash(0.7, 1.36);
     fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.theme.player });
     this.roll = 0;
-    this.g.freeze(0.035);
+    this.g.clock.freeze(0.035);
     this.g.wind.push(this.x - dx * 40, this.y - dy * 40, dx * 900, dy * 900, 200);
     audio.dash();
   }
@@ -434,7 +434,7 @@ export class Player {
     this.roll = 0;
     fx.burst(this.x, this.y, 12, this.g.theme.playerEdge, 460);
     fx.shake(12);
-    this.g.freeze(0.11);
+    this.g.clock.freeze(0.11);
     audio.hurt();
     this.g.playerHurt();
     return true;

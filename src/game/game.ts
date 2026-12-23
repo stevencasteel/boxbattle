@@ -10,6 +10,7 @@ import { Hazards } from "@/game/world/hazards";
 import { Freed } from "@/game/story/freed";
 import { Solids } from "@/game/court/solids";
 import { orb, point, stepShot, type Shot } from "@/game/court/shots";
+import { Clock } from "./clock";
 import { Fx } from "./fx";
 import { Input } from "@/game/player/input";
 import { King } from "@/game/king/king";
@@ -21,6 +22,7 @@ import { nextOf, persist, save } from "./save";
 import { asleep, change, collapse, corner, ending, flee, intro } from "@/game/story/scenes";
 import type { Mood } from "@/audio/score";
 import { wait, type Script } from "@/engine/script";
+import { Dice } from "@/engine/dice";
 import { DT } from "@/engine/time";
 import {
   FAR,
@@ -142,6 +144,8 @@ const near = (x: number, y: number, r: number, b: Box): boolean => {
 
 export class Game {
   readonly input = new Input();
+  readonly clock = new Clock();
+  readonly dice = new Dice(1);
   readonly fx = new Fx();
   readonly arena = new Arena();
   readonly player = new Player(this);
@@ -267,9 +271,6 @@ export class Game {
   saved = 0;
   private foeTimer = 0;
   private waveN = 0;
-  private hold = 0;
-  private rate = 1;
-  private slowT = 0;
   /** Lane shutters for the retry: 0 open, 1 shut. */
   shutter = 0;
   /** The title's eye: 0 closed, 1 open. */
@@ -285,7 +286,6 @@ export class Game {
   gaze: { x: number; y: number } | null = null;
 
   private show: Script | null = null;
-  private seed = 1;
   private listeners = new Set<() => void>();
   result: Result | null = null;
   /** The QA harness drives the clock itself. */
@@ -298,16 +298,9 @@ export class Game {
 
   // --- small services ---------------------------------------------------------------------------------------
 
-  /** Gameplay randomness is seeded so a run can be replayed; decoration uses Math.random. */
-  rand(): number {
-    this.seed = (this.seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(this.seed ^ (this.seed >>> 15), 1 | this.seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  }
-
+  /** The same fight again. What happens is decided by these dice; what it is dressed up in, by Math.random. */
   reseed(n: number): void {
-    this.seed = n | 0;
+    this.dice.reseed(n);
   }
 
   subscribe = (fn: () => void): (() => void) => {
@@ -353,21 +346,6 @@ export class Game {
     const { plan, side } = this.road;
     const { x, y } = this.player;
     return side + Math.max(0, Math.min(1, ((x - 500) * plan.dx + (y - (plan.dy > 0 ? 500 : 880)) * plan.dy) / plan.long));
-  }
-
-  /** Stopped dead on a blow. */
-  get held(): boolean {
-    return this.hold > 0.05;
-  }
-
-  freeze(s: number): void {
-    this.hold = Math.max(this.hold, s);
-  }
-
-  /** Time runs thick for a moment, then catches up with itself. */
-  private slow(rate: number, s: number): void {
-    this.rate = Math.min(this.rate, rate);
-    this.slowT = Math.max(this.slowT, s);
   }
 
   /** A blow to the room, spreading out from x. */
@@ -606,28 +584,13 @@ export class Game {
 
   // --- the frame ---------------------------------------------------------------------------------------------
 
-  private acc = 0;
   /** Returns how far between ticks the picture should be drawn. */
   advance(dt: number): number {
     this.input.poll();
     if (this.paused) return 1;
+    // Shaking settles in real time, so it is still moving while a blow holds the world.
     this.fx.settle(dt);
-    if (this.hold > 0) {
-      this.hold -= dt;
-      return 1;
-    }
-    if (this.slowT > 0) this.slowT -= dt;
-    else this.rate += (1 - this.rate) * (1 - Math.exp(-8 * dt));
-    this.acc = Math.min(this.acc + dt * this.rate, 0.1);
-    while (this.acc >= DT) {
-      this.acc -= DT;
-      this.tick();
-      if (this.hold > 0) {
-        this.acc = 0;
-        return 1;
-      }
-    }
-    return this.acc / DT;
+    return this.clock.advance(dt, () => this.tick());
   }
 
   tick(): void {
@@ -1157,7 +1120,7 @@ export class Game {
     else if (foes.length || (shots.length && !tolled.length)) audio.knock(foes.length ? "mote" : "shot", main.x - this.cam.x);
     p.recoilFrom(dir, hitKing, give);
     this.anchor = { x: p.x, y: main.y - 60 };
-    this.freeze(hurts ? 0.075 : hitKing ? 0.045 : drum ? 0.05 : points.length ? 0.075 : wheels.length ? 0.045 : 0.03);
+    this.clock.freeze(hurts ? 0.075 : hitKing ? 0.045 : drum ? 0.05 : points.length ? 0.075 : wheels.length ? 0.045 : 0.03);
 
     if (hurts) this.wound(flying ? FIGHT.air : FIGHT.ground, out);
     if (done) {
@@ -1294,7 +1257,7 @@ export class Game {
       fx.chunk(x, s.y + s.h / 2, Math.PI / 2 + (Math.random() - 0.5) * 1.6, 180 + Math.random() * 260, 46, 32, this.theme.slab);
     fx.ring(p.x, s.y, 30, 260, this.theme.text, 8, 0.4);
     fx.shake(12, 0, 1);
-    this.freeze(0.07);
+    this.clock.freeze(0.07);
     audio.slam();
   }
 
@@ -1336,7 +1299,7 @@ export class Game {
     }
     fx.shake(8);
     this.quake(500, 0.6);
-    this.freeze(0.07);
+    this.clock.freeze(0.07);
     this.pulse.fill(1);
   }
 
@@ -1352,7 +1315,7 @@ export class Game {
     audio.mend();
     fx.ring(p.x, p.y, 20, 240, this.ward.hue, 10, 0.5);
     fx.shake(5);
-    this.freeze(0.06);
+    this.clock.freeze(0.06);
     this.pulse.fill(1);
   }
 
@@ -1403,8 +1366,8 @@ export class Game {
     }
     fx.shake(14);
     this.quake(king.x, 0.9);
-    this.freeze(0.17);
-    this.slow(0.3, 0.26);
+    this.clock.freeze(0.17);
+    this.clock.slow(0.3, 0.26);
     this.clearShots();
     king.stagger(FIGHT.reel);
     if (this.chain >= w.n) this.mutter("aloft", 25);
@@ -1475,8 +1438,8 @@ export class Game {
     this.gust(king.x, king.y, 1500);
     fx.shake(16);
     this.quake(king.x, 1.1);
-    this.freeze(0.16);
-    this.slow(0.4, 0.14);
+    this.clock.freeze(0.16);
+    this.clock.slow(0.4, 0.14);
   }
 
   /** Air, away from here, on every side. */
@@ -1512,8 +1475,8 @@ export class Game {
     // The rest of him went with a bang. This just stops.
     fx.flash = 0.22;
     fx.ring(king.x, king.y, king.r * 1.2, 300, this.theme.text, 3, 0.9);
-    this.freeze(0.3);
-    this.slow(0.16, 0.5);
+    this.clock.freeze(0.3);
+    this.clock.slow(0.16, 0.5);
     king.hush();
     this.pulse.fill(1);
     this.organ.spots.forEach(([x, y], i) =>
@@ -1547,7 +1510,7 @@ export class Game {
     king.stagger();
     fx.shake(12, Math.cos(a), Math.sin(a));
     fx.ring(king.x, king.y, king.r * 0.6, king.r * 2.6, this.theme.player, 9, 0.35);
-    this.freeze(0.09);
+    this.clock.freeze(0.09);
     audio.returned();
     // Behind a shield it only makes him see stars, which is as good a time as any to ring something.
     if (this.exposed) this.wound(FIGHT.point, a);
@@ -1995,12 +1958,10 @@ export class Game {
     this.muttered.clear();
     this.stood = 0;
     this.waveN = 0;
-    this.slowT = 0;
     this.chain = this.blaze = 0;
     this.run = this.deaths = this.deathsHere = this.notes = 0;
     this.shutter = 0;
-    this.rate = 1;
-    this.hold = 0;
+    this.clock.reset();
     this.result = null;
     audio.setChain(0);
   }
@@ -2203,8 +2164,8 @@ export class Game {
     this.deathsHere++;
     this.dropChain();
     audio.shatter();
-    this.freeze(quick ? 0.09 : 0.26);
-    if (!quick) this.slow(0.35, 0.3);
+    this.clock.freeze(quick ? 0.09 : 0.26);
+    if (!quick) this.clock.slow(0.35, 0.3);
     fx.shake(quick ? 8 : 14);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * TAU - Math.PI / 2;

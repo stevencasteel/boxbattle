@@ -27,7 +27,7 @@ export function* intro(g: Game, x: number, y: number): Script {
   audio.bell();
   audio.still();
   fx.shake(12);
-  g.freeze(0.2);
+  g.clock.freeze(0.2);
   for (const b of arena.bells) {
     if (b.letter)
       b.falling = { vx: (b.x - 500) * 0.9 + (Math.random() - 0.5) * 120, vy: -240 - Math.random() * 260, va: (Math.random() - 0.5) * 7 };
@@ -273,7 +273,7 @@ export function* flee(g: Game): Script {
   audio.rush();
   while (king.x < R - 30 && king.y > T + 30) yield;
   fx.shake(16);
-  g.freeze(0.09);
+  g.clock.freeze(0.09);
   audio.slam();
   g.quake(king.x, 1.2);
   fx.burst(king.x, king.y, 26, g.theme.slab, 620, Math.atan2(-dy, -dx), 1.3);

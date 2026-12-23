@@ -341,7 +341,7 @@ export class Punch implements Hazard {
     const y = span.y1;
     audio.punch(x - g.cam.x);
     g.fx.shake(11, 0, 1);
-    g.freeze(0.05);
+    g.clock.freeze(0.05);
     g.wind.push(x, y, 0, 900, 300);
     if (!g.pierce(x, y, PUNCH.half)) return;
     this.chad = { x, y: y + 14, vy: 60, a: 0 };

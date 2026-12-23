@@ -53,7 +53,7 @@ export function* brain(k: King, first: boolean): Script {
     let pick = moves[0];
     if (!first) {
       const others = (k.g.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== k.last);
-      pick = others[Math.floor(k.g.rand() * others.length)] ?? pick;
+      pick = others[Math.floor(k.g.dice.roll() * others.length)] ?? pick;
     }
     if (k.g.solids.grand.due) pick = "hypercube";
     first = false;
@@ -87,7 +87,7 @@ export function* rest(k: King, s: number): Script {
   // With nothing between him and you he would rather not stand about.
   if (k.g.exposed) s *= 0.75;
   const open = spots.filter(([x]) => Math.abs(x - k.tx) > 60 && Math.abs(x - p.x) > 110);
-  const [x, y] = open.length ? open[Math.floor(k.g.rand() * open.length)] : (spots[1] ?? spots[0]);
+  const [x, y] = open.length ? open[Math.floor(k.g.dice.roll() * open.length)] : (spots[1] ?? spots[0]);
   k.tx = x;
   k.ty = y;
   k.clear = s / k.tempo;
@@ -297,7 +297,7 @@ export function* skip(k: King, times: number, tired = true): Script {
     k.limbTo = 1;
     land(k, last && tired ? 0.9 : 0.6);
     if (last && tired) {
-      g.freeze(0.05);
+      g.clock.freeze(0.05);
       if (g.arena.groundAt(k.x) !== null) for (const d of [-1, 1]) g.shots.push(wave(k.x + d * k.r * 0.7, d));
       yield* recover(k, "bounced");
     }
@@ -368,7 +368,7 @@ export function* roll(k: King): Script {
   g.fx.shake(12, way, 0);
   g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
   g.quake(k.x, 0.8);
-  g.freeze(0.05);
+  g.clock.freeze(0.05);
   audio.slam();
   yield* recover(k, "rolled");
 }
@@ -442,7 +442,7 @@ export function* saw(k: King): Script {
   g.fx.shake(12, way, 0);
   g.fx.burst(way > 0 ? R : L, k.y, 11, g.theme.slab, 420, way > 0 ? Math.PI : 0, 1);
   g.quake(k.x, 0.7);
-  g.freeze(0.05);
+  g.clock.freeze(0.05);
   audio.slam();
   yield* recover(k, "sawed");
 }
@@ -575,7 +575,7 @@ export function* slam(k: King): Script {
   k.stTo = 0;
   k.limbTo = 1;
   land(k, 1);
-  g.freeze(0.06);
+  g.clock.freeze(0.06);
   if (g.arena.groundAt(k.x) !== null) for (const d of [-1, 1]) g.shots.push(wave(k.x + d * k.r * 0.7, d));
   k.steer = 0;
   yield* recover(k, "fell");
@@ -671,7 +671,7 @@ export function* organ(k: King, chords: number, beat: number): Script {
   k.tx = 500;
   k.ty = 200;
   yield* wait(0.45 / k.tempo);
-  const from = Math.floor(k.g.rand() * TRIADS.length);
+  const from = Math.floor(k.g.dice.roll() * TRIADS.length);
   const step = beat / k.tempo;
   const flair = FLAIR[k.fight];
   for (let i = 0; i < chords; i++) {

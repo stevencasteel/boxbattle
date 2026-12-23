@@ -90,7 +90,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.notes = s.notes;
     g.sparks = s.sparks;
     for (const k of ["buffer", "held", "latched", "scripted"]) Object.assign(input[k], s[k]);
-    g.hold = 0;
+    g.clock.hold = 0;
     g.fx.clear();
     g.word = g.wipe = null;
   };
@@ -151,7 +151,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
             for (const a of ACTIONS) input.script(a, move.includes(a) && (n < hold - 1 || a === "left" || a === "right"));
             g.input.poll();
             g.tick();
-            g.hold = 0;
+            g.clock.hold = 0;
           }
           if (hurt) continue;
           const keys = [...from.keys, [move, n, hold]];
@@ -211,7 +211,7 @@ window.replay = (keys) => {
         g.input.script(a, move.includes(a) && (i < hold - 1 || a === "left" || a === "right"));
       g.input.poll();
       g.tick();
-      g.hold = 0;
+      g.clock.hold = 0;
     }
   }
 };

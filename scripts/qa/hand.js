@@ -248,7 +248,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
     for (const a of ACTIONS) g.input.script(a, hold.includes(a));
     g.input.poll();
     g.tick();
-    g.hold = 0;
+    g.clock.hold = 0;
   }
   return {
     won,
