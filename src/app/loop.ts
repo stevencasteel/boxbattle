@@ -15,7 +15,9 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
 
   const picture = pictureSize();
   const fit = () => {
-    const px = Math.max(1, Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1) * picture.size));
+    const wide = canvas.clientWidth;
+    game.speech.glass.fit(wide);
+    const px = Math.max(1, Math.round(wide * Math.min(2, window.devicePixelRatio || 1) * picture.size));
     if (canvas.width !== px) canvas.width = canvas.height = px;
   };
   const watch = new ResizeObserver(fit);
