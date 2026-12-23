@@ -52,7 +52,13 @@ export function drawDial(ctx: Ctx, g: Game, th: Theme, plan: DialPlan, v: Viewpo
     const along = g.scene === "ending" ? 0 : g.scene === "home" && g.road ? g.road.along : 1;
     const settled = n === YOURS ? clamp((along - 0.86) / 0.1) : 1;
     if (settled < 1) duet(ctx, l, now, along, 0.5 * (1 - settled) * clamp(along * 30));
-    star(ctx, l, n, atHome(g) ? 1 : drawn, settled, g.time);
+    // In the colour of the bells that draw it, and of the plates that go with them. At home it is only a line.
+    const home = atHome(g);
+    const inked =
+      home || isDay(th)
+        ? l
+        : { color: mix(g.melody.ward.hue, BONE, 0.25), edge: mix(th.field, th.wall, 0.55), bold: plan.on === "sky" ? 1.5 : 1.05 };
+    star(ctx, inked, n, home ? 1 : drawn, settled, g.time);
     touched(ctx, l, glint, n, now);
   }
   ctx.restore();
@@ -88,9 +94,9 @@ function star(ctx: Ctx, l: Line, n: Corners, much: number, alpha: number, time: 
   };
   if (ring > 0.03) {
     const bow = Math.cos(time * 46) * ring * 9;
-    scratch(ctx, l, 1.5, alpha * (0.34 * ring + 0.12), trace(bow));
-    scratch(ctx, l, 1.5, alpha * (0.34 * ring + 0.12), trace(-bow));
-  } else scratch(ctx, l, 2, 0.5 * alpha, trace(0));
+    scratch(ctx, l, 1.8, alpha * (0.34 * ring + 0.22), trace(bow));
+    scratch(ctx, l, 1.8, alpha * (0.34 * ring + 0.22), trace(-bow));
+  } else scratch(ctx, l, 2.4, 0.5 * alpha, trace(0));
 }
 
 /** Each corner takes the light as its beat goes by: his, and yours. */

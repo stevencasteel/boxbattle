@@ -10,14 +10,6 @@ import type { Game } from "@/game/game";
 import { FIGHTS } from "@/game/world/fights";
 import type { Corners } from "./shape";
 
-/** What the band can say about it. Neither is there while there is no band. */
-interface Counting {
-  /** How far through his cycle the music is, 0 to 1. */
-  cycle?: number | null;
-  /** And how many he is counting to. */
-  corners?: number;
-}
-
 /** What is being played here, or would be. */
 const moodOf = (g: Game): Mood =>
   g.road ? g.road.plan.mood : g.scene === "fight" || g.scene === "turn" ? FIGHTS[g.fight].mood : g.scene === "home" ? "home" : "title";
@@ -32,8 +24,8 @@ export function cycleNow(g: Game, n: Corners): number {
   // The score is timed in beats of four sixteenths. His are as long as its `foot`.
   const { bpm, foot } = SCORE[moodOf(g)];
   cycle += (dt * bpm * 4) / foot / 60 / n;
-  const band = audio.band as unknown as Counting;
-  if (typeof band.cycle === "number" && band.corners === n) {
+  const { band } = audio;
+  if (band.cycle !== null && band.corners === n) {
     // Not a jump: it leans towards the band, the short way round.
     const off = band.cycle - cycle;
     cycle += (off - Math.round(off)) * (1 - Math.exp(-3 * dt));
