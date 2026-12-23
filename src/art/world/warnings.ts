@@ -4,7 +4,7 @@ import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import type { Way } from "@/game/king/king";
-import { AMBER, BONE, INK, RED, css, mix } from "@/game/palette";
+import { AMBER, BLOOD, BONE, INK, RED, css, mix } from "@/game/palette";
 import { LANE_W, SIZE, SPIKE_Y, T, laneX } from "@/game/tuning";
 import { wander } from "@/engine/noise";
 
@@ -28,21 +28,28 @@ export function pipesOfWar(ctx: Ctx, g: Game): void {
       const t = (p.t - p.warn) / (p.fire + 0.16);
       const k = t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38;
       const ww = w * k;
-      // Laid on so hard and fast that it has barely stayed inside the lines.
-      const bar = (wide: number, rough: number, k0: number) => {
+      // Laid on so hard and fast that it has barely stayed inside the lines. Red all the way across, because all
+      // of it hurts, and torn into points, so that it says so without the red.
+      const bar = (wide: number, tooth: number, rough: number, k0: number) => {
         const m = x + w / 2;
         const s = Math.floor(p.t * 24) * 3.7 + p.lane * 11 + k0;
+        const edge = (i: number, side: number) => wide / 2 - (i % 2) * tooth + wander((i * 30) / 34 + s + side) * rough;
+        const n = Math.ceil((SIZE - T + 20) / 30);
         ctx.beginPath();
-        for (let y = T - 10; y <= SIZE + 10; y += 30) ctx.lineTo(m - wide / 2 + wander(y / 34 + s) * rough, y);
-        for (let y = SIZE + 10; y >= T - 10; y -= 30) ctx.lineTo(m + wide / 2 + wander(y / 34 + s + 50) * rough, y);
+        for (let i = 0; i <= n; i++) ctx.lineTo(m - edge(i, 0), T - 10 + i * 30);
+        for (let i = n; i >= 0; i--) ctx.lineTo(m + edge(i + 1, 50), T - 10 + i * 30);
         ctx.closePath();
       };
       halo(ctx, x + w / 2, SIZE / 2, SIZE * 0.62, RED, 0.3 * k);
-      bar(ww, 3 * k, 0);
+      bar(ww, 11 * k, 3 * k, 0);
+      ctx.strokeStyle = css(INK);
+      ctx.lineWidth = 9 * k;
+      ctx.stroke();
       ink(ctx, RED, 0.4);
       inkOver(ctx, "shine", 0.1);
-      bar(ww * 0.42 * (1 - t * 0.6), 5 * k, 7);
-      ink(ctx, BONE, 0.3);
+      // The force of it, down the middle: deeper, never paler.
+      bar(ww * 0.24 * (1 - t * 0.6), ww * 0.1, 5 * k, 7);
+      ink(ctx, BLOOD, 0.3, "bare");
     }
   }
 }
