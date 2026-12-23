@@ -60,6 +60,17 @@ export class Player {
   lean = 0;
   /** A second jump is a somersault. */
   roll = 0;
+  /** You are a sheet of card. How far the ends of it trail behind the middle, along and down. */
+  curlX = 0;
+  curlY = 0;
+  private curlVx = 0;
+  private curlVy = 0;
+  /** How much of its edge can be seen, and on which side. */
+  tipX = 0;
+  tipY = 0;
+  /** One corner that won't stay flat: 0 down, 1 right up. */
+  ear = 0;
+  private earV = 0;
   private rollV = 0;
   private stride = 0;
   bob = 0;
@@ -73,6 +84,8 @@ export class Player {
   private idle = 0;
   /** Seconds left of being astonished. */
   private wide = 0;
+  /** And of having them screwed up. */
+  wince = 0;
   dead = false;
 
   constructor(private readonly g: Game) {}
@@ -88,7 +101,8 @@ export class Player {
     this.sx = this.sy = 1;
     this.svx = this.svy = 0;
     this.lean = this.roll = this.bob = 0;
-    this.shut = this.idle = 0;
+    this.shut = this.idle = this.wide = this.wince = 0;
+    this.curlX = this.curlY = this.ear = this.earV = this.curlVx = this.curlVy = 0;
     this.dead = false;
     this.refresh();
   }
@@ -166,6 +180,7 @@ export class Player {
 
     if (this.dashT > 0) {
       this.dashT -= dt;
+      if (this.dashT < 0.08 && this.dashT + dt >= 0.08) this.g.air.push(this.x, this.y, this.vx * 0.7, this.vy * 0.7, 170);
       if (this.dashT <= 0) {
         this.vx = this.dashX * P.speed * 1.15;
         this.vy = this.dashY * (this.dashY < 0 ? 470 : 600);
@@ -218,6 +233,7 @@ export class Player {
     fx.streaks.push({ x0: this.x, y0: this.y, x1: this.x, y1: this.y, life: 1, color: this.g.theme.player });
     this.roll = 0;
     this.g.freeze(0.035);
+    this.g.air.push(this.x - dx * 40, this.y - dy * 40, dx * 900, dy * 900, 200);
     audio.dash();
   }
 
@@ -315,6 +331,8 @@ export class Player {
       this.bounced = this.hang = true;
       this.floats = 0;
       this.squash(1 - 0.22 * give, 1 + 0.26 * give);
+      this.g.air.push(this.x, this.y + 50, 0, 520 * give, 150);
+      this.earV -= 4;
     } else if (!this.ground) {
       const lift = FLOAT[Math.min(this.floats, FLOAT.length - 1)];
       this.vy = Math.min(this.vy, -lift);
@@ -350,6 +368,7 @@ export class Player {
     this.invuln = P.invulnerable;
     this.swing = null;
     this.squash(1.4, 0.62);
+    this.wince = 0.34;
     this.shut = 0.45;
     this.roll = 0;
     fx.burst(this.x, this.y, 12, this.g.theme.playerEdge, 460);
@@ -464,6 +483,8 @@ export class Player {
       if (this.ground || this.roll * this.rollV >= 0) this.roll = 0;
     }
 
+    this.card(dt);
+
     // Where it is looking: at what it is doing, or, given a moment, at him.
     let lx = this.face * 0.75;
     let ly = Math.max(-1, Math.min(1, this.vy / 420)) * 0.9;
@@ -486,8 +507,25 @@ export class Player {
     if (this.swing && this.swing.t < 0.14) open = 0.55;
     if (this.shut > 0 || this.blink < 0) open = 0.12;
     this.wide = Math.max(0, this.wide - dt);
+    this.wince = Math.max(0, this.wince - dt);
     if (this.wide > 0) open = 1.45;
     this.open += (open - this.open) * Math.min(1, 34 * dt);
+  }
+
+  /** What a sheet of card does about being moved: bends, shows its edge, and lifts at one corner. */
+  private card(dt: number): void {
+    const [cx, cy] = [-this.vx * 0.0062, -this.vy * 0.0048].map((v) => Math.max(-6.5, Math.min(6.5, v)));
+    this.curlVx += ((cx - this.curlX) * 420 - this.curlVx * 17) * dt;
+    this.curlVy += ((cy - this.curlY) * 420 - this.curlVy * 17) * dt;
+    this.curlX += this.curlVx * dt;
+    this.curlY += this.curlVy * dt;
+    // It turns its face the way it is going, so the edge you see is the one behind.
+    const k = 1 - Math.exp(-14 * dt);
+    this.tipX += (Math.max(-6, Math.min(6, -this.vx * 0.012 - this.lookX * 1.4)) - this.tipX) * k;
+    this.tipY += (Math.max(-2, Math.min(5, 3 - this.vy * 0.006)) - this.tipY) * k;
+    const up = this.dashT > 0 ? 1 : this.ground ? 0.1 + 0.05 * Math.sin(this.idle * 1.3) : Math.min(0.85, 0.12 + Math.max(0, this.vy) / 900 + Math.abs(this.vx) / 2600);
+    this.earV += ((up - this.ear) * 300 - this.earV * 13) * dt;
+    this.ear = Math.max(0, Math.min(1.1, this.ear + this.earV * dt));
   }
 
   private move(dt: number): void {
@@ -580,7 +618,10 @@ export class Player {
     if (this.airT < 0.06) return;
     const hard = Math.min(1, speed / 700);
     this.squash(1 + 0.42 * hard, 1 - 0.38 * hard);
-    if (hard > 0.7) this.shut = 0.12;
+    if (speed > 800) this.wince = 0.13;
+    this.earV -= 14 * hard;
+    this.curlVy += 170 * hard;
+    if (hard > 0.4) for (const d of [-1, 1]) this.g.air.push(this.x + d * 50, this.y, d * 420 * hard, -120 * hard, 130);
     if (!s.solid) s.dipV += 40 + 160 * hard;
     if (hard > 0.25) this.g.dust(this.x, this.y + 20, 3 + Math.round(hard * 5));
     audio.land(hard);

@@ -17,55 +17,154 @@ export function eyes(ctx: Ctx, x: number, y: number, s: number, lookX: number, l
   }
 }
 
+/** Screwed up tight: the outer ends of them pulled in towards the middle. */
+function squeezed(ctx: Ctx, x: number, y: number): void {
+  ctx.strokeStyle = css(INK);
+  ctx.lineWidth = 3.4;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (const d of [-1, 1]) {
+    ctx.moveTo(x + d * 11.5, y - 5.5);
+    ctx.lineTo(x + d * 4.5, y - 1);
+    ctx.lineTo(x + d * 11.5, y + 3.5);
+  }
+  ctx.stroke();
+}
+
+/** How a square of card is lying: bent, tipped so that you see its edge, one corner lifted. Everything in units of itself. */
+export interface Pose {
+  curlX: number;
+  curlY: number;
+  tipX: number;
+  tipY: number;
+  ear: number;
+  /** Which way it is facing: the corner that lifts is the one behind. */
+  face: number;
+}
+const FLAT: Pose = { curlX: 0, curlY: 0, tipX: 0, tipY: 0, ear: 0, face: 1 };
+
+type Pt = [number, number];
+
 /**
- * One square, four edges. An edge that has been lost is a side that has been bitten.
+ * One square of thick card, four edges. An edge that has been lost is a side that has been bitten.
  * This is the health bar.
  */
-export function square(ctx: Ctx, edges: readonly boolean[], mend: readonly number[], fill: RGB, line: RGB, size: number): void {
+export function square(ctx: Ctx, edges: readonly boolean[], mend: readonly number[], fill: RGB, line: RGB, size: number, pose: Pose = FLAT): void {
   const h = size / 2;
   const bite = size * 0.13;
-  ctx.beginPath();
-  ctx.moveTo(-h, -h);
+  /** Where that much of the way across and down it really is. The middle leads and the ends come after. */
+  const at = (u: number, v: number): Pt => [u * h + pose.curlX * (v * v - 0.35), v * h + pose.curlY * (u * u - 0.35)];
+  const turn = (e: number, u: number, v: number): Pt => (e === 0 ? at(u, v) : e === 1 ? at(-v, u) : e === 2 ? at(-u, -v) : at(v, -u));
+  // Clockwise from the top left. Straight sides need a few points as well, to bend at.
+  const rim: Pt[] = [];
   for (let e = 0; e < 4; e++) {
-    // Walk the outline clockwise from the top left.
-    const a = (e * Math.PI) / 2;
-    const cos = Math.round(Math.cos(a));
-    const sin = Math.round(Math.sin(a));
-    const at = (u: number, v: number) => ctx.lineTo(cos * u - sin * v, sin * u + cos * v);
-    if (!edges[e]) {
-      at(-h * 0.62, -h + bite * 0.9);
-      at(-h * 0.3, -h + bite * 0.25);
-      at(h * 0.02, -h + bite * 1.35);
-      at(h * 0.38, -h + bite * 0.35);
-      at(h * 0.66, -h + bite);
+    const cuts = edges[e] ? [-1, -0.5, 0, 0.5] : [-1, -0.62, -0.3, 0.02, 0.38, 0.66];
+    for (const u of cuts) {
+      const b = edges[e] || u === -1 ? 0 : ({ "-0.62": 0.9, "-0.3": 0.25, "0.02": 1.35, "0.38": 0.35, "0.66": 1 }[String(u)] ?? 0);
+      rim.push(turn(e, u, -1 + (b * bite) / h));
     }
-    at(h, -h);
   }
-  ctx.closePath();
+  const trace = (dx = 0, dy = 0) => {
+    ctx.beginPath();
+    for (const [x, y] of rim) ctx.lineTo(x + dx, y + dy);
+    ctx.closePath();
+  };
+  const { tipX, tipY } = pose;
+  if (tipX || tipY) {
+    // How thick it is: the same shape again behind, and everything in between.
+    const side = mix(fill, INK, 0.52);
+    ctx.fillStyle = css(side);
+    ctx.strokeStyle = css(side);
+    ctx.lineWidth = 1;
+    trace(tipX, tipY);
+    ctx.fill();
+    ctx.beginPath();
+    rim.forEach(([x, y], i) => {
+      const [p, q] = rim[(i + 1) % rim.length];
+      // Only the sides that are turned this way.
+      if ((q - y) * tipX - (p - x) * tipY <= 0) return;
+      ctx.moveTo(x, y);
+      ctx.lineTo(p, q);
+      ctx.lineTo(p + tipX, q + tipY);
+      ctx.lineTo(x + tipX, y + tipY);
+      ctx.closePath();
+    });
+    ctx.fill();
+    ctx.stroke();
+    // Layers, if you look closely.
+    trace(tipX * 0.55, tipY * 0.55);
+    ctx.strokeStyle = css(mix(fill, BONE, 0.25), 0.55);
+    ctx.stroke();
+  }
+  trace();
   ink(ctx, fill, 0.3);
-  // Folded once, corner to corner.
+  // Folded once, corner to corner, and the crease still catches the light.
   ctx.save();
   ctx.clip();
+  const [a, b, c] = [at(1, -1), at(1, 1), at(-1, 1)];
+  const [mx, my] = at(0, 0);
   ctx.beginPath();
-  ctx.moveTo(h, -h);
-  ctx.lineTo(h, h);
-  ctx.lineTo(-h, h);
+  ctx.moveTo(...a);
+  ctx.lineTo(...b);
+  ctx.lineTo(...c);
+  ctx.quadraticCurveTo(mx * 2 - (a[0] + c[0]) / 2, my * 2 - (a[1] + c[1]) / 2, ...a);
   ctx.closePath();
   ctx.fillStyle = css(line === BONE ? INK : mix(fill, INK, 0.6), 0.2);
   ctx.fill();
   over(ctx, "shade", 0.3);
+  if (pose !== FLAT) {
+    ctx.beginPath();
+    ctx.moveTo(...c);
+    ctx.quadraticCurveTo(mx * 2 - (a[0] + c[0]) / 2, my * 2 - (a[1] + c[1]) / 2, ...a);
+    ctx.strokeStyle = css(BONE, 0.2 + Math.min(0.5, (Math.abs(pose.curlX) + Math.abs(pose.curlY)) * 0.08));
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+  }
   ctx.restore();
-  const w = size * 0.115;
+  const w = (size * 0.115) / h;
   for (let e = 0; e < 4; e++) {
     if (!edges[e]) continue;
     const fresh = clamp(1 - mend[e] / 0.5);
-    ctx.save();
-    ctx.rotate((e * Math.PI) / 2);
+    const out = fresh * 0.3;
     ctx.fillStyle = css(mix(line, BONE, fresh));
-    const out = fresh * size * 0.15;
-    ctx.fillRect(-h - out, -h - out, size + out * 2, w + out);
-    ctx.restore();
+    ctx.beginPath();
+    for (const u of [-1, -0.5, 0, 0.5, 1]) ctx.lineTo(...turn(e, u * (1 + out), -1 - out));
+    for (const u of [1, 0.5, 0, -0.5, -1]) ctx.lineTo(...turn(e, u * (1 + out), -1 + w));
+    ctx.closePath();
+    ctx.fill();
   }
+  if (pose.ear > 0.04) dogEar(ctx, at, pose, fill, line);
+}
+
+/** The corner behind, up at the top, coming over towards you. */
+function dogEar(ctx: Ctx, at: (u: number, v: number) => Pt, pose: Pose, fill: RGB, line: RGB): void {
+  const d = -pose.face;
+  const e = 0.18 + pose.ear * 0.66;
+  const [p, q] = [at(d * (1 - e), -1), at(d, -1 + e)];
+  const tip = at(d * (1 - e * (0.35 + pose.ear * 0.5)), -1 + e * (0.4 + pose.ear * 0.5));
+  const corner = at(d, -1);
+  // What is under it is the dark behind you.
+  ctx.beginPath();
+  ctx.moveTo(...p);
+  ctx.lineTo(corner[0] + d * 1.5, corner[1] - 1.5);
+  ctx.lineTo(...q);
+  ctx.closePath();
+  ctx.fillStyle = css(mix(fill, INK, 0.72));
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(...p);
+  ctx.lineTo(tip[0] + 1.5, tip[1] + 2.5);
+  ctx.lineTo(...q);
+  ctx.fillStyle = css(INK, 0.35);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(...p);
+  ctx.lineTo(...tip);
+  ctx.lineTo(...q);
+  ctx.closePath();
+  ctx.fillStyle = css(mix(line, fill, 0.32));
+  ctx.fill();
 }
 
 export function player(ctx: Ctx, g: Game, alpha: number): void {
@@ -100,10 +199,17 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   ctx.translate(0, -feet);
   ctx.rotate(p.roll);
   ctx.globalAlpha = dim ? 0.45 : 1;
+  // Turned over in the air, its edge is still on the side away from where it is going.
+  const [c, s] = [Math.cos(p.roll + p.lean), Math.sin(p.roll + p.lean)];
+  const pose: Pose = { curlX: p.curlX, curlY: p.curlY, tipX: p.tipX * c + p.tipY * s, tipY: p.tipY * c - p.tipX * s, ear: p.ear, face: p.face };
   ctx.fillStyle = css(mix(th.field, th.wall, 0.4), 0.9);
-  ctx.fillRect(-24, -24, 48, 48);
-  square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40);
-  eyes(ctx, 0, 0, 1, p.lookX, p.lookY, p.open, INK);
+  ctx.beginPath();
+  ctx.rect(-24, -24, 48, 48);
+  ctx.rect(-23 + pose.tipX, -23 + pose.tipY, 46, 46);
+  ctx.fill();
+  square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40, pose);
+  if (p.wince > 0) squeezed(ctx, -p.curlX * 0.35, -p.curlY * 0.35);
+  else eyes(ctx, -p.curlX * 0.35, -p.curlY * 0.35, 1, p.lookX, p.lookY, p.open, INK);
   ctx.restore();
 }
 
