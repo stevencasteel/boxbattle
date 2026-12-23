@@ -9,10 +9,10 @@ const string = (x, y, needs) => ({ x, y, string: true, needs });
 /** A page, once it has its card side up. */
 const page = (i, x, y) => ({ x, y, ledge: true, lands: 170, go: (g) => !g.hazards.pages[i].thorny });
 /** Off the back of a pair of shears, going when they turn amber. */
-const back = (i, x, y) => ({ x, y, back: i, go: (g) => beat(g, i) > 1.1 && beat(g, i) < 2 });
+const back = (i, x, y) => ({ x, y, back: i, go: (g) => beat(g, i) > 1.2 && beat(g, i) < 2.15 });
 /** And between them, going while they open. */
-const jaws = (i, x, y) => ({ x, y, go: (g) => beat(g, i) > 2.3 || beat(g, i) < 0.7 });
-const beat = (g, i) => (g.arena.t + (g.hazards.shears[i].def.ph ?? 0)) % 2.72;
+const jaws = (i, x, y) => ({ x, y, go: (g) => beat(g, i) > 2.75 || beat(g, i) < 0.8 });
+const beat = (g, i) => (g.arena.t + (g.hazards.shears[i].def.ph ?? 0)) % 3.02;
 const lure = (i, x, y) => ({ lure: i, x, y });
 
 window.ROUTES = {

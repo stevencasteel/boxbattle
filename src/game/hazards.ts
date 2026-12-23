@@ -155,7 +155,7 @@ export interface ShearsDef {
 }
 
 /** Seconds of each part of it, in the order they come. */
-export const SHEARS = { open: 1.15, warn: 0.55, snap: 0.07, shut: 0.95, wide: 0.5 } as const;
+export const SHEARS = { open: 1.3, warn: 0.55, snap: 0.07, shut: 1.1, wide: 0.5 } as const;
 const BEAT = SHEARS.open + SHEARS.warn + SHEARS.snap + SHEARS.shut;
 
 export class Shears implements Hazard {

@@ -190,7 +190,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
         jumpFor--;
       }
       if (downFor > 0) {
-        hold.push("down");
+        if (!p.ground) hold.push("down");
         downFor--;
       }
       const { chain } = g;
