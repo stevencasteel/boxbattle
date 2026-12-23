@@ -543,7 +543,7 @@ export class Game {
     if (this.spent) king.tempo += FIGHT.haste;
     king.guard();
     fx.ring(king.x, king.y, 330, king.r * 1.5, this.ward.hue, 12, 0.45);
-    audio.guard(n);
+    audio.guard(n, this.spent, this.hp <= ACTS[this.act].hp);
     this.hum();
     if (this.told === 2) {
       this.told = 3;
