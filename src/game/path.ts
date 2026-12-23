@@ -312,7 +312,7 @@ const RIGHT: Path = {
     { kind: "string", x: 2690, y: 675, x1: 2850, y1: 775 },
     // From one to another.
     { kind: "string", x: 3210, y: 660, x1: 3370, y1: 760, power: 1200 },
-    { kind: "shears", x: 5730, y: 770, len: 270, a: Math.PI },
+    { kind: "shears", x: 5730, y: 770, len: 250, a: Math.PI },
     { kind: "shears", x: 6030, y: 960, len: 280, a: -Math.PI / 2, wide: 0.45, ph: 1 },
     // And out.
     { kind: "string", x: 7200, y: 700, x1: 7360, y1: 800, needs: "right4" },
