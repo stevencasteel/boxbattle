@@ -246,9 +246,9 @@ export class Kin {
     const last = k.place === n - 1 && n > 1;
     // Two rows of them, more or less.
     const row = Math.min(24, 190 / n);
-    let want = g.player.x + 178 + k.place * row + Math.sin(k.place * 5.1) * 7 + (last ? 46 : 0);
+    let want = Math.max(g.player.x + 172, (g.core?.x ?? 0) + 96) + g.player.vx * 0.12 + k.place * row + Math.sin(k.place * 5.1) * 7 + (last ? 46 : 0);
     // He is going to sleep. They hang back.
-    if (g.scene === "done" || g.core === null || g.core.to !== null) want = Math.max(R - 215 + (k.place * 190) / n, L);
+    if (g.scene === "done" || g.core === null || g.core.to !== null) want = R - 170 + (k.place * 150) / n;
     if (k.leap) {
       if (this.step(k, dt)) k.sqV += 3;
       return;
@@ -262,8 +262,8 @@ export class Kin {
     }
     // Once the late one sees how far it has got left behind, it runs.
     if (last) k.joy = 1;
-    const go = Math.sign(d) * Math.min(Math.abs(d), 22 + Math.abs(d) * 0.5, last ? 96 : 88);
-    this.spring(k, k.x + go, FLOOR - HALF, 9 + Math.abs(go) * 0.16, 0.17 + Math.abs(go) * 0.0007);
+    const go = Math.sign(d) * Math.min(Math.abs(d), 22 + Math.abs(d) * 0.6, 124 + (k.place % 3) * 7);
+    this.spring(k, k.x + go, FLOOR - HALF, 9 + Math.abs(go) * 0.13, 0.17 + Math.abs(go) * 0.0004);
     k.t = 0;
   }
 

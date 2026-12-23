@@ -1,5 +1,5 @@
 import { BLOOD, BONE, INK, RED, mix, css, type RGB } from "../palette";
-import { over } from "./ink";
+import { over, print } from "./ink";
 import { TAU, clamp, polygon, type Ctx } from "./pen";
 
 /** Folded paper: how anything made of it catches the light. */
@@ -11,15 +11,6 @@ export const face = (color: RGB, a: number): RGB => {
   const k = Math.cos(a - LIGHT);
   return k > 0 ? mix(color, BONE, k * 0.24) : mix(color, BLOOD, -k * 0.62);
 };
-/** Its shadow on the scene behind. */
-export function cast(ctx: Ctx, trace: () => void, x: number, y: number, dx = 9, dy = 14): void {
-  ctx.save();
-  ctx.translate(x + dx, y + dy);
-  trace();
-  ctx.fillStyle = "rgb(0 0 0 / 0.3)";
-  ctx.fill();
-  ctx.restore();
-}
 /** A shape with `n` sides, creased from the middle to each corner. `turn` is how it is lying. */
 export function folded(ctx: Ctx, r: number, n: number, color: RGB, turn: number, a = 0): void {
   for (let i = 0; i < n; i++) {
@@ -108,27 +99,26 @@ export function paper(ctx: Ctx, s: Sheet, at: readonly V3[], size: number, color
     return { p, q: way > 0 ? q : r, r: way > 0 ? r : q, z: p[2] + q[2] + r[2], c: k > 0 ? mix(c0, BONE, k * 0.62) : mix(c0, dark, Math.min(0.85, -k * 0.95)) };
   });
   faces.sort((a, b) => a.z - b.z);
-  const all = (dx: number, dy: number) => {
-    ctx.beginPath();
-    for (const { p, q, r } of faces) {
-      ctx.moveTo(p[0] * size + dx, p[1] * size + dy);
-      ctx.lineTo(q[0] * size + dx, q[1] * size + dy);
-      ctx.lineTo(r[0] * size + dx, r[1] * size + dy);
-      ctx.closePath();
-    }
+  const all = new Path2D();
+  for (const { p, q, r } of faces) {
+    all.moveTo(p[0] * size, p[1] * size);
+    all.lineTo(q[0] * size, q[1] * size);
+    all.lineTo(r[0] * size, r[1] * size);
+    all.closePath();
+  }
+  const under = (dx: number, dy: number, fill: string) => {
+    ctx.translate(dx, dy);
+    ctx.fillStyle = fill;
+    ctx.fill(all);
+    ctx.translate(-dx, -dy);
   };
   ctx.lineJoin = "round";
-  all(5, 9);
-  ctx.fillStyle = "rgb(0 0 0 / 0.26)";
-  ctx.fill();
+  under(5, 9, "rgb(0 0 0 / 0.26)");
   // Clear of whatever is behind it, and with a cut edge: it is thin, but it is not nothing.
-  all(0, 0);
   ctx.strokeStyle = css(gap);
   ctx.lineWidth = 6;
-  ctx.stroke();
-  all(0.8, 1.8);
-  ctx.fillStyle = css(mix(dark, INK, 0.35));
-  ctx.fill();
+  ctx.stroke(all);
+  under(0.8, 1.8, css(mix(dark, INK, 0.35)));
   ctx.lineWidth = 0.8;
   for (const { p, q, r, c } of faces) {
     ctx.beginPath();
@@ -140,10 +130,13 @@ export function paper(ctx: Ctx, s: Sheet, at: readonly V3[], size: number, color
     ctx.fill();
     ctx.stroke();
   }
-  all(0, 0);
-  over(ctx, "worn", 0.3);
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = a * 0.3;
+  ctx.fillStyle = print(ctx, "worn");
+  ctx.fill(all);
+  ctx.globalAlpha = a;
   if (clean < 0.3) return;
   ctx.strokeStyle = css(RED, 0.4 * clean);
   ctx.lineWidth = 1;
-  ctx.stroke();
+  ctx.stroke(all);
 }

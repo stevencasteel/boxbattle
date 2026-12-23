@@ -215,7 +215,7 @@ function lean(f: Foe, i: number): number {
 
 export function foe(ctx: Ctx, g: Game, f: Foe, alpha: number): void {
   // The first of them lays out what any of them is about to do, so that nobody is underneath it.
-  if (f === g.foes[0]) for (const o of g.foes) if (o.tell > 0 && o.path.length) lane(ctx, g, { pts: o.path, w: o.wide }, o.tell, o.tell >= LOCK);
+  if (f === g.foes[0]) for (const o of g.foes) if (o.tell > 0 && o.path.length) lane(ctx, g, { pts: straightUp(o) ? o.path.slice(0, 11) : o.path, w: o.wide }, o.tell, o.tell >= LOCK);
   const spots = bodies(f);
   const color = f.flash > 0 ? BONE : RED;
   const gap = mix(g.theme.field, g.theme.wall, 0.6);
@@ -244,6 +244,9 @@ export function foe(ctx: Ctx, g: Game, f: Foe, alpha: number): void {
     if (f.kind === "pinwheel" && f.mode === 2) wind(ctx, f, x, y);
   });
 }
+
+/** Nowhere to go but where it is. It is the same way down again, so one of them will do. */
+const straightUp = (f: Foe): boolean => f.kind === "frog" && f.path[0][0] === f.path[f.path.length - 1][0];
 
 /** Something held as tight as it will go. */
 function shiver(ctx: Ctx, f: Foe): void {

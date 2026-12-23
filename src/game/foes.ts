@@ -520,14 +520,14 @@ function swoop(x: number, y: number, px: number, py: number, way: number): At[] 
   });
 }
 
-/** From where it is to the best place there is near you, and over nothing in between. */
+/** From where it is to whichever end or middle of a ledge is nearest you, as long as that is somewhere else. */
 function hop(g: Game, f: Foe): At[] {
   const p = g.player;
+  const far = ([x, y]: At) => Math.abs(x - p.x) + Math.abs(y - p.y) * 0.3;
   const [x, y] = ledges(g)
-    .map((s): At => [Math.max(s.x + 34, Math.min(s.x + s.w - 34, p.x)), s.y - FEET])
-    .filter(([tx, ty]) => Math.abs(tx - f.x) < 330 && f.y - ty < 170)
-    .map(([tx, ty]): At => [Math.max(f.x - 190, Math.min(f.x + 190, tx)) === tx || !f.seat || tx < f.seat.x || tx > f.seat.x + f.seat.w ? tx : f.x + Math.sign(tx - f.x) * 190, ty])
-    .sort((a, b) => Math.abs(a[0] - p.x) + Math.abs(a[1] - p.y) * 0.3 - Math.abs(b[0] - p.x) - Math.abs(b[1] - p.y) * 0.3)[0] ?? [f.x, f.y];
+    .flatMap((s) => [s.x + 34, s.x + s.w - 34, Math.max(s.x + 34, Math.min(s.x + s.w - 34, p.x)), Math.max(s.x + 34, Math.min(s.x + s.w - 34, f.x + f.way * 190))].map((at): At => [at, s.y - FEET]))
+    .filter(([tx, ty]) => Math.abs(tx - f.x) > 60 && Math.abs(tx - f.x) < 300 && f.y - ty < 170)
+    .sort((a, b) => far(a) - far(b))[0] ?? [f.x, f.y];
   const top = Math.min(f.y, y) - 120;
   // Up to that and down again, in one curve that goes through all three.
   const [a, b] = [Math.sqrt(f.y - top), Math.sqrt(y - top)];
@@ -586,7 +586,7 @@ export interface Court {
 export const COURTS: readonly Court[] = [
   { waves: [], lull: 0 },
   { waves: [[["frog", 6]], [["frog", 1]]], lull: 4.5 },
-  { waves: [[["dart", 5]], [["frog", 1]], [["dart", 2], ["frog", 7]]], lull: 3 },
+  { waves: [[["dart", 5]], [["frog", 1]], [["dart", 6], ["frog", 2]]], lull: 3 },
   { waves: [[["dart", 5]], [["frog", 1]], [["dart", 2], ["dart", 6]]], lull: 3 },
   { waves: [[["pinwheel", 1]], [["dart", 5]], [["pinwheel", 6], ["frog", 3]]], lull: 2.5 },
   { waves: [[["dolls", 5]], [["pinwheel", 1], ["dart", 5]], [["dolls", 2]], [["dart", 2], ["dart", 6]]], lull: 2.5 },
