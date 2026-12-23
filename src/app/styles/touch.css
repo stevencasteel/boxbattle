@@ -82,13 +82,6 @@
   background: currentColor;
 }
 
-/* A phone has no keys to choose between. */
-@media (max-width: 600px), (max-height: 580px) {
-  .touch .binds {
-    display: none;
-  }
-}
-
 /* Upright: the square on top, thumbs below. */
 @media (max-aspect-ratio: 88/100) {
   main.touch {
@@ -129,18 +122,6 @@
   }
 }
 
-/* Taller than the window it hangs in, but there is all this room underneath. */
-@media (max-aspect-ratio: 88/100) and (max-width: 600px) {
-  .stage:has(.panel) {
-    overflow: visible;
-    z-index: 3;
-  }
-  .panel {
-    inset: 12px 0 auto;
-    max-height: calc(100dvh - 24px);
-  }
-}
-
 /* On its side: thumbs in the margins. */
 @media (min-aspect-ratio: 88/100) {
   .touch .stick {
@@ -169,7 +150,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel,
   .results {
     animation: none;
   }

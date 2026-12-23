@@ -7,6 +7,7 @@ const LABEL: Record<Action, string> = { left: "Left", right: "Right", up: "Up", 
 /** Pause and options are the same screen: everything there is to change, in one place. */
 export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () => void; onQuit: () => void }) {
   const panel = useRef<HTMLElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
   const [, redraw] = useState(0);
   const [asking, setAsking] = useState<Action | null>(null);
   const change = (fn: () => void) => {
@@ -16,7 +17,8 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
     redraw((n) => n + 1);
   };
 
-  useEffect(() => panel.current?.querySelector<HTMLElement>("button")?.focus(), []);
+  // The way back is the last thing on the sheet and the first under your finger. Down from it is the first setting.
+  useEffect(() => back.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     if (!asking) return;
@@ -63,40 +65,45 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
   );
   const toggle = (label: string, key: "shake" | "unbreakable", note?: string) => (
     <button className="line" role="switch" aria-checked={save[key]} onClick={() => change(() => (save[key] = !save[key]))}>
-      <span>
-        {label}
-        {note && <small>{note}</small>}
-      </span>
+      <span>{label}</span>
       <b>{save[key] ? "On" : "Off"}</b>
+      <i />
+      {note && <small>{note}</small>}
     </button>
   );
 
   return (
-    <section className="panel" ref={panel} onKeyDown={walk}>
-      <h2>{inRun ? "Paused" : "Options"}</h2>
-      <button className="line lead" onClick={onClose}>
-        <span>{inRun ? "Keep going" : "Done"}</span>
-      </button>
-      {slider("Sound", "sound")}
-      {slider("Music", "music")}
-      {toggle("Screen shake", "shake")}
-      {toggle("Unbreakable", "unbreakable", "Edges never break. Best times aren’t kept.")}
-      <div className="binds">
-        {ACTIONS.map((a) => (
-          <button key={a} className={asking === a ? "asking" : ""} onClick={() => setAsking(a)}>
-            <span>{LABEL[a]}</span>
-            <kbd>{asking === a ? "…" : keyName(save.bindings[a][0])}</kbd>
+    <section className={`panel ${inRun ? "paused" : "options"}`} ref={panel} onKeyDown={walk}>
+      <div className="sheet">
+        <h2>{inRun ? "Paused" : "Options"}</h2>
+        {/* Up here by itself, as far as it can be from what you press without looking. */}
+        {inRun && (
+          <button className="line quit" onClick={onQuit}>
+            <span>Quit to title</span>
           </button>
-        ))}
-        <button onClick={() => change(() => (save.bindings = structuredClone(DEFAULT_BINDINGS)))}>
-          <span>Reset keys</span>
+        )}
+        <div className="settings">
+          {slider("Sound", "sound")}
+          {slider("Music", "music")}
+          {toggle("Screen shake", "shake")}
+          {toggle("Unbreakable", "unbreakable", "Edges never break. Best times aren’t kept.")}
+        </div>
+        {/* Where you go down one side, what you do down the other. */}
+        <div className="binds">
+          {ACTIONS.map((a) => (
+            <button key={a} className={`line ${asking === a ? "asking" : ""}`} onClick={() => setAsking(a)}>
+              <span>{LABEL[a]}</span>
+              <kbd>{asking === a ? "…" : keyName(save.bindings[a][0])}</kbd>
+            </button>
+          ))}
+          <button className="line reset" onClick={() => change(() => (save.bindings = structuredClone(DEFAULT_BINDINGS)))}>
+            <span>Reset keys</span>
+          </button>
+        </div>
+        <button ref={back} className="ticket" onClick={onClose}>
+          {inRun ? "Keep going" : "Done"}
         </button>
       </div>
-      {inRun && (
-        <button className="line" onClick={onQuit}>
-          <span>Quit to title</span>
-        </button>
-      )}
     </section>
   );
 }
