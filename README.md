@@ -45,6 +45,8 @@ npm run qa:play      # a bot plays nine whole runs and reports times, deaths and
 npm run qa:fights    # four bots, from clumsy to good, at each of the six fights
 npm run qa:roads     # searches for a way through every stretch of road, quick and unhurried
 npm run qa:hands     # asks how often a person would manage each one, first time and practised
+npm run qa:scales    # checks that every bell keeps its note
+npm run qa:listen    # records any fight or road to a sound file
 npm run qa:capture   # photographs every scene into ./shots
 ```
 

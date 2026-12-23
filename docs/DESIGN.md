@@ -15,6 +15,23 @@ Everything in the game is there because it serves that sentence. If something ne
 | the boss is the other musician  | he is counted in his own points, and his pipes fire in chords on the same eight lanes               |
 | the floor is the enemy          | each corner takes ground away, until there is one ledge, and it swings                             |
 
+## A shape is a sound you can see
+
+This is why there are bells, and why he has corners. Nobody in the game says it. It is all behaviour and background, and if you never notice, nothing is missing.
+
+He keeps adding corners because he thinks enough of them make a circle. They never do. A square is what two equal voices draw. He never needed more corners, only somebody else.
+
+- **He counts his corners and you count four.** Five beats of his go into the same bar as four of yours; then seven, then eleven. You meet once each time round. At home he has four as well, and you meet on every one.
+- **His shield is tuned.** Each plate is a sheet of metal with sand on it, and the sand lies in the still lines of that plate's own note. Stand by a bell and the plate it belongs to stirs. Ring it, and the plate answers, shivers and goes. That is all that is keeping you out.
+- **There is a dial round the sun**, very faint. Every bell draws one more stroke of his star, in the colour of the bells: one line that goes through all his corners without lifting the pen. Your square is on it too.
+- **One note is missing.** In the last three fights the band uses eleven notes of the twelve. The twelfth is the one that would make it happy, and he finds it at the end, under your tune.
+- **In the last fight he goes round the sun.** It is a real orbit: the sun is at one focus, he sweeps equal areas in equal times, and the farthest point is where he hangs when his shield is off. The name was always going to come to that. One soft note goes up and down with his speed. (You see it from one side, because face on it wouldn't fit in the room.)
+- **He folds the five perfect solids**, one inside the next, and then there isn't a sixth. He puts out the thread for it and looks up and down it. So he tries four dimensions.
+- **The roads keep simple time.** Two things that turn or swing in one place go round two against three, or three against four, and lean gently on to the beat. The strings of the harp are as long as their notes are low.
+- **On the walk home** the two of you are two plain waves, a quarter out of step, and what two of those draw together is a square.
+
+Where the maths made a worse tune or a worse picture, the tune and the picture won. The musical half, and the numbers, are in [MUSIC.md](MUSIC.md); the dial is in [scenery/dial](../src/art/scenery/dial), the sand in [chladni.ts](../src/engine/chladni.ts), the orbit in [orbit.ts](../src/game/king/orbit.ts) and the timing in [timing.ts](../src/game/world/timing.ts). `npm run qa:scales` checks that no bell changes its note and that nobody has played the missing one.
+
 ## Shut, and open
 
 He has a shield. It is a ring of plates, and there is a bell to every plate, and a shape in the scene behind you to every bell. Ring the bell, its light flies to the plate and knocks it off, and the shape lights up. That is the whole rule, and there is nothing to count: the bells you still need are the bright ones, each with its own shape cut into it.
@@ -118,9 +135,9 @@ Measured against `REACH` in [tuning.ts](../src/game/tuning.ts), not by eye. An e
 
 | Chance of getting through on one try | First time | Warmed up | Practised |
 | ------------------------------------ | ---------- | --------- | --------- |
-| Up                                   | 67–85%     | 97–98%    | 98–100%   |
-| Right                                | 62–100%    | 93–100%   | 95–100%   |
-| Down                                 | 70–92%     | 93–98%    | 100%      |
+| Up                                   | 63–83%     | 95–100%   | 98–100%   |
+| Right                                | 65–100%    | 93–100%   | 95–100%   |
+| Down                                 | 70–93%     | 90–98%    | 98–100%   |
 
 ## You and him
 
@@ -138,7 +155,7 @@ Aphelion has five points, then seven, then eleven, and is vain about it. An aphe
 - And then the six squares lie down in a cross, and fold up into a box. It is big enough for two. That is all the name of the game ever meant. (The ending itself hasn't changed by a word or a moment. This comes after it, and can be skipped once you have seen it.)
 - After that, the thing in the O of the title has a face, and he greets you as someone he has met. *Once more, then?* He keeps count of how often, and says something else each time.
 
-Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he keeps out from behind it, and if you come its way it is pulled up until you have gone. He never says what to do. Now and then, with nothing planned, he mutters: when he misses, when you stand too long. There are six of those, never twice in a run, and none after the third fight: by then his saying nothing is worse. Every line is in [words.ts](../src/game/words.ts).
+Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he keeps out from behind it, and if you come its way it is pulled up until you have gone. He never says what to do. Now and then, with nothing planned, he mutters: when he misses, when you stand too long. There are six of those, never twice in a run, and none after the third fight: by then his saying nothing is worse. Every line is in [words.ts](../src/game/story/words.ts).
 
 ## His attacks
 
@@ -160,7 +177,7 @@ Nobody else speaks. What he says hangs on a strip of torn paper, on two threads.
 - **Feint**: one skip, to get above you, and then the lunge. He looks the wrong way first. The amber doesn't.
 - **Saw**: up against the wall until his teeth can't be told apart, then down it, over whatever there is to stand on, and up the other wall until he bites. Everything above him is safe, and so is the top of him.
 
-**He gets better at it.** The warnings and what they cover never change their meaning. What changes is how he winds up, how he finishes, and what it costs him, all in [manner.ts](../src/game/manner.ts). While he is getting over something he can't hurt you.
+**He gets better at it.** The warnings and what they cover never change their meaning. What changes is how he winds up, how he finishes, and what it costs him, all in [manners.ts](../src/game/king/manners.ts). While he is getting over something he can't hurt you.
 
 | Fight | How he goes about it                                                                      | Good for nothing for |
 | ----- | ----------------------------------------------------------------------------------------- | -------------------- |
@@ -199,6 +216,16 @@ They come a few at a time, and the next lot wait until these are finished with. 
 | **Dolls**    | 6          | cut from one sheet, holding hands, and go over in a row     | each you let go looks for the others                      |
 
 Nothing starts while he is winding up, or while another of them is. One thing at a time.
+
+**From the fourth fight he folds solids instead.** Each starts as a flat sheet, a true net, and shuts one crease at a time. Then it goes along in front of him over its real edges, and each has more faces than the last, so each is nearer to rolling. The top is always safe to land on, and struck, most of them fall open into something to stand on.
+
+| Fight | He folds | How it goes |
+| ----- | -------- | ----------- |
+| 4 | a tetrahedron, then a cube | too pointed to roll, so it leaps; the cube goes over a quarter turn at a time |
+| 5 | an octahedron, then a dodecahedron | two faces at a time; twelve faces, and it goes over twelve times, and rests |
+| 6 | an icosahedron, until there is nothing after it; then a hypercube | always one face too far, and has to rock back. The hypercube never quite shuts |
+
+When one is spent the next shows round it for a moment in dashed lines, with the old one fitting exactly inside.
 
 ## The stage
 
@@ -270,17 +297,17 @@ Circles are safe, unless they have teeth: a saw is round because it turns. **Red
 
 ## Paper
 
-Nothing on screen is meant to look like a clean shape. It is a paper theatre: card cut with a knife, printed off a block that has seen some use, and stood up in rows with a light behind it. All of it is worked out from numbers, in [ink.ts](../src/game/render/ink.ts): edges that waver, ink that didn't take everywhere, hatching on the side away from the light, gouge marks, and the shadow each sheet throws on the one behind.
+Nothing on screen is meant to look like a clean shape. It is a paper theatre: card cut with a knife, printed off a block that has seen some use, and stood up in rows with a light behind it. All of it is worked out from numbers, in [ink.ts](../src/art/paper/ink.ts): edges that waver, ink that didn't take everywhere, hatching on the side away from the light, gouge marks, and the shadow each sheet throws on the one behind.
 
 **It is a pop-up book.** When you come to a new place the old one folds flat and the next stands up out of the page, the back first, with its shadow running ahead of it.
 
 **There is always something behind it.** From the back: rings of sky with the sun in them; something very far off; something far; something nearer; the thing that is lighting up; something nearer still; dust in the light; the fight; the edges of whatever you are looking through, in front of everybody; and then something so close that it is out of focus, only ever at the edges. On a road each goes by at its own speed, and the thing that is lighting up steps back to be part of the far distance, so that it goes by with that and not with the window. In a fight, where the window mustn't move, they stir in the draught by different amounts, and when the room is hit the near ones are shaken more than the far ones.
 
-**Every place is a place.** A hall with a round window. Towers with nothing under them. A loft full of bells. Rooftops, and whoever sits on wires. An aqueduct, and other people's empty frames. Briars. Two cliffs and some chains. What he looks like from a long way off. Everything that was up there, on its way down with you. And hills, with houses that have four sides. They are in [scenery.ts](../src/game/render/scenery.ts), and the things that light up in [instruments.ts](../src/game/render/instruments.ts).
+**Every place is a place.** A hall with a round window. Towers with nothing under them. A loft full of bells. Rooftops, and whoever sits on wires. An aqueduct, and other people's empty frames. Briars. Two cliffs and some chains. What he looks like from a long way off. Everything that was up there, on its way down with you. And hills, with houses that have four sides. They are in [places](../src/art/scenery/places), and the things that light up in [instruments](../src/art/scenery/instruments).
 
 **You can still read it.** Far things are pale, near things are dark, and what you play on is brighter than any of it, with a bone line along the top. Nothing in the scenery is red, green or amber, and none of it is ever solid.
 
-The king makes himself, six times, and gets better at it. A big square of quilted cardboard with one silly point taped on top; the same with painted scraps and pins, pulled round by its heavy side; two squares crossed, tin over card; a saw; the saw with dark glass coming in over it; and black obsidian with nothing inside but an eye. Every fight tears a square out of him and he covers it with something longer. What hurts on him is a **serrated red edge**: one, cut with safety scissors, in the first fight, and all the way round by the last. The crooked cardboard point is on him the whole time, a little late in everything he does, and it is the last thing he loses. His shape is in [form.ts](../src/game/form.ts), and what he is made of is in [render/him](../src/game/render/him).
+The king makes himself, six times, and gets better at it. A big square of quilted cardboard with one silly point taped on top; the same with painted scraps and pins, pulled round by its heavy side; two squares crossed, tin over card; a saw; the saw with dark glass coming in over it; and black obsidian with nothing inside but an eye. Every fight tears a square out of him and he covers it with something longer. What hurts on him is a **serrated red edge**. For five fights it is only the ends of his points, so that he is mostly the colour of what he is made of. In the last it runs the whole way round, and that is how you know he has finished. The crooked cardboard point is on him the whole time, a little late in everything he does, and it is the last thing he loses. His shape is in [forms.ts](../src/game/king/forms.ts), and what he is made of is in [art/king](../src/art/king).
 
 **Somebody lives here.** Washing on the lines. The door he left by, and tally marks beside it. A stall that sells crowns, with as many points as you like. His workbench, with what he has in mind pinned up over it in order, and a sheet of paper with a square cut out. Notices, on which he has improved since the last one. A statue of him that they had got as far as the ninth point of. Nobody points any of it out. Each is there once, a long way from the next.
 
@@ -328,10 +355,10 @@ It is quiet while you stand. The band opens up as the shield comes off, plays ev
 
 | Bot            | 1   | 2   | 3   | 4   | 5   | 6   |
 | -------------- | --- | --- | --- | --- | --- | --- |
-| First minutes  | 0   | 1.5 | 1.8 | 5.4 | 5.1 | 5.5 |
-| First evening  | 0   | 0.5 | 0.4 | 3.3 | 2.4 | 3.5 |
-| Has the hang   | 0   | 0   | 0   | 0   | 0   | 0.4 |
-| Comfortable    | 0   | 0   | 0   | 0.1 | 0   | 0.3 |
+| First minutes  | 0   | 1.1 | 2.0 | 3.5 | 6.2 | 5.3 |
+| First evening  | 0   | 0.2 | 0.7 | 1.0 | 3.5 | 2.5 |
+| Has the hang   | 0   | 0   | 0   | 0   | 0   | 0.2 |
+| Comfortable    | 0   | 0   | 0   | 0   | 0.1 | 0   |
 
 The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.
 
@@ -351,18 +378,24 @@ src/game/game.ts       the parts, the order they go in every tick, and which sce
 src/game/tuning.ts     every number that shapes the feel
 src/game/duel.ts       you and him: what he has left, and what happens when a piece of him goes
 src/game/road.ts       the way from one corner to the next, while you are on it
+src/game/clock.ts      stopping dead on a blow, and time running slow after a big one
 src/game/falls.ts      coming apart, being put back, and what you are let off
 src/game/speech.ts     his words, and where on the screen there is room for them
 src/game/player/       what the buttons do and what being struck does, what stops you, the blade, the dash, and how you look doing it
 src/game/bells/        ringing something: the swing, the tune, the lights that fly, and what lights up behind you
 src/game/king/         his body, face and mind, how he moves, his shield, how he manages in each fight, and what he does on the road
 src/game/king/attacks/ each of his attacks, a file apiece, and the list of them
-src/game/court/        whoever he sends, whatever he throws, and what he folds
+src/game/court/        whoever he sends (minions/), what he folds (solids/), and whatever he throws
 src/game/world/        the six fights, the four roads (roads/) and what they are made of: ground, thorns, saws, bells (bells/) and hazards
                        (hazards/, one file and one line in the list to a kind; the same in art/world/). How often anything
                        comes round is in timing.ts
 src/game/story/        the scenes from title to last word, everything he says, and what becomes of everybody
-src/art/               ink, scenery and cutouts, the things that light up, the stage, and everybody on it
+src/art/paper/         the ink, the folds and the pen that everything is drawn with
+src/art/scenery/       each place, sheet by sheet, the things that light up in it, and the dial round the sun
+src/art/king/          him: what he is made of, how it is fixed on, his edges, his eye and his shield
+src/art/characters/    you, his court, his solids, and everybody he used to be
+src/art/world/         what you stand on, strike and avoid
+src/art/overlay/       health, his words, and the frame of the window
 src/app/               the page round it: options, credits, results, touch, source viewer, and ways in for testing
 scripts/qa/            the bot that plays it, the search that proves the roads, the hands that judge them, the camera
 ```
