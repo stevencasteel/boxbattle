@@ -192,7 +192,7 @@ export const ACTS: readonly Act[] = [
     pace: 0.6,
     bars: 2,
     hp: 7,
-    open: 6.4,
+    open: 6.9,
     meek: false,
     moves: ["stakes", "chorale", "skips"],
     fury: ["lunges"],
