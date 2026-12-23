@@ -29,13 +29,40 @@ export const DEFAULT_BINDINGS: Bindings = {
   dash: ["KeyZ", "ShiftLeft", "Slash"],
 };
 
+/**
+ * Whether a key can be played with. Escape and P pause, and a key held with Ctrl or the command key belongs to the
+ * browser, so those two never reach the game either.
+ */
+export const playable = (code: string): boolean => !!code && !/^(Escape$|KeyP$|Control|Meta|OS)/.test(code);
+
+/** A key does one thing and everything has a key, whatever was saved. */
+function mend(saved: Partial<Bindings> | undefined): Bindings {
+  const taken = new Set<string>();
+  const claim = (keys: unknown) =>
+    (Array.isArray(keys) ? keys : []).filter((k): k is string => typeof k === "string" && playable(k) && !taken.has(k) && !!taken.add(k));
+  // What was saved first, in the order the game looks them up, so that a key held twice goes on doing what it did.
+  const out = Object.fromEntries(ACTIONS.map((a) => [a, claim(saved?.[a])])) as Bindings;
+  for (const a of ACTIONS) {
+    if (out[a].length) continue;
+    out[a] = claim(DEFAULT_BINDINGS[a]);
+    if (out[a].length) continue;
+    const spare = Object.values(DEFAULT_BINDINGS)
+      .flat()
+      .find((k) => !taken.has(k));
+    if (!spare) return structuredClone(DEFAULT_BINDINGS);
+    out[a] = claim([spare]);
+  }
+  return out;
+}
+
 const KEY = "box-battle";
 const EDITION = 3;
 
 const fresh = (): Save => ({
   sound: 0.8,
   music: 0.6,
-  shake: true,
+  // A device that asks for less motion starts without it.
+  shake: !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
   unbreakable: false,
   bindings: structuredClone(DEFAULT_BINDINGS),
   edition: EDITION,
@@ -44,15 +71,16 @@ const fresh = (): Save => ({
   said: {},
 });
 
+/** Whether the shake was ever chosen. Until it is, it isn't written down, so it can go on following the device. */
+let chosen = false;
+let untouched = true;
+
 function load(): Save {
   const base = fresh();
+  untouched = base.shake;
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Save>;
-    const bindings = { ...base.bindings };
-    for (const a of ACTIONS) {
-      const keys = raw.bindings?.[a];
-      if (Array.isArray(keys) && keys.length > 0 && keys.every((k) => typeof k === "string")) bindings[a] = keys;
-    }
+    chosen = typeof raw.shake === "boolean";
     const same = raw.edition === EDITION;
     const unit = (v: unknown, d: number) => (typeof v === "number" && v >= 0 && v <= 1 ? v : d);
     return {
@@ -60,7 +88,7 @@ function load(): Save {
       music: unit(raw.music, base.music),
       shake: raw.shake ?? base.shake,
       unbreakable: raw.unbreakable ?? base.unbreakable,
-      bindings,
+      bindings: mend(raw.bindings),
       edition: EDITION,
       wins: same ? Number(raw.wins) || 0 : 0,
       bestTime: same && typeof raw.bestTime === "number" ? raw.bestTime : null,
@@ -82,8 +110,9 @@ export function nextOf<T>(key: string, lines: readonly T[]): T {
 }
 
 export function persist(): void {
+  chosen ||= save.shake !== untouched;
   try {
-    localStorage.setItem(KEY, JSON.stringify(save));
+    localStorage.setItem(KEY, JSON.stringify({ ...save, shake: chosen ? save.shake : undefined }));
   } catch {
     // Private mode or a sandboxed iframe: play on without saving.
   }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKey } from "react";
 import { audio } from "@/audio/audio";
-import { ACTIONS, DEFAULT_BINDINGS, keyName, persist, save, type Action } from "@/game/save";
+import { ACTIONS, DEFAULT_BINDINGS, keyName, persist, playable, save, type Action } from "@/game/save";
 
 const LABEL: Record<Action, string> = { left: "Left", right: "Right", up: "Up", down: "Down", jump: "Jump", slash: "Strike", dash: "Dash" };
 
@@ -25,14 +25,18 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
     const listen = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.code !== "Escape") {
+      // A key the game would never hear changes nothing, the same as Escape.
+      if (playable(e.code)) {
         change(() => {
-          // A key does one thing. Whoever had it gives it up, unless it was their last.
+          // A key does one thing, so whoever had it gives it up. If it was their last, they swap.
+          let mine = save.bindings[asking].filter((k) => k !== e.code);
           for (const a of ACTIONS) {
+            if (a === asking || !save.bindings[a].includes(e.code)) continue;
             const rest = save.bindings[a].filter((k) => k !== e.code);
-            if (a !== asking && rest.length) save.bindings[a] = rest;
+            save.bindings[a] = rest.length ? rest : mine.slice(0, 1);
+            if (!rest.length) mine = mine.slice(1);
           }
-          save.bindings[asking] = [e.code, ...save.bindings[asking].filter((k) => k !== e.code)].slice(0, 3);
+          save.bindings[asking] = [e.code, ...mine].slice(0, 3);
         });
       }
       setAsking(null);
@@ -46,8 +50,9 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
     if (!step || asking) return;
     e.preventDefault();
     const all = [...panel.current!.querySelectorAll<HTMLElement>("button, input")];
-    // It stops at both ends. If it went round, leaving the run would be one press from going on with it.
-    all[all.indexOf(document.activeElement as HTMLElement) + step]?.focus();
+    const next = all.indexOf(document.activeElement as HTMLElement) + step;
+    // Off the bottom is back to the first setting, never round to Quit: leaving the run mustn't be one press from going on.
+    (next < all.length ? all[next] : panel.current!.querySelector<HTMLElement>(".settings input"))?.focus();
   };
 
   const slider = (label: string, key: "sound" | "music") => (
