@@ -1389,6 +1389,17 @@ class Audio {
     this.osc("sine", 420, t + 0.02, 0.14, this.env(0.26, t + 0.02, 0.02, 0.1, out), 880, 0.12);
   }
 
+  /** A big page turning over. */
+  flap(x: number): void {
+    const t = this.once("flap");
+    if (t === null) return;
+    const out = this.pan(x, this.sfx);
+    this.hiss("bandpass", 420, 0.7, 1.5, t, 0.12, 0.2, out, 1500);
+    this.crackle(t + 0.05, 0.2, 5, 2300, 1, out);
+    this.skin(84, t + 0.27, 0.4, 0.14, out);
+    this.hiss("bandpass", 1100, 0.8, 1.5, t + 0.27, 0.001, 0.07, out, 500);
+  }
+
   /** Something being folded up. */
   fold(x: number): void {
     const t = this.now();
