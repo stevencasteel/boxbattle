@@ -61,7 +61,7 @@ const SCENES = {
     }
     step(1);
   },
-  "07-between-thorns": () => window.qa.along(0, 1, 6),
+  "07-bowstrings": () => window.qa.along(0, 1, 6),
   "08-saw-ladder": () => window.qa.along(0, 2, 4),
   "09-both": () => window.qa.along(0, 3, 4),
   "10-chords": () => {
@@ -81,8 +81,9 @@ const SCENES = {
     for (let i = 0; i < 300 && !g.shots.length; i++) step(1, [], false);
     step(22);
   },
-  "12-gates": () => window.qa.along(1, 1, 11),
-  "13-in-the-stream": () => window.qa.along(1, 2, 9),
+  "12-gates": () => window.qa.along(1, 2, 9),
+  "12b-shears": () => window.qa.along(1, 3, 8),
+  "13-in-the-stream": () => window.qa.along(1, 4, 6),
   "14-eleven": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(3);
@@ -118,11 +119,12 @@ const SCENES = {
     step(24);
   },
   "17-down": () => window.qa.along(2, 0, 9),
-  "18-daylight": () => window.qa.along(2, 2, 3),
+  "17b-the-punch": () => window.qa.along(2, 1, 8),
+  "18-daylight": () => window.qa.along(2, 3, 3),
   "19-four": () => {
     window.qa.landed();
     const { step, game: g } = window.__BOX__;
-    for (let i = 0; i < 900 && !g.word?.text.startsWith("I had"); i++) step(1, window.qa.beside(), false);
+    for (let i = 0; i < 900 && !(g.scene === "ending" && g.word?.text.startsWith("I had")); i++) step(1, window.qa.beside(), false);
     step(40);
   },
   "20-the-walk": () => {
@@ -182,7 +184,7 @@ const helpers = () => {
     },
     /** At the bottom, with what is left of him. */
     landed() {
-      g.debugRoad(2, 2);
+      g.debugRoad(2, 3);
       step(30, [], false);
       window.replay(window.solve({ hold: 9, beam: 60 }).keys);
     },

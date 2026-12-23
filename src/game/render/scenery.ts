@@ -217,6 +217,8 @@ const keysOf = (th: Theme): Key[] => [...SHEETS, ...(PLACES.get(th)!.marks ?? []
 interface Print {
   img: HTMLCanvasElement;
   parts: [number, number, number, number][];
+  /** The same, cut only where there is nothing, for when it is stretched or leaning and a join would show. */
+  isles: [number, number, number, number][];
 }
 const prints = new Map<Theme, Partial<Record<Key, Print>>>();
 type Job = [Theme, Key];
@@ -254,16 +256,48 @@ function pieces(img: HTMLCanvasElement): Print["parts"] {
   return parts;
 }
 
-const whole = (img: HTMLCanvasElement): Print => ({ img, parts: [[0, 0, img.width, img.height]] });
+function isles(img: HTMLCanvasElement): Print["isles"] {
+  const step = Math.max(1, Math.round(img.width / 110));
+  const [c, q] = sheet(Math.ceil(img.width / step), Math.ceil(img.height / step));
+  q.drawImage(img, 0, 0, img.width / step, img.height / step);
+  const { data } = q.getImageData(0, 0, c.width, c.height);
+  let boxes: Print["isles"] = [];
+  // Every run in every row, with some room round it; and then any that touch are one.
+  for (let y = 0; y < c.height; y++) {
+    for (let x = 0; x < c.width; x++) {
+      if (!data[(y * c.width + x) * 4 + 3]) continue;
+      const from = x;
+      while (x + 1 < c.width && data[(y * c.width + x + 1) * 4 + 3]) x++;
+      let run: [number, number, number, number] = [from - 2, y - 2, x + 3, y + 3];
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i];
+        if (b[0] > run[2] || b[2] < run[0] || b[1] > run[3] || b[3] < run[1]) continue;
+        run = [Math.min(b[0], run[0]), Math.min(b[1], run[1]), Math.max(b[2], run[2]), Math.max(b[3], run[3])];
+        boxes.splice(i, 1);
+        i = -1;
+      }
+      boxes.push(run);
+    }
+  }
+  // A great many little ones is no better than all of it.
+  if (boxes.length > 12) boxes = [[0, 0, c.width, c.height]];
+  return boxes.map(([x0, y0, x1, y1]) => {
+    const [x, y] = [Math.max(0, x0 * step), Math.max(0, y0 * step)];
+    return [x, y, Math.min(img.width, x1 * step) - x, Math.min(img.height, y1 * step) - y];
+  });
+}
+
+const whole = (img: HTMLCanvasElement): Print => ({ img, parts: [[0, 0, img.width, img.height]], isles: [[0, 0, img.width, img.height]] });
 
 function make([th, key]: Job): Print {
   if (key === "sky") return whole(sky(th));
   const place = PLACES.get(th)!;
   if (typeof key === "number") return whole(mint(th, place.marks![key]));
-  if (place[key] === nothing) return { img: sheet(1, 1)[0], parts: [] };
+  if (place[key] === nothing) return { img: sheet(1, 1)[0], parts: [], isles: [] };
   const img = press(th, place, key);
   // A coarse one is laid all in one go: it is stretched, and joins in it would show.
-  return GRAIN[key] < 1 ? whole(img) : { img, parts: pieces(img) };
+  const apart = isles(img);
+  return { img, parts: GRAIN[key] < 1 ? apart : pieces(img), isles: apart };
 }
 
 /**
@@ -376,15 +410,9 @@ export function onto(ctx: Ctx, th: Theme, depth: Depth, v: Look): boolean {
   return true;
 }
 
-function stamp(ctx: Ctx, { img, parts }: Print, x: number, y: number, bent: boolean): void {
-  if (!parts.length) return;
+function stamp(ctx: Ctx, { img, parts, isles }: Print, x: number, y: number, bent: boolean): void {
   const k = SIZE / img.width;
-  if (bent || Math.abs(img.width - SIZE * wanted) > 0.5) {
-    // Stretched, joins would show.
-    if (x < SIZE && y < SIZE + BLEED && x > -SIZE && y > -SIZE) ctx.drawImage(img, x, y, SIZE, img.height * k);
-    return;
-  }
-  for (const [px, py, w, h] of parts) {
+  for (const [px, py, w, h] of bent || Math.abs(img.width - SIZE * wanted) > 0.5 ? isles : parts) {
     const [dx, dy] = [x + px * k, y + py * k];
     if (dx < SIZE + BLEED && dx + w * k > -BLEED && dy < SIZE + BLEED && dy + h * k > -BLEED) ctx.drawImage(img, px, py, w, h, dx, dy, w * k, h * k);
   }

@@ -278,8 +278,8 @@ const RIGHT: Path = {
     { x: 4450, y: 690 },
     { x: 4600, y: 590 },
     // One this side of the shears, one that side, one in the jaws of another pair, and one to say well done.
-    { x: 5360, y: 740 },
-    { x: 5840, y: 700 },
+    { x: 5400, y: 730 },
+    { x: 5810, y: 700 },
     { x: 6030, y: 780 },
     { x: 6230, y: 740 },
     // Out over nothing, and then in under the ceiling. What he throws goes by underneath, and will hold you too.
@@ -312,8 +312,8 @@ const RIGHT: Path = {
     { kind: "string", x: 2690, y: 675, x1: 2850, y1: 775 },
     // From one to another.
     { kind: "string", x: 3210, y: 660, x1: 3370, y1: 760, power: 1200 },
-    { kind: "shears", x: 5730, y: 770, len: 250, a: Math.PI },
-    { kind: "shears", x: 6030, y: 960, len: 280, a: -Math.PI / 2, wide: 0.45, ph: 1 },
+    { kind: "shears", x: 5730, y: 770, len: 225, a: Math.PI },
+    { kind: "shears", x: 6030, y: 960, len: 256, a: -Math.PI / 2, wide: 0.5, ph: 1 },
     // And out.
     { kind: "string", x: 7200, y: 700, x1: 7360, y1: 800, needs: "right4" },
   ],
