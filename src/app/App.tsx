@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExtern
 import { audio } from "@/audio/audio";
 import { Game } from "@/game/game";
 import { run } from "./loop";
+import { padMenu } from "./padMenu";
 import { exposeForTests } from "./qa";
 import { keyName, save, type Action } from "@/game/save";
 import { Credits } from "./Credits";
@@ -23,6 +24,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>("none");
 
   useEffect(() => run(game, canvas.current!), []);
+  useEffect(() => padMenu(game), []);
 
   const open = useCallback((p: Panel) => {
     game.setPaused(p !== "none");
