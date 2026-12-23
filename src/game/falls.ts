@@ -44,7 +44,7 @@ export class Falls {
     this.shatter(false);
     king.quiet();
     king.live = false;
-    king.gloat = 1.1;
+    king.face.gloat = 1.1;
     audio.band.still();
     this.g.play("dead", this.retry());
   }
@@ -131,8 +131,8 @@ export class Falls {
     player.invuln = 1.2;
     king.setFight(g.fight, Math.max(MERCY_FLOOR, 1 - this.here * MERCY_STEP));
     king.place(500, 300);
-    king.tx = 500;
-    king.ty = 400;
+    king.toX = 500;
+    king.toY = 400;
     // Each fall leaves one more bell already rung.
     this.kept = Math.min(MERCY_NOTES, this.here - 1);
     speech.word = null;

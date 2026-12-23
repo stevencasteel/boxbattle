@@ -14,19 +14,19 @@ function posed(g: Game): Figure {
   const { theme: th } = g.backdrop;
   const planning = k.warning !== null || k.pipes.some((p) => p.t < p.warn);
   return {
-    form: k.form,
+    form: k.body.form,
     r: k.r,
     time: g.time,
-    spin: k.spin,
-    limbs: k.limbs.map((l, i) => ({ a: k.angle(i), len: Math.max(0, l.len), bend: l.bend })),
-    look: k,
-    gone: Math.max(g.companions.missing, k.form.index),
+    spin: k.body.spin,
+    limbs: k.body.limbs.map((l, i) => ({ a: k.body.limbAngle(i), len: Math.max(0, l.len), bend: l.bend })),
+    look: k.face,
+    gone: Math.max(g.companions.missing, k.body.form.index),
     hurt: g.scene === "fight" ? 1 - g.duel.hp / g.duel.hpMax : 0,
-    gape: k.gape,
+    gape: k.body.gape,
     hot: k.flash > 0,
     warn: planning ? AMBER : undefined,
     clear: mix(th.field, th.wall, 0.6),
-    was: k.was === k.form ? undefined : { form: k.was, changed: (i) => k.changed(i) },
+    was: k.body.formerly === k.body.form ? undefined : { form: k.body.formerly, changed: (i) => k.body.limbChanged(i) },
     seed: boil(g.time),
   };
 }
@@ -39,13 +39,13 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
   const f = posed(g);
   const all = shape(f);
   // The less there is of him to see, the more there is round him.
-  halo(ctx, x, y, k.r * 2.9, RED, f.hot ? 0.5 : [0.14, 0.16, 0.18, 0.26, 0.32, 0.46][k.form.index]);
+  halo(ctx, x, y, k.r * 2.9, RED, f.hot ? 0.5 : [0.14, 0.16, 0.18, 0.26, 0.32, 0.46][k.body.form.index]);
   dangling(ctx, g);
   const put = (dx: number, dy: number, work: () => void) => {
     ctx.save();
     ctx.translate(x + dx, y + dy);
-    stretch(ctx, k.axis, k.st);
-    ctx.scale(k.s, k.s);
+    stretch(ctx, k.body.stretchAxis, k.body.stretch);
+    ctx.scale(k.body.size, k.body.size);
     work();
     ctx.restore();
   };
@@ -58,7 +58,7 @@ function dangling(ctx: Ctx, g: Game): void {
   const { king: k } = g;
   const { theme: th } = g.backdrop;
   ctx.lineCap = "round";
-  for (const [j, { strand: q }] of k.scraps.entries()) {
+  for (const [j, { strand: q }] of k.body.scraps.entries()) {
     ctx.strokeStyle = css(th.field);
     ctx.lineWidth = 5;
     ctx.beginPath();

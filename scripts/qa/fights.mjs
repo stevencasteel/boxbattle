@@ -28,7 +28,7 @@ const rows = await Promise.all(
         g.player.hurt = function (...a) {
           const was = this.edgeCount;
           const out = hurt.apply(this, a);
-          if (this.edgeCount < was) why[g.king.last || "?"] = (why[g.king.last || "?"] ?? 0) + 1;
+          if (this.edgeCount < was) why[g.king.mind.last || "?"] = (why[g.king.mind.last || "?"] ?? 0) + 1;
           return out;
         };
         let [stuck, shields, guarded, n] = [0, 0, 0, 0];

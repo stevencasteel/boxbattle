@@ -156,7 +156,7 @@ function stepPoint(g: Game, s: Shot, dt: number): void {
     s.vy += ((dy / d) * v - s.vy) * Math.min(1, grip * dt);
     if (d < k.r * 0.75) {
       s.alive = false;
-      if (g.king.live) g.king.regain(s.index, s.mode === "struck");
+      if (g.king.live) g.king.body.catchLimb(s.index, s.mode === "struck");
       if (s.mode === "struck") g.duel.returned(s);
     }
   }

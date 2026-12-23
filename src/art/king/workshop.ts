@@ -10,7 +10,7 @@ import { type Ctx, type Pt } from "@/art/paper/pen";
 import { seen, type View } from "@/art/world/view";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { LODGED, TRY, type Bench, type Oddment } from "@/game/king/workshop";
+import { LODGED, TRY, type Bench, type Oddment } from "@/game/king/benches";
 import { css, mix, type RGB } from "@/game/palette";
 
 /** A strip of tape: what he picks things up with, having nothing else. */

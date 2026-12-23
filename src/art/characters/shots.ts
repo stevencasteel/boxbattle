@@ -107,7 +107,7 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
       ink(ctx, g.backdrop.theme.player, 0.3);
       polygon(ctx, size * 0.72, 3, Math.PI);
       ink(ctx, BONE, 0.3);
-    } else loosePoint(ctx, s.mode === "loose" ? wornAt(limbOf(s)) : g.king.form, limbOf(s), size * 1.42, s.a, spent);
+    } else loosePoint(ctx, s.mode === "loose" ? wornAt(limbOf(s)) : g.king.body.form, limbOf(s), size * 1.42, s.a, spent);
     ctx.restore();
   }
 }

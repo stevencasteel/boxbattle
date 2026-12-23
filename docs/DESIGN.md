@@ -355,7 +355,8 @@ src/game/falls.ts      coming apart, being put back, and what you are let off
 src/game/speech.ts     his words, and where on the screen there is room for them
 src/game/player/       movement, striking, edges, and the buttons
 src/game/bells/        ringing something: the swing, the tune, the lights that fly, and what lights up behind you
-src/game/king/         his shield, his points, how he carries himself, each of his attacks, and what he does on the road
+src/game/king/         his body, face and mind, how he moves, his shield, how he manages in each fight, and what he does on the road
+src/game/king/attacks/ each of his attacks, a file apiece, and the list of them
 src/game/court/        whoever he sends, whatever he throws, and what he folds
 src/game/world/        the six fights and the four roads, and the ground, bells, thorns, saws and strings they are made of
 src/game/story/        the scenes from title to last word, everything he says, and what becomes of everybody

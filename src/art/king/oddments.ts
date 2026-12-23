@@ -3,7 +3,7 @@
 import { cut } from "@/art/paper/edges";
 import { ink } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
-import type { Oddment } from "@/game/king/workshop";
+import type { Oddment } from "@/game/king/benches";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
 
 /** What the light leaves of a colour, back there. */

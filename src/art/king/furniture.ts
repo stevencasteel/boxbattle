@@ -11,7 +11,7 @@ import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { easeOut, lerp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import type { Game } from "@/game/game";
-import { picture, type Bench, type Oddment } from "@/game/king/workshop";
+import { picture, type Bench, type Oddment } from "@/game/king/benches";
 import { css, mix } from "@/game/palette";
 
 /** How far the plank he stands on is below the middle of him. */

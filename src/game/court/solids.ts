@@ -158,7 +158,7 @@ export class Solids {
       alive: true,
     });
     this.track = track;
-    king.sv += 1.8;
+    king.body.sizeV += 1.8;
     audio.paper.fold(king.x);
   }
   track: Track = { x0: 0, x1: 0, y: 0 };

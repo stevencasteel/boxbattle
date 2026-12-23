@@ -86,7 +86,7 @@ export function wound(ctx: Ctx, g: Game, alpha: number): void {
     ctx.beginPath();
     for (let i = 0; i < turns; i++) {
       // Across the front of him from edge to edge, no two the same way.
-      const b = k.spin + i * 1.27;
+      const b = k.body.spin + i * 1.27;
       const o = wander(i * 5.3) * 0.5;
       const [x0, y0] = [Math.cos(b) * k.r * 1.02, Math.sin(b) * k.r * 1.02];
       const [x1, y1] = [Math.cos(b + 2.7 + o) * k.r * 1.02, Math.sin(b + 2.7 + o) * k.r * 1.02];
@@ -101,11 +101,11 @@ export function wound(ctx: Ctx, g: Game, alpha: number): void {
 /** Too fast to count his teeth: only where they have been. */
 export function whirl(ctx: Ctx, g: Game, alpha: number): void {
   const { king: k } = g;
-  const fast = clamp((Math.abs(k.spinV) - 13) / 14);
+  const fast = clamp((Math.abs(k.body.spinSpeed) - 13) / 14);
   if (fast <= 0) return;
   ctx.save();
   ctx.translate(lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha));
-  ctx.rotate(k.spin);
+  ctx.rotate(k.body.spin);
   ctx.lineCap = "butt";
   for (let i = 0; i < 9; i++) {
     const from = (i / 9) * TAU;

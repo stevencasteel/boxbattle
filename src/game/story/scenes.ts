@@ -41,21 +41,21 @@ export function* intro(g: Game, x: number, y: number): Script {
   g.gaze = { x: 500, y: T };
   yield* wait(met ? 0.35 : 0.6);
   yield* unfold(g, met ? 0.17 : 0.3);
-  king.gloat = 0;
+  king.face.gloat = 0;
   if (!met) yield* fifth(g);
   g.gaze = null;
   stickOn(g);
   yield* wait(met ? 0.35 : 0.75);
-  king.tx = 500;
-  king.ty = 390;
-  king.free = true;
+  king.toX = 500;
+  king.toY = 390;
+  king.drifting = true;
   g.melody.start(g.shield.ward, act.mood);
   arena.morph(act.layout, false);
   // The bells come down once he has finished talking.
   arena.hang(rack(g.shield.ward, act.mood), false, met ? 1.2 : 1.9);
   g.speech.say("APHELION", 2.1, 104, 205, true);
   yield* wait(met ? 0.9 : 1.35);
-  king.gloat = 0.9;
+  king.face.gloat = 0.9;
   transformation.clear();
   g.speech.say(greeting(0), 1.9);
   yield* wait(1.1);
@@ -67,8 +67,8 @@ export function* intro(g: Game, x: number, y: number): Script {
 function* unfold(g: Game, gap: number): Script {
   const { king, fx, transformation, player: p } = g;
   king.setFight(0, 1);
-  const crooked = king.limbs.length - 1;
-  Object.assign(king.limbs[crooked], { out: false, len: 0 });
+  const crooked = king.body.limbs.length - 1;
+  Object.assign(king.body.limbs[crooked], { out: false, len: 0 });
   const side = king.r * 1.7;
   // Beside you, so that you can see how much of him there is.
   const x = p.x < 500 ? Math.max(500, p.x + 190) : Math.min(500, p.x - 190);
@@ -91,13 +91,13 @@ function* unfold(g: Game, gap: number): Script {
   }
   transformation.strip = null;
   king.here = true;
-  king.free = false;
-  king.x = king.px = king.tx = x;
-  king.y = king.py = king.ty = floor;
+  king.drifting = false;
+  king.x = king.px = king.toX = x;
+  king.y = king.py = king.toY = floor;
   king.vx = king.vy = 0;
-  king.spin = 0;
-  king.s = king.sTo = 1;
-  king.sv = 1.2;
+  king.body.spin = 0;
+  king.body.size = king.body.sizeTo = 1;
+  king.body.sizeV = 1.2;
   fx.burst(x, FLOOR, 5, g.backdrop.theme.slab, 200, -Math.PI / 2, 1.3);
 }
 
@@ -113,7 +113,7 @@ function* fifth(g: Game): Script {
   const { king, player: p } = g;
   const look = function* (x: number, y: number, s: number): Script {
     for (let t = 0; t < s; t += DT) {
-      [king.lookX, king.lookY] = [x, y];
+      [king.face.lookX, king.face.lookY] = [x, y];
       yield;
     }
   };
@@ -126,7 +126,7 @@ function* fifth(g: Game): Script {
   ])
     yield* look(x, y, 0.15);
   yield* look(Math.sign(p.x - king.x), 0.2, 0.42);
-  king.sv -= 1.6;
+  king.body.sizeV -= 1.6;
   yield* look(0.1, -1, 0.2);
   audio.workshop.tape(king.x);
   yield* look(0.3, -1, 0.34);
@@ -135,15 +135,15 @@ function* fifth(g: Game): Script {
 /** On it goes, with the flat of his hand, not quite straight, and it doesn't stay up. */
 function stickOn(g: Game): void {
   const { king, fx } = g;
-  const l = king.limbs[king.limbs.length - 1];
+  const l = king.body.limbs[king.body.limbs.length - 1];
   l.out = true;
   l.len = 0.7;
   l.v = 9;
   l.bv = 11;
-  king.axis = Math.PI / 2;
-  king.sv += 2.6;
+  king.body.stretchAxis = Math.PI / 2;
+  king.body.sizeV += 2.6;
   fx.shake(7, 0, 1);
-  const a = king.angle(king.limbs.length - 1);
+  const a = king.body.limbAngle(king.body.limbs.length - 1);
   for (let i = 0; i < 5; i++) fx.scrap(king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r, a + (i - 2) * 0.4, 260, 9, LAYER.card);
   audio.workshop.slap(king.x, 1);
   audio.workshop.wrongNote();
@@ -153,12 +153,12 @@ function stickOn(g: Game): void {
 export function* reel(g: Game): Script {
   const { king } = g;
   audio.band.still();
-  king.tx = 500;
-  king.ty = 400;
-  king.dizzy = 0.5;
-  king.sTo = 0.8;
+  king.toX = 500;
+  king.toY = 400;
+  king.face.dizzy = 0.5;
+  king.body.sizeTo = 0.8;
   yield* wait(0.5);
-  king.awe = 1.3;
+  king.face.awe = 1.3;
   g.speech.say(LISTENS[g.fight - 1], 1.9, 56, 215);
   yield* wait(1);
 }
@@ -173,8 +173,8 @@ export function* change(g: Game): Script {
   arena.morph(act.layout, false);
   arena.hang(rack(act.wards[0], act.mood), false, 0.7);
   king.setFight(g.fight, 1);
-  king.s = 0.7;
-  king.flourish();
+  king.body.size = 0.7;
+  king.body.flare();
   if (transformation.skin) transformation.skin.fade = 0.01;
   transformation.dimTo = 0;
   fx.ring(king.x, king.y, king.r, 520, g.backdrop.theme.text, 14, 0.7);
@@ -194,13 +194,13 @@ const REMAKING: Partial<Record<number, (g: Game) => Script>> = { 2: stapled, 4: 
 function* stapled(g: Game): Script {
   const { king, fx, transformation } = g;
   const skin = (transformation.skin = { kind: "staples" as const, t: 0, fade: 0 });
-  king.awe = 0;
-  king.sTo = 0.85;
+  king.face.awe = 0;
+  king.body.sizeTo = 0.85;
   yield* wait(0.1);
   for (const [i, gap] of [0.2, 0.17, 0.12, 0.1, 0.08, 0.08, 0.07].entries()) {
     skin.t = (i + 1) / 7;
-    king.sv -= 2.2;
-    king.axis = i * 2.4;
+    king.body.sizeV -= 2.2;
+    king.body.stretchAxis = i * 2.4;
     fx.shake(4, Math.cos(i * 2.4), Math.sin(i * 2.4));
     audio.workshop.staple(king.x);
     yield* wait(gap);
@@ -212,8 +212,8 @@ function* glazed(g: Game): Script {
   const { king, transformation } = g;
   const skin = (transformation.skin = { kind: "glass" as const, t: 0, fade: 0 });
   transformation.dimTo = 0.42;
-  king.awe = 1.4;
-  king.spinV = 0.12;
+  king.face.awe = 1.4;
+  king.body.spinSpeed = 0.12;
   let cracks = 0;
   for (let t = 0; t < 1; t += DT / 1.15) {
     // It comes in jumps, the way cracks do.
@@ -221,7 +221,7 @@ function* glazed(g: Game): Script {
     skin.t += (to - skin.t) * 0.34;
     if (Math.floor(t * 9) >= cracks) {
       audio.workshop.growGlass(t);
-      king.sv += 0.7;
+      king.body.sizeV += 0.7;
       cracks++;
     }
     king.x += (Math.random() - 0.5) * 5 * t;
@@ -235,8 +235,8 @@ function* shut(g: Game): Script {
   const { king, fx, transformation } = g;
   const skin = (transformation.skin = { kind: "obsidian" as const, t: 0, fade: 0 });
   transformation.dimTo = 0.72;
-  king.awe = 0;
-  king.spinV = 0.05;
+  king.face.awe = 0;
+  king.body.spinSpeed = 0.05;
   yield* wait(0.35);
   for (let i = 0; i < 8; i++) {
     const s = 0.17 - i * 0.012;
@@ -245,7 +245,7 @@ function* shut(g: Game): Script {
       yield;
     }
     skin.t = (i + 1) / 8;
-    king.sv -= 1.3;
+    king.body.sizeV -= 1.3;
     fx.shake(5 + i, 0, 1);
     audio.workshop.shutPlate(i / 7);
   }
@@ -259,18 +259,18 @@ export function* flee(g: Game): Script {
   const { corner: side } = FIGHTS[g.fight - 1];
   const { dx, dy, themes } = ROADS[side];
   yield* reel(g);
-  king.free = false;
-  king.awe = 0;
+  king.drifting = false;
+  king.face.awe = 0;
   for (let t = 0; t < 0.42; t += DT) {
     king.vx = -dx * 260 * t;
     king.vy = -dy * 260 * t;
-    king.sTo = 0.8 - t * 0.3;
+    king.body.sizeTo = 0.8 - t * 0.3;
     yield;
   }
-  king.sTo = 1;
+  king.body.sizeTo = 1;
   king.vx = dx * 1900;
   king.vy = dy * 1900;
-  king.spinV = 12;
+  king.body.spinSpeed = 12;
   audio.king.rush();
   while (king.x < R - 30 && king.y > T + 30) yield;
   fx.shake(16);
@@ -292,8 +292,8 @@ export function* flee(g: Game): Script {
   lay(g, side);
   g.backdrop.change(themes[0], king.x, king.y);
   g.player.invuln = 0.6;
-  king.free = true;
-  king.spinV = 0.35;
+  king.drifting = true;
+  king.body.spinSpeed = 0.35;
   g.go("road");
 }
 
@@ -306,9 +306,9 @@ export function* corner(g: Game): Script {
   while (p.heal());
   g.melody.start(act.wards[0], act.mood);
   king.setFight(g.fight, 1);
-  king.free = true;
-  king.tx = 500;
-  king.ty = 380;
+  king.drifting = true;
+  king.toX = 500;
+  king.toY = 380;
   yield* act.corner === 1 ? presents(g) : waits(g);
   g.duel.engage(2.5);
 }
@@ -321,29 +321,29 @@ function* presents(g: Game): Script {
   audio.king.slam();
   fx.shake(10);
   g.instruments.quake(500, 1);
-  king.sTo = 1.18;
-  for (let i = 0; i < king.limbs.length; i++) {
-    king.limbs[i].v += 9;
+  king.body.sizeTo = 1.18;
+  for (let i = 0; i < king.body.limbs.length; i++) {
+    king.body.limbs[i].v += 9;
     audio.king.growPoint(i);
     yield* wait(0.06);
   }
-  king.flourish();
-  king.gloat = 0.5;
+  king.body.flare();
+  king.face.gloat = 0.5;
   yield* wait(0.62);
   // One of them has never been stuck on properly, and he hopes you didn't see.
-  const n = king.limbs.length - 2;
-  const l = king.limbs[n];
+  const n = king.body.limbs.length - 2;
+  const l = king.body.limbs[n];
   l.slack = 1;
   audio.workshop.tape(king.x);
   for (let t = 0; t < 0.62; t += DT) {
-    if (t > 0.26) [king.lookX, king.lookY] = [Math.cos(king.angle(n)), Math.sin(king.angle(n))];
+    if (t > 0.26) [king.face.lookX, king.face.lookY] = [Math.cos(king.body.limbAngle(n)), Math.sin(king.body.limbAngle(n))];
     yield;
   }
   l.slack = 0;
   l.v = 12;
   l.bv = 0;
-  king.sTo = 1;
-  king.sv -= 2;
+  king.body.sizeTo = 1;
+  king.body.sizeV -= 2;
   fx.shake(4);
   audio.workshop.slap(king.x, 1);
   yield* wait(0.3);
@@ -355,14 +355,14 @@ function* presents(g: Game): Script {
 function* waits(g: Game): Script {
   const { king, transformation } = g;
   g.speech.word = null;
-  king.x = king.px = king.tx;
-  king.y = king.py = king.ty;
+  king.x = king.px = king.toX;
+  king.y = king.py = king.toY;
   king.vx = king.vy = 0;
-  king.spinV = 13;
+  king.body.spinSpeed = 13;
   g.backdrop.change(FIGHTS[g.fight].theme, king.x, king.y);
   transformation.dimTo = 0.62;
   for (let t = 0; t < 2.1; t += DT) {
-    king.spinV += (4 - king.spinV) * 0.012;
+    king.body.spinSpeed += (4 - king.body.spinSpeed) * 0.012;
     yield;
   }
   transformation.dimTo = 0;
@@ -373,16 +373,16 @@ export function* collapse(g: Game): Script {
   const { king, fx, arena, player: p } = g;
   audio.band.still();
   audio.king.fallApart();
-  king.tx = 500;
-  king.ty = 400;
-  king.spinV = 0.12;
-  king.awe = 99;
+  king.toX = 500;
+  king.toY = 400;
+  king.body.spinSpeed = 0.12;
+  king.face.awe = 99;
   arena.morph({ slabs: [], start: OPEN_FLOOR.start }, false);
   arena.hang([], false);
   yield* wait(0.9);
   g.speech.say(LISTENS[g.fight - 1], 1.7, 60, 215);
   for (let t = 0; t < 1; t += DT) {
-    king.sTo = 1 - t * 0.2;
+    king.body.sizeTo = 1 - t * 0.2;
     king.x += (Math.random() - 0.5) * 8 * t;
     yield;
   }
@@ -391,7 +391,7 @@ export function* collapse(g: Game): Script {
   audio.king.losePoint(0);
   audio.workshop.loseGlass(0);
   yield* wait(0.45);
-  king.free = false;
+  king.drifting = false;
   king.vx = 0;
   king.vy = -260;
   while (king.y < SPIKE_Y) {
