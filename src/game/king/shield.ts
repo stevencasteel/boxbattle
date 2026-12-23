@@ -1,5 +1,5 @@
 import { TAU, turnTo } from "@/engine/math";
-import type { Bell } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import { Rope } from "@/engine/rope";
@@ -201,8 +201,8 @@ export class Shield {
     for (const b of this.g.arena.bells) {
       if (b.of !== "here" || b.letter || b.going) continue;
       const wanted = !this.exposed || (!this.g.fight && b.marks.every((i) => this.plates[i]?.on));
-      if (wanted && b.up) Object.assign(b, { ring: 0.5, sqV: 3 });
-      b.up = wanted ? 0 : 30;
+      if (wanted && b.raise) Object.assign(b, { ring: 0.5, sqV: 3 });
+      b.raise = wanted ? 0 : 30;
     }
   }
 

@@ -1,11 +1,11 @@
 import type { Game } from "@/game/game";
 import { FIGHTS } from "@/game/world/fights";
-import { OPEN_FLOOR } from "@/game/world/arena";
+import { OPEN_FLOOR } from "@/game/world/ground";
 import { lay } from "@/game/road";
 import { audio } from "@/audio/audio";
 import { LAYER } from "@/game/king/transformation";
 import { BLOOD, RED, THEMES } from "@/game/palette";
-import { ROADS } from "@/game/world/roads";
+import { ROADS } from "@/game/world/roads/roads";
 import { Player } from "@/game/player/player";
 import { Core, uncover } from "./core";
 import { WORDMARK } from "./wordmark";
@@ -439,7 +439,7 @@ export function* ending(g: Game): Script {
   yield* wait(0.5);
   // The last side of the square. It goes the way he came from.
   while (Math.abs(g.cam.y) > 0) yield;
-  if (arena.wheels.length) arena.sweep();
+  if (arena.saws.length) arena.sweep();
   g.gaze = { x: 40, y: 700 };
   lay(g, 3);
   g.go("home");
@@ -550,7 +550,7 @@ export function* six(g: Game): Script {
   yield* wait(0.3);
   // You look at each other, and back at it.
   g.gaze = { x: p.x, y: p.y };
-  p.glance(c.x - p.x, 0);
+  p.pose.glance(c.x - p.x, 0);
   yield* wait(0.5);
   g.gaze = { x: box.x, y: FLOOR - 60 };
   yield* wait(0.25);
@@ -587,7 +587,7 @@ export function* six(g: Game): Script {
   box.him.blink = 0;
   box.jog(0.8);
   yield* wait(0.6);
-  p.squash(1.25, 0.72);
+  p.pose.squash(1.25, 0.72);
   yield* wait(0.1);
   audio.player.jump(true);
   p.led = null;

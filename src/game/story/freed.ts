@@ -1,5 +1,6 @@
 import { TAU } from "@/engine/math";
-import type { Bell, Slab } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
+import type { Slab } from "@/game/world/ground";
 import { audio } from "@/audio/audio";
 import { BIRTH, bodies, type Minion, type Kind } from "@/game/court/minions";
 import { chime } from "@/game/bells/bell";

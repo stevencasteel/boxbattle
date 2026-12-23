@@ -1,10 +1,11 @@
 import { TAU } from "@/engine/math";
-import type { Bell, Slab } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
+import type { Slab } from "@/game/world/ground";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import { BONE, RED, mix } from "@/game/palette";
 import type { Box } from "@/engine/shapes";
-import type { Dir } from "@/game/player/player";
+import type { Dir } from "@/game/player/blade";
 import { clampX } from "./shots";
 import { Rope } from "@/engine/rope";
 import { FLOOR, L, LANES, R, SPIKE_Y, T, laneMid } from "@/game/tuning";
@@ -468,7 +469,7 @@ const MINDS: Record<Kind, (g: Game, f: Minion, dt: number) => void> = {
       f.y = b.y - PERCH + b.ring * 5;
       f.vx = f.vy = 0;
       b.held = true;
-      if (p.swing && !p.swing.hit && p.swing.t > 0.12 && near < 200 && f.gag <= 0) {
+      if (p.blade.swing && !p.blade.swing.hit && p.blade.swing.t > 0.12 && near < 200 && f.gag <= 0) {
         f.gag = 1;
         f.sqV = -7;
         audio.minions.rude(f.x);

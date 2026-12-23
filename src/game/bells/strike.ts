@@ -4,10 +4,12 @@ import { BIRTH, bodies, springIn, struck, type Minion } from "@/game/court/minio
 import type { Shot } from "@/game/court/shots";
 import type { Game } from "@/game/game";
 import { BLOOD, RED } from "@/game/palette";
-import type { Dir } from "@/game/player/player";
+import type { Dir } from "@/game/player/blade";
 import { FIGHT, PHRASE } from "@/game/tuning";
-import type { Bell, Slab, Wheel } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
 import { crack, drumIn, unlock } from "@/game/world/breaking";
+import type { Slab } from "@/game/world/ground";
+import type { Saw } from "@/game/world/saws";
 import { balk, bellIn, glint, mute, ring, spring } from "./bell";
 
 /** What a swing of the blade does. One swing is one note, however much it meets. */
@@ -18,7 +20,7 @@ interface Met {
   foes: Minion[];
   /** Bells, whether or not they will ring for it. */
   bells: Bell[];
-  wheels: Wheel[];
+  saws: Saw[];
   shots: Shot[];
   /** Him, folded up, and what there is to be had from hitting that. */
   solid: { x: number; y: number; give: number } | null;
@@ -41,7 +43,7 @@ export function anythingIn(g: Game, b: Box, below = false): boolean {
     hazards.anythingIn(b) ||
     solids.anythingIn(b) ||
     arena.bells.some((c) => bellIn(c, b)) ||
-    arena.wheels.some((w) => inBox(w.x, w.y, w.r, b))
+    arena.saws.some((w) => inBox(w.x, w.y, w.r, b))
   );
 }
 
@@ -51,15 +53,15 @@ function meet(g: Game, box: Box, dir: Dir): Met | null {
   const king = k.live && inBox(k.x, k.y, k.r * 0.9, box);
   const foes = minions.filter((f) => f.alive && f.age > BIRTH && bodies(f).some(([x, y]) => inBox(x, y, f.r + 4, box)));
   const bells = arena.bells.filter((b) => bellIn(b, box));
-  const wheels = arena.wheels.filter((w) => inBox(w.x, w.y, w.r + 4, box));
+  const saws = arena.saws.filter((w) => inBox(w.x, w.y, w.r + 4, box));
   const shots = g.shots.filter(
     (s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && inBox(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box)
   );
   const drum = dir === "down" && !king ? drumIn(g, box) : undefined;
   const solid = solids.strike(box, dir);
   const snag = hazards.strike(box, dir) ?? solid;
-  const any = king || foes.length || bells.length || wheels.length || shots.length || drum || snag;
-  return any ? { king, foes, bells, wheels, shots, solid, snag, drum } : null;
+  const any = king || foes.length || bells.length || saws.length || shots.length || drum || snag;
+  return any ? { king, foes, bells, saws, shots, solid, snag, drum } : null;
 }
 
 /** Thorns will hold you up, but they don't sing. */
@@ -82,7 +84,7 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   const lock = g.road?.lock;
   const { exposed } = g.shield;
   const { theme } = g.backdrop;
-  const { foes, wheels, shots, solid, snag, drum } = met;
+  const { foes, saws, shots, solid, snag, drum } = met;
   const mutes = met.bells.map((b) => mute(g, b));
   const bells = met.bells.filter((_, i) => !mutes[i]);
   const points = shots.filter((s) => s.kind === "point");
@@ -99,7 +101,7 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   ].filter((q) => q.i >= 0);
   const done = lit.length > 0 && melody.whole;
   // Before they are tired out by this one.
-  const onlyBells = bells.length && !met.king && !wheels.length && !shots.length && !drum && !snag;
+  const onlyBells = bells.length && !met.king && !saws.length && !shots.length && !drum && !snag;
   const give = foes.length
     ? Math.max(...foes.map((f) => springIn(f, dir)))
     : solid
@@ -114,7 +116,7 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   const hurts = met.king && fighting && exposed;
   const main = met.king
     ? king
-    : (points[0] ?? foes[0] ?? bells[0] ?? met.bells[0] ?? wheels[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
+    : (points[0] ?? foes[0] ?? bells[0] ?? met.bells[0] ?? saws[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
   const x = main.x - cam.x;
   const size = met.king ? king.r : 18;
   const cx = Math.max(box.x0, Math.min(box.x1, main.x)) - ox * size * 0.4;
@@ -126,7 +128,7 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   // One thing at a time: if anything rang, that is what you hear.
   if (!bells.length) met.bells.forEach((b, i) => balk(g, b, mutes[i]!, dir));
   if (drum) crack(g, drum);
-  for (const w of wheels) {
+  for (const w of saws) {
     w.kick = 1;
     fx.burst(w.x, w.y, 6, theme.text, 520, out + Math.PI, 1.1);
     fx.shake(5, ox, oy);
@@ -155,12 +157,12 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   melody.sound(lit.find((q) => q.b)?.b ?? bells[0], lit.length > 0, give, x);
   if (met.king) {
     if (!hurts) audio.player.strike(fighting ? "shield" : "king", x);
-  } else if (points.length || wheels.length || snag) audio.player.strike("steel", x);
+  } else if (points.length || saws.length || snag) audio.player.strike("steel", x);
   else if (foes.length || (shots.length && !lit.length)) audio.player.strike(foes.length ? "mote" : "shot", x);
 
   p.recoilFrom(dir, met.king, give);
   cam.foot = main.y - 60;
-  clock.freeze(hurts ? 0.075 : met.king ? 0.045 : drum ? 0.05 : points.length ? 0.075 : wheels.length ? 0.045 : 0.03);
+  clock.freeze(hurts ? 0.075 : met.king ? 0.045 : drum ? 0.05 : points.length ? 0.075 : saws.length ? 0.045 : 0.03);
 
   if (hurts) g.duel.wound(flying ? FIGHT.air : FIGHT.ground, out);
   if (done) {

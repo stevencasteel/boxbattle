@@ -1,9 +1,10 @@
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import type { Box } from "@/engine/shapes";
-import type { Dir } from "@/game/player/player";
+import type { Dir } from "@/game/player/blade";
 import { DT } from "@/engine/time";
 import { L, PLAYER, R, STRING as S } from "@/game/tuning";
+import { slide, type Hazard, type Pt } from "./hazard";
 
 /**
  * A string between two pegs. Land on it and it gives, and goes on giving for as long as you stand there; then
@@ -26,7 +27,9 @@ export interface StringDef {
   after?: number;
 }
 
-export class Bowstring {
+export class Bowstring implements Hazard {
+  readonly soft = true;
+  readonly span: Box;
   /** Square to it, upwards. */
   readonly nx: number;
   readonly ny: number;
@@ -79,6 +82,9 @@ export class Bowstring {
     this.needs = def.needs ?? null;
     this.taut = this.needs ? 0 : 1;
     this.after = def.after ?? 0;
+    const [top, low] = [Math.min(this.y, this.y1), Math.max(this.y, this.y1)];
+    // It hangs from something a little way above it.
+    this.span = { x0: this.x, x1: this.x1, y0: top - 50, y1: low };
   }
 
   get deep(): number {
@@ -104,6 +110,7 @@ export class Bowstring {
     this.x1 += dx;
     this.y += dy;
     this.y1 += dy;
+    slide(this.span, dx, dy);
   }
 
   /** How far above it this is, and how far along. */
@@ -156,7 +163,7 @@ export class Bowstring {
     this.draw = hard * S.landing;
     this.dent = hard;
     this.brim = 0;
-    p.squash(1 + 0.4 * hard, 1 - 0.36 * hard);
+    p.pose.squash(1 + 0.4 * hard, 1 - 0.36 * hard);
     this.g.fx.shake(2 + 3 * hard, 0, 1);
     audio.player.land(0.4 + hard * 0.4);
   }
@@ -172,7 +179,7 @@ export class Bowstring {
     this.sag = this.deep * (0.16 + 0.84 * e) + this.dent * 24 * Math.exp(-8 * this.t) * Math.sin(25 * this.t);
     const [x, y] = this.at(this.u, this.sag);
     [p.x, p.y] = [x + this.nx * 21, y + this.ny * 21];
-    p.lean = Math.atan2(this.nx, -this.ny) * Math.min(1, this.t * 9);
+    p.pose.lean = Math.atan2(this.nx, -this.ny) * Math.min(1, this.t * 9);
     if (Math.round(this.t * 60) % 4 === 0) audio.bowstrings.draw(this.draw, x - this.g.cam.x);
     const now = input.take("slash");
     if (now) this.draw = 1;
@@ -198,7 +205,7 @@ export class Bowstring {
     audio.bowstrings.release(draw, x - g.cam.x);
     g.speech.mutter("strung", 4);
     // The ones beside it feel it too.
-    for (const s of g.hazards.strings) {
+    for (const s of g.hazards.ofKind("string")) {
       const d = Math.hypot(s.mid.x - x, s.mid.y - y);
       if (s !== this && d < 420 && s.taut) s.shiver(0.5 * draw * (1 - d / 420));
     }
@@ -210,18 +217,22 @@ export class Bowstring {
     this.since = 0;
   }
 
-  /** Does the blade reach it? */
-  meets(b: Box): boolean {
-    if (this.taut < 1 || this.on) return false;
+  /** It never hurts. */
+  touch(): null {
+    return null;
+  }
+
+  meets(b: Box): Pt | null {
+    if (this.taut < 1 || this.on) return null;
     for (let i = 0; i <= 16; i++) {
       const [x, y] = this.at(i / 16);
-      if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return true;
+      if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return { x, y };
     }
-    return false;
+    return null;
   }
 
   /** Struck from above it is drawn all at once, by the blade; any other way it only shivers. */
-  pluck(dir: Dir): void {
+  struck(_at: Pt, dir: Dir): void {
     const { player: p } = this.g;
     if (this.cool > 0 || p.string) return;
     const [d, u] = this.over(p.x, p.y);
@@ -243,14 +254,15 @@ export class Bowstring {
     let vy = this.ny * speed;
     const out: [number, number][] = [];
     const last = Math.abs(vx) < 120 ? 0 : 620;
+    const { bounds: b, arena, hazards } = this.g;
+    const others = hazards.ofKind("string").filter((s) => s !== this);
     for (let i = 1; i < 110 && vy < last; i++) {
       // The same sums as player.ts does.
       vy = Math.min(this.g.player.maxFall, vy + PLAYER.gravity * (Math.abs(vy) < PLAYER.apexSpeed ? PLAYER.apexGravity : 1) * DT);
       x += vx * DT;
       y += vy * DT;
-      const { bounds: b, arena, hazards } = this.g;
       if ((b.l === L && x < L + 20) || (b.r === R && x > R - 20) || arena.within(x, y)) break;
-      if (vy > 0 && hazards.strings.some((s) => s !== this && s.under(x, y))) break;
+      if (vy > 0 && others.some((s) => s.under(x, y))) break;
       if (i % 3 === 0) out.push([x, y]);
     }
     return out;

@@ -3,8 +3,8 @@ import { TAU } from "@/engine/math";
 import { overlap, type Box } from "@/engine/shapes";
 import type { Game } from "@/game/game";
 import { RED } from "@/game/palette";
-import type { Slab } from "./arena";
-import type { Lock } from "./roads";
+import type { Slab } from "./ground";
+import type { Lock } from "./roads/plan";
 import { LEFT } from "./wards";
 
 /**
@@ -32,7 +32,7 @@ export function crack(g: Game, s: Slab): void {
   }
   arena.slabs = arena.slabs.filter((q) => q !== s);
   // And whatever was running about on it.
-  arena.wheels = arena.wheels.filter((w) => {
+  arena.saws = arena.saws.filter((w) => {
     const rode = Math.abs(w.y + w.r - s.y) < 20 && w.x > s.x && w.x < s.x + s.w;
     if (rode) {
       fx.burst(w.x, w.y, 10, RED, 520);
