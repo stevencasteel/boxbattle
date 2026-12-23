@@ -90,12 +90,14 @@ export function carry(k: King, x: number, y: number): void {
   k.vy = (y - k.y) / DT;
 }
 
-/** Go and stand somewhere, and take no longer about it than this. */
+/** Go and stand somewhere, and take no longer about it than this. Running into him on the way there is free. */
 export function* goTo(k: King, x: number, y: number, s: number): Script {
   k.drifting = true;
   k.toX = x;
   k.toY = y;
+  k.setOff();
   for (let t = 0; t < s / k.tempo && Math.hypot(k.x - x, k.y - y) > 26; t += DT) yield;
+  k.arrive();
 }
 
 /** How high up his middle is when he is sitting on whatever is at this x. Spikes don't bother him. */

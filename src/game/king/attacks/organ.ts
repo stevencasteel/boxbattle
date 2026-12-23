@@ -25,7 +25,9 @@ function* organ(k: King, chords: number, beat: number): Script {
   const { body } = k;
   k.toX = 500;
   k.toY = 200;
+  k.setOff();
   yield* wait(0.45 / k.tempo);
+  k.arrive();
   const from = Math.floor(k.g.dice.roll() * TRIADS.length);
   const step = beat / k.tempo;
   const { flair } = k.manner;

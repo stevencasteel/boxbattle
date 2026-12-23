@@ -15,10 +15,12 @@ function* slam(k: King): Script {
   k.drifting = true;
   body.stretchTo = null;
   k.toY = 210;
+  k.setOff();
   for (let t = 0; t < 0.55 / k.tempo; t += DT) {
     k.toX = overPlayer(k);
     yield;
   }
+  k.arrive();
   k.drifting = false;
   const x = overPlayer(k);
   const end = restingHeight(k, x);

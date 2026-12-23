@@ -15,6 +15,8 @@ import { goTo, springOut, untilGone } from "./common";
 function* stakes(k: King, count: number): Script {
   const { g, body } = k;
   yield* goTo(k, 500, 250, 0.6);
+  // Still getting ready: the first amber is the first stake.
+  k.setOff();
   body.sizeTo = 0.86;
   body.limbsTo = 0.7;
   yield* wait(0.25 / k.tempo);
@@ -25,6 +27,7 @@ function* stakes(k: King, count: number): Script {
     .filter((i) => i >= 0 && i < LANES)
     .slice(0, count);
   const beat = 0.5 / k.tempo;
+  k.arrive();
   springOut(k);
   const mine: Shot[] = [];
   for (const [n, i] of lanes.entries()) {
