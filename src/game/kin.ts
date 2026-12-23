@@ -120,6 +120,7 @@ export class Kin {
     if (g.exposed && !this.wasOpen) this.cheer(3);
     const hurt = g.player.edgeCount < this.edges;
     [this.lit, this.wasOpen, this.edges] = [g.lit, g.exposed, g.player.edgeCount];
+    if (hurt && this.all.length) audio.wince(this.all[0].x - g.cam.x);
     for (const k of this.all) {
       if (hurt) k.sqV += 7;
       k.px = k.x;
@@ -146,7 +147,7 @@ export class Kin {
       const at = stepAt(s, i) * OPENING;
       if (k.t - dt < at && k.t >= at) {
         k.vy -= 70;
-        audio.unfold(i, k.x);
+        audio.unfold(i, k.x - this.g.cam.x);
       }
     }
     this.float(k, dt);
@@ -163,6 +164,7 @@ export class Kin {
     else if (k.t - dt < 0.85) {
       k.vy = -190;
       k.sqV -= 5;
+      audio.hello(k.x - this.g.cam.x);
     }
     if (k.t < 1.25) return;
     k.a = 0;
@@ -216,6 +218,7 @@ export class Kin {
     k.a += ((slab ? Math.sin(k.t * 1.7 + x) * 0.05 : -k.seat!.side * (0.2 + Math.sin(k.t * 1.3 + y) * 0.08)) - k.a) * Math.min(1, 9 * dt);
     if (k.joy) {
       k.wait -= dt;
+      if (k.wait <= 0 && k.wait + dt > 0) audio.cheer(k.x - this.g.cam.x);
       const u = -k.wait / 0.34;
       if (u >= 0) k.y -= Math.sin(Math.min(1, u) * Math.PI) * 20;
       if (u >= 1) {

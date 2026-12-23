@@ -146,7 +146,7 @@ export function struck(g: Game, f: Foe, dir: Dir, out: number, box: Box): boolea
   if (f.kind === "dolls") return part(g, f, box);
   if (f.kind === "frog") {
     if (springIn(f, dir) > 1) {
-      audio.spring();
+      audio.fling(f.x);
       g.fx.ring(f.x, f.y, 20, 150, BONE, 8, 0.4);
       g.air.push(f.x, f.y - 60, 0, -900, 200);
       return true;
@@ -161,7 +161,7 @@ export function struck(g: Game, f: Foe, dir: Dir, out: number, box: Box): boolea
   if (--f.hp <= 0) return true;
   if (f.kind === "crane") {
     drop(f);
-    audio.flap(f.x);
+    audio.flutter(f.x);
     g.fx.burst(f.x, f.y, 6, g.red, 260, -Math.PI / 2, 1.2, 300);
   }
   go(f, f.kind === "crane" ? 2 : 3);
@@ -261,7 +261,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       f.vy = ease(f.vy, (low + Math.sin(f.t * 2.1) * 34 - f.y) * 2.4, 3, dt);
       if (f.t > 2.8 && clear(g)) {
         go(f, 1);
-        audio.creak();
+        audio.sight(f.x);
       }
     } else if (f.mode === 1) {
       // Hangs there with its nose up, sliding back a little, like anything about to be let go of.
@@ -274,7 +274,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       if (ready) {
         f.mode = 2;
         f.t = 0;
-        audio.swoop(0.9);
+        audio.dive(f.x, 0.95);
       }
     } else if (f.mode === 2) {
       const u = Math.min(1, (f.t / 0.95) ** 1.25);
@@ -324,7 +324,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       if (Math.abs(p.x - f.x) > 30) f.way = Math.sign(p.x - f.x);
       if (f.t > 1.5 && clear(g)) {
         go(f, 1);
-        audio.creak();
+        audio.squat(f.x);
       }
     } else if (f.mode === 1) {
       f.sqTo = 0.3 + f.tell * 0.2;
@@ -334,7 +334,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
         f.sqTo = -0.12;
         f.sqV = -9;
         g.dust(f.x, f.y + FEET, 5);
-        audio.spring();
+        audio.hop(f.x);
       }
     } else if (f.mode === 2) {
       f.tell = 0;
@@ -372,7 +372,6 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       f.roll = ease(f.roll, want, 3, dt);
       if (f.t > 2 && clear(g)) {
         go(f, 1);
-        audio.creak();
       }
     } else if (f.mode === 1) {
       f.arm = ease(f.arm, 5 + f.tell * 22, 4, dt);
@@ -383,7 +382,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
         f.t = 0;
         f.vx -= c * 160;
         f.vy -= s * 160;
-        audio.swoop(1.5);
+        audio.gust(f.x, 1.6);
       }
     } else if (f.mode === 2) {
       f.tell = 0;
@@ -395,6 +394,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       f.arm = ease(f.arm, -2, 2, dt);
       if (f.t > 1.5) go(f, 0);
     }
+    if (f.mode === 1 && Math.floor((f.a + f.arm * dt) / 1.571) !== Math.floor(f.a / 1.571)) audio.sail(f.tell, f.x);
     f.a += f.arm * dt;
     f.tail!.step(f.x + 2, f.y + 26, dt, g.air, 900);
   },
@@ -423,6 +423,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
     if (f.mode === 1) {
       // Shuffles from foot to foot, and every so often leans out and lets you know what it thinks of you.
       const step = Math.floor(f.t / 0.5) % 5;
+      if (near < 260 && step % 2 && Math.floor((f.t - dt) / 0.5) % 5 !== step) audio.shuffle(f.x);
       f.x = b.x + (step === 1 ? -4 : step === 3 ? 4 : 0) * Math.min(1, near / 200) + b.a * 20;
       f.y = b.y - PERCH + b.ring * 5;
       f.vx = f.vy = 0;
@@ -430,11 +431,12 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       if (p.swing && !p.swing.hit && p.swing.t > 0.12 && near < 200 && f.gag <= 0) {
         f.gag = 1;
         f.sqV = -7;
-        audio.flap(f.x);
+        audio.rude(f.x);
       }
       if (f.t > 3.2) {
         f.t = 0;
         f.gag = Math.max(f.gag, 0.9);
+        if (near < 260) audio.rude(f.x);
       }
       f.roll = ease(f.roll, f.gag > 0 && near < 260 ? -0.35 + Math.sin(f.age * 26) * 0.5 : -1, 16, dt);
       return;
@@ -467,7 +469,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
     if (f.mode === 0) {
       if (f.t > 2.6 && f.hp > 1 && clear(g)) {
         go(f, 1);
-        audio.creak();
+        audio.grip(f.x);
       }
     } else if (f.mode === 1) {
       f.vx = ease(f.vx, 0, 8, dt);
@@ -476,7 +478,7 @@ const MINDS: Record<Kind, (g: Game, f: Foe, dt: number) => void> = {
       if (telling(f, 1.35, 52, () => Array.from({ length: 37 }, (_, i): At => [f.x + Math.cos((i / 36) * Math.PI * 2 * f.way) * SWING, f.y + Math.sin((i / 36) * Math.PI * 2 * f.way) * SWING]))) {
         f.mode = 2;
         f.t = 0;
-        audio.swoop(1.1);
+        audio.whirl(f.x, 1.2);
       }
     } else if (f.mode === 2) {
       f.tell = 0;
@@ -550,7 +552,7 @@ function settle(g: Game, f: Foe, give = 26): void {
   if (!s.solid) s.dipV += 160;
   g.quake(f.x, 0.2);
   g.dust(f.x, s.y, 5);
-  audio.thud();
+  audio.plop(f.x);
 }
 
 function gust(g: Game, f: Foe, dt: number): void {
