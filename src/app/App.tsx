@@ -24,12 +24,23 @@ export function App() {
 
   useEffect(() => run(game, canvas.current!), []);
 
+  const opener = useRef("");
   const open = useCallback((p: Panel) => {
+    const at = document.activeElement;
+    if (p !== "none" && at?.matches(".links button:focus-visible")) opener.current = at.textContent!;
     game.setPaused(p !== "none");
-    if (p === "none") audio.resume();
+    // Always from a click, which is as good a time as any to unlock, if nothing has yet.
+    if (p === "none") audio.unlock();
     else audio.suspend();
     setPanel(p);
   }, []);
+
+  // A panel put away gives the keys back to the link that opened it. Not after a click: Space there is a jump.
+  useEffect(() => {
+    if (panel !== "none") return;
+    [...document.querySelectorAll<HTMLElement>(".links button")].find((b) => b.textContent === opener.current)?.focus();
+    opener.current = "";
+  }, [panel]);
 
   useEffect(() => audio.setVolumes(save.sound, save.music), []);
 
@@ -42,24 +53,35 @@ export function App() {
         else audio.suspend();
         return next;
       });
+    // While paused it stays silent: whatever is pressed in the menu, the sound comes back when play does.
+    const unlock = () => {
+      if (!game.paused) audio.unlock();
+    };
     const key = (e: KeyboardEvent) => {
-      audio.unlock();
+      unlock();
+      // Walking off lets go of a link, or the next jump would press it.
+      const link = (e.target as Element).closest?.(".links button");
+      if (link && [...save.bindings.left, ...save.bindings.right].includes(e.code)) (link as HTMLElement).blur();
       if (e.code === "Escape" || (e.code === "KeyP" && !game.paused)) {
         e.preventDefault();
-        if (game.scene !== "done") toggle();
+        if (game.scene !== "done" || game.paused) toggle();
       } else if (e.code === "Enter" && !game.paused && !(e.target as Element).closest?.("button, a")) {
         if (game.scene === "title" || game.scene === "done") game.begin();
       }
     };
+    // Nothing goes on without you: only the title and the results wait by themselves.
     const away = () => {
-      if ((game.scene === "fight" || game.scene === "road") && !game.paused) open("pause");
+      if (game.scene !== "title" && game.scene !== "done" && !game.paused) open("pause");
       else audio.suspend();
     };
     const back = () => !game.paused && audio.resume();
+    // Phones may hide the page and never say it has lost focus.
+    const seen = () => (document.hidden ? away() : back());
     window.addEventListener("keydown", key);
-    window.addEventListener("pointerdown", audio.unlock);
+    window.addEventListener("pointerdown", unlock);
     window.addEventListener("blur", away);
     window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", seen);
     game.input.onStart = () => {
       audio.unlock();
       if (game.scene === "title" || game.scene === "done") game.begin();
@@ -67,9 +89,10 @@ export function App() {
     };
     return () => {
       window.removeEventListener("keydown", key);
-      window.removeEventListener("pointerdown", audio.unlock);
+      window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("blur", away);
       window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", seen);
     };
   }, [open]);
 
@@ -78,10 +101,10 @@ export function App() {
       <div className="stage">
         <canvas ref={canvas} role="img" aria-label="Box Battle. Press Enter to begin." />
         {scene === "title" && panel === "none" && <Title />}
-        {scene === "done" && game.result && <Results result={game.result} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />}
+        {scene === "done" && game.result && <Results result={game.result} under={panel !== "none"} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />}
         {panel === "pause" && (
           <Pause
-            inRun={scene !== "title"}
+            inRun={scene !== "title" && scene !== "done"}
             onClose={() => open("none")}
             onQuit={() => {
               open("none");

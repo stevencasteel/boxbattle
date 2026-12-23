@@ -42,6 +42,8 @@ export class Input {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (!this.enabled || e.ctrlKey || e.metaKey) return;
+    // A button or a link with the focus takes Space and Enter for itself. Not the ones under your thumbs.
+    if ((e.code === "Space" || e.code === "Enter") && (e.target as Element).closest?.("a, button:not(.buttons button)")) return;
     const a = this.actionOf(e.code);
     if (!a) return;
     e.preventDefault();

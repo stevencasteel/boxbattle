@@ -401,7 +401,7 @@ Whatever can be done in one can be done in all of them.
 - **Making the layout fill a large window.** Google itself says that one pane is right for playing a game. The square stays a square.
 - **Explaining.** Apple says to teach through play and to keep any written tutorial optional. We don't have one.
 
-`npm run qa:layout` opens every screen at eight sizes of window and measures it: what you can tap, how small the words are, what overlaps, and what has fallen off the edge.
+`npm run qa:layout` opens every screen at nine sizes of window and measures it: what you can tap, how small the words are, what overlaps, and what has fallen off the edge.
 
 ## Fairness
 

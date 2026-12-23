@@ -1,5 +1,5 @@
 /**
- * Opens every screen outside the picture at eight sizes of window and measures it against "The page around it"
+ * Opens every screen outside the picture at nine sizes of window and measures it against "The page around it"
  * in docs/DESIGN.md: what can be tapped, how small the words are, what overlaps, what has fallen off the edge,
  * and whether the style sheets keep to the distances in tokens.css.
  *
@@ -15,6 +15,7 @@ const SIZES = {
   phone: [390, 844, true],
   small: [320, 568, true],
   side: [844, 390, true],
+  short: [960, 540, false],
   tablet: [820, 1180, true],
   tabletside: [1180, 820, true],
   laptop: [1366, 768, false],
