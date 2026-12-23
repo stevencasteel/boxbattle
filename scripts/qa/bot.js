@@ -21,11 +21,14 @@ window.makeBot = (skill = 1) => {
   let nap = 0;
   let missed = new Set();
   const seen = [];
+  // How often they go for the top of a hat, or the wrong one of a tune, before it dawns on them.
+  let slow = Math.round(Math.random() * ({ 0.2: 5, 0.25: 3, 0.5: 1.4 }[skill] ?? 0));
   const off = () => (Math.random() + Math.random() + Math.random() - 1.5) * OFF * 1.4;
   return () => {
     const { player: p, king: k, arena } = g;
     // Everybody else, as they were a moment ago.
     seen.push({
+      bells: new Map(arena.bells.map((b) => [b, b.x])),
       king: { x: k.x, y: k.y, vx: k.vx, r: k.r, live: k.live },
       hanging: g.shots.filter((s) => s.mode === "hang" && s.age > 0.2).map((s) => ({ pts: [[s.x, 40], [s.x, 900]], w: 58 })),
       warning: k.warning && { ...k.warning },
@@ -83,13 +86,17 @@ window.makeBot = (skill = 1) => {
     const open = g.open > 0;
     const hung = arena.bells.filter((b) => !b.letter && !b.going && b.born >= 1);
     const paired = hung.some((b) => b.marks);
-    const due = paired ? hung.filter((b) => b.marks.some((i) => !g.rung.includes(i))) : hung;
+    const left = paired ? hung.filter((b) => b.marks.some((i) => !g.rung.includes(i))) : hung;
+    // Of a tune, only the next: which they know because they were listening, or because it is waving at them.
+    const next = left.filter((b) => b.nth).sort((a, b) => a.nth - b.nth)[0];
+    const knows = !next || slow <= 0 || next.tag > 0.6;
+    const due = left.filter((b) => !b.held && (!b.nth || b === next || !knows));
     let t = null;
     let best = Infinity;
     const consider = (c, d) => d < best && ([best, t] = [d, c]);
     if (now.king.live && (open || !paired)) consider(now.king, Math.hypot(now.king.x - p.x, now.king.y - p.y) - (open ? 420 : 90));
-    if (!open || !now.king.live) for (const b of due) consider({ x: b.x, y: b.y, r: 22, bell: b }, Math.hypot(b.x - p.x, b.y - p.y) + (paired ? 0 : 160) + (b.rest > 0 ? 90 : 0));
-    if (!open) for (const f of now.foes) consider(f, Math.hypot(f.x - p.x, f.y - p.y) + (paired ? 120 : 0));
+    if (!open || !now.king.live) for (const b of due) consider({ x: now.bells.get(b) ?? b.x, y: b.y, r: 22, bell: b }, Math.hypot(b.x - p.x, b.y - p.y) + (paired ? 0 : 160) + (b.rest > 0 ? 90 : 0));
+    if (!open) for (const f of now.foes) consider(f, Math.hypot(f.x - p.x, f.y - p.y) + (paired ? 120 : 0) - (hung.some((b) => b.held && Math.hypot(b.x - f.x, b.y - f.y) < 90) ? 160 : 0));
 
     const pit = arena.groundAt(p.x) === null;
     if (nap > 0) t = null;
@@ -99,6 +106,12 @@ window.makeBot = (skill = 1) => {
       const dy = t.y - p.y;
       const above = p.y < t.y - r - 10;
       let want = above ? (Math.abs(dx) > 12 ? Math.sign(dx) : 0) : Math.abs(dx) > r + 62 ? Math.sign(dx) : Math.abs(dx) < r + 34 && !t.bell ? -Math.sign(dx || 1) : 0;
+      // A hat comes off from the side: level with it, and a blade's length away.
+      const hat = t.bell?.hat?.on && slow <= 0;
+      if (hat) {
+        const side = Math.sign(p.x - t.x) || 1;
+        want = Math.abs(dx) < 58 ? side : Math.abs(dx) > 92 || p.face === side ? -side : 0;
+      }
       // Him, in the way: round him, unless he is what they came for.
       const body = now.king;
       if (!open && body.live && Math.hypot(body.x - p.x, body.y - p.y) < body.r + 62 && t !== body) want = Math.sign(p.x - body.x) || 1;
@@ -115,8 +128,12 @@ window.makeBot = (skill = 1) => {
         jump = 24;
         held.push("jump");
       }
+      if (hat && swing <= 0 && Math.abs(dy) < 62 && Math.abs(dx) < 120 && p.face === Math.sign(dx)) {
+        swing = Math.round(13 + (7 * Math.random()) / skill);
+        held.push("slash");
+      }
       // The blade goes to whatever is in reach; down if it is underneath.
-      const near = [t, now.king.live ? now.king : null, ...now.foes, ...hung.filter((b) => b.rest <= 0.3).map((b) => ({ x: b.x, y: b.y, r: 22 }))].filter(Boolean);
+      const near = [t, now.king.live ? now.king : null, ...now.foes, ...hung.filter((b) => b.rest <= 0.3 && !(hat && b === t.bell && p.y > b.y - 60)).map((b) => ({ x: b.x, y: b.y, r: 22, bell: b }))].filter(Boolean);
       const hit = near.map((q) => ({ q, d: Math.hypot(q.x - p.x, q.y - p.y) - (q.r || 22) })).sort((a, b) => a.d - b.d)[0];
       const [hx, hy, hr] = [hit.q.x - p.x, hit.q.y - p.y, hit.q.r || 22];
       const below = hy > 10 && Math.abs(hx) < hr + 30;
@@ -124,6 +141,8 @@ window.makeBot = (skill = 1) => {
       if (swing <= 0 && ((hit.d < 84 && (!p.ground || open || hit.q.kind)) || (p.vy > 0 && below && hy < hr + 90) || save)) {
         swing = Math.round(13 + (7 * Math.random()) / skill);
         held.push("slash");
+        const daft = below && hit.q.bell && (hit.q.bell.hat?.on || (hit.q.bell.nth && hit.q.bell !== next && left.includes(hit.q.bell)));
+        if (daft) slow--;
         if (below || save) held.push("down");
         else if (hy < -hr) held.push("up");
       }

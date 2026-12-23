@@ -284,25 +284,25 @@ function hat(ctx: Ctx, h: Hat, hue: RGB): void {
 /** Tied on underneath: blank, until it turns over to say which of them this is. */
 function tag(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
   ctx.save();
-  ctx.translate(-20, 13);
-  ctx.rotate(0.24 + sway);
+  ctx.translate(0, 18);
+  ctx.rotate(sway);
   ctx.strokeStyle = css(BONE, 0.7);
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(0, 13);
+  ctx.lineTo(0, 22);
   ctx.stroke();
   const turned = Math.cos(b.tag * Math.PI);
-  ctx.translate(0, 13);
+  ctx.translate(0, 22);
   ctx.scale(Math.max(0.08, Math.abs(turned)) * (1 + 0.24 * b.tag), 1 + 0.24 * b.tag);
-  const wide = 34;
+  const wide = 38;
   const card = () => {
     ctx.beginPath();
     ctx.moveTo(-5, -4);
     ctx.lineTo(5, -4);
     ctx.lineTo(wide / 2, 5);
-    ctx.lineTo(wide / 2, 25);
-    ctx.lineTo(-wide / 2, 25);
+    ctx.lineTo(wide / 2, 27);
+    ctx.lineTo(-wide / 2, 27);
     ctx.lineTo(-wide / 2, 5);
     ctx.closePath();
   };
@@ -314,10 +314,10 @@ function tag(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
   ctx.restore();
   const front = turned < 0;
   card();
-  ink(ctx, front ? (lit ? hue : BONE) : mix(hue, INK, 0.45), 0.24);
+  ink(ctx, front ? (lit ? hue : BONE) : mix(hue, INK, 0.4), 0.24);
   ctx.fillStyle = css(front ? INK : BONE, front ? 1 : 0.35);
   if (front) for (let i = 0; i < b.nth; i++) {
-    disc(ctx, (i - (b.nth - 1) / 2) * 9.6, 14, 3.9);
+    disc(ctx, (i - (b.nth - 1) / 2) * 11, 15.5, 4.6);
     ctx.fill();
   } else ctx.fillRect(-9, 13, 18, 2.4);
   ctx.restore();
