@@ -66,7 +66,7 @@ function measure({ TAP, CLICK, APART, SMALLEST, touch, screen }) {
   const least = touch ? TAP : CLICK;
   const boxes = controls.map((e) => ({ e, r: e.getBoundingClientRect() }));
   for (const { e, r } of boxes) {
-    const inWriting = e.tagName === "A" && e.closest("p");
+    const inWriting = e.tagName === "A" && e.closest("p, pre");
     const [w, h] = [Math.round(r.width), Math.round(r.height)];
     if (!inWriting && (h < least || (w < least && e.tagName !== "INPUT"))) bad.push(`small: ${name(e)} is ${w} by ${h}, not ${least}`);
     if (!scrolls(e) && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1))

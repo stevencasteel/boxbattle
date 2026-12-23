@@ -389,7 +389,7 @@ Whatever can be done in one can be done in all of them.
 - What isn't any use at the moment isn't shown.
 - Nothing is under a notch, a rounded corner or the bar along the bottom.
 
-**9. A list and what is in it.** Google's list-and-detail: side by side when there is room for both, one at a time when there isn't. The source viewer is the only place here with that much in it.
+**9. A list and what is in it.** Google's list-and-detail: side by side when there is room for both, one at a time when there isn't. There is room when the writing still gets its 40 letters. The source viewer is the only place here with that much in it.
 
 **10. Reading.** A line of writing is 40 to 60 letters long. (Google)
 
