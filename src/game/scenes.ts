@@ -183,7 +183,7 @@ export function* collapse(g: Game): Script {
     yield;
   }
   const { x, y, a } = king.lose(0);
-  fx.chunk(x, y, a, 420, 44, 30, RED);
+  fx.chunk(x, y, a, 420, 44, 30, king.bit(0));
   audio.shed(0);
   yield* wait(0.45);
   king.free = false;

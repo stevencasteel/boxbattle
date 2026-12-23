@@ -166,7 +166,7 @@ export function land(k: King, hard: number): void {
   // A scrap or two off him, and the air out from under.
   for (const d of [-1, 1]) {
     g.air.push(k.x + d * 90, k.y, d * 900 * hard, -260 * hard, 300);
-    g.fx.scrap(k.x + d * k.r * 0.6, k.y, d > 0 ? -0.7 : -2.4, 520 * hard, 9, g.red);
+    g.fx.scrap(k.x + d * k.r * 0.6, k.y, d > 0 ? -0.7 : -2.4, 520 * hard, 9, k.bit());
   }
   g.quake(k.x, hard);
   audio.slam();
@@ -694,7 +694,7 @@ export function* feint(k: King): Script {
   yield* lunge(k, 1);
 }
 
-/** The limb that points nearest k way and is still attached. */
+/** The limb that points nearest k way and is still attached. Never the first he made: he wouldn't throw that. */
 export function limbAt(k: King, a: number, taken: ReadonlySet<number>): number {
   let best = -1;
   let near = 9;

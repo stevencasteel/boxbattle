@@ -1,3 +1,4 @@
+import { outline } from "../form";
 import { SIZE } from "../tuning";
 import { css, mix, type RGB, type Theme } from "../palette";
 import { blob, box, cut, gouge, over, wander } from "./ink";
@@ -434,6 +435,38 @@ export function points(q: Ctx, x: number, y: number, R: number, n: number, a = -
   for (let i = 0; i < (deep ? n * 2 : n); i++) {
     const t = a + (n === 4 ? Math.PI / 4 : 0) + (i / (deep ? n * 2 : n)) * TAU;
     const s = deep && i % 2 ? R * deep : R;
+    if (i) q.lineTo(x + Math.cos(t) * s, y + Math.sin(t) * s);
+    else q.moveTo(x + Math.cos(t) * s, y + Math.sin(t) * s);
+  }
+  q.closePath();
+}
+
+/**
+ * Him, as he was in one of the fights; `R` from the middle to the farthest of his points. `block` is what he is
+ * being carved out of, and between which two angles that is still all there is.
+ */
+export function him(q: Ctx, x: number, y: number, R: number, fight: number, a = 0, block?: readonly [number, number]): void {
+  const most = Math.max(...outline(fight).map(([u, v]) => Math.hypot(u, v)));
+  const pts = outline(fight).map(([u, v], i): readonly [number, number] => {
+    const d = Math.hypot(u, v);
+    const at = Math.atan2(v, u);
+    const rough = block && at > block[0] && at < block[1] ? (most * (0.92 + wander(i * 0.7) * 0.05)) / d : 1;
+    return [u * rough, v * rough];
+  });
+  const k = R / most;
+  const [c, s] = [Math.cos(a) * k, Math.sin(a) * k];
+  pts.forEach(([u, v], i) => {
+    if (i) q.lineTo(x + u * c - v * s, y + u * s + v * c);
+    else q.moveTo(x + u * c - v * s, y + u * s + v * c);
+  });
+  q.closePath();
+}
+
+/** One of the things he sticks on himself, before he has. */
+export function spare(q: Ctx, x: number, y: number, R: number, a: number): void {
+  for (let i = 0; i < 3; i++) {
+    const t = a + (i / 3) * TAU;
+    const s = i ? R * 0.8 : R * 1.2;
     if (i) q.lineTo(x + Math.cos(t) * s, y + Math.sin(t) * s);
     else q.moveTo(x + Math.cos(t) * s, y + Math.sin(t) * s);
   }
