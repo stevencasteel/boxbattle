@@ -1,0 +1,41 @@
+# To do
+
+What is left, what nobody has checked, and what comes next. Take a line out when it is done. Why the game is the way it is belongs in [DESIGN.md](DESIGN.md), not here.
+
+## Nobody has checked
+
+Everything so far has been tested by bots and measured in Chromium on a computer.
+
+- [ ] **A real phone.** Are the buttons where your thumbs are? Can you feel the buzz when you press one? Does anything sit under a notch?
+- [ ] **How it runs on a phone.** Each frame takes a little longer to draw since the king was rebuilt: about 2 to 4 ms on the test machine, up from 2 to 3.
+- [ ] **Safari and Firefox.** The touch buttons take their colours from the wall with CSS relative colour, and older browsers get a plainer set that has never been looked at.
+- [ ] **A real gamepad.**
+- [ ] **A screen reader** on the menus and the source viewer.
+- [ ] **The music, by ear.** Is the wooden box counting four charming, or nagging? Is the last fight a groove, or too busy? `npm run qa:listen` makes recordings.
+- [ ] **A few strangers playing it.** The first fight was twice too hard for a person when the bots said it was fine.
+
+## To decide
+
+- [ ] **The touch buttons during his last words.** From _So it ends_ until the results they stay up, though they do almost nothing. They could fade, with pause left where it is, but it is right beside the ending, so ask Steven first.
+
+## Small things
+
+- [ ] Dash is hidden on the title on some very short phone windows, such as 375 by 553, to leave room for the links. It is always there in play.
+- [ ] At 320 wide, two of his road lines (_You can't follow me up here._ and _There is always farther._) find no room at the top and hang just above you.
+- [ ] In the source viewer on a phone, _Files_ goes back to the list, not to the file you followed an import from.
+- [ ] `npm audit` has warnings about the development tools. What ships with the game has none.
+
+## Showing it to people
+
+- [ ] A new trailer. The one in `raw_assets/branding` is of the game before it was rebuilt.
+- [ ] Look over the itch.io page: its pictures and description may be of the old game too.
+
+## Steam, later
+
+A suggestion, and nothing has been started.
+
+1. Polish what is here into the free demo. Don't stretch it.
+2. Watch strangers play it before building any more.
+3. More worlds, each with its own idea for the bells, its own minion and its own hazard.
+4. Time trials, and a harder second run.
+5. A proper save file. Progress and _Once more, then?_ are kept in the browser now.

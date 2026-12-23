@@ -51,7 +51,7 @@ npm run qa:layout    # measures every menu and button at eight sizes of window
 npm run qa:capture   # photographs every scene into ./shots
 ```
 
-The QA scripts need Playwright available globally. [docs/DESIGN.md](docs/DESIGN.md) explains why the game is the way it is; [src/game/tuning.ts](src/game/tuning.ts) is where to change how it feels.
+The QA scripts need Playwright available globally. [docs/DESIGN.md](docs/DESIGN.md) explains why the game is the way it is; [src/game/tuning.ts](src/game/tuning.ts) is where to change how it feels. [AGENTS.md](AGENTS.md) is what to know before changing anything, and [docs/TODO.md](docs/TODO.md) is what is left.
 
 React and TypeScript for the shell, Canvas 2D for the picture, raw Web Audio for the sound. No image or audio files: every texture, sheet of scenery and sound is made as you play.
 

@@ -27,6 +27,8 @@
        git add . && git commit -m "title" -m "description" && git push
      Do not present commit commands until explicitly requested. Always use the 
      period (.) for `git add` to capture all staged modifications.
+     WARNING: a push to `main` goes live on GitHub Pages and itch.io at once.
+     Check the branch first, and push to `main` only when Steven asks for it.
 
 1.6  Lean Ship
      Keep external runtime dependencies low. Generate game assets, procedural 
@@ -146,7 +148,7 @@ protocol based on scope:
 3.1  Quick Inline Checks (node -e)
      For single-purpose evaluations (verifying file contents, counting pattern 
      instances, checking directory listings):
-       node -e "console.log(require('fs').readFileSync('src/App.tsx','utf8').includes('useGameStore'))"
+       node -e "console.log(require('fs').readFileSync('src/app/App.tsx','utf8').includes('PauseButton'))"
 
 3.2  Multi-Line Analysis Scripts (Heredoc + Self-Delete)
      For complex log analysis, directory traversal, or file verification:
@@ -159,7 +161,7 @@ protocol based on scope:
 
 3.3  File Modification by Full Overwrite
      For small to medium files, overwrite the target path directly:
-       cat << 'EOF' > src/components/ui/MyNewComponent.tsx
+       cat << 'EOF' > src/app/MyNewComponent.tsx
        // Complete implementation...
        EOF
 
@@ -167,9 +169,9 @@ protocol based on scope:
      For large files where only specific lines need adjustment:
        cat << 'ENDOFSCRIPT' > ./patch.js
        import fs from 'fs';
-       let content = fs.readFileSync('src/components/GameArena.tsx', 'utf8');
+       let content = fs.readFileSync('src/app/App.tsx', 'utf8');
        content = content.replace('old code block', 'new code block');
-       fs.writeFileSync('src/components/GameArena.tsx', content);
+       fs.writeFileSync('src/app/App.tsx', content);
        ENDOFSCRIPT
        node ./patch.js && rm ./patch.js
 
