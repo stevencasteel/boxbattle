@@ -133,11 +133,11 @@ export class Road {
     const { g } = this;
     const { king, player: p, fx, cam } = g;
     if (!king.here) return;
-    king.free = false;
-    king.awe = 1;
+    king.drifting = false;
+    king.face.awe = 1;
     king.vx = (500 + Math.sin(g.time * 2.3) * 150 - king.x) * 3;
     king.vy = Math.max(0, Math.min(1000, (p.y + 400 - king.y) * 6));
-    king.spinV = 2.2;
+    king.body.spinSpeed = 2.2;
     const next = this.plan.shed?.[this.shed];
     if (!next) {
       uncover(g, king.x, king.y);

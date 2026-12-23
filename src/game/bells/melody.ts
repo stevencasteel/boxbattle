@@ -148,7 +148,7 @@ export class Melody {
   land(): void {
     if (this.chain === 0) return;
     const { king, scene } = this.g;
-    king.calm();
+    king.movement.forget();
     if (scene !== "fight" && scene !== "road" && this.blaze <= 0) {
       audio.bells.allLost(this.lit.length, this.ward.n);
       this.lit = [];
@@ -213,7 +213,7 @@ export class Melody {
     }
     const known = this.ebbed || !!save.wins;
     // The first time there is nothing else going on.
-    if (!known && (king.warning || king.pipes.length || !king.free)) return;
+    if (!known && (king.warning || king.pipes.length || !king.drifting)) return;
     this.drain += DT / (!known ? SLOW_EBB : this.ebbing ? hush[1] : hush[0] + hush[1]);
     if (this.drain < 1) return;
     this.ebbing = this.ebbed = true;

@@ -2,7 +2,7 @@ import { clamp } from "@/engine/math";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import type { King } from "@/game/king/king";
-import { to } from "@/game/king/moves";
+import { goTo } from "@/game/king/attacks/common";
 import { BONE, RED } from "@/game/palette";
 import type { Script } from "@/engine/script";
 
@@ -110,12 +110,12 @@ export class Hypercube {
     CELLS.forEach((_, i) => {
       if (!passed(AT.out + i * EACH + EACH * 0.6)) return;
       audio.solids.crease(i, this.at.x);
-      king.sv += 1.2;
+      king.body.sizeV += 1.2;
     });
     if (this.t > AT.fold && Math.floor(was * 7) !== Math.floor(this.t * 7) && this.wrong > 0) audio.solids.glitch(this.wrong, this.at.x);
     if (this.there && Math.floor(was * 9) !== Math.floor(this.t * 9)) this.g.fx.shake(3 + 5 * this.wrong);
     // Interrupted, or it has had enough.
-    if (this.t > AT.fall || king.dizzy > 0 || !king.live) this.give();
+    if (this.t > AT.fall || king.face.dizzy > 0 || !king.live) this.give();
   }
 
   private give(): void {
@@ -141,8 +141,8 @@ export class Hypercube {
     const { theme } = g.backdrop;
     if (!king.live) return;
     king.stagger(UNDER);
-    king.axis = Math.PI / 2;
-    king.st = -0.5;
+    king.body.stretchAxis = Math.PI / 2;
+    king.body.stretch = -0.5;
     king.vy = 380;
     fx.ring(king.x, king.y, king.r, 380, theme.text, 9, 0.5);
     for (let i = 0; i < 12; i++)
@@ -165,15 +165,15 @@ export class Hypercube {
 export function* attempt(k: King): Script {
   const { grand } = k.g.solids;
   k.g.solids.dismiss();
-  yield* to(k, FEET[0], FEET[1], 0.8);
+  yield* goTo(k, FEET[0], FEET[1], 0.8);
   grand.begin();
   while (grand.on) {
-    k.tx = FEET[0];
-    k.ty = FEET[1] - 14 * grand.folded;
-    k.sTo = 1 + 0.12 * grand.folded;
-    k.limbTo = 1 + 0.16 * grand.out(7) - 0.35 * grand.folded;
-    k.spinV = 0.35 + 3 * grand.folded;
-    if (grand.there) [k.awe, k.spinV] = [0.3, 0.1];
+    k.toX = FEET[0];
+    k.toY = FEET[1] - 14 * grand.folded;
+    k.body.sizeTo = 1 + 0.12 * grand.folded;
+    k.body.limbsTo = 1 + 0.16 * grand.out(7) - 0.35 * grand.folded;
+    k.body.spinSpeed = 0.35 + 3 * grand.folded;
+    if (grand.there) [k.face.awe, k.body.spinSpeed] = [0.3, 0.1];
     yield;
   }
 }

@@ -27,12 +27,12 @@ export function changes(ctx: Ctx, g: Game, alpha: number): void {
   if (!k.here || (!skin && !peels.length)) return;
   ctx.save();
   ctx.translate(lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha));
-  stretch(ctx, k.axis, k.st);
-  ctx.scale(k.s, k.s);
-  for (const p of peels) under(ctx, k.r, k.spin + p.a, p);
+  stretch(ctx, k.body.stretchAxis, k.body.stretch);
+  ctx.scale(k.body.size, k.body.size);
+  for (const p of peels) under(ctx, k.r, k.body.spin + p.a, p);
   if (skin) {
     ctx.globalAlpha = 1 - skin.fade;
-    ctx.rotate(k.spin);
+    ctx.rotate(k.body.spin);
     SKINS[skin.kind](ctx, k.r, skin);
   }
   ctx.restore();

@@ -39,8 +39,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       king: [g.king.x, g.king.y, g.king.vx, g.king.vy],
       here: g.king.here,
       act: g.king.fight,
-      form: [g.king.form, g.king.was],
-      limbs: g.king.limbs.map(copy),
+      form: [g.king.body.form, g.king.body.formerly],
+      limbs: g.king.body.limbs.map(copy),
       peels: g.transformation.peels.map(copy),
       core: g.core && copy(g.core),
       chain: g.melody.chain,
@@ -75,8 +75,8 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     [g.king.x, g.king.y, g.king.vx, g.king.vy] = s.king;
     g.king.here = s.here;
     g.king.fight = s.act;
-    [g.king.form, g.king.was] = s.form;
-    g.king.limbs = s.limbs.map(copy);
+    [g.king.body.form, g.king.body.formerly] = s.form;
+    g.king.body.limbs = s.limbs.map(copy);
     g.transformation.peels = s.peels.map(copy);
     g.core = s.core && copy(s.core);
     g.melody.chain = s.chain;

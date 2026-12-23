@@ -85,7 +85,7 @@ export class Speech {
     if (scene !== "fight" && scene !== "road") return false;
     const over = (x: number, y: number, r: number) => Math.abs(x - cam.x - w.x) < w.hw + r && Math.abs(y - cam.y - w.y) < w.hh + r;
     if (over(p.x, p.y, 34)) return true;
-    return scene === "fight" && ((!king.free && over(king.x, king.y, king.r)) || shots.some((s) => over(s.x, s.y, 24)));
+    return scene === "fight" && ((!king.drifting && over(king.x, king.y, king.r)) || shots.some((s) => over(s.x, s.y, 24)));
   }
 
   /** Nothing he says is worth covering a bell for, or a thorn, or you, or himself. Hang it where there is a space. */
@@ -105,7 +105,7 @@ export class Speech {
         ? workshop.benches.map((b) => round(b.x, b.y, 130))
         : FIGHTS[Math.min(fight, FIGHTS.length - 1)].aloof.map(([x, y]) => round(x, y, king.r * 1.6))),
       // And he is standing there now.
-      ...(king.here && !road ? [round(king.tx, king.ty, king.r * 1.5)] : []),
+      ...(king.here && !road ? [round(king.toX, king.toY, king.r * 1.5)] : []),
     ];
     const cost = ([x, y]: readonly [number, number]) =>
       things.reduce((s, q) => s + Math.max(0, hw + q.w - Math.abs(q.x - at.x - x)) * Math.max(0, hh + q.h - Math.abs(q.y - at.y - y)), 0) +
@@ -146,7 +146,7 @@ export class Speech {
     this.owed = null;
     this.muttered.add(owed.key);
     this.hushed = 0;
-    this.word = this.strip(MUTTERS[owed.key], g.road ? 500 : Math.max(230, Math.min(770, king.tx)), 82, 30, 2.4, 0.3);
+    this.word = this.strip(MUTTERS[owed.key], g.road ? 500 : Math.max(230, Math.min(770, king.toX)), 82, 30, 2.4, 0.3);
     // A shade flatter than its size would make it: he keeps clear of these, and this is where he is used to them.
     this.word.hh = 22;
   }

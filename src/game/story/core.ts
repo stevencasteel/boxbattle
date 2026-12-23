@@ -109,7 +109,7 @@ export function uncover(g: Game, x: number, y: number): void {
   fx.ring(x, y, 20, 260, RED, 8, 0.6);
   fx.burst(x, y, 12, RED, 340);
   king.here = false;
-  king.awe = 0;
+  king.face.awe = 0;
   transformation.clear();
   g.core = new Core(x, y);
   audio.story.pop();

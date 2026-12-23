@@ -172,7 +172,7 @@ export class Shield {
   /** Which way out from him plate `i` stands. */
   angle(i: number): number {
     const n = this.plates.length;
-    return n === 1 ? this.facing : this.g.king.spin * 0.4 + ((i + 0.5) / n) * TAU - Math.PI / 2;
+    return n === 1 ? this.facing : this.g.king.body.spin * 0.4 + ((i + 0.5) / n) * TAU - Math.PI / 2;
   }
 
   private get toPlayer(): number {
@@ -219,7 +219,7 @@ export class Shield {
   /** Click. */
   private settle(p: Plate): void {
     Object.assign(p, { on: true, lies: false, creep: 0, rattle: 0, since: 0 });
-    this.g.king.sv += 0.9;
+    this.g.king.body.sizeV += 0.9;
     audio.player.land(0.8);
   }
 

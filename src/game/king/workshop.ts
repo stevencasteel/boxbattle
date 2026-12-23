@@ -162,7 +162,7 @@ export class Workshop {
   settle(): void {
     if (this.benches.length) this.walk();
     const { king } = this.g;
-    [king.x, king.y] = [king.px, king.py] = [king.tx, king.ty];
+    [king.x, king.y] = [king.px, king.py] = [king.toX, king.toY];
     king.vx = king.vy = 0;
   }
 
@@ -208,9 +208,9 @@ export class Workshop {
       this.dress();
     }
     const b = this.bench ?? { x: 500 + dx * (long - (dx ? 0 : 340)), y: dy ? 380 + dy * long : 420 };
-    king.tx = b.x;
-    king.ty = b.y;
-    king.sTo = 0.84;
+    king.toX = b.x;
+    king.toY = b.y;
+    king.body.sizeTo = 0.84;
   }
 
   /** What he has got on by now. From a little way along he is already most of the way to who you will meet next. */
@@ -218,12 +218,12 @@ export class Workshop {
     const { king, road, fight } = this.g;
     if (this.far < 2) return;
     if (king.fight !== fight) {
-      const { spin } = king;
+      const { spin } = king.body;
       king.setFight(fight, 1, false);
-      king.spin = spin;
+      king.body.spin = spin;
     }
-    const last = king.limbs.length - 1;
-    king.limbs.forEach((l, i) => {
+    const last = king.body.limbs.length - 1;
+    king.body.limbs.forEach((l, i) => {
       const on = i === last || (road!.side ? i < TEETH[this.far - 1] : i < 4 || i - 4 < this.kept);
       if (on && !l.out) [l.out, l.len] = [true, 1];
     });
@@ -236,8 +236,8 @@ export class Workshop {
 
   private work(b: Bench, was: number): void {
     const { king } = this.g;
-    king.lookX += (b.way * 0.9 - king.lookX) * 0.3;
-    king.lookY += (0.5 - king.lookY) * 0.3;
+    king.face.lookX += (b.way * 0.9 - king.face.lookX) * 0.3;
+    king.face.lookY += (0.5 - king.face.lookY) * 0.3;
     if (b.job === "try" || b.job === "keep") this.fit(b, was);
     else {
       this.grind(b);
@@ -252,13 +252,13 @@ export class Workshop {
     const cycle = b.job === "keep" ? 1e9 : TRY.again;
     const [t0, t1] = [was % cycle, this.t % cycle];
     const now = (s: number) => t0 < s && t1 >= s;
-    king.spin += wrap(-king.spin) * 0.12;
-    king.spinV = 0;
+    king.body.spin += wrap(-king.body.spin) * 0.12;
+    king.body.spinSpeed = 0;
     const x = b.x - this.g.cam.x;
     const seen = this.seen(b);
     if (now(TRY.slap)) {
-      king.sv += 2.2;
-      king.axis = 0;
+      king.body.sizeV += 2.2;
+      king.body.stretchAxis = 0;
       if (seen) audio.workshop.slap(x, 0.6);
       if (b.job === "keep") this.keep();
     }
@@ -270,7 +270,7 @@ export class Workshop {
       return;
     }
     if (now(TRY.rip) || (t1 < t0 && t0 < TRY.rip)) {
-      king.sv -= 1.4;
+      king.body.sizeV -= 1.4;
       if (seen) audio.workshop.tape(x);
       this.toss(b);
     }
@@ -279,12 +279,12 @@ export class Workshop {
   private lookAtYou(): void {
     const { king, player: p } = this.g;
     const d = Math.hypot(p.x - king.x, p.y - king.y) || 1;
-    king.lookX += ((p.x - king.x) / d - king.lookX) * 0.35;
-    king.lookY += ((p.y - king.y) / d - king.lookY) * 0.35;
+    king.face.lookX += ((p.x - king.x) / d - king.face.lookX) * 0.35;
+    king.face.lookY += ((p.y - king.y) / d - king.face.lookY) * 0.35;
   }
 
   private keep(): void {
-    const { limbs } = this.g.king;
+    const { limbs } = this.g.king.body;
     const l = limbs.slice(4, -1).find((q) => !q.out);
     if (!l) return;
     l.out = true;
@@ -357,10 +357,10 @@ export class Workshop {
     const fine = Math.min(1, this.far / 6);
     const whirring = b.job === "polish" || b.job === "test" || b.job === "fling";
     if (whirring) {
-      king.spinV += (9 - king.spinV) * 0.03;
+      king.body.spinSpeed += (9 - king.body.spinSpeed) * 0.03;
     } else {
-      king.spinV = 0;
-      king.spin += wrap(this.toSpin - king.spin) * 0.24;
+      king.body.spinSpeed = 0;
+      king.body.spin += wrap(this.toSpin - king.body.spin) * 0.24;
     }
     if (b.job === "test") return;
     if (!struck) {
@@ -370,7 +370,7 @@ export class Workshop {
     if (b.job === "cut") this.tooth(b);
     else if (b.job === "peel") this.peel(b);
     this.heat = 1;
-    king.sv += 0.5;
+    king.body.sizeV += 0.5;
     this.spray(b, 9, fine);
     if (this.seen(b)) audio.workshop.sharpen(b.x - this.g.cam.x, fine);
   }
@@ -378,10 +378,10 @@ export class Workshop {
   /** The next one round to the stone, and it comes away a tooth. */
   private tooth(b: Bench): void {
     const { king } = this.g;
-    const due = king.limbs.findIndex((l) => !l.out);
-    const i = due >= 0 && due < TEETH[this.at] ? due : this.beats % (king.limbs.length - 1);
-    this.toSpin = king.spin + wrap((b.way > 0 ? 0 : Math.PI) - king.angle(i));
-    const l = king.limbs[i];
+    const due = king.body.limbs.findIndex((l) => !l.out);
+    const i = due >= 0 && due < TEETH[this.at] ? due : this.beats % (king.body.limbs.length - 1);
+    this.toSpin = king.body.spin + wrap((b.way > 0 ? 0 : Math.PI) - king.body.limbAngle(i));
+    const l = king.body.limbs[i];
     if (!l.out) {
       l.out = true;
       l.v = 9;
@@ -391,7 +391,7 @@ export class Workshop {
   /** Round by a corner; and every other time, a strip of it curls up and drops off. */
   private peel(b: Bench): void {
     const { king, fx, cam } = this.g;
-    this.toSpin = king.spin + Math.PI / 4;
+    this.toSpin = king.body.spin + Math.PI / 4;
     if (this.beats % 3) return;
     const { x, y } = this.contact(b);
     fx.scrap(x, y, Math.PI / 2 - b.way * 0.6, 220, 26, TIN);
@@ -413,9 +413,9 @@ export class Workshop {
   private test(b: Bench, was: number): void {
     const { king, fx, cam } = this.g;
     const at = (s: number) => was < s && this.t >= s;
-    king.spinV += (15 - king.spinV) * 0.05;
-    if (this.t > 0.7 && this.t < 1.15) king.tx = b.x + 34;
-    if (this.t >= 1.15 && this.t < 1.6) king.tx = b.x + b.way * 130;
+    king.body.spinSpeed += (15 - king.body.spinSpeed) * 0.05;
+    if (this.t > 0.7 && this.t < 1.15) king.toX = b.x + 34;
+    if (this.t >= 1.15 && this.t < 1.6) king.toX = b.x + b.way * 130;
     if (!at(1.42)) return;
     this.parted = 0.001;
     this.heat = 1;

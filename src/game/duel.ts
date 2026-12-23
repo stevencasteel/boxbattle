@@ -122,7 +122,7 @@ export class Duel {
     }
     king.struck(Math.cos(a), Math.sin(a), 0.5);
     const next = melody.wanted.sort((p, q) => Math.hypot(p.x - king.x, p.y - king.y) - Math.hypot(q.x - king.x, q.y - king.y))[0];
-    if (next) king.heed(next, 0.9);
+    if (next) king.face.glanceAt(next, 0.9);
   }
 
   /** Every plate but one, knocked off him by something that wasn't you. The last is still yours to do. */
@@ -178,8 +178,8 @@ export class Duel {
     this.hp = Math.max(least, this.hp - d);
     shield.patience = 0;
     audio.king.wound(d > 1);
-    fx.burst(king.x, king.y, 4 + d * 2, king.bit(0), 520, out, 0.8);
-    fx.burst(king.x, king.y, 2 + d, king.bit(1), 520, out, 0.9);
+    fx.burst(king.x, king.y, 4 + d * 2, king.body.scrapColor(0), 520, out, 0.8);
+    fx.burst(king.x, king.y, 2 + d, king.body.scrapColor(1), 520, out, 0.9);
     if (this.hp > least) return;
     if (!this.hp) {
       this.complete();
@@ -217,7 +217,7 @@ export class Duel {
     for (let i = 0; i < 26; i++) {
       const a = (i / 26) * TAU + Math.random() * 0.2;
       const [x, y] = [king.x + Math.cos(a) * king.r, king.y + Math.sin(a) * king.r];
-      fx.scrap(x, y, a, 500 + Math.random() * 700, 8 + Math.random() * 16, king.bit(i));
+      fx.scrap(x, y, a, 500 + Math.random() * 700, 8 + Math.random() * 16, king.body.scrapColor(i));
     }
     // Air, away from him, on every side.
     for (let i = 0; i < 6; i++) {
@@ -257,7 +257,7 @@ export class Duel {
     fx.ring(king.x, king.y, king.r * 1.2, 300, g.backdrop.theme.text, 3, 0.9);
     clock.freeze(0.3);
     clock.slow(0.16, 0.5);
-    king.hush();
+    king.stop();
     g.instruments.flash();
     g.lights.toKing();
     king.live = false;
@@ -300,6 +300,6 @@ export class Duel {
     for (const s of shots) fx.burst(s.x, s.y, 2, RED, 200);
     shots.length = 0;
     solids.dismiss();
-    king.recall();
+    king.body.recallLimbs();
   }
 }

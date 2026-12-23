@@ -134,9 +134,9 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   if (bells.length && !bells[0].letter) fx.ring(bells[0].x, bells[0].y, 20, 62, theme.text, 3, 0.4);
 
   const n = Math.max(0, melody.chain - 1) % PHRASE;
-  if (!met.king || !flying) king.calm();
+  if (!met.king || !flying) king.movement.forget();
   if (met.king) {
-    if (flying && !done) king.crowd();
+    if (flying && !done) king.movement.pester();
     king.struck(ox, oy, hurts ? 6 : flying ? 1.5 : 0.4);
     fx.shake(hurts ? 8 : 3 + Math.min(4, n * 0.6), ox, oy);
     if (fighting && !hurts) {

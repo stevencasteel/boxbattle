@@ -95,13 +95,13 @@ export class Transformation {
    */
   peel(k: King, i: number): { x: number; y: number; a: number } {
     // There were fewer of them, farther down.
-    const at = k.lose(k.limbs.length - SHED.length + i);
-    this.peels.push({ a: at.a - k.spin, i, t: 0 });
+    const at = k.body.loseLimb(k.body.limbs.length - SHED.length + i);
+    this.peels.push({ a: at.a - k.body.spin, i, t: 0 });
     const next = SHED[i + 1];
     if (next && next !== SHED[i]) {
-      k.form = k.was = FORM_OF[next];
-      k.limbs = k.limbs.slice(-k.form.limbs.length);
-      k.sv += 2;
+      k.body.form = k.body.formerly = FORM_OF[next];
+      k.body.limbs = k.body.limbs.slice(-k.body.form.limbs.length);
+      k.body.sizeV += 2;
     }
     return at;
   }

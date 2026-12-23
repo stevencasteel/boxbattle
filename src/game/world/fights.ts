@@ -3,30 +3,8 @@ import type { HazardDef } from "./hazards";
 import { THEMES, type Theme } from "@/game/palette";
 import type { Mood } from "@/audio/score";
 import { FLOOR, laneX } from "@/game/tuning";
+import type { Move } from "@/game/king/attacks/list";
 import { shield, type At, type Kind, type Ward } from "./wards";
-
-/**
- * What he can do. None of it is a spray of anything: each is one big thing, all of which you are shown before
- * it happens, and each leaves you something to bounce on, which is usually him.
- */
-export type Move =
-  | "swing"
-  | "swings"
-  | "skip"
-  | "skips"
-  | "roll"
-  | "stakes"
-  | "slam"
-  | "lunge"
-  | "lunges"
-  | "organ"
-  | "chorale"
-  | "toss"
-  | "volley"
-  | "feint"
-  | "halo"
-  | "saw"
-  | "hypercube";
 
 /**
  * One fight. Win it and none of this is here any more: the ground, the company, what he does, the colour
