@@ -4,70 +4,117 @@
   inset: 0;
   text-align: center;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
   animation: arrive 0.7s both;
 }
 
-.results h1 {
+/* Between the top of the window and the name. The time belongs to the sentence, so it is the room round the two that gives. */
+.results header {
   position: absolute;
-  top: 8.5cqh;
-  width: 100%;
+  inset: 4cqh 0 63cqh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqh;
+}
+
+.results h1 {
   font-size: 13cqw;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
 }
 
 .results p {
-  position: absolute;
-  top: 23cqh;
-  width: 100%;
-  font-size: max(15px, 2.7cqw);
-  line-height: 1.4;
+  font-size: max(var(--t-body), 2.7cqw);
+  line-height: 1.25;
 }
 
+/* Two tickets, between the name and the bells. */
 .results .row {
   position: absolute;
-  top: 69cqh;
-  width: 100%;
+  inset: 64cqh 0 23.6cqh;
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--s4);
 }
 
-.results .row button {
+.results button {
+  position: relative;
+  isolation: isolate;
   pointer-events: auto;
+  min-height: max(var(--tap), 6cqh);
+  padding: 0 var(--s5);
+  font-size: max(var(--t-row), 2.4cqw);
+  font-weight: 600;
+  filter: drop-shadow(3px 4px 0 rgb(25 26 40 / 0.3));
+  outline: 0;
+  transition:
+    transform 0.12s,
+    filter 0.12s;
+}
+.results button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bone);
+  clip-path: polygon(1% 4%, 99% 0, 97.5% 26%, 100% 50%, 98% 74%, 99.5% 97%, 0 100%, 2% 73%, 0.5% 50%, 2.5% 25%);
 }
 
-.results .row button {
-  font-size: max(15px, 2.4cqw);
-  font-weight: 600;
-  padding: 0.3em 1.1em;
+/* The one you came for. */
+.results button:first-child {
+  padding: 0 var(--s7);
   color: var(--bone);
+}
+.results button:first-child::before {
   background: var(--ink);
 }
 
-/* Two tickets. */
-.results .row button {
-  clip-path: polygon(1% 4%, 99% 0, 97.5% 26%, 100% 50%, 98% 74%, 99.5% 97%, 0 100%, 2% 73%, 0.5% 50%, 2.5% 25%);
-  transition: transform 0.12s;
-}
-.results .row button:hover,
-.results .row button:focus-visible {
+/* Picked up, and put down again. */
+.results button:hover,
+.results button:focus-visible {
   transform: translateY(-3px) rotate(-1deg);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  filter: drop-shadow(5px 8px 0 rgb(25 26 40 / 0.3));
 }
-
-.results .row button + button {
-  color: inherit;
-  background: #d8ccb2;
+.results button:focus-visible {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.25em;
+}
+.results button:active {
+  transform: translate(2px, 3px);
+  filter: drop-shadow(1px 1px 0 rgb(25 26 40 / 0.3));
 }
 
 @keyframes arrive {
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+
+/*
+ * In a small picture there isn't a finger's width between the name and the bells, so the tickets go in the
+ * room outside it, if there is any: straight under it, with the links after them, or beside it, standing on the floor.
+ */
+@media (max-aspect-ratio: 88/100) and (max-width: 560px) {
+  .results .row {
+    inset: calc(100cqh + var(--s5)) 0 auto;
+  }
+  .scene-done .links {
+    top: calc(var(--above) + var(--side) + var(--s5) + var(--tap) + var(--s5));
+  }
+}
+@media (min-aspect-ratio: 17/10) and (max-height: 560px) {
+  .results .row {
+    inset: auto auto 10cqh calc(96cqw + var(--s5));
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .results button:first-child {
+    padding: 0 var(--s6);
   }
 }

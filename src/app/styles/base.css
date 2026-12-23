@@ -1,6 +1,38 @@
+/*
+ * The picture is always a square, as large as the window will take, so all there is to ask of a window is
+ * where that leaves some room. (docs/DESIGN.md, "The page around it", 6.) This is the only place it is
+ * worked out. Whatever stands round the picture is placed from these, and changes at the same two widths.
+ *
+ *   --side     the picture
+ *   --above    the wall over it
+ *   --below    the wall under it, down to the bottom of the window
+ *   --beside   the wall at each side of it
+ *   --frame    how much of the picture, along its top and sides, is painted as more wall
+ *
+ * --below and --beside go right to the edge of the glass: keep --bottom, --left and --right clear inside them.
+ */
 :root {
-  /* The picture, which is always a square. */
+  /* Beside: it touches the top and bottom of the window, and stands in the middle. */
   --side: min(100vw, 100dvh);
+  --above: 0px;
+  --below: calc(100dvh - var(--above) - var(--side));
+  --beside: calc((100vw - var(--side)) / 2);
+  --frame: calc(var(--side) * 0.04);
+}
+
+/* Neither: it gives up a strip along the bottom, just deep enough to tap. */
+@media (max-aspect-ratio: 118/100) {
+  :root {
+    --side: min(100vw, 100dvh - var(--tap) - var(--bottom));
+  }
+}
+
+/* Below: it touches both sides. Thumbs want about 320 under it; if there is more than that, it comes down by half of what is over. */
+@media (max-aspect-ratio: 88/100) {
+  :root {
+    --side: 100vw;
+    --above: max(env(safe-area-inset-top), (100dvh - 100vw - 320px) / 2);
+  }
 }
 
 * {
@@ -51,15 +83,15 @@ a {
 
 main {
   height: 100%;
-  display: grid;
-  place-items: center;
   position: relative;
 }
 
 .stage {
   width: var(--side);
   height: var(--side);
-  position: relative;
+  position: absolute;
+  top: var(--above);
+  left: var(--beside);
   container-type: size;
 }
 
@@ -75,7 +107,6 @@ kbd {
   display: inline-block;
   min-width: 1.7em;
   padding: 0 0.45em;
-  margin-right: 0.35em;
   text-align: center;
   color: var(--bone);
   background: var(--ink);
