@@ -1,8 +1,8 @@
 import { TAU } from "@/engine/math";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
-import { BENCHES, TEETH, TRIES, TRY, picture, type Bench, type Oddment } from "./benches";
 import { SIZE } from "@/game/tuning";
+import { BENCHES, TEETH, TRIES, TRY, picture, type Bench, type Oddment } from "./benches";
 
 /**
  * Where he goes between fights. All along the road there are cradles on ropes, a good way back from anything
@@ -35,7 +35,7 @@ export interface Spark {
   life: number;
 }
 
-/** What comes off on the stone, and off the picture. */
+/** The colours of what comes off on the stone, and off the picture. */
 const TIN = [164, 169, 182] as const;
 const CARD = [213, 154, 108] as const;
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);

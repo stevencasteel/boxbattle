@@ -7,7 +7,10 @@ import type { King, Way } from "@/game/king/king";
 import { RED } from "@/game/palette";
 import { FLOOR, L, R } from "@/game/tuning";
 
-/** What the king's attacks are made of: showing you what is coming, setting off, getting there, hitting things, and throwing parts of himself. */
+/**
+ * What the king's attacks are made of: showing you what is coming, setting off, getting there, hitting things, and
+ * throwing parts of himself.
+ */
 
 /**
  * Show you, for `s` seconds, where he is about to be. `ways` is asked again until it is fixed, `lock` of the way

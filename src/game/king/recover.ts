@@ -1,13 +1,16 @@
 import { TAU, clamp } from "@/engine/math";
-import type { King } from "./king";
-import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
+import { audio } from "@/audio/audio";
 import { L, R } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
+import type { King } from "./king";
 import type { Ending, Stumble } from "./manners";
 
-/** What an effort costs the king: how he gets over it, which in the early fights is a performance of its own. Every attack where he comes at you ends in this. */
+/**
+ * How the king gets over an effort, which in the early fights is a performance of its own. Nearly every attack where he
+ * comes at you ends in `recover`. Which stumble goes with which fight is in manners.ts.
+ */
 
 const DOWN = Math.PI / 2;
 
