@@ -876,6 +876,28 @@ export class Game {
     audio.slam();
   }
 
+  /**
+   * Something heavy has gone through a floor of paper, `half` either side of x. The first hole in each lights
+   * a piece, the same as breaking one would. Was there any paper there?
+   */
+  pierce(x: number, y: number, half: number): boolean {
+    const [x0, x1] = [x - half, x + half];
+    const torn = this.arena.slabs.filter((s) => s.id === "sheet" && Math.abs(s.y - y) < 30 && s.x < x1 && s.x + s.w > x0);
+    if (!torn.length) return false;
+    const i = this.toll(torn[0].marks);
+    const left = torn.flatMap((s) => {
+      const cut = (a: number, b: number): Slab => ({ ...s, x: a, tx: a, w: b - a, tw: b - a });
+      return [cut(s.x, x0), cut(x1, s.x + s.w)].filter((q) => q.w > 24);
+    });
+    this.arena.slabs = [...this.arena.slabs.filter((s) => !torn.includes(s)), ...left];
+    if (i < 0) return true;
+    this.fly(x, y, i);
+    this.sound(true, undefined, 1, x - this.cam.x);
+    this.hum();
+    if (this.lit === this.ward.n && this.lock?.opens) this.unlock(this.lock);
+    return true;
+  }
+
   /** The last of the bells, and what was shut is not. */
   private unlock({ opens, at, ward: w }: Lock): void {
     const { fx, player: p } = this;
@@ -1143,13 +1165,26 @@ export class Game {
 
   // --- the way round ----------------------------------------------------------------------------------------------------
 
+  /** Is any of this near enough to the window to matter? */
+  sees(b: Box): boolean {
+    const { x, y } = this.cam;
+    return b.x1 > x - 200 && b.x0 < x + SIZE + 200 && b.y1 > y - 200 && b.y0 < y + SIZE + 200;
+  }
+
   /** Open the frame on one side, and put a road there. */
   private lay(side: number): void {
     const path = PATHS[side];
     const { dx, dy, long } = path;
+    // The sheets of the scenery only come round again every four thousand. No corner has any that go by, so
+    // that is where to begin again from nothing.
+    if (side < 3) this.gone.x = this.gone.y = 0;
     this.hazards.set(path.hazards ?? []);
     const act = side < 2 ? ACTS[this.act] : null;
     this.arena.pave(path, act?.layout ?? OPEN_FLOOR, act ? rack(act.wards[0], act.mood) : []);
+    // A floor of paper isn't for breaking. Not by you.
+    this.arena.slabs.filter((s) => s.id === "drum").forEach((s, i) => {
+      if (path.drums?.[i].paper) Object.assign(s, { id: "sheet", hits: 0 });
+    });
     this.shedMarks = tally(path).shed;
     if (side === 3) this.arena.stand(WORDMARK.letters, -long, "next");
     if (side === 3) this.kin.gather();
@@ -1342,6 +1377,7 @@ export class Game {
       // Hold on the last thing they stood on or bounced off, not on them: a window that bobs is a window you
       // can't aim through. It only follows the body itself when that is about to leave.
       if (p.ground) this.anchor = { x: p.x, y: p.y };
+      else if (p.string) this.anchor = p.string.mid;
       ({ x, y } = this.seeFrom(p, this.anchor.y));
     }
     const k = 1 - Math.exp(-(road ? 7 : 4.5) * DT);
@@ -1835,6 +1871,7 @@ export class Game {
     p.invuln = 0.5;
     this.anchor = { x: p.x, y: p.y };
     this.arena.rewind();
+    this.hazards.rewind();
     this.arena.settle();
     // What you broke on the way down stays broken.
     if (!this.unlocked && r.side !== 2) this.rung = [];
