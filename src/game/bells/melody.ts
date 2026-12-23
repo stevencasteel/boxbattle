@@ -4,7 +4,7 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { save } from "@/game/save";
 import { MERCY_HUSH, PHRASE } from "@/game/tuning";
-import type { Bell } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
 import { FIGHTS, type Fight } from "@/game/world/fights";
 import { rack, type Ward } from "@/game/world/wards";
 
@@ -186,7 +186,7 @@ export class Melody {
     for (const b of arena.bells) {
       const done = b.marks.filter((i) => this.lit.includes(i));
       b.tone = Math.max(-1, ...done.map((i) => this.lit.indexOf(i)));
-      if (b.count) b.beads = b.marks.length - done.length;
+      if (b.beadsFull) b.beads = b.marks.length - done.length;
       // Nothing left to do about that one.
       if (done.length && done.length === b.marks.length) [b.hat, b.guard] = [null, false];
     }
@@ -214,7 +214,7 @@ export class Melody {
     const { king, solids, player } = this.g;
     const { breaking, exposed } = this.g.shield;
     const { hush } = this;
-    const spare = this.spare && !exposed && !breaking && !solids.grand.heavy;
+    const spare = this.spare && !exposed && !breaking && !solids.hypercube.heavy;
     if (!hush || !spare || !player.ground) {
       this.drain = spare ? Math.max(0, this.drain - DT * 3) : 0;
       if (!this.drain) this.ebbing = false;
@@ -233,7 +233,7 @@ export class Melody {
     const i = this.lit.pop();
     this.drain = 0;
     const b = this.g.arena.bells.find((q) => q.marks.includes(i!));
-    if (b?.count) b.beads++;
+    if (b?.beadsFull) b.beads++;
     audio.bells.fallSilent(b && b.tone >= 0 ? b.tone : this.lit.length, this.ward.n);
     this.updateBand();
   }

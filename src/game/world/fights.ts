@@ -1,10 +1,11 @@
-import { bridge, type Layout } from "./arena";
-import type { HazardDef } from "./hazards";
+import { bridge, type Layout } from "./ground";
+import type { HazardDef } from "./hazards/hazards";
 import { THEMES, type Theme } from "@/game/palette";
 import type { Mood } from "@/audio/score";
 import { FLOOR, laneX } from "@/game/tuning";
 import type { Move } from "@/game/king/attacks/list";
 import type { Orbits } from "@/game/king/orbit";
+import { BELL_LAP } from "./timing";
 import { shield, type At, type Kind, type Ward } from "./wards";
 
 /**
@@ -108,8 +109,23 @@ export const FIGHTS: readonly Fight[] = [
       start: { x: 126, y: FLOOR - 20 },
     },
     wards: [
-      shield("moons", "lilac", [130, 720], swings([310, 640], 105, 4.6), [500, 560], swings([690, 640], 105, 4.6, 0.5), [870, 720]),
-      shield("chimes", "teal", [170, 690], round([500, 600], 130, 6.5, 0.75), round([500, 600], 130, 6.5, 0.25), [830, 690]),
+      shield(
+        "moons",
+        "lilac",
+        [130, 720],
+        swings([310, 640], 105, BELL_LAP.swing),
+        [500, 560],
+        swings([690, 640], 105, BELL_LAP.swing, 0.5),
+        [870, 720]
+      ),
+      shield(
+        "chimes",
+        "teal",
+        [170, 690],
+        round([500, 600], 130, BELL_LAP.round, 0.75),
+        round([500, 600], 130, BELL_LAP.round, 0.25),
+        [830, 690]
+      ),
     ],
     hush: [2.6, 1.5],
     pace: 0.66,
@@ -253,16 +269,24 @@ export const FIGHTS: readonly Fight[] = [
       start: { x: 500, y: 830 },
     },
     wards: [
-      shield("stars", "moon", swings([190, 640], 70, 4.2), hat(350, 700), [500, 570], hat(650, 700), swings([810, 640], 70, 4.2, 0.5)),
+      shield(
+        "stars",
+        "moon",
+        swings([190, 640], 70, BELL_LAP.lastSwing),
+        hat(350, 700),
+        [500, 570],
+        hat(650, 700),
+        swings([810, 640], 70, BELL_LAP.lastSwing, 0.5)
+      ),
       shield("stars", "lilac", twice(210, 640), held(405, 560), [595, 560], twice(790, 640)),
       shield(
         "stars",
         "rose",
         [110, 580],
         tune(2, 280, 640),
-        round([500, 540], 120, 6.2, 0.75),
+        round([500, 540], 120, BELL_LAP.lastRound, 0.75),
         tune(1, 500, 710),
-        round([500, 540], 120, 6.2, 0.25),
+        round([500, 540], 120, BELL_LAP.lastRound, 0.25),
         tune(3, 720, 640),
         [890, 580]
       ),

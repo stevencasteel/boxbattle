@@ -4,7 +4,7 @@ import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
 import { Court } from "@/game/court/court";
 import { stepShot, type Shot } from "@/game/court/shots";
-import { Solids } from "@/game/court/solids";
+import { Solids } from "@/game/court/solids/solids";
 import { King } from "@/game/king/king";
 import { Shield } from "@/game/king/shield";
 import { Transformation } from "@/game/king/transformation";
@@ -14,13 +14,15 @@ import { Player } from "@/game/player/player";
 import { climbOut } from "@/game/story/carton";
 import { Companions } from "@/game/story/companions";
 import { Core } from "@/game/story/core";
-import { Freed } from "@/game/story/freed";
-import { intro } from "@/game/story/scenes";
+import { Freed } from "@/game/story/freed/freed";
+import { intro } from "@/game/story/scenes/opening";
 import { Sleeper } from "@/game/story/sleeper";
 import { WORDMARK } from "@/game/story/wordmark";
-import { Arena, OPEN_FLOOR, type Bell } from "@/game/world/arena";
+import { Arena } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
 import { FIGHTS } from "@/game/world/fights";
-import { Hazards } from "@/game/world/hazards";
+import { OPEN_FLOOR } from "@/game/world/ground";
+import { Hazards } from "@/game/world/hazards/hazards";
 import { EIGHT } from "@/game/world/wards";
 import { Wind } from "@/game/world/wind";
 import { Backdrop } from "./backdrop";
@@ -208,7 +210,8 @@ export class Game {
     }
     this.player.update(DT);
     if (this.player.dashing && !this.player.dead) {
-      const { x, y, sx, sy } = this.player;
+      const { x, y } = this.player;
+      const { sx, sy } = this.player.pose;
       this.fx.ghosts.push({ x, y, sx, sy, life: 1 });
     }
     this.king.update(DT);

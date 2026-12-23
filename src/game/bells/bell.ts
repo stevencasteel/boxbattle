@@ -2,9 +2,10 @@ import { audio } from "@/audio/audio";
 import { TAU } from "@/engine/math";
 import type { Box } from "@/engine/shapes";
 import type { Game } from "@/game/game";
-import type { Dir } from "@/game/player/player";
+import type { Dir } from "@/game/player/blade";
 import { REST } from "@/game/tuning";
-import type { Bell } from "@/game/world/arena";
+import type { Bell } from "@/game/world/bells/bell";
+import { advance } from "@/game/world/bells/road";
 import { LEFT, PETALS } from "@/game/world/wards";
 
 /** What one bell does about being struck: whether it will ring for you, and what else happens when it does. */
@@ -45,10 +46,10 @@ export function ring(g: Game, b: Bell, dir: Dir): void {
   b.tipV += way * 2.6;
   b.clapV -= Math.sign(b.tipV) * 5;
   b.sqV = dir === "side" ? -4.5 : 4.5;
-  if (b.sway) b.push = 0.3;
+  if (b.swing) b.swing.push = 0.3;
   // On the road you may stay on one as long as you like, and wait for your moment. In a fight you have to move.
   const rest = b.letter ? REST.letter : b.of === "road" ? REST.road : REST.fight;
-  b.rest = b.spent = Math.min(REST.most, b.rest * 0.8 + rest);
+  b.rest = b.restFull = Math.min(REST.most, b.rest * 0.8 + rest);
   answer(g, b);
 }
 
@@ -89,7 +90,7 @@ export function balk(g: Game, b: Bell, why: Mute, dir: Dir): void {
     return;
   }
   audio.bells.refuse(b.x - cam.x);
-  b.no = why === "turn" ? 0.55 : 0;
+  b.refusing = why === "turn" ? 0.55 : 0;
   if (!hat || why !== "hat") return;
   hat.sqV = 13;
   hat.av += b.x > p.x ? 7 : -7;
@@ -106,7 +107,7 @@ function doff(g: Game, b: Bell, vx: number, vy: number): void {
 /** Some of the bells on the road do something else as well. */
 function answer(g: Game, b: Bell): void {
   const { arena, fx, cam, melody } = g;
-  const did = arena.ring(b);
+  const did = advance(b);
   if (did === "gives") {
     arena.open(b.gives!);
     fx.ring(b.x, b.y, 24, 130, melody.ward.hue, 6, 0.4);

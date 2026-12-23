@@ -13,6 +13,7 @@ import { css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
 export const stackedTown: Place = {
+  dial: { corners: 5, on: "sky" },
   air: 0.74,
   wrap: "y",
   drift: { deep: 5, mid: -7 },

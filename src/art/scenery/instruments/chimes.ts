@@ -55,7 +55,8 @@ export function chimes(k: Kit, ps: readonly Piece[]): void {
     ctx.beginPath();
     ctx.rect(w * 0.08, 30, w, len + 20);
     inkOver(ctx, "shade", 0.5 * k.hatch);
-    for (const y of [48, len - 4]) {
+    // Where a tube keeps still while it sounds, which is where you would drill it.
+    for (const y of [34 + (len + 8) * 0.224, 34 + (len + 8) * 0.776]) {
       ctx.fillStyle = css(mix(k.dim, k.hue, p.on * 0.7), 0.8);
       ctx.fillRect(-w, y, w * 2, 7);
     }

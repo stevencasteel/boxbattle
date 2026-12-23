@@ -4,8 +4,9 @@ import type { Ctx } from "@/art/paper/pen";
 import { clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
+import type { Player } from "@/game/player/player";
 
-/** You. */
+/** You: the square and its four edges, its eyes, and the blade. The square and the eyes are shared with everybody else who is one. */
 
 /** Two upright marks. You have them, and so did he. */
 export function eyes(ctx: Ctx, x: number, y: number, s: number, lookX: number, lookY: number, open: number, color: RGB): void {
@@ -35,7 +36,7 @@ function squeezed(ctx: Ctx, x: number, y: number): void {
 }
 
 /** How a square of card is lying: bent, tipped so that you see its edge, one corner lifted. Everything in units of itself. */
-export interface Pose {
+export interface Bend {
   curlX: number;
   curlY: number;
   tipX: number;
@@ -44,7 +45,7 @@ export interface Pose {
   /** Which way it is facing: the corner that lifts is the one behind. */
   face: number;
 }
-const FLAT: Pose = { curlX: 0, curlY: 0, tipX: 0, tipY: 0, ear: 0, face: 1 };
+const FLAT: Bend = { curlX: 0, curlY: 0, tipX: 0, tipY: 0, ear: 0, face: 1 };
 
 type Pt = [number, number];
 
@@ -59,12 +60,12 @@ export function square(
   fill: RGB,
   line: RGB,
   size: number,
-  pose: Pose = FLAT
+  bend: Bend = FLAT
 ): void {
   const h = size / 2;
   const bite = size * 0.13;
   /** Where that much of the way across and down it really is. The middle leads and the ends come after. */
-  const at = (u: number, v: number): Pt => [u * h + pose.curlX * (v * v - 0.35), v * h + pose.curlY * (u * u - 0.35)];
+  const at = (u: number, v: number): Pt => [u * h + bend.curlX * (v * v - 0.35), v * h + bend.curlY * (u * u - 0.35)];
   const turn = (e: number, u: number, v: number): Pt => (e === 0 ? at(u, v) : e === 1 ? at(-v, u) : e === 2 ? at(-u, -v) : at(v, -u));
   // Clockwise from the top left. Straight sides need a few points as well, to bend at.
   const rim: Pt[] = [];
@@ -80,7 +81,7 @@ export function square(
     for (const [x, y] of rim) ctx.lineTo(x + dx, y + dy);
     ctx.closePath();
   };
-  const { tipX, tipY } = pose;
+  const { tipX, tipY } = bend;
   if (tipX || tipY) {
     // How thick it is: the same shape again behind, and everything in between.
     const side = mix(fill, INK, 0.52);
@@ -123,11 +124,11 @@ export function square(
   ctx.fillStyle = css(line === BONE ? INK : mix(fill, INK, 0.6), 0.2);
   ctx.fill();
   inkOver(ctx, "shade", 0.3);
-  if (pose !== FLAT) {
+  if (bend !== FLAT) {
     ctx.beginPath();
     ctx.moveTo(...c);
     ctx.quadraticCurveTo(mx * 2 - (a[0] + c[0]) / 2, my * 2 - (a[1] + c[1]) / 2, ...a);
-    ctx.strokeStyle = css(BONE, 0.2 + Math.min(0.5, (Math.abs(pose.curlX) + Math.abs(pose.curlY)) * 0.08));
+    ctx.strokeStyle = css(BONE, 0.2 + Math.min(0.5, (Math.abs(bend.curlX) + Math.abs(bend.curlY)) * 0.08));
     ctx.lineWidth = 1.3;
     ctx.stroke();
   }
@@ -144,15 +145,15 @@ export function square(
     ctx.closePath();
     ctx.fill();
   }
-  if (pose.ear > 0.04) dogEar(ctx, at, pose, fill, line);
+  if (bend.ear > 0.04) dogEar(ctx, at, bend, fill, line);
 }
 
 /** The corner behind, up at the top, coming over towards you. */
-function dogEar(ctx: Ctx, at: (u: number, v: number) => Pt, pose: Pose, fill: RGB, line: RGB): void {
-  const d = -pose.face;
-  const e = 0.18 + pose.ear * 0.66;
+function dogEar(ctx: Ctx, at: (u: number, v: number) => Pt, bend: Bend, fill: RGB, line: RGB): void {
+  const d = -bend.face;
+  const e = 0.18 + bend.ear * 0.66;
   const [p, q] = [at(d * (1 - e), -1), at(d, -1 + e)];
-  const tip = at(d * (1 - e * (0.35 + pose.ear * 0.5)), -1 + e * (0.4 + pose.ear * 0.5));
+  const tip = at(d * (1 - e * (0.35 + bend.ear * 0.5)), -1 + e * (0.4 + bend.ear * 0.5));
   const corner = at(d, -1);
   // What is under it is the dark behind you.
   ctx.beginPath();
@@ -187,54 +188,58 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
     ctx.fillRect(s.x - w / 2, s.y - h / 2, w, h);
   }
   if (p.dead || p.tucked) return;
+  const { pose } = p;
+  const [x, y] = [lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha)];
   // Hurt: blink, but never vanish.
   const biting = g.scene === "fight" || g.scene === "road";
   const dim = p.invuln > 0 && p.invuln < 90 && biting && Math.floor(p.invuln * 14) % 2 === 0;
-  const feet = p.ground ? 20 : 0;
   // Down to the last edge, it cannot quite keep still.
   const shiver = p.edgeCount === 1 && biting ? Math.sin(g.time * 70) * 0.9 : 0;
   halo(ctx, p.x, p.y, 96, th.player, 0.2);
   ctx.save();
-  ctx.translate(lerp(p.px, p.x, alpha) + 6, lerp(p.py, p.y, alpha) + feet - p.bob + 9);
-  ctx.rotate(p.lean);
-  ctx.scale(p.sx, p.sy);
-  ctx.translate(0, -feet);
-  ctx.rotate(p.roll);
+  posed(ctx, p, x + 6, y + 9);
   ctx.fillStyle = "rgb(0 0 0 / 0.3)";
   ctx.fillRect(-20, -20, 40, 40);
   ctx.restore();
   ctx.save();
-  ctx.translate(lerp(p.px, p.x, alpha) + shiver, lerp(p.py, p.y, alpha) + feet - p.bob);
-  ctx.rotate(p.lean);
-  ctx.scale(p.sx, p.sy);
-  ctx.translate(0, -feet);
-  ctx.rotate(p.roll);
+  posed(ctx, p, x + shiver, y);
   ctx.globalAlpha = dim ? 0.45 : 1;
   // Turned over in the air, its edge is still on the side away from where it is going.
-  const [c, s] = [Math.cos(p.roll + p.lean), Math.sin(p.roll + p.lean)];
-  const pose: Pose = {
-    curlX: p.curlX,
-    curlY: p.curlY,
-    tipX: p.tipX * c + p.tipY * s,
-    tipY: p.tipY * c - p.tipX * s,
-    ear: p.ear,
+  const [c, s] = [Math.cos(pose.roll + pose.lean), Math.sin(pose.roll + pose.lean)];
+  const bend: Bend = {
+    curlX: pose.curlX,
+    curlY: pose.curlY,
+    tipX: pose.tipX * c + pose.tipY * s,
+    tipY: pose.tipY * c - pose.tipX * s,
+    ear: pose.ear,
     face: p.face,
   };
   ctx.fillStyle = css(mix(th.field, th.wall, 0.4), 0.9);
   ctx.beginPath();
   ctx.rect(-24, -24, 48, 48);
-  ctx.rect(-23 + pose.tipX, -23 + pose.tipY, 46, 46);
+  ctx.rect(-23 + bend.tipX, -23 + bend.tipY, 46, 46);
   ctx.fill();
-  square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40, pose);
-  if (p.wince > 0) squeezed(ctx, -p.curlX * 0.35, -p.curlY * 0.35);
-  else eyes(ctx, -p.curlX * 0.35, -p.curlY * 0.35, 1, p.lookX, p.lookY, p.open, INK);
+  square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40, bend);
+  const [ex, ey] = [-pose.curlX * 0.35, -pose.curlY * 0.35];
+  if (pose.wince > 0) squeezed(ctx, ex, ey);
+  else eyes(ctx, ex, ey, 1, pose.lookX, pose.lookY, pose.open, INK);
   ctx.restore();
+}
+
+/** To where it is, pulled and turned however it is. On the ground it is squashed from its feet. */
+function posed(ctx: Ctx, { pose, ground }: Player, x: number, y: number): void {
+  const feet = ground ? 20 : 0;
+  ctx.translate(x, y + feet - pose.bob);
+  ctx.rotate(pose.lean);
+  ctx.scale(pose.sx, pose.sy);
+  ctx.translate(0, -feet);
+  ctx.rotate(pose.roll);
 }
 
 /** One bone crescent, sweeping. Alternate swings alternate direction, and it grows with the melody. */
 export function slash(ctx: Ctx, g: Game, alpha: number): void {
   const { player: p } = g;
-  const s = p.swing;
+  const s = p.blade.swing;
   if (!s) return;
   const t = clamp((s.t + alpha / 60) / 0.17);
   if (t >= 1) return;
@@ -246,7 +251,7 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   const tail = base + way * lerp(from, to, clamp(t * 1.5 - 0.5) ** 1.5);
   const power = g.melody.shown / g.melody.ward.n;
   const r = 98 + power * 14;
-  const blade = (color: RGB, thick: number, reach: number) => {
+  const crescent = (color: RGB, thick: number, reach: number) => {
     ctx.fillStyle = css(color);
     ctx.beginPath();
     const steps = 16;
@@ -268,7 +273,7 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   };
   ctx.save();
   ctx.translate(lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
-  if (power > 0) blade(mix(g.backdrop.theme.lit, g.melody.ward.hue, power), 44 + power * 16, r + 5);
-  blade(g.backdrop.theme.text, 34 + power * 8, r);
+  if (power > 0) crescent(mix(g.backdrop.theme.lit, g.melody.ward.hue, power), 44 + power * 16, r + 5);
+  crescent(g.backdrop.theme.text, 34 + power * 8, r);
   ctx.restore();
 }

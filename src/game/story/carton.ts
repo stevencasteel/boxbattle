@@ -4,7 +4,7 @@ import { FLOOR, PLAYER } from "@/game/tuning";
 
 /**
  * Six squares, laid out as a cross and folded up. This is only how far along that is, and who is in it: the
- * order of things is in scenes.ts.
+ * order of things is in scenes/afterwards.ts.
  */
 
 /** One of the six, on its way to its place, and then opening out flat. */
@@ -161,7 +161,7 @@ export function climbOut(g: Game): void {
   p.place(...carton.mouth);
   p.vy = -PLAYER.jump * 0.8;
   p.vx = 260 * (p.face = g.input.x || 1);
-  p.squash(0.75, 1.3);
+  p.pose.squash(0.75, 1.3);
   audio.player.jump(false);
   g.dust(carton.x, FLOOR - 90, 4);
 }

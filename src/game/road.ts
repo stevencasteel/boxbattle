@@ -3,12 +3,15 @@ import { DT } from "@/engine/time";
 import { orb, point } from "@/game/court/shots";
 import { LAYER, SHED } from "@/game/king/transformation";
 import { uncover } from "@/game/story/core";
-import { asleep, corner, ending } from "@/game/story/scenes";
+import { nextCorner } from "@/game/story/scenes/corner";
+import { asleep, ending } from "@/game/story/scenes/ending";
 import { WORDMARK } from "@/game/story/wordmark";
 import { ON_THE_ROAD, ROAD_AGAIN } from "@/game/story/words";
-import { OPEN_FLOOR } from "@/game/world/arena";
+import { OPEN_FLOOR } from "@/game/world/ground";
 import { FIGHTS } from "@/game/world/fights";
-import { ROADS, tally, type Lock, type RoadPlan, type Stream } from "@/game/world/roads";
+import type { Lock, RoadPlan, Stream } from "@/game/world/roads/plan";
+import { ROADS } from "@/game/world/roads/roads";
+import { tally } from "@/game/world/roads/stretches";
 import { rack } from "@/game/world/wards";
 import type { Game } from "./game";
 import { RED } from "./palette";
@@ -66,7 +69,7 @@ export class Road {
       const rest = plan.rests[this.leg];
       if (rest && (p.ground?.id === `rest${this.leg}` || ahead(rest) < -240)) this.reach();
       for (const s of plan.streams ?? []) {
-        const t = arena.t + s.ph;
+        const t = arena.t + s.phase;
         if (s.leg === this.leg && ahead(s) > 230 && Math.floor(t / s.every) !== Math.floor((t - DT) / s.every)) this.drop(s, 0);
       }
     }
@@ -101,7 +104,7 @@ export class Road {
     for (const s of plan.streams ?? []) {
       if (s.leg !== leg) continue;
       const far = Math.abs(s.vx ? (s.x - home!.x - home!.w / 2 - 50) / s.vx : (home!.y - s.y) / s.vy);
-      for (let t = (arena.t + s.ph) % s.every; t < far; t += s.every) this.drop(s, t);
+      for (let t = (arena.t + s.phase) % s.every; t < far; t += s.every) this.drop(s, t);
     }
     plan.shed?.slice(0, this.shed).forEach((q, i) => shots.push({ ...point(q.x, q.y, 0, 0, i, "loose"), age: 0.2 }));
   }
@@ -169,7 +172,7 @@ export class Road {
     g.bounds.corner(side < 2);
     g.shots.length = 0;
     g.workshop.clear();
-    if (side < 2) g.play("turn", corner(g));
+    if (side < 2) g.play("turn", nextCorner(g));
     else if (side === 2) g.play("ending", ending(g));
     else g.play(g.scene, asleep(g));
   }

@@ -1,0 +1,69 @@
+import { sleeper } from "@/art/king/core";
+import { ink, inkOver } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
+import type { Game } from "@/game/game";
+import { INK, RED, css, mix } from "@/game/palette";
+import { save } from "@/game/save";
+import { traceLetter } from "@/game/story/wordmark";
+import type { Bell } from "@/game/world/bells/bell";
+
+/** A letter of the title, which rings like a bell and stands on the ground. */
+
+export function letter(ctx: Ctx, g: Game, b: Bell): void {
+  const { theme: th } = g.backdrop;
+  ctx.save();
+  ctx.translate(b.x, b.y - b.lift + b.h / 2);
+  ctx.rotate(b.a);
+  // Falling letters stretch; landed ones squash from the foot up.
+  const fall = b.lift > 0 ? Math.min(0.22, -b.liftV / 9000) : 0;
+  ctx.scale(1 + b.sq * 0.8 - fall * 0.6, 1 - b.sq + fall);
+  ctx.translate(0, -b.h / 2);
+  const shape = (dx: number, dy: number) => {
+    ctx.beginPath();
+    traceLetter(ctx, b.letter!, -b.w / 2 + dx, -b.h / 2 + dy, b.w);
+  };
+  shape(b.w * 0.045, b.w * 0.07);
+  ctx.fillStyle = css(mix(th.slab, INK, 0.2), 0.36);
+  ctx.fill("evenodd");
+  shape(0, 0);
+  // Yours for as long as its pipe is.
+  const mine = b.marks.length ? g.instruments.now.glow[b.marks[0]] : 0;
+  ctx.fillStyle = css(mix(INK, th.lit, b.falling ? 0 : Math.max(b.ring, mine)));
+  ctx.fill("evenodd");
+  // Pulled off a wooden block that has seen a lot of use.
+  ctx.save();
+  ctx.clip("evenodd");
+  ctx.beginPath();
+  ctx.rect(-b.w, -b.h, b.w * 2, b.h * 2);
+  inkOver(ctx, "bare", 0.3);
+  inkOver(ctx, "gleam", 0.12);
+  ctx.restore();
+  if (b.letter === "O" && b.w > 100 && !b.falling) inmate(ctx, g, b);
+  ctx.restore();
+}
+
+/** The O has somebody in it. */
+function inmate(ctx: Ctx, g: Game, b: Bell): void {
+  const { theme: th } = g.backdrop;
+  const c = b.w * 0.34;
+  ctx.beginPath();
+  ctx.rect(-c / 2, -c / 2, c, c);
+  ink(ctx, mix(th.field, th.slab, 0.14), 0.12);
+  ctx.fillStyle = css(INK, 0.16);
+  ctx.fillRect(-c / 2, -c / 2, c, c * 0.09);
+  ctx.fillRect(-c / 2, -c / 2, c * 0.07, c);
+  // The more it is awake the more it fills the place, and the redder that gets.
+  const throb = g.sleeper.stir * Math.max(0, 1 - (g.time - g.sleeper.throbbed) / 0.5);
+  if (g.sleeper.stir) {
+    ctx.fillStyle = css(RED, 0.16 * g.sleeper.stir + 0.3 * throb);
+    ctx.fillRect(-c / 2, -c / 2, c, c);
+  }
+  sleeper(
+    ctx,
+    c * (1 + 0.3 * g.sleeper.stir + 0.25 * throb),
+    g.sleeper.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1),
+    g.player.x - b.x,
+    g.player.y - b.y,
+    save.wins > 0
+  );
+}

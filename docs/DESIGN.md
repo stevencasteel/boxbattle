@@ -353,12 +353,14 @@ src/game/duel.ts       you and him: what he has left, and what happens when a pi
 src/game/road.ts       the way from one corner to the next, while you are on it
 src/game/falls.ts      coming apart, being put back, and what you are let off
 src/game/speech.ts     his words, and where on the screen there is room for them
-src/game/player/       movement, striking, edges, and the buttons
+src/game/player/       what the buttons do and what being struck does, what stops you, the blade, the dash, and how you look doing it
 src/game/bells/        ringing something: the swing, the tune, the lights that fly, and what lights up behind you
 src/game/king/         his body, face and mind, how he moves, his shield, how he manages in each fight, and what he does on the road
 src/game/king/attacks/ each of his attacks, a file apiece, and the list of them
 src/game/court/        whoever he sends, whatever he throws, and what he folds
-src/game/world/        the six fights and the four roads, and the ground, bells, thorns, saws and strings they are made of
+src/game/world/        the six fights, the four roads (roads/) and what they are made of: ground, thorns, saws, bells (bells/) and hazards
+                       (hazards/, one file and one line in the list to a kind; the same in art/world/). How often anything
+                       comes round is in timing.ts
 src/game/story/        the scenes from title to last word, everything he says, and what becomes of everybody
 src/art/               ink, scenery and cutouts, the things that light up, the stage, and everybody on it
 src/app/               the page round it: options, credits, results, touch, source viewer, and ways in for testing

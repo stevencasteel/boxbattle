@@ -127,7 +127,7 @@ export class Companions {
     if (!this.n) return;
 
     this.side += (-p.face - this.side) * Math.min(1, 11 * dt);
-    const [x, y] = [p.x + this.side * 19, p.y - 7 - p.bob];
+    const [x, y] = [p.x + this.side * 19, p.y - 7 - p.pose.bob];
     if (p.dead) this.back = 0;
     else if (!this.slack) {
       // They wait where you were, and then they come and find you.

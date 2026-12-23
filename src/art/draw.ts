@@ -1,12 +1,12 @@
 /** One whole frame, from the sky forward. This is the order everything goes on in; what each thing looks like is elsewhere. */
 
-import { faces } from "@/art/characters/companions";
-import { kin } from "@/art/characters/freed";
-import { hypercube } from "@/art/characters/hypercube";
-import { foe } from "@/art/characters/minions";
+import { companions } from "@/art/characters/companions";
+import { freed } from "@/art/characters/freed";
+import { minions } from "@/art/characters/minions/minions";
 import { player, slash } from "@/art/characters/player";
 import { points, shots } from "@/art/characters/shots";
-import { solids, soon } from "@/art/characters/solids";
+import { hypercube } from "@/art/characters/solids/hypercube";
+import { solidLanes, solids } from "@/art/characters/solids/solids";
 import { core } from "@/art/king/core";
 import { king } from "@/art/king/king";
 import { shield } from "@/art/king/shield";
@@ -21,10 +21,12 @@ import type { Ctx } from "@/art/paper/pen";
 import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
 import { fitPrints, printAhead } from "@/art/scenery/prints";
-import { bells } from "@/art/world/bells";
+import { bells } from "@/art/world/bells/bells";
 import { effects, lights, streaks } from "@/art/world/effects";
-import { hazards, spikes, thorns, wheels } from "@/art/world/hazards";
+import { hazards } from "@/art/world/hazards/hazards";
 import { slabs, trail } from "@/art/world/ledges";
+import { saws } from "@/art/world/saws";
+import { spikes, thorns } from "@/art/world/thorns";
 import type { View } from "@/art/world/view";
 import { pipesOfWar, thread, warnings, whirl, wound } from "@/art/world/warnings";
 import { lerp } from "@/engine/math";
@@ -68,7 +70,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   ctx.translate(-cx, -cy);
   const view: View = { x0: cx, y0: cy, x1: cx + SIZE, y1: cy + SIZE };
   warnings(ctx, g);
-  soon(ctx, g);
+  solidLanes(ctx, g);
   // On the road he is a long way off, and running.
   const away = g.king.here && g.scene !== "turn" && !!g.road;
   if (away) {
@@ -78,12 +80,12 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   spikes(ctx, g, view);
   slabs(ctx, g, view);
   thorns(ctx, g, view);
-  wheels(ctx, g, view, alpha);
-  hazards(ctx, g, view, alpha);
+  saws(ctx, g, view, alpha);
+  hazards(ctx, g, view);
   bells(ctx, g, view);
   if (g.road && g.road.slips > 1) trail(ctx, g, view);
   solids(ctx, g, alpha);
-  for (const f of g.court.minions) foe(ctx, g, f, alpha);
+  minions(ctx, g, alpha);
   // His shots come out from under him.
   shots(ctx, g, alpha);
   if (g.king.here && !away) {
@@ -95,8 +97,8 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     hypercube(ctx, g, alpha);
   }
   if (!away) changes(ctx, g, alpha);
-  kin(ctx, g, alpha);
-  faces(ctx, g, alpha);
+  freed(ctx, g, alpha);
+  companions(ctx, g);
   if (g.core) core(ctx, g, alpha);
   points(ctx, g, alpha);
   streaks(ctx, g);

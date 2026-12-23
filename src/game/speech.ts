@@ -98,7 +98,7 @@ export class Speech {
     const things = [
       round(p.x, p.y, 60),
       ...arena.bells.filter((b) => !b.going).map((b) => (b.to ? round(b.to[0], b.to[1], 36) : round(b.x, b.y, 36))),
-      ...arena.wheels.map((q) => round(q.x, q.y, q.r + 20)),
+      ...arena.saws.map((q) => round(q.x, q.y, q.r + 20)),
       ...arena.thorns.map((t) => ({ x: t.x + t.w / 2, y: t.y + t.h / 2, w: t.w / 2, h: t.h / 2 })),
       // He will be about, up there, behind his shield.
       ...(road
@@ -136,7 +136,7 @@ export class Speech {
     const busy =
       g.shield.exposed ||
       g.duel.snapped < 2 ||
-      g.solids.grand.on ||
+      g.solids.hypercube.on ||
       king.warning ||
       king.pipes.length ||
       this.word ||

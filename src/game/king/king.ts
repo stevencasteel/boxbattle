@@ -154,7 +154,7 @@ export class King {
   /** Getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
     const { shield, solids } = this.g;
-    return this.winded || shield.lesson || this.movement.darting || solids.grand.on || (shield.exposed && this.drifting);
+    return this.winded || shield.lesson || this.movement.darting || solids.hypercube.on || (shield.exposed && this.drifting);
   }
 
   /** Is a sounding pipe over this stretch of x? */
