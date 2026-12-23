@@ -35,9 +35,9 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
 
   const cx = lerp(g.cam.px, g.cam.x, alpha);
   const cy = lerp(g.cam.py, g.cam.y, alpha);
-  const look: Look = { cx, cy, ox: g.gone.x, oy: g.gone.y, time: g.time, sx, sy };
+  const look = looking(g, cx, cy, sx, sy);
   // Nothing is clipped to the window. The wall goes on last, over whatever sticks out.
-  through(ctx, g, (th) => room(ctx, g, th, look));
+  through(ctx, g, (th) => room(ctx, g, th, from(g, th, look)));
   // The flash is behind everyone: the world whites out and the figures stay sharp against it.
   if (fx.flash > 0) {
     ctx.fillStyle = css(theme.text, Math.min(1, fx.flash * 1.4));
@@ -79,8 +79,10 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   ctx.restore();
   flyers(ctx, g);
   through(ctx, g, (th) => {
-    drawSheet(ctx, th, "front", look);
-    hanging(ctx, g, th, "front", look);
+    const v = from(g, th, look);
+    drawSheet(ctx, th, "front", v);
+    hanging(ctx, g, th, "front", v);
+    drawSheet(ctx, th, "close", v);
   });
   motes(ctx, g, cx + look.ox, cy + look.oy, true);
   if (g.word && g.road) word(ctx, g);
@@ -89,6 +91,22 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
 
   if (g.scene !== "title") hud(ctx, g);
 }
+
+/** Where you are in the room, a little behind where you really are. */
+let leanX = 0;
+let leanY = 0;
+let since = 0;
+/** What the scenery needs to know. */
+function looking(g: Game, cx: number, cy: number, sx: number, sy: number): Look {
+  const { player: p, road, time } = g;
+  const k = 1 - Math.exp(-4 * clamp(time - since));
+  since = time;
+  leanX += ((road ? 0 : (p.x - 500) / 460) - leanX) * k;
+  leanY += ((road ? 0 : (p.y - 600) / 460) - leanY) * k;
+  const long = road ? road.path.long * (road.path.dx + road.path.dy) : 0;
+  return { cx, cy, ox: g.gone.x, oy: g.gone.y, time, sx, sy, nx: leanX, ny: leanY, up: g.staged, leaving: false, long };
+}
+const from = (g: Game, th: Theme, v: Look): Look => (g.wipe?.from === th ? { ...v, leaving: true } : v);
 
 /** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
 function through(ctx: Ctx, g: Game, paint: (th: Theme) => void): void {
@@ -136,6 +154,7 @@ function room(ctx: Ctx, g: Game, th: Theme, look: Look): void {
   ctx.translate(-look.sx, -look.sy);
   drawSky(ctx, th, g.sun);
   ctx.restore();
+  drawSheet(ctx, th, "deep", look);
   drawSheet(ctx, th, "far", look);
   hanging(ctx, g, th, "far", look);
   organs(ctx, g, th, look, true);
