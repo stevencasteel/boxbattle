@@ -8,7 +8,7 @@ import type { Bar } from "./harmony";
 import { letGo } from "./instruments/cue";
 import type { Mixer } from "./mixer";
 import { play, type Step } from "./arrangement";
-import { barLength, type Section, type Zone } from "./notation";
+import { barLength, cycleLength, type Section, type Zone } from "./notation";
 import { SCORE, climb, type Mood } from "./score";
 
 class Band {
@@ -100,6 +100,21 @@ class Band {
     const t = this.mixer?.now ?? null;
     if (t === null || !this.playing) return null;
     return Math.floor((this.step - (this.nextStep - t) / this.sixteenth) / SCORE[this.mood].foot);
+  }
+
+  /** Where in his cycle the music is, from 0 up to 1, smoothly. Null when nobody can hear it. */
+  get cycle(): number | null {
+    const t = this.mixer?.now ?? null;
+    if (t === null || !this.playing) return null;
+    const long = cycleLength(SCORE[this.mood]);
+    const at = (this.step - this.from - (this.nextStep - t) / this.sixteenth) / long;
+    return at - Math.floor(at);
+  }
+
+  /** How many even beats he counts to a cycle here. You always have four. */
+  get corners(): 4 | 5 | 7 | 11 {
+    const zone = SCORE[this.mood];
+    return (cycleLength(zone) / zone.foot) as 4 | 5 | 7 | 11;
   }
 
   /** Seconds to the next steady beat that is at least `least` away. With no band, whenever suits you. */

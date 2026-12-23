@@ -84,3 +84,11 @@ export interface Zone {
 
 /** How long a bar of it is, in sixteenths. */
 export const barLength = (zone: Zone): number => zone.groups.reduce((a, b) => a + b, 0);
+
+/** How long it is before the bar and the steady beat start together again, in sixteenths: a bar, or two. */
+export function cycleLength(zone: Zone): number {
+  const bar = barLength(zone);
+  let long = bar;
+  while (long % zone.foot) long += bar;
+  return long;
+}
