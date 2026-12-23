@@ -13,12 +13,12 @@ import { King } from "./king";
 import { BLOOD, BONE, RED, THEMES, mix, type RGB, type Theme } from "./palette";
 import { PATHS, tally, type Lock, type Path } from "./path";
 import { Player, type Box, type Dir } from "./player";
-import { persist, save } from "./save";
+import { nextOf, persist, save } from "./save";
 import type { Mood } from "./score";
 import { DT, FAR, FIGHT, FLOOR, L, MAX_NOTES, MERCY_FLOOR, MERCY_HUSH, MERCY_NOTES, MERCY_STEP, MERCY_WHOLE, PHASES, PLAYER, PHRASE, R, REST, SIZE, SPIKE_Y, SUN, T } from "./tuning";
 import { LEFT, NUMBER, PETALS, perNote, rack, spots, ward, type Ward } from "./ward";
 import { WORDMARK } from "./render/wordmark";
-import { AFTER_FALL, AGAIN, ARRIVES, FOUR, HAD_FOUR, HUSH, LISTENS, NOW, ON_THE_ROAD, RETURNS, RULE, SO_IT_ENDS, WALK } from "./words";
+import { AFTER_FALL, AGAIN, ARRIVES, FOUR, HAD_FOUR, HUSH, LISTENS, MUTTERS, NOW, ON_THE_ROAD, RETURNS, ROAD_AGAIN, RULE, SO_IT_ENDS, WALK, type Mutter } from "./words";
 
 /** `turn` is everything between a phrase and whatever comes after it: he is talking, you can't be hurt. */
 export type Scene = "title" | "intro" | "fight" | "turn" | "path" | "dead" | "ending" | "home" | "done";
@@ -34,12 +34,16 @@ export interface Result {
 
 export interface Word {
   text: string;
+  x: number;
   y: number;
   size: number;
   t: number;
   life: number;
   /** Display lettering for the king's name; otherwise it is speech. */
   title: boolean;
+  /** It is on a strip of paper, on two threads, and this is how far that has swung. */
+  a: number;
+  av: number;
 }
 
 export interface Core {
@@ -165,6 +169,15 @@ export class Game {
   snapped = 99;
   /** Has it been explained yet? */
   private told = 0;
+  /** What he would like to say under his breath, for how long he will go on wanting to, and what he has had his turn at. */
+  private owed: { key: Mutter; t: number } | null = null;
+  private readonly muttered = new Set<Mutter>();
+  /** Seconds since he said anything, and since he muttered. */
+  private silent = 0;
+  private hushed = 99;
+  /** Seconds you have been standing about, and how many of his court he has seen go. */
+  private stood = 0;
+  private seen = 0;
   private quakes: { x: number; t: number; amp: number }[] = [];
   /** Radius of the sun. It is as far away as he is. */
   sun: number = SUN.near;
@@ -409,8 +422,63 @@ export class Game {
     this.fx.burst(x, y, n, this.theme.slab, 200, -Math.PI / 2, 1.3, 500);
   }
 
-  private say(text: string, life = 2.2, size = 54, y = 230, title = false): void {
-    this.word = { text, y, size, t: 0, life, title };
+  private say(text: string, life = 2.2, size = 48, y = 230, title = false): void {
+    this.word = { text, x: 500, y, size, t: 0, life, title, a: 0, av: (Math.random() < 0.5 ? -1 : 1) * 0.35 };
+    if (!title && this.scene !== "ending" && this.scene !== "home") this.findRoom(this.word);
+    this.silent = 0;
+  }
+
+  /** Nothing he says is worth covering a bell for, or a thorn, or you, or himself. Hang it where there is a space. */
+  private findRoom(w: Word): void {
+    const { cam, player: p, king, road, arena } = this;
+    // On a road the window is about to move.
+    const at = road ? this.seeFrom(road.path.rests[road.leg - 1] ?? road.path.from) : cam;
+    const [hw, hh] = [w.text.length * w.size * 0.25 + 36, w.size * 0.75];
+    const round = (x: number, y: number, r: number) => ({ x, y, w: r, h: r });
+    const things = [
+      round(p.x, p.y, 60),
+      ...arena.bells.filter((b) => !b.going).map((b) => (b.to ? round(b.to[0], b.to[1], 36) : round(b.x, b.y, 36))),
+      ...arena.wheels.map((q) => round(q.x, q.y, q.r + 20)),
+      ...arena.thorns.map((t) => ({ x: t.x + t.w / 2, y: t.y + t.h / 2, w: t.w / 2, h: t.h / 2 })),
+      // He will be about, up there, behind his shield.
+      ...(road ? [] : ACTS[Math.min(this.act, ACTS.length - 1)].aloof.map(([x, y]) => round(x, y, king.r * 1.6))),
+    ];
+    const cost = ([x, y]: readonly [number, number]) =>
+      things.reduce((s, q) => s + Math.max(0, hw + q.w - Math.abs(q.x - at.x - x)) * Math.max(0, hh + q.h - Math.abs(q.y - at.y - y)), 0) + Math.abs(y - w.y) * 2 + Math.abs(x - 500);
+    const side = Math.max(0, 440 - hw);
+    const places = [w.y, 104, 160, 330, 430, ...(road ? [540, 640, 800] : [])].flatMap((y) => [0, -side / 2, side / 2, -side, side].map((d) => [500 + d, y] as const));
+    [w.x, w.y] = places.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+  }
+
+  /** Something small, if he gets a moment. Anybody may prompt him; he does each of them once at the most in a run. */
+  mutter(key: Mutter, patience = 3): void {
+    if (!this.muttered.has(key) && (this.owed?.t ?? 0) < patience) this.owed = { key, t: patience };
+  }
+
+  /** He only does it with his shield up, nothing planned, and nobody else talking. */
+  private murmur(): void {
+    const { king, player: p, owed } = this;
+    this.silent += DT;
+    this.hushed += DT;
+    if (this.saved > this.seen) this.mutter("turned", 6);
+    this.seen = this.saved;
+    this.stood = this.scene === "fight" && p.ground && Math.abs(p.vx) < 20 ? this.stood + DT : 0;
+    if (this.stood > 5) this.mutter("still");
+    if (!owed) return;
+    owed.t -= DT;
+    if (owed.t <= 0) {
+      this.owed = null;
+      return;
+    }
+    const busy = this.exposed || this.snapped < 2 || king.warning || king.pipes.length || this.word || this.silent < 3 || this.hushed < 9;
+    if (busy || (this.scene !== "fight" && this.scene !== "path") || (!this.act && this.told < 3)) return;
+    this.owed = null;
+    this.muttered.add(owed.key);
+    this.hushed = 0;
+    const n = king.limbs.length;
+    const text = nextOf(owed.key, MUTTERS[owed.key]).replace("{points}", NUMBER[n].toLowerCase()).replace("{less}", NUMBER[n - 1]);
+    const x = this.road ? 500 : Math.max(230, Math.min(770, king.tx));
+    this.word = { text, x, y: 82, size: 30, t: 0, life: 2.4, title: false, a: 0, av: 0.3 };
   }
 
   private setTheme(to: Theme, x: number, y: number): void {
@@ -503,7 +571,14 @@ export class Game {
     for (const q of this.quakes) q.t += DT;
     this.quakes = this.quakes.filter((q) => q.t < 0.8);
     this.sun += (this.sunSize() - this.sun) * (1 - Math.exp(-2.6 * DT));
-    if (this.word && (this.word.t += DT) > this.word.life) this.word = null;
+    if (this.word) {
+      const { word: w } = this;
+      const [blow] = this.air.at(w.x + this.cam.x, w.y + this.cam.y);
+      w.av += (-26 * w.a - 1.6 * w.av - blow * 0.0011) * DT;
+      w.a += w.av * DT;
+      if ((w.t += DT) > w.life) this.word = null;
+    }
+    this.murmur();
     if (this.wipe) {
       this.wipe.r += (500 + this.wipe.r * 3.2) * DT;
       if (this.wipe.r > 1500) this.wipe = null;
@@ -943,6 +1018,7 @@ export class Game {
     this.slow(0.3, 0.26);
     this.clearShots();
     king.stagger(FIGHT.reel);
+    if (this.chain >= w.n) this.mutter("aloft", 25);
     // Something back for your trouble; and all of it, if you are new to this, or have had enough of it already.
     let healed = p.heal();
     while ((!this.act || this.deathsHere >= MERCY_WHOLE) && p.heal()) healed = true;
@@ -1060,6 +1136,7 @@ export class Game {
       fx.ring(s.x, s.y, 30, 260, this.theme.text, 6, 0.5);
       return;
     }
+    this.mutter("returned", 5);
     king.struck(Math.cos(a), Math.sin(a), 5);
     king.stagger();
     fx.shake(12, Math.cos(a), Math.sin(a));
@@ -1284,8 +1361,8 @@ export class Game {
     this.fx.ring(rest.x, rest.y, 20, 200, this.theme.text, 5, 0.5);
     if (p.heal()) audio.heal();
     else audio.tick();
-    const line = ON_THE_ROAD[r.side][r.leg - 1];
-    if (line) this.say(line, 2.3, 50, 215);
+    const line = (save.wins ? ROAD_AGAIN : ON_THE_ROAD)[r.side][r.leg - 1];
+    if (line) this.say(line, 2.3, 38, 88);
   }
 
   /** He falls ahead of you, and comes apart as he goes. */
@@ -1448,6 +1525,9 @@ export class Game {
     this.open = this.shield = this.shields = 0;
     this.raise(EIGHT, "title", true);
     this.snapped = 99;
+    this.owed = null;
+    this.muttered.clear();
+    this.stood = this.seen = 0;
     this.waveN = 0;
     this.rehang = [];
     this.slowT = 0;
@@ -1486,7 +1566,9 @@ export class Game {
   }
 
   private line(corner: number): string {
-    return (save.wins > 0 ? RETURNS : ARRIVES)[corner];
+    if (!save.wins) return ARRIVES[corner];
+    const n = save.wins;
+    return RETURNS[Math.min(n, RETURNS.length) - 1][corner].replace("{n}", NUMBER[n] ?? String(n));
   }
 
   private *intro(x: number, y: number): Script {
@@ -2108,9 +2190,7 @@ export class Game {
     this.kept = Math.min(MERCY_NOTES, this.deathsHere - 1);
     this.open = this.shield = 0;
     this.word = null;
-    const lines = AFTER_FALL[corner];
-    const n = this.deathsHere - 1;
-    this.say(lines[n < lines.length ? n : lines.length - 2 + (n % 2)], 2.1, 46);
+    this.say(nextOf(`fall${corner}`, AFTER_FALL[corner]), 2.1, 46);
     yield* wait(0.1);
     yield* this.shut(false);
     this.engage(2.5);

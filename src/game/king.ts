@@ -76,6 +76,9 @@ const TRIADS = [
   [1, 3, 5],
 ] as const;
 
+/** The ones where he comes at you himself. */
+const CHARGES: ReadonlySet<Move> = new Set<Move>(["swing", "swings", "skip", "skips", "roll", "slam", "lunge", "lunges", "feint"]);
+
 export class King {
   x = 500;
   y = -200;
@@ -115,6 +118,8 @@ export class King {
   lookX = 0;
   lookY = 0;
   private blink = 2;
+  /** Seconds left of looking at what you have behind you, when he thinks you aren't watching. */
+  private glance = 0;
   private wince = 0;
   dizzy = 0;
   awe = 0;
@@ -219,6 +224,7 @@ export class King {
     if (this.dizzy > 0) return;
     if (++this.crowded < [4, 4, 3, 3, 3, 2][this.act] || !this.free || this.pipes.length) return;
     this.crowded = 0;
+    this.g.mutter("drummed", 6);
     this.darting = 0.9;
     const p = this.g.player;
     const far = [...this.haunts].sort((a, b) => Math.abs(b[0] - p.x) - Math.abs(a[0] - p.x))[0];
@@ -480,12 +486,35 @@ export class King {
     this.tilt += (tilt - this.tilt) * k * 0.6;
     this.pupil += (pupil - this.pupil) * k * 0.6;
 
+    // More often, and for longer, the more of them there are.
+    const { on, end } = this.g.faces;
+    this.glance = Math.max(0, this.glance - dt);
+    if (on && !this.glance && this.free && !planning && Math.random() < dt * (0.05 + on * 0.045)) this.glance = 0.5 + on * 0.12;
+    if (planning || this.fury > 0 || this.gloat > 0) this.glance = 0;
+    if (this.glance > 0) {
+      // They are close behind you, so he has to make rather a thing of it.
+      const [ex, ey] = [end[0] - p.x, end[1] - p.y];
+      const e = Math.hypot(ex, ey) || 1;
+      this.stare([dx / d + (1.5 * ex) / e, dy / d + 0.7 + (1.2 * ey) / e], [0.3, 0, 1.12], dt);
+      return;
+    }
+
     const roll = this.dizzy > 0 ? this.g.time * 13 : 0;
     const lx = roll ? Math.cos(roll) : dx / d;
     const ly = roll ? Math.sin(roll) : dy / d;
     // The eye goes first, and the body follows.
     this.lookX += (lx - this.lookX) * Math.min(1, 14 * dt);
     this.lookY += (ly - this.lookY) * Math.min(1, 14 * dt);
+  }
+
+  private stare([x, y]: [number, number], [lid, tilt, pupil]: [number, number, number], dt: number): void {
+    const d = Math.hypot(x, y) || 1;
+    const k = Math.min(1, 10 * dt);
+    this.lookX += (x / d - this.lookX) * k;
+    this.lookY += (y / d - this.lookY) * k;
+    if (this.blink >= 0) this.lid += (lid - this.lid) * k;
+    this.tilt += (tilt - this.tilt) * k;
+    this.pupil += (pupil - this.pupil) * k;
   }
 
   // --- the mind -----------------------------------------------------------------------------------------
@@ -525,7 +554,14 @@ export class King {
       }
       first = false;
       this.last = pick;
-      yield* this.moves[pick]();
+      // How near he ever got.
+      let near = 999;
+      const { player: p } = this.g;
+      for (const s = this.moves[pick](); !s.next().done; ) {
+        near = Math.min(near, Math.hypot(p.x - this.x, p.y - this.y));
+        yield;
+      }
+      if (CHARGES.has(pick) && near > 270) this.g.mutter("missed");
       this.warning = null;
       this.settle();
       yield* this.rest(PHASES[this.phase].rest);
@@ -542,6 +578,7 @@ export class King {
     const [x, y] = open.length ? open[Math.floor(this.g.rand() * open.length)] : spots[1];
     this.tx = x;
     this.ty = y;
+    if (Math.random() < 0.2) this.g.mutter(Math.random() < 0.5 ? "settles" : "shut", 1.2);
     yield* wait(s / this.tempo);
   }
 
@@ -831,6 +868,7 @@ export class King {
     }
     // He can't do much without them.
     this.ty = 420;
+    this.g.mutter("stuck", 4);
     for (let t = 0; t < 2.6 && mine.some((q) => q.alive); t += DT) yield;
   }
 

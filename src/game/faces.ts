@@ -60,7 +60,7 @@ export class Faces {
   win(x: number, y: number): void {
     const { player: p } = this.g;
     if (!this.n++) this.follow(p.x, p.y);
-    this.leaves.push({ x, y, vx: 0, vy: -240, a: 0.4, turn: 0, size: 42, red: 1, t: 0, way: Math.sign(this.g.player.x - x) || 1, his: false });
+    this.leaves.push({ x, y, vx: 420 * (Math.sign(p.x - x) || 1), vy: -330, a: 0.4, turn: 0, size: 46, red: 1, t: 0, way: Math.sign(p.x - x) || 1, his: false });
   }
 
   /** The whole of it somewhere else, at once. */
@@ -77,6 +77,11 @@ export class Faces {
     for (let i = 0; i < 6; i++) this.leaves.push({ x: c.x + (i - 2.5) * 12, y: c.mouth[1] + 40, vx: (i - 2.5) * 130, vy: -520 - (i % 3) * 90, a: i, turn: i, size: 34, red: 0, t: -i * 0.07, way: i % 2 ? 1 : -1, his: true });
     audio.flap(c.x);
     g.air.push(c.x, c.mouth[1], 0, -700, 260);
+  }
+
+  /** The far end of what you are trailing. */
+  get end(): [number, number] {
+    return [this.tail.x[this.on + 1], this.tail.y[this.on + 1]];
   }
 
   /** Off the thread, all of them, and the thread off you. */
@@ -126,15 +131,15 @@ export class Faces {
     q.vy = q.vy * k + (330 - Math.abs(swing) * 170) * dt;
     q.a += (swing * q.way * 0.55 - q.a) * 5 * dt;
     q.turn += (2.2 + 2.6 * Math.abs(swing)) * dt;
-    if (!q.his) q.red = Math.max(0, 1 - q.t / 1.1);
-    const small = q.his ? 34 : q.t < 0.6 ? 42 : q.t < 1.15 ? 21 : 12;
+    if (!q.his) q.red = Math.max(0, 1.25 - q.t / 1.2);
+    const small = q.his ? 34 : q.t < 0.85 ? 46 : q.t < 1.3 ? 23 : 12;
     if (small < q.size - 4 && q.size === Math.round(q.size)) audio.fold(q.x);
     q.size = Math.abs(q.size - small) < 0.5 ? small : q.size + (small - q.size) * Math.min(1, 18 * dt);
 
     const { king } = g;
     const slot = this.on + 2;
     const [tx, ty] = q.his ? [king.x, king.y] : [tail.x[slot], tail.y[slot]];
-    const pull = (q.t - (q.his ? 0.35 : 1.25)) * (q.his ? 16 : 7);
+    const pull = (q.t - (q.his ? 0.35 : 1.4)) * (q.his ? 16 : 7);
     if (pull > 0) {
       const u = 1 - Math.exp(-pull * dt);
       q.vx *= 1 - u;

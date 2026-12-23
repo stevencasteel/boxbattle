@@ -50,6 +50,8 @@ export class Carton {
   /** Squashed by whoever has just landed in it, or on the floor beside it. */
   sq = 0;
   sqV = 0;
+  /** Was somebody standing on the floor, last tick? */
+  private stood = true;
   him = guest(-21);
   you = guest(21);
 
@@ -109,6 +111,10 @@ export class Carton {
   update(dt: number): void {
     if (!this.here) return;
     const { g } = this;
+    // The lid isn't stuck down.
+    const down = !!g.player.ground;
+    if (g.scene === "title" && down && !this.stood && Math.abs(g.player.x - this.x) < 300) this.jog(3);
+    this.stood = down;
     for (const [i, s] of this.sheets.entries()) {
       const was = s.t;
       s.t += dt;

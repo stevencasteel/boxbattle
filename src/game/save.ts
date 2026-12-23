@@ -15,6 +15,8 @@ export interface Save {
   edition: number;
   wins: number;
   bestTime: number | null;
+  /** How far down each of his lists he had got, so that he goes on from there and not from the top. */
+  said: Record<string, number>;
 }
 
 export const DEFAULT_BINDINGS: Bindings = {
@@ -39,6 +41,7 @@ const fresh = (): Save => ({
   edition: EDITION,
   wins: 0,
   bestTime: null,
+  said: {},
 });
 
 function load(): Save {
@@ -61,6 +64,7 @@ function load(): Save {
       edition: EDITION,
       wins: same ? Number(raw.wins) || 0 : 0,
       bestTime: same && typeof raw.bestTime === "number" ? raw.bestTime : null,
+      said: raw.said && typeof raw.said === "object" ? raw.said : {},
     };
   } catch {
     return base;
@@ -68,6 +72,14 @@ function load(): Save {
 }
 
 export const save: Save = load();
+
+/** The next one of these, and it is remembered that it has been. */
+export function nextOf<T>(key: string, lines: readonly T[]): T {
+  const n = Number(save.said[key]) || 0;
+  save.said[key] = n + 1;
+  persist();
+  return lines[n % lines.length];
+}
 
 export function persist(): void {
   try {
