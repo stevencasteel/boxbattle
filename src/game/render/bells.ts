@@ -1,6 +1,6 @@
 import type { Bell, Hat } from "../arena";
 import type { Game } from "../game";
-import { BONE, INK, css, mix, type RGB, type Theme } from "../palette";
+import { BONE, INK, RED, css, mix, type RGB, type Theme } from "../palette";
 import { save } from "../save";
 import { T } from "../tuning";
 import { LEFT, PETALS } from "../ward";
@@ -51,7 +51,13 @@ function letter(ctx: Ctx, g: Game, b: Bell): void {
     ctx.fillStyle = css(INK, 0.16);
     ctx.fillRect(-c / 2, -c / 2, c, c * 0.09);
     ctx.fillRect(-c / 2, -c / 2, c * 0.07, c);
-    sleeper(ctx, c, g.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1), g.player.x - b.x, g.player.y - b.y, save.wins > 0);
+    // The more it is awake the more it fills the place, and the redder that gets.
+    const throb = g.stir * Math.max(0, 1 - (g.time - g.throbbed) / 0.5);
+    if (g.stir) {
+      ctx.fillStyle = css(RED, 0.16 * g.stir + 0.3 * throb);
+      ctx.fillRect(-c / 2, -c / 2, c, c);
+    }
+    sleeper(ctx, c * (1 + 0.3 * g.stir + 0.25 * throb), g.eye * (Math.sin(g.time * 0.9) > 0.985 ? 0.1 : 1), g.player.x - b.x, g.player.y - b.y, save.wins > 0);
   }
   ctx.restore();
 }
@@ -144,9 +150,11 @@ interface Coat {
   mark: RGB | null;
   rim: RGB | null;
   full: number;
+  /** And how much of its light has gone. */
+  ebb: number;
 }
 
-function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full }: Coat): void {
+function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full, ebb }: Coat): void {
   const { theme: th } = g;
   const day = isDay(th);
   const low = day ? BONE : INK;
@@ -195,6 +203,16 @@ function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full }:
     ctx.fillStyle = css(low, 0.17);
     ctx.fill();
   }
+  if (ebb > 0) {
+    ctx.save();
+    dome(ctx, k);
+    ctx.clip();
+    ctx.fillStyle = css(mix(th.field, th.text, 0.12));
+    ctx.fillRect(-30 * k, -26 * k, 60 * k, 47 * k * ebb);
+    ctx.fillStyle = css(BONE, 0.85);
+    ctx.fillRect(-30 * k, (-27 + 47 * ebb) * k, 60 * k, 2.4 * k);
+    ctx.restore();
+  }
   ctx.strokeStyle = css(low, full < 1 ? 0.2 : 0.3);
   ctx.lineWidth = 1.8;
   ctx.beginPath();
@@ -220,6 +238,23 @@ function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full }:
   ctx.lineWidth = 3;
   disc(ctx, 0, -27.5 * k, 4 * k);
   ctx.stroke();
+}
+
+/** The light catching the shoulder of it, for a moment. */
+function glint(ctx: Ctx, t: number): void {
+  const r = 52 * Math.sin(t * Math.PI);
+  ctx.save();
+  ctx.translate(-9, -13);
+  halo(ctx, 0, 0, r * 2, BONE, 0.6);
+  ctx.rotate((1 - t) * 0.9);
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const [a, d] = [(i / 8) * TAU, i % 2 ? r * 0.17 : r * (i % 4 ? 0.7 : 1)];
+    ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+  }
+  ctx.fillStyle = css(BONE);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** A hat, folded out of a sheet of paper the way everybody knows how. It sits at (0, 0). */
@@ -389,12 +424,15 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
     const counts = !counted && b.marks.length > 0;
     const rung = counts && b.marks.every((i) => g.alight(i));
     const due = counts && !rung && !b.held;
-    const flicker = rung && b.marks.includes(g.waning) ? 0.5 + 0.5 * Math.sin(g.time * 26) : 0;
+    // Standing about lets the light run out of it, from the top down.
+    const ebb = rung && b.marks.includes(g.waning) ? g.drain : 0;
+    // While he is open they are none of them any use, and know it.
+    const idle = g.exposed && b.of === "here" && !b.letter;
     const beat = due ? 0.5 + 0.5 * Math.sin(g.time * 3.4 - b.x * 0.01) : 0;
     // Its turn, and it has begun to wonder whether you know.
     const asks = rung ? 0 : b.tag;
     if (b.beads) halo(ctx, b.x, y, 84 + layers * 26 + b.ring * 60 + beat * 14, LEFT[layers], 0.5 + beat * 0.16);
-    else halo(ctx, b.x, y, 74 + b.ring * 70 + beat * 16 + asks * 34, rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12), (due ? 0.34 + beat * 0.14 + asks * 0.24 : rung ? 0.12 : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
+    else halo(ctx, b.x, y, 74 + b.ring * 70 + beat * 16 + asks * 34, rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12), (idle ? 0 : due ? 0.34 + beat * 0.14 + asks * 0.24 : rung ? 0.24 * (1 - ebb) : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
 
     // The thread. A bell that swings pulls it over; any other only shivers it.
     const from = b.sway ? b.home.x : b.x;
@@ -431,15 +469,18 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
       petals(ctx, i, g.time * (i % 2 ? 0.5 : -0.36) + i, b.ring, 1 - full, th);
       ctx.restore();
     }
-    const marked = counts && !b.rail && (b.of !== "road" || !b.count);
-    const color = b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(mix(th.field, hue, 0.5), BONE, flicker * 0.7) : th.text;
+    const marked = (counts || idle) && !b.rail && (b.of !== "road" || !b.count);
+    const dull = mix(th.field, th.text, 0.26);
+    const color = idle ? dull : b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(th.field, hue, 0.5) : th.text;
     body(ctx, g, b, k, {
       color,
-      mark: !marked ? null : rung ? mix(hue, BONE, 0.35 + b.ring * 0.4) : mix(th.field, hue, day ? 0.6 : 0.3),
-      rim: rung ? hue : null,
+      mark: !marked ? null : idle ? mix(dull, th.field, 0.45) : rung ? mix(mix(hue, BONE, 0.35 + b.ring * 0.4), th.field, ebb * 0.7) : mix(th.field, hue, day ? 0.6 : 0.3),
+      rim: rung ? mix(hue, th.field, ebb * 0.7) : null,
       full,
+      ebb,
     });
     if (b.held) bound(ctx, th);
+    if (b.glint > 0) glint(ctx, b.glint);
     if (b.nth) tag(ctx, b, hue, rung, b.clap * 0.8);
     if (b.hat?.on) {
       ctx.translate(0, -17 - (1 - easeOut(b.hat.down)) * (y - b.hook));

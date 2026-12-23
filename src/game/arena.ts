@@ -144,6 +144,11 @@ export interface Bell {
   tag: number;
   /** Seconds left of shaking its head. */
   no: number;
+  /** Catching the light, 1 to 0: somebody has hit the thing this would have opened. */
+  glint: number;
+  /** How far it is to be drawn up out of the way, and how far it has been. */
+  up: number;
+  drawn: number;
   /** How fast it is being taken along; how far that has tipped it on its thread, a little behind whatever the thread does; and its clapper, a little behind that. */
   pull: number;
   tip: number;
@@ -209,6 +214,9 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   nth: 0,
   tag: 0,
   no: 0,
+  glint: 0,
+  up: 0,
+  drawn: 0,
   pull: 0,
   tip: 0,
   tipV: 0,
@@ -233,6 +241,7 @@ function dress(b: Bell, h: Hung): void {
   b.nth = h.nth ?? 0;
   b.tag = 0;
   b.beads = b.count = h.hits ?? 0;
+  b.up = b.drawn = 0;
 }
 
 function hung(h: Hung, born: number, ox = 0, oy = 0): Bell {
@@ -700,12 +709,19 @@ this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
           b.to = null;
         }
       }
+      if (!b.to && b.up !== b.drawn) {
+        const d = Math.abs(b.up - b.drawn) < 0.2 ? b.up - b.drawn : (b.up - b.drawn) * (1 - Math.exp(-7 * dt));
+        b.drawn += d;
+        b.y -= d;
+        b.home.y -= d;
+      }
       if (b.sway) this.carry(b, dt);
       if (b.hat) this.wear(b, b.hat, dt);
       const stiff = b.letter ? 260 : 26;
       b.av += (-stiff * b.a - (b.letter ? 11 : 1.5) * b.av) * dt;
       b.a += b.av * dt;
       b.no = Math.max(0, b.no - dt);
+      b.glint = Math.max(0, b.glint - dt * 1.5);
       if (!b.letter) {
         // The thread goes, and then the bell, and then what is inside it.
         const jerk = (b.x - wasX) / dt - b.pull;

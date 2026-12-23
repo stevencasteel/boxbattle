@@ -17,13 +17,22 @@ Everything in the game is there because it serves that sentence. If something ne
 
 ## Shut, and open
 
-He has a shield. It is a ring of plates, and there is a bell to every plate, and a shape in the scene behind you to every bell. Ring the bell, the shape lights up, the plate comes off. That is the whole rule, and there is nothing to count: the bells you still need are the bright ones, each with its own shape cut into it.
+He has a shield. It is a ring of plates, and there is a bell to every plate, and a shape in the scene behind you to every bell. Ring the bell, its light flies to the plate and knocks it off, and the shape lights up. That is the whole rule, and there is nothing to count: the bells you still need are the bright ones, each with its own shape cut into it.
 
 Everything else will hold you up, and that is all it does for you. Bells are the only things with a tune in them, so what you hear is how far you have got. There is always somewhere to go, and getting there without touching the floor is the game.
 
 When the last one goes he is on his heels, and for ten seconds in the first fight, down to about seven and a half in the last, he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points four times. Bumping into him is free then, unless he is coming at you. Then it grows back.
 
-Each shield brings its own bells. The ones already hanging slide to their new places, more come down or some go up, and it is never the same number twice running, nor the same thing that fills up:
+**Nothing is explained in words.** Bell, plate and king always move as one cause and effect, and nothing else moves just then.
+
+- The first time you meet him he has one plate, tied by a cord to one bell, and that hangs right in your way. He doesn't attack. Ring it, and the cord has the plate off him. A retry, or a second run, goes straight to the ordinary shields.
+- Hit the shield, in any fight, and it only clanks; every bell that would have done something shivers and catches the light. Of a tune, only the next.
+- When a plate goes he flinches, and looks at the next bell.
+- With his shield gone the room dims, the bells go grey and draw up a little, and he is the only bright thing in it. In the first fight he sinks to about your height, and the very first time the clock waits for you to hit him (for up to fourteen seconds).
+- In the first fight the plates lie where they fell. They rattle, and slide back to him one at a time, and each brings its bell down again. That is the clock. After that it is the same thing in little, on a dashed ring.
+- If you let him close, he closes the same shield. Only losing a bar brings a different one.
+
+A new shield brings its own bells. The ones already hanging slide to their new places, more come down or some go up, and it is never the same number twice running, nor the same thing that fills up:
 
 **A bell keeps its note.** Whatever it said the first time is what it says from then on, however often you come back to it.
 
@@ -40,7 +49,7 @@ Each shield brings its own bells. The ones already hanging slide to their new pl
 
 One new thing to a fight, and the first time it is shown there are plain bells beside it. **A bell that won't ring yet still holds you up**, as high as any other, and always shows you why: the hat rattles, the crane says something rude, the right one in the tune puts its hand up. So getting it wrong costs you a moment and never a fall.
 
-In the first fight a bell stays rung for good. After that they fall quiet while you stand about, the last one first, after a second or two; each fight is a little less patient than the one before. In the air they never do.
+In the first fight a bell stays rung for good. After that they fall quiet while you stand about, the last one first: you can see the light run out of it, and its plate come creeping back. Leave the ground and both recover, in a third of a second. Each fight is a little less patient than the one before; the very first time is very slow, and waits for him to stop whatever he is doing.
 
 The plates on him, the marks on the bells and the shapes behind you are all one shape and one colour. The same light is the clock while he is open: the pieces go out one by one. His health is in two bars, or three in the last fight, and one bar is the most you can take while he is open.
 
@@ -122,14 +131,14 @@ Aphelion has five points, then seven, then eleven, and is vain about it. An aphe
 - He isn't made of points. He is made of squares, taped over one another at angles, and each fight tears one loose. You can see the tape, and there is more of it every time.
 - There are six fights, so there are **six squares**. They follow you about on a thread, get in the way of nothing, and he looks round at them more the more there are.
 - Losing a fight stops him mid-attack. *I know that song.* *Don't play that here.* *How does it end?*
-- Each time you fall he says one line. In order, they stop being taunts.
+- The first time you fall in a fight, and every third time after that, he says one line. In order, they stop being taunts.
 - When he falls, his points drop off one by one, and each one lets some of the light back in. What is left is a square your size with your eyes.
 - You walk him home. He has things to say on the way, and gets smaller words for them.
 - The game ends where it began. He hops up into the O of the title, which was always his, and it is the title again.
 - And then the six squares lie down in a cross, and fold up into a box. It is big enough for two. That is all the name of the game ever meant. (The ending itself hasn't changed by a word or a moment. This comes after it, and can be skipped once you have seen it.)
 - After that, the thing in the O of the title has a face, and he greets you as someone he has met. *Once more, then?* He keeps count of how often, and says something else each time.
 
-Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he keeps out from behind it, and if you come its way it is pulled up until you have gone. Now and then, with nothing planned, he mutters: when he misses, when you stand too long, when a square changes sides. Never twice in a run, and never while you need to be looking at something else. Every line is in [words.ts](../src/game/words.ts).
+Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he keeps out from behind it, and if you come its way it is pulled up until you have gone. He never says what to do. Now and then, with nothing planned, he mutters: when he misses, when you stand too long. There are six of those, never twice in a run, and none after the third fight: by then his saying nothing is worse. Every line is in [words.ts](../src/game/words.ts).
 
 ## His attacks
 

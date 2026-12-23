@@ -217,12 +217,14 @@ export class King {
   /** Behind a shield he keeps out of the way of the bells. Without one he has to come down. */
   get haunts(): readonly At[] {
     const { spots, aloof } = ACTS[this.act];
+    const { lesson, post } = this.g;
+    if (lesson) return [this.g.exposed ? [post[0], spots[1][1]] : post];
     return this.g.exposed ? spots : aloof;
   }
 
   /** Getting away from you, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
-    return this.darting > 0 || (this.g.exposed && this.free);
+    return this.darting > 0 || this.g.lesson || (this.g.exposed && this.free);
   }
 
   /** Left alone for a moment. */
@@ -253,13 +255,27 @@ export class King {
     this.crowded = 0;
     this.script = this.then(function* (k) {
       // Low enough to get at.
-      k.ty = Math.min(620, Math.max(k.ty, 480));
+      k.ty = k.act ? Math.min(620, Math.max(k.ty, 480)) : 795;
+      if (!k.act) k.slump();
       for (let t = 0; t < s; t += DT) {
         k.spinV *= 0.965;
         yield;
       }
     });
   }
+
+  /** All the air has gone out of him. */
+  slump(): void {
+    this.axis = Math.PI / 2;
+    this.stTo = -0.2;
+    this.limbTo = 0.82;
+  }
+
+  /** Looking at that instead of you, which gives away what he is afraid of. */
+  heed(at: { x: number; y: number }, s: number): void {
+    this.minding = { at, t: s };
+  }
+  private minding: { at: { x: number; y: number }; t: number } | null = null;
 
   /** Seconds left of being too angry to be anything else. */
   fury = 0;
@@ -335,9 +351,9 @@ export class King {
     yield* brain(this, false);
   }
 
-  /** His points come out one after another, each a step up the scale. */
-  *unfurl(gap: number): Script {
-    for (let i = 0; i < this.limbs.length; i++) {
+  /** His points come out one after another, each a step up the scale. He may be keeping the last of them for later. */
+  *unfurl(gap: number, kept = 0): Script {
+    for (let i = 0; i < this.limbs.length - kept; i++) {
       const l = this.limbs[i];
       l.out = true;
       l.v = 15;
@@ -347,6 +363,18 @@ export class King {
     }
     yield* wait(0.12);
     this.flourish();
+  }
+
+  /** The one he has been saving. On, with the flat of his hand. */
+  slap(): void {
+    const l = this.limbs[this.limbs.length - 1];
+    l.out = true;
+    l.v = 22;
+    this.axis = this.angle(this.limbs.length - 1);
+    this.stV -= 6;
+    this.sv -= 1.5;
+    audio.grow(this.limbs.length - 1);
+    audio.land(1);
   }
 
   flourish(): void {
@@ -479,6 +507,14 @@ export class King {
       const [ex, ey] = [end[0] - p.x, end[1] - p.y];
       const e = Math.hypot(ex, ey) || 1;
       this.stare([dx / d + (1.5 * ex) / e, dy / d + 0.7 + (1.2 * ey) / e], [0.3, 0, 1.12], dt);
+      return;
+    }
+
+    if (this.minding && (this.minding.t -= dt) <= 0) this.minding = null;
+    if (this.minding && !planning && this.dizzy <= 0) {
+      const { at } = this.minding;
+      const e = Math.hypot(at.x - this.x, at.y - this.y) || 1;
+      this.stare([(1.25 * (at.x - this.x)) / e, (1.25 * (at.y - this.y)) / e], [-0.05, 0, 0.72], dt);
       return;
     }
 

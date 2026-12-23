@@ -48,7 +48,7 @@ const SCENES = {
   "06-the-shield-goes": () => {
     window.qa.holding(0, 30);
     window.qa.finish();
-    window.__BOX__.step(12);
+    window.__BOX__.step(26);
   },
   "06b-now-hit-him": () => {
     window.qa.holding(3, 30);
@@ -153,6 +153,7 @@ const helpers = () => {
     rung(n) {
       g.chain = n;
       g.rung = g.arena.bells.filter((b) => b.marks.length && !b.letter).sort((a, b) => a.x - b.x).slice(0, n).flatMap((b) => b.marks);
+      g.plates.set(g.rung);
     },
     /** One plate left on him, `ticks` after getting there. */
     holding(act, ticks) {

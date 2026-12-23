@@ -38,6 +38,8 @@ export const FIGHT = {
   reel: 1.15,
   /** How much quicker he gets with every bar he loses. */
   haste: 0.05,
+  /** The one plate he starts with: how much of him it is worth, how long it takes to come back, and how long he waits for you to hit him first. */
+  lesson: { most: 3, open: 5, patience: 14 },
 } as const;
 
 /**

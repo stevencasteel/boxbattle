@@ -17,6 +17,8 @@ export class Input {
   private readonly buffer: Record<Action, number> = { left: 0, right: 0, up: 0, down: 0, jump: 0, slash: 0, dash: 0 };
   released = none();
   enabled = true;
+  /** What they have already found out how to do. */
+  readonly used = new Set<Action>();
   device: "keys" | "pad" | "touch" = "keys";
   onStart: (() => void) | null = null;
   private padStart = false;
@@ -110,6 +112,7 @@ export class Input {
       const now = this.enabled && (this.latched[a] || this.keys[a] || this.pad[a] || this.touch[a] || this.scripted[a]);
       if (this.enabled && (this.latched[a] || (now && !was))) this.buffer[a] = PLAYER.buffer;
       else this.buffer[a] = Math.max(0, this.buffer[a] - DT);
+      if (now) this.used.add(a);
       this.released[a] = was && !now;
       this.held[a] = now;
       this.latched[a] = false;

@@ -1,12 +1,11 @@
 import type { Game } from "../game";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix } from "../palette";
-import { LIGHT, face } from "./fold";
+import { face } from "./fold";
 import { eyes } from "./hero";
 import { boil, halo, ink, over, wander } from "./ink";
-import { TAU, clamp, disc, easeOut, lerp, stretch, type Ctx } from "./pen";
-import { plate } from "./plate";
+import { TAU, clamp, disc, lerp, stretch, type Ctx } from "./pen";
 
-/** Him: with his points, behind his shield, asleep in the O, and with everything taken off. */
+/** Him: with his points, asleep in the O, and with everything taken off. */
 
 /** The ends and the valleys of him: a valley either side of every point, each point as long and as bent as its limb is. */
 function corners(g: Game, r: number, inner: number, grow: number): [number, number][] {
@@ -292,81 +291,6 @@ function dangling(ctx: Ctx, g: Game): void {
     ctx.fill();
     ctx.restore();
   }
-}
-
-/**
- * What is between you and him: a plate to a bell, in the shape of the thing that is lighting up behind
- * you. When there are none left there is only him.
- */
-export function shield(ctx: Ctx, g: Game, alpha: number): void {
-  const { king: k, ward: w, theme: th } = g;
-  const x = lerp(k.px, k.x, alpha);
-  const y = lerp(k.py, k.y, alpha);
-  const step = TAU / w.n;
-  const turn = k.spin * 0.4 - Math.PI / 2;
-  if (g.exposed) {
-    // It is coming back. What you can see of it is how long you have left.
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = css(w.hue, 0.5);
-    ctx.setLineDash([3, 9]);
-    for (let i = g.shown; i < w.n; i++) {
-      ctx.beginPath();
-      ctx.arc(x, y, k.r * 1.6, turn + (i + 0.12) * step, turn + (i + 0.88) * step);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    return;
-  }
-  const s = g.shield;
-  if (s < 0.02) return;
-  /** One after another, very quickly, when he has just been made to. */
-  const slam = (i: number) => clamp((g.snapped - 0.1 - (i / w.n) * 0.2) / 0.07);
-  const near = k.r * lerp(3.4, 1.6, easeOut(s)) * (1 + Math.sin(g.time * 2.2) * 0.012);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.globalAlpha = clamp(s * 1.5);
-  halo(ctx, 0, 0, near * 1.5, w.hue, 0.26);
-  ctx.lineCap = "butt";
-  const size = Math.min(40, (near * step) * 0.62);
-  for (let i = 0; i < w.n; i++) {
-    const a = turn + (i + 0.5) * step;
-    if (g.alight(i)) {
-      // Off. The place where it was.
-      ctx.strokeStyle = css(w.hue, 0.24);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, near, a - step * 0.3, a + step * 0.3);
-      ctx.stroke();
-      continue;
-    }
-    // The last one standing knows it.
-    const home = slam(i);
-    if (home <= 0) continue;
-    const last = g.lit === w.n - 1 ? 0.5 + 0.5 * Math.sin(g.time * 9) : 0;
-    const fresh = clamp(1 - (g.snapped - 0.17 - (i / w.n) * 0.2) / 0.16);
-    const c = mix(face(w.hue, a), BONE, Math.max(last * 0.4, fresh));
-    const R = near * lerp(2.3, 1, home * home) * (1 + fresh * home * 0.05);
-    const arc = (from: number, wide: number, color: string) => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = wide;
-      ctx.beginPath();
-      ctx.arc(0, 0, from, a - step * 0.41, a + step * 0.41);
-      ctx.stroke();
-    };
-    arc(R, 15, css(mix(th.field, th.wall, 0.6)));
-    arc(R, 8, css(mix(c, mix(th.wall, w.hue, 0.4), Math.cos(a - LIGHT) > 0 ? 0 : 0.28)));
-    arc(R - 2.4, 2, css(BONE, 0.5));
-    ctx.save();
-    ctx.rotate(a + Math.PI / 2);
-    ctx.translate(0, -R);
-    plate(ctx, w.shape, size + 9);
-    ctx.fillStyle = css(mix(th.field, th.wall, 0.6));
-    ctx.fill();
-    plate(ctx, w.shape, size);
-    ink(ctx, c, 0.34);
-    ctx.restore();
-  }
-  ctx.restore();
 }
 
 /** One eye with a square in it. The lid does all the acting. */

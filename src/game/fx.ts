@@ -49,6 +49,8 @@ export interface Flyer {
   bend: number;
   /** The pipe it is going to, or null for the king. */
   lane: number | null;
+  /** It is going to his plate instead, to knock it off. */
+  hits?: boolean;
 }
 
 /** Where the body was, a moment ago, mid-dash. */
