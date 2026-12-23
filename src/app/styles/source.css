@@ -1,0 +1,88 @@
+.source {
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  background: var(--bone);
+  display: grid;
+  grid: auto minmax(0, 1fr) / minmax(200px, 270px) minmax(0, 1fr);
+}
+
+.source header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+  padding: 14px 24px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.source h2 {
+  font-size: 26px;
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.source header button {
+  font-weight: 600;
+}
+
+.source nav {
+  overflow: auto;
+  padding: 12px 0;
+  font-size: 15px;
+}
+
+.source nav button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 3px 24px;
+}
+
+.source nav button:hover {
+  text-decoration: underline;
+}
+
+.source nav .on {
+  color: var(--bone);
+  background: var(--ink);
+}
+
+.source pre {
+  overflow: auto;
+  padding: 18px 24px 40px;
+  font:
+    13.5px/1.6 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  background: #fbf5e8;
+  tab-size: 2;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.source .c {
+  color: #6e6650;
+}
+
+.source .s {
+  color: #14713f;
+}
+
+.source .k {
+  color: #b3202f;
+}
+
+@media (max-width: 700px) {
+  .source {
+    grid: auto minmax(0, 26%) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .source nav {
+    border-bottom: 2px solid var(--ink);
+  }
+  .source header a {
+    font-size: 14px;
+  }
+}

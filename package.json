@@ -18,7 +18,8 @@
     "qa:play": "node scripts/qa/play.mjs",
     "qa:capture": "node scripts/qa/capture.mjs",
     "qa:listen": "node scripts/qa/listen.mjs",
-    "qa:scales": "node scripts/qa/scales.mjs"
+    "qa:scales": "node scripts/qa/scales.mjs",
+    "qa:layout": "node scripts/qa/layout.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jost": "^5.3.1",

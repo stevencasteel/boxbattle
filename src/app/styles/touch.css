@@ -1,0 +1,176 @@
+.pad {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  touch-action: none;
+  color: var(--bone);
+}
+
+.scene-title .pad,
+.scene-ending .pad {
+  color: var(--ink);
+}
+
+.stick {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  pointer-events: auto;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  opacity: 0.8;
+}
+
+.stick span {
+  opacity: 0.6;
+}
+
+.stick i {
+  position: absolute;
+  width: 116px;
+  height: 116px;
+  margin: -58px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.stick b {
+  width: 46px;
+  height: 46px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.buttons {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+.buttons button {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.buttons button:active {
+  background: currentColor;
+}
+
+.pause-button {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  padding: 12px;
+  display: flex;
+  gap: 6px;
+  color: var(--bone);
+}
+
+.pause-button i {
+  width: 5px;
+  height: 18px;
+  background: currentColor;
+}
+
+/* A phone has no keys to choose between. */
+@media (max-width: 600px), (max-height: 580px) {
+  .touch .binds {
+    display: none;
+  }
+}
+
+/* Upright: the square on top, thumbs below. */
+@media (max-aspect-ratio: 88/100) {
+  main.touch {
+    align-items: start;
+    padding-top: env(safe-area-inset-top);
+  }
+  .touch .stick {
+    width: 50vw;
+    height: calc(100dvh - 100vw - 10px);
+  }
+  .touch .buttons {
+    width: 50vw;
+    height: calc(100dvh - 100vw - 10px);
+  }
+  .touch .pad-jump {
+    right: 20px;
+    top: 42%;
+  }
+  .touch .pad-slash {
+    right: 100px;
+    top: 14%;
+  }
+  .touch .pad-dash {
+    right: 112px;
+    top: 58%;
+  }
+  .touch .links {
+    flex-direction: row;
+    top: calc(100vw + env(safe-area-inset-top) + 2px);
+    bottom: auto;
+    left: 14px;
+    right: auto;
+    gap: 18px;
+  }
+  .touch .pause-button {
+    top: calc(100vw + env(safe-area-inset-top) + 4px);
+    color: var(--bone);
+  }
+}
+
+/* Taller than the window it hangs in, but there is all this room underneath. */
+@media (max-aspect-ratio: 88/100) and (max-width: 600px) {
+  .stage:has(.panel) {
+    overflow: visible;
+    z-index: 3;
+  }
+  .panel {
+    inset: 12px 0 auto;
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+/* On its side: thumbs in the margins. */
+@media (min-aspect-ratio: 88/100) {
+  .touch .stick {
+    width: max(150px, calc((100vw - 100dvh) / 2));
+    height: 70dvh;
+  }
+  .touch .pad-jump {
+    right: 22px;
+    bottom: 26px;
+  }
+  .touch .pad-slash {
+    right: 40px;
+    bottom: 124px;
+  }
+  .touch .pad-dash {
+    right: 122px;
+    bottom: 64px;
+  }
+  .touch .links {
+    left: 18px;
+    right: auto;
+    top: 14px;
+    bottom: auto;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .results {
+    animation: none;
+  }
+}

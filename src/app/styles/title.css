@@ -1,0 +1,63 @@
+.keys {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 93.4cqh;
+  display: flex;
+  justify-content: center;
+  gap: 3cqw;
+  font-size: max(10px, 1.45cqw);
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+.keys span {
+  transition: opacity 0.9s;
+}
+
+.keys .used {
+  opacity: 0;
+}
+
+.keys kbd:last-child {
+  margin-right: 0;
+}
+
+.links {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 16px;
+}
+
+.links button {
+  padding: 3px 4px;
+  opacity: 0.65;
+}
+
+.links button:hover,
+.links button:focus-visible {
+  opacity: 1;
+}
+
+/* When the window is close to square there is no margin to put the links in. */
+@media (max-aspect-ratio: 118/100) and (min-aspect-ratio: 88/100) {
+  :root {
+    --side: min(100vw, 100dvh - 44px);
+  }
+  main {
+    align-items: start;
+  }
+  .links {
+    flex-direction: row;
+    gap: 16px;
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    justify-content: center;
+  }
+}

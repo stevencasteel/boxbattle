@@ -1,0 +1,73 @@
+/* Set around the name, which is standing again. */
+.results {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  color: var(--ink);
+  pointer-events: none;
+  animation: arrive 0.7s both;
+}
+
+.results h1 {
+  position: absolute;
+  top: 8.5cqh;
+  width: 100%;
+  font-size: 13cqw;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.results p {
+  position: absolute;
+  top: 23cqh;
+  width: 100%;
+  font-size: max(15px, 2.7cqw);
+  line-height: 1.4;
+}
+
+.results .row {
+  position: absolute;
+  top: 69cqh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.results .row button {
+  pointer-events: auto;
+}
+
+.results .row button {
+  font-size: max(15px, 2.4cqw);
+  font-weight: 600;
+  padding: 0.3em 1.1em;
+  color: var(--bone);
+  background: var(--ink);
+}
+
+/* Two tickets. */
+.results .row button {
+  clip-path: polygon(1% 4%, 99% 0, 97.5% 26%, 100% 50%, 98% 74%, 99.5% 97%, 0 100%, 2% 73%, 0.5% 50%, 2.5% 25%);
+  transition: transform 0.12s;
+}
+.results .row button:hover,
+.results .row button:focus-visible {
+  transform: translateY(-3px) rotate(-1deg);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.results .row button + button {
+  color: inherit;
+  background: #d8ccb2;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}

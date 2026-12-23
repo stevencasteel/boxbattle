@@ -343,6 +343,66 @@ It is a small math rock band, two tapped guitars, a bass and drums, that has bee
 
 It is quiet while you stand. The band opens up as the shield comes off, plays everything it has while he is open, and closes when you touch the floor.
 
+## The page around it
+
+Everything outside a fight (the title, the options, the results, the buttons under your thumbs, his health, his words) is part of the game and is made as carefully. We read what six companies tell their own designers, kept what suits a paper game that lives in a square, and left the rest. Where they agree with each other, we took it as settled.
+
+### What we took
+
+**1. Space is how you say what belongs together.** Things that are near each other are read as related, and the more room something has round it the more it seems to matter. So groups are made with space first, and with a line only when space can't do it. ([Microsoft](https://fluent2.microsoft.design/layout), [IBM](https://carbondesignsystem.com/building-blocks/foundations/spacing/overview), [Atlassian](https://atlassian.design/foundations/spacing/), [Ant](https://ant.design/docs/spec/proximity/) and [Google](https://m3.material.io/foundations/layout/understanding-layout/spacing) all say this, nearly in the same words.)
+
+**2. There are only so many distances.** All of them build on 4 and 8. Ours are 4, 8, 12, 16, 24, 32, 48 and 64, in [tokens.css](../src/app/styles/tokens.css), and nothing in a style sheet uses any other.
+
+| Distance | What it says | For instance |
+| -------- | ------------ | ------------ |
+| 4, 8 | the same thing | a name and the note under it; a key and the next key |
+| 12, 16 | the same group | one row and the next; the inside of a button |
+| 24, 32 | another group | sound, then keys, then leaving; the edge of a sheet |
+| 48, 64 | another part of the page | the picture and what stands beside it |
+
+The distances don't change with the size of the window. A smaller window takes the next one down. (IBM)
+
+**3. Then use your eyes.** A torn edge, a slanted ticket or a letter with a tail can sit exactly on the measure and look wrong. Move it by one step until it looks right. (Atlassian calls this optical adjustment, and Ant says of its own numbers that they are for inspiration, not limitation.)
+
+**4. One thing on a page is the most important.** It is the largest, or has the most room, and it is where you look first and where your thumb already is. Nothing else is dressed the same. Anything that can't be undone stands apart from what you press without thinking.
+
+**5. One left edge.** What is read in a list starts on one line. Numbers and settings end on another. (Ant, Apple)
+
+**6. It is the room that matters, not the machine.** Apple and Google both say to go by how much space there is and never by what device it is or which way up. The game is a square, so there are only three questions: is there room **beside** it, **below** it, or **neither**? And is it so short a window that a sheet has to spread sideways instead?
+
+| Room | When | What goes there |
+| ---- | ---- | --------------- |
+| beside | wider than 118 to 100 | thumbs at both sides; the links by the picture |
+| below | narrower than 88 to 100 | thumbs underneath; the links between |
+| neither | in between | the picture gives up a strip along the bottom |
+| short | under 580 high | sheets go to two columns |
+
+Whatever can be done in one can be done in all of them.
+
+**7. Big enough to hit, big enough to read.** Anything you tap is at least 48 across, counting the empty space round it that also answers, and 8 from the next; what your thumbs live on is a good deal bigger. Google asks for 48, Apple and Microsoft for 44. Words are 16 or more, and never under 14. That goes for the ones painted in the picture too: on a phone the picture is a third of the size, so what has to be read in it is drawn larger. (Apple: never under 11 on a phone, and text in a game should be as easy to read as text anywhere.) Words and what they are on differ by at least 4.5 to 1.
+
+**8. Thumbs.** From [Apple, on game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls):
+- The stick is wherever the thumb comes down, in as large an area as there is.
+- The button you use most is where the other thumb already rests, and the others are round it.
+- A button shows what it does with a picture, never a word or a letter.
+- It answers when pressed, and so that you can tell with your thumb on top of it.
+- What isn't any use at the moment isn't shown.
+- Nothing is under a notch, a rounded corner or the bar along the bottom.
+
+**9. A list and what is in it.** Google's list-and-detail: side by side when there is room for both, one at a time when there isn't. The source viewer is the only place here with that much in it.
+
+**10. Reading.** A line of writing is 40 to 60 letters long. (Google)
+
+### What we left
+
+- **Columns.** Twelve, or twenty-four, are for pages with a great deal on them. We have one thing in the middle.
+- **Glass, cards, rounded corners, shadows by the level.** Theirs is a material, and so is ours, and ours is paper: it is cut, torn, hung on threads and lit from the top left. A control is a piece of card.
+- **Symbols everybody knows.** For pause, yes. For the rest we draw our own.
+- **Making the layout fill a large window.** Google itself says that one pane is right for playing a game. The square stays a square.
+- **Explaining.** Apple says to teach through play and to keep any written tutorial optional. We don't have one.
+
+`npm run qa:layout` opens every screen at eight sizes of window and measures it: what you can tap, how small the words are, what overlaps, and what has fallen off the edge.
+
 ## Fairness
 
 - Nothing hurts without an amber warning and a low organ breath first, and a click when the warning has stopped moving.
@@ -397,6 +457,7 @@ src/art/characters/    you, his court, his solids, and everybody he used to be
 src/art/world/         what you stand on, strike and avoid
 src/art/overlay/       health, his words, and the frame of the window
 src/app/               the page round it: options, credits, results, touch, source viewer, and ways in for testing
+src/app/styles/        the measurements everything is laid out with (tokens.css), and a sheet to each screen
 scripts/qa/            the bot that plays it, the search that proves the roads, the hands that judge them, the camera
 ```
 

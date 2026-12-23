@@ -1,0 +1,87 @@
+:root {
+  /* The picture, which is always a square. */
+  --side: min(100vw, 100dvh);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--wall);
+  color: var(--ink);
+  font:
+    400 17px/1.4 "Jost Variable",
+    Futura,
+    "Century Gothic",
+    sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+main {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.stage {
+  width: var(--side);
+  height: var(--side);
+  position: relative;
+  container-type: size;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+kbd {
+  font: inherit;
+  font-weight: 600;
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0 0.45em;
+  margin-right: 0.35em;
+  text-align: center;
+  color: var(--bone);
+  background: var(--ink);
+  /* Cut out one at a time. */
+  clip-path: polygon(2% 4%, 97% 0, 100% 94%, 4% 100%);
+}
+kbd:nth-of-type(even) {
+  clip-path: polygon(0 0, 100% 5%, 96% 100%, 2% 95%);
+}

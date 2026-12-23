@@ -1,0 +1,34 @@
+/* What everything outside the picture is measured with. The reasons are in docs/DESIGN.md, "The page around it". */
+
+:root {
+  --wall: #e9dfc9;
+  --ink: #191a28;
+  --bone: #f4ead6;
+  --green: #3fe086;
+  --red: #f2433f;
+
+  /* The only distances there are. 1 and 2: the same thing. 3 and 4: the same group. 5 and 6: another group. 7 and 8: another part of the page. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+
+  /* The sizes of words: a note, reading, a row in a list, a heading. */
+  --t-note: 14px;
+  --t-body: 17px;
+  --t-row: 19px;
+  --t-head: 32px;
+
+  /* The least that a finger can be asked to hit. */
+  --tap: 48px;
+
+  /* How far in from the edge of the glass anything may start. */
+  --top: max(var(--s4), env(safe-area-inset-top));
+  --right: max(var(--s4), env(safe-area-inset-right));
+  --bottom: max(var(--s4), env(safe-area-inset-bottom));
+  --left: max(var(--s4), env(safe-area-inset-left));
+}
