@@ -32,9 +32,9 @@ try {
         const limit = 60 * 60 * 15;
         let stuck = "";
         for (let i = 0; i < limit && g.scene !== "done" && !stuck; i++) {
-          const at = g.road ? `${["up", "right", "down", "home"][g.road.side]}` : `act ${g.act + 1}`;
+          const at = g.road ? `${["up", "right", "down", "home"][g.road.side]}` : `act ${g.fight + 1}`;
           const [run, falls] = [g.run, g.deaths];
-          if (g.scene === "path" && (g.player.ground || g.player.string || !g.road.leg)) {
+          if (g.scene === "road" && (g.player.ground || g.player.string || !g.road.leg)) {
             const { ok, keys, farthest } = window.solve({ hold: 9, beam: 60 });
             if (ok) window.replay(keys);
             else stuck = `${at} ${g.road.leg} at ${farthest}`;

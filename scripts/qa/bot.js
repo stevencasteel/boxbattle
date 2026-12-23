@@ -35,7 +35,7 @@ window.makeBot = (skill = 1) => {
       warning: k.warning && { ...k.warning },
       pipes: k.pipes.filter((q) => q.t < q.warn + q.fire).map((q) => q.lane),
       foes: [
-        ...g.foes.filter((f) => f.age > 1).map((f) => ({ x: f.x, y: f.y, r: f.r, kind: f.kind })),
+        ...g.minions.filter((f) => f.age > 1).map((f) => ({ x: f.x, y: f.y, r: f.r, kind: f.kind })),
         ...folded.map((s) => ({ x: s.x, y: s.y - 32, r: 33, kind: s.kind })),
       ],
       // Where the things he folds are about to go; and round each of them, always.

@@ -39,10 +39,10 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
       gone: copy(g.gone),
       king: [g.king.x, g.king.y, g.king.vx, g.king.vy],
       here: g.king.here,
-      act: g.king.act,
+      act: g.king.fight,
       form: [g.king.form, g.king.was],
       limbs: g.king.limbs.map(copy),
-      peels: g.changes.peels.map(copy),
+      peels: g.transformation.peels.map(copy),
       core: g.core && copy(g.core),
       chain: g.chain,
       rung: [...g.rung],
@@ -77,10 +77,10 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     Object.assign(g.gone, s.gone);
     [g.king.x, g.king.y, g.king.vx, g.king.vy] = s.king;
     g.king.here = s.here;
-    g.king.act = s.act;
+    g.king.fight = s.act;
     [g.king.form, g.king.was] = s.form;
     g.king.limbs = s.limbs.map(copy);
-    g.changes.peels = s.peels.map(copy);
+    g.transformation.peels = s.peels.map(copy);
     g.core = s.core && copy(s.core);
     g.chain = s.chain;
     g.rung = [...s.rung];
@@ -95,7 +95,7 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
     g.word = g.wipe = null;
   };
 
-  const { path } = g.road;
+  const { plan: path } = g.road;
   const along = () => p.x * path.dx + p.y * path.dy;
   // There is nothing to be had from standing at a shut door: what counts is being where the notes are.
   // Nor from being a long way past one that hasn't been rung.

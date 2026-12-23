@@ -36,15 +36,15 @@ const rows = await Promise.all(
           let [falls, secs, clean] = [0, 0, 0];
           for (let seed = 1; seed <= seeds; seed++) {
             g.reseed(seed * 7 + act);
-            g.debugAct(act);
+            g.debugFight(act);
             g.deaths = 0;
             const play = window.makeBot(skill);
             let t = 0;
-            for (; t < 60 * 600 && g.act === act; t++) {
+            for (; t < 60 * 600 && g.fight === act; t++) {
               step(1, g.scene === "fight" ? play() : [], false);
               if (g.scene === "fight" && !(g.open > 0)) guarded++;
             }
-            if (g.act === act) stuck++;
+            if (g.fight === act) stuck++;
             falls += g.deaths;
             secs += t / 60;
             clean += g.deaths ? 0 : 1;

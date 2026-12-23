@@ -37,7 +37,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
     g.debugRoad(side, leg);
     g.manual = true;
     const p = g.player;
-    const { path } = g.road;
+    const { plan: path } = g.road;
     // Nobody arrives at the same moment of a saw's swing twice.
     for (let i = Math.floor(rnd() * 150); i > 0; i--) tick([]);
     const seen = [];
@@ -61,7 +61,7 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
     let done = false;
     let t = 0;
     for (; t < limit * 60 && !done; t++) {
-      if (g.scene !== "path" || p.edges.filter(Boolean).length < edges || p.dead) break;
+      if (g.scene !== "road" || p.edges.filter(Boolean).length < edges || p.dead) break;
       if (g.road.leg !== leg) {
         done = true;
         break;
@@ -231,9 +231,9 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
       }
     }
     ticks += t;
-    if (done || (g.scene !== "path" && g.scene !== "dead")) won++;
+    if (done || (g.scene !== "road" && g.scene !== "dead")) won++;
     else {
-      const k = g.scene === "path" && t >= limit * 60 ? `lost at ${at}` : `${at}`;
+      const k = g.scene === "road" && t >= limit * 60 ? `lost at ${at}` : `${at}`;
       lost[k] = (lost[k] ?? 0) + 1;
     }
   }

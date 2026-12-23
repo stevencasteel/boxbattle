@@ -3,5 +3,5 @@ dist
 package-lock.json
 public/all_source_code.txt
 docs/all_source_code.txt
-src/core/sourceCodeManifest.ts
+src/app/sourceCodeManifest.ts
 public/source_code_manifest.json

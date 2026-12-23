@@ -41,7 +41,7 @@ const SCENES = {
   "04-five": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(11);
-    g.debugAct(0);
+    g.debugFight(0);
     step(110);
     window.qa.rung(2);
     g.player.edges = [true, true, true, false];
@@ -79,7 +79,7 @@ const SCENES = {
   "10-chords": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(11);
-    g.debugAct(1);
+    g.debugFight(1);
     for (let i = 0; i < 400 && !g.king.pipes.some((p) => p.t > p.warn + 0.04); i++) step(1, [], false);
     const hot = new Set(g.king.pipes.map((p) => p.lane));
     g.player.place(97 + 115 * [2, 3, 4, 5, 1, 6].find((i) => !hot.has(i)), 520);
@@ -89,7 +89,7 @@ const SCENES = {
   "11-the-room-tips": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(2);
-    g.debugAct(2);
+    g.debugFight(2);
     for (let i = 0; i < 300 && !g.shots.length; i++) step(1, [], false);
     step(22);
   },
@@ -105,7 +105,7 @@ const SCENES = {
   "14-eleven": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(3);
-    g.debugAct(3);
+    g.debugFight(3);
     for (let i = 0; i < 250; i++) {
       g.player.place(215, 640);
       step(1, [], false);
@@ -115,7 +115,7 @@ const SCENES = {
   "15-nothing-to-stand-on": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(4);
-    g.debugAct(5);
+    g.debugFight(5);
     for (let i = 0; i < 400 && !g.shots.some((s) => s.kind === "point" && s.age > 0.3); i++) {
       g.player.place(250, 560);
       step(1, [], false);
@@ -129,7 +129,7 @@ const SCENES = {
   },
   "16-in-pieces": () => {
     const { step, game: g } = window.__BOX__;
-    g.debugAct(1);
+    g.debugFight(1);
     step(60);
     g.player.edges = [false, false, true, false];
     g.player.invuln = 0;
@@ -176,7 +176,7 @@ const helpers = () => {
     /** One plate left on him, `ticks` after getting there. */
     holding(act, ticks) {
       g.reseed(11);
-      g.debugAct(act);
+      g.debugFight(act);
       step(60);
       g.king.quiet();
       for (let i = 0; i < ticks; i++) {

@@ -1,3 +1,4 @@
+import { TAU } from "@/engine/math";
 import { save } from "./save";
 import type { RGB } from "./palette";
 
@@ -114,7 +115,7 @@ export class Fx {
   /** `dir` null scatters evenly; otherwise shards spray in a cone around it. */
   burst(x: number, y: number, n: number, color: RGB, speed: number, dir: number | null = null, spread = 0.7, g = 900): void {
     for (let i = 0; i < n && this.shards.length < MAX_SHARDS; i++) {
-      const a = dir === null ? (i / n) * Math.PI * 2 + Math.random() * 0.6 : dir + (Math.random() - 0.5) * 2 * spread;
+      const a = dir === null ? (i / n) * TAU + Math.random() * 0.6 : dir + (Math.random() - 0.5) * 2 * spread;
       const v = speed * (0.35 + Math.random() * 0.75);
       const max = 0.25 + Math.random() * 0.35;
       this.shards.push({

@@ -1,6 +1,5 @@
 /** Every number that shapes the game lives here. World units are pixels in a fixed 1000 x 1000 square. */
 
-export const DT = 1 / 60;
 export const SIZE = 1000;
 
 /** Interior of the arena. Everything outside it is wall, and the wall continues into the page. */

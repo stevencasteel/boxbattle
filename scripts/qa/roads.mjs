@@ -29,10 +29,10 @@ try {
           // Everything on this stretch that can light anything, and what it lights.
           const g = box.game;
           const { n } = g.ward;
-          const { dx, dy } = g.road.path;
-          const ends = g.road.path.locks.map((_, i) => (g.road.path.rests[i] ? g.road.path.rests[i].x * dx + g.road.path.rests[i].y * dy : Infinity));
+          const { dx, dy } = g.road.plan;
+          const ends = g.road.plan.locks.map((_, i) => (g.road.plan.rests[i] ? g.road.plan.rests[i].x * dx + g.road.plan.rests[i].y * dy : Infinity));
           const here = (q) => { const d = (q.x + (q.w ?? 0) / 2) * dx + q.y * dy; return d < ends[leg] && d > (leg ? ends[leg - 1] : -Infinity); };
-          const marks = [...g.arena.bells.filter((b) => b.of === "road"), ...g.arena.slabs.filter((s) => s.of === "road"), ...(g.road.path.shed ?? []).map((q, i) => ({ ...q, marks: g.shedMarks[i] }))].filter((q) => q.marks.length && here(q)).flatMap((q) => q.marks);
+          const marks = [...g.arena.bells.filter((b) => b.of === "road"), ...g.arena.slabs.filter((s) => s.of === "road"), ...(g.road.plan.shed ?? []).map((q, i) => ({ ...q, marks: g.shedMarks[i] }))].filter((q) => q.marks.length && here(q)).flatMap((q) => q.marks);
           const paired = marks.length === n && new Set(marks).size === n;
           const fast = window.solve({ beam: 110 });
           const slow = window.solve({ hold: 12, dash: false, beam: 160, limit: 200 });
@@ -49,7 +49,7 @@ try {
     const { game: g, step } = window.__BOX__;
     const out = [];
     for (let act = 0; act < 6; act++) {
-      g.debugAct(act);
+      g.debugFight(act);
       for (let i = 0; i < 4; i++) {
         step(2, [], false);
         const marks = g.arena.bells.filter((b) => !b.going).flatMap((b) => b.marks);

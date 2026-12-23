@@ -1,4 +1,4 @@
-/** What a person would mean to do on each stretch of road. Used by hand.js; see path.ts for the roads. */
+/** What a person would mean to do on each stretch of road. Used by hand.js; see roads.ts for the roads. */
 const bells = (...list) => list.map(([x, y]) => ({ x, y }));
 const saw = (wheel) => ({ wheel });
 const ledge = (x, y, needs) => ({ x, y, ledge: true, needs });
