@@ -80,9 +80,11 @@ export interface Section {
   /** One chord to a bar. */
   bars: readonly Bar[];
   tune?: readonly (readonly Note[])[];
+  /** Bars where, if the tune hasn't been let in, somebody is humming it to themselves all the same. */
+  overheard?: readonly number[];
   /**
-   * The second guitar, one bar in eighths: which note of the chord, low to high, or a rest. The same shape
-   * every bar. The gaps are where the player goes.
+   * The second guitar, one bar in eighths, or two: which note of the chord, low to high, or a rest. The same
+   * shape every time. The gaps are where the player goes.
    */
   tap: Shape;
   /** And a third, whose shape isn't as long as a bar, so it is somewhere else each time and comes round in the end. */
@@ -117,16 +119,21 @@ export interface Zone {
   /** Who has the tune, and whether they have to wait for you to let it in. On a road they don't. */
   lead: "guitar" | "harp" | "whistle" | "pipes";
   waits?: boolean;
+  /** Bars the drums sit out at the very beginning. */
+  alone?: number;
 }
 
 const _ = null;
 const THEME = [4, 7, 9, 8, 4, 7, 11, 9] as const;
 /** Root, third, fifth, and round again with a ninth in it. */
 const PLAIN = [0, 2, 4, 7, 8, 9, 11, 14] as const;
-/** The same with the third left out for as long as it can be: fourths, and seconds rubbing. */
-const HUNG = [0, 3, 4, 7, 8, 10, 11, 14] as const;
-/** Leaning on the seventh. */
-const KEEN = [0, 2, 4, 6, 8, 9, 13, 14] as const;
+// The rest have no two bells next door to each other, nor next door to what the tune in that place is fond of.
+/** Bright: one, two, three, five. */
+const CLEAR = [0, 1, 2, 4, 7, 8, 11, 14] as const;
+/** For where the third can't make up its mind. There isn't one, only a fourth, and only low down. */
+const OPEN = [0, 1, 3, 4, 7, 8, 11, 14] as const;
+/** For the dark places: one, two, four, five. The tune can have its third and its second to itself. */
+const BARE = [0, 1, 3, 4, 7, 10, 11, 14] as const;
 
 /** The band as it is at either end of the story: one shape, and room round it. */
 const TITLE: Zone = {
@@ -172,11 +179,11 @@ const ONE: Zone = {
     {
       bars: bars(F, [1, lydian], [5, lydian], [6, mixolydian], [3, ionian], [1, lydian], [4, mixolydian], [3, ionian], [4, ionian, "hung"]),
       tune: tune(
-        "8:2 9:2 10:6 9:2 8:4 -:4",
+        "8:2 9:2 /12:6 9:2 8:4 -:4",
         "9:2 8:2 7:6 5:2 4:4 -:4",
         "6:2 7:2 8:6 9:2 11:4 -:4",
-        "/10:8 9:4 7:4 -:4",
-        "8:2 9:2 10:6 11:2 12:4 -:4",
+        "/12:8 9:4 7:4 -:4",
+        "8:2 9:2 /12:6 11:2 12:4 -:4",
         "13:6 11:6 8:4 -:4",
         "12:4 11:4 9:4 7:4 8:4",
         "8:12 -:8",
@@ -199,20 +206,20 @@ const UP: Zone = {
   groups: [6, 6, 6, 6, 6],
   foot: 6,
   riff: [2, 4, 7, 4, 2, 4, 8, 9],
-  climb: HUNG,
+  climb: OPEN,
   lead: "whistle",
   form: [
     {
       bars: bars(G, [0, mixolydian], [6, mixolydian], [0, mixolydian], [3, ionian], [5, ionian], [2, aeolian], [3, dorian], [4, mixolydian, "hung"]),
       tune: tune(
-        "2:4 4:2 ^7:6 4:4 2:2 4:4 8:2 ~9:6",
-        "8:6 7:4 6:2 ^4:8 -:4 3:2 4:4",
-        "2:4 4:2 ^7:6 4:4 7:2 8:4 9:2 ~11:6",
-        "12:6 11:4 9:2 /8:12 -:6",
-        "7:4 9:2 11:6 9:4 11:2 ^12:6 11:6",
-        "11:4 10:2 8:6 9:4 8:2 ^7:6 -:6",
-        "7:4 8:2 10:6 11:4 12:2 /14:12",
-        "11:6 8:4 10:2 ~8:12 -:6",
+        "9:4 11:2 ^14:6 11:4 9:2 11:4 15:2 ~16:6",
+        "15:6 14:4 13:2 ^11:8 -:4 10:2 11:4",
+        "9:4 11:2 ^14:6 11:4 14:2 15:4 16:2 ~18:6",
+        "19:6 18:4 16:2 /15:12 -:6",
+        "14:4 16:2 18:6 16:4 18:2 ^19:6 18:6",
+        "18:4 17:2 15:6 16:4 15:2 ^14:6 -:6",
+        "14:4 15:2 17:6 18:4 19:2 /21:12",
+        "18:6 15:4 17:2 ~15:12 -:6",
       ),
       tap: [0, 3, 4, 1, _, 3, 5, 4, 3, 0, _, 3, 1, 4, 3],
       weave: [5, _, 4, 3],
@@ -222,14 +229,14 @@ const UP: Zone = {
     {
       bars: bars(G, [5, aeolian], [6, aeolian], [0, ionian], [0, ionian], [5, aeolian], [6, aeolian], [1, ionian], [4, ionian, "hung"]),
       tune: tune(
-        "9:4 8:2 7:6 9:4 8:2 7:6 ~8:6",
-        "10:4 9:2 8:6 10:4 9:2 8:6 ~11:6",
-        "9:4 11:2 /14:6 11:4 9:2 ^11:12",
-        "-:6 7:4 8:2 ~9:6 8:4 7:2 4:6",
-        "9:4 8:2 7:6 9:4 8:2 7:6 ~8:6",
-        "10:4 9:2 8:6 ^11:4 10:2 8:6 6:6",
-        "10:4 9:2 8:6 9:4 8:2 7:6 ^4:6",
-        "/8:18 -:12",
+        "16:4 15:2 14:6 16:4 15:2 14:6 ~15:6",
+        "17:4 16:2 15:6 17:4 16:2 15:6 ~18:6",
+        "16:4 18:2 /21:6 18:4 16:2 ^18:12",
+        "-:6 14:4 15:2 ~16:6 15:4 14:2 11:6",
+        "16:4 15:2 14:6 16:4 15:2 14:6 ~15:6",
+        "17:4 16:2 15:6 ^18:4 17:2 15:6 13:6",
+        "17:4 16:2 15:6 16:4 15:2 14:6 ^11:6",
+        "/15:18 -:12",
       ),
       tap: [0, _, 3, 4, 3, 1, 0, _, 3, 5, 4, 3, 1, _, 3],
       weave: [6, 4, _, 5, _],
@@ -240,7 +247,7 @@ const UP: Zone = {
   ],
   calm: {
     bars: bars(G, [3, ionian], [5, aeolian], [2, aeolian], [4, dorian, "hung"]),
-    tune: tune("/11:18 9:6 8:6", "7:24 -:6", "8:12 9:6 ^11:12", "10:12 8:18"),
+    tune: tune("/11:18 9:6 8:6", "7:24 -:6", "8:12 10:6 ^11:12", "10:12 8:18"),
     tap: [0, 1, 3, 4, 5, 6, 5, 4, 3, 4, 5, 4, 3, 1, 3],
     walk: [0, _, _, _, 1, _, 2, _, _, _, _, 3, 2, _, _],
     kit: [],
@@ -252,8 +259,9 @@ const TWO: Zone = {
   bpm: 152,
   groups: [4, 6, 4],
   foot: 4,
+  alone: 2,
   riff: [7, 4, 5, 3, 7, 4, 9, 8],
-  climb: HUNG,
+  climb: BARE,
   lead: "guitar",
   waits: true,
   form: [
@@ -263,13 +271,15 @@ const TWO: Zone = {
         "7:4 4:6 5:4",
         "3:6 7:4 4:4",
         "9:4 8:6 -:4",
-        "7:2 8:2 7:2 5:6 -:2",
+        "7:2 8:2 9:2 7:6 -:2",
         "7:4 4:6 5:4",
         "6:2 7:2 9:6 8:4",
         "/11:6 10:4 9:4",
         "8:8 -:6",
       ),
-      tap: [0, 3, 1, 4, _, 3, 5],
+      overheard: [2, 3, 6, 7],
+      // Two bars of it: the second starts out the same and then goes over the top.
+      tap: [0, 3, 1, 4, _, 3, 5, 0, 3, 6, 5, _, 4, 3],
       weave: [5, 3, _, 6],
       kit: ["k..gs..gk.s.gg", "k..gs.gk..s.k.", "k..gs..gk.s.gg", "k.sg..s.kg.sgo"],
       fill: ["k.hhs.mmk.llss", "kgshgkmglkgs.s"],
@@ -277,11 +287,11 @@ const TWO: Zone = {
     {
       bars: bars(D, [5, aeolian], [6, aeolian], [0, dorian], [0, dorian], [5, aeolian], [6, dorian], [1, dorian], [4, dorian]),
       tune: tune(
-        "5:2 5:2 9:6 8:4",
+        "7:2 7:2 9:6 8:4",
         "6:2 6:2 10:6 9:4",
         "7:2 7:2 11:6 10:4",
         "11:2 13:2 /14:6 -:4",
-        "12:4 9:4 8:2 -:4",
+        "14:4 9:4 8:2 -:4",
         "11:4 8:4 10:2 -:4",
         "9:4 8:2 7:2 5:6",
         "4:8 -:6",
@@ -299,13 +309,13 @@ const TWO: Zone = {
 const TWO_B: Zone = {
   ...TWO,
   riff: [4, 5, 7, 4, 4, 5, 9, 8],
-  climb: KEEN,
+  climb: BARE,
   lead: "harp",
   form: [
     {
       ...TWO.form[0],
       bars: bars(D, [5, aeolian], [6, dorian], [0, dorian], [3, dorian], [5, aeolian], [6, dorian], [2, dorian], [3, aeolian]),
-      tune: tune("4:2 5:2 7:6 4:4", "4:2 5:2 9:6 8:4", "7:6 8:4 9:4", "5:8 -:6", "4:2 5:2 7:6 9:4", "/11:6 10:4 8:4", "9:2 8:2 7:4 4:6", "3:4 4:8 -:2"),
+      tune: tune("4:2 5:2 7:6 4:4", "4:2 5:2 9:6 8:4", "7:6 8:4 9:4", "5:8 -:6", "4:2 7:2 8:6 9:4", "/11:6 10:4 8:4", "9:2 8:2 7:4 4:6", "3:4 4:8 -:2"),
       tap: [5, 3, 4, 1, _, 3, 0],
       weave: [6, 4, _],
     },
@@ -319,7 +329,7 @@ const TWO_B: Zone = {
         "9:2 8:2 7:6 -:4",
         "11:4 9:6 11:4",
         "13:4 /14:6 13:4",
-        "12:4 11:2 9:2 8:2 7:4",
+        "13:4 11:2 9:2 8:2 7:4",
         "8:8 -:6",
       ),
       tap: [0, 3, 5, _, 4, 1, 3],
@@ -334,7 +344,7 @@ const RIGHT: Zone = {
   groups: [4, 4, 6],
   foot: 4,
   riff: [4, 5, 7, 4, 4, 5, 9, 7],
-  climb: KEEN,
+  climb: CLEAR,
   lead: "pipes",
   form: [
     {
@@ -346,7 +356,7 @@ const RIGHT: Zone = {
         "9:2 7:2 5:2 ~4:8",
         "4:2 5:2 ~7:4 4:2 5:2 4:2",
         "6:2 8:2 ^10:4 8:2 6:2 8:2",
-        "/10:4 9:2 8:2 7:2 5:4",
+        "/10:4 9:2 8:2 10:2 7:4",
         "4:2 6:2 ^8:4 -:6",
       ),
       tap: [0, 1, 3, 1, 4, 3, 1],
@@ -375,7 +385,7 @@ const RIGHT: Zone = {
   ],
   calm: {
     bars: bars(A, [3, mixolydian], [1, mixolydian], [6, mixolydian], [4, mixolydian], [3, mixolydian], [1, mixolydian], [3, mixolydianFlat6], [4, mixolydian, "hung"]),
-    tune: tune("/11:14", "10:8 8:6", "9:14", "8:8 -:6", "7:8 9:6", "/12:14", "14:8 12:6", "11:10 -:4"),
+    tune: tune("/11:14", "10:8 8:6", "9:14", "8:8 -:6", "7:8 9:6", "/12:14", "14:8 10:6", "11:10 -:4"),
     tap: [0, 1, 3, 4, 5, 4, 3],
     walk: [0, _, _, 1, _, 2, _],
     kit: [],
@@ -391,7 +401,7 @@ const THREE: Zone = {
   groups: [4, 4, 4, 4, 6],
   foot: 4,
   riff: [0, 4, 8, 7, 0, 4, 9, 8],
-  climb: HUNG,
+  climb: BARE,
   lead: "guitar",
   waits: true,
   form: [
@@ -401,11 +411,11 @@ const THREE: Zone = {
         "0:6 4:2 8:6 7:2 4:6",
         "0:6 4:2 9:6 8:4 -:4",
         "10:6 9:2 8:4 7:6 -:4",
-        "8:2 9:14 -:6",
+        "8:2 /11:14 -:6",
         "0:6 4:2 8:6 7:2 11:6",
         "11:6 9:2 8:4 9:6 -:4",
         "/13:6 11:2 10:6 8:2 7:6",
-        "6:2 8:2 11:10 -:8",
+        "4:2 8:2 11:10 -:8",
       ),
       tap: [0, 1, 3, 4, _, 3, 1, 5, 4, 3, 1],
       weave: [5, _, 3, 6],
@@ -420,7 +430,7 @@ const THREE: Zone = {
         "/14:10 13:2 11:4 9:6",
         "8:4 7:2 8:2 4:8 -:6",
         "7:4 9:2 11:6 14:6 -:4",
-        "13:4 12:2 10:6 8:6 -:4",
+        "13:6 10:6 8:6 -:4",
         "7:4 10:2 12:6 /14:10",
         "15:6 13:2 11:8 -:6",
       ),
@@ -434,7 +444,7 @@ const THREE: Zone = {
   /** One guitar in the cold, and a D sharp that shouldn't be there. */
   calm: {
     bars: bars(E, [0, aeolian], [0, aeolian], [5, harmonicMinor], [4, harmonicMinor], [3, aeolian], [0, aeolian], [5, harmonicMinor], [4, aeolian, "hung"]),
-    tune: tune("0:4 4:4 8:6 7:8", "0:4 4:4 9:6 8:8", "5:4 7:4 6:10 -:4", "4:4 6:4 8:6 -:8", "3:4 7:4 9:6 10:8", "9:4 8:4 4:14", "5:4 4:4 6:14", "4:14 -:8"),
+    tune: tune("0:4 4:4 8:6 7:8", "0:4 4:4 9:6 8:8", "7:4 9:4 20:10 -:4", "4:4 8:4 11:6 -:8", "3:4 7:4 9:6 10:8", "9:4 8:4 4:14", "9:4 7:4 20:14", "4:14 -:8"),
     tap: [0, _, 1, _, 3, _, 5, _, _, 1, _],
     kit: [],
   },
@@ -468,10 +478,10 @@ const THREE_B: Zone = {
         "11:4 9:2 7:6 4:6 -:4",
         "6:4 8:4 10:4 13:10",
         "11:4 8:2 4:8 -:8",
-        "5:4 7:4 9:4 11:10",
+        "7:4 9:4 11:4 14:10",
         "13:4 11:2 9:6 8:6 -:4",
-        "7:2 8:2 9:4 /12:8 10:2 8:4",
-        "11:4 8:4 6:6 -:8",
+        "7:2 8:2 9:4 /14:8 10:2 8:4",
+        "11:4 8:4 4:6 -:8",
       ),
       tap: [4, 3, _, 1, 5, 3, 0, _, 4, 1, 3],
       weave: [6, _, 4],
@@ -484,7 +494,6 @@ const THREE_C: Zone = {
   ...THREE_B,
   bpm: 164,
   riff: THEME,
-  climb: PLAIN,
   form: [
     {
       ...THREE.form[0],
@@ -493,7 +502,7 @@ const THREE_C: Zone = {
         "4:2 4:2 7:4 9:4 8:6 -:4",
         "4:2 4:2 7:4 11:4 9:6 -:4",
         "10:2 10:2 9:4 8:4 7:6 9:4",
-        "8:4 6:4 4:8 -:6",
+        "8:4 10:4 4:8 -:6",
         "4:2 4:2 7:4 9:4 8:4 9:2 8:4",
         "4:2 4:2 7:4 11:4 /14:10",
         "13:2 13:2 11:4 10:4 8:6 10:4",
@@ -507,14 +516,14 @@ const THREE_C: Zone = {
       ...THREE.form[1],
       bars: bars(E, [3, aeolian], [0, aeolian], [6, aeolian], [2, aeolian], [5, aeolian], [3, aeolian], [4, harmonicMinor], [4, harmonicMinor, "hung"]),
       tune: tune(
-        "10:2 11:2 12:4 /14:10 -:4",
+        "10:2 11:2 13:4 /14:10 -:4",
         "11:2 11:2 9:4 7:8 -:6",
         "8:2 10:2 13:4 15:10 -:4",
         "/16:6 14:2 11:8 -:6",
         "14:2 14:2 11:4 9:4 11:6 -:4",
-        "12:2 12:2 10:4 7:4 10:10",
-        "11:4 13:4 15:6 13:8",
-        "11:8 6:2 4:4 -:8",
+        "11:2 11:2 10:4 7:4 10:10",
+        "11:4 15:4 /18:6 15:8",
+        "11:8 8:2 4:4 -:8",
       ),
       tap: [0, 3, 1, 5, 3, 4, 1, 3, _, 5, 4],
     },
@@ -530,7 +539,7 @@ const DOWN: Zone = {
   groups: [4, 4, 4, 4, 6],
   foot: 4,
   riff: [11, 9, 8, 7, 9, 8, 7, 4],
-  climb: KEEN,
+  climb: CLEAR,
   lead: "whistle",
   form: [
     {
@@ -538,11 +547,11 @@ const DOWN: Zone = {
       tune: tune(
         "^11:6 9:2 8:4 ~7:6 -:4",
         "^9:6 8:2 7:4 ~4:10",
-        "8:4 9:2 8:2 6:4 ^4:6 -:4",
+        "8:4 9:2 8:2 11:4 ^4:6 -:4",
         "/7:10 5:2 4:6 -:4",
-        "^11:4 13:4 11:2 9:2 ~9:10",
+        "^11:4 15:4 11:2 9:2 ~9:10",
         "^10:4 12:4 10:2 8:2 ~8:10",
-        "9:4 10:4 /12:8 -:6",
+        "9:4 10:4 /14:8 -:6",
         "11:6 10:2 ~8:8 -:6",
       ),
       tap: [5, 4, 3, 1, _, 5, 4, 3, _, 1, 0],
@@ -555,10 +564,10 @@ const DOWN: Zone = {
       tune: tune(
         "/14:8 12:2 11:6 ~9:6",
         "^11:8 8:4 9:2 7:4 -:4",
-        "8:4 10:4 12:4 ~10:10",
+        "8:4 12:4 15:4 ~12:10",
         "/11:14 -:8",
         "/14:8 15:2 14:6 ^12:6",
-        "11:4 13:4 /16:6 15:8",
+        "11:4 14:4 /16:6 15:8",
         "14:6 12:2 10:4 ~9:6 -:4",
         "/8:14 -:8",
       ),
@@ -571,7 +580,7 @@ const DOWN: Zone = {
   ],
   calm: {
     bars: bars(E, [3, ionian], [2, ionian], [5, ionian], [3, harmonicMajor]),
-    tune: tune("/9:22", "8:12 6:10", "7:22", "5:12 4:10"),
+    tune: tune("/9:22", "8:12 4:10", "7:22", "10:12 8:10"),
     tap: [6, 5, 4, 3, 1, 0, 1, 3, 4, 5, 4],
     walk: [0, _, _, 1, _, _, 2, _, _, 3, _],
     kit: [],
