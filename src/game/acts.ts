@@ -1,9 +1,9 @@
-import type { Layout } from "./arena";
+import { bridge, type Layout } from "./arena";
 import type { HazardDef } from "./hazards";
 import { THEMES, type Theme } from "./palette";
 import type { Mood } from "./score";
 import { FLOOR, laneX } from "./tuning";
-import { shield, type At, type Ward } from "./ward";
+import { shield, type At, type Kind, type Ward } from "./ward";
 
 /**
  * What he can do. None of it is a spray of anything: each is one big thing, all of which you are shown before
@@ -47,6 +47,14 @@ export interface Act {
   theme: Theme;
 }
 
+// What there is to a bell besides hitting it. One of these is new in each fight, and the last has all of them.
+const swings = (at: At, wide: number, lap: number, from = 0): Kind => ({ at, sway: [wide, 0, lap, from] });
+const round = (at: At, wide: number, lap: number, from = 0): Kind => ({ at, sway: [wide, wide * 0.36, lap, from] });
+const hat = (...at: At): Kind => ({ at, cap: true });
+const held = (...at: At): Kind => ({ at, guard: true });
+const tune = (nth: number, ...at: At): Kind => ({ at, nth });
+const twice = (...at: At): Kind => ({ at, hits: 2 });
+
 export const ACTS: readonly Act[] = [
   // Five points, and all of the floor. This is where you find out what bells are for, so there is one thing to
   // learn at a time: bells you can reach from the ground, one slow attack, nobody else, and when his shield is
@@ -75,20 +83,20 @@ export const ACTS: readonly Act[] = [
     mood: "one",
     theme: THEMES.one,
   },
-  // Seven. Half the floor is hole, the ledges won't keep still, and he has found the organ.
+  // Seven. Half the floor is hole, with a plank on two ropes over it, and he has found the organ. Everything in
+  // this room hangs, and some of it swings: the first two bells that do are either side of one that doesn't.
   {
     corner: 1,
     layout: {
       slabs: [
         { id: "fl", solid: true, lane: 0, lanes: 2, y: FLOOR },
         { id: "fr", solid: true, lane: 6, lanes: 2, y: FLOOR },
-        { id: "a", lane: 2.4, lanes: 1, y: 775, glide: 46 },
-        { id: "b", lane: 4.6, lanes: 1, y: 775, glide: -46 },
-        { id: "c", lane: 3.5, lanes: 1, y: 650 },
+        { id: "a", lane: 3, lanes: 2, y: 770, rig: "swing" },
       ],
       start: { x: 126, y: FLOOR - 20 },
     },
-    wards: [shield("moons", "lilac", [130, 720], [310, 640], [500, 540], [690, 640], [870, 720]), shield("chimes", "teal", [170, 670], [390, 590], [610, 590], [830, 670])],
+    wards: [shield("moons", "lilac", [130, 720], swings([310, 640], 105, 4.6), [500, 560], swings([690, 640], 105, 4.6, 0.5), [870, 720]),
+      shield("chimes", "teal", [170, 690], round([500, 600], 130, 6.5, 0.75), round([500, 600], 130, 6.5, 0.25), [830, 690])],
     hush: [2.4, 1.4],
     pace: 0.76,
     bars: 2,
@@ -102,20 +110,22 @@ export const ACTS: readonly Act[] = [
     mood: "two",
     theme: THEMES.two,
   },
-  // Still seven, but the room has tipped over: stairs up to the right, and someone shooting down them.
+  // Still seven, but the room has tipped over: a rope bridge, and the way up is to the right. Some of the bells
+  // wear hats. The first is where you can only get at it from the side or from underneath; the rest are at the
+  // height of your head as you cross the bridge.
   {
     corner: 1,
     layout: {
       slabs: [
         { id: "fl", solid: true, lane: 0, lanes: 2, y: FLOOR },
         { id: "fr", solid: true, lane: 7, lanes: 1, y: FLOOR },
-        { id: "a", lane: 2.4, lanes: 1, y: 780 },
-        { id: "c", lane: 4.2, lanes: 1, y: 670 },
-        { id: "b", lane: 6, lanes: 1, y: 560 },
+        ...bridge(2.5, 3.2, 770, 26),
+        { id: "b", lane: 6.1, lanes: 1, y: 580 },
       ],
       start: { x: 126, y: FLOOR - 20 },
     },
-    wards: [shield("windows", "moon", [150, 690], [330, 640], [500, 560], [680, 470], [885, 600]), shield("harp", "rose", [100, 650], [240, 560], [390, 640], [540, 540], [690, 450], [880, 550])],
+    wards: [shield("windows", "moon", hat(205, 775), [340, 600], hat(500, 670), [640, 560], [860, 490]),
+      shield("harp", "rose", [110, 660], [250, 570], hat(400, 675), [530, 550], hat(645, 660), [780, 480])],
     hush: [2.1, 1.2],
     pace: 0.74,
     bars: 2,
@@ -129,18 +139,20 @@ export const ACTS: readonly Act[] = [
     mood: "twoB",
     theme: THEMES.twoB,
   },
-  // Eleven. No floor. What is left goes under if you stay.
+  // Eleven. No floor. Two ledges on one bar: stay on this and it goes under, and that one comes up. And his court
+  // have started sitting on the bells.
   {
     corner: 2,
     layout: {
       slabs: [
-        { id: "a", lane: 1, lanes: 1, y: 780, sinks: true },
-        { id: "b", lane: 6, lanes: 1, y: 780, sinks: true },
+        { id: "a", lane: 1, lanes: 1.2, y: 780, rig: "scale" },
+        { id: "b", lane: 5.8, lanes: 1.2, y: 780, rig: "scale" },
         { id: "c", lane: 3.5, lanes: 1, y: 850, sinks: true },
       ],
       start: { x: laneX(1.5), y: 760 },
     },
-    wards: [shield("blooms", "orchid", [100, 640], [265, 560], [420, 650], [580, 650], [735, 560], [900, 640]), shield("rose", "sky", [120, 610], [310, 680], [500, 560], [690, 680], [880, 610])],
+    wards: [shield("blooms", "orchid", [110, 640], [290, 560], held(500, 640), [710, 560], [890, 640]),
+      shield("rose", "sky", [120, 600], held(310, 670), twice(500, 560), held(690, 670), [880, 600])],
     hush: [1.8, 1.1],
     pace: 0.76,
     bars: 2,
@@ -154,18 +166,20 @@ export const ACTS: readonly Act[] = [
     mood: "three",
     theme: THEMES.three,
   },
-  // The two sides of the room pull apart, and he comes straight down the middle of it.
+  // The two sides of the room pull apart, each on its own pulley, and he comes straight down the middle of it.
+  // There is a tune in this one, and it will be played to you first. From left to right to begin with.
   {
     corner: 2,
     layout: {
       slabs: [
-        { id: "a", lane: 0, lanes: 1, y: 700, sinks: true },
-        { id: "b", lane: 7, lanes: 1, y: 700, sinks: true },
+        { id: "a", lane: 0, lanes: 1, y: 700, rig: "pulley" },
+        { id: "b", lane: 7, lanes: 1, y: 700, rig: "pulley" },
         { id: "c", lane: 3, lanes: 2, y: 850, sinks: true },
       ],
       start: { x: laneX(0.5), y: 680 },
     },
-    wards: [shield("chimes", "ice", [200, 590], [330, 690], [440, 570], [560, 570], [670, 690], [800, 590]), shield("moons", "teal", [110, 540], [235, 620], [365, 690], [500, 600], [635, 690], [765, 620], [890, 540])],
+    wards: [shield("chimes", "ice", [170, 570], tune(1, 330, 670), tune(2, 500, 580), tune(3, 670, 670), [830, 570]),
+      shield("moons", "teal", [130, 550], tune(2, 310, 600), tune(1, 500, 690), [500, 500], tune(3, 690, 600), [870, 550])],
     hush: [1.6, 1],
     pace: 0.7,
     bars: 2,
@@ -183,13 +197,23 @@ export const ACTS: readonly Act[] = [
   {
     corner: 2,
     layout: {
-      slabs: [{ id: "c", lane: 3.5, lanes: 1, y: 870, sinks: true }],
-      start: { x: 500, y: 850 },
+      slabs: [{ id: "c", lane: 3.4, lanes: 1.2, y: 850, rig: "swing" }],
+      start: { x: 500, y: 830 },
     },
     wards: [
-      shield("stars", "moon", [178, 630], [350, 710], [500, 570], [650, 710], [822, 630]),
-      shield("stars", "lilac", [120, 600], [240, 690], [370, 600], [500, 700], [630, 600], [760, 690], [880, 600]),
-      shield("stars", "rose", [110, 580], [215, 670], [325, 590], [440, 690], [560, 690], [675, 590], [785, 670], [890, 580]),
+      shield("stars", "moon", swings([190, 640], 70, 4.2), hat(350, 700), [500, 570], hat(650, 700), swings([810, 640], 70, 4.2, 0.5)),
+      shield("stars", "lilac", [130, 650], twice(310, 560), held(500, 660), twice(690, 560), [870, 650]),
+      shield(
+        "stars",
+        "rose",
+        [110, 580],
+        tune(2, 280, 640),
+        round([500, 540], 120, 6.2, 0.75),
+        tune(1, 500, 710),
+        round([500, 540], 120, 6.2, 0.25),
+        tune(3, 720, 640),
+        [890, 580],
+      ),
     ],
     hush: [1.4, 0.9],
     pace: 0.64,

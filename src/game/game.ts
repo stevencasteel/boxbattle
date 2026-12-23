@@ -521,7 +521,10 @@ export class Game {
   private duel(): void {
     this.hpWas += (this.hp - this.hpWas) * (1 - Math.exp(-3.2 * DT));
     this.shield += ((this.exposed ? 0 : 1) - this.shield) * (1 - Math.exp(-(this.exposed ? 30 : 9) * DT));
-    if (!this.exposed) return;
+    if (!this.exposed) {
+      this.recite();
+      return;
+    }
     const was = this.shown;
     this.open -= DT;
     if (this.open > 0) {
@@ -548,13 +551,58 @@ export class Game {
     } else this.say(`${NUMBER[n]}.`, 1.3, 64, 215);
   }
 
-  /** Rung before you begin, for somebody who has fallen a few times. The ones farthest out. */
+  /** Seconds since this shield came up; and since the last of its tune was played. */
+  private heard = 0;
+  private lost = 0;
+  private wanted: Bell | undefined;
+
+  /**
+   * If there is a tune in this one, the thing itself plays it through first, each piece and the bell that is
+   * its own. After that it is up to you; and if you hesitate, the next one puts its hand up.
+   */
+  private recite(): void {
+    const { tune, due } = this;
+    if (!tune.length) return;
+    const was = this.heard;
+    this.heard += DT;
+    const fresh = due === tune[0];
+    tune.forEach((b, k) => {
+      const at = 0.8 + k * 0.52;
+      const [i] = b.marks;
+      if (fresh && was < at && this.heard >= at) {
+        audio.cue(k, this.ward.n, b.x);
+        this.pulse[i] = 1;
+        this.joltV[i] += 190;
+        b.ring = 0.8;
+        b.sqV = 3;
+      }
+      if (fresh && this.heard > at && this.heard < at + 0.42) this.organ.glow[i] = 1;
+      const told = this.rung.includes(i) || (b === due && this.lost > 0.9);
+      b.tag += ((told ? 1 : 0) - b.tag) * (1 - Math.exp(-11 * DT));
+    });
+    if (due !== this.wanted || this.heard < 0.8 + tune.length * 0.52) this.lost = 0;
+    this.wanted = due;
+    this.lost += DT;
+  }
+
+  /** Rung before you begin, for somebody who has fallen a few times. The ones farthest out, and of a tune the start. */
   private headStart(): number[] {
     const { n } = this.ward;
-    const across = rack(this.ward, ACTS[this.act].mood).map((h) => h.marks[0]);
-    const rung = Array.from({ length: Math.min(this.kept, n >> 1) }, (_, j) => across[j % 2 ? n - 1 - (j >> 1) : j >> 1]);
-    for (const b of this.arena.bells) b.tone = rung.indexOf(b.marks[0]);
+    const across = rack(this.ward, ACTS[this.act].mood).flatMap((h) => h.marks.map((i) => ({ i, nth: h.nth ?? 0 })));
+    const outer = Array.from({ length: n }, (_, j) => across[j % 2 ? n - 1 - (j >> 1) : j >> 1]);
+    const rung = outer
+      .sort((a, b) => a.nth - b.nth)
+      .slice(0, Math.min(this.kept, n >> 1))
+      .map((q) => q.i);
+    for (const b of this.arena.bells) {
+      const done = b.marks.filter((i) => rung.includes(i));
+      b.tone = Math.max(-1, ...done.map((i) => rung.indexOf(i)));
+      if (b.count) b.beads = b.marks.length - done.length;
+      // Nothing left to do about that one.
+      if (done.length && done.length === b.marks.length) [b.hat, b.guard] = [null, false];
+    }
     this.sung = rung.length;
+    this.heard = 0;
     return rung;
   }
 
@@ -579,6 +627,7 @@ export class Game {
   private quieten(): void {
     const i = this.rung.pop();
     const b = this.arena.bells.find((q) => q.marks.includes(i!));
+    if (b?.count) b.beads++;
     audio.quiet(b && b.tone >= 0 ? b.tone : this.lit, this.ward.n);
     this.hum();
   }
@@ -627,7 +676,8 @@ export class Game {
   }
 
   private bellIn(c: Bell, b: Box): boolean {
-    return !c.falling && c.born > 0.6 && c.lift < 20 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 && b.y0 < c.y + c.h / 2;
+    const top = c.hat?.on ? 16 : 0;
+    return !c.falling && c.born > 0.6 && c.lift < 20 && b.x1 > c.x - c.w / 2 && b.x0 < c.x + c.w / 2 && b.y1 > c.y - c.h / 2 - top && b.y0 < c.y + c.h / 2;
   }
 
   private drumIn(b: Box): Slab | undefined {
@@ -645,14 +695,63 @@ export class Game {
     return i;
   }
 
+  /** Why it won't ring for this, if it won't: somebody has hold of it, it has its hat on, or it isn't its turn. */
+  private mute(b: Bell): "held" | "hat" | "turn" | null {
+    if (b.held) return "held";
+    if (b.hat?.on) return "hat";
+    return b.nth && b !== this.due && this.scene === "fight" && !this.exposed && !this.rung.includes(b.marks[0]) ? "turn" : null;
+  }
+
+  /** The next of the tune, if there is any of it left to play. */
+  private get due(): Bell | undefined {
+    return this.tune.find((b) => !this.rung.includes(b.marks[0]));
+  }
+
+  private get tune(): Bell[] {
+    return this.arena.bells.filter((b) => b.nth && !b.going).sort((a, b) => a.nth - b.nth);
+  }
+
+  /** It held you up, all the way, and that is all it did. Or that was its hat. */
+  private balk(b: Bell, why: "held" | "hat" | "turn", dir: Dir): void {
+    const { fx, player: p, air } = this;
+    const { hat } = b;
+    b.sqV = dir === "side" ? -2.5 : 2.5;
+    if (why === "hat" && hat && dir !== "down") {
+      this.doff(b, dir === "up" ? (b.x < p.x ? -120 : 120) : p.face * 460, dir === "up" ? -520 : -300);
+      b.av += 0.2 * p.face;
+      fx.ring(b.x, b.y - 24, 16, 70, this.ward.hue, 5, 0.28);
+      air.push(b.x, b.y, p.face * 500, -200, 160);
+      return;
+    }
+    audio.deny(b.x - this.cam.x);
+    b.no = why === "turn" ? 0.55 : 0;
+    if (!hat || why !== "hat") return;
+    hat.sqV = 13;
+    hat.av += b.x > p.x ? 7 : -7;
+  }
+
+  /** Off, and away up its thread. */
+  private doff(b: Bell, vx: number, vy: number): void {
+    const { hat } = b;
+    if (!hat?.on) return;
+    Object.assign(hat, { on: false, x: b.x, y: b.y - 26, vx, vy, av: Math.sign(vx) * 13, t: 0 });
+    audio.cap(b.x - this.cam.x);
+  }
+
   /**
    * Rung by somebody else, without you. It counts, but it never takes the last plate off: that is yours to do.
    * Whether it did anything.
    */
   chime(b: Bell): boolean {
-    if (b.held || this.scene !== "fight" || this.exposed || this.lit >= this.ward.n - 1) return false;
+    if (b.held || this.scene !== "fight" || this.exposed) return false;
+    if (b.hat?.on) {
+      this.doff(b, 240, -420);
+      return true;
+    }
+    if (this.mute(b) || this.lit >= this.ward.n - 1) return false;
     const i = this.toll(b.marks);
     if (i < 0) return false;
+    this.answer(b);
     b.ring = 1;
     b.sqV = 3;
     this.fly(b.x, b.y, i);
@@ -667,14 +766,16 @@ export class Game {
     const { king, player: p, fx } = this;
     const hitKing = king.live && near(king.x, king.y, king.r * 0.9, box);
     const foes = this.foes.filter((f) => f.alive && f.age > BIRTH && bodies(f).some(([x, y]) => near(x, y, f.r + 4, box)));
-    const bells = this.arena.bells.filter((b) => this.bellIn(b, box));
+    const met = this.arena.bells.filter((b) => this.bellIn(b, box));
+    const mutes = met.map((b) => this.mute(b));
+    const bells = met.filter((_, i) => !mutes[i]);
     const wheels = this.arena.wheels.filter((w) => near(w.x, w.y, w.r + 4, box));
     const shots = this.shots.filter((s) => s.alive && s.mode !== "struck" && s.mode !== "hang" && near(s.x, s.y, s.r + (s.kind === "point" ? 12 : 6), box));
 
     const drum = dir === "down" && !hitKing ? this.drumIn(box) : undefined;
     const snag = this.hazards.strike(box, dir);
 
-    if (!hitKing && !foes.length && !bells.length && !wheels.length && !shots.length && !drum && !snag) {
+    if (!hitKing && !foes.length && !met.length && !wheels.length && !shots.length && !drum && !snag) {
       // Thorns will hold you up, but they don't sing.
       const bed = box.y1 > this.bounds.bed && (this.road || this.arena.groundAt(p.x) === null);
       if (dir === "down" && (bed || this.arena.pricks(box.x0 + 14, box.y0, box.x1 - 14, box.y1, 0))) {
@@ -701,14 +802,14 @@ export class Game {
     ].filter((q) => q.i >= 0);
     const done = tolled.length > 0 && this.lit === n;
     // Before they are tired out by this one.
-    const give = hitKing || foes.length || wheels.length || shots.length || drum || snag ? 1 : Math.max(...bells.map((b) => this.spring(b)));
+    const give = hitKing || foes.length || wheels.length || shots.length || drum || snag || !bells.length ? 1 : Math.max(...bells.map((b) => this.spring(b)));
     this.hum();
 
     const out = dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : p.face > 0 ? 0 : Math.PI;
     const hurts = hitKing && fighting && exposed && !this.spent;
     const damage = flying ? 1 + (i >> 1) : 1;
     const points = shots.filter((s) => s.kind === "point");
-    const main = hitKing ? king : (points[0] ?? foes[0] ?? bells[0] ?? wheels[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
+    const main = hitKing ? king : (points[0] ?? foes[0] ?? bells[0] ?? met[0] ?? wheels[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
     const size = hitKing ? king.r : 18;
     const cx = Math.max(box.x0, Math.min(box.x1, main.x)) - Math.cos(out) * size * 0.4;
     const cy = Math.max(box.y0, Math.min(box.y1, main.y)) - Math.sin(out) * size * 0.4;
@@ -744,12 +845,17 @@ export class Game {
     for (const b of bells) {
       b.ring = 1;
       b.av += (b.letter ? 2.6 : 0.34) * (dir === "side" ? p.face : b.x > p.x ? 1 : -1);
+      b.tipV += (dir === "side" ? p.face : b.x > p.x ? 1 : -1) * 2.6;
+      b.clapV -= Math.sign(b.tipV) * 5;
       b.sqV = dir === "side" ? -4.5 : 4.5;
+      if (b.sway) b.push = 0.3;
       // On the road you may stay on one as long as you like, and wait for your moment. In a fight you have to move.
       const rest = b.letter ? REST.letter : b.of === "road" ? REST.road : REST.fight;
       b.rest = b.spent = Math.min(REST.most, b.rest * 0.8 + rest);
       this.answer(b);
     }
+    // One thing at a time: if anything rang, that is what you hear.
+    if (!bells.length) met.forEach((b, i) => this.balk(b, mutes[i]!, dir));
     if (drum) this.crack(drum);
     for (const w of wheels) this.spark(w, out);
     if (bells.length && !bells[0].letter) fx.ring(bells[0].x, bells[0].y, 20, 62, this.theme.text, 3, 0.4);
@@ -834,7 +940,7 @@ export class Game {
       this.fx.ring(b.x, b.y, 24, 130, this.ward.hue, 6, 0.4);
       this.fx.burst(b.x, b.y, 8, this.ward.hue, 360);
     } else if (did === "runs") audio.zip(b.x - this.cam.x);
-    else if (did === "beads") {
+    else if (did === "beads" && b.beads) {
       // The outermost layer goes, a petal at a time, and there is the next one.
       const hue = LEFT[b.beads];
       const n = PETALS[b.beads];
@@ -1493,6 +1599,7 @@ export class Game {
     this.hpMax = bars * hp;
     this.hp = this.hpWas = this.deathsHere >= MERCY_WHOLE ? Math.ceil(this.hp / hp) * hp : this.hpMax;
     this.rung = this.headStart();
+    this.arena.body = p;
     this.hum();
     p.invuln = Math.min(p.invuln, 1);
     if (!this.littered) this.hazards.set(ACTS[this.act].hazards ?? []);

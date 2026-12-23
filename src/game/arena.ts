@@ -44,7 +44,25 @@ export interface Slab {
   whole: number;
   /** The pieces those light. */
   marks: readonly number[];
+  /** What it hangs from, and so how it gives when somebody lands on it; and how far along that has taken it. */
+  rig: Rig | null;
+  /** The ceiling it is tied to. */
+  loft: number;
+  q: number;
+  qv: number;
+  /** Was somebody on it a moment ago? */
+  was: boolean;
 }
+
+/**
+ * Things to stand on that move because you do.
+ *
+ * swing   a plank on two long ropes. It goes the way you were going when you landed.
+ * pulley  goes down under you, and its weight goes up. Step off and it comes back a little too far.
+ * scale   two of them on one bar. Whatever you do to this one happens to that one the other way up.
+ * slat    one of a row, laced together. The row sags where you are.
+ */
+export type Rig = "swing" | "pulley" | "scale" | "slat";
 
 type Place = "here" | "road" | "next";
 
@@ -114,9 +132,43 @@ export interface Bell {
   /** One of his court comes to sit on this one; and while they have hold of it, it will hold you up but can't be rung. */
   guard: boolean;
   held: boolean;
+  /** How far it swings, as in ward.ts, from where; how far through that it is; how much wider than that, and how much of that is on its way. */
+  sway: Hung["sway"] | null;
+  home: { x: number; y: number };
+  phase: number;
+  wide: number;
+  push: number;
+  hat: Hat | null;
+  /** Its place in the tune, from 1; and whether its tag has turned over to say so, 0 to 1. */
+  nth: number;
+  tag: number;
+  /** Seconds left of shaking its head. */
+  no: number;
+  /** How fast it is being taken along; how far that has tipped it on its thread, a little behind whatever the thread does; and its clapper, a little behind that. */
+  pull: number;
+  tip: number;
+  tipV: number;
+  clap: number;
+  clapV: number;
   /** Being slid along to somewhere else; and being drawn back up, because it isn't wanted. */
   to: [number, number] | null;
   going: boolean;
+}
+
+/** A folded paper hat. Down on the bell, or off it and on its way up its own thread. */
+export interface Hat {
+  on: boolean;
+  /** How much of the way down on to the bell it has come. */
+  down: number;
+  sq: number;
+  sqV: number;
+  a: number;
+  av: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  t: number;
 }
 
 const bell = (x: number, y: number, size: number, letter: string | null, born: number): Bell => ({
@@ -148,13 +200,71 @@ const bell = (x: number, y: number, size: number, letter: string | null, born: n
   marks: [],
   guard: false,
   held: false,
+  sway: null,
+  home: { x, y },
+  phase: 0,
+  wide: 0,
+  push: 0,
+  hat: null,
+  nth: 0,
+  tag: 0,
+  no: 0,
+  pull: 0,
+  tip: 0,
+  tipV: 0,
+  clap: 0,
+  clapV: 0,
   to: null,
   going: false,
 });
 
+/** Everything about a bell of his that is not where it is. */
+function dress(b: Bell, h: Hung): void {
+  b.marks = h.marks;
+  b.sway = h.sway ?? null;
+  b.home = { x: b.x, y: b.y };
+  b.phase = h.sway?.[3] ?? 0;
+  // It gets going once it is there.
+  b.wide = -1;
+  b.push = 0;
+  b.hat = h.cap ? { on: true, down: 0, sq: 0, sqV: 0, a: 0, av: 0, x: 0, y: 0, vx: 0, vy: 0, t: 0 } : null;
+  b.guard = h.guard ?? false;
+  b.held = false;
+  b.nth = h.nth ?? 0;
+  b.tag = 0;
+  b.beads = b.count = h.hits ?? 0;
+}
+
+function hung(h: Hung, born: number, ox = 0, oy = 0): Bell {
+  const b = bell(h.x + ox, h.y + oy, 46, null, born);
+  dress(b, h);
+  b.hook = T + oy;
+  return b;
+}
+
+interface Ledge {
+  id: string;
+  solid?: boolean;
+  lane: number;
+  lanes: number;
+  y: number;
+  glide?: number;
+  sinks?: boolean;
+  rig?: Rig;
+}
+
 export interface Layout {
-  slabs: { id: string; solid?: boolean; lane: number; lanes: number; y: number; glide?: number; sinks?: boolean }[];
+  slabs: readonly Ledge[];
   start: { x: number; y: number };
+}
+
+/** A row of slats from here to there, climbing `rise` on the way. No step in it can be more than you would walk up. */
+export function bridge(lane: number, lanes: number, y: number, rise: number): Ledge[] {
+  const n = Math.round(lanes * 2.6);
+  return Array.from({ length: n }, (_, i): Ledge => {
+    const u = (i + 0.5) / n;
+    return { id: `s${i}`, lane: lane + (i / n) * lanes, lanes: lanes / n - 0.035, y: y - rise * u + 48 * u * (1 - u), rig: "slat" };
+  });
 }
 
 export const OPEN_FLOOR: Layout = {
@@ -163,6 +273,41 @@ export const OPEN_FLOOR: Layout = {
 };
 
 const LEDGE_H = 14;
+
+const slab = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number): Slab => ({
+  id,
+  solid,
+  x,
+  y,
+  w,
+  h,
+  tx: x,
+  ty: y,
+  tw: w,
+  dx: 0,
+  glide: 0,
+  sinks: false,
+  sunk: 0,
+  loaded: false,
+  t: 0,
+  delay: 0,
+  leaving: false,
+  dip: 0,
+  dipV: 0,
+  of,
+  bare: false,
+  needs: null,
+  way: null,
+  span: 0,
+  hits: 0,
+  whole: 0,
+  marks: [],
+  rig: null,
+  loft: T,
+  q: 0,
+  qv: 0,
+  was: false,
+});
 
 /** Eight pipes, and eight letters if you don't count the one he is asleep in. */
 const pipes = (letters: readonly { c: string; x: number; y: number; s: number }[]): number[][] => {
@@ -181,6 +326,8 @@ export class Arena {
   t = 0;
   /** What has been opened, on this road. */
   readonly opened = new Set<string>();
+  /** Whoever is walking about on it. */
+  body: { x: number; vx: number } | null = null;
 
   /** Move to a layout. Slabs with matching ids travel; the rest leave or arrive. */
   morph(layout: Layout, instant: boolean): void {
@@ -193,7 +340,8 @@ export class Arena {
         s.ty = to.y;
         s.glide = to.glide ?? 0;
         s.sinks = to.sinks ?? false;
-        s.sunk = 0;
+        s.rig = to.rig ?? null;
+        s.sunk = s.q = s.qv = 0;
         s.t = 0;
         s.delay = 0;
         next.delete(s.id);
@@ -214,33 +362,13 @@ export class Arena {
       const w = to.lanes * LANE_W;
       const solid = !!to.solid;
       this.slabs.push({
-        id: to.id,
-        solid,
-        x: solid ? x : x + w / 2,
-        y: solid ? 1060 : to.y,
-        w: solid ? w : 0,
-        h: solid ? 200 : LEDGE_H,
+        ...slab(to.id, "here", solid, solid ? x : x + w / 2, solid ? 1060 : to.y, solid ? w : 0, solid ? 200 : LEDGE_H),
         tx: x,
         ty: to.y,
         tw: w,
-        dx: 0,
         glide: to.glide ?? 0,
         sinks: to.sinks ?? false,
-        sunk: 0,
-        loaded: false,
-        t: 0,
-        delay: 0,
-        leaving: false,
-        dip: 0,
-        dipV: 0,
-        of: "here",
-        bare: false,
-        needs: null,
-        way: null,
-        span: 0,
-        hits: 0,
-        whole: 0,
-        marks: [],
+        rig: to.rig ?? null,
       });
     }
     if (instant) {
@@ -271,10 +399,10 @@ export class Arena {
       const b = spare.sort((p, q) => d(p) - d(q)).shift();
       if (b) {
         b.to = [h.x, h.y];
-        b.marks = h.marks;
+        dress(b, h);
         b.tone = -1;
         b.rest = Math.min(b.rest, 0.3);
-      } else this.bells.push({ ...bell(h.x, h.y, 46, null, instant ? 1 : -delay * 1.8), marks: h.marks });
+      } else this.bells.push(hung(h, instant ? 1 : -delay * 1.8));
     }
     for (const b of spare) {
       b.going = true;
@@ -286,7 +414,7 @@ export class Arena {
   pave(p: Path, next: Layout | null, set: readonly Hung[] = []): void {
     const put = (id: string, of: Place, solid: boolean, x: number, y: number, w: number, h: number, more: Partial<Slab> & { from?: number } = {}) => {
       const { from = y, ...rest } = more;
-      this.slabs.push({ id, solid, x, y: from, w, h, tx: x, ty: y, tw: w, dx: 0, glide: 0, sinks: false, sunk: 0, loaded: false, t: 0, delay: 0, leaving: false, dip: 0, dipV: 0, of, bare: false, needs: null, way: null, span: 0, hits: 0, whole: 0, marks: [], ...rest });
+this.slabs.push({ ...slab(id, of, solid, x, from, w, h), ty: y, ...rest });
     };
     const count = tally(p);
     this.t = 0;
@@ -320,8 +448,8 @@ export class Arena {
     });
     if (!next) return;
     const [ox, oy] = [p.dx * p.long, p.dy * p.long];
-    for (const s of next.slabs) put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, { glide: s.glide ?? 0, sinks: s.sinks ?? false });
-    for (const b of set) this.bells.push({ ...bell(b.x + ox, b.y + oy, 46, null, 1), hook: T + oy, of: "next", marks: b.marks });
+    for (const s of next.slabs) put(s.id, "next", !!s.solid, laneX(s.lane) + ox, s.y + oy, s.lanes * LANE_W, s.solid ? 200 : LEDGE_H, { glide: s.glide ?? 0, sinks: s.sinks ?? false, rig: s.rig ?? null, loft: T + oy });
+    for (const h of set) this.bells.push({ ...hung(h, 1, ox, oy), of: "next" });
   }
 
   /** Whatever was waiting for this. */
@@ -364,6 +492,7 @@ export class Arena {
       s.tx += dx;
       s.y += dy;
       s.ty += dy;
+      s.loft += dy;
       s.of = s.of === "next" ? "here" : "road";
       if (s.of === "road") s.id = "gone";
     }
@@ -371,6 +500,7 @@ export class Arena {
       b.x += dx;
       b.y += dy;
       b.hook += dy;
+      b.home = { x: b.home.x + dx, y: b.home.y + dy };
       if (b.rail) b.rail = b.rail.map(([x, y]) => [x + dx, y + dy]);
       if (b.to) b.to = [b.to[0] + dx, b.to[1] + dy];
       b.of = b.of === "next" ? "here" : "road";
@@ -407,7 +537,83 @@ export class Arena {
     }
     if (!b.beads) return null;
     b.beads--;
-    return b.beads ? "beads" : "gives";
+    return b.beads || !b.gives ? "beads" : "gives";
+  }
+
+  /**
+   * What everything that hangs is doing about whoever is on it. `sunk` is how far down that has taken it, and
+   * for a swing `q` is how far over, in turns of its rope.
+   */
+  private rigs(dt: number): void {
+    const row = this.slabs.filter((s) => s.rig === "slat" && !s.leaving);
+    const foot = row.findIndex((s) => s.loaded);
+    for (const s of this.slabs) {
+      if (!s.rig || s.leaving) continue;
+      const { body } = this;
+      const came = s.loaded && !s.was;
+      s.was = s.loaded;
+      if (s.rig === "swing") {
+        const long = s.ty - s.loft;
+        if (came && body) s.qv += body.vx * 0.00042;
+        const over = s.loaded && body ? Math.max(-1, Math.min(1, (body.x - s.x - s.w / 2) / (s.w / 2))) : 0;
+        s.qv += ((-2600 / long) * s.q - 0.55 * s.qv + over * 0.2 + Math.sin(this.t * 1.9) * 0.035) * dt;
+        s.q = Math.max(-0.2, Math.min(0.2, s.q + s.qv * dt));
+        s.sunk = -(1 - Math.cos(s.q)) * long;
+      } else if (s.rig === "slat") {
+        const [i, n] = [row.indexOf(s), row.length];
+        const u = (foot + 0.5) / n;
+        // Most in the middle, and least at the ends, where it is tied.
+        const to = foot < 0 ? 0 : 88 * u * (1 - u) * (i <= foot ? (i + 0.5) / (foot + 0.5) : (n - i - 0.5) / (n - foot - 0.5));
+        s.qv += (150 * (to - s.sunk) - 11 * s.qv) * dt;
+        s.sunk += s.qv * dt;
+      } else {
+        // The other end of the bar, if this is one of two.
+        const other = s.rig === "scale" ? this.slabs.find((o) => o !== s && o.rig === "scale" && o.of === s.of && !o.leaving) : undefined;
+        if (s.loaded) {
+          s.qv = 26 + Math.abs(s.sunk) * 0.9 + (came ? 30 : 0);
+          s.sunk = Math.min(other ? 180 : 220, s.sunk + s.qv * dt);
+        } else if (!other?.loaded && (!other || s.x < other.x)) {
+          s.qv += (-(other ? 9 : 46) * s.sunk - (other ? 1.6 : 7) * s.qv) * dt;
+          s.sunk += s.qv * dt;
+        } else continue;
+        if (other) [other.sunk, other.qv] = [-s.sunk, -s.qv];
+      }
+    }
+  }
+
+  /** Where it is on its swing, or on its way round. */
+  private carry(b: Bell, dt: number): void {
+    const [rx, ry, lap] = b.sway!;
+    if (b.to || b.born < 1) b.wide = -1;
+    else {
+      b.wide += (b.push - b.wide) * (1 - Math.exp(-2.2 * dt));
+      b.push *= Math.exp(-0.5 * dt);
+      b.phase += dt / lap;
+    }
+    const a = b.phase * Math.PI * 2;
+    const far = 1 + b.wide;
+    b.x = b.home.x + Math.sin(a) * rx * far;
+    // Going round, or only up a little at either end, as anything on a thread does.
+    b.y = b.home.y + (ry ? Math.cos(a) * ry * far : -((Math.sin(a) * rx * far) ** 2) / (2 * (b.home.y - b.hook)));
+  }
+
+  /** The hat has springs of its own; and once it is off, somewhere to be. */
+  private wear(b: Bell, h: Hat, dt: number): void {
+    h.sqV += (-330 * h.sq - 13 * h.sqV) * dt;
+    h.sq += h.sqV * dt;
+    if (h.on) {
+      if (!b.to && b.born >= 1) h.down = Math.min(1, h.down + dt * 2.2);
+      h.av += (-170 * h.a - 9 * h.av) * dt;
+    } else {
+      // Its thread takes it up, once it has had its moment.
+      h.t += dt;
+      h.vy += (h.t < 0.28 ? 900 : -3400) * dt;
+      h.vx *= Math.exp(-1.6 * dt);
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      if (h.y < T - 60) b.hat = null;
+    }
+    h.a += h.av * dt;
   }
 
   /** Take down the bells on the road that are no use any more. */
@@ -441,6 +647,7 @@ export class Arena {
       w.kick *= Math.exp(-3 * dt);
       w.a += (7 + w.kick * 22) * dt * (w.def.w < 0 ? -1 : 1);
     }
+    this.rigs(dt);
     for (const s of this.slabs) {
       s.dx = 0;
       s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
@@ -456,14 +663,16 @@ export class Arena {
       if (s.sinks) s.sunk = s.loaded ? Math.min(220, s.sunk + (26 + s.sunk * 0.9) * dt) : Math.max(0, s.sunk - 120 * dt);
       // A door doesn't dawdle.
       const q = s.needs ? 1 - Math.exp(-8 * dt) : k;
-      s.x += (s.tx + sway - s.x) * (s.glide && s.t > 2 ? 1 : q);
-      s.y += (s.ty + s.sunk - s.y) * (s.sinks ? Math.min(1, 14 * dt) : q);
+      const over = s.rig === "swing" ? Math.sin(s.q) * (s.ty - s.loft) : 0;
+      s.x += (s.tx + sway + over - s.x) * ((s.glide || s.rig) && s.t > 2 ? 1 : q);
+      s.y += (s.ty + s.sunk - s.y) * (s.sinks || s.rig ? Math.min(1, 14 * dt) : q);
       s.w += (s.tw - s.w) * q;
       s.dx = s.x - was;
       s.loaded = false;
     }
     this.slabs = this.slabs.filter((s) => !(s.leaving && s.delay <= 0 && (s.solid ? s.y > 1040 : s.w < 6)));
     for (const b of this.bells) {
+      const wasX = b.x;
       if (b.rest > 0 && b.rest <= dt && b.spent > 0.5) b.sqV -= 2.4;
       b.rest = Math.max(0, b.rest - dt);
       b.ring = Math.max(0, b.ring - dt * 1.8);
@@ -478,19 +687,33 @@ export class Arena {
       }
       if (b.to) {
         const go = 1 - Math.exp(-6 * dt);
-        const [dx, dy] = [b.to[0] - b.x, b.to[1] - b.y];
-        b.x += dx * go;
-        b.y += dy * go;
+        const [dx, dy] = [b.to[0] - b.home.x, b.to[1] - b.home.y];
+        b.home.x += dx * go;
+        b.home.y += dy * go;
+        [b.x, b.y] = [b.home.x, b.home.y];
         // It swings behind its thread as it goes.
         b.av += dx * go * 0.012;
         if (Math.abs(dx) + Math.abs(dy) < 0.5) {
           [b.x, b.y] = b.to;
+          b.home = { x: b.x, y: b.y };
           b.to = null;
         }
       }
+      if (b.sway) this.carry(b, dt);
+      if (b.hat) this.wear(b, b.hat, dt);
       const stiff = b.letter ? 260 : 26;
       b.av += (-stiff * b.a - (b.letter ? 11 : 1.5) * b.av) * dt;
       b.a += b.av * dt;
+      b.no = Math.max(0, b.no - dt);
+      if (!b.letter) {
+        // The thread goes, and then the bell, and then what is inside it.
+        const jerk = (b.x - wasX) / dt - b.pull;
+        b.pull += jerk;
+        b.tipV += (-64 * (b.tip - b.a * 2.2) - 4.2 * b.tipV) * dt - jerk * 0.011;
+        b.tip = Math.max(-0.7, Math.min(0.7, b.tip + b.tipV * dt));
+        b.clapV += (-105 * (b.clap - b.tip) - 2.4 * b.clapV) * dt - b.tipV * 3 * dt;
+        b.clap = Math.max(b.tip - 0.75, Math.min(b.tip + 0.75, b.clap + b.clapV * dt));
+      }
       b.sqV += (-520 * b.sq - 16 * b.sqV) * dt;
       b.sq += b.sqV * dt;
       if (b.lift > 0) {

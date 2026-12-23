@@ -1,13 +1,14 @@
-import type { Bell } from "../arena";
+import type { Bell, Hat } from "../arena";
 import type { Game } from "../game";
-import { BONE, INK, css, mix, type Theme } from "../palette";
+import { BONE, INK, css, mix, type RGB, type Theme } from "../palette";
 import { save } from "../save";
 import { T } from "../tuning";
 import { LEFT, PETALS } from "../ward";
-import { blob, halo, ink, over } from "./ink";
+import { halo, ink, over } from "./ink";
 import { sleeper } from "./king";
-import { disc, easeOut, lerp, type Ctx } from "./pen";
+import { TAU, disc, easeOut, lerp, type Ctx } from "./pen";
 import { plate, seen, type View } from "./plate";
+import { rigs } from "./rig";
 import { isDay } from "./scenery";
 import { traceLetter } from "./wordmark";
 
@@ -125,10 +126,252 @@ function petals(ctx: Ctx, i: number, turn: number, flash: number, dull: number, 
   ctx.fill();
 }
 
+/** A bell, `k` times its size, hung by its crown from (0, -26). Round enough to be safe, and then a lip. */
+function dome(ctx: Ctx, k: number): void {
+  ctx.beginPath();
+  ctx.moveTo(-23 * k, 15 * k);
+  ctx.quadraticCurveTo(-16 * k, 9 * k, -16.5 * k, -4 * k);
+  ctx.bezierCurveTo(-16.5 * k, -17 * k, -9 * k, -25 * k, 0, -25 * k);
+  ctx.bezierCurveTo(9 * k, -25 * k, 16.5 * k, -17 * k, 16.5 * k, -4 * k);
+  ctx.quadraticCurveTo(16 * k, 9 * k, 23 * k, 15 * k);
+  ctx.quadraticCurveTo(0, 23 * k, -23 * k, 15 * k);
+  ctx.closePath();
+}
+
+/** What the card is, what is cut into it, and how much of its spring it has got back. */
+interface Coat {
+  color: RGB;
+  mark: RGB | null;
+  rim: RGB | null;
+  full: number;
+}
+
+function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full }: Coat): void {
+  const { theme: th } = g;
+  const day = isDay(th);
+  const low = day ? BONE : INK;
+  ctx.save();
+  ctx.translate(6, 9);
+  dome(ctx, k);
+  ctx.fillStyle = `rgb(0 0 0 / ${day ? 0.14 : 0.3})`;
+  ctx.fill();
+  ctx.restore();
+  // The clapper: behind the lip, and always a little late.
+  ctx.save();
+  ctx.translate(0, -12 * k);
+  ctx.rotate(b.clap - b.tip);
+  ctx.strokeStyle = css(mix(color, low, 0.55));
+  ctx.lineWidth = 2.6 * k;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 34 * k);
+  ctx.stroke();
+  disc(ctx, 0, 37 * k, 6.4 * k);
+  ink(ctx, mix(color, low, 0.24), 0.3);
+  ctx.restore();
+  dome(ctx, k);
+  if (full < 1) {
+    // Spent. It fills again from the bottom.
+    ctx.fillStyle = css(mix(th.field, th.wall, 0.4));
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = css(rim ?? th.text, 0.45);
+    ctx.fillRect(-30 * k, (20 - 46 * full) * k, 60 * k, 60 * k);
+    ctx.restore();
+    ctx.strokeStyle = css(rim ?? th.text, 0.7);
+    ctx.lineWidth = 2.6;
+    dome(ctx, k);
+    ctx.stroke();
+  } else {
+    ink(ctx, color, 0.24, day ? "bare" : "worn");
+    // Lit from the left, and folded once down the side that isn't.
+    ctx.beginPath();
+    ctx.moveTo(3 * k, -25 * k);
+    ctx.bezierCurveTo(12 * k, -24 * k, 16.5 * k, -17 * k, 16.5 * k, -4 * k);
+    ctx.quadraticCurveTo(16 * k, 9 * k, 23 * k, 15 * k);
+    ctx.quadraticCurveTo(16 * k, 18.5 * k, 9 * k, 19 * k);
+    ctx.quadraticCurveTo(11 * k, -14 * k, 3 * k, -25 * k);
+    ctx.fillStyle = css(low, 0.17);
+    ctx.fill();
+  }
+  ctx.strokeStyle = css(low, full < 1 ? 0.2 : 0.3);
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-17.5 * k, 9 * k);
+  ctx.quadraticCurveTo(0, 16 * k, 17.5 * k, 9 * k);
+  ctx.stroke();
+  // Its mark: cut into it, and full of light once it has been rung.
+  if (mark && full >= 1) {
+    ctx.save();
+    ctx.translate(0, -5 * k);
+    plate(ctx, g.ward.shape, 23 * k);
+    ink(ctx, mark, 0.1);
+    ctx.restore();
+  }
+  if (rim && full >= 1) {
+    ctx.strokeStyle = css(rim);
+    ctx.lineWidth = 3;
+    dome(ctx, k);
+    ctx.stroke();
+  }
+  // What it hangs by.
+  ctx.strokeStyle = css(full < 1 ? (rim ?? th.text) : mix(color, low, 0.3), full < 1 ? 0.7 : 1);
+  ctx.lineWidth = 3;
+  disc(ctx, 0, -27.5 * k, 4 * k);
+  ctx.stroke();
+}
+
+/** A hat, folded out of a sheet of paper the way everybody knows how. It sits at (0, 0). */
+function hat(ctx: Ctx, h: Hat, hue: RGB): void {
+  const cone = (side: number) => {
+    ctx.beginPath();
+    ctx.moveTo(side * 2, -43);
+    ctx.lineTo(side * 29, 0);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-side * 2, -43);
+    ctx.closePath();
+  };
+  const brim = () => {
+    ctx.beginPath();
+    ctx.moveTo(-41, -1);
+    ctx.lineTo(-30, -14);
+    ctx.lineTo(0, -7);
+    ctx.lineTo(30, -14);
+    ctx.lineTo(41, -1);
+    ctx.lineTo(0, 11);
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.rotate(h.a);
+  ctx.scale(1 + h.sq * 0.8, 1 - h.sq);
+  ctx.save();
+  ctx.translate(6, 9);
+  ctx.fillStyle = "rgb(0 0 0 / .3)";
+  brim();
+  ctx.fill();
+  cone(-1);
+  ctx.fill();
+  cone(1);
+  ctx.fill();
+  ctx.restore();
+  cone(-1);
+  ink(ctx, mix(hue, BONE, 0.18), 0.3);
+  cone(1);
+  ink(ctx, mix(hue, INK, 0.42), 0.4);
+  brim();
+  ink(ctx, mix(hue, BONE, 0.42), 0.3);
+  ctx.beginPath();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(30, -14);
+  ctx.lineTo(41, -1);
+  ctx.lineTo(0, 11);
+  ctx.closePath();
+  ctx.fillStyle = css(INK, 0.2);
+  ctx.fill();
+  ctx.strokeStyle = css(INK, 0.4);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-30, -14);
+  ctx.lineTo(0, -7);
+  ctx.lineTo(30, -14);
+  ctx.moveTo(0, -7);
+  ctx.lineTo(0, 11);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Tied on underneath: blank, until it turns over to say which of them this is. */
+function tag(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
+  ctx.save();
+  ctx.translate(-20, 13);
+  ctx.rotate(0.24 + sway);
+  ctx.strokeStyle = css(BONE, 0.7);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 13);
+  ctx.stroke();
+  const turned = Math.cos(b.tag * Math.PI);
+  ctx.translate(0, 13);
+  ctx.scale(Math.max(0.08, Math.abs(turned)) * (1 + 0.24 * b.tag), 1 + 0.24 * b.tag);
+  const wide = 34;
+  const card = () => {
+    ctx.beginPath();
+    ctx.moveTo(-5, -4);
+    ctx.lineTo(5, -4);
+    ctx.lineTo(wide / 2, 5);
+    ctx.lineTo(wide / 2, 25);
+    ctx.lineTo(-wide / 2, 25);
+    ctx.lineTo(-wide / 2, 5);
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.translate(4, 6);
+  card();
+  ctx.fillStyle = "rgb(0 0 0 / .3)";
+  ctx.fill();
+  ctx.restore();
+  const front = turned < 0;
+  card();
+  ink(ctx, front ? (lit ? hue : BONE) : mix(hue, INK, 0.45), 0.24);
+  ctx.fillStyle = css(front ? INK : BONE, front ? 1 : 0.35);
+  if (front) for (let i = 0; i < b.nth; i++) {
+    disc(ctx, (i - (b.nth - 1) / 2) * 9.6, 14, 3.9);
+    ctx.fill();
+  } else ctx.fillRect(-9, 13, 18, 2.4);
+  ctx.restore();
+}
+
+/** Somebody has hold of it: bound round and round with a strip of paper, and it can hardly breathe. */
+function bound(ctx: Ctx, th: Theme): void {
+  dome(ctx, 1.08);
+  ctx.save();
+  ctx.clip();
+  for (const [y, a] of [[-15, 0.42], [6, 0.36], [-5, -0.4], [15, -0.34]]) {
+    ctx.save();
+    ctx.translate(0, y);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.rect(-34, -5, 68, 10);
+    ink(ctx, mix(th.slab, BONE, a < 0 ? 0.4 : 0.22), 0.4);
+    ctx.fillStyle = css(INK, 0.45);
+    ctx.fillRect(-34, 4, 68, 1.8);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** Where one that swings is going to go, lightly, in chalk. */
+function arc(ctx: Ctx, th: Theme, b: Bell): void {
+  const [rx, ry] = b.sway!;
+  const { x, y } = b.home;
+  const far = 1 + b.wide;
+  if (far < 0.1) return;
+  ctx.strokeStyle = css(mix(th.haze, BONE, 0.5), 0.55);
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([3, 9]);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  if (ry) ctx.ellipse(x, y, rx * far, ry * far, 0, 0, TAU);
+  else {
+    const long = y - b.hook;
+    const a = Math.atan((rx * far) / long);
+    ctx.arc(x, b.hook, long, Math.PI / 2 - a, Math.PI / 2 + a);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 export function bells(ctx: Ctx, g: Game, v: View): void {
+  rigs(ctx, g, v);
   const { theme: th } = g;
   const { hue } = g.ward;
-  for (const b of g.arena.bells) if (b.rail && b.born > 0 && seen(v, Math.min(...b.rail.map((p) => p[0])) - 20, Math.min(...b.rail.map((p) => p[1])) - 20, 2000, 2000)) rail(ctx, g, b);
+  const day = isDay(th);
+  for (const b of g.arena.bells) {
+    if (b.rail && b.born > 0 && seen(v, Math.min(...b.rail.map((p) => p[0])) - 20, Math.min(...b.rail.map((p) => p[1])) - 20, 2000, 2000)) rail(ctx, g, b);
+    if (b.sway && !b.to && !b.going && seen(v, b.x - 300, b.y - 300, 600, 600)) arc(ctx, th, b);
+  }
   // Once it is open, or he is, a bell is only something to bounce on.
   const counted = g.exposed || (!!g.lock?.opens && g.arena.opened.has(g.lock.opens));
   for (const b of g.arena.bells) {
@@ -137,36 +380,48 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
       letter(ctx, g, b);
       continue;
     }
-    // Hung on a thread from the ceiling; a circle, because circles are safe.
     const y = lerp(b.hook, b.y, easeOut(b.born));
     // How many layers there are round it, and how much of its spring it has got back.
     const layers = b.beads > 1 ? b.beads - 1 : 0;
     const full = b.rest > 0 ? 1 - b.rest / b.spent : 1;
-    const r = (layers ? 15 : b.beads ? 23 : 20) + b.ring * 5;
+    const k = (layers ? 0.74 : b.beads ? 1.14 : 1) * (1 + b.ring * 0.16);
     // One with a piece of its own wears the mark of it, and is the brightest thing about until it has been rung.
     const counts = !counted && b.marks.length > 0;
     const rung = counts && b.marks.every((i) => g.alight(i));
-    const due = counts && !rung;
+    const due = counts && !rung && !b.held;
     const flicker = rung && b.marks.includes(g.waning) ? 0.5 + 0.5 * Math.sin(g.time * 26) : 0;
     const beat = due ? 0.5 + 0.5 * Math.sin(g.time * 3.4 - b.x * 0.01) : 0;
+    // Its turn, and it has begun to wonder whether you know.
+    const asks = rung ? 0 : b.tag;
     if (b.beads) halo(ctx, b.x, y, 84 + layers * 26 + b.ring * 60 + beat * 14, LEFT[layers], 0.5 + beat * 0.16);
-    else halo(ctx, b.x, y, 74 + b.ring * 70 + beat * 16, rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12), (due ? 0.34 + beat * 0.14 : rung ? 0.12 : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
+    else halo(ctx, b.x, y, 74 + b.ring * 70 + beat * 16 + asks * 34, rung || due ? hue : b.rest > 0 ? th.haze : mix(th.text, hue, 0.12), (due ? 0.34 + beat * 0.14 + asks * 0.24 : rung ? 0.12 : b.rest > 0 ? 0.1 : 0.2) + b.ring * 0.4);
+
+    // The thread. A bell that swings pulls it over; any other only shivers it.
+    const from = b.sway ? b.home.x : b.x;
+    const lean = Math.atan2(from - b.x, y - b.hook);
+    const shiver = Math.sin(b.a) * Math.min(90, y - b.hook);
     ctx.save();
-    ctx.translate(b.x, b.hook);
-    ctx.rotate(b.a);
-    ctx.strokeStyle = css(th.text, 0.26);
+    ctx.translate(b.x - shiver, y);
+    ctx.strokeStyle = css(th.text, b.sway ? 0.42 : 0.26);
     ctx.lineWidth = 2;
     ctx.beginPath();
     if (!b.rail) {
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(-b.av * 3, (y - b.hook) / 2, 0, y - b.hook - 20);
+      ctx.moveTo(from - b.x + shiver, b.hook - y);
+      ctx.quadraticCurveTo((from - b.x + shiver) / 2 - b.av * 14, (b.hook - y) / 2, 0, -29);
     }
     if (b.hook !== T && !b.rail) {
-      ctx.moveTo(-11, 0);
-      ctx.lineTo(11, 0);
+      ctx.moveTo(from - b.x + shiver - 11, b.hook - y);
+      ctx.lineTo(from - b.x + shiver + 11, b.hook - y);
     }
     ctx.stroke();
-    ctx.translate(0, y - b.hook);
+
+    // From its crown: leaning with the thread, blown about, wondering, or saying no.
+    const [ax] = g.air.at(b.x, y);
+    const no = b.no > 0 ? Math.sin(b.no * 34) * Math.min(1, b.no * 3) * 0.42 : 0;
+    const want = asks * Math.sign(g.player.x - b.x) * (0.2 + 0.07 * Math.sin(g.time * 7));
+    ctx.translate(0, -26);
+    ctx.rotate(b.tip + lean + ax * 0.0009 - want + no);
+    ctx.translate(0, 26);
     ctx.scale(1 + b.sq, 1 - b.sq);
     for (let i = layers; i > 0; i--) {
       // Those that are left jump when one goes.
@@ -176,61 +431,33 @@ export function bells(ctx: Ctx, g: Game, v: View): void {
       petals(ctx, i, g.time * (i % 2 ? 0.5 : -0.36) + i, b.ring, 1 - full, th);
       ctx.restore();
     }
-    disc(ctx, 6, 9, r);
-    ctx.fillStyle = `rgb(0 0 0 / ${isDay(th) ? 0.14 : 0.3})`;
-    ctx.fill();
-    if (b.rest > 0) {
-      // Spent. It fills again from the bottom.
-      disc(ctx, 0, 0, r);
-      ctx.fillStyle = css(mix(th.field, th.wall, 0.4));
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = css(rung ? hue : th.text, 0.45);
-      ctx.fillRect(-30, r - full * r * 2, 60, 80);
-      ctx.restore();
-      ctx.strokeStyle = css(rung ? hue : th.text, 0.6);
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      blob(ctx, 0, 0, r, 0.7, b.y * 0.01);
-      ink(ctx, rung ? mix(mix(th.field, hue, 0.5), BONE, flicker * 0.7) : th.text, 0.24, isDay(th) ? "bare" : "worn");
-      // A round thing, lit from the left; then the slot and the hole that make it a bell.
-      const low = isDay(th) ? BONE : INK;
-      ctx.fillStyle = css(low, 0.17);
-      ctx.beginPath();
-      ctx.arc(0, 0, r, -0.9, 2.3);
-      ctx.quadraticCurveTo(r * 0.36, r * 0.36, Math.cos(-0.9) * r, Math.sin(-0.9) * r);
-      ctx.fill();
-      if (counts && !b.beads && !b.rail) {
-        // Its mark: cut into it, and full of light once it has been rung.
-        ctx.beginPath();
-        plate(ctx, g.ward.shape, r * 1.15);
-        if (rung) ink(ctx, mix(hue, BONE, 0.35 + b.ring * 0.4), 0.1);
-        else {
-          ctx.fillStyle = css(mix(th.field, hue, 0.3));
-          ctx.fill();
-        }
-        ctx.strokeStyle = css(rung ? hue : mix(th.wall, hue, 0.4), rung ? 1 : 0.9);
-        ctx.lineWidth = 3;
-        disc(ctx, 0, 0, r + 1);
-        ctx.stroke();
-        ctx.restore();
-        continue;
-      }
-      ctx.strokeStyle = css(low, 0.34);
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.92, r * 0.1);
-      ctx.quadraticCurveTo(0, r * 0.36, r * 0.92, r * 0.1);
-      ctx.stroke();
-      ctx.fillStyle = css(low, 0.72);
-      disc(ctx, 0, r * 0.34, r * 0.15);
-      ctx.fill();
-      ctx.fillRect(-1.4, r * 0.36, 2.8, r * 0.5);
+    const marked = counts && !b.rail && (b.of !== "road" || !b.count);
+    const color = b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(mix(th.field, hue, 0.5), BONE, flicker * 0.7) : th.text;
+    body(ctx, g, b, k, {
+      color,
+      mark: !marked ? null : rung ? mix(hue, BONE, 0.35 + b.ring * 0.4) : mix(th.field, hue, day ? 0.6 : 0.3),
+      rim: rung ? hue : null,
+      full,
+    });
+    if (b.held) bound(ctx, th);
+    if (b.nth) tag(ctx, b, hue, rung, b.clap * 0.8);
+    if (b.hat?.on) {
+      ctx.translate(0, -17 - (1 - easeOut(b.hat.down)) * (y - b.hook));
+      hat(ctx, b.hat, mix(hue, th.slab, 0.42));
     }
     ctx.restore();
+    if (b.hat && !b.hat.on) {
+      ctx.save();
+      ctx.strokeStyle = css(th.text, 0.4);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.hook - 10);
+      ctx.lineTo(b.hat.x, b.hat.y - 36);
+      ctx.stroke();
+      ctx.translate(b.hat.x, b.hat.y);
+      hat(ctx, b.hat, mix(hue, th.slab, 0.42));
+      ctx.restore();
+    }
     if (b.count) {
       // Beads: this many more.
       for (let i = 0; i < b.count; i++) {

@@ -16,11 +16,26 @@ export interface Ward {
   n: number;
   /** What it lights up in. Never one of the four words. */
   hue: RGB;
-  /** In a fight, where its bells hang: one to a piece, from the left. */
-  bells: readonly At[];
+  /** In a fight, where its bells hang, from the left: one to a piece, or to as many as it takes strikes. */
+  bells: readonly Kind[];
 }
 
 export type At = readonly [number, number];
+
+/** A bell of his, and what there is to it besides hitting it. */
+export interface Kind {
+  at: At;
+  /** Swings: how far each way along, and up and down, seconds there and back, and how far through that it begins. Both, and it goes round. */
+  sway?: readonly [number, number, number, number];
+  /** Wears a hat. From above you only meet the hat; from anywhere else it comes off. */
+  cap?: boolean;
+  /** Somebody is sitting on it. Who, and how they are got off it, is in foes.ts. */
+  guard?: boolean;
+  /** One of the tune, which only goes in order: first, second, third. */
+  nth?: number;
+  /** Strikes it takes, if that isn't one. It lights a piece for each. */
+  hits?: number;
+}
 
 /** The colours light comes in. Red, amber and green mean something, so none of these is any of those. */
 export const HUES = {
@@ -42,8 +57,11 @@ export const LEFT: readonly RGB[] = [HUES.moon, HUES.orchid, HUES.sky];
 export const PETALS = [0, 6, 9] as const;
 
 export const ward = (shape: Shape, n: number, hue: keyof typeof HUES): Ward => ({ shape, n, hue: HUES[hue], bells: [] });
-/** One of his: as many pieces as there are bells, because that is how many there are. */
-export const shield = (shape: Shape, hue: keyof typeof HUES, ...bells: At[]): Ward => ({ shape, n: bells.length, hue: HUES[hue], bells });
+/** One of his: as many pieces as there are strikes in its bells, because that is how many it takes. */
+export function shield(shape: Shape, hue: keyof typeof HUES, ...set: (At | Kind)[]): Ward {
+  const bells = set.map((b) => ("length" in b ? { at: b } : b));
+  return { shape, n: bells.reduce((n, b) => n + (b.hits ?? 1), 0), hue: HUES[hue], bells };
+}
 
 const W = R - L;
 const hash = (i: number): number => Math.abs(Math.sin(i * 127.1 + 11.7) * 43758.5453) % 1;
@@ -76,12 +94,10 @@ export function spots({ shape, n }: Ward, mood: Mood): [number, number][] {
 }
 
 /** A bell, and the piece that is its own. */
-export interface Hung {
+export interface Hung extends Kind {
   x: number;
   y: number;
   marks: readonly number[];
-  /** Somebody is sitting on it. Who, and how they are got off it, is in foes.ts. */
-  guard?: boolean;
 }
 
 /** Which bell rings what. Counting from the left, both of them, so each is as near as it can be to its piece. */
@@ -89,7 +105,8 @@ export function rack(w: Ward, mood: Mood): Hung[] {
   const across = spots(w, mood)
     .map(([x, y], i) => ({ x, y, i }))
     .sort((a, b) => a.x - b.x || a.y - b.y);
-  return w.bells.map(([x, y], k) => ({ x, y, marks: [across[k].i] }));
+  let k = 0;
+  return w.bells.map((b) => ({ ...b, x: b.at[0], y: b.at[1], marks: across.slice(k, (k += b.hits ?? 1)).map((q) => q.i) }));
 }
 
 /** One number for each note, for anything that is kept per note. */
