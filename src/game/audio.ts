@@ -22,7 +22,7 @@ const CHORDS = 38;
 const BASS = 28;
 
 /** As many sounds as there may be at one time. */
-const MOST = 33;
+const MOST = 29;
 
 /** Plucked with a pick, with the side of the hand on it, or with the soft of a finger half way along. */
 type Touch = "pick" | "mute" | "harp";
@@ -382,10 +382,11 @@ class Audio {
     mod.connect(depth);
     depth.connect(car.frequency);
     car.connect(out);
-    for (const o of [mod, car]) {
+    // The strike is all over in a tenth of a second. What did the striking needn't stay for the rest.
+    for (const [o, until] of [[mod, Math.min(0.1, decay)], [car, decay + 0.05]] as const) {
       o.start(at);
-      o.stop(at + decay + 0.05);
-      this.count(at, at + decay + 0.05);
+      o.stop(at + until);
+      this.count(at, at + until);
     }
     if (decay > 0.5) this.osc("sine", f * 2, at, decay * 0.5, this.env(vel * 0.22, at, 0.002, decay * 0.45, to));
   }
@@ -737,11 +738,11 @@ class Audio {
       this.skin(this.chordal(CHORDS), t, 0.42, 0.18, out);
     } else if (on === "shield") {
       // Glass in the way: shorter, and with a chink to it.
-      this.chug(CHORDS, [0, 2], t, 0.4, 0.06);
+      this.chug(CHORDS, [0, 2], t, 0.44, 0.06);
       this.mallet(this.chordal(CHORDS + 36, 1), t, 0.1, 0.2, out, 0.3);
       this.skin(this.chordal(CHORDS), t, 0.3, 0.1, out);
     } else if (on === "steel") {
-      this.chug(RHYTHM, [0, 2], t, 0.39, 0.09);
+      this.chug(RHYTHM, [0, 2], t, 0.43, 0.09);
       const f = this.chordal(RHYTHM + 12);
       for (const p of [1, 2.76, 5.4]) this.osc("triangle", f * p, t, 0.26, this.env(0.17 / p, t, 0.001, 0.24, out));
     } else {
@@ -835,7 +836,7 @@ class Audio {
     if (t === null) return;
     this.edge(t, 0.55, this.sfx);
     this.chug(CHORDS, deep ? [0, 1, 2, 4] : [0, 1, 2], t, deep ? 0.36 : 0.32, deep ? 0.42 : 0.24, 0.25);
-    this.skin(this.chordal(BASS + 5), t, deep ? 0.46 : 0.4, deep ? 0.3 : 0.2, this.sfx);
+    this.skin(this.chordal(BASS + 5), t, deep ? 0.42 : 0.4, deep ? 0.3 : 0.2, this.sfx);
     this.hiss("bandpass", 900, 0.8, deep ? 0.5 : 0.36, t, 0.001, 0.09, this.sfx, 380);
     if (deep) this.mallet(this.chordal(CHORDS + 24, 0), t, 0.12, 0.5, this.sfx, 0.5);
   }
@@ -1375,17 +1376,6 @@ class Audio {
     this.osc("sine", 940, t, 0.05, this.env(0.5, t, 0.001, 0.04, out), 300, 0.03);
     this.hiss("bandpass", 3000, 1.1, 2, t, 0.001, 0.018, out);
     this.hiss("bandpass", 900, 4, 2.4, t + 0.025, 0.05, 0.09, out, 2900);
-  }
-
-  /** A big page turning over. */
-  flap(x: number): void {
-    const t = this.now();
-    if (t === null) return;
-    const out = this.pan(x, this.sfx);
-    this.hiss("bandpass", 420, 0.7, 1.5, t, 0.12, 0.2, out, 1500);
-    this.crackle(t + 0.05, 0.2, 5, 2300, 1, out);
-    this.skin(84, t + 0.27, 0.4, 0.14, out);
-    this.hiss("bandpass", 1100, 0.8, 1.5, t + 0.27, 0.001, 0.07, out, 500);
   }
 
   /** Something folded coming undone, gladly. The `k`th of a few. */
