@@ -78,6 +78,7 @@ interface Pattern {
   onPoint?: boolean;
 }
 
+/** The faces laid out from that, and everything about the shape they shut into. */
 export function netOf({ corners, side, shut, joins, onPoint }: Pattern): Net {
   const leaves: Leaf[] = [{ pts: regular(corners, side), on: -1, a: [0, 0, 0], along: [1, 0, 0] }];
   for (const [on, edge] of joins) leaves.push({ ...beside(leaves[on].pts, edge), on });
