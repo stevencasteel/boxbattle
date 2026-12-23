@@ -10,8 +10,8 @@ export interface Swing {
   ry: number;
   /** Seconds there and back, or round. */
   lap: number;
-  /** How far through that it is, in laps. */
-  phase: number;
+  /** How far through that it is when the clock says nothing, in laps. */
+  from: number;
   /** How much wider than `rx` it is swinging: -1 is not at all. */
   wide: number;
   /** And how much of that is still on its way, from having been struck. */
@@ -19,16 +19,16 @@ export interface Swing {
 }
 
 /** It gets going once it is there. */
-export const swingOf = ([rx, ry, lap, phase]: NonNullable<Kind["sway"]>): Swing => ({ rx, ry, lap, phase, wide: -1, push: 0 });
+export const swingOf = ([rx, ry, lap, from]: NonNullable<Kind["sway"]>): Swing => ({ rx, ry, lap, from, wide: -1, push: 0 });
 
-export function moveSwinging(b: Bell, s: Swing, dt: number): void {
+/** `t` is the time by the clock everything in the world keeps, so that two of them can't get out of step. */
+export function moveSwinging(b: Bell, s: Swing, t: number, dt: number): void {
   if (b.to || b.born < 1) s.wide = -1;
   else {
     s.wide += (s.push - s.wide) * (1 - Math.exp(-2.2 * dt));
     s.push *= Math.exp(-0.5 * dt);
-    s.phase += dt / s.lap;
   }
-  const a = s.phase * TAU;
+  const a = (s.from + t / s.lap) * TAU;
   const far = 1 + s.wide;
   b.x = b.home.x + Math.sin(a) * s.rx * far;
   // Going round, or only up a little at either end, as anything on a thread does.

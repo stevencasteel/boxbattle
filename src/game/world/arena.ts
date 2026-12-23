@@ -3,6 +3,7 @@ import { rehang, hangBell, shiftBell, type Bell } from "./bells/bell";
 import { dropLetters, moveLetter, standLetters, type Letters } from "./bells/letters";
 import { moveBell } from "./bells/motion";
 import { rewindBell } from "./bells/road";
+import { pace } from "./clock";
 import { gone, morph, moveSlab, release, settle, shiftSlab, type Layout, type Place, type Slab } from "./ground";
 import { cornerAhead, pavingOf } from "./paving";
 import { moveRigs, type Walker } from "./rigs";
@@ -25,20 +26,23 @@ export class Arena {
   readonly landed: Bell[] = [];
   /** What has been opened, on this road. */
   readonly opened = new Set<string>();
-  /** Seconds since this place was laid out. Everything here that goes round and round goes by this. */
+  /** Seconds since this place was laid out. Everything here that goes round and round goes by this, and this goes by the band. */
   t = 0;
+  /** How far that went on this tick. */
+  step = 0;
   /** Whoever is walking about on it. */
   body: Walker | null = null;
 
   update(dt: number): void {
-    this.t += dt;
+    this.step = dt * pace(this.t);
+    this.t += this.step;
     for (const s of this.saws) moveSaw(s, this.t, dt);
     moveRigs(this.slabs, this.body, this.t, dt);
     for (const s of this.slabs) moveSlab(s, dt);
     if (this.slabs.some(gone)) this.slabs = this.slabs.filter((s) => !gone(s));
     this.landed.length = 0;
     for (const b of this.bells) {
-      moveBell(b, !b.needs || this.opened.has(b.needs), dt);
+      moveBell(b, !b.needs || this.opened.has(b.needs), this.t, dt);
       if (b.letter && moveLetter(b, dt)) this.landed.push(b);
     }
     if (this.bells.some((b) => b.going)) this.bells = this.bells.filter((b) => !b.going || b.born > 0);

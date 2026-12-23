@@ -70,7 +70,7 @@ export class Road {
       if (rest && (p.ground?.id === `rest${this.leg}` || ahead(rest) < -240)) this.reach();
       for (const s of plan.streams ?? []) {
         const t = arena.t + s.phase;
-        if (s.leg === this.leg && ahead(s) > 230 && Math.floor(t / s.every) !== Math.floor((t - DT) / s.every)) this.drop(s, 0);
+        if (s.leg === this.leg && ahead(s) > 230 && Math.floor(t / s.every) !== Math.floor((t - arena.step) / s.every)) this.drop(s, 0);
       }
     }
     const { home } = this;

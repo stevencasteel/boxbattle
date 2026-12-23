@@ -1,6 +1,7 @@
-import { clamp } from "@/engine/math";
+import { audio } from "@/audio/audio";
+import { TAU, clamp } from "@/engine/math";
 import type { Slab } from "./ground";
-import { PLANK_SPEED } from "./timing";
+import { plankLap } from "./timing";
 
 /** What everything that hangs does about whoever is on it: how far down that takes it, and how far over. */
 
@@ -26,12 +27,17 @@ export function moveRigs(slabs: readonly Slab[], walker: Walker | null, t: numbe
   }
 }
 
+/** How fast one rocks by its own reckoning, in radians a second. Everything it does is done at that rate, and then slowed to fit its lap. */
+const ROCK = 1.9;
+
 function swing(s: Slab, landed: boolean, walker: Walker | null, t: number, dt: number): void {
   const long = s.ty - s.loft;
+  const turn = TAU / plankLap(audio.band.beatLength);
+  const own = (dt * turn) / ROCK;
   if (landed && walker) s.rigV += walker.vx * 0.0007;
   const over = s.loaded && walker ? clamp((walker.x - s.x - s.w / 2) / (s.w / 2), -1, 1) : 0;
-  s.rigV += ((-2600 / long) * s.tilt - 0.55 * s.rigV + over * 0.2 + Math.sin(t * PLANK_SPEED) * 0.035) * dt;
-  s.tilt = clamp(s.tilt + s.rigV * dt, -0.2, 0.2);
+  s.rigV += (-(ROCK ** 2) * s.tilt - 0.55 * s.rigV + over * 0.2 + Math.sin(t * turn) * 0.035) * own;
+  s.tilt = clamp(s.tilt + s.rigV * own, -0.2, 0.2);
   s.sunk = -(1 - Math.cos(s.tilt)) * long;
 }
 

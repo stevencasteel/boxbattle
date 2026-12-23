@@ -1,3 +1,5 @@
+import { TAU } from "@/engine/math";
+
 /** Saws: they go back and forth on a rail for ever, and never break. You can bounce on one, but you can't touch it. */
 
 export interface SawDef {
@@ -9,9 +11,9 @@ export interface SawDef {
   /** and half the length of the rail, along and down. */
   ax?: number;
   ay?: number;
-  /** Radians a second, from timing.ts; and where in the swing it begins. */
-  speed: number;
-  phase: number;
+  /** Seconds there and back, from timing.ts; and how far through that it begins, in laps. */
+  lap: number;
+  from?: number;
 }
 
 export interface Saw {
@@ -39,8 +41,8 @@ export function makeSaw(def: SawDef): Saw {
 
 /** Where it is, `t` seconds in. */
 function putSaw(s: Saw, t: number): void {
-  const { x, y, ax = 0, ay = 0, speed, phase } = s.def;
-  const out = Math.sin(phase + speed * t);
+  const { x, y, ax = 0, ay = 0, lap, from = 0 } = s.def;
+  const out = Math.sin(TAU * (from + t / lap));
   s.x = x + out * ax + s.ox;
   s.y = y + out * ay + s.oy;
 }
