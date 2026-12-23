@@ -18,7 +18,7 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
   };
 
   // The way back is the last thing on the sheet and the first under your finger. Down from it is the first setting.
-  useEffect(() => back.current?.focus({ preventScroll: true }), []);
+  useEffect(() => back.current?.focus(), []);
 
   useEffect(() => {
     if (!asking) return;

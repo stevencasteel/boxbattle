@@ -38,8 +38,8 @@
   /* How far out the corner of ink stands. */
   --out: var(--s4);
   position: absolute;
-  inset: calc((100% - 100dvh) / 2) auto;
-  left: 50%;
+  /* In the middle of the whole window, wherever in it the picture is. */
+  inset: calc(-1 * var(--above)) auto calc(-1 * var(--below)) 50%;
   translate: -50%;
   margin-block: auto;
   width: min(100vw - var(--left) - var(--right), var(--wide, 460px));
@@ -364,12 +364,6 @@ a.line span {
   --row: var(--tap);
   --between: var(--s2);
 }
-/* The picture is at the top of the glass, and the sheet hangs in the middle of all of it. */
-@media (max-aspect-ratio: 88/100) {
-  .touch .panel {
-    inset-block: 0 calc(100% - 100dvh + env(safe-area-inset-top));
-  }
-}
 @media (max-width: 600px) {
   .panel {
     --edge: var(--s5);
@@ -429,6 +423,11 @@ a.line span {
   .touch .panel {
     --edge: var(--s4) var(--s5);
     --apart: var(--s3);
+    --between: var(--s1);
+  }
+  .ticket {
+    min-height: var(--tap);
+    padding-block: var(--s2);
   }
 }
 

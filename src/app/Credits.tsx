@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 /** Who, with what, and how. */
 export function Credits({ onClose }: { onClose: () => void }) {
   const done = useRef<HTMLButtonElement>(null);
-  useEffect(() => done.current?.focus({ preventScroll: true }), []);
+  useEffect(() => done.current?.focus(), []);
   return (
     <section className="panel credits">
       <div className="sheet">
