@@ -1,6 +1,7 @@
 import { audio } from "@/audio/audio";
 import { inBox, type Box } from "@/engine/shapes";
-import { BIRTH, bodies, springIn, struck, type Minion } from "@/game/court/minions";
+import type { Minion } from "@/game/court/minions/minion";
+import { BIRTH, bodies, springIn, struck } from "@/game/court/minions/minions";
 import type { Shot } from "@/game/court/shots";
 import type { Game } from "@/game/game";
 import { BLOOD, RED } from "@/game/palette";

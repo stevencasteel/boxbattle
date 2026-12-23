@@ -6,12 +6,13 @@ import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { HALF, OPENING, type Little } from "@/game/story/freed";
 import { BONE, INK, RED, css, mix, type RGB } from "@/game/palette";
-import { SHEETS } from "@/game/court/animals";
-import { SIZES, pose, unfolding } from "./minions";
+import { MINIONS } from "@/game/court/minions/minions";
+import { unfolding } from "./minions/foldedSquare";
+import { LOOKS } from "./minions/minions";
 import { eyes } from "./player";
 
 /** Little squares, just let out of whatever they had been folded into. Drawn in front of the king. */
-export function kin(ctx: Ctx, g: Game, alpha: number): void {
+export function freed(ctx: Ctx, g: Game, alpha: number): void {
   const gap = mix(g.backdrop.theme.field, g.backdrop.theme.wall, 0.6);
   // The late one is the last to be drawn, and the first of them is in front.
   for (let i = g.freed.all.length; i--; ) {
@@ -24,13 +25,14 @@ export function kin(ctx: Ctx, g: Game, alpha: number): void {
 /** Undoing itself, and with every fold it is a little freer. */
 function opening(ctx: Ctx, k: Little, alpha: number, gap: RGB): void {
   const u = clamp(k.t / OPENING);
-  const s = SHEETS[k.kind];
+  const { sheet } = MINIONS[k.kind];
+  const { size: was, pose } = LOOKS[k.kind];
   const [x, y] = [lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha)];
   // As big as it was, until the last of it is flat; then it lets its breath out.
-  const size = lerp(SIZES[k.kind] * (1 - 0.3 * easeOut(clamp(u / 0.6))), HALF, easeOut(clamp((u - 0.78) / 0.22)));
+  const size = lerp(was * (1 - 0.3 * easeOut(clamp(u / 0.6))), HALF, easeOut(clamp((u - 0.78) / 0.22)));
   halo(ctx, x, y, 60, mix(RED, BONE, u), 0.24 * (1 - u * 0.5));
   const spin = (1 - easeOut(clamp(u / 0.85))) * TAU * (k.was!.way || 1);
-  unfolding(ctx, s, pose(k.was!, 1), x, y, { u, size, spin, gap, scared: false, look: [0, 0] });
+  unfolding(ctx, sheet, pose(k.was!, 1, 0), x, y, { u, size, spin, gap, scared: false, look: [0, 0] });
 }
 
 /** One of them, and the creases it will always have. */
@@ -53,7 +55,7 @@ function square(ctx: Ctx, g: Game, k: Little, alpha: number, gap: RGB): void {
   ctx.lineWidth = day ? 2.6 : 4;
   ctx.stroke();
   ink(ctx, day ? mix(BONE, [255, 255, 255], 0.5) : BONE, 0.2);
-  const s = SHEETS[k.kind];
+  const s = MINIONS[k.kind].sheet;
   ctx.strokeStyle = css(RED, 0.27);
   ctx.lineWidth = 0.9;
   ctx.beginPath();

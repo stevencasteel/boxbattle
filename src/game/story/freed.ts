@@ -1,10 +1,11 @@
 import { TAU } from "@/engine/math";
 import type { Bell, Slab } from "@/game/world/arena";
 import { audio } from "@/audio/audio";
-import { BIRTH, bodies, type Minion, type Kind } from "@/game/court/minions";
+import type { Minion } from "@/game/court/minions/minion";
+import { BIRTH, MINIONS, bodies, type MinionKind } from "@/game/court/minions/minions";
 import { chime } from "@/game/bells/bell";
 import type { Game } from "@/game/game";
-import { SHEETS, stepAt } from "@/game/court/animals";
+import { stepAt } from "@/game/court/minions/sheet";
 import { FLOOR, L, R, SPIKE_Y, T } from "@/game/tuning";
 
 /** What one of them is up to. */
@@ -30,7 +31,7 @@ interface Leap {
 
 export interface Little {
   /** What he had made of it, and exactly how it was when it was struck. */
-  kind: Kind;
+  kind: MinionKind;
   was: Minion | null;
   x: number;
   y: number;
@@ -64,8 +65,8 @@ export const HALF = 12.5;
 const MOST = 4;
 const HOME = 12;
 
-const KINDS = Object.keys(SHEETS) as Kind[];
-const little = (kind: Kind, was: Minion | null, x: number, y: number): Little => ({
+const KINDS = Object.keys(MINIONS) as MinionKind[];
+const little = (kind: MinionKind, was: Minion | null, x: number, y: number): Little => ({
   kind,
   was,
   x,
@@ -167,7 +168,7 @@ export class Freed {
 
   /** One crease at a time. */
   opening(k: Little, dt: number): void {
-    const s = SHEETS[k.kind];
+    const s = MINIONS[k.kind].sheet;
     for (let i = 0; i < s.steps; i++) {
       const at = stepAt(s, i) * OPENING;
       if (k.t - dt < at && k.t >= at) {

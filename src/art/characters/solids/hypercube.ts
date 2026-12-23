@@ -1,11 +1,12 @@
 import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { clamp, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { CELLS, EDGE, type Hypercube } from "@/game/court/hypercube";
-import { NETS, fold, turned, type V3 } from "@/game/court/nets";
+import { CUBE } from "@/game/court/solids/cube";
+import { CELLS, EDGE, type Hypercube } from "@/game/court/solids/hypercube";
+import { fold, turned, type V3 } from "@/game/court/solids/nets";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
 import { wander } from "@/engine/noise";
-import { grain, lining, paint, project, shadow, sides, stuff, trace } from "./solids";
+import { grain, lining, paint, project, shadow, sides, stuff, trace } from "./facets";
 
 /** What comes after a cube: the flat pattern of it, which is eight of them, and as much of the rest as can be seen from here. */
 
@@ -60,7 +61,7 @@ const flatten = ([x, y, z, w]: V4): V3 => {
 };
 
 export function hypercube(ctx: Ctx, g: Game, alpha: number): void {
-  const { grand: h } = g.solids;
+  const { hypercube: h } = g.solids;
   if (!h.on) return;
   if (h.down) heap(ctx, g, h, alpha);
   // It isn't, and it is, and it isn't.
@@ -209,7 +210,7 @@ function boxes(ctx: Ctx, g: Game, h: Hypercube, kx: number, ky: number): void {
     // Every one of them comes a little open when it lands.
     const lid = 1 - slack * u;
     const bends = [1.57 - 0.3 * slack * u, 1.57, 1.57 - 0.5 * slack * u, 1.57, 1.57 * lid];
-    const faces = fold(NETS.cube, bends).map((f) =>
+    const faces = fold(CUBE.net, bends).map((f) =>
       f.map(([x, y, z]): V3 => turned([(x * EDGE) / 64, ((y + 32) * EDGE) / 64, (z * EDGE) / 64], [0, 0, 1], spin))
     );
     ctx.save();

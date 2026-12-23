@@ -4,7 +4,7 @@ import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
 import { Court } from "@/game/court/court";
 import { stepShot, type Shot } from "@/game/court/shots";
-import { Solids } from "@/game/court/solids";
+import { Solids } from "@/game/court/solids/solids";
 import { King } from "@/game/king/king";
 import { Shield } from "@/game/king/shield";
 import { Transformation } from "@/game/king/transformation";

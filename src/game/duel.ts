@@ -205,7 +205,7 @@ export class Duel {
     if (p.heal()) audio.player.heal();
     this.clearShots();
     this.reshield(0.5);
-    if (!FIGHTS[g.fight + 1] && this.hp <= FIGHTS[g.fight].hp) g.solids.grand.dare();
+    if (!FIGHTS[g.fight + 1] && this.hp <= FIGHTS[g.fight].hp) g.solids.hypercube.dare();
     king.roar(out + Math.PI);
     audio.king.roar();
     g.freed.cower(1.4);

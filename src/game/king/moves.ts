@@ -4,7 +4,7 @@ import { FIGHTS, type Move } from "@/game/world/fights";
 import { audio } from "@/audio/audio";
 import { RED } from "@/game/palette";
 import { fidget, recover } from "./manners";
-import { attempt } from "@/game/court/hypercube";
+import { attempt } from "@/game/court/solids/hypercube";
 import { point, stake, wave, type Shot } from "@/game/court/shots";
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
@@ -56,7 +56,7 @@ export function* brain(k: King, first: boolean): Script {
       const others = (k.g.duel.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== k.last);
       pick = others[Math.floor(k.g.dice.roll() * others.length)] ?? pick;
     }
-    if (k.g.solids.grand.due) pick = "hypercube";
+    if (k.g.solids.hypercube.due) pick = "hypercube";
     first = false;
     k.last = pick;
     const next = k.manner.flows[pick];

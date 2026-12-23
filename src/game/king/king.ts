@@ -338,7 +338,7 @@ export class King {
 
   /** Getting away from you, or over something, or with his shield down and not coming at you. You can't hurt yourself on him then. */
   get harmless(): boolean {
-    return this.spent || this.g.shield.lesson || this.darting > 0 || this.g.solids.grand.on || (this.g.shield.exposed && this.free);
+    return this.spent || this.g.shield.lesson || this.darting > 0 || this.g.solids.hypercube.on || (this.g.shield.exposed && this.free);
   }
 
   /** Left alone for a moment. */
