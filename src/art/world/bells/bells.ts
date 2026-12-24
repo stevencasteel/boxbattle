@@ -15,7 +15,7 @@ import { bound } from "./bound";
 import { glint } from "./glint";
 import { hat } from "./hat";
 import { letter } from "./letter";
-import { lookAt, type Dressing, type Look } from "./look";
+import { dull, lookAt, type Dressing, type Look } from "./look";
 import { rail } from "./rail";
 import { swinging } from "./swinging";
 import { tag } from "./tag";
@@ -96,13 +96,12 @@ function tilt(g: Game, b: Bell, { y, asks }: Look, lean: number): number {
 
 /** One with a piece of its own wears the mark of it, full of light once it has been rung. */
 function coat(th: Theme, b: Bell, { hue, counts, rung, idle, full, ebb }: Look): Coat {
-  const dull = mix(th.field, th.text, 0.26);
   const marked = (counts || idle) && !b.rail && (b.of !== "road" || !b.beadsFull);
   const lit = mix(mix(hue, BONE, 0.35 + b.ring * 0.4), th.field, ebb * 0.7);
   const waiting = mix(th.field, hue, isDay(th) ? 0.6 : 0.3);
   return {
-    color: idle ? dull : b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(th.field, hue, 0.5) : th.text,
-    mark: !marked ? null : idle ? mix(dull, th.field, 0.45) : rung ? lit : waiting,
+    color: idle ? dull(th) : b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(th.field, hue, 0.5) : th.text,
+    mark: !marked ? null : idle ? mix(dull(th), th.field, 0.45) : rung ? lit : waiting,
     rim: rung ? mix(hue, th.field, ebb * 0.7) : null,
     full,
     ebb,

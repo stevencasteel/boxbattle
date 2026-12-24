@@ -3,18 +3,18 @@ import type { Ctx } from "@/art/paper/pen";
 import { easeOut } from "@/engine/math";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
 import type { Hat } from "@/game/world/bells/hat";
-import type { Dressing } from "./look";
+import { dull, type Dressing } from "./look";
 
 /** The hat some bells wear: down over the crown, or off it and away up its own thread. */
 export const hat: Dressing = {
-  front(ctx, g, b, { hue, y }) {
+  front(ctx, g, b, { hue, y, idle }) {
     if (!b.hat?.on) return;
     ctx.save();
     ctx.translate(0, -17 - (1 - easeOut(b.hat.down)) * (y - b.hook));
-    paperHat(ctx, b.hat, dyed(hue, g.backdrop.theme));
+    paperHat(ctx, b.hat, dyed(hue, g.backdrop.theme, idle));
     ctx.restore();
   },
-  beside(ctx, g, b, { hue }) {
+  beside(ctx, g, b, { hue, idle }) {
     if (!b.hat || b.hat.on) return;
     const { theme: th } = g.backdrop;
     ctx.save();
@@ -25,12 +25,12 @@ export const hat: Dressing = {
     ctx.lineTo(b.hat.x, b.hat.y - 36);
     ctx.stroke();
     ctx.translate(b.hat.x, b.hat.y);
-    paperHat(ctx, b.hat, dyed(hue, th));
+    paperHat(ctx, b.hat, dyed(hue, th, idle));
     ctx.restore();
   },
 };
 
-const dyed = (hue: RGB, th: Theme): RGB => mix(hue, th.slab, 0.42);
+const dyed = (hue: RGB, th: Theme, idle: boolean): RGB => (idle ? mix(dull(th), th.field, 0.4) : mix(hue, th.slab, 0.42));
 
 /** A hat, folded out of a sheet of paper the way everybody knows how. It sits at (0, 0). */
 function paperHat(ctx: Ctx, h: Hat, hue: RGB): void {

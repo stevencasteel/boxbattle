@@ -56,7 +56,7 @@ export function blob(ctx: Ctx, x: number, y: number, r: number, amp: number, see
 }
 
 /** One stroke of the gouge: in, along, and out again. */
-export function gouge(ctx: Ctx, x: number, y: number, a: number, len: number, w: number, bend = 0): void {
+export function gouge(ctx: Ctx | Path2D, x: number, y: number, a: number, len: number, w: number, bend = 0): void {
   const c = Math.cos(a);
   const s = Math.sin(a);
   const [bx, by] = [x + c * len, y + s * len];

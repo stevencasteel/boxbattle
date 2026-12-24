@@ -88,9 +88,14 @@ export interface Place extends Record<Depth, Paint> {
   dial: DialPlan;
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */
   air?: number;
+  /** What you stand on here is made of this, and not of card. */
+  facing?: Facing;
   /** What hangs here and moves by itself, made afresh each time you arrive. A handful, none of it where a bell hangs. */
   hanging?: () => Hanging[];
 }
+
+/** What the ground of a place is faced with: see world/facing.ts. */
+export type Facing = "stone" | "timber" | "tiles" | "tin";
 
 /** A sheet with nothing on it, which costs nothing. */
 export const blank: Paint = () => {};

@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/24/2026, 8:03:53 AM
+ [SYSTEM] Generated: 12/24/2026, 8:05:06 AM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -347,6 +347,7 @@
 │   │   │   │   ├── punch.ts
 │   │   │   │   └── shears.ts
 │   │   │   ├── effects.ts
+│   │   │   ├── facing.ts
 │   │   │   ├── ledges.ts
 │   │   │   ├── rigs.ts
 │   │   │   ├── saws.ts
@@ -8251,6 +8252,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     ctx.fillRect(0, 0, SIZE, SIZE);
     if (g.king.here && !g.road) halo(ctx, g.king.x - cx, g.king.y - cy, 330, RED, 0.34 * g.backdrop.dusk);
   }
+  if (g.scene === "fight" && g.king.here) ground(ctx, g, lerp(g.king.px, g.king.x, alpha) - cx, lerp(g.king.py, g.king.y, alpha) - cy);
   dimmed(ctx, g);
   // The window stays where it is. The world goes past behind it.
   const above = g.scene === "fight" || !!g.road || g.scene === "turn";
@@ -8307,6 +8309,16 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   windowFrame(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
+}
+
+/**
+ * The dark he stands out against, wherever he goes. It is only on the scenery, and there is more of it while he is
+ * open. Once he is black glass he is darker than anything behind him, and has his own glow for this.
+ */
+function ground(ctx: Ctx, g: Game, x: number, y: number): void {
+  const { king: k } = g;
+  const { theme: th, dusk } = g.backdrop;
+  if (k.body.form.index < 5) halo(ctx, x, y, k.r * (3.4 + 0.6 * dusk), mix(th.wall, INK, 0.3), 0.75 + 0.25 * dusk);
 }
 
 /** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
@@ -12186,7 +12198,7 @@ export function blob(ctx: Ctx, x: number, y: number, r: number, amp: number, see
 }
 
 /** One stroke of the gouge: in, along, and out again. */
-export function gouge(ctx: Ctx, x: number, y: number, a: number, len: number, w: number, bend = 0): void {
+export function gouge(ctx: Ctx | Path2D, x: number, y: number, a: number, len: number, w: number, bend = 0): void {
   const c = Math.cos(a);
   const s = Math.sin(a);
   const [bx, by] = [x + c * len, y + s * len];
@@ -16130,9 +16142,14 @@ export interface Place extends Record<Depth, Paint> {
   dial: DialPlan;
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */
   air?: number;
+  /** What you stand on here is made of this, and not of card. */
+  facing?: Facing;
   /** What hangs here and moves by itself, made afresh each time you arrive. A handful, none of it where a bell hangs. */
   hanging?: () => Hanging[];
 }
+
+/** What the ground of a place is faced with: see world/facing.ts. */
+export type Facing = "stone" | "timber" | "tiles" | "tin";
 
 /** A sheet with nothing on it, which costs nothing. */
 export const blank: Paint = () => {};
@@ -16293,6 +16310,7 @@ function cliffs(q: Ctx, c: Tones, r: Rand, reaches: readonly (readonly [number, 
 
 export const gorge: Place = {
   dial: { corners: 11, on: "far" },
+  facing: "tin",
   air: 0.7,
   wrap: null,
   deep(q, c, r) {
@@ -16347,6 +16365,7 @@ import { SIZE, SUN } from "@/game/tuning";
 
 export const hall: Place = {
   dial: { corners: 5, on: "sky" },
+  facing: "stone",
   air: 0.9,
   wrap: null,
   deep(q, c, r) {
@@ -16475,6 +16494,7 @@ import { css, mix } from "@/game/palette";
 
 export const loft: Place = {
   dial: { corners: 7, on: "far" },
+  facing: "timber",
   air: 0.7,
   wrap: null,
   drift: { deep: 3 },
@@ -16713,6 +16733,7 @@ const holed =
 
 export const nowhere: Place = {
   dial: { corners: 11, on: "mid", broken: true },
+  facing: "tin",
   air: 1.6,
   wrap: null,
   rock: { deep: 0.03, far: -0.026, mid: 0.018 },
@@ -16756,6 +16777,7 @@ import { css, mix } from "@/game/palette";
 
 export const roofs: Place = {
   dial: { corners: 7, on: "sky" },
+  facing: "tiles",
   air: 0.7,
   wrap: null,
   drift: { deep: 4 },
@@ -17446,6 +17468,7 @@ import { type Place } from "@/art/scenery/place";
 
 export const thicket: Place = {
   dial: { corners: 11, on: "sky" },
+  facing: "tin",
   air: 0.7,
   wrap: null,
   drift: { deep: 3 },
@@ -18127,7 +18150,7 @@ import { bound } from "./bound";
 import { glint } from "./glint";
 import { hat } from "./hat";
 import { letter } from "./letter";
-import { lookAt, type Dressing, type Look } from "./look";
+import { dull, lookAt, type Dressing, type Look } from "./look";
 import { rail } from "./rail";
 import { swinging } from "./swinging";
 import { tag } from "./tag";
@@ -18208,13 +18231,12 @@ function tilt(g: Game, b: Bell, { y, asks }: Look, lean: number): number {
 
 /** One with a piece of its own wears the mark of it, full of light once it has been rung. */
 function coat(th: Theme, b: Bell, { hue, counts, rung, idle, full, ebb }: Look): Coat {
-  const dull = mix(th.field, th.text, 0.26);
   const marked = (counts || idle) && !b.rail && (b.of !== "road" || !b.beadsFull);
   const lit = mix(mix(hue, BONE, 0.35 + b.ring * 0.4), th.field, ebb * 0.7);
   const waiting = mix(th.field, hue, isDay(th) ? 0.6 : 0.3);
   return {
-    color: idle ? dull : b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(th.field, hue, 0.5) : th.text,
-    mark: !marked ? null : idle ? mix(dull, th.field, 0.45) : rung ? lit : waiting,
+    color: idle ? dull(th) : b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(th.field, hue, 0.5) : th.text,
+    mark: !marked ? null : idle ? mix(dull(th), th.field, 0.45) : rung ? lit : waiting,
     rim: rung ? mix(hue, th.field, ebb * 0.7) : null,
     full,
     ebb,
@@ -18427,18 +18449,18 @@ import type { Ctx } from "@/art/paper/pen";
 import { easeOut } from "@/engine/math";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
 import type { Hat } from "@/game/world/bells/hat";
-import type { Dressing } from "./look";
+import { dull, type Dressing } from "./look";
 
 /** The hat some bells wear: down over the crown, or off it and away up its own thread. */
 export const hat: Dressing = {
-  front(ctx, g, b, { hue, y }) {
+  front(ctx, g, b, { hue, y, idle }) {
     if (!b.hat?.on) return;
     ctx.save();
     ctx.translate(0, -17 - (1 - easeOut(b.hat.down)) * (y - b.hook));
-    paperHat(ctx, b.hat, dyed(hue, g.backdrop.theme));
+    paperHat(ctx, b.hat, dyed(hue, g.backdrop.theme, idle));
     ctx.restore();
   },
-  beside(ctx, g, b, { hue }) {
+  beside(ctx, g, b, { hue, idle }) {
     if (!b.hat || b.hat.on) return;
     const { theme: th } = g.backdrop;
     ctx.save();
@@ -18449,12 +18471,12 @@ export const hat: Dressing = {
     ctx.lineTo(b.hat.x, b.hat.y - 36);
     ctx.stroke();
     ctx.translate(b.hat.x, b.hat.y);
-    paperHat(ctx, b.hat, dyed(hue, th));
+    paperHat(ctx, b.hat, dyed(hue, th, idle));
     ctx.restore();
   },
 };
 
-const dyed = (hue: RGB, th: Theme): RGB => mix(hue, th.slab, 0.42);
+const dyed = (hue: RGB, th: Theme, idle: boolean): RGB => (idle ? mix(dull(th), th.field, 0.4) : mix(hue, th.slab, 0.42));
 
 /** A hat, folded out of a sheet of paper the way everybody knows how. It sits at (0, 0). */
 function paperHat(ctx: Ctx, h: Hat, hue: RGB): void {
@@ -18596,7 +18618,7 @@ function inmate(ctx: Ctx, g: Game, b: Bell): void {
 import type { Ctx } from "@/art/paper/pen";
 import { easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import type { RGB } from "@/game/palette";
+import { mix, type RGB, type Theme } from "@/game/palette";
 import type { Bell } from "@/game/world/bells/bell";
 import type { View } from "../view";
 
@@ -18637,6 +18659,9 @@ export interface Dressing {
   /** In front, but not hanging with it: where it is in the world. */
   beside?(ctx: Ctx, g: Game, b: Bell, look: Look): void;
 }
+
+/** Anything there is no use for while he is open. A bell goes this colour, and so does whatever it is wearing. */
+export const dull = (th: Theme): RGB => mix(th.field, th.text, 0.26);
 
 export function lookAt(g: Game, b: Bell): Look {
   const { melody, shield, road } = g;
@@ -18754,17 +18779,18 @@ import { ink } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import type { Bell } from "@/game/world/bells/bell";
-import type { Dressing } from "./look";
+import { dull, type Dressing } from "./look";
 
 /** The tag on a bell that has a place in the tune. */
 export const tag: Dressing = {
-  front(ctx, _g, b, { hue, rung }) {
-    if (b.nth) card(ctx, b, hue, rung, b.clap * 0.8);
+  front(ctx, g, b, { hue, rung, idle }) {
+    const plain = dull(g.backdrop.theme);
+    if (b.nth) card(ctx, b, idle ? plain : hue, idle ? plain : rung ? hue : BONE, b.clap * 0.8);
   },
 };
 
-/** Tied on underneath: blank, until it turns over to say which of them this is. */
-function card(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
+/** Tied on underneath: blank, until it turns over to say which of them this is, in `face`. */
+function card(ctx: Ctx, b: Bell, back: RGB, face: RGB, sway: number): void {
   ctx.save();
   ctx.translate(0, 18);
   ctx.rotate(sway);
@@ -18796,7 +18822,7 @@ function card(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
   ctx.restore();
   const front = turned < 0;
   outline();
-  ink(ctx, front ? (lit ? hue : BONE) : mix(hue, INK, 0.4), 0.24);
+  ink(ctx, front ? face : mix(back, INK, 0.4), 0.24);
   ctx.fillStyle = css(front ? INK : BONE, front ? 1 : 0.35);
   if (front)
     for (let i = 0; i < b.nth; i++) {
@@ -18913,6 +18939,148 @@ export function lights(ctx: Ctx, g: Game): void {
     disc(ctx, f.x, f.y, f.to === "king" ? 10 - f.t * 3 : 7);
     ctx.fill();
   }
+}
+
+
+
+● ./src/art/world/facing.ts
+────────────────────────────────────────────────────
+/**
+ * What the ground of a place is made of, and how each of them takes the light: stone is dull and chipped, timber has
+ * a sheen along its grain, tiles each catch it on the top edge, and tin throws it back at you in one place, which
+ * moves when you do.
+ */
+
+import { gouge } from "@/art/paper/edges";
+import type { Ctx } from "@/art/paper/pen";
+import type { Facing } from "@/art/scenery/place";
+import { hash } from "@/engine/noise";
+import { BONE, INK, css, mix, type Theme } from "@/game/palette";
+import type { Slab } from "@/game/world/ground";
+
+/** How much of the front of solid ground is ever in the window. */
+const DEEP = 150;
+
+/** The marks of it: what is dark, what catches the light, and the odd piece that isn't the same as the rest. */
+interface Marks {
+  dark: Path2D;
+  light: Path2D;
+  odd: Path2D;
+}
+
+/** Laid in courses, with the corners knocked off. */
+function stone({ dark, light, odd }: Marks, w: number): void {
+  let y = 6;
+  for (let j = 0; y < DEEP; j++) {
+    const h = 40 + j * 7;
+    for (let x = -hash(j * 5.1) * 90, i = 0; x < w; i++) {
+      const long = 84 + hash(i * 3.7 + j * 11) * 92;
+      const [x0, x1] = [Math.max(0, x), Math.min(w, x + long)];
+      if (x1 - x0 > 16) {
+        // The joint, under it and down its right side; and its top left, which is what faces the light.
+        gouge(dark, x0 + 3, y + h, 0, x1 - x0 - 5, 3.4, 1.4);
+        if (x1 < w) gouge(dark, x1, y + 3, Math.PI / 2, h - 2, 3.2, 1.2);
+        gouge(light, x0 + 6, y + 3.5, 0, (x1 - x0) * (0.4 + 0.4 * hash(i + j * 7)), 1.8, -1);
+        if (hash(i * 9.1 + j * 2.3) > 0.62) odd.rect(x0 + 3, y + 2, x1 - x0 - 5, h - 3);
+      }
+      x += long;
+    }
+    y += h;
+  }
+}
+
+/** Boards on edge, one over another: long grain, and a nail at each end. */
+function timber({ dark, light, odd }: Marks, w: number): void {
+  for (let j = 0, y = 6; y < DEEP; j++, y += 34) {
+    gouge(dark, 0, y + 33, 0, w, 4, 1);
+    if (j % 2) odd.rect(0, y, w, 33);
+    for (let i = 0; i < w / 46; i++) {
+      const [a, b] = [hash(i * 3.3 + j * 17), hash(i * 7.9 + j * 5)];
+      const long = Math.min(w * 0.5, 50 + b * 110);
+      gouge(i % 3 ? dark : light, a * (w - long), y + 5 + b * 22, 0, long, 1.7, (a - 0.5) * 5);
+    }
+    // A sheen the length of it, where it is roundest.
+    gouge(light, w * 0.03, y + 5, 0, w * 0.94, 1.6, 0.6);
+    for (const x of [9, w - 9]) {
+      dark.moveTo(x + 2.6, y + 16);
+      dark.arc(x, y + 16, 2.6, 0, Math.PI * 2);
+    }
+  }
+}
+
+/** Rows of them, each lying over the one below. */
+function tiles({ dark, light, odd }: Marks, w: number): void {
+  const n = Math.max(1, Math.round(w / 34));
+  const wide = w / n;
+  for (let j = 0, y = 6; y < DEEP; j++, y += 26) {
+    for (let i = j % 2 ? -0.5 : 0; i < n; i++) {
+      const [x0, x1] = [Math.max(0, i * wide), Math.min(w, (i + 1) * wide)];
+      const slip = hash(i * 5 + j * 13) > 0.86 ? 4 : 0;
+      gouge(dark, x0 + 1, y + 25 + slip, 0, x1 - x0 - 2, 5, 1.5);
+      if (x1 < w) gouge(dark, x1, y + 2, Math.PI / 2, 23, 2, 0);
+      gouge(light, x0 + 4, y + 3.5, 0, (x1 - x0) * 0.6, 2, 0);
+      if (hash(i * 2.7 + j * 8.3) > 0.7) odd.rect(x0 + 1, y + 2, x1 - x0 - 2, 23);
+    }
+  }
+}
+
+const LAID = { stone, timber, tiles };
+/** Worked out once for each piece of ground, and again only if it is no longer as wide as it was. */
+const known = new Map<string, Marks>();
+function marksOf(kind: keyof typeof LAID, w: number): Marks {
+  const key = `${kind}${Math.round(w)}`;
+  let m = known.get(key);
+  if (!m) {
+    if (known.size > 12) known.clear();
+    known.set(key, (m = { dark: new Path2D(), light: new Path2D(), odd: new Path2D() }));
+    LAID[kind](m, w);
+  }
+  return m;
+}
+
+/** The front of solid ground whose top is at `y`. */
+export function front(ctx: Ctx, th: Theme, kind: keyof typeof LAID, s: Slab, y: number): void {
+  const { dark, light, odd } = marksOf(kind, s.w);
+  ctx.save();
+  ctx.translate(s.x, y);
+  ctx.fillStyle = css(INK, 0.13);
+  ctx.fill(odd);
+  ctx.fillStyle = css(mix(th.slab, INK, 0.62), 0.75);
+  ctx.fill(dark);
+  ctx.fillStyle = css(mix(th.slab, BONE, 0.42), kind === "stone" ? 0.4 : 0.55);
+  ctx.fill(light);
+  ctx.restore();
+}
+
+/** The edge of something thin. `from` is where it is looked at from: tin shines somewhere else when that moves. */
+export function edge(ctx: Ctx, th: Theme, facing: Facing, s: Slab, y: number, from: number): void {
+  const [x, h] = [s.x, s.h];
+  if (facing !== "tin") {
+    ctx.fillStyle = css(mix(th.slab, BONE, 0.4), 0.6);
+    ctx.beginPath();
+    gouge(ctx, x + 4, y + h * 0.56, 0, s.w * 0.7, 1.6, 0.8);
+    ctx.fill();
+    return;
+  }
+  // Rolled: dark underneath, and one hard light along it.
+  ctx.fillStyle = css(mix(th.slab, INK, 0.7), 0.7);
+  ctx.fillRect(x + 1, y + h - 4, s.w - 2, 4);
+  const at = x + s.w * (0.5 - 0.36 * Math.max(-1, Math.min(1, (from - x - s.w / 2) / 420)));
+  const half = Math.min(34, s.w * 0.2);
+  ctx.beginPath();
+  for (const [dx, long] of [
+    [0, half],
+    [half * 1.25, half * 0.3],
+  ] as const) {
+    const [a, b] = [Math.max(x + 3, at + dx - long), Math.min(x + s.w - 3, at + dx + long)];
+    if (b - a < 3) continue;
+    ctx.moveTo(a + 4, y + 5.5);
+    ctx.lineTo(b, y + 5.5);
+    ctx.lineTo(b - 4, y + h - 3.5);
+    ctx.lineTo(a, y + h - 3.5);
+  }
+  ctx.fillStyle = css(mix(th.haze, BONE, 0.6), 0.75);
+  ctx.fill();
 }
 
 
@@ -19439,8 +19607,10 @@ import { emblem } from "@/art/paper/emblem";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
+import { PLACES } from "@/art/scenery/places";
 import { isDay } from "@/art/scenery/tones";
 import { hash } from "@/engine/noise";
+import { edge, front } from "./facing";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Pt } from "@/game/world/hazards/hazard";
@@ -19650,6 +19820,7 @@ function sheet(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
 export function slabs(ctx: Ctx, g: Game, v: View): void {
   const lock = g.road?.lock;
   const { theme: th } = g.backdrop;
+  const { facing } = PLACES.get(th)!;
   for (const s of g.arena.slabs) {
     // Drawn with what turns it.
     if (s.id === "page" || s.id === "net") continue;
@@ -19691,7 +19862,12 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
       if (s.thorny) continue;
     } else {
       board(ctx, th, s.x, y, s.w, s.h, th.slab, s.id.charCodeAt(0), v);
-      if (s.solid && s.w > 60) {
+      if (s.solid && s.w > 60 && facing && facing !== "tin") {
+        front(ctx, th, facing, s, y);
+        ctx.beginPath();
+        ctx.rect(s.x, y + 26, s.w, s.h - 26);
+        inkOver(ctx, "shade", 0.16);
+      } else if (s.solid && s.w > 60) {
         // Ground: something under it.
         ctx.beginPath();
         ctx.rect(s.x, y + 26, s.w, s.h - 26);
@@ -19705,6 +19881,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
         ctx.beginPath();
         ctx.rect(s.x, y + s.h * 0.62, s.w, s.h * 0.4);
         inkOver(ctx, "shade", 0.7);
+        if (facing) edge(ctx, th, facing, s, y, g.player.x);
       }
     }
     lip(ctx, th.edge, s.x, y, s.w);

@@ -16,6 +16,7 @@ import { css, mix } from "@/game/palette";
 
 export const loft: Place = {
   dial: { corners: 7, on: "far" },
+  facing: "timber",
   air: 0.7,
   wrap: null,
   drift: { deep: 3 },

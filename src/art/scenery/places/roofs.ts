@@ -13,6 +13,7 @@ import { css, mix } from "@/game/palette";
 
 export const roofs: Place = {
   dial: { corners: 7, on: "sky" },
+  facing: "tiles",
   air: 0.7,
   wrap: null,
   drift: { deep: 4 },

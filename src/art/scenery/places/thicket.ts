@@ -10,6 +10,7 @@ import { type Place } from "@/art/scenery/place";
 
 export const thicket: Place = {
   dial: { corners: 11, on: "sky" },
+  facing: "tin",
   air: 0.7,
   wrap: null,
   drift: { deep: 3 },

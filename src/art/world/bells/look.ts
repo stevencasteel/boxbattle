@@ -1,7 +1,7 @@
 import type { Ctx } from "@/art/paper/pen";
 import { easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import type { RGB } from "@/game/palette";
+import { mix, type RGB, type Theme } from "@/game/palette";
 import type { Bell } from "@/game/world/bells/bell";
 import type { View } from "../view";
 
@@ -42,6 +42,9 @@ export interface Dressing {
   /** In front, but not hanging with it: where it is in the world. */
   beside?(ctx: Ctx, g: Game, b: Bell, look: Look): void;
 }
+
+/** Anything there is no use for while he is open. A bell goes this colour, and so does whatever it is wearing. */
+export const dull = (th: Theme): RGB => mix(th.field, th.text, 0.26);
 
 export function lookAt(g: Game, b: Bell): Look {
   const { melody, shield, road } = g;

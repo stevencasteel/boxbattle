@@ -3,8 +3,10 @@ import { emblem } from "@/art/paper/emblem";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
+import { PLACES } from "@/art/scenery/places";
 import { isDay } from "@/art/scenery/tones";
 import { hash } from "@/engine/noise";
+import { edge, front } from "./facing";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Pt } from "@/game/world/hazards/hazard";
@@ -214,6 +216,7 @@ function sheet(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
 export function slabs(ctx: Ctx, g: Game, v: View): void {
   const lock = g.road?.lock;
   const { theme: th } = g.backdrop;
+  const { facing } = PLACES.get(th)!;
   for (const s of g.arena.slabs) {
     // Drawn with what turns it.
     if (s.id === "page" || s.id === "net") continue;
@@ -255,7 +258,12 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
       if (s.thorny) continue;
     } else {
       board(ctx, th, s.x, y, s.w, s.h, th.slab, s.id.charCodeAt(0), v);
-      if (s.solid && s.w > 60) {
+      if (s.solid && s.w > 60 && facing && facing !== "tin") {
+        front(ctx, th, facing, s, y);
+        ctx.beginPath();
+        ctx.rect(s.x, y + 26, s.w, s.h - 26);
+        inkOver(ctx, "shade", 0.16);
+      } else if (s.solid && s.w > 60) {
         // Ground: something under it.
         ctx.beginPath();
         ctx.rect(s.x, y + 26, s.w, s.h - 26);
@@ -269,6 +277,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
         ctx.beginPath();
         ctx.rect(s.x, y + s.h * 0.62, s.w, s.h * 0.4);
         inkOver(ctx, "shade", 0.7);
+        if (facing) edge(ctx, th, facing, s, y, g.player.x);
       }
     }
     lip(ctx, th.edge, s.x, y, s.w);

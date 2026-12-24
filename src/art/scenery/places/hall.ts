@@ -15,6 +15,7 @@ import { SIZE, SUN } from "@/game/tuning";
 
 export const hall: Place = {
   dial: { corners: 5, on: "sky" },
+  facing: "stone",
   air: 0.9,
   wrap: null,
   deep(q, c, r) {

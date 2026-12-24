@@ -60,6 +60,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     ctx.fillRect(0, 0, SIZE, SIZE);
     if (g.king.here && !g.road) halo(ctx, g.king.x - cx, g.king.y - cy, 330, RED, 0.34 * g.backdrop.dusk);
   }
+  if (g.scene === "fight" && g.king.here) ground(ctx, g, lerp(g.king.px, g.king.x, alpha) - cx, lerp(g.king.py, g.king.y, alpha) - cy);
   dimmed(ctx, g);
   // The window stays where it is. The world goes past behind it.
   const above = g.scene === "fight" || !!g.road || g.scene === "turn";
@@ -116,6 +117,16 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   windowFrame(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
+}
+
+/**
+ * The dark he stands out against, wherever he goes. It is only on the scenery, and there is more of it while he is
+ * open. Once he is black glass he is darker than anything behind him, and has his own glow for this.
+ */
+function ground(ctx: Ctx, g: Game, x: number, y: number): void {
+  const { king: k } = g;
+  const { theme: th, dusk } = g.backdrop;
+  if (k.body.form.index < 5) halo(ctx, x, y, k.r * (3.4 + 0.6 * dusk), mix(th.wall, INK, 0.3), 0.75 + 0.25 * dusk);
 }
 
 /** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
