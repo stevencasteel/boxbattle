@@ -1,4 +1,4 @@
-import{n as e,t}from"./index-C-8OR9Pm.js";var n=e(),r={"index.html":`<!doctype html>
+import{n as e,t}from"./index-DDV9zaHH.js";var n=e(),r={"index.html":`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -739,6 +739,7 @@ export { enterFight as debugFight, enterRoad as debugRoad };
 
 import { pictureSize } from "./pictureSize";
 import { draw } from "@/art/draw";
+import { printed } from "@/art/scenery/prints";
 import type { Game } from "@/game/game";
 import { css } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
@@ -749,6 +750,7 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
   if (!ctx) throw new Error("This browser cannot draw a 2D canvas.");
   let raf = 0;
   let last = performance.now();
+  let sheets = 0;
 
   const picture = pictureSize();
   const fit = () => {
@@ -757,7 +759,9 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
     const px = Math.max(1, Math.round(wide * Math.min(2, window.devicePixelRatio || 1) * picture.size));
     if (canvas.width !== px) canvas.width = canvas.height = px;
   };
-  const watch = new ResizeObserver(fit);
+  /** Changing its size wipes the canvas, and this is told too late to draw it again before it is seen: so it waits for the next frame. */
+  let stretched = false;
+  const watch = new ResizeObserver(() => (stretched = true));
   watch.observe(canvas);
   fit();
 
@@ -773,8 +777,14 @@ export function run(game: Game, canvas: HTMLCanvasElement): () => void {
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
-    if (!game.manual && picture.frame(now - last)) fit();
+    if (!game.manual && printed === sheets && picture.frame(now - last)) fit();
+    sheets = printed;
     last = now;
+    if (stretched) {
+      stretched = false;
+      fit();
+      if (game.manual) game.redraw();
+    }
     if (!game.manual) draw(ctx, game, canvas.width / SIZE, game.advance(dt));
     colourPage();
   };
@@ -985,6 +995,10 @@ interface PictureSize {
   frame(ms: number): boolean;
 }
 
+/** So many frames, or milliseconds of them, whichever comes first: a machine that is slow enough to need help shouldn't have to wait for it. */
+const SETTLE = { frames: 90, ms: 1500 };
+const JUDGE = { frames: 100, ms: 2500 };
+
 /**
  * Watches how long frames are taking. If the machine can't keep up it is given a smaller picture to fill,
  * and if that turns out not to help (some screens only go that fast) it gets the big one back.
@@ -992,31 +1006,41 @@ interface PictureSize {
 export function pictureSize(): PictureSize {
   const SIZES = [1, 0.8, 0.64, 0.5];
   let level = 0;
+  /** The one it had before this, to go back to. */
+  let before = 0;
   // Nothing is judged while it is still settling in.
-  let n = -90;
+  let settling = true;
+  let n = 0;
   let sum = 0;
   let was = 0;
+  let last = 0;
   let done = false;
+  const enough = (of: typeof JUDGE) => n >= of.frames || sum >= of.ms;
   return {
     size: 1,
     frame(ms) {
-      // Longer than this is a hitch, or another tab.
-      if (done || ms > 120) return false;
-      if (++n <= 0) return false;
+      // One this long by itself is a hitch, or another tab. One after another, it is the machine.
+      const alone = ms > 120 && last <= 120;
+      last = ms;
+      if (done || alone || ms > 1000) return false;
+      n++;
       sum += ms;
-      if (n < 100) return false;
+      if (!enough(settling ? SETTLE : JUDGE)) return false;
       const mean = sum / n;
       n = sum = 0;
+      if (settling) return (settling = false);
       const helped = !was || mean < was * 0.95;
       was = 0;
       if (!helped) {
-        level--;
+        level = before;
         done = true;
       } else if (mean > 19.5 && level < SIZES.length - 1) {
         was = mean;
-        level++;
+        before = level;
+        // Everything is printed again at the new size, so a long way is better gone in one.
+        level = Math.min(SIZES.length - 1, level + (mean > 50 ? 2 : 1));
       } else return false;
-      n = -90;
+      settling = true;
       this.size = SIZES[level];
       return true;
     },
@@ -3429,7 +3453,7 @@ function square(ctx: Ctx, g: Game, k: Little, alpha: number, gap: RGB): void {
   if (k.doing === "sitting" && k.seat?.slab) feet(ctx, k, gap);
   ctx.scale(1 + k.sq * 0.7, 1 - k.sq);
   ctx.translate(0, -h);
-  ctx.rotate(k.a);
+  ctx.rotate(k.a + k.turn);
   ctx.fillStyle = "rgb(0 0 0 / 0.25)";
   ctx.fillRect(-h + 3, -h + 4, h * 2, h * 2);
   ctx.beginPath();
@@ -3470,7 +3494,7 @@ import { CRANE } from "@/game/court/minions/crane";
 import type { Minion } from "@/game/court/minions/minion";
 import type { V3 } from "@/game/court/minions/sheet";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
-import { bead, blinks, type Look } from "./look";
+import { bead, feels, giggle, type Look } from "./look";
 
 /** A bird, with two wings it can put round something, and a beak with a tongue in it. */
 
@@ -3481,7 +3505,7 @@ const SIZE = 36;
 /** Wings up, wings down, or both of them round the front of whatever it is sitting on. */
 function pose(f: Minion): V3[] {
   const held = f.mode === "perched" ? clamp(-f.roll * 1.6 - 0.2) : 0;
-  const nag = f.gag > 0 ? Math.sin(f.age * 30) * 0.08 : 0;
+  const nag = f.gag > 0 ? Math.sin(f.age * 30) * 0.08 : giggle(f) * 0.07;
   const out = f.gag > 0 ? 0.2 : 0;
   const yaw = Math.abs(f.yaw) < 0.25 ? 0.25 * Math.sign(f.yaw || 1) : f.yaw;
   return sheet.bent.map(([x, y, z], i): V3 => {
@@ -3529,7 +3553,7 @@ function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number]): void {
     (h[1] * 0.24 + b[1] * 0.44 + n[1] * 0.32) * s,
     5,
     look,
-    f.mode === "dazed" ? 1.3 : f.gag > 0 ? 0.3 : blinks(f),
+    f.mode === "dazed" ? 1.3 : f.gag > 0 ? 0.3 : feels(f),
     BONE,
     f.mode === "perched" && f.gag <= 0 ? 0.3 * f.way : 0
   );
@@ -3542,7 +3566,7 @@ import { DART } from "@/game/court/minions/dart";
 import type { Minion } from "@/game/court/minions/minion";
 import type { V3 } from "@/game/court/minions/sheet";
 import { css, type RGB } from "@/game/palette";
-import { bead, blinks, mood, streamer, type Look } from "./look";
+import { bead, feels, giggle, mood, streamer, type Look } from "./look";
 
 /** An aeroplane, with one eye and a tail like a kite. */
 
@@ -3553,7 +3577,9 @@ const SIZE = 34;
 /** Wings up a little from the keel, and then the whole of it banked, tipped and turned round. */
 function pose(f: Minion, alpha: number): V3[] {
   const flap = 0.22 + clamp(Math.abs(f.vy) / 900) * 0.25 + Math.sin(f.age * 9) * 0.05;
-  const [cr, sr] = [Math.cos(f.roll), Math.sin(f.roll)];
+  // Waggles its wings when it is pleased.
+  const roll = f.roll + giggle(f) * 0.35;
+  const [cr, sr] = [Math.cos(roll), Math.sin(roll)];
   const nose = lerp(f.pa, f.a, alpha);
   const [cp, sp] = [Math.cos(nose), Math.sin(nose)];
   const yaw = Math.acos(clamp((f.yaw + 1) / 2) * 2 - 1);
@@ -3580,7 +3606,7 @@ function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number]): void {
     (lerp(a[1], b[1], 0.95) - 0.06) * s,
     5.2,
     look,
-    f.mode === "aiming" ? 0.62 : f.mode === "going" ? 1.1 : blinks(f),
+    f.mode === "aiming" ? 0.62 : f.mode === "going" ? 1.1 : feels(f),
     mood(f),
     f.mode !== "idle" ? 0.28 * f.way : 0
   );
@@ -3617,7 +3643,7 @@ import { DOLLS } from "@/game/court/minions/dolls";
 import type { Minion } from "@/game/court/minions/minion";
 import type { V3 } from "@/game/court/minions/sheet";
 import { css } from "@/game/palette";
-import { blinks, mood, type Look } from "./look";
+import { feels, giggle, mood, type Look } from "./look";
 
 /** Three of them, holding hands, each with a face and a skirt. */
 
@@ -3655,13 +3681,13 @@ function pose(f: Minion, _: number, i: number): V3[] {
 function lean(f: Minion, i: number): number {
   const d = f.dolls[i];
   const fast = clamp((f.arm - 58) / 60);
-  return clamp(Math.abs(d.x - f.x) / 60) * Math.sign(d.x - f.x) * -0.5 * fast + Math.sin(f.age * 2.6 + i * 2) * 0.09;
+  return clamp(Math.abs(d.x - f.x) / 60) * Math.sign(d.x - f.x) * -0.5 * fast + Math.sin(f.age * 2.6 + i * 2) * 0.09 + giggle(f) * 0.1;
 }
 
 function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number], i: number): void {
   const s = SIZE;
   const [x, y] = [at[0][0] * s, (at[0][1] + 0.42) * s];
-  const open = f.mode === "going" ? 0.15 : f.hp === 1 ? 1.3 : blinks(f, i);
+  const open = f.mode === "going" ? 0.15 : f.hp === 1 ? 1.3 : feels(f, i);
   // With one of them gone the others look round for it.
   const seen: [number, number] = f.hp < 3 && f.mode === "dazed" ? [Math.sin(f.t * 5 + i * 2), -0.2] : look;
   for (const d of [-1, 1]) {
@@ -3672,7 +3698,7 @@ function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number], i: number):
   ctx.strokeStyle = css(mood(f), 0.9);
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  if (f.mode === "aiming" || f.mode === "going") ctx.arc(x + seen[0] * 1.8, y + 5, 2.6, 0, Math.PI);
+  if (f.mode === "aiming" || f.mode === "going" || f.glee > 0) ctx.arc(x + seen[0] * 1.8, y + 5, 2.6, 0, Math.PI);
   else ctx.arc(x + seen[0] * 1.8, y + 8.5, 2.6, Math.PI, TAU);
   ctx.stroke();
 }
@@ -3804,7 +3830,7 @@ import { FROG } from "@/game/court/minions/frog";
 import type { Minion } from "@/game/court/minions/minion";
 import type { V3 } from "@/game/court/minions/sheet";
 import { INK, RED, css, mix } from "@/game/palette";
-import { bead, blinks, mood, type Look } from "./look";
+import { bead, feels, mood, type Look } from "./look";
 
 /** From in front: two eyes on top, and a mouth as wide as it is. */
 
@@ -3815,18 +3841,20 @@ const SIZE = 30;
 /** Down on its feet, however tall it is being, and its back legs stay behind when it goes. */
 function pose(f: Minion): V3[] {
   const flying = f.mode === "going";
+  // They are down under it again in time to land on.
+  const reach = 1 - clamp((f.t - 0.5) / 0.12);
   const k = 1 - f.sq;
   const wide = 1 + f.sq * 0.5;
   return sheet.bent.map(([x, y, z]): V3 => {
     const foot = clamp((y - 0.1) / 0.7);
-    const lag = flying ? foot * clamp(Math.abs(f.vy) / 700) : 0;
+    const lag = flying ? foot * clamp(Math.abs(f.vy) / 700) * reach : 0;
     return [x * wide * (1 - lag * 0.45) - f.vx * 0.0009 * lag, 0.8 - (0.8 - y) * k + lag * Math.sign(-f.vy) * 0.5, z];
   });
 }
 
 function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number]): void {
   const s = SIZE;
-  const open = f.mode === "dazed" ? 0.1 : f.mode === "aiming" ? 0.75 : f.mode === "going" ? 1.2 : blinks(f);
+  const open = f.mode === "dazed" ? 0.1 : f.mode === "aiming" ? 0.75 : f.mode === "going" ? 1.2 : feels(f);
   for (const [k, d] of [
     [3, 1],
     [9, -1],
@@ -3839,7 +3867,7 @@ function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number]): void {
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(-11, y);
-  ctx.quadraticCurveTo(0, y + (f.mode === "going" ? 8 : -4), 11, y);
+  ctx.quadraticCurveTo(0, y + (f.mode === "going" || f.glee > 0 ? 8 : -4), 11, y);
   ctx.stroke();
 }
 
@@ -3902,6 +3930,10 @@ export function bead(ctx: Ctx, x: number, y: number, r: number, look: readonly [
 
 /** Everybody blinks, and never two together. */
 export const blinks = (f: Minion, i = 0): number => ((f.age + i * 0.9 + f.homeX * 0.013) % 2.7 < 0.1 ? 0.1 : 1);
+/** Screwed up with laughing, wide with worry, or blinking the way it always does. */
+export const feels = (f: Minion, i = 0): number => (f.glee > 0 ? 0.45 : f.worry > 0 ? 1.25 : blinks(f, i));
+/** Shaking with it, from side to side: 1 to -1, and nothing when it isn't laughing. */
+export const giggle = (f: Minion): number => Math.sin(f.age * 26) * clamp(f.glee * 4);
 /** The whites of their eyes, which go amber when they are about to do something. */
 export const mood = (f: Minion): RGB => (f.tell > 0 ? mix(BONE, AMBER, clamp(f.tell * 3)) : BONE);
 
@@ -3964,6 +3996,11 @@ function thrown(ctx: Ctx, f: Minion, alpha: number, gap: RGB): void {
   });
 }
 
+const wayTo = (x: number, y: number, to: { x: number; y: number }): [number, number] => {
+  const d = Math.hypot(to.x - x, to.y - y) || 1;
+  return [(to.x - x) / d, (to.y - y) / d];
+};
+
 function folded(ctx: Ctx, g: Game, f: Minion, alpha: number, gap: RGB): void {
   const look = LOOKS[f.kind];
   const color = f.flash > 0 ? BONE : RED;
@@ -3979,9 +4016,9 @@ function folded(ctx: Ctx, g: Game, f: Minion, alpha: number, gap: RGB): void {
     // Something held as tight as it will go.
     if (f.tell > LOCK) ctx.translate(Math.sin(f.age * 90) * 1.6, 0);
     paper(ctx, MINIONS[f.kind].sheet, at, look.size, color, gap);
-    const [dx, dy] = [g.player.x - x, g.player.y - y];
-    const d = Math.hypot(dx, dy) || 1;
-    look.face(ctx, f, at, [dx / d, dy / d], i);
+    const [toX, toY] = wayTo(x, y, g.player);
+    const [kx, ky] = wayTo(x, y, g.king);
+    look.face(ctx, f, at, [lerp(toX, kx, f.glance), lerp(toY, ky, f.glance)], i);
     ctx.restore();
     look.inFront?.(ctx, f, x, y);
   });
@@ -3994,7 +4031,7 @@ import type { Minion } from "@/game/court/minions/minion";
 import type { V3 } from "@/game/court/minions/sheet";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix } from "@/game/palette";
-import { bead, blinks, mood, streamer, type Look } from "./look";
+import { bead, feels, giggle, mood, streamer, type Look } from "./look";
 
 /** Four sails on a stick, and one eye in the middle of them. */
 
@@ -4004,7 +4041,7 @@ const SIZE = 32;
 
 /** Round and round, and turned towards wherever it is going to blow. */
 function pose(f: Minion, alpha: number): V3[] {
-  const a = lerp(f.pa, f.a, alpha);
+  const a = lerp(f.pa, f.a, alpha) + giggle(f) * 0.16;
   const [c, s] = [Math.cos(a), Math.sin(a)];
   const [cr, sr] = [Math.cos(f.roll), Math.sin(f.roll)];
   const thin = 0.74;
@@ -4021,7 +4058,7 @@ function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number]): void {
   const [x, y] = [at[0][0] * SIZE, at[0][1] * SIZE];
   // Giddy: it is still going round in there.
   const seen: [number, number] = f.mode === "dazed" ? [Math.cos(f.t * 11), Math.sin(f.t * 11)] : look;
-  bead(ctx, x, y, 9, seen, f.mode === "aiming" ? 1 - f.tell * 0.5 : f.mode === "going" ? 0.3 : blinks(f), mood(f));
+  bead(ctx, x, y, 9, seen, f.mode === "aiming" ? 1 - f.tell * 0.5 : f.mode === "going" ? 0.3 : feels(f), mood(f));
 }
 
 /** Pushed into the ground, or whatever there is, and it bends when it blows. */
@@ -4077,7 +4114,7 @@ export const pinwheel: Look = {
 `,"src/art/characters/player.ts":`import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
-import { clamp, easeOut, lerp } from "@/engine/math";
+import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import type { Player } from "@/game/player/player";
@@ -4317,11 +4354,13 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   ctx.fillStyle = "rgb(0 0 0 / 0.3)";
   ctx.fillRect(-20, -20, 40, 40);
   ctx.restore();
+  toy(ctx, g, x, y);
   ctx.save();
   posed(ctx, p, x + shiver, y);
   ctx.globalAlpha = dim ? 0.45 : 1;
   // Turned over in the air, its edge is still on the side away from where it is going.
-  const [c, s] = [Math.cos(pose.roll + pose.lean), Math.sin(pose.roll + pose.lean)];
+  const a = pose.roll + pose.lean + pose.idling.lean + pose.idling.turn;
+  const [c, s] = [Math.cos(a), Math.sin(a)];
   const bend: Bend = {
     curlX: pose.curlX,
     curlY: pose.curlY,
@@ -4343,15 +4382,41 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   ctx.restore();
 }
 
+/** The blade, thrown up from behind it and caught there again. A sliver, no longer than its own side: nobody could be hurt with that. */
+function toy(ctx: Ctx, { player: p, backdrop }: Game, x: number, y: number): void {
+  const u = p.pose.idling.shape.toss % 1;
+  if (!u) return;
+  ctx.save();
+  ctx.translate(x + p.face * (9 + 8 * u), y - 8 - 50 * 4 * u * (1 - u));
+  ctx.rotate(p.face * (0.5 + u * TAU * 1.5));
+  const cut = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, -15);
+    ctx.quadraticCurveTo(10, -1, 1, 15);
+    ctx.quadraticCurveTo(1.5, 0, 0, -15);
+    ctx.closePath();
+  };
+  cut();
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = css(mix(backdrop.theme.field, backdrop.theme.wall, 0.4), 0.9);
+  ctx.stroke();
+  ctx.fillStyle = css(backdrop.theme.text);
+  ctx.fill();
+  inkOver(ctx, "drag", 0.4);
+  ctx.restore();
+}
+
 /** To where it is, pulled and turned however it is. On the ground it is squashed from its feet. */
 function posed(ctx: Ctx, { pose, ground }: Player, x: number, y: number): void {
   const feet = ground ? 20 : 0;
-  ctx.translate(x, y + feet - pose.bob);
-  ctx.rotate(pose.lean);
-  ctx.transform(1, 0, -pose.twist, 1, 0, 0);
+  const { idling: q } = pose;
+  ctx.translate(x + q.x, y + feet - pose.bob - q.lift);
+  ctx.rotate(pose.lean + q.lean);
+  ctx.transform(1, 0, -pose.twist - q.twist, 1, 0, 0);
   ctx.scale(pose.sx, pose.sy);
   ctx.translate(0, -feet);
-  ctx.rotate(pose.roll);
+  ctx.rotate(pose.roll + q.turn);
 }
 
 /** One bone crescent, sweeping. Alternate swings alternate direction, and it grows with the melody. */
@@ -5227,7 +5292,7 @@ import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
 import { fitPrints, printAhead } from "@/art/scenery/prints";
 import { bells } from "@/art/world/bells/bells";
-import { effects, lights, streaks } from "@/art/world/effects";
+import { effects, lights, rings, streaks } from "@/art/world/effects";
 import { hazards } from "@/art/world/hazards/hazards";
 import { slabs, trail } from "@/art/world/ledges";
 import { saws } from "@/art/world/saws";
@@ -5265,6 +5330,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
     ctx.fillRect(0, 0, SIZE, SIZE);
     if (g.king.here && !g.road) halo(ctx, g.king.x - cx, g.king.y - cy, 330, RED, 0.34 * g.backdrop.dusk);
   }
+  if (g.scene === "fight" && g.king.here) ground(ctx, g, lerp(g.king.px, g.king.x, alpha) - cx, lerp(g.king.py, g.king.y, alpha) - cy);
   dimmed(ctx, g);
   // The window stays where it is. The world goes past behind it.
   const above = g.scene === "fight" || !!g.road || g.scene === "turn";
@@ -5306,6 +5372,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   companions(ctx, g);
   if (g.core) core(ctx, g, alpha);
   points(ctx, g, alpha);
+  rings(ctx, g, true);
   streaks(ctx, g);
   player(ctx, g, alpha);
   slash(ctx, g, alpha);
@@ -5320,6 +5387,16 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   windowFrame(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
+}
+
+/**
+ * The dark he stands out against, wherever he goes. It is only on the scenery, and there is more of it while he is
+ * open. Once he is black glass he is darker than anything behind him, and has his own glow for this.
+ */
+function ground(ctx: Ctx, g: Game, x: number, y: number): void {
+  const { king: k } = g;
+  const { theme: th, dusk } = g.backdrop;
+  if (k.body.form.index < 5) halo(ctx, x, y, k.r * (3.4 + 0.6 * dusk), mix(th.wall, INK, 0.3), 0.75 + 0.25 * dusk);
 }
 
 /** Once for the place we are in; twice, one inside a spreading circle, when it is turning into another. */
@@ -6480,15 +6557,20 @@ import { AMBER, BLOOD, BONE, RED, css, mix } from "@/game/palette";
 /** How he is standing, this instant. */
 function posed(g: Game): Figure {
   const { king: k } = g;
+  const { airs } = k;
   const { theme: th } = g.backdrop;
   const planning = k.warning !== null || k.pipes.some((p) => p.t < p.warn);
   return {
     form: k.body.form,
     r: k.r,
     time: g.time,
-    spin: k.body.spin,
-    limbs: k.body.limbs.map((l, i) => ({ a: k.body.limbAngle(i), len: Math.max(0, l.len), bend: l.bend })),
-    look: k.face,
+    spin: k.body.spin + airs.lean,
+    limbs: k.body.limbs.map((l, i) => ({
+      a: k.body.limbAngle(i) + airs.lean,
+      len: Math.max(0, l.len + (i === airs.point && !l.away ? airs.out : 0)),
+      bend: l.bend,
+    })),
+    look: airs.look,
     gone: Math.max(g.companions.missing, k.body.form.index),
     hurt: g.scene === "fight" ? 1 - g.duel.hp / g.duel.hpMax : 0,
     gape: k.body.gape,
@@ -6514,7 +6596,8 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
     ctx.save();
     ctx.translate(x + dx, y + dy);
     stretch(ctx, k.body.stretchAxis, k.body.stretch);
-    ctx.scale(k.body.size, k.body.size);
+    stretch(ctx, Math.PI / 2, k.airs.tall);
+    ctx.scale(k.body.size * k.airs.size, k.body.size * k.airs.size);
     work();
     ctx.restore();
   };
@@ -8379,7 +8462,7 @@ function under(ctx: Ctx, r: number, a: number, { i, t }: Peel): void {
 }
 `,"src/art/king/workshop.ts":`/** His workshops along the road, and him in one of them, trying something on. What stands in them is in \`furniture\`. */
 
-import { DECK, furnish } from "./furniture";
+import { furnish } from "./furniture";
 import { king } from "./king";
 import { HOT, PALE_TAPE, oddment, woodOf, type Wood } from "./oddments";
 import { box, cut } from "@/art/paper/edges";
@@ -8387,9 +8470,9 @@ import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
 import { type Ctx, type Pt } from "@/art/paper/pen";
 import { seen, type View } from "@/art/world/view";
-import { TAU, clamp, easeOut, lerp } from "@/engine/math";
+import { clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { LODGED, TRY, type Bench, type Oddment } from "@/game/king/benches";
+import { LODGED, type Oddment } from "@/game/king/benches";
 import { css, mix, type RGB } from "@/game/palette";
 
 /** A strip of tape: what he picks things up with, having nothing else. */
@@ -8409,28 +8492,18 @@ function reach(ctx: Ctx, from: Pt, to: Pt, gap: RGB): void {
   }
 }
 
-/** The thing he is trying on: up off the plank, a look at it, and on. */
-function trying(ctx: Ctx, g: Game, b: Bench, w: Wood): void {
+/** The thing he is trying on, wherever he has got it. */
+function trying(ctx: Ctx, g: Game, w: Wood): void {
   const { workshop: s, king: k } = g;
-  const t = s.go;
-  if (s.t < 0.05 || t > TRY.rip || (b.job === "keep" && t >= TRY.slap)) return;
-  const pile: Pt = [b.x + b.way * 104, b.y + DECK - 16];
-  const eye: Pt = [k.x + b.way * 112, k.y - 34];
-  const on = s.fitted(b);
-  const up = easeOut(clamp((t - 0.12) / (TRY.lift - 0.12)));
-  const put = clamp((t - TRY.look) / (TRY.slap - TRY.look)) ** 2;
-  const turning = Math.sin(clamp((t - TRY.lift) / 0.7) * TAU) * 0.5;
-  const doubt = clamp((t - TRY.doubt) / (TRY.rip - TRY.doubt));
-  const x = lerp(lerp(pile[0], eye[0], up), on.x, put);
-  const y = lerp(lerp(pile[1], eye[1], up), on.y, put) + doubt * 5;
-  const out = b.way > 0 ? -0.5 : Math.PI + 0.5;
-  const a = lerp(-Math.PI / 2 + turning, out, put) + doubt * 0.7 * b.way;
-  if (put < 1) reach(ctx, [k.x + b.way * k.r * 0.5, k.y + 8], [x, y], w.gap);
+  const { held: h, way } = s;
+  if (!h) return;
+  const [x, y] = [k.x + way * h.x, k.y + h.y];
+  if (!h.on) reach(ctx, [k.x + way * k.r * (h.hidden ? -0.3 : 0.5), k.y + 8], [x, y], w.gap);
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(a);
-  oddment(ctx, s.holding, w.gap, w.body, 0);
-  if (put === 1) {
+  ctx.rotate(way > 0 ? h.a : Math.PI - h.a);
+  oddment(ctx, h.what, w.gap, w.body, 0);
+  if (h.on) {
     ctx.beginPath();
     cut(ctx, box(-4, -22, 11, 44), 1, 5, 8);
     ink(ctx, PALE_TAPE, 0.3);
@@ -8489,9 +8562,9 @@ export function workshop(ctx: Ctx, g: Game, v: View, alpha: number): void {
     furnish(ctx, g, b, i, w);
     ctx.restore();
   });
+  if (s.held?.hidden) trying(ctx, g, w);
   king(ctx, g, alpha);
-  const { bench } = s;
-  if (bench && (bench.job === "try" || bench.job === "keep") && s.t > 0) trying(ctx, g, bench, w);
+  if (!s.held?.hidden) trying(ctx, g, w);
   sparks(ctx, g);
 }
 
@@ -8963,8 +9036,28 @@ function shadowOf(scale: number): HTMLCanvasElement {
 let shadow: HTMLCanvasElement | null = null;
 /** The board and its shadow, as last painted, and what they were painted like. */
 let framed: { c: HTMLCanvasElement; q: Ctx; like: string } | null = null;
+/** How it looked in the frame before, and for how many frames it has looked like that. */
+let before = "";
+let steady = 0;
+/** Below this the colour is still on its way: towards the end it only changes every few frames. */
+const SETTLED = 12;
 
-/** Painted again only when the colour of the wall changes, or the size of the window. */
+/** The shadow, and then the board. \`lay\` puts the shadow down. */
+function paintBoard(q: Ctx, wall: string, edge: string, dark: number, lay: (shadow: HTMLCanvasElement) => void): void {
+  q.globalAlpha = dark;
+  lay(shadow!);
+  q.globalAlpha = 1;
+  q.fillStyle = wall;
+  q.fill(BOARD, "evenodd");
+  q.strokeStyle = edge;
+  q.lineWidth = 2;
+  q.stroke(BOARD);
+}
+
+/**
+ * Painted once and then copied, until the wall changes colour, or the window its size. While the colour is still on its way it
+ * goes straight on to the picture: a copy of something that is different every frame costs more than the thing itself.
+ */
 export function windowFrame(ctx: Ctx, g: Game, scale: number): void {
   const px = Math.round(SIZE * scale);
   const spare = Math.round(SPARE * scale);
@@ -8978,28 +9071,32 @@ export function windowFrame(ctx: Ctx, g: Game, scale: number): void {
   const edge = css(mix(g.backdrop.wall, g.backdrop.theme.text, 0.2), 0.8);
   const dark = isDay(g.backdrop.theme) ? 0.3 : 0.8;
   const like = wall + edge + dark;
+  steady = like === before ? steady + 1 : 0;
+  before = like;
+  /** A strip down each side and one along the top: there is none of it in the middle. \`out\` is how far \`img\` goes on past the window. */
+  const strips = (img: HTMLCanvasElement, out: number) => {
+    const [side, all] = [Math.round(DEEP * scale) + out, img.width];
+    for (const [x, y, w, h] of [
+      [0, 0, side, all],
+      [all - side, 0, side, all],
+      [side, 0, all - side * 2, side],
+    ])
+      ctx.drawImage(img, x, y, w, h, (x - out) / scale, (y - out) / scale, w / scale, h / scale);
+  };
   if (framed!.like !== like) {
+    if (steady < SETTLED) {
+      ctx.save();
+      paintBoard(ctx, wall, edge, dark, (img) => strips(img, 0));
+      ctx.restore();
+      return;
+    }
     framed!.like = like;
     q.setTransform(1, 0, 0, 1, 0, 0);
     q.clearRect(0, 0, c.width, c.height);
-    q.globalAlpha = dark;
-    q.drawImage(shadow, spare, spare);
-    q.globalAlpha = 1;
     q.setTransform(scale, 0, 0, scale, spare, spare);
-    q.fillStyle = wall;
-    q.fill(BOARD, "evenodd");
-    q.strokeStyle = edge;
-    q.lineWidth = 2;
-    q.stroke(BOARD);
+    paintBoard(q, wall, edge, dark, (img) => q.drawImage(img, 0, 0, px / scale, px / scale));
   }
-  // There is none of it in the middle.
-  const [side, all] = [Math.round(DEEP * scale) + spare, c.width];
-  for (const [x, y, w, h] of [
-    [0, 0, side, all],
-    [all - side, 0, side, all],
-    [side, 0, all - side * 2, side],
-  ])
-    ctx.drawImage(c, x, y, w, h, (x - spare) / scale, (y - spare) / scale, w / scale, h / scale);
+  strips(c, spare);
 }
 
 /** Down over everything, a lane at a time, between one place and the next. */
@@ -9069,7 +9166,7 @@ export function blob(ctx: Ctx, x: number, y: number, r: number, amp: number, see
 }
 
 /** One stroke of the gouge: in, along, and out again. */
-export function gouge(ctx: Ctx, x: number, y: number, a: number, len: number, w: number, bend = 0): void {
+export function gouge(ctx: Ctx | Path2D, x: number, y: number, a: number, len: number, w: number, bend = 0): void {
   const c = Math.cos(a);
   const s = Math.sin(a);
   const [bx, by] = [x + c * len, y + s * len];
@@ -12823,9 +12920,14 @@ export interface Place extends Record<Depth, Paint> {
   dial: DialPlan;
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */
   air?: number;
+  /** What you stand on here is made of this, and not of card. */
+  facing?: Facing;
   /** What hangs here and moves by itself, made afresh each time you arrive. A handful, none of it where a bell hangs. */
   hanging?: () => Hanging[];
 }
+
+/** What the ground of a place is faced with: see world/facing.ts. */
+export type Facing = "stone" | "timber" | "tiles" | "tin";
 
 /** A sheet with nothing on it, which costs nothing. */
 export const blank: Paint = () => {};
@@ -12971,6 +13073,7 @@ function cliffs(q: Ctx, c: Tones, r: Rand, reaches: readonly (readonly [number, 
 
 export const gorge: Place = {
   dial: { corners: 11, on: "far" },
+  facing: "tin",
   air: 0.7,
   wrap: null,
   deep(q, c, r) {
@@ -13020,6 +13123,7 @@ import { SIZE, SUN } from "@/game/tuning";
 
 export const hall: Place = {
   dial: { corners: 5, on: "sky" },
+  facing: "stone",
   air: 0.9,
   wrap: null,
   deep(q, c, r) {
@@ -13143,6 +13247,7 @@ import { css, mix } from "@/game/palette";
 
 export const loft: Place = {
   dial: { corners: 7, on: "far" },
+  facing: "timber",
   air: 0.7,
   wrap: null,
   drift: { deep: 3 },
@@ -13371,6 +13476,7 @@ const holed =
 
 export const nowhere: Place = {
   dial: { corners: 11, on: "mid", broken: true },
+  facing: "tin",
   air: 1.6,
   wrap: null,
   rock: { deep: 0.03, far: -0.026, mid: 0.018 },
@@ -13409,6 +13515,7 @@ import { css, mix } from "@/game/palette";
 
 export const roofs: Place = {
   dial: { corners: 7, on: "sky" },
+  facing: "tiles",
   air: 0.7,
   wrap: null,
   drift: { deep: 4 },
@@ -14074,6 +14181,7 @@ import { type Place } from "@/art/scenery/place";
 
 export const thicket: Place = {
   dial: { corners: 11, on: "sky" },
+  facing: "tin",
   air: 0.7,
   wrap: null,
   drift: { deep: 3 },
@@ -14414,7 +14522,11 @@ function trimmed(img: HTMLCanvasElement, tiles: readonly Area[], isles: readonly
   return { img: c, width, left, top, tiles, islands: isles.map(within) };
 }
 
+/** How many sheets have been printed so far. A frame with one in it is longer than the rest, and says nothing about the machine. */
+export let printed = 0;
+
 function print([th, key]: Job): Print {
+  printed++;
   if (key === "sky") return whole(printSky(th, scale));
   const place = PLACES.get(th)!;
   if (typeof key === "number") return whole(printMark(th, place.marks![key], scale));
@@ -14720,7 +14832,7 @@ import { bound } from "./bound";
 import { glint } from "./glint";
 import { hat } from "./hat";
 import { letter } from "./letter";
-import { lookAt, type Dressing, type Look } from "./look";
+import { dull, lookAt, type Dressing, type Look } from "./look";
 import { rail } from "./rail";
 import { swinging } from "./swinging";
 import { tag } from "./tag";
@@ -14801,13 +14913,12 @@ function tilt(g: Game, b: Bell, { y, asks }: Look, lean: number): number {
 
 /** One with a piece of its own wears the mark of it, full of light once it has been rung. */
 function coat(th: Theme, b: Bell, { hue, counts, rung, idle, full, ebb }: Look): Coat {
-  const dull = mix(th.field, th.text, 0.26);
   const marked = (counts || idle) && !b.rail && (b.of !== "road" || !b.beadsFull);
   const lit = mix(mix(hue, BONE, 0.35 + b.ring * 0.4), th.field, ebb * 0.7);
   const waiting = mix(th.field, hue, isDay(th) ? 0.6 : 0.3);
   return {
-    color: idle ? dull : b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(th.field, hue, 0.5) : th.text,
-    mark: !marked ? null : idle ? mix(dull, th.field, 0.45) : rung ? lit : waiting,
+    color: idle ? dull(th) : b.held ? mix(th.text, th.slab, 0.5) : rung ? mix(th.field, hue, 0.5) : th.text,
+    mark: !marked ? null : idle ? mix(dull(th), th.field, 0.45) : rung ? lit : waiting,
     rim: rung ? mix(hue, th.field, ebb * 0.7) : null,
     full,
     ebb,
@@ -15000,18 +15111,18 @@ import type { Ctx } from "@/art/paper/pen";
 import { easeOut } from "@/engine/math";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
 import type { Hat } from "@/game/world/bells/hat";
-import type { Dressing } from "./look";
+import { dull, type Dressing } from "./look";
 
 /** The hat some bells wear: down over the crown, or off it and away up its own thread. */
 export const hat: Dressing = {
-  front(ctx, g, b, { hue, y }) {
+  front(ctx, g, b, { hue, y, idle }) {
     if (!b.hat?.on) return;
     ctx.save();
     ctx.translate(0, -17 - (1 - easeOut(b.hat.down)) * (y - b.hook));
-    paperHat(ctx, b.hat, dyed(hue, g.backdrop.theme));
+    paperHat(ctx, b.hat, dyed(hue, g.backdrop.theme, idle));
     ctx.restore();
   },
-  beside(ctx, g, b, { hue }) {
+  beside(ctx, g, b, { hue, idle }) {
     if (!b.hat || b.hat.on) return;
     const { theme: th } = g.backdrop;
     ctx.save();
@@ -15022,12 +15133,12 @@ export const hat: Dressing = {
     ctx.lineTo(b.hat.x, b.hat.y - 36);
     ctx.stroke();
     ctx.translate(b.hat.x, b.hat.y);
-    paperHat(ctx, b.hat, dyed(hue, th));
+    paperHat(ctx, b.hat, dyed(hue, th, idle));
     ctx.restore();
   },
 };
 
-const dyed = (hue: RGB, th: Theme): RGB => mix(hue, th.slab, 0.42);
+const dyed = (hue: RGB, th: Theme, idle: boolean): RGB => (idle ? mix(dull(th), th.field, 0.4) : mix(hue, th.slab, 0.42));
 
 /** A hat, folded out of a sheet of paper the way everybody knows how. It sits at (0, 0). */
 function paperHat(ctx: Ctx, h: Hat, hue: RGB): void {
@@ -15159,7 +15270,7 @@ function inmate(ctx: Ctx, g: Game, b: Bell): void {
 `,"src/art/world/bells/look.ts":`import type { Ctx } from "@/art/paper/pen";
 import { easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import type { RGB } from "@/game/palette";
+import { mix, type RGB, type Theme } from "@/game/palette";
 import type { Bell } from "@/game/world/bells/bell";
 import type { View } from "../view";
 
@@ -15200,6 +15311,9 @@ export interface Dressing {
   /** In front, but not hanging with it: where it is in the world. */
   beside?(ctx: Ctx, g: Game, b: Bell, look: Look): void;
 }
+
+/** Anything there is no use for while he is open. A bell goes this colour, and so does whatever it is wearing. */
+export const dull = (th: Theme): RGB => mix(th.field, th.text, 0.26);
 
 export function lookAt(g: Game, b: Bell): Look {
   const { melody, shield, road } = g;
@@ -15302,17 +15416,18 @@ function arc(ctx: Ctx, th: Theme, b: Bell, { rx, ry, wide }: Swing): void {
 import { disc, type Ctx } from "@/art/paper/pen";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import type { Bell } from "@/game/world/bells/bell";
-import type { Dressing } from "./look";
+import { dull, type Dressing } from "./look";
 
 /** The tag on a bell that has a place in the tune. */
 export const tag: Dressing = {
-  front(ctx, _g, b, { hue, rung }) {
-    if (b.nth) card(ctx, b, hue, rung, b.clap * 0.8);
+  front(ctx, g, b, { hue, rung, idle }) {
+    const plain = dull(g.backdrop.theme);
+    if (b.nth) card(ctx, b, idle ? plain : hue, idle ? plain : rung ? hue : BONE, b.clap * 0.8);
   },
 };
 
-/** Tied on underneath: blank, until it turns over to say which of them this is. */
-function card(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
+/** Tied on underneath: blank, until it turns over to say which of them this is, in \`face\`. */
+function card(ctx: Ctx, b: Bell, back: RGB, face: RGB, sway: number): void {
   ctx.save();
   ctx.translate(0, 18);
   ctx.rotate(sway);
@@ -15344,7 +15459,7 @@ function card(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
   ctx.restore();
   const front = turned < 0;
   outline();
-  ink(ctx, front ? (lit ? hue : BONE) : mix(hue, INK, 0.4), 0.24);
+  ink(ctx, front ? face : mix(back, INK, 0.4), 0.24);
   ctx.fillStyle = css(front ? INK : BONE, front ? 1 : 0.35);
   if (front)
     for (let i = 0; i < b.nth; i++) {
@@ -15357,6 +15472,7 @@ function card(ctx: Ctx, b: Bell, hue: RGB, lit: boolean, sway: number): void {
 `,"src/art/world/effects.ts":`import { halo } from "@/art/paper/halo";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, lerp } from "@/engine/math";
+import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
 import { BONE, css, mix } from "@/game/palette";
 
@@ -15380,16 +15496,37 @@ export function streaks(ctx: Ctx, g: Game): void {
   }
 }
 
+/** Any ring that goes farther than this is something happening to the room, and passes behind you. */
+const WIDE = 100;
+
+/** Rings of paper, cut out with scissors, a snip at a time, and thinner in some places than in others. The \`wide\` ones, or the rest. */
+export function rings(ctx: Ctx, g: Game, wide: boolean): void {
+  for (const r of g.fx.rings) {
+    if (r.to > WIDE !== wide) continue;
+    const t = r.life / r.max;
+    const half = Math.max(0.5, r.width * t) / 2;
+    // The same snips for as long as it lasts, however big it gets.
+    const n = Math.round(12 + Math.min(r.to, 460) / 16);
+    const slip = 0.4 * half + r.r * 0.008;
+    ctx.fillStyle = css(r.color, Math.min(1, t * 1.6));
+    ctx.beginPath();
+    for (const side of [1, -1]) {
+      for (let i = 0; i < n; i++) {
+        const at = i + side * n + r.seed;
+        const a = ((i + hash(at) * 0.5) / n) * TAU;
+        const q = Math.max(0, r.r + side * half + (hash(at + 0.5) - 0.5) * 2 * slip);
+        if (i) ctx.lineTo(r.x + Math.cos(a) * q, r.y + Math.sin(a) * q);
+        else ctx.moveTo(r.x + Math.cos(a) * q, r.y + Math.sin(a) * q);
+      }
+      ctx.closePath();
+    }
+    ctx.fill("evenodd");
+  }
+}
+
 export function effects(ctx: Ctx, g: Game): void {
   const { fx } = g;
-  for (const r of fx.rings) {
-    const t = r.life / r.max;
-    ctx.strokeStyle = css(r.color, Math.min(1, t * 1.6));
-    ctx.lineWidth = Math.max(0.5, r.width * t);
-    ctx.beginPath();
-    ctx.arc(r.x, r.y, r.r, 0, TAU);
-    ctx.stroke();
-  }
+  rings(ctx, g, false);
   for (const s of fx.shards) {
     const t = Math.min(1, (s.life / s.max) * 1.8);
     const c = Math.cos(s.a);
@@ -15434,6 +15571,143 @@ export function lights(ctx: Ctx, g: Game): void {
     disc(ctx, f.x, f.y, f.to === "king" ? 10 - f.t * 3 : 7);
     ctx.fill();
   }
+}
+`,"src/art/world/facing.ts":`/**
+ * What the ground of a place is made of, and how each of them takes the light: stone is dull and chipped, timber has
+ * a sheen along its grain, tiles each catch it on the top edge, and tin throws it back at you in one place, which
+ * moves when you do.
+ */
+
+import { gouge } from "@/art/paper/edges";
+import type { Ctx } from "@/art/paper/pen";
+import type { Facing } from "@/art/scenery/place";
+import { hash } from "@/engine/noise";
+import { BONE, INK, css, mix, type Theme } from "@/game/palette";
+import type { Slab } from "@/game/world/ground";
+
+/** How much of the front of solid ground is ever in the window. */
+const DEEP = 150;
+
+/** The marks of it: what is dark, what catches the light, and the odd piece that isn't the same as the rest. */
+interface Marks {
+  dark: Path2D;
+  light: Path2D;
+  odd: Path2D;
+}
+
+/** Laid in courses, with the corners knocked off. */
+function stone({ dark, light, odd }: Marks, w: number): void {
+  let y = 6;
+  for (let j = 0; y < DEEP; j++) {
+    const h = 40 + j * 7;
+    for (let x = -hash(j * 5.1) * 90, i = 0; x < w; i++) {
+      const long = 84 + hash(i * 3.7 + j * 11) * 92;
+      const [x0, x1] = [Math.max(0, x), Math.min(w, x + long)];
+      if (x1 - x0 > 16) {
+        // The joint, under it and down its right side; and its top left, which is what faces the light.
+        gouge(dark, x0 + 3, y + h, 0, x1 - x0 - 5, 3.4, 1.4);
+        if (x1 < w) gouge(dark, x1, y + 3, Math.PI / 2, h - 2, 3.2, 1.2);
+        gouge(light, x0 + 6, y + 3.5, 0, (x1 - x0) * (0.4 + 0.4 * hash(i + j * 7)), 1.8, -1);
+        if (hash(i * 9.1 + j * 2.3) > 0.62) odd.rect(x0 + 3, y + 2, x1 - x0 - 5, h - 3);
+      }
+      x += long;
+    }
+    y += h;
+  }
+}
+
+/** Boards on edge, one over another: long grain, and a nail at each end. */
+function timber({ dark, light, odd }: Marks, w: number): void {
+  for (let j = 0, y = 6; y < DEEP; j++, y += 34) {
+    gouge(dark, 0, y + 33, 0, w, 4, 1);
+    if (j % 2) odd.rect(0, y, w, 33);
+    for (let i = 0; i < w / 46; i++) {
+      const [a, b] = [hash(i * 3.3 + j * 17), hash(i * 7.9 + j * 5)];
+      const long = Math.min(w * 0.5, 50 + b * 110);
+      gouge(i % 3 ? dark : light, a * (w - long), y + 5 + b * 22, 0, long, 1.7, (a - 0.5) * 5);
+    }
+    // A sheen the length of it, where it is roundest.
+    gouge(light, w * 0.03, y + 5, 0, w * 0.94, 1.6, 0.6);
+    for (const x of [9, w - 9]) {
+      dark.moveTo(x + 2.6, y + 16);
+      dark.arc(x, y + 16, 2.6, 0, Math.PI * 2);
+    }
+  }
+}
+
+/** Rows of them, each lying over the one below. */
+function tiles({ dark, light, odd }: Marks, w: number): void {
+  const n = Math.max(1, Math.round(w / 34));
+  const wide = w / n;
+  for (let j = 0, y = 6; y < DEEP; j++, y += 26) {
+    for (let i = j % 2 ? -0.5 : 0; i < n; i++) {
+      const [x0, x1] = [Math.max(0, i * wide), Math.min(w, (i + 1) * wide)];
+      const slip = hash(i * 5 + j * 13) > 0.86 ? 4 : 0;
+      gouge(dark, x0 + 1, y + 25 + slip, 0, x1 - x0 - 2, 5, 1.5);
+      if (x1 < w) gouge(dark, x1, y + 2, Math.PI / 2, 23, 2, 0);
+      gouge(light, x0 + 4, y + 3.5, 0, (x1 - x0) * 0.6, 2, 0);
+      if (hash(i * 2.7 + j * 8.3) > 0.7) odd.rect(x0 + 1, y + 2, x1 - x0 - 2, 23);
+    }
+  }
+}
+
+const LAID = { stone, timber, tiles };
+/** Worked out once for each piece of ground, and again only if it is no longer as wide as it was. */
+const known = new Map<string, Marks>();
+function marksOf(kind: keyof typeof LAID, w: number): Marks {
+  const key = \`\${kind}\${Math.round(w)}\`;
+  let m = known.get(key);
+  if (!m) {
+    if (known.size > 12) known.clear();
+    known.set(key, (m = { dark: new Path2D(), light: new Path2D(), odd: new Path2D() }));
+    LAID[kind](m, w);
+  }
+  return m;
+}
+
+/** The front of solid ground whose top is at \`y\`. */
+export function front(ctx: Ctx, th: Theme, kind: keyof typeof LAID, s: Slab, y: number): void {
+  const { dark, light, odd } = marksOf(kind, s.w);
+  ctx.save();
+  ctx.translate(s.x, y);
+  ctx.fillStyle = css(INK, 0.13);
+  ctx.fill(odd);
+  ctx.fillStyle = css(mix(th.slab, INK, 0.62), 0.75);
+  ctx.fill(dark);
+  ctx.fillStyle = css(mix(th.slab, BONE, 0.42), kind === "stone" ? 0.4 : 0.55);
+  ctx.fill(light);
+  ctx.restore();
+}
+
+/** The edge of something thin. \`from\` is where it is looked at from: tin shines somewhere else when that moves. */
+export function edge(ctx: Ctx, th: Theme, facing: Facing, s: Slab, y: number, from: number): void {
+  const [x, h] = [s.x, s.h];
+  if (facing !== "tin") {
+    ctx.fillStyle = css(mix(th.slab, BONE, 0.4), 0.6);
+    ctx.beginPath();
+    gouge(ctx, x + 4, y + h * 0.56, 0, s.w * 0.7, 1.6, 0.8);
+    ctx.fill();
+    return;
+  }
+  // Rolled: dark underneath, and one hard light along it.
+  ctx.fillStyle = css(mix(th.slab, INK, 0.7), 0.7);
+  ctx.fillRect(x + 1, y + h - 4, s.w - 2, 4);
+  const at = x + s.w * (0.5 - 0.36 * Math.max(-1, Math.min(1, (from - x - s.w / 2) / 420)));
+  const half = Math.min(34, s.w * 0.2);
+  ctx.beginPath();
+  for (const [dx, long] of [
+    [0, half],
+    [half * 1.25, half * 0.3],
+  ] as const) {
+    const [a, b] = [Math.max(x + 3, at + dx - long), Math.min(x + s.w - 3, at + dx + long)];
+    if (b - a < 3) continue;
+    ctx.moveTo(a + 4, y + 5.5);
+    ctx.lineTo(b, y + 5.5);
+    ctx.lineTo(b - 4, y + h - 3.5);
+    ctx.lineTo(a, y + h - 3.5);
+  }
+  ctx.fillStyle = css(mix(th.haze, BONE, 0.6), 0.75);
+  ctx.fill();
 }
 `,"src/art/world/hazards/bowstring.ts":`import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
@@ -15925,8 +16199,10 @@ import { emblem } from "@/art/paper/emblem";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
+import { PLACES } from "@/art/scenery/places";
 import { isDay } from "@/art/scenery/tones";
 import { hash } from "@/engine/noise";
+import { edge, front } from "./facing";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Pt } from "@/game/world/hazards/hazard";
@@ -16136,6 +16412,7 @@ function sheet(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
 export function slabs(ctx: Ctx, g: Game, v: View): void {
   const lock = g.road?.lock;
   const { theme: th } = g.backdrop;
+  const { facing } = PLACES.get(th)!;
   for (const s of g.arena.slabs) {
     // Drawn with what turns it.
     if (s.id === "page" || s.id === "net") continue;
@@ -16177,7 +16454,12 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
       if (s.thorny) continue;
     } else {
       board(ctx, th, s.x, y, s.w, s.h, th.slab, s.id.charCodeAt(0), v);
-      if (s.solid && s.w > 60) {
+      if (s.solid && s.w > 60 && facing && facing !== "tin") {
+        front(ctx, th, facing, s, y);
+        ctx.beginPath();
+        ctx.rect(s.x, y + 26, s.w, s.h - 26);
+        inkOver(ctx, "shade", 0.16);
+      } else if (s.solid && s.w > 60) {
         // Ground: something under it.
         ctx.beginPath();
         ctx.rect(s.x, y + 26, s.w, s.h - 26);
@@ -16191,6 +16473,7 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
         ctx.beginPath();
         ctx.rect(s.x, y + s.h * 0.62, s.w, s.h * 0.4);
         inkOver(ctx, "shade", 0.7);
+        if (facing) edge(ctx, th, facing, s, y, g.player.x);
       }
     }
     lip(ctx, th.edge, s.x, y, s.w);
@@ -17828,10 +18111,15 @@ export const king = {
     hiss(s, { freq: 2000, q: 1.5, level: 0.32, attack: 0.03, decay: 0.16 });
   }),
 
-  /** The moment he stops choosing. Whatever is amber now is where it will be. */
+  /**
+   * The moment he stops choosing. Whatever is amber now is where it will be. It is over in a tenth of a second and the band has
+   * the same notes, so it is a latch as well as a bar of wood: small, dry, and up where the ear is keenest.
+   */
   lock: effect((s) => {
-    wood(s, { freq: s.chord(RHYTHM + 24), level: 0.26, decay: 0.07 });
-    wood(s, { freq: s.chord(RHYTHM + 24, 1), at: 0.07, level: 0.22, decay: 0.07 });
+    [0, 0.07].forEach((at, i) => {
+      wood(s, { freq: s.chord(RHYTHM + 24, i), at, level: 0.34 - i * 0.04, decay: 0.08 });
+      hiss(s, { freq: 3500 - i * 500, q: 3, at, level: 1.3 - i * 0.2, attack: 0.001, decay: 0.026 });
+    });
   }),
 
   /** The pipes speak: the lanes he fires are the chord you hear. */
@@ -18280,25 +18568,52 @@ export const player = {
   /** Breath, and a finger drawn up a string: home to the fifth, or from there to the octave. */
   jump: effect((s, double: boolean) => {
     const [from, to] = double ? [s.degree(4, 1), s.degree(7, 1)] : [s.degree(0, 1), s.degree(4, 1)];
-    tone(s, { freq: from, to, glide: 0.07, dur: 0.13, level: 0.24, attack: 0.006, decay: 0.12 });
-    hiss(s, { freq: 900, to: 2200, q: 0.8, level: 0.12, attack: 0.008, decay: 0.08 });
+    // The same two notes every time. It is the hand, and the breath, that differ.
+    tone(s, { freq: from, to, glide: s.about(0.07, 0.2), dur: 0.13, level: s.about(0.23, 0.1), attack: 0.006, decay: s.about(0.115, 0.1) });
+    const breath = s.about(1, 0.22);
+    hiss(s, { freq: 900 * breath, to: 2200 * breath, q: 0.8, level: s.about(0.13, 0.25), attack: 0.008, decay: s.about(0.08, 0.2) });
   }),
 
-  /** Feet, on something. \`hard\` from 0 to 1. */
-  land: effect((s, hard: number) => {
-    drum(s, { freq: s.chord(CHORDS), level: 0.16 + hard * 0.2, decay: 0.12 });
-    hiss(s, { freq: 700, to: 420, q: 0.8, level: 0.12 + hard * 0.12, attack: 0.001, decay: 0.05 });
+  /**
+   * Feet, on something. \`hard\` from 0 to 1, and it is 1 for anything more than a hop; so how \`far\` it has come, 0 to 1
+   * as well, is what the weight goes by. A jump sounds as if it weighed nothing much. From the top of the room there is a floor
+   * under it, and a little of the floor comes up.
+   */
+  land: effect<[hard: number, far?: number]>((s, hard, far = 0.4) => {
+    drum(s, { freq: s.chord(CHORDS), level: s.about(0.16 + hard * (0.12 + 0.2 * far), 0.07), decay: 0.09 + 0.09 * far });
+    const sole = s.about(1, 0.18) * (1.1 - 0.3 * far);
+    hiss(s, {
+      freq: 700 * sole,
+      to: 420 * sole,
+      q: 0.8,
+      level: s.about(0.12 + hard * 0.12, 0.2),
+      attack: 0.001,
+      decay: 0.045 + 0.03 * far,
+    });
+    const heavy = (far - 0.5) * 2;
+    if (heavy <= 0) return;
+    drum(s, { freq: s.chord(CHORDS) / 2, level: 0.26 * heavy, decay: 0.12 + 0.14 * heavy });
+    hiss(s, { freq: 1500, to: 600, q: 0.7, level: 0.2 * heavy, at: 0.04, attack: 0.02, decay: 0.05 + 0.12 * heavy });
   }),
 
   /** Gone, and the air closing up behind. */
   dash: effect((s) => {
-    hiss(s, { freq: 600, to: 2800, q: 0.9, level: 0.62, attack: 0.012, decay: 0.17 });
+    const air = s.about(1, 0.14);
+    hiss(s, { freq: 600 * air, to: 2800 * air, q: 0.9, level: s.about(0.6, 0.1), attack: 0.012, decay: s.about(0.17, 0.12) });
     tone(s, { freq: s.degree(7, 1), to: s.degree(0, 1), dur: 0.16, level: 0.12, attack: 0.01, decay: 0.14 });
   }),
 
-  /** Air. If it lands there will be something to hear, so this is only as loud as a miss. */
-  swing: effect((s) => {
-    hiss(s, { freq: 2600, to: 900, q: 1, level: 0.34, attack: 0.012, decay: 0.085 });
+  /** Air. If it lands there will be something to hear, so this is only as loud as a miss. Every other one comes \`back\` the other way. */
+  swing: effect((s, back: boolean) => {
+    const air = s.about(back ? 0.82 : 1.08, 0.09);
+    hiss(s, {
+      freq: 2600 * air,
+      to: 900 * air,
+      q: 1,
+      level: s.about(0.34, 0.12),
+      attack: back ? 0.018 : 0.011,
+      decay: s.about(0.085, 0.15),
+    });
   }),
 
   /** Anything else you strike: in tune with the band, and always the same, so it never sounds like getting anywhere. */
@@ -18541,6 +18856,11 @@ export class Sound implements Cue {
   /** The root of the chord that is sounding, from \`low\` up, or another note of it. In hertz. */
   chord(low: number, k = 0): number {
     return hz(chordPitch(this.bar, low, k));
+  }
+
+  /** That, or up to \`by\` of it either way: nobody does the same small thing twice in exactly the same way. Never for a note. */
+  about(value: number, by: number): number {
+    return value * (1 + (Math.random() * 2 - 1) * by);
   }
 
   /** A step of the mode that is sounding, from the C below middle C. In hertz. */
@@ -21815,7 +22135,8 @@ export class Camera {
     if (dx) x = dx > 0 ? Math.max(0, Math.min(long, q.x - 360)) : Math.min(0, Math.max(-long, q.x - 600));
     // Setting off up, a little higher, or the first ledge and the last bell before it are only half in.
     if (dy < 0) y = Math.min(leg ? 0 : -40, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
-    if (dy > 0) y = Math.max(0, Math.min(long, q.y - 300));
+    // Down is the same, the other way up: it goes down with them, and a bounce off a floor doesn't bring it back.
+    if (dy > 0) y = Math.max(0, Math.min(long, Math.max(q.y - 300, Math.min(foot - 300, q.y - 130))));
     return { x, y };
   }
 
@@ -21954,8 +22275,8 @@ function pricked({ player: p, arena }: Game): boolean {
 import type { Game } from "@/game/game";
 import { RED } from "@/game/palette";
 import { letGo } from "./minions/crane";
-import type { Minion } from "./minions/minion";
-import { perch, stepMinion, summon, type MinionKind } from "./minions/minions";
+import { atEase, type Minion } from "./minions/minion";
+import { BIRTH, perch, stepMinion, summon, type MinionKind } from "./minions/minions";
 import type { Track } from "./solids/solid";
 import { SOLIDS, type SolidKind } from "./solids/solids";
 
@@ -21993,6 +22314,9 @@ export class Court {
   /** Seconds before anybody else may come, and which lot of them it will be. */
   private rest = 0;
   private wave = 0;
+  /** How things stood last tick: how many edges you had, and whether he was open. */
+  private edges = 4;
+  private wasOpen = false;
 
   constructor(private readonly g: Game) {}
 
@@ -22007,8 +22331,20 @@ export class Court {
   }
 
   update(): void {
+    const { player, shield } = this.g;
+    const hurt = player.edgeCount < this.edges;
+    const opened = shield.exposed && !this.wasOpen;
+    [this.edges, this.wasOpen] = [player.edgeCount, shield.exposed];
+    if (hurt || opened) this.minions.forEach((f) => this.react(f, hurt));
     for (const f of this.minions) stepMinion(this.g, f, DT);
     this.minions = this.minions.filter((f) => f.alive);
+  }
+
+  /** That went well, or it didn't. Only from those with nothing better to do: nothing gets in the way of a warning. */
+  private react(f: Minion, well: boolean): void {
+    if (f.age < BIRTH || !atEase(f)) return;
+    [f.glee, f.worry] = well ? [0.9, 0] : [0, 1.3];
+    f.sqV += well ? -5 : 5;
   }
 
   /** Somebody for every bell that wants sitting on, and then the next lot, if it is time. */
@@ -22631,6 +22967,11 @@ export interface Minion {
   bell: Bell | null;
   /** Seconds left of whatever face it is pulling. */
   gag: number;
+  /** Seconds left of being pleased, because you have been hurt; and of being worried, because he is open. Only to look at. */
+  glee: number;
+  worry: number;
+  /** How much it is looking at him and not at you, 0 to 1. */
+  glance: number;
   dolls: Doll[];
   /** How far apart dolls are, or how fast a pinwheel is going round. */
   arm: number;
@@ -22669,6 +23010,23 @@ export function go(f: Minion, mode: Mode): void {
   f.mode = mode;
   f.t = 0;
   f.tell = 0;
+  // Whatever it thought about that, it has something else to do now.
+  f.glee = f.worry = 0;
+}
+
+/** Not in the middle of anything, and so at leisure to have opinions. */
+export const atEase = (f: Minion): boolean => f.mode === "idle" || f.mode === "perched";
+
+/** What it makes of how things are going. Nothing here changes where it is or what it does next. */
+export function feel(f: Minion, dt: number): void {
+  const was = f.glee;
+  f.glee = Math.max(0, f.glee - dt);
+  f.worry = Math.max(0, f.worry - dt);
+  // Up and down on the spot, twice.
+  if (was > 0.6 && f.glee <= 0.6) f.sqV -= 5;
+  // Every so often, and always before it starts anything, it looks to him to see if it should.
+  const asks = atEase(f) && (f.worry > 0 || (f.glee <= 0 && f.t % 3 > 0.55 && f.t % 3 < 1.05));
+  f.glance = ease(f.glance, asks ? 1 : 0, 16, dt);
 }
 
 /** Knocked back, and dazed if there is anything left of it. */
@@ -22721,7 +23079,7 @@ import { CRANE, PERCH } from "./crane";
 import { DART } from "./dart";
 import { DOLLS } from "./dolls";
 import { FROG } from "./frog";
-import { knock, type At, type Home, type Minion, type Species } from "./minion";
+import { feel, knock, type At, type Home, type Minion, type Species } from "./minion";
 import { PINWHEEL } from "./pinwheel";
 
 /**
@@ -22791,6 +23149,9 @@ function send(g: Game, kind: MinionKind, { x: homeX, y: homeY, ...on }: Home): v
     seat: null,
     bell: null,
     gag: 0,
+    glee: 0,
+    worry: 0,
+    glance: 0,
     dolls: [],
     arm: 0,
     tail: null,
@@ -22834,6 +23195,7 @@ export function stepMinion(g: Game, f: Minion, dt: number): void {
   if (f.age < BIRTH) arrive(g, f, dt);
   else {
     f.t += dt;
+    feel(f, dt);
     speciesOf(f).update(g, f, dt);
   }
 }
@@ -24770,6 +25132,7 @@ export class Falls {
     yield* this.shut(true, 0.14);
     const { home, plan } = road;
     p.place(home?.x ?? plan.from.x, home ? home.y - 21 : plan.from.y);
+    g.input.carryOver();
     p.invuln = 0.5;
     cam.foot = p.y;
     arena.rewind();
@@ -24790,7 +25153,8 @@ export class Falls {
     const { g } = this;
     const { king, player, arena, shield, speech } = g;
     const { layout, corner, mood } = FIGHTS[g.fight];
-    yield* wait(0.65);
+    // The first time you see what happened, and how pleased he is about it. After that you would rather get on.
+    yield* wait(this.here > 1 ? 0.3 : 0.65);
     yield* this.shut(true, 0.36);
     g.shots.length = g.court.minions.length = 0;
     g.solids.clear();
@@ -24800,6 +25164,7 @@ export class Falls {
     arena.morph(layout, true);
     arena.hang(rack(shield.ward, mood), true);
     player.renew(layout.start.x, layout.start.y);
+    g.input.carryOver();
     player.invuln = 1.2;
     king.setFight(g.fight, Math.max(MERCY_FLOOR, 1 - this.here * MERCY_STEP));
     king.place(500, 300);
@@ -24847,6 +25212,8 @@ export interface Ring {
   life: number;
   max: number;
   color: RGB;
+  /** Which way the knife slipped. */
+  seed: number;
 }
 
 /** A solid smear between where a dash began and where the body is now. */
@@ -24940,7 +25307,7 @@ export class Fx {
   }
 
   ring(x: number, y: number, from: number, to: number, color: RGB, width = 6, max = 0.35): void {
-    if (this.rings.length < 24) this.rings.push({ x, y, r: from, to, width, life: max, max, color });
+    if (this.rings.length < 24) this.rings.push({ x, y, r: from, to, width, life: max, max, color, seed: Math.random() * 90 });
   }
 
   /** One large piece of something, tumbling away. */
@@ -25212,6 +25579,7 @@ export class Game {
     this.paused = p;
     this.input.clear();
     this.input.enabled = !p;
+    if (!p) this.input.resume();
     this.tell();
   }
 
@@ -25689,10 +26057,378 @@ export function resume(g: Game, k: Kept): void {
       yield* shutters(g, true);
       yield* wait(0.1);
       const [scene, then] = restore(g, k);
+      g.input.carryOver();
       g.falls.shutter = 1;
       g.play(scene, open(g, then));
     })()
   );
+}
+`,"src/game/king/acting.ts":`import { turnTo } from "@/engine/math";
+import type { Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import type { At } from "@/game/world/wards";
+import type { Look } from "./face";
+import type { King } from "./king";
+
+/**
+ * How he holds himself between fights, when there is nobody to frighten and he can be seen to think. What he goes
+ * through at each bench is in trying.ts and grinding.ts, and what he makes of you in noticing.ts; they say how he
+ * should be, a beat at a time, and this gets him there. All of it goes on to the springs he already has.
+ */
+
+/** The faces he has when he thinks nobody is looking. A brow that comes down in front is cross, and behind is sorry. */
+export const LOOKS = {
+  easy: { lid: 0.14 },
+  curious: { lid: 0, pupil: 1.16 },
+  doubting: { lid: 0.42, tilt: 0.16, pupil: 0.78 },
+  cross: { lid: 0.46, tilt: 0.42, pupil: 0.74 },
+  sorry: { lid: 0.4, tilt: -0.34, pupil: 1 },
+  alarmed: { lid: -0.15, pupil: 0.52 },
+  thrilled: { lid: -0.15, pupil: 1.24 },
+  smug: { lid: 0.54, pupil: 0.92 },
+  bracing: { lid: 0.95 },
+  /** Through one eye, if you have only the one. */
+  squinting: { lid: 0.56, pupil: 0.72 },
+  careful: { lid: 0.32, pupil: 0.86 },
+  innocent: { lid: 0.08, pupil: 0.9 },
+} as const satisfies Record<string, Look>;
+export type Feels = keyof typeof LOOKS;
+
+/** Something to look at: a way to look in, or a thing that may be moving. Nothing at all is you. */
+export type Sight = At | (() => At) | null;
+
+export class Pose {
+  /** Off the upright, or off whichever way round he was, and how firmly he goes to it. */
+  lean = 0;
+  grip = 9;
+  /** Which way round he is when he isn't leaning; null has him upright. */
+  round: number | null = null;
+  /** Standing up tall, or drawn down small. */
+  tall = 0;
+  big = 1;
+  /** How far out all of his points are. */
+  perk = 1;
+  /** Away from where he stands at the bench; \`x\` is towards his tools. */
+  x = 0;
+  y = 0;
+  feels: Feels = "easy";
+  sight: Sight = null;
+
+  constructor(private readonly k: King) {}
+
+  /** Nothing on his mind. */
+  rest(): void {
+    this.lean = this.tall = this.x = this.y = 0;
+    this.big = this.perk = 1;
+    this.round = null;
+    this.grip = 9;
+    this.feels = "easy";
+    this.sight = null;
+  }
+
+  /** Feel this, and look at that. */
+  look(feels: Feels, sight: Sight = null): void {
+    this.feels = feels;
+    this.sight = sight;
+  }
+
+  /** The state of him now, to be put back afterwards. */
+  save(): () => void {
+    const { lean, grip, round, tall, big, perk, x, y, feels, sight } = this;
+    return () => Object.assign(this, { lean, grip, round, tall, big, perk, x, y, feels, sight });
+  }
+
+  /** All of a sudden: thrown this far, and drawn in (less than nothing) or let out. */
+  start(vx: number, vy: number, size = 0): void {
+    this.k.vx += vx;
+    this.k.vy += vy;
+    this.k.body.sizeV += size;
+  }
+
+  /** \`way\` is which side of him his tools are; \`turning\` leaves how he turns to somebody else. */
+  apply(way: number, turning: boolean, size: number): void {
+    const { body } = this.k;
+    this.wear();
+    body.sizeTo = size * this.big;
+    body.limbsTo = this.perk;
+    body.stretchAxis = Math.PI / 2;
+    body.stretchTo = this.tall;
+    if (turning) body.steer = null;
+    else body.steer = turnTo(body.spin, (this.round ?? 0) + this.lean * way) * this.grip;
+  }
+
+  /** Only his face, which he takes with him. */
+  wear(): void {
+    const { face, x, y } = this.k;
+    const { sight } = this;
+    const at = typeof sight === "function" ? sight() : sight;
+    const { player: p } = this.k.g;
+    const look: Look = LOOKS[this.feels];
+    const front = Math.sign(at ? at[0] : p.x - x) || 1;
+    // Never quite level with you: he is higher up, and would like it noticed.
+    face.look = { ...look, tilt: (look.tilt ?? 0) * front, at: at ?? toward(p.x - x, p.y - y) };
+  }
+}
+
+export const toward = (x: number, y: number): At => {
+  const d = Math.hypot(x, y) || 1;
+  return [x / d, y / d];
+};
+
+/** For this long, \`each\` tick of it, from 0 to 1. */
+export function* over(s: number, each: (u: number) => void): Script {
+  for (let t = 0; t < s; t += DT) {
+    each(t / s);
+    yield;
+  }
+  each(1);
+}
+`,"src/game/king/airs.ts":`import { Dice } from "@/engine/dice";
+import { clamp, lerp } from "@/engine/math";
+import { FIGHTS } from "@/game/world/fights";
+import type { At } from "@/game/world/wards";
+import type { King } from "./king";
+
+/**
+ * What he lets you see of himself in a fight, in the gaps when he isn't doing anything to you. All of it is only laid over
+ * how he is drawn: where he is, which way round, and what he does next are never any different for it. It has gone again
+ * before he could be warning you of anything, and nothing in the game may ask about it.
+ */
+
+interface Eye {
+  lid: number;
+  tilt: number;
+  pupil: number;
+  lookX: number;
+  lookY: number;
+}
+
+/** How he is for a moment, \`t\` seconds into it. */
+type Air = (a: Airs, t: number) => void;
+
+/** Seconds it takes to come over him and to go, and how long before the end of a gap there must be nothing left of it. */
+const FADE = 0.16;
+const CLEAR = 0.06;
+/** A gap shorter than this isn't long enough to feel anything in. */
+const LEAST = 0.7;
+/** How much of him joins in, fight by fight. By the end there is nothing left to see but the eye. */
+const MUCH = [1, 1, 0.9, 0.8, 0.45, 0.25];
+/** Farther off than this, for this long, is keeping out of his way. */
+const ALOOF = 400;
+const PATIENT = 3;
+
+/** That went in. He looks you up and down, all shoulders. */
+const crows: Air = (a, t) => {
+  a.eye(t < 0.75 ? 0.55 : 0.42, 0.92, a.you);
+  a.tall = 0.09 + 0.045 * Math.sin(t * 21) * clamp(1.1 - t);
+  a.size = 1.03;
+  a.lean = -0.12;
+};
+
+/** He feels for the shield on one side of him, and on the other. It isn't there. He looks at you. */
+const misses: Air = (a, t) => {
+  // Not while he is still seeing stars.
+  if (t < 0.5) {
+    a.wanted = 0;
+    return;
+  }
+  if (t < 0.68) a.eye(0.1, 0.8, [1, 0.3]);
+  else if (t < 0.86) a.eye(0.1, 0.8, [-1, 0.3]);
+  else a.eye(-0.15, 0.5, a.you);
+  if (t < 0.86) return;
+  a.size = 0.94;
+  a.tall = 0.1;
+};
+
+/** One more like that and it's over. He leans away, and can't decide which to watch, you or the bells. */
+const wary: Air = (a, t) => {
+  const bell = a.nearestBell;
+  a.eye(0, 0.62, bell && t % 0.95 > 0.62 ? bell : a.you);
+  a.size = 0.95;
+  a.lean = -0.1;
+};
+
+/** Well? He hasn't got all day. */
+const waits: Air = (a, t) => {
+  a.eye(0.44, 0.84, t > 0.45 && t < 0.8 ? [0.2, -1] : a.you);
+  a.tall = -0.09 * Math.max(0, Math.sin(t * 15)) * (t < 0.85 ? 1 : 0);
+};
+
+/** Look at that one. Now look at him looking at it. */
+const admires: Air = (a, t) => {
+  a.point = a.chosen;
+  a.out = 0.16 * clamp(t * 6);
+  if (t < 0.55) a.eye(0, 1.18, a.along(a.chosen));
+  else a.eye(0.5, 0.95, a.you);
+  a.lean = 0.05 * Math.sin(t * 9);
+};
+
+/** The first one he ever made. Is it still on? It's still on. */
+const checks: Air = (a, t) => {
+  a.point = a.last;
+  a.eye(t < 0.6 ? 0.05 : 0.2, t < 0.6 ? 0.66 : 1.05, a.along(a.last));
+  a.out = -0.12 * Math.max(0, Math.sin(clamp(t / 0.6) * Math.PI * 2));
+};
+
+/** You are rather good at that. He would never say. */
+const hears: Air = (a, t) => {
+  a.eye(0.06, 1.14, a.you);
+  a.lean = 0.09 * Math.sin(t * 7);
+};
+
+export class Airs {
+  /** How much of this there is to be seen, 0 to 1, and how much there would be, left to itself. */
+  shown = 0;
+  wanted = 0;
+  /** Laid over him: turned by this, taller, larger, and one of his points this much longer. */
+  lean = 0;
+  tall = 0;
+  size = 1;
+  point = -1;
+  out = 0;
+  /** The point that has caught his eye. */
+  chosen = 0;
+  private readonly face: Eye = { lid: 0, tilt: 0, pupil: 1, lookX: 0, lookY: 0 };
+
+  private air: Air | null = null;
+  private t = 0;
+  /** Seconds of the gap left. */
+  private left = 0;
+  /** What has happened since he last had a moment to himself. */
+  private struck = false;
+  private edges = 4;
+  private away = 0;
+  /** Nobody else throws these, so the fight falls out the same with him or without him. */
+  private readonly dice = new Dice(11);
+
+  constructor(private readonly k: King) {}
+
+  clear(): void {
+    this.air = null;
+    this.shown = this.left = this.away = 0;
+    this.struck = false;
+    this.edges = this.k.g.player.edgeCount;
+  }
+
+  /** He has this long to himself. \`bare\` is that his shield has just gone, and he hasn't noticed yet. */
+  begin(s: number, bare = false): void {
+    this.left = s;
+    if (bare) this.put(misses);
+    else if (s >= LEAST) this.put(this.feel());
+  }
+
+  /** That's over: something has happened to him, or he is about to do something, and means it. */
+  end(): void {
+    this.air = null;
+    this.shown = this.left = 0;
+  }
+
+  update(dt: number): void {
+    const { k } = this;
+    const { player: p, scene } = k.g;
+    if (p.edgeCount < this.edges && scene === "fight") this.struck = true;
+    this.edges = p.edgeCount;
+    this.away = scene === "fight" && !p.dead && Math.hypot(p.x - k.x, p.y - k.y) > ALOOF ? this.away + dt : 0;
+    this.left = Math.max(0, this.left - dt);
+    this.t += dt;
+    const { face } = k;
+    [this.lean, this.tall, this.size, this.point, this.out, this.wanted] = [0, 0, 1, -1, 0, 1];
+    if (!this.air || !this.left || k.warning || k.pipes.length || !k.live) {
+      this.end();
+      return;
+    }
+    this.air(this, this.t);
+    // Stars have to wear off, but anything else that takes hold of his face can have it.
+    if (face.taken && this.air !== misses) this.wanted = 0;
+    const to = Math.min(this.wanted, clamp((this.left - CLEAR) / FADE));
+    this.shown = to < this.shown ? Math.max(to, this.shown - dt / 0.08) : Math.min(to, this.shown + dt / FADE);
+    // Never more than there is time to be rid of.
+    this.shown = Math.min(this.shown, clamp((this.left - CLEAR) / FADE));
+    const much = MUCH[k.fight] * this.shown;
+    this.lean *= much * (Math.sign(p.x - k.x) || 1);
+    this.tall *= much;
+    this.size = lerp(1, this.size, much);
+    this.out *= Math.max(0.5, MUCH[k.fight]) * this.shown;
+    // It begins from wherever his eye was.
+    if (this.shown) return;
+    const { lid, tilt, pupil, lookX, lookY } = face;
+    Object.assign(this.face, { lid, tilt, pupil, lookX, lookY });
+  }
+
+  /** His eye, as it is to be drawn. */
+  get look(): Eye {
+    const { face: a, shown } = this;
+    const { face: f } = this.k;
+    if (!shown) return f;
+    const mix = (key: keyof Eye) => lerp(f[key], a[key], shown);
+    // He goes on blinking.
+    const lid = f.lid > 0.8 ? f.lid : mix("lid");
+    return { lid, tilt: mix("tilt"), pupil: mix("pupil"), lookX: mix("lookX"), lookY: mix("lookY") };
+  }
+
+  // --- what there is for him to look at ----------------------------------------------------------------------------
+
+  get you(): At {
+    return this.toward(this.k.g.player);
+  }
+
+  /** The nearest of the bells you still want. */
+  get nearestBell(): At | null {
+    const { x, y, g } = this.k;
+    const far = (b: { x: number; y: number }) => Math.hypot(b.x - x, b.y - y);
+    const [bell] = g.melody.wanted.sort((a, b) => far(a) - far(b));
+    return bell ? this.toward(bell) : null;
+  }
+
+  /** The crooked one. */
+  get last(): number {
+    return this.k.body.limbs.length - 1;
+  }
+
+  along(i: number): At {
+    const a = this.k.body.limbAngle(i);
+    return [Math.cos(a), Math.sin(a)];
+  }
+
+  private toward(q: { x: number; y: number }): At {
+    const [x, y] = [q.x - this.k.x, q.y - this.k.y];
+    const d = Math.hypot(x, y) || 1;
+    return [x / d, y / d];
+  }
+
+  /** Towards this lid, this pupil, and a look this way. Eyes are quick. */
+  eye(lid: number, pupil: number, [x, y]: At): void {
+    const f = this.face;
+    f.lid = lerp(f.lid, lid, 0.3);
+    f.pupil = lerp(f.pupil, pupil, 0.24);
+    f.tilt = lerp(f.tilt, 0, 0.24);
+    f.lookX = lerp(f.lookX, x, 0.22);
+    f.lookY = lerp(f.lookY, y, 0.22);
+  }
+
+  private put(air: Air | null): void {
+    this.air = air;
+    this.t = this.shown = 0;
+    this.struck = false;
+    if (air === waits) this.away = 0;
+    this.chosen = Math.floor(this.dice.roll() * this.last);
+  }
+
+  /** What there is to feel about how it's going. */
+  private feel(): Air | null {
+    const { k } = this;
+    const { duel, melody, shield } = k.g;
+    if (shield.lesson) return null;
+    if (this.struck) return crows;
+    if (this.away > PATIENT) return waits;
+    const near = duel.hp <= FIGHTS[k.fight].hp;
+    const roll = this.dice.roll();
+    if (near) return roll < 0.75 ? wary : checks;
+    if (shield.exposed) return roll < 0.6 ? wary : null;
+    if (melody.chain > 3) return hears;
+    if (roll < 0.45) return admires;
+    return roll < 0.7 ? checks : null;
+  }
 }
 `,"src/game/king/attacks/attack.ts":`import type { Script } from "@/engine/script";
 import type { Game } from "@/game/game";
@@ -26872,9 +27608,6 @@ export const LODGED: readonly { x: number; y: number; a: number; what: Oddment }
   { x: 48, y: -4640, a: 0.4, what: "vane" },
 ];
 
-/** One go at trying something on, in seconds: up off the plank, a look at it, on, a look at you, off, and away. */
-export const TRY = { lift: 0.55, look: 1.25, slap: 1.4, doubt: 2.35, rip: 2.6, again: 3.3 } as const;
-
 /** Where the picture stands that he tries himself out on. */
 export const picture = (b: Bench): { x: number; y: number } => ({ x: b.x + b.way * 124, y: b.y + 6 });
 `,"src/game/king/body.ts":`import { clamp } from "@/engine/math";
@@ -27335,6 +28068,12 @@ export class Face {
     this.minding = { at, t: s };
   }
 
+  /** Something has hold of it already. */
+  get taken(): boolean {
+    const { look, minding, peeking, dizzy, awe, gloat, anger, wincing } = this;
+    return !!look || !!minding || peeking + dizzy + awe + gloat + anger + wincing > 0;
+  }
+
   /** The moods wear off. This goes before he does anything new, so that whatever he feels lasts. */
   wearOff(dt: number): void {
     this.wincing = Math.max(0, this.wincing - dt);
@@ -27602,6 +28341,323 @@ export const FORMS: readonly Form[] = [
 
 /** Where the corners of one of his sheets are when nothing is moving; going round from the top left. */
 export const cornerAt = (s: SheetShape, j: number): number => s.a - Math.PI * 0.75 + j * QUARTER;
+`,"src/game/king/grinding.ts":`import { turnTo } from "@/engine/math";
+import { wait, type Script } from "@/engine/script";
+import { toward } from "./acting";
+import { picture, type Bench } from "./benches";
+import type { Workshop } from "./workshop";
+
+/**
+ * On the way across: him and the stone. The first touch of it frightens him. By the last bench he doesn't look at what
+ * he is doing, he is looking at whether you are looking. Every so often he sees how plain you are, and presses harder.
+ */
+
+/** Getting on with it, for this many beats of the band. */
+function* work(s: Workshop, beats: number): Script {
+  const { pose } = s;
+  s.press(true);
+  for (const until = s.beats + beats; s.beats < until; ) yield;
+  pose.x = 0;
+}
+
+/** Off the stone, with the point he has just done up where he can see it. */
+function* lift(s: Workshop, t = 0.26): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -30;
+  pose.round = s.showing(s.edge, -0.1);
+  pose.grip = 12;
+  pose.look("careful", s.atEdge);
+  yield* wait(t);
+}
+
+/** A good breath, and off goes the dust. */
+function* blow(s: Workshop): Script {
+  const { pose } = s;
+  pose.tall = 0.1;
+  pose.big = 1.06;
+  pose.lean = -0.1;
+  yield* wait(0.26);
+  pose.look("squinting", s.atEdge);
+  pose.tall = -0.07;
+  pose.big = 0.96;
+  pose.lean = 0.12;
+  s.puff();
+  yield* wait(0.24);
+  pose.tall = pose.lean = 0;
+  pose.big = 1;
+}
+
+/** He would like it noted that he wasn't frightened. */
+function* firstTouch(s: Workshop): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -34;
+  pose.look("careful", s.atStone);
+  yield* wait(0.3);
+  // Nearer. Nearer.
+  pose.x = -12;
+  pose.lean = -0.16;
+  pose.look("squinting", s.atStone);
+  yield* wait(0.42);
+  pose.x = 6;
+  yield* wait(0.2);
+  s.touch();
+  pose.look("bracing");
+  pose.x = -46;
+  pose.big = 0.84;
+  pose.perk = 0.8;
+  pose.start(-s.way * 190, -90, -2.4);
+  yield* wait(0.42);
+  pose.look("alarmed", s.atStone);
+  yield* wait(0.32);
+  pose.sight = null;
+  yield* wait(0.36);
+  // Is he still all there? He is.
+  pose.look("cross", s.atStone);
+  pose.big = pose.perk = 1;
+  pose.x = 0;
+  pose.lean = 0;
+  yield* wait(0.24);
+}
+
+/** With his eye half shut, at arm's length. And then it turns out he rather likes it. */
+function* wary(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("squinting", s.atStone);
+  pose.x = -5;
+  yield* work(s, 2);
+  pose.look("careful", s.atStone);
+  yield* work(s, 2);
+  pose.look("curious", s.atStone);
+  yield* work(s, 2);
+}
+
+/** He puts his work where he can see it, and touches it, and it's sharp! */
+function* inspect(s: Workshop): Script {
+  const { pose } = s;
+  yield* lift(s);
+  yield* blow(s);
+  pose.look("squinting", s.atEdge);
+  yield* wait(0.42);
+  // Only to see.
+  s.prod(s.edge);
+  pose.look("bracing");
+  pose.start(-s.way * 70, -40, -1.8);
+  yield* wait(0.2);
+  pose.look("thrilled", s.atEdge);
+  pose.start(0, -80, 2.4);
+  yield* wait(0.4);
+  pose.sight = null;
+  pose.perk = 1.12;
+  yield* wait(0.3);
+}
+
+/** Look. Look at that. No, look. */
+function* show(s: Workshop): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -8;
+  pose.round = s.showing(s.edge, -0.1);
+  pose.look("smug");
+  pose.tall = 0.14;
+  pose.perk = 1.14;
+  yield* wait(0.8);
+}
+
+/** He can do this without looking. He can't. */
+function* showOff(s: Workshop): Script {
+  const { pose } = s;
+  pose.rest();
+  pose.look("smug");
+  pose.tall = 0.08;
+  yield* work(s, 3);
+  s.touch(16);
+  s.press(false);
+  pose.look("alarmed", s.atStone);
+  pose.tall = 0;
+  pose.x = -34;
+  pose.start(-s.way * 160, -70, -2);
+  yield* wait(0.36);
+  pose.sight = null;
+  yield* wait(0.3);
+  // He meant that.
+  pose.look("innocent", [-s.way * 0.4, -0.9]);
+  yield* wait(0.5);
+  pose.look("careful", s.atStone);
+  pose.x = 0;
+}
+
+/** One at a time, past his eye. He is always right about how many. */
+function* count(s: Workshop): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -26;
+  pose.grip = 20;
+  pose.look("careful", [s.way, 0.1]);
+  const out = s.teeth;
+  for (const i of out.slice(-6)) {
+    pose.round = s.showing(i, -0.1);
+    pose.start(0, 0, 0.7);
+    yield* wait(0.17);
+  }
+  pose.look(out.length > 7 ? "smug" : "doubting");
+  yield* wait(0.45);
+}
+
+/** You have four, and they aren't even sharp, and you are still coming. */
+function* fear(s: Workshop): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -20;
+  pose.look("careful");
+  yield* wait(0.3);
+  pose.look("alarmed");
+  pose.big = 0.9;
+  pose.perk = 0.82;
+  pose.lean = -0.1;
+  pose.grip = 4;
+  yield* wait(0.8);
+  // Farther, then.
+  pose.rest();
+  pose.look("cross", s.atStone);
+  pose.start(0, 0, 2);
+  pose.x = 7;
+  yield* wait(0.12);
+  pose.tall = -0.07;
+  yield* work(s, 6);
+}
+
+/** With his eye shut, on the beat, all for himself; and then all for you. */
+function* flourish(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("bracing");
+  yield* work(s, 4);
+  s.press(false);
+  s.twirl();
+  pose.x = -18;
+  pose.start(0, -170, 1);
+  pose.look("smug");
+  yield* wait(0.42);
+  pose.round = s.showing(s.edge, -0.75);
+  pose.tall = 0.17;
+  pose.perk = 1.14;
+  yield* wait(0.75);
+}
+
+/** Round and round, shining, and round the other way to see the other side. */
+function* preen(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("easy", s.atStone);
+  yield* work(s, 1);
+  yield* lift(s, 0.3);
+  pose.look("thrilled", s.atEdge);
+  pose.lean = 0.3;
+  yield* wait(0.45);
+  pose.lean = -0.3;
+  yield* wait(0.45);
+  pose.look("smug");
+  pose.tall = 0.15;
+  yield* wait(0.55);
+}
+
+/** The next lot goes off down the road at you, and he hangs over the edge to see if it got there. */
+function* fling(s: Workshop): Script {
+  const { pose } = s;
+  pose.rest();
+  pose.look("easy", s.atStone);
+  yield* work(s, 3);
+  s.press(false);
+  pose.look("curious");
+  pose.x = 26;
+  pose.y = 26;
+  pose.round = s.showing(s.edge, -0.1);
+  pose.lean = 0.2;
+  yield* wait(0.55);
+  pose.x = pose.y = 0;
+  if (s.whim() < 0.5) {
+    pose.look("smug");
+    pose.perk = 1.12;
+    s.laugh(0.8);
+    yield* wait(0.8);
+  } else {
+    // Missed.
+    pose.look("cross");
+    pose.tall = -0.08;
+    pose.start(0, 110, -1.6);
+    yield* wait(0.5);
+  }
+}
+
+/** Himself, at five. He knows him. Back, and through it, and he doesn't look round. Not until it's done. */
+export function* cutPicture(s: Workshop, b: Bench): Script {
+  const { pose } = s;
+  const there = () => s.from(picture(b));
+  s.press(false);
+  s.whirl(4);
+  pose.look("sorry", there);
+  pose.big = 0.95;
+  yield* wait(0.42);
+  pose.look("careful");
+  yield* wait(0.2);
+  pose.big = 1;
+  pose.look("bracing");
+  s.whirl(15);
+  pose.x = -34;
+  yield* wait(0.45);
+  pose.x = 130;
+  yield* wait(0.27);
+  s.slice(b);
+  yield* wait(0.5);
+  s.whirl(3);
+  pose.look("smug", [s.way, -0.5]);
+  pose.tall = 0.12;
+  yield* wait(0.45);
+  // Well. Perhaps once.
+  pose.look("sorry", () => {
+    const [x, y] = there();
+    return toward(x, y + 1.2);
+  });
+  pose.tall = -0.05;
+  pose.perk = 0.9;
+  yield* wait(0.65);
+  pose.look("cross");
+  pose.start(0, 0, 2.4);
+  pose.perk = 1.1;
+  yield* wait(0.35);
+  s.finished = true;
+}
+
+/** Whatever there is to do at bench \`at\`, for as long as he is there. */
+export function* sharpen(s: Workshop, at: number): Script {
+  if (at < 2) {
+    if (!s.bold) {
+      yield* firstTouch(s);
+      s.bold = true;
+    }
+    yield* wary(s);
+  }
+  if (at === 8) for (;;) yield* fling(s);
+  const first = [[inspect], [inspect, fear], [inspect, show], [showOff], [count, fear], [flourish, count], [preen]][at];
+  if (at > 1 && at !== 3) yield* work(s, 2);
+  for (const go of first) {
+    yield* go(s);
+    s.pose.rest();
+    s.pose.look("careful", s.atStone);
+  }
+  const any = [inspect, show, showOff, count, fear, flourish];
+  for (let last = first[0]; ; ) {
+    s.pose.rest();
+    s.pose.look(at < 4 ? "careful" : "easy", s.atStone);
+    yield* work(s, 3 + Math.floor(s.whim() * 4));
+    const others = any.filter((q) => q !== last);
+    last = others[Math.floor(s.whim() * others.length)];
+    yield* last(s);
+  }
+}
+
+/** The way round he has to be for point \`i\` to be pointing \`a\`, on the side his tools are. */
+export const roundFor = (spin: number, limb: number, a: number, way: number): number => spin + turnTo(limb, way > 0 ? a : Math.PI - a);
 `,"src/game/king/king.ts":`import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
 import { inBox } from "@/engine/shapes";
@@ -27609,6 +28665,7 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { LANE_W, PHASES, PLAYER, laneX } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
+import { Airs } from "./airs";
 import { Body, type Limb } from "./body";
 import { CrookedPoint } from "./crooked";
 import { Face } from "./face";
@@ -27666,6 +28723,8 @@ export class King {
   readonly face = new Face(this);
   readonly mind = new Mind(this);
   readonly movement = new Movement(this);
+  /** Only for drawing. Nothing in the game may ask. */
+  readonly airs = new Airs(this);
   private readonly crooked = new CrookedPoint(this);
 
   /** On screen at all. */
@@ -27712,6 +28771,7 @@ export class King {
     this.mind.clear();
     this.movement.clear();
     this.face.clear();
+    this.airs.clear();
     this.quiet();
   }
 
@@ -27746,6 +28806,7 @@ export class King {
   /** Stop everything he was doing. */
   quiet(): void {
     this.mind.stop();
+    this.airs.end();
     this.movement.leave();
     this.warning = null;
     this.pipes.length = 0;
@@ -27828,6 +28889,7 @@ export class King {
     if (manner.sags) body.sag();
     // Seeing stars, he is no danger to anybody.
     this.setOff();
+    if (this.g.shield.exposed) this.airs.begin(s, true);
     for (let t = 0; t < s; t += DT) {
       body.spinSpeed *= 0.965;
       yield;
@@ -27921,6 +28983,7 @@ export class King {
     this.y += this.vy * dt;
     this.body.update(dt);
     this.face.update(dt);
+    this.airs.update(dt);
     if (!this.pipes.length) return;
     for (const p of this.pipes) p.t += dt;
     this.pipes = this.pipes.filter((p) => p.t < p.warn + p.fire + 0.16);
@@ -28209,6 +29272,7 @@ export class Mind {
     const { player: p, speech } = k.g;
     const attack = ATTACKS.find((a) => a.name === move)!;
     k.movement.leave();
+    k.airs.end();
     // How near he ever got.
     let near = 999;
     for (const s = attack.run(k); !s.next().done; ) {
@@ -28232,6 +29296,7 @@ export class Mind {
       [k.toX, k.toY] = open.length ? open[Math.floor(dice.roll() * open.length)] : (spots[1] ?? spots[0]);
     }
     k.untilWarning = s / k.tempo;
+    k.airs.begin(s / k.tempo);
     yield* wait(s / k.tempo);
   }
 }
@@ -28378,6 +29443,213 @@ export class Movement {
     const { word: w } = g.speech;
     const under = w && !w.title && g.scene === "fight" && w.y < 200 && Math.abs(x - w.x) < w.hw + r * 1.6;
     return under ? w.y + w.hh + r * 1.9 : -Infinity;
+  }
+}
+`,"src/game/king/noticing.ts":`import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import { over } from "./acting";
+import { hide } from "./trying";
+import type { Workshop } from "./workshop";
+
+/**
+ * What he makes of you, from up there. He would tell you he hadn't noticed. Going up you make him nervous, and going
+ * across he wants you to look. Each of these breaks in on whatever he was doing, and then he goes back to it.
+ */
+
+type Aside = (s: Workshop) => Script;
+
+/** You have come to pieces. To begin with it is a relief. Later on it is funny. */
+function* fell(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("alarmed");
+  pose.tall = 0.14;
+  pose.start(0, -70, 1.4);
+  yield* wait(0.55);
+  if (s.nerve < 0.5) {
+    pose.look("careful");
+    pose.tall = -0.1;
+    pose.big = 0.96;
+    yield* wait(0.5);
+    pose.big = 1;
+    s.laugh(0.5);
+    yield* wait(0.5);
+    // You're back. He was busy.
+    pose.look("innocent", s.atPile);
+    pose.tall = 0;
+    yield* wait(0.3);
+    return;
+  }
+  pose.look("smug");
+  pose.lean = -0.14;
+  pose.perk = 1.1;
+  s.laugh(0.9);
+  yield* wait(1.15);
+}
+
+/** It's a good tune, and he has stopped to listen to it, and he would rather he hadn't. */
+function* tune(s: Workshop): Script {
+  const { pose } = s;
+  const beat = audio.band.beatLength;
+  pose.look("curious");
+  yield* wait(0.2);
+  pose.grip = 6;
+  yield* over(beat * 4, (u) => {
+    pose.lean = 0.13 * Math.sin(u * Math.PI * 4);
+    pose.tall = 0.05 * Math.sin(u * Math.PI * 8);
+    if (u > 0.4) pose.feels = "easy";
+  });
+  pose.grip = 16;
+  pose.look("alarmed", s.nerve < 0.5 ? s.atPile : s.atStone);
+  pose.start(0, 0, -1.8);
+  yield* wait(0.24);
+  pose.look("cross", s.nerve < 0.5 ? s.atPile : s.atStone);
+  yield* wait(0.22);
+}
+
+/** Oh. It isn't shut any more. */
+function* opened(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("alarmed");
+  pose.big = 0.9;
+  pose.start(-s.way * 60, -60, -2);
+  yield* wait(0.45);
+  pose.look("cross");
+  pose.big = 1;
+  pose.tall = 0.06;
+  yield* wait(0.4);
+}
+
+/** Nothing. What? */
+function* hides(s: Workshop): Script {
+  const { pose } = s;
+  hide(s.held, true);
+  pose.look("alarmed");
+  pose.start(-s.way * 80, 0, -1.6);
+  yield* wait(0.26);
+  pose.look("innocent", [-s.way * 0.5, -1]);
+  pose.lean = -0.1;
+  yield* wait(0.55);
+  // Are you still there?
+  pose.look("careful");
+  yield* wait(0.3);
+  hide(s.held, false);
+}
+
+/** He heard you. He makes a good deal of being larger than you are. */
+function* bristles(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("smug");
+  pose.big = 1.05;
+  pose.perk = 1.18;
+  pose.lean = 0.12;
+  pose.tall = 0.1;
+  yield* wait(0.75);
+}
+
+/** You are staring. He looks to see; he isn't looking; he turns his back. */
+function* shy(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("careful");
+  yield* wait(0.4);
+  pose.look("innocent", s.atPile);
+  yield* wait(0.45);
+  pose.look("alarmed");
+  yield* wait(0.35);
+  pose.look("doubting", [-s.way, 0.1]);
+  pose.lean = -0.2;
+  pose.big = 0.92;
+  pose.x = -10;
+  yield* wait(0.8);
+  pose.look("squinting");
+  yield* wait(0.45);
+}
+
+/** An audience! This side. And this side. */
+function* poses(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("curious");
+  yield* wait(0.3);
+  pose.look("smug");
+  pose.tall = 0.16;
+  pose.perk = 1.14;
+  pose.lean = -0.18;
+  yield* wait(0.65);
+  pose.start(0, -60, 0.8);
+  pose.lean = 0.2;
+  pose.sight = [s.way * 0.6, -0.8];
+  yield* wait(0.65);
+  pose.sight = null;
+  yield* wait(0.35);
+}
+
+/** Well, come on, if you're coming. It is no fun by himself. */
+function* waits(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("doubting");
+  for (const sight of [null, s.onward, null]) {
+    pose.sight = sight;
+    pose.start(0, 150, -1.3);
+    yield* wait(0.36);
+  }
+  pose.look("sorry");
+  pose.tall = -0.08;
+  yield* wait(0.6);
+}
+
+/** What he is moved by, and which of these it comes to. */
+export const ASIDES = { fell, tune, opened, hides, bristles, shy, poses, waits } satisfies Record<string, Aside>;
+export type Prompt = keyof typeof ASIDES;
+
+/** Keeps an eye on you, and says when there is something to be made of it. */
+export class Notice {
+  /** Seconds you have been standing about, and how often he has made something of that. */
+  private stood = 0;
+  private stared = 0;
+  private wasDead = false;
+  private wasOpen = false;
+  /** He has had his fright, or made his point, at this bench. */
+  private met = false;
+  /** Stretches he has already heard you play. */
+  private heard = -1;
+
+  constructor(private readonly s: Workshop) {}
+
+  clear(): void {
+    this.stood = this.stared = 0;
+    this.wasDead = this.wasOpen = this.met = false;
+    this.heard = -1;
+  }
+
+  /** At another bench. */
+  settle(): void {
+    this.stood = 0;
+    this.met = false;
+  }
+
+  /** Whatever has just happened, if anything has. */
+  update(dt: number): Prompt | null {
+    const { g, bench, nerve } = this.s;
+    const { player: p, road, melody } = g;
+    if (!road || !bench) return null;
+    const { wasDead, wasOpen } = this;
+    this.wasDead = p.dead;
+    this.wasOpen = road.unlocked;
+    this.stood = p.ground && Math.hypot(p.vx, p.vy) < 12 && !p.dead ? this.stood + dt : 0;
+    if (!this.stood) this.stared = 0;
+    if (p.dead && !wasDead) return "fell";
+    if (p.dead) return null;
+    if (road.unlocked && !wasOpen && g.scene === "road" && melody.lit.length) return "opened";
+    if (melody.chain > 3 && this.heard !== road.leg && !road.unlocked) {
+      this.heard = road.leg;
+      return "tune";
+    }
+    if (!this.met && Math.hypot(p.x - bench.x, p.y - bench.y) < 370) {
+      this.met = true;
+      return nerve < 0.5 ? "hides" : "bristles";
+    }
+    if (this.stood < 3 + this.stared * 6) return null;
+    this.stared++;
+    return this.stared % 2 ? (nerve < 0.5 ? "shy" : "poses") : "waits";
   }
 }
 `,"src/game/king/orbit.ts":`import { TAU, clamp, lerp } from "@/engine/math";
@@ -29147,18 +30419,431 @@ export class Transformation {
     return at;
   }
 }
-`,"src/game/king/workshop.ts":`import { TAU } from "@/engine/math";
+`,"src/game/king/trying.ts":`import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import { over, toward } from "./acting";
+import type { Oddment } from "./benches";
+import type { Workshop } from "./workshop";
+
+/**
+ * On the way up: what he goes through with each of the things he tries on. He picks something up, and has hopes of
+ * it, and then he sees himself. No two benches are the same, and he is a little surer of himself at each of them.
+ */
+
+/** Something he has got hold of. Where it is goes by him, with \`x\` towards the bench, and it is always a moment behind. */
+export interface Held {
+  readonly what: Oddment;
+  x: number;
+  y: number;
+  a: number;
+  vx: number;
+  vy: number;
+  va: number;
+  /** Where he is holding it, or trying to. */
+  to: Hold;
+  grip: number;
+  /** Taped on him, and how far it has slipped from where he put it. */
+  on: boolean;
+  slip: number;
+  /** Behind his back; and where it was before that. */
+  hidden: boolean;
+  was?: Hold;
+}
+type Hold = readonly [x: number, y: number, a: number];
+
+const UP = -Math.PI / 2;
+/** On the plank with the others; up where he can see it; held against him; and where nobody will look. */
+const PILE: Hold = [104, 54, UP];
+const OUT: Hold = [106, -36, UP];
+const NEAR: Hold = [84, -26, -0.9];
+const HIDDEN: Hold = [-46, 26, 2.5];
+/** Which way out from him it goes on. */
+const FITS = -0.5;
+
+/** How it leaves him: over his shoulder; hurled; or only let go of. */
+export type Parting = "over" | "hurled" | "dropped";
+
+/** What he is holding, a tick later. \`lean\` is his, \`r\` how large he is. */
+export function carry(h: Held, lean: number, r: number, dt: number): void {
+  const a = FITS + lean;
+  const [x, y, to] = h.on ? [Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86, a + h.slip] : h.to;
+  const w = h.on ? 30 : h.grip;
+  h.vx += ((x - h.x) * w * w - h.vx * 1.5 * w) * dt;
+  h.vy += ((y - h.y) * w * w - h.vy * 1.5 * w) * dt;
+  // It swings on its tape, and turns in his hand.
+  h.va += ((to - h.a) * 190 - h.va * 13) * dt;
+  h.x += h.vx * dt;
+  h.y += h.vy * dt;
+  h.a += h.va * dt;
+}
+
+// --- the things his hands do --------------------------------------------------------------------------------------
+
+/** Up off the plank, this quickly. */
+function* pick(s: Workshop, t = 0.4): Script {
+  const { pose } = s;
+  pose.rest();
+  pose.look("curious", toward(s.way * 0.8, 0.8));
+  pose.lean = 0.07;
+  pose.tall = -0.05;
+  yield* wait(t * 0.4);
+  s.held = {
+    what: s.next(),
+    x: PILE[0],
+    y: PILE[1],
+    a: PILE[2],
+    vx: 0,
+    vy: 0,
+    va: 0,
+    to: OUT,
+    grip: 13,
+    on: false,
+    slip: 0,
+    hidden: false,
+  };
+  pose.sight = s.atHeld;
+  pose.lean = pose.tall = 0;
+  yield* wait(t);
+}
+
+const hold = (s: Workshop, to: Hold, grip = 13): void => {
+  if (s.held) Object.assign(s.held, { to, grip, on: false, hidden: false });
+};
+
+/** And on. */
+function* fix(s: Workshop, hard: number): Script {
+  hold(s, [118, -48, -0.8], 20);
+  s.pose.lean = -0.05;
+  yield* wait(0.1);
+  if (s.held) s.held.on = true;
+  s.pose.lean = 0;
+  s.pose.start(-s.way * 50 * hard, 0, 2.2 * hard);
+  s.say((x) => audio.workshop.slap(x, 0.6 * hard));
+}
+
+/** Behind his back with it, or out again. */
+export function hide(h: Held | null, away: boolean): void {
+  if (!h || h.on || h.hidden === away) return;
+  [h.to, h.was] = [away ? HIDDEN : (h.was ?? OUT), h.to];
+  h.hidden = away;
+}
+
+function rip(s: Workshop, how: Parting): void {
+  s.pose.start(0, 0, -1.4);
+  s.say(audio.workshop.tape);
+  s.part(how);
+}
+
+const slips = (s: Workshop, to: number, t: number): Script =>
+  over(t, (u) => {
+    if (s.held) s.held.slip = to * u * u;
+  });
+
+// --- and what goes with them --------------------------------------------------------------------------------------
+
+type Go = (s: Workshop) => Script;
+
+/** He has no idea. He turns it over, and it won't stay on, and he hopes you didn't see that. */
+function* unsure(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.42);
+  hold(s, [100, -40, UP + 0.75]);
+  pose.lean = 0.08;
+  yield* wait(0.32);
+  hold(s, [100, -40, UP - 0.75]);
+  pose.lean = -0.1;
+  yield* wait(0.36);
+  hold(s, NEAR);
+  pose.lean = 0;
+  yield* wait(0.16);
+  yield* fix(s, 0.5);
+  // Don't anybody breathe.
+  pose.look("careful", s.atHeld);
+  pose.big = 0.95;
+  yield* wait(0.34);
+  yield* slips(s, 1.5, 0.42);
+  pose.look("alarmed", s.atHeld);
+  yield* wait(0.2);
+  pose.sight = null;
+  yield* wait(0.38);
+  if (s.held) Object.assign(s.held, { on: false, to: HIDDEN, grip: 22, hidden: true });
+  s.say(audio.workshop.tape);
+  pose.lean = -0.13;
+  pose.look("innocent", [s.way * 0.25, -1]);
+  yield* wait(0.75);
+  s.part("dropped");
+  pose.lean = 0;
+  yield* wait(0.35);
+}
+
+/** Now that is more like it. Isn't it? */
+function* vain(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.3);
+  yield* fix(s, 1);
+  pose.tall = 0.17;
+  pose.perk = 1.1;
+  pose.lean = -0.15;
+  pose.look("smug");
+  yield* wait(0.85);
+  pose.sight = s.atHeld;
+  yield* wait(0.26);
+  pose.look("careful");
+  yield* wait(0.3);
+  // He has seen it.
+  pose.look("doubting", s.atHeld);
+  pose.tall = -0.06;
+  pose.perk = 0.9;
+  pose.lean = 0.05;
+  yield* wait(0.4);
+  rip(s, "over");
+  pose.look("cross", s.atPile);
+  yield* wait(0.45);
+}
+
+/** This one? No. */
+function* nope(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.38);
+  yield* wait(0.12);
+  pose.look("easy");
+  yield* wait(0.3);
+  pose.look("smug", s.atHeld);
+  yield* wait(0.22);
+  pose.lean = 0.1;
+  // He doesn't trouble to watch it go.
+  s.part("over");
+  pose.sight = s.atPile;
+  yield* wait(0.4);
+}
+
+/** It won't stay up, and he takes it personally. */
+function* cross(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.26);
+  yield* fix(s, 1);
+  pose.look("smug");
+  yield* wait(0.24);
+  yield* slips(s, 1.5, 0.16);
+  pose.look("doubting", s.atHeld);
+  yield* wait(0.26);
+  if (s.held) s.held.slip = 0;
+  s.pose.start(0, 0, 1.6);
+  s.say((x) => audio.workshop.slap(x, 0.6));
+  yield* wait(0.3);
+  yield* slips(s, 1.7, 0.14);
+  pose.look("cross", s.atHeld);
+  pose.tall = -0.1;
+  yield* wait(0.42);
+  // Back,
+  s.say(audio.workshop.tape);
+  hold(s, [66, -92, -2.4], 20);
+  pose.lean = 0.24;
+  pose.tall = 0.08;
+  pose.x = 8;
+  yield* wait(0.24);
+  // and away.
+  s.part("hurled");
+  pose.lean = -0.26;
+  pose.grip = 16;
+  pose.x = -8;
+  pose.start(-s.way * 120, 0, 1.6);
+  pose.sight = [-s.way, 0.2];
+  yield* wait(0.45);
+  // That's better.
+  pose.grip = 6;
+  pose.lean = pose.x = 0;
+  pose.tall = 0.09;
+  yield* wait(0.28);
+  pose.look("sorry", s.atPile);
+  pose.tall = -0.09;
+  yield* wait(0.45);
+}
+
+/** It nearly gets away from him. He meant to do that. */
+function* fumble(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.22);
+  for (const [vy, va] of [
+    [-420, 9],
+    [-300, -11],
+  ]) {
+    if (s.held) Object.assign(s.held, { grip: 7, vy, va, to: [100, 6, UP] });
+    pose.look("alarmed", s.atHeld);
+    pose.start(s.way * 40, 0, 0.8);
+    yield* wait(0.3);
+    pose.lean = vy < -400 ? 0.12 : -0.08;
+  }
+  hold(s, NEAR, 24);
+  pose.start(0, 0, -1.4);
+  yield* wait(0.2);
+  pose.look("careful");
+  pose.lean = 0;
+  yield* wait(0.36);
+  yield* fix(s, 0.8);
+  pose.look("smug", [-s.way * 0.5, -0.8]);
+  pose.tall = 0.12;
+  yield* wait(0.5);
+  pose.look("doubting", s.atHeld);
+  yield* wait(0.4);
+  rip(s, "over");
+  yield* wait(0.35);
+}
+
+/** He would have liked this one, once. It isn't enough like a point. */
+function* fond(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.4);
+  hold(s, [88, -20, UP + 0.3], 8);
+  pose.look("sorry", s.atHeld);
+  pose.lean = 0.12;
+  pose.grip = 5;
+  yield* wait(0.75);
+  yield* fix(s, 0.45);
+  pose.look("easy");
+  yield* wait(0.55);
+  pose.look("careful", s.atHeld);
+  yield* wait(0.3);
+  s.say(audio.workshop.tape);
+  hold(s, [100, -4, UP + 0.5], 7);
+  pose.tall = -0.08;
+  pose.perk = 0.88;
+  pose.look("sorry", s.atHeld);
+  yield* wait(0.45);
+  s.part("dropped");
+  pose.sight = [-s.way * 0.7, 1];
+  pose.big = 0.94;
+  yield* wait(0.75);
+  pose.big = 1;
+}
+
+/** He holds his breath, and it stays on. */
+function* holds(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.36);
+  yield* wait(0.14);
+  yield* fix(s, 1);
+  s.keep();
+  pose.look("bracing");
+  pose.big = 0.86;
+  pose.lean = -0.14;
+  yield* wait(0.36);
+  pose.look("squinting", s.atNew);
+  yield* wait(0.3);
+  pose.look("thrilled", s.atNew);
+  pose.big = 1;
+  pose.lean = 0;
+  pose.start(0, -210, 3);
+  yield* wait(0.36);
+  s.say(audio.workshop.tape);
+  pose.start(0, 0, -1);
+  yield* wait(0.3);
+  s.say(audio.workshop.tape);
+  pose.start(0, 0, -1);
+  pose.sight = null;
+  pose.perk = 1.12;
+  yield* wait(0.45);
+  s.laugh(0.6);
+  yield* wait(0.6);
+}
+
+/** Of course it stays on. */
+function* suits(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.26);
+  // He needn't even look.
+  pose.look("smug");
+  yield* wait(0.14);
+  yield* fix(s, 1);
+  s.keep();
+  s.say(audio.workshop.tape);
+  pose.tall = 0.18;
+  pose.perk = 1.12;
+  pose.lean = -0.16;
+  yield* wait(0.7);
+  pose.lean = 0.16;
+  yield* wait(0.5);
+  pose.sight = s.atNew;
+  yield* wait(0.3);
+}
+
+/** Once it is on he can't leave it alone: a good look at it, a good look at you, and every so often is it still there? */
+function* admire(s: Workshop): Script {
+  const { pose } = s;
+  pose.rest();
+  if (s.whim() < 0.35 + 0.4 * s.nerve) {
+    const side = s.whim() < 0.5 ? -1 : 1;
+    pose.look("thrilled", s.atNew);
+    pose.lean = 0.12 * side;
+    yield* wait(0.6);
+    pose.look("smug");
+    pose.tall = 0.13;
+    pose.perk = 1.1;
+    pose.lean = -0.12 * side;
+    yield* wait(0.8);
+    return;
+  }
+  pose.look("careful", s.atNew);
+  yield* wait(0.35);
+  pose.look("alarmed", s.atNew);
+  pose.start(0, 0, -1);
+  yield* wait(0.3);
+  s.say((x) => audio.workshop.slap(x, 0.4));
+  pose.start(0, 0, 1.6);
+  s.prod();
+  yield* wait(0.3);
+  // No. It's all right.
+  pose.look("easy", s.atNew);
+  pose.tall = -0.06;
+  yield* wait(0.6);
+}
+
+/** Which of them, at which bench; and when he has been through those, anything. */
+const GOES: readonly (readonly Go[])[] = [
+  [unsure, nope, fumble],
+  [vain, cross, nope],
+  [holds],
+  [fond, nope, vain],
+  [cross, fumble, vain],
+  [suits],
+  [vain, nope, fond, cross],
+];
+const ANY: readonly Go[] = [vain, nope, cross, fumble, fond, unsure];
+
+/** For as long as he is at it. \`again\` is when he has been here before and got what he wanted. */
+export function* tryOn(s: Workshop, at: number, keeps: boolean, again: boolean): Script {
+  if (!again) for (const go of GOES[at]) yield* go(s);
+  for (let last: Go | null = null; ; ) {
+    if (keeps) {
+      yield* admire(s);
+      continue;
+    }
+    const others = ANY.filter((q) => q !== last);
+    last = others[Math.floor(s.whim() * others.length)];
+    yield* last(s);
+  }
+}
+`,"src/game/king/workshop.ts":`import { Dice } from "@/engine/dice";
+import { TAU, turnTo } from "@/engine/math";
+import type { Script } from "@/engine/script";
+import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import { SIZE } from "@/game/tuning";
-import { BENCHES, TEETH, TRIES, TRY, picture, type Bench, type Oddment } from "./benches";
+import type { At } from "@/game/world/wards";
+import { Pose, toward } from "./acting";
+import { BENCHES, TEETH, TRIES, picture, type Bench, type Oddment } from "./benches";
+import { cutPicture, roundFor, sharpen } from "./grinding";
+import { ASIDES, Notice } from "./noticing";
+import { carry, tryOn, type Held, type Parting } from "./trying";
 
 /**
  * Where he goes between fights. All along the road there are cradles on ropes, a good way back from anything
  * you can touch, and he is always at the next one, making himself up into something. Going up he tries things
  * on. Going right he has got hold of a grindstone. You never catch him, and nothing in here can touch you.
  *
- * What there is at each is in benches.ts, and what it all looks like is in art/king/workshop.ts.
+ * What there is at each is in benches.ts, what goes through his mind there in trying.ts and grinding.ts, what he makes of
+ * you in noticing.ts, and what it all looks like in art/king/workshop.ts. This is the work itself, and his hands.
  */
 
 /** Something in the air, or stuck where it landed. */
@@ -29187,11 +30872,12 @@ export interface Spark {
 /** The colours of what comes off on the stone, and off the picture. */
 const TIN = [164, 169, 182] as const;
 const CARD = [213, 154, 108] as const;
-const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 const MOST_SPARKS = 90;
+/** He is a good way back. */
+const SMALL = 0.84;
 
 export class Workshop {
-  /** Which bench he is at, and how long he has been there. */
+  /** Which bench he is at, and how long you have been able to see him there. */
   at = -1;
   t = 0;
   /** The farthest along he has been. Falling off the road doesn't undo any of his work. */
@@ -29204,11 +30890,38 @@ export class Workshop {
   private turnV = 0;
   /** Halves of the picture he tested himself on, coming apart: 0, whole, to 1. */
   parted = 0;
-  private beats = 0;
+  /** Beats of the band, since he got hold of a stone. */
+  beats = 0;
   private wasBeat = 0;
-  private toSpin = 0;
 
-  constructor(private readonly g: Game) {}
+  /** How he is standing, and what he has in his hands. */
+  readonly pose: Pose;
+  held: Held | null = null;
+  /** Once he has tried himself out on something he has no reason to stay. */
+  finished = false;
+  /** He has touched the stone, and lived. */
+  bold = false;
+  /** The tooth he did last. */
+  edge = 0;
+  /** Up against the stone; and, for a wheel, how fast he is going round. */
+  private pressing = false;
+  private whirling = 0;
+  private toSpin = 0;
+  /** How many he has tried on, and what he has kept, which won't be the same thing twice. */
+  private tried = 0;
+  /** What he is going through, a tick at a time, and anything that has broken in on it. */
+  private act: Script | null = null;
+  private aside: Script | null = null;
+  private readonly notice: Notice;
+  /** Which of several things he feels like doing. Nothing hangs on it, and nobody else throws these. */
+  private readonly dice = new Dice(5);
+  /** Seconds since he set off for this one. */
+  private going = 0;
+
+  constructor(readonly g: Game) {
+    this.pose = new Pose(g.king);
+    this.notice = new Notice(this);
+  }
 
   get benches(): readonly Bench[] {
     return BENCHES[this.g.road?.side ?? 3];
@@ -29218,21 +30931,29 @@ export class Workshop {
     return this.benches[this.at];
   }
 
-  /** What he has in his hands. */
-  get holding(): Oddment {
-    const n = Math.floor(this.t / TRY.again);
-    return TRIES[(this.at * 2 + n) % TRIES.length];
+  /** Which side of him his tools are. */
+  get way(): number {
+    return this.bench?.way ?? 1;
   }
 
-  /** How far through this one he is, in seconds. */
-  get go(): number {
-    return this.bench?.job === "keep" ? Math.min(this.t, TRY.doubt) : this.t % TRY.again;
+  /** How sure of himself he is, 0 to 1. It goes up all along the way. */
+  get nerve(): number {
+    const along = Math.max(0, this.at) / Math.max(1, this.benches.length - 1);
+    return this.g.road?.side ? 0.55 + 0.45 * along : 0.4 * along;
   }
 
   clear(): void {
+    if (this.at >= 0) {
+      this.letGo();
+      this.laugh(0);
+    }
     this.at = -1;
-    this.t = this.far = this.heat = this.turnV = this.parted = 0;
+    this.t = this.far = this.heat = this.turnV = this.parted = this.tried = this.edge = this.whirling = 0;
     this.rejects.length = this.sparks.length = 0;
+    this.held = this.act = this.aside = null;
+    this.finished = this.bold = this.pressing = false;
+    this.pose.rest();
+    this.notice.clear();
   }
 
   /** There already. For testing. */
@@ -29259,13 +30980,19 @@ export class Workshop {
     if (!this.g.road || this.g.road.side > 1) return;
     this.walk();
     const { bench } = this;
-    if (!bench) return;
     const { king } = this.g;
-    // Not until he has got there.
-    if (!this.t && Math.hypot(king.x - bench.x, king.y - bench.y) > 60) return;
-    const was = this.t;
+    if (!bench || (!this.t && !this.arrived(bench))) {
+      this.goOn(dt);
+      return;
+    }
+    // He doesn't begin until there is somebody to see it.
+    if (!this.t && !this.seen(bench)) return;
     this.t += dt;
-    this.work(bench, was);
+    this.work(bench);
+    this.pose.apply(bench.way, this.pressing || this.whirling > 0, SMALL);
+    king.toX = bench.x + bench.way * this.pose.x;
+    king.toY = bench.y + this.pose.y;
+    if (this.held) carry(this.held, this.pose.lean, king.r, dt);
   }
 
   /** On to the next, if you have nearly got to this one. */
@@ -29275,19 +31002,54 @@ export class Workshop {
     const near = (b: Bench) => (b.x - p.x) * dx + (b.y - p.y) * dy < 60 || Math.hypot(b.x - p.x, b.y - p.y) < 230;
     let at = this.benches.findIndex((b) => !near(b));
     if (at < 0) at = this.benches.length;
-    // Once he has tried himself out on something he has no reason to stay.
-    if (this.bench?.job === "test" && at <= this.at && this.t > 3) at = this.at + 1;
+    if (this.finished && at <= this.at) at = this.at + 1;
     if (at < this.at && this.benches[at + 1]?.job === "fling") at = this.at;
-    if (at !== this.at) {
-      this.at = at;
-      this.t = 0;
-      this.far = Math.max(this.far, Math.min(at, this.benches.length - 1));
-      this.dress();
-    }
+    if (at !== this.at) this.leave(at);
     const b = this.bench ?? { x: 500 + dx * (long - (dx ? 0 : 340)), y: dy ? 380 + dy * long : 420 };
     king.toX = b.x;
     king.toY = b.y;
-    king.body.sizeTo = 0.84;
+    king.body.sizeTo = SMALL;
+  }
+
+  /** You nearly had him. Whatever he was holding, he isn't. */
+  private leave(at: number): void {
+    const { king } = this.g;
+    if (this.held) this.part("over");
+    if (this.t) this.pose.start(0, 0, -2.6);
+    this.at = at;
+    this.t = this.going = 0;
+    this.finished = this.pressing = false;
+    this.whirling = 0;
+    this.act = null;
+    this.pose.rest();
+    this.notice.settle();
+    this.dice.reseed(Math.floor(this.g.time * 60) + at);
+    this.letGo();
+    king.body.spinSpeed = 0;
+    this.far = Math.max(this.far, Math.min(at, this.benches.length - 1));
+    this.dress();
+  }
+
+  /** He is his own again. */
+  private letGo(): void {
+    const { body, face } = this.g.king;
+    body.steer = body.stretchTo = face.look = null;
+    body.limbsTo = 1;
+  }
+
+  /** On his way. He looks where he is going, and then, once, at you. */
+  private goOn(dt: number): void {
+    this.going += dt;
+    if (this.aside) {
+      if (this.aside.next().done) this.aside = null;
+    } else if (this.going > 0.4 && this.going < 1) this.pose.look(this.nerve < 0.5 ? "careful" : "smug");
+    else this.pose.look("easy", this.onward);
+    this.pose.wear();
+  }
+
+  private arrived(b: Bench): boolean {
+    const { king } = this.g;
+    return Math.hypot(king.x - b.x, king.y - b.y) <= 60;
   }
 
   /** What he has got on by now. From a little way along he is already most of the way to who you will meet next. */
@@ -29311,88 +31073,158 @@ export class Workshop {
     return this.benches.slice(0, this.far).filter((b) => b.job === "keep").length;
   }
 
-  private work(b: Bench, was: number): void {
+  private work(b: Bench): void {
+    if (!this.act) this.act = this.begin(b);
     const { king } = this.g;
-    king.face.lookX += (b.way * 0.9 - king.face.lookX) * 0.3;
-    king.face.lookY += (0.5 - king.face.lookY) * 0.3;
-    if (b.job === "try" || b.job === "keep") this.fit(b, was);
-    else {
-      this.grind(b);
-      if (b.job === "test") this.test(b, was);
-    }
+    const prompt = this.notice.update(DT);
+    // One thing at a time. He never lets anything get in the way of cutting himself in half.
+    if (prompt && !this.aside && b.job !== "test") this.aside = this.break(ASIDES[prompt](this));
+    if (this.aside) {
+      if (this.aside.next().done) this.aside = null;
+    } else this.act.next();
+    if (this.road?.side) this.grind(b);
+    if (this.whirling) king.body.spinSpeed += (this.whirling - king.body.spinSpeed) * 0.05;
+    else king.body.spinSpeed = 0;
   }
 
-  // --- on the way up -------------------------------------------------------------------------------------------
+  private get road() {
+    return this.g.road;
+  }
 
-  private fit(b: Bench, was: number): void {
-    const { king } = this.g;
-    const cycle = b.job === "keep" ? 1e9 : TRY.again;
-    const [t0, t1] = [was % cycle, this.t % cycle];
-    const now = (s: number) => t0 < s && t1 >= s;
-    king.body.spin += wrap(-king.body.spin) * 0.12;
-    king.body.spinSpeed = 0;
-    const x = b.x - this.g.cam.x;
-    const seen = this.seen(b);
-    if (now(TRY.slap)) {
-      king.body.sizeV += 2.2;
-      king.body.stretchAxis = 0;
-      if (seen) audio.workshop.slap(x, 0.6);
-      if (b.job === "keep") this.keep();
-    }
-    // Well? He would like to know what you think.
-    if (t1 > TRY.slap + 0.2 && t1 < TRY.doubt) this.lookAtYou();
-    if (b.job === "keep") {
-      if ((now(TRY.doubt) || now(TRY.doubt + 0.5)) && seen) audio.workshop.tape(x);
-      if (this.t > TRY.doubt + 1) this.lookAtYou();
+  private begin(b: Bench): Script {
+    const { side } = this.road!;
+    if (b.job === "test") return cutPicture(this, b);
+    if (side) return sharpen(this, this.at);
+    return tryOn(this, this.at, b.job === "keep", b.job === "keep" && !this.spare);
+  }
+
+  /** Stop, do this, and go back to exactly what he was at. */
+  private *break(first: Script): Script {
+    const back = this.pose.save();
+    const { pressing, whirling, at } = this;
+    this.pose.rest();
+    this.press(false);
+    // Clear of the stone, whichever way round he had got to.
+    if (this.road?.side) [this.pose.x, this.pose.round] = [-10, this.g.king.body.spin];
+    yield* first;
+    // He has gone on to the next one since.
+    if (this.at !== at) {
+      this.pose.rest();
       return;
     }
-    if (now(TRY.rip) || (t1 < t0 && t0 < TRY.rip)) {
-      king.body.sizeV -= 1.4;
-      if (seen) audio.workshop.tape(x);
-      this.toss(b);
-    }
+    back();
+    this.pressing = pressing;
+    this.whirling = whirling;
   }
 
-  private lookAtYou(): void {
-    const { king, player: p } = this.g;
-    const d = Math.hypot(p.x - king.x, p.y - king.y) || 1;
-    king.face.lookX += ((p.x - king.x) / d - king.face.lookX) * 0.35;
-    king.face.lookY += ((p.y - king.y) / d - king.face.lookY) * 0.35;
+  // --- what he can see, from where he is -----------------------------------------------------------------------------
+
+  /** The way to a place, and how far, by him. */
+  from({ x, y }: { x: number; y: number }): At {
+    const { king } = this.g;
+    return toward(x - king.x, y - king.y);
   }
 
-  private keep(): void {
+  /** Whatever is in his hands, or has just left them. */
+  readonly atHeld = (): At => {
+    const { held: h, way } = this;
+    if (h) return toward(h.x * way, h.y);
+    const q = this.rejects[this.rejects.length - 1];
+    return q ? this.from(q) : [way, 0.4];
+  };
+  readonly atPile = (): At => toward(this.way, 0.6);
+  readonly atStone = (): At => (this.bench ? this.from(this.contact(this.bench)) : [0, 0]);
+  readonly atEdge = (): At => this.along(this.edge);
+  /** The one he has just kept. */
+  readonly atNew = (): At => this.along(this.newest);
+  readonly onward = (): At => {
+    const { dx, dy } = this.g.road!.plan;
+    return [dx, dy];
+  };
+
+  private along(i: number): At {
+    const a = this.g.king.body.limbAngle(i);
+    return [Math.cos(a), Math.sin(a)];
+  }
+
+  /** Which of his teeth he has cut so far. */
+  get teeth(): number[] {
     const { limbs } = this.g.king.body;
-    const l = limbs.slice(4, -1).find((q) => !q.out);
+    return limbs.flatMap((l, i) => (l.out && i < limbs.length - 1 ? [i] : []));
+  }
+
+  private get newest(): number {
+    return this.teeth[this.teeth.length - 1] ?? 0;
+  }
+
+  // --- what he can do about it ---------------------------------------------------------------------------------------
+
+  whim(): number {
+    return this.dice.roll();
+  }
+
+  /** A sound, if you are there to hear it. */
+  say(sound: (x: number) => void): void {
+    const b = this.bench;
+    if (b && this.seen(b)) sound(b.x - this.g.cam.x);
+  }
+
+  /** All shoulders. */
+  laugh(s: number): void {
+    this.g.king.face.gloat = s;
+  }
+
+  /** The next of the things he has to try. */
+  next(): Oddment {
+    return TRIES[(this.at * 2 + this.tried++) % TRIES.length];
+  }
+
+  /** A flick at one of his points. The new one, unless you say. */
+  prod(i = this.newest): void {
+    const l = this.g.king.body.limbs[i];
+    if (l) l.bv += 9;
+  }
+
+  /** Is there anything still to go on him? */
+  private get spare(): boolean {
+    return this.g.king.body.limbs.slice(4, -1).some((l) => !l.out);
+  }
+
+  /** This one can stay. */
+  keep(): void {
+    const l = this.g.king.body.limbs.slice(4, -1).find((q) => !q.out);
+    this.held = null;
     if (!l) return;
     l.out = true;
     l.len = 0.8;
     l.v = 6;
   }
 
-  /** Over his shoulder, down the side of the road, where there is nobody. */
-  private toss(b: Bench): void {
-    const { x, y } = this.fitted(b);
-    const out = b.x < 500 ? -1 : 1;
+  /** And this one can't. All of them end up down the side of the road, where there is nobody. */
+  part(how: Parting): void {
+    const { held: h, bench: b, way } = this;
+    const { king } = this.g;
+    this.held = null;
+    if (!h) return;
+    const out = king.x < 500 ? -1 : 1;
+    const [vx, vy] = {
+      over: [b?.catches ? 40 + Math.random() * 90 : 62 + Math.random() * 30, -330],
+      hurled: [250 + Math.random() * 60, -430],
+      dropped: [b?.catches ? 30 : 46, -60],
+    }[how];
     if (this.rejects.length > 7) this.rejects.shift();
     this.rejects.push({
-      what: this.holding,
-      x,
-      y,
-      vx: out * (b.catches ? -40 - Math.random() * 90 : 62 + Math.random() * 30),
-      vy: -330,
-      a: 0,
-      va: out * (3 + Math.random() * 3),
-      stop: b.catches ?? Infinity,
+      what: h.what,
+      x: king.x + way * h.x,
+      y: king.y + h.y,
+      // From the far side of him it has farther to go.
+      vx: out * (vx + (how === "dropped" ? 0 : Math.max(0, h.x - 50) * 1.4)),
+      vy,
+      a: way > 0 ? h.a : Math.PI - h.a,
+      va: out * { over: 3 + Math.random() * 3, hurled: 11, dropped: 1.3 }[how],
+      stop: b?.catches ?? Infinity,
       stuck: false,
     });
-  }
-
-  /** Where on him the thing he is trying goes. */
-  fitted(b: Bench): { x: number; y: number; a: number } {
-    const { king: k } = this.g;
-    const a = b.way > 0 ? -0.5 : Math.PI + 0.5;
-    const d = k.r * 0.86;
-    return { x: k.x + Math.cos(a) * d, y: k.y + Math.sin(a) * d, a };
   }
 
   private fall(dt: number): void {
@@ -29405,7 +31237,7 @@ export class Workshop {
       q.a += q.va * dt;
       if (q.y < q.stop) continue;
       // Head first, among the thorns.
-      Object.assign(q, { y: q.stop, stuck: true, a: Math.PI / 2 + wrap(q.a) * 0.12 });
+      Object.assign(q, { y: q.stop, stuck: true, a: Math.PI / 2 + turnTo(0, q.a) * 0.12 });
     }
     this.rejects = this.rejects.filter((q) => q.y < cam.y + SIZE + 900);
     for (const s of this.sparks) {
@@ -29418,11 +31250,53 @@ export class Workshop {
     this.sparks = this.sparks.filter((s) => s.life > 0);
   }
 
-  // --- and across ------------------------------------------------------------------------------------------------
+  // --- at the stone --------------------------------------------------------------------------------------------------
 
   /** Where he meets the stone. */
   contact(b: Bench): { x: number; y: number } {
     return { x: b.x + b.way * 78, y: b.y + 14 };
+  }
+
+  /** On to the stone, or off it. */
+  press(on: boolean): void {
+    if (on && !this.pressing) this.toSpin = this.g.king.body.spin;
+    if (!on && this.pressing) this.pose.round = this.g.king.body.spin;
+    this.pressing = on;
+    const { job } = this.bench ?? {};
+    this.whirling = on && (job === "polish" || job === "fling") ? 9 : 0;
+  }
+
+  /** Round and round, this fast, with no stone. */
+  whirl(speed: number): void {
+    this.whirling = speed;
+  }
+
+  /** Once round, for show. */
+  twirl(): void {
+    this.g.king.body.spin -= this.way * TAU * 0.6;
+  }
+
+  /** The way round he has to be to have point \`i\` pointing \`a\`. */
+  showing(i: number, a: number): number {
+    const { body } = this.g.king;
+    return roundFor(body.spin, body.limbAngle(i), a, this.way);
+  }
+
+  /** Only just touching it. */
+  touch(n = 5): void {
+    const { bench: b } = this;
+    if (!b) return;
+    this.heat = 0.8;
+    this.spray(b, n, 0);
+    this.say((x) => audio.workshop.sharpen(x, 0));
+  }
+
+  /** Dust, off the end of the tooth he has just done. */
+  puff(): void {
+    const { king, fx } = this.g;
+    const [c, s] = this.along(this.edge);
+    const d = king.r * 1.1;
+    fx.burst(king.x + c * d, king.y + s * d, 9, TIN, 150, Math.atan2(s - 0.3, c), 0.5, 260);
   }
 
   private grind(b: Bench): void {
@@ -29431,33 +31305,30 @@ export class Workshop {
     const struck = beat !== this.wasBeat;
     this.wasBeat = beat;
     if (struck) this.beats++;
+    if (!this.pressing) return;
     const fine = Math.min(1, this.far / 6);
-    const whirring = b.job === "polish" || b.job === "test" || b.job === "fling";
-    if (whirring) {
-      king.body.spinSpeed += (9 - king.body.spinSpeed) * 0.03;
-    } else {
-      king.body.spinSpeed = 0;
-      king.body.spin += wrap(this.toSpin - king.body.spin) * 0.24;
-    }
-    if (b.job === "test") return;
+    const whirring = this.whirling > 0;
+    if (!whirring) king.body.spin += turnTo(king.body.spin, this.toSpin + this.pose.lean * b.way * 0.4) * 0.24;
     if (!struck) {
       if (this.heat > 0.3) this.spray(b, whirring ? 1 : 2, fine);
       return;
     }
-    if (b.job === "cut") this.tooth(b);
+    if (b.job === "cut") this.tooth();
     else if (b.job === "peel") this.peel(b);
     this.heat = 1;
     king.body.sizeV += 0.5;
     this.spray(b, 9, fine);
-    if (this.seen(b)) audio.workshop.sharpen(b.x - this.g.cam.x, fine);
+    this.say((x) => audio.workshop.sharpen(x, fine));
   }
 
   /** The next one round to the stone, and it comes away a tooth. */
-  private tooth(b: Bench): void {
+  private tooth(): void {
     const { king } = this.g;
     const due = king.body.limbs.findIndex((l) => !l.out);
-    const i = due >= 0 && due < TEETH[this.at] ? due : this.beats % (king.body.limbs.length - 1);
-    this.toSpin = king.body.spin + wrap((b.way > 0 ? 0 : Math.PI) - king.body.limbAngle(i));
+    const done = this.teeth;
+    const i = due >= 0 && due < TEETH[this.at] ? due : done[this.beats % done.length];
+    this.edge = i;
+    this.toSpin = this.showing(i, 0);
     const l = king.body.limbs[i];
     if (!l.out) {
       l.out = true;
@@ -29467,13 +31338,14 @@ export class Workshop {
 
   /** Round by a corner; and every other time, a strip of it curls up and drops off. */
   private peel(b: Bench): void {
-    const { king, fx, cam } = this.g;
+    const { king, fx } = this.g;
     this.toSpin = king.body.spin + Math.PI / 4;
+    this.edge = (this.edge + 1) % 4;
     if (this.beats % 3) return;
     const { x, y } = this.contact(b);
     fx.scrap(x, y, Math.PI / 2 - b.way * 0.6, 220, 26, TIN);
     fx.scrap(x, y, Math.PI / 2 - b.way * 0.2, 160, 16, TIN);
-    if (this.seen(b)) audio.workshop.dropTin(b.x - cam.x);
+    this.say(audio.workshop.dropTin);
   }
 
   /** Long arcs, off the top of the stone and away down the road. */
@@ -29486,19 +31358,13 @@ export class Workshop {
     }
   }
 
-  /** Back, and through it, and he doesn't look round. */
-  private test(b: Bench, was: number): void {
-    const { king, fx, cam } = this.g;
-    const at = (s: number) => was < s && this.t >= s;
-    king.body.spinSpeed += (15 - king.body.spinSpeed) * 0.05;
-    if (this.t > 0.7 && this.t < 1.15) king.toX = b.x + 34;
-    if (this.t >= 1.15 && this.t < 1.6) king.toX = b.x + b.way * 130;
-    if (!at(1.42)) return;
+  /** Through the picture. */
+  slice(b: Bench): void {
     this.parted = 0.001;
     this.heat = 1;
     const { x, y } = picture(b);
-    for (let i = 0; i < 9; i++) fx.scrap(x, y, Math.random() * TAU, 260, 10, CARD);
-    audio.workshop.cut(b.x - cam.x);
+    for (let i = 0; i < 9; i++) this.g.fx.scrap(x, y, Math.random() * TAU, 260, 10, CARD);
+    this.say(audio.workshop.cut);
   }
 
   private seen(b: Bench): boolean {
@@ -29674,7 +31540,7 @@ export class Blade {
       this.cooldown = PLAYER.swingCooldown;
       if (dir === "side") this.p.pose.squash(1.2, 0.86);
       else this.p.pose.squash(0.86, 1.2);
-      audio.player.swing();
+      audio.player.swing(this.flip);
     }
     const { swing } = this;
     if (swing && !swing.hit && swing.t <= PLAYER.swingTime) {
@@ -29813,6 +31679,12 @@ export class Body {
     return !this.g.arena.slabs.some((s) => s.solid && x + h > s.x && x - h < s.x + s.w && this.y + h > s.y && this.y - h < s.y + s.h);
   }
 
+  /** Nothing to stand on just ahead, that way. */
+  protected brink(way: number): boolean {
+    const [x, feet] = [this.x + way * 24, this.y + HALF];
+    return !this.g.arena.slabs.some((s) => x > s.x && x < s.x + s.w && Math.abs(s.y + s.dip - feet) < 30);
+  }
+
   /** The highest thing its feet have come down on, if they were at \`feet\` a moment ago. */
   private underfoot(feet: number, sinking: boolean): Slab | null {
     let ground: Slab | null = null;
@@ -29939,6 +31811,7 @@ const MOODS = {
   drowsy: { size: 1, lid: 0.5, slant: -0.12, tilt: 0.03 },
 } as const satisfies Record<string, Mood>;
 
+export type MoodName = keyof typeof MOODS;
 type At = { x: number; y: number };
 
 /** What it has noticed, and what it makes of that. Pose shows it. Nothing in the game may ask. */
@@ -29947,13 +31820,13 @@ export class Feeling {
   lid = 0;
   slant = 0;
   tilt = 0;
-  mood: keyof typeof MOODS = "calm";
+  mood: MoodName = "calm";
   /** Seconds it has felt like that. It doesn't flicker between one thing and another. */
   private felt = 0;
   /** What is coming at it, if anything is. */
   danger: At | null = null;
   /** The nearest thing there is still something to be had from. */
-  private wants: At | null = null;
+  wants: At | null = null;
 
   constructor(
     private readonly g: Game,
@@ -29967,13 +31840,14 @@ export class Feeling {
     this.danger = this.wants = null;
   }
 
-  update(dt: number, idle: number): void {
+  /** \`acting\` is what it is making of something it has found to do with itself. */
+  update(dt: number, idle: number, acting: MoodName | null): void {
     const { scene } = this.g;
     // From the ending on it is as it was. That is somebody else's scene.
     const its = scene !== "ending" && scene !== "home" && scene !== "done";
     this.danger = its ? this.coming() : null;
     this.wants = its ? this.nearest() : null;
-    const now = its ? this.feel(idle) : "calm";
+    const now = its ? this.feel(idle, acting) : "calm";
     this.felt += dt;
     if (now !== this.mood && (this.felt > 0.25 || now === "afraid" || now === "set")) [this.mood, this.felt] = [now, 0];
     const to = MOODS[this.mood];
@@ -30001,18 +31875,19 @@ export class Feeling {
     return p.airborne && wants && Math.hypot(wants.x - p.x, wants.y - p.y) < 280 ? wants : null;
   }
 
-  private feel(idle: number): keyof typeof MOODS {
+  private feel(idle: number, acting: MoodName | null): MoodName {
     const { g, p, wants } = this;
     const { king, scene, shield, speech } = g;
     if (p.dashing || p.blade.swing) return "set";
     if (this.danger) return "afraid";
+    if (acting) return acting;
     const fight = scene === "fight";
     if (fight && shield.exposed) return "set";
     const talking = speech.word && !speech.word.title && speech.word.t > 0.3;
     if (idle > 0.15 && king.here && (talking || king.face.gloat > 0)) return "judging";
     if (fight && p.edgeCount === 1) return "worried";
     if (idle > 0.1 && wants && Math.hypot(wants.x - p.x, wants.y - p.y) < 190) return "curious";
-    return idle > 7 && !fight ? "drowsy" : "calm";
+    return idle > 22 && !fight ? "drowsy" : "calm";
   }
 
   /** The nearest thing on its way here. */
@@ -30045,6 +31920,509 @@ export class Feeling {
     return found;
   }
 }
+`,"src/game/player/idling.ts":`import { TAU, clamp, easeOut, lerp } from "@/engine/math";
+import type { Game } from "@/game/game";
+import type { MoodName } from "./feeling";
+import type { Player } from "./player";
+
+/**
+ * What it does with itself while you are doing nothing. Little things at first; then it has had enough of waiting; then
+ * it shows off; then it nods off. Only ever drawn: where it is and what it can do don't change, and the first thing
+ * you press is the end of it.
+ */
+
+/** Something to look at: straight out at you, or a thing in the room, or so far forward and so far down. */
+type Look = "you" | "him" | "bell" | "friends" | "corner" | "blade" | readonly [number, number];
+
+/** How far each part of it is from how it stands anyway. Forward is the way it faces. */
+const REST = {
+  /** Tipped on to one corner, in radians, and that corner stays on the ground. */
+  lean: 0,
+  /** Up off the ground, and along. */
+  up: 0,
+  x: 0,
+  /** The top of it, over its feet. */
+  twist: 0,
+  wide: 1,
+  tall: 1,
+  /** The corner that won't stay flat. */
+  ear: 0.1,
+  /** Somersaults. */
+  turn: 0,
+  /** Throws of the blade: in the air in between, and in hand at every whole one. */
+  toss: 0,
+  /** How much it is shivering. */
+  shiver: 0,
+};
+type Shape = typeof REST;
+
+/**
+ * One drawing in a bit, and when to have got to it. Whatever isn't mentioned stays as it was. It looks and feels like
+ * that from the moment it sets off for it: eyes first.
+ */
+interface Drawing extends Partial<Shape> {
+  at: number;
+  /** Off slowly, there quickly; or the other way round. Otherwise a little of both. */
+  ease?: "in" | "out";
+  look?: Look;
+  mood?: MoodName;
+  /** Until the next drawing, and no longer. */
+  eyes?: "shut" | "wide" | "glad";
+  /** Comes down with this much of a bump. */
+  thud?: number;
+}
+
+interface Bit {
+  /** How long you have to have kept it waiting. */
+  after: number;
+  /** Only when this is so. */
+  when?: (g: Game, p: Player) => boolean;
+  /** Not in front of him. */
+  alone?: boolean;
+  /** Which way is forward, if not the way it faces. */
+  way?: (g: Game, p: Player) => number;
+  drawings: readonly Drawing[];
+}
+
+const inView = (g: Game): boolean => {
+  const { king, cam } = g;
+  return king.here && Math.abs(king.x - cam.x - 500) < 490 && Math.abs(king.y - cam.y - 500) < 490;
+};
+const toHim = (g: Game, p: Player): number => Math.sign(g.king.x - p.x) || 1;
+
+/** How much ground there is under it to one side, from its middle: less than half of it, at the end of a ledge. */
+const footing = ({ x, ground }: Player, side: number): number =>
+  ground ? clamp(side > 0 ? ground.x + ground.w - x : x - ground.x, 0, 20) : 20;
+const overhang = (p: Player): number => (footing(p, 1) < 9 ? 1 : footing(p, -1) < 9 ? -1 : 0);
+
+export const BITS = {
+  // --- little things ---------------------------------------------------------------------------------------------
+
+  /** On to one foot, and after a while on to the other. */
+  shift: {
+    after: 3,
+    drawings: [
+      { at: 0.35, lean: 0.09, twist: 0.05, tall: 0.96, wide: 1.03, look: [0.8, 0.3] },
+      { at: 1.1 },
+      { at: 1.35, lean: 0, tall: 1.04, wide: 0.98, look: [-0.7, 0.1] },
+      { at: 1.6, lean: -0.08, twist: -0.05, tall: 0.96, wide: 1.03 },
+      { at: 2.2 },
+    ],
+  },
+  /** That corner is up again. Flat. Is it? No. Flat. */
+  corner: {
+    after: 3,
+    drawings: [
+      { at: 0.3, ear: 0.75, look: "corner", mood: "curious" },
+      { at: 0.7, twist: -0.06 },
+      { at: 0.9, tall: 0.88, wide: 1.07, twist: -0.11, ease: "out" },
+      { at: 1, tall: 1, wide: 1, ear: 0, twist: 0.08, thud: 0.5 },
+      { at: 1.3, twist: 0 },
+      { at: 1.45, ear: 0.85 },
+      { at: 1.95, look: "you", mood: "judging" },
+      { at: 2.1, ear: 0, tall: 0.94, look: "corner", thud: 0.8 },
+      { at: 2.5 },
+    ],
+  },
+  /** Up on its toes, to see what is up there. */
+  peer: {
+    after: 3,
+    when: (g, p) => g.scene === "title" || g.melody.wanted.some((b) => b.y < p.y - 90 && Math.hypot(b.x - p.x, b.y - p.y) < 420),
+    drawings: [
+      { at: 0.35, tall: 0.92, wide: 1.05, look: "bell", mood: "curious" },
+      { at: 0.65, tall: 1.13, wide: 0.93, up: 2, lean: 0.05 },
+      { at: 1.25, lean: -0.05 },
+      { at: 1.45, tall: 1, wide: 1, up: 0, lean: 0, thud: 0.4 },
+      { at: 2, look: "you", mood: "calm" },
+    ],
+  },
+  /** Are they all there? One, two, three. Good. */
+  friends: {
+    after: 3,
+    when: (g) => g.companions.on > 0,
+    drawings: [
+      { at: 0.4, twist: -0.09, lean: -0.06, look: "friends", mood: "curious" },
+      { at: 0.65, tall: 0.9, wide: 1.03 },
+      { at: 0.85, tall: 1 },
+      { at: 1.05, tall: 0.9 },
+      { at: 1.25, tall: 1 },
+      { at: 1.45, tall: 0.9 },
+      { at: 1.6, tall: 1.03, wide: 1 },
+      { at: 2, eyes: "glad", twist: -0.03, lean: 0 },
+    ],
+  },
+  /** A long way down. How far, exactly? */
+  edge: {
+    after: 3,
+    when: (_, p) => !!p.ground && !p.ground.solid && overhang(p) !== 0,
+    way: (_, p) => overhang(p) || 1,
+    drawings: [
+      { at: 0.5, lean: 0.1, look: [0.7, 1], mood: "curious" },
+      { at: 0.85 },
+      { at: 1.4, lean: 0.24, tall: 1.06, wide: 0.96 },
+      { at: 1.52, lean: 0.36, ease: "in" },
+      { at: 1.72, lean: -0.1, up: 5, x: -5, tall: 1.1, eyes: "wide", ease: "out" },
+      { at: 1.84, up: 0, eyes: "wide", thud: 0.8 },
+      { at: 2.5, lean: -0.05, look: "you", mood: "calm" },
+    ],
+  },
+
+  // --- well? -------------------------------------------------------------------------------------------------------
+
+  /** Tap, tap, tap. */
+  tap: {
+    after: 9,
+    drawings: [
+      { at: 0.35, lean: -0.15, look: "you", mood: "judging" },
+      { at: 0.43, lean: 0, thud: 0.35, ease: "in" },
+      { at: 0.62, lean: -0.13 },
+      { at: 0.7, lean: 0, thud: 0.35, ease: "in" },
+      { at: 0.89, lean: -0.13 },
+      { at: 0.97, lean: 0, thud: 0.35, ease: "in" },
+      { at: 1.5 },
+      { at: 1.6, eyes: "shut" },
+      { at: 1.85, lean: -0.17 },
+      { at: 1.92, lean: 0, thud: 0.6, ease: "in" },
+      { at: 2.5 },
+    ],
+  },
+  /** All the way in, and all the way out, until there is hardly any of it left standing up. */
+  sigh: {
+    after: 9,
+    drawings: [
+      { at: 0.75, tall: 1.12, wide: 0.95, look: [0.25, -1], mood: "judging" },
+      { at: 0.95 },
+      { at: 1.3, tall: 0.84, wide: 1.1, ear: 0, look: [0.15, 1], mood: "drowsy", ease: "out" },
+      { at: 2.1 },
+      { at: 2.5, tall: 0.98, wide: 1, look: "you" },
+    ],
+  },
+  /** At him, whatever he is up to now. No. Not really. */
+  unmoved: {
+    after: 3,
+    when: inView,
+    way: toHim,
+    drawings: [
+      { at: 0.4, lean: -0.11, twist: -0.04, look: "him", mood: "judging" },
+      { at: 1.1 },
+      { at: 1.25, twist: 0.06, look: [0.5, 0.1] },
+      { at: 1.42, twist: -0.11, look: [-0.5, 0.1] },
+      { at: 1.6, twist: 0.05, look: [0.5, 0.1] },
+      { at: 2.3, lean: -0.05, twist: 0, look: "you" },
+    ],
+  },
+  /** One more point, is it? It has one of those. There. And look what it does for you. */
+  mimic: {
+    after: 3,
+    when: inView,
+    drawings: [
+      { at: 0.5, look: "him", mood: "curious" },
+      { at: 0.75, ear: 0.85, tall: 0.93, wide: 1.04, look: "corner" },
+      { at: 1, tall: 1.12, wide: 0.95, thud: -0.3 },
+      { at: 1.3, twist: 0.05, look: "him", mood: "set" },
+      { at: 1.9, twist: -0.05 },
+      { at: 2.3, look: "you", mood: "judging", twist: 0 },
+      { at: 2.42, ear: 0, tall: 0.92, wide: 1.05, thud: 0.8, ease: "in" },
+      { at: 2.8 },
+    ],
+  },
+  /** Down to the last of it. It gives itself a shake, and stands up straight. */
+  brave: {
+    after: 1.5,
+    when: (g, p) => g.scene === "fight" && p.edgeCount === 1,
+    way: toHim,
+    drawings: [
+      { at: 0.5, tall: 0.88, wide: 1.05, shiver: 0.03, look: [0.2, 1], mood: "worried" },
+      { at: 0.7, eyes: "shut" },
+      { at: 0.85, shiver: 0.13, eyes: "shut" },
+      { at: 1.1, eyes: "shut" },
+      { at: 1.3, shiver: 0, tall: 1.1, wide: 0.96, look: "him", mood: "set", ease: "out" },
+      { at: 2, lean: 0.05 },
+    ],
+  },
+
+  // --- watch this ----------------------------------------------------------------------------------------------------
+
+  /** The blade up, over, and caught; and again, without looking. */
+  flick: {
+    after: 15,
+    drawings: [
+      { at: 0.22, tall: 0.88, wide: 1.06, look: "blade", mood: "curious" },
+      { at: 0.75, toss: 1, tall: 1, wide: 1, thud: 0.4 },
+      { at: 1.15, look: "you", mood: "judging" },
+      { at: 1.3, tall: 0.9, wide: 1.05 },
+      { at: 1.9, toss: 2, tall: 1, wide: 1, lean: -0.07, thud: 0.4 },
+      { at: 2.5, eyes: "glad" },
+    ],
+  },
+  /** On one corner. Nobody asked. And it meant to come down like that. */
+  balance: {
+    after: 15,
+    alone: true,
+    drawings: [
+      { at: 0.28, tall: 0.82, wide: 1.1, look: [0.6, 0.7], mood: "calm" },
+      { at: 0.42, tall: 1.04, wide: 0.98, up: 10, lean: 0.55, x: -11, ease: "out" },
+      { at: 0.54, tall: 1, wide: 1, up: 0, lean: 0.86, x: -14.5, thud: 0.3, ease: "in" },
+      { at: 0.76, lean: 0.68, x: -13 },
+      { at: 0.98, lean: 0.83, x: -14.5 },
+      { at: 1.18, lean: 0.76, x: -14 },
+      { at: 1.95, look: "you", mood: "judging" },
+      { at: 2.1, lean: 0.9, x: -15, eyes: "wide", ease: "in" },
+      { at: 2.28, lean: 0, x: 0, thud: 1, ease: "in" },
+      { at: 2.9, look: "you" },
+    ],
+  },
+  /** Up, over, and down exactly where it was. */
+  hop: {
+    after: 15,
+    alone: true,
+    drawings: [
+      { at: 0.3, tall: 0.8, wide: 1.12, look: [0.5, 0.8], mood: "calm" },
+      { at: 0.38, tall: 1.12, wide: 0.94, up: 8, ease: "out" },
+      { at: 0.52, tall: 1, wide: 1, up: 14, turn: 0.42, ease: "out" },
+      { at: 0.72, up: 0, turn: 1, thud: 1, ease: "in" },
+      { at: 0.95, look: "you" },
+      { at: 1.7, eyes: "glad", lean: -0.06, tall: 1.05 },
+    ],
+  },
+
+  // --- never mind ------------------------------------------------------------------------------------------------------
+
+  /** Just resting its eyes. It wasn't asleep. */
+  doze: {
+    after: 24,
+    alone: true,
+    drawings: [
+      { at: 0.8, lean: 0.05, tall: 0.96, wide: 1.02, look: [0.3, 0.7], mood: "drowsy" },
+      { at: 1.5, lean: 0.13, tall: 0.92, wide: 1.04, eyes: "shut" },
+      { at: 1.8, lean: 0.09, tall: 0.95 },
+      { at: 2.6, lean: 0.17, tall: 0.92, eyes: "shut" },
+      { at: 3.5, lean: 0.24, tall: 0.9, eyes: "shut" },
+      { at: 3.75, lean: 0.42, eyes: "shut", ease: "in" },
+      { at: 3.9, lean: -0.06, up: 9, tall: 1.14, wide: 0.93, ear: 0.7, look: [0.9, 0], mood: "calm", eyes: "wide", ease: "out" },
+      { at: 4.02, up: 0, tall: 1, wide: 1, eyes: "wide", thud: 0.7, ease: "in" },
+      { at: 4.3, look: [-0.9, 0], ear: 0.1, eyes: "wide" },
+      { at: 4.6, lean: 0, look: [0.9, 0] },
+      { at: 5.2, look: "you" },
+    ],
+  },
+} as const satisfies Record<string, Bit>;
+
+export type BitName = keyof typeof BITS;
+const NAMES = Object.keys(BITS) as BitName[];
+const PARTS = Object.keys(REST) as (keyof Shape)[];
+
+/** Seconds it takes to come out of one, once it is over. */
+const SETTLE = 0.3;
+
+export class Idling {
+  /** How it is being held just now, on top of how it stands anyway, and which way forward is. */
+  readonly shape: Shape = { ...REST };
+  way = 1;
+  /** What it is at, and how far into that it is. */
+  bit: BitName | null = null;
+  private t = 0;
+  /** What it did last, and the time before. Nobody does the same thing twice running. */
+  private done: BitName[] = [];
+  /** Seconds you have kept it waiting. */
+  private waited = 0;
+  /** Seconds to stand still for before the next. */
+  private pause = 0;
+  /** Where its eyes are, how it feels about it, and what they are doing: if it is up to it. */
+  look: { x: number; y: number } | null = null;
+  mood: MoodName | null = null;
+  eyes: Drawing["eyes"] | null = null;
+  /** How hard it came down, this tick. */
+  thud = 0;
+
+  constructor(
+    private readonly g: Game,
+    private readonly p: Player
+  ) {}
+
+  clear(): void {
+    this.stop();
+    Object.assign(this.shape, REST);
+    this.waited = 0;
+    this.done.length = 0;
+  }
+
+  /** How far its feet are off the ground: what it has jumped, and what tipping it on to a corner does. */
+  get lift(): number {
+    const { up, lean, wide } = this.shape;
+    return up + Math.abs(Math.sin(lean)) * footing(this.p, Math.sign(lean) * this.way) * wide;
+  }
+
+  /** This one, now. Also for testing. */
+  start(bit: BitName): void {
+    const { way }: Bit = BITS[bit];
+    this.way = way?.(this.g, this.p) ?? this.p.face;
+    [this.bit, this.t] = [bit, 0];
+    this.done = [bit, ...this.done].slice(0, 2);
+  }
+
+  update(dt: number): void {
+    this.thud = 0;
+    if (this.left) this.waited += dt;
+    else [this.waited, this.pause] = [0, this.breather()];
+    this.pause -= dt;
+    if (!this.waited || !this.safe) {
+      this.stop();
+      // A moment to be sure of it.
+      this.pause = Math.max(this.pause, 0.35);
+      this.drop(dt);
+      return;
+    }
+    if (this.bit) this.act(BITS[this.bit], dt);
+    else {
+      this.drop(dt);
+      if (this.pause <= 0) this.choose();
+    }
+  }
+
+  // --- whether to -------------------------------------------------------------------------------------------------
+
+  /** Standing there, and nobody has asked it for anything. */
+  private get left(): boolean {
+    const { g, p } = this;
+    const { scene, input, gaze } = g;
+    if (scene !== "title" && scene !== "fight" && scene !== "road") return false;
+    if (!p.ground || p.led !== null || p.tucked || gaze || p.stunned || p.dashing || p.blade.swing || p.string) return false;
+    return Math.abs(p.vx) < 20 && !Object.values(input.held).some(Boolean);
+  }
+
+  /** Nothing coming, nothing about to, and he isn't saying anything. */
+  private get safe(): boolean {
+    const { g, p } = this;
+    const { king, speech, court, solids } = g;
+    if (p.pose.feeling.danger || p.invuln > 0 || (speech.word && !speech.word.title)) return false;
+    if (g.scene !== "fight") return true;
+    if (king.warning || king.pipes.length || !king.drifting || solids.hypercube.on) return false;
+    if (g.shots.some((s) => s.mode !== "stuck") || solids.all.some((s) => s.mode === "moving" || s.mode === "leaving")) return false;
+    // Whoever is about to do something counts, and so does whoever is near enough to.
+    const near = (o: { x: number; y: number }) => Math.hypot(o.x - p.x, o.y - p.y) < 230;
+    return !near(king) && ![...court.minions, ...solids.all].some((o) => o.tell > 0 || near(o));
+  }
+
+  /** Seconds of only standing there. Without that the rest would be fidgeting. In a proper fight there isn't as much time. */
+  private breather(): number {
+    const { scene, shield } = this.g;
+    return scene === "fight" && !shield.lesson ? 0.8 + Math.random() * 1.6 : 3 + Math.random() * 3.4;
+  }
+
+  private choose(): void {
+    const { g, p, waited, done } = this;
+    const fight = g.scene === "fight";
+    // It can tell when he is about to start. No sense beginning anything.
+    if (fight && !g.shield.lesson && g.king.untilWarning < 0.9) return;
+    const open = NAMES.filter((n) => {
+      const { after, when, alone }: Bit = BITS[n];
+      return waited > (fight ? after * 0.5 : after) && !(fight && alone) && !done.includes(n) && (when?.(g, p) ?? true);
+    });
+    // What there is to be said about where it is comes first, and then whatever it has only now got bored enough for.
+    const weigh = (n: BitName): number => {
+      const { after, when }: Bit = BITS[n];
+      return n === "brave" ? 9 : when ? 2.5 : waited - after < 9 ? 2 : 0.5;
+    };
+    let at = Math.random() * open.reduce((s, n) => s + weigh(n), 0);
+    const next = open.find((n) => (at -= weigh(n)) < 0);
+    if (next) this.start(next);
+  }
+
+  // --- doing it ------------------------------------------------------------------------------------------------------
+
+  private stop(): void {
+    if (this.bit) this.pause = this.breather();
+    this.bit = this.look = this.mood = this.eyes = null;
+  }
+
+  /** Whatever is left of it goes in a few frames, by the shortest way. */
+  private drop(dt: number): void {
+    const { shape } = this;
+    const k = Math.exp(-55 * dt);
+    shape.turn -= Math.round(shape.turn);
+    shape.toss = 0;
+    for (const q of PARTS) shape[q] = Math.abs(shape[q] - REST[q]) < 0.002 ? REST[q] : lerp(REST[q], shape[q], k);
+  }
+
+  private act({ drawings }: Bit, dt: number): void {
+    const was = this.t;
+    this.t += dt;
+    const end = drawings[drawings.length - 1].at;
+    if (this.t >= end + SETTLE) {
+      Object.assign(this.shape, REST);
+      this.stop();
+      return;
+    }
+    const from: Shape = { ...REST };
+    let [begun, look, mood]: [number, Look | undefined, MoodName | undefined] = [0, undefined, undefined];
+    for (const d of drawings) {
+      look = d.look ?? look;
+      mood = d.mood ?? mood;
+      if (was < d.at && this.t >= d.at) this.thud = d.thud ?? 0;
+      if (this.t < d.at) {
+        this.between(from, d, (this.t - begun) / (d.at - begun), d.ease);
+        this.show(look, mood, d.eyes);
+        return;
+      }
+      for (const q of PARTS) from[q] = d[q] ?? from[q];
+      begun = d.at;
+    }
+    // And back to standing there.
+    const { turn, toss } = from;
+    this.between(from, { ...REST, turn, toss }, (this.t - end) / SETTLE);
+    this.show(undefined, undefined, undefined);
+  }
+
+  private between(from: Shape, to: Partial<Shape>, t: number, ease?: "in" | "out"): void {
+    const u = ease === "in" ? t * t : ease === "out" ? easeOut(t) : t * t * (3 - 2 * t);
+    // What goes round goes round evenly.
+    for (const q of PARTS) this.shape[q] = lerp(from[q], to[q] ?? from[q], q === "turn" || q === "toss" ? t : u);
+  }
+
+  private show(look: Look | undefined, mood: MoodName | undefined, eyes: Drawing["eyes"]): void {
+    this.look = look ? this.towards(look) : null;
+    this.mood = mood ?? null;
+    this.eyes = eyes ?? null;
+  }
+
+  private towards(look: Look): { x: number; y: number } {
+    const { g, p, way } = this;
+    if (look === "you") return { x: 0, y: 0 };
+    if (look === "corner") return { x: -0.8 * p.face, y: -0.85 };
+    if (look === "blade") return { x: 0.35 * p.face, y: this.shape.toss % 1 ? -1.1 : 0.1 };
+    if (typeof look !== "string") return { x: look[0] * way, y: look[1] };
+    let at = g.focus;
+    if (look === "bell") at = p.pose.feeling.wants ?? at;
+    else if (look === "friends") {
+      // One after another, along the thread.
+      const { on, tail } = g.companions;
+      const i = 2 + Math.min(on - 1, Math.floor((this.t / 1.7) * on));
+      at = { x: tail.x[i], y: tail.y[i] };
+    }
+    const d = Math.hypot(at.x - p.x, at.y - p.y) || 1;
+    return { x: (at.x - p.x) / d, y: (at.y - p.y) / d };
+  }
+
+  // --- for whoever draws it ----------------------------------------------------------------------------------------------
+
+  /** Everything the right way round, with the shiver in it. */
+  get lean(): number {
+    return this.shape.lean * this.way;
+  }
+  get twist(): number {
+    const { twist, shiver } = this.shape;
+    return twist * this.way + (shiver > 0.002 ? shiver * Math.sin(this.g.time * 62) : 0);
+  }
+  get x(): number {
+    const { x, lean } = this.shape;
+    // Tipped over a corner that stays where it is, but not when it has jumped on to it.
+    return x * this.way + (x ? 0 : this.lean * Math.abs(lean) * 8);
+  }
+  get turn(): number {
+    return this.shape.turn * TAU * this.way;
+  }
+}
 `,"src/game/player/input.ts":`import { ACTIONS, save, type Action } from "@/game/save";
 import { DT } from "@/engine/time";
 import { PLAYER } from "@/game/tuning";
@@ -30059,11 +32437,15 @@ const none = (): Flags => ({ left: false, right: false, up: false, down: false, 
 export class Input {
   readonly held = none();
   private readonly keys = none();
+  /** Every key that is down, whoever is listening. */
+  private readonly down = new Set<string>();
   private readonly latched = none();
   readonly touch = none();
   private readonly scripted = none();
   private readonly buffer: Record<Action, number> = { left: 0, right: 0, up: 0, down: 0, jump: 0, slash: 0, dash: 0 };
   released = none();
+  /** Which way was still held when they were put back after a fall: 0 once it is let go of, or anything is pressed. */
+  private leftOver = 0;
   enabled = true;
   /** What they have already found out how to do. */
   readonly used = new Set<Action>();
@@ -30074,13 +32456,13 @@ export class Input {
   constructor() {
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
-    window.addEventListener("blur", this.clear);
+    window.addEventListener("blur", this.letGo);
   }
 
   destroy(): void {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
-    window.removeEventListener("blur", this.clear);
+    window.removeEventListener("blur", this.letGo);
   }
 
   private actionOf(code: string): Action | undefined {
@@ -30088,7 +32470,9 @@ export class Input {
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
-    if (!this.enabled || e.ctrlKey || e.metaKey) return;
+    if (e.ctrlKey || e.metaKey) return;
+    this.down.add(e.code);
+    if (!this.enabled) return;
     // A button or a link with the focus takes Space and Enter for itself. Not the ones under your thumbs.
     if ((e.code === "Space" || e.code === "Enter") && (e.target as Element).closest?.("a, button:not(.buttons button)")) return;
     const a = this.actionOf(e.code);
@@ -30100,6 +32484,7 @@ export class Input {
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
+    this.down.delete(e.code);
     const a = this.actionOf(e.code);
     if (a) this.keys[a] = false;
   };
@@ -30113,6 +32498,17 @@ export class Input {
     this.pad = none();
     this.padWas = { left: true, right: true, up: true, down: true, jump: true, slash: true, dash: true };
   };
+
+  /** Nobody says when a key comes up in another window. */
+  private letGo = () => {
+    this.down.clear();
+    this.clear();
+  };
+
+  /** Playing again: whichever way is being held already is the way you go. Holding anything else is still not a press. */
+  resume(): void {
+    for (const a of ["left", "right", "up", "down"] as const) this.keys[a] = save.bindings[a].some((code) => this.down.has(code));
+  }
 
   press(a: Action, down: boolean): void {
     this.device = "touch";
@@ -30167,6 +32563,7 @@ export class Input {
 
   /** Once per simulated tick. */
   tick(): void {
+    if (ACTIONS.some((a) => this.latched[a])) this.leftOver = 0;
     for (const a of ACTIONS) {
       const was = this.held[a];
       const now = this.enabled && (this.latched[a] || this.keys[a] || this.pad[a] || this.touch[a] || this.scripted[a]);
@@ -30178,6 +32575,17 @@ export class Input {
       this.held[a] = now;
       this.latched[a] = false;
     }
+    if (this.x !== this.leftOver) this.leftOver = 0;
+  }
+
+  /** They have been put back somewhere else. Whatever is held now was meant for where they were. */
+  carryOver(): void {
+    this.leftOver = this.x;
+  }
+
+  /** Is this way only still held from before a fall, and not asked for since? */
+  stale(way: number): boolean {
+    return way !== 0 && way === this.leftOver;
   }
 
   /** Nothing could be done about it this tick, so a press that is waiting gets no older. */
@@ -30391,8 +32799,10 @@ export class Player extends Body {
   /** Running and falling, and anything you may ask for while you do. */
   private run(dt: number): void {
     const { input } = this.g;
-    const ax = this.wanted();
+    let ax = this.wanted();
     if (ax !== 0) this.face = ax;
+    // Still leaning on a key from before a fall, you go as far as the edge and no farther: you haven't seen it yet.
+    if (input.stale(ax) && this.ground && this.brink(ax)) ax = 0;
     const rate = (ax !== 0 ? P.accel : P.decel) * (this.blown > 0 ? 0.04 : this.recoil > 0 ? 0.15 : 1);
     if (!this.flung) this.vx += (ax * P.speed - this.vx) * Math.min(1, rate * dt);
     else if (ax * this.vx < P.speed) this.vx += ax * P.steer * dt;
@@ -30436,12 +32846,12 @@ export class Player extends Body {
     if (this.airT < 0.06) return;
     const { g } = this;
     const hard = Math.min(1, speed / 700);
-    this.pose.land(hard);
+    const far = this.pose.land(hard);
     if (hard > 0.4) for (const d of [-1, 1]) g.wind.push(this.x + d * 50, this.y, d * 420 * hard, -120 * hard, 130);
     if (!solid) this.ground!.dipV += 40 + 160 * hard;
     // Out from under both sides of it, and not up over its face.
-    if (hard > 0.25) for (const d of [-1, 1]) g.dust(this.x + d * 22, this.y + 20, 2 + Math.round(hard * 2));
-    audio.player.land(hard);
+    if (hard > 0.25) for (const d of [-1, 1]) g.dust(this.x + d * 22, this.y + 20, 2 + Math.round(hard + far * 3));
+    audio.player.land(hard, far);
   }
 
   // --- what you can ask for -------------------------------------------------------------------------------------
@@ -30636,6 +33046,7 @@ export class Player extends Body {
 import type { Game } from "@/game/game";
 import { PLAYER } from "@/game/tuning";
 import { Feeling } from "./feeling";
+import { Idling } from "./idling";
 import type { Player } from "./player";
 
 /**
@@ -30683,6 +33094,8 @@ export class Pose {
   wince = 0;
   glad = 0;
   readonly feeling: Feeling;
+  /** What it finds to do, if you leave it alone. On top of everything else in here. */
+  readonly idling: Idling;
   /** Seconds to the next blink. */
   private blink = 2;
   /** Seconds left of having them shut; and of being astonished. */
@@ -30700,6 +33113,7 @@ export class Pose {
     private readonly p: Player
   ) {
     this.feeling = new Feeling(g, p);
+    this.idling = new Idling(g, p);
   }
 
   reset(): void {
@@ -30708,6 +33122,7 @@ export class Pose {
     this.shut = this.idle = this.wide = this.wince = this.glad = 0;
     this.twist = this.twistV = this.drop = this.heavy = 0;
     this.feeling.clear();
+    this.idling.clear();
     this.curlX = this.curlY = this.ear = this.earV = this.curlVx = this.curlVy = 0;
   }
 
@@ -30753,8 +33168,9 @@ export class Pose {
   /**
    * Down on something, this hard: 0 to 1. Everything falls equally fast before long, so how flat it goes is by how far
    * it has come: hardly at all off a step, a little after a jump, and a good deal from the top of the room.
+   * Gives back how far that was, from 0 to 1, for whatever else goes by it.
    */
-  land(hard: number): void {
+  land(hard: number): number {
     const far = clamp(this.drop / 460) ** 0.7;
     const wide = 1 + 0.06 * hard + 0.31 * far;
     // As much of it as there was before.
@@ -30764,6 +33180,7 @@ export class Pose {
     this.twistV += this.p.vx * 0.0035 * hard;
     this.earV -= 14 * hard;
     this.curlVy += 170 * hard;
+    return far;
   }
 
   /** Up off something, with this much spring in it: 0 to 1. */
@@ -30779,7 +33196,9 @@ export class Pose {
     const pace = Math.min(1, Math.abs(p.vx) / PLAYER.speed);
     this.idle = pace > 0.1 || !p.ground || p.blade.swing ? 0 : this.idle + dt;
     this.drop = p.ground || p.vy <= 0 ? 0 : this.drop + p.vy * dt;
-    this.feeling.update(dt, this.idle);
+    this.idling.update(dt);
+    this.feeling.update(dt, this.idle, this.idling.mood);
+    this.bump(this.idling.thud);
     this.stretch(dt);
     this.sway(dt, pace);
     this.balance(dt, this.step(dt, pace));
@@ -30790,6 +33209,15 @@ export class Pose {
     this.flex(dt);
     this.look(dt);
     this.blinks(dt);
+  }
+
+  /** Down on its own feet again, or a corner of it, for no better reason than that it felt like it. */
+  private bump(hard: number): void {
+    if (!hard) return;
+    this.svy -= 3.4 * hard;
+    this.svx += 2.8 * hard;
+    this.earV -= 7 * hard;
+    this.curlVy += 90 * hard;
   }
 
   /** At rest it breathes; falling or rising it draws out thin; on a wall it flattens. */
@@ -30805,7 +33233,8 @@ export class Pose {
       const { up, down } = this.g.input.held;
       // Down, it makes itself small; up, it stands on its toes; and frightened, it shrinks a little.
       const crouch = down ? 0.13 : up ? -0.05 : this.feeling.mood === "afraid" ? 0.06 : 0;
-      [wide, tall] = [1 - breath + crouch * 0.8, 1 + breath - crouch];
+      const { shape } = this.idling;
+      [wide, tall] = [(1 - breath + crouch * 0.8) * shape.wide, (1 + breath - crouch) * shape.tall];
     }
     // From high up it stays down for a moment, and then gets up.
     this.heavy = Math.max(0, this.heavy - dt);
@@ -30887,7 +33316,7 @@ export class Pose {
     const up = p.dashing
       ? 1
       : p.ground
-        ? 0.1 + 0.05 * Math.sin(this.idle * 1.3)
+        ? this.idling.shape.ear + 0.05 * Math.sin(this.idle * 1.3)
         : Math.min(0.85, 0.12 + Math.max(0, p.vy) / 900 + Math.abs(p.vx) / 2600);
     this.earV += ((up - this.ear) * 300 - this.earV * 13) * dt;
     this.ear = clamp(this.ear + this.earV * dt, 0, 1.1);
@@ -30914,6 +33343,7 @@ export class Pose {
       if (this.idle > 0 && !g.gaze && !feeling.danger) {
         if (this.brink) [x, y] = [this.brink * 0.6, 1];
         if (up || down) y = down ? 1 : -1;
+        if (this.idling.look) ({ x, y } = this.idling.look);
       }
     }
     this.lookX += (x - this.lookX) * Math.min(1, 20 * dt);
@@ -30932,8 +33362,10 @@ export class Pose {
     let open = 1;
     if (p.edgeCount === 1 || (p.vy > 620 && !p.ground)) open = 1.25;
     if (swing && swing.t < 0.14) open = 0.72;
-    if (this.shut > 0 || this.blink < 0) open = 0.12;
-    if (this.wide > 0) open = 1.45;
+    const { eyes } = this.idling;
+    if (this.shut > 0 || this.blink < 0 || eyes === "shut") open = 0.12;
+    if (this.wide > 0 || eyes === "wide") open = 1.45;
+    if (eyes === "glad") this.glad = Math.max(this.glad, 0.03);
     this.open += (open - this.open) * Math.min(1, 34 * dt);
   }
 }
@@ -31913,7 +34345,7 @@ export class Companions {
     if (!this.n) return;
 
     this.side += (-p.face - this.side) * Math.min(1, 11 * dt);
-    const [x, y] = [p.x + this.side * 19, p.y - 7 - p.pose.bob];
+    const [x, y] = [p.x + this.side * 19, p.y - 7 - p.pose.bob - p.pose.idling.lift];
     if (p.dead) this.back = 0;
     else if (!this.slack) {
       // They wait where you were, and then they come and find you.
@@ -32114,6 +34546,7 @@ import { stepAt } from "@/game/court/minions/sheet";
 import type { Game } from "@/game/game";
 import { FLOOR, L, R, T } from "@/game/tuning";
 import type { Bell } from "@/game/world/bells/bell";
+import { carry, habitOf } from "./habits";
 import { HALF, float, little, spring, stepLeap, type Doing, type Little } from "./little";
 import { seatAt, seatFor } from "./seats";
 
@@ -32189,7 +34622,8 @@ export class Freed {
       k.px = k.x;
       k.py = k.y;
       k.t += dt;
-      k.sqV += (260 * ((this.duck > 0 && k.doing === "sitting" ? 0.42 : 0) - k.sq) - 15 * k.sqV) * dt;
+      const low = k.doing !== "sitting" ? 0 : this.duck > 0 ? habitOf(k).duck : habitOf(k).sit(this.g, k).low;
+      k.sqV += (260 * (low - k.sq) - 15 * k.sqV) * dt;
       k.sq += k.sqV * dt;
       this[k.doing](k, dt);
       this.eyes(k, dt);
@@ -32199,7 +34633,8 @@ export class Freed {
 
   private cheer(n: number): void {
     this.all.forEach((k, i) => {
-      if (k.doing === "sitting" && !k.joy) [k.joy, k.wait] = [n, 0.12 + i * 0.09];
+      // One after another; but those who were holding hands, together.
+      if (k.doing === "sitting" && !k.joy) [k.joy, k.wait] = [n, 0.12 + (k.kind === "dolls" ? 0 : i * 0.09)];
     });
   }
 
@@ -32253,7 +34688,7 @@ export class Freed {
 
   /** On its way to somewhere, a hop at a time. */
   off(k: Little, dt: number): void {
-    if (!stepLeap(k, dt)) return;
+    if (!stepLeap(k, dt)) return carry(k);
     if (k.bell) {
       const b = k.bell;
       k.bell = null;
@@ -32285,12 +34720,20 @@ export class Freed {
     const [x, y] = seatAt(k.seat!);
     if (Math.hypot(x - this.g.cam.x - 500, y - this.g.cam.y - 500) > 1100) k.doing = "leaving";
     [k.x, k.y] = [x, y];
-    k.a += ((slab ? Math.sin(k.t * 1.7 + x) * 0.05 : -k.seat!.side * (0.2 + Math.sin(k.t * 1.3 + y) * 0.08)) - k.a) * Math.min(1, 9 * dt);
+    const habit = habitOf(k);
+    // In the wings, leaning in from the side to see.
+    const lean = habit.sit(this.g, k).lean + (slab ? 0 : -k.seat!.side * 0.22);
+    k.a += (lean - k.a) * Math.min(1, 9 * dt);
+    k.turn = 0;
     if (k.joy) {
       k.wait -= dt;
       if (k.wait <= 0 && k.wait + dt > 0) audio.companions.cheer(k.x - this.g.cam.x);
       const u = -k.wait / 0.34;
-      if (u >= 0) k.y -= Math.sin(Math.min(1, u) * Math.PI) * 20;
+      if (u >= 0 && u < 1) {
+        const [up, turn] = habit.joy(u);
+        k.y -= up;
+        k.turn = turn;
+      }
       if (u >= 1) {
         k.joy--;
         k.wait = 0.03;
@@ -32306,7 +34749,7 @@ export class Freed {
 
   /** Out of the picture, back the way everybody comes on. */
   leaving(k: Little, dt: number): void {
-    if (k.leap && !stepLeap(k, dt)) return;
+    if (k.leap && !stepLeap(k, dt)) return carry(k);
     const side = k.x < 500 ? -1 : 1;
     k.x += side * 90 * dt;
     if (k.x < L - 40 || k.x > R + 40) k.t = 99;
@@ -32349,6 +34792,7 @@ export class Freed {
     k.doing = doing;
     k.t = 0;
     k.joy = 0;
+    k.turn = 0;
   }
 
   private leave(k: Little): void {
@@ -32395,6 +34839,81 @@ export class Freed {
     this.all.length = 0;
   }
 }
+`,"src/game/story/freed/habits.ts":`import { TAU, clamp } from "@/engine/math";
+import type { MinionKind } from "@/game/court/minions/minions";
+import type { Game } from "@/game/game";
+import type { Little } from "./little";
+
+/**
+ * They all look alike once they are flat, so what tells them apart is what is left of what they were: how each gets
+ * through the air, how it sits, and how it is pleased. None of it changes where one goes or when it gets there.
+ */
+interface Habit {
+  /** How far over it is, in the air: \`u\` of the way there, going this way, and whether it is high enough to show off. */
+  fly(u: number, way: number, high: boolean): number;
+  /** Sitting: how far over, and how flat. */
+  sit(g: Game, k: Little): { lean: number; low: number };
+  /** One jump for joy, \`u\` of the way through it: how high, and how far round. */
+  joy(u: number): [up: number, turn: number];
+  /** How flat it lies when there is something loud. */
+  duck: number;
+}
+
+const arc = (u: number): number => Math.sin(u * Math.PI);
+/** What anybody does who can't resist: head over heels, this many times. */
+const over =
+  (times: number): Habit["fly"] =>
+  (u, way, high) =>
+    way * (high ? times * TAU * u ** 1.4 : 0.16 * arc(u));
+
+const HABITS: Record<MinionKind, Habit> = {
+  // Squat, and breathing. It goes up nearly twice as high as anybody, the right way up.
+  frog: {
+    fly: (u, way) => way * 0.22 * arc(u),
+    sit: (_, k) => ({ lean: 0, low: 0.13 + Math.sin(k.t * 2.6) * 0.05 }),
+    joy: (u) => [arc(u) * 36, 0],
+    duck: 0.5,
+  },
+  // Nose up and then nose down. It leans the way you go, and waggles its wings, which it hasn't got.
+  dart: {
+    fly: (u, way) => -way * 0.6 * Math.cos(u * Math.PI) * clamp(Math.min(u, 1 - u) * 7),
+    sit: ({ player: p }, k) => ({ lean: clamp((p.x - k.x) / 260, -1, 1) * 0.2, low: 0 }),
+    joy: (u) => [arc(u) * 18, Math.sin(u * TAU) * 0.42],
+    duck: 0.42,
+  },
+  // Round and round, whatever it is doing.
+  pinwheel: {
+    fly: over(2),
+    sit: (_, k) => ({ lean: Math.sin(k.t * 1.25) * 0.16, low: 0 }),
+    joy: (u) => [arc(u) * 20, TAU * u * u * (3 - 2 * u)],
+    duck: 0.42,
+  },
+  // Very upright, and shuffles from foot to foot. It flutters, and it won't get right down for anybody.
+  crane: {
+    fly: over(1),
+    sit(_, k) {
+      const step = Math.floor(k.t / 0.55) % 6;
+      return { lean: step === 1 ? -0.13 : step === 3 ? 0.13 : 0, low: -0.13 };
+    },
+    joy: (u) => [Math.abs(Math.sin(u * 3 * Math.PI)) * 9 + arc(u) * 5, 0],
+    duck: 0.24,
+  },
+  // All the same way at the same time, as if they still had hold of each other.
+  dolls: {
+    fly: over(1),
+    sit: (g) => ({ lean: Math.sin(g.time * 2.4) * 0.15, low: 0 }),
+    joy: (u) => [arc(u) * 20, 0],
+    duck: 0.42,
+  },
+};
+
+export const habitOf = (k: Little): Habit => HABITS[k.kind];
+
+/** How it holds itself, this far through a leap. Walking home they are all in step with nobody, and none of this. */
+export function carry(k: Little): void {
+  const l = k.leap;
+  if (l && k.doing !== "walking") k.a = habitOf(k).fly(l.t, Math.sign(l.tx - l.x), l.up > 60);
+}
 `,"src/game/story/freed/little.ts":`import { TAU } from "@/engine/math";
 import type { Minion } from "@/game/court/minions/minion";
 import type { MinionKind } from "@/game/court/minions/minions";
@@ -32435,8 +34954,9 @@ export interface Little {
   /** Squash (positive is flat and wide), on a spring. */
   sq: number;
   sqV: number;
-  /** How far over it is. */
+  /** How far over it is, and how much farther for joy. */
   a: number;
+  turn: number;
   /** Where its eyes are, and how open. */
   lookX: number;
   lookY: number;
@@ -32469,6 +34989,7 @@ export const little = (kind: MinionKind, was: Minion | null, x: number, y: numbe
   sq: 0,
   sqV: 0,
   a: 0,
+  turn: 0,
   lookX: 0,
   lookY: 0,
   open: 1,
