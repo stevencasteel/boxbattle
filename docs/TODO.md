@@ -11,7 +11,7 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 - [ ] **Safari and Firefox.** The touch buttons take their colours from the wall with CSS relative colour, and older browsers get a plainer set that has never been looked at.
 - [ ] **A real gamepad.** The menus can be worked with one now (Back goes to the links on the title), but only a pretend one has tried.
 - [ ] **A screen reader** on the menus and the source viewer.
-- [ ] **Coming back to it.** A run is kept at the start of every fight and road. Does it survive a phone throwing the page away, and does the sound come back after a call?
+- [ ] **Coming back to it.** A run is kept at the start of every fight and road, and at every ledge, and `npm run qa:keep` tries it in Chromium. Does it survive a phone throwing the page away, and does the sound come back after a call?
 - [ ] **His warning breath, by ear.** It is louder than it was, and has some air on top of it.
 - [ ] **The music, by ear.** Is the wooden box counting four charming, or nagging? Is the last fight a groove, or too busy? `npm run qa:listen` makes recordings.
 - [ ] **A few strangers playing it.** The first fight was twice too hard for a person when the bots said it was fine.
@@ -20,8 +20,12 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 
 - [ ] **The touch buttons during his last words.** From _So it ends_ until the results they stay up, though they do almost nothing. They could fade, with pause left where it is, but it is right beside the ending, so ask Steven first.
 
+- [ ] **The bells on the way home.** They could keep climbing the whole way, on F, G, C and D only. It changes a tune, so listen before deciding.
+- [ ] **Where it lives.** The picture for shared links points to stevencasteel.github.io/boxbattle, the source viewer to github.com/stevencasteel/boxbattle, and this repository is called something else. Which are right?
+
 ## Small things
 
+- [ ] Once, in nine whole runs, `qa:play` found no way up the last stretch of the first road (skill 0.5, seed 3). The same run got through when it was tried again, and so did 123 more tries at that stretch. If it happens again, write down where the player stood.
 - [ ] Dash is hidden on the title on some very short phone windows, such as 375 by 553, to leave room for the links. It is always there in play.
 - [ ] At 320 wide, two of his road lines (_You can't follow me up here._ and _There is always farther._) find no room at the top and hang just above you.
 - [ ] In the source viewer on a phone, _Files_ goes back to the list, not to the file you followed an import from.

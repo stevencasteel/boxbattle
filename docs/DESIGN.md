@@ -417,10 +417,10 @@ Whatever can be done in one can be done in all of them.
 
 | Bot            | 1   | 2   | 3   | 4   | 5   | 6   |
 | -------------- | --- | --- | --- | --- | --- | --- |
-| First minutes  | 0   | 1.1 | 2.0 | 3.5 | 6.2 | 5.3 |
-| First evening  | 0   | 0.2 | 0.7 | 1.0 | 3.5 | 2.5 |
-| Has the hang   | 0   | 0   | 0   | 0   | 0   | 0.2 |
-| Comfortable    | 0   | 0   | 0   | 0   | 0.1 | 0   |
+| First minutes  | 0   | 1.3 | 1.1 | 2.8 | 5.0 | 5.0 |
+| First evening  | 0   | 0.2 | 0.4 | 1.3 | 2.3 | 2.2 |
+| Has the hang   | 0   | 0   | 0   | 0   | 0   | 0.1 |
+| Comfortable    | 0   | 0   | 0   | 0   | 0   | 0   |
 
 The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.
 
