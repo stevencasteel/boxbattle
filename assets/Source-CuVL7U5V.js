@@ -1,4 +1,4 @@
-import{n as e,t}from"./index-DLouVzLQ.js";var n=e(),r={"index.html":`<!doctype html>
+import{n as e,t}from"./index-D6LftuWl.js";var n=e(),r={"index.html":`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -10283,8 +10283,12 @@ import { FIGHTS } from "@/game/world/fights";
 import type { Corners } from "./shape";
 
 /** What is being played here, or would be. */
-const moodOf = (g: Game): Mood =>
-  g.road ? g.road.plan.mood : g.scene === "fight" || g.scene === "turn" ? FIGHTS[g.fight].mood : g.scene === "home" ? "home" : "title";
+const moodOf = (g: Game): Mood => {
+  if (g.road) return g.road.plan.mood;
+  // Once the last fight is won there isn't a next one, and he is still coming apart to the end of this one.
+  if (g.scene === "fight" || g.scene === "turn") return FIGHTS[Math.min(g.fight, FIGHTS.length - 1)].mood;
+  return g.scene === "home" ? "home" : "title";
+};
 
 let cycle = 0;
 let last = 0;
