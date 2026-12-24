@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/24/2026, 4:31:36 PM
+ [SYSTEM] Generated: 12/24/2026, 5:57:40 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -125,6 +125,9 @@
 │   │   ├── Gemini_Generated_Image_9g0sim9g0sim9g0s.png
 │   │   ├── May 24, 2026, 04_51_39 PM.png
 │   │   └── May 24, 2026, 04_51_42 PM.png
+│   ├── explorer/
+│   │   ├── Box-Battle-Scenes.html
+│   │   └── README.md
 │   ├── itch/
 │   │   ├── 1-cover/
 │   │   │   ├── cover_1260x1000.png
