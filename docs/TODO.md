@@ -33,7 +33,8 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 
 ## Showing it to people
 
-- [ ] Put the new trailer, cover, screenshots and description on the itch.io page. The ones in `raw_assets/branding` are of the game before it was rebuilt.
+- [ ] Update the itch.io page. Astra has the pictures, trailer and words; they are also in `raw_assets/itch`, and `HANDOFF.md` there says what goes where. The ones in `raw_assets/branding` are of the game before it was rebuilt.
+- [ ] When his planks and the last stretch of the first road are published, make the trailer, `2-the-road-up.png` and `he_tries_one_on.gif` again.
 
 ## Steam, later
 
