@@ -164,6 +164,7 @@ export class Game {
     this.paused = p;
     this.input.clear();
     this.input.enabled = !p;
+    if (!p) this.input.resume();
     this.tell();
   }
 

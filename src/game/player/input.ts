@@ -12,6 +12,8 @@ const none = (): Flags => ({ left: false, right: false, up: false, down: false, 
 export class Input {
   readonly held = none();
   private readonly keys = none();
+  /** Every key that is down, whoever is listening. */
+  private readonly down = new Set<string>();
   private readonly latched = none();
   readonly touch = none();
   private readonly scripted = none();
@@ -27,13 +29,13 @@ export class Input {
   constructor() {
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
-    window.addEventListener("blur", this.clear);
+    window.addEventListener("blur", this.letGo);
   }
 
   destroy(): void {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
-    window.removeEventListener("blur", this.clear);
+    window.removeEventListener("blur", this.letGo);
   }
 
   private actionOf(code: string): Action | undefined {
@@ -41,7 +43,9 @@ export class Input {
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
-    if (!this.enabled || e.ctrlKey || e.metaKey) return;
+    if (e.ctrlKey || e.metaKey) return;
+    this.down.add(e.code);
+    if (!this.enabled) return;
     // A button or a link with the focus takes Space and Enter for itself. Not the ones under your thumbs.
     if ((e.code === "Space" || e.code === "Enter") && (e.target as Element).closest?.("a, button:not(.buttons button)")) return;
     const a = this.actionOf(e.code);
@@ -53,6 +57,7 @@ export class Input {
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
+    this.down.delete(e.code);
     const a = this.actionOf(e.code);
     if (a) this.keys[a] = false;
   };
@@ -66,6 +71,17 @@ export class Input {
     this.pad = none();
     this.padWas = { left: true, right: true, up: true, down: true, jump: true, slash: true, dash: true };
   };
+
+  /** Nobody says when a key comes up in another window. */
+  private letGo = () => {
+    this.down.clear();
+    this.clear();
+  };
+
+  /** Playing again: whichever way is being held already is the way you go. Holding anything else is still not a press. */
+  resume(): void {
+    for (const a of ["left", "right", "up", "down"] as const) this.keys[a] = save.bindings[a].some((code) => this.down.has(code));
+  }
 
   press(a: Action, down: boolean): void {
     this.device = "touch";

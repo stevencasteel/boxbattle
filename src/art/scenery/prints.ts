@@ -84,7 +84,11 @@ function trimmed(img: HTMLCanvasElement, tiles: readonly Area[], isles: readonly
   return { img: c, width, left, top, tiles, islands: isles.map(within) };
 }
 
+/** How many sheets have been printed so far. A frame with one in it is longer than the rest, and says nothing about the machine. */
+export let printed = 0;
+
 function print([th, key]: Job): Print {
+  printed++;
   if (key === "sky") return whole(printSky(th, scale));
   const place = PLACES.get(th)!;
   if (typeof key === "number") return whole(printMark(th, place.marks![key], scale));

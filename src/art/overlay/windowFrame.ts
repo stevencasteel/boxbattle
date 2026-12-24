@@ -53,8 +53,28 @@ function shadowOf(scale: number): HTMLCanvasElement {
 let shadow: HTMLCanvasElement | null = null;
 /** The board and its shadow, as last painted, and what they were painted like. */
 let framed: { c: HTMLCanvasElement; q: Ctx; like: string } | null = null;
+/** How it looked in the frame before, and for how many frames it has looked like that. */
+let before = "";
+let steady = 0;
+/** Below this the colour is still on its way: towards the end it only changes every few frames. */
+const SETTLED = 12;
 
-/** Painted again only when the colour of the wall changes, or the size of the window. */
+/** The shadow, and then the board. `lay` puts the shadow down. */
+function paintBoard(q: Ctx, wall: string, edge: string, dark: number, lay: (shadow: HTMLCanvasElement) => void): void {
+  q.globalAlpha = dark;
+  lay(shadow!);
+  q.globalAlpha = 1;
+  q.fillStyle = wall;
+  q.fill(BOARD, "evenodd");
+  q.strokeStyle = edge;
+  q.lineWidth = 2;
+  q.stroke(BOARD);
+}
+
+/**
+ * Painted once and then copied, until the wall changes colour, or the window its size. While the colour is still on its way it
+ * goes straight on to the picture: a copy of something that is different every frame costs more than the thing itself.
+ */
 export function windowFrame(ctx: Ctx, g: Game, scale: number): void {
   const px = Math.round(SIZE * scale);
   const spare = Math.round(SPARE * scale);
@@ -68,28 +88,32 @@ export function windowFrame(ctx: Ctx, g: Game, scale: number): void {
   const edge = css(mix(g.backdrop.wall, g.backdrop.theme.text, 0.2), 0.8);
   const dark = isDay(g.backdrop.theme) ? 0.3 : 0.8;
   const like = wall + edge + dark;
+  steady = like === before ? steady + 1 : 0;
+  before = like;
+  /** A strip down each side and one along the top: there is none of it in the middle. `out` is how far `img` goes on past the window. */
+  const strips = (img: HTMLCanvasElement, out: number) => {
+    const [side, all] = [Math.round(DEEP * scale) + out, img.width];
+    for (const [x, y, w, h] of [
+      [0, 0, side, all],
+      [all - side, 0, side, all],
+      [side, 0, all - side * 2, side],
+    ])
+      ctx.drawImage(img, x, y, w, h, (x - out) / scale, (y - out) / scale, w / scale, h / scale);
+  };
   if (framed!.like !== like) {
+    if (steady < SETTLED) {
+      ctx.save();
+      paintBoard(ctx, wall, edge, dark, (img) => strips(img, 0));
+      ctx.restore();
+      return;
+    }
     framed!.like = like;
     q.setTransform(1, 0, 0, 1, 0, 0);
     q.clearRect(0, 0, c.width, c.height);
-    q.globalAlpha = dark;
-    q.drawImage(shadow, spare, spare);
-    q.globalAlpha = 1;
     q.setTransform(scale, 0, 0, scale, spare, spare);
-    q.fillStyle = wall;
-    q.fill(BOARD, "evenodd");
-    q.strokeStyle = edge;
-    q.lineWidth = 2;
-    q.stroke(BOARD);
+    paintBoard(q, wall, edge, dark, (img) => q.drawImage(img, 0, 0, px / scale, px / scale));
   }
-  // There is none of it in the middle.
-  const [side, all] = [Math.round(DEEP * scale) + spare, c.width];
-  for (const [x, y, w, h] of [
-    [0, 0, side, all],
-    [all - side, 0, side, all],
-    [side, 0, all - side * 2, side],
-  ])
-    ctx.drawImage(c, x, y, w, h, (x - spare) / scale, (y - spare) / scale, w / scale, h / scale);
+  strips(c, spare);
 }
 
 /** Down over everything, a lane at a time, between one place and the next. */
