@@ -1,4 +1,4 @@
-import{n as e,t}from"./index-C3q6IET3.js";var n=e(),r={"index.html":`<!doctype html>
+import{n as e,t}from"./index-C-8OR9Pm.js";var n=e(),r={"index.html":`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -4081,19 +4081,58 @@ import { clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import type { Player } from "@/game/player/player";
+import { PLAYER } from "@/game/tuning";
 
 /** You: the square and its four edges, its eyes, and the blade. The square and the eyes are shared with everybody else who is one. */
 
 /** Two upright marks. You have them, and so did he. */
-export function eyes(ctx: Ctx, x: number, y: number, s: number, lookX: number, lookY: number, open: number, color: RGB): void {
-  const h = Math.max(2.6, 12 * open) * s;
-  const w = (open < 0.3 ? 7.5 : 5.2) * s;
+export function eyes(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  s: number,
+  lookX: number,
+  lookY: number,
+  open: number,
+  color: RGB,
+  feel?: { size: number; lid: number; slant: number }
+): void {
+  const { size, lid, slant } = feel ?? { size: 1, lid: 0, slant: 0 };
+  const h = Math.max(2.6, 12 * open * size) * s;
+  // Nearly shut, they are wider than they are tall.
+  const w = (open < 0.3 ? 7.5 : (5.2 + 2.2 * lid) * (0.35 + 0.65 * size)) * s;
   ctx.fillStyle = css(color);
   for (const d of [-1, 1]) {
     // The far eye tucks in as the head turns.
     const ex = x + (d * (6.6 - Math.abs(lookX) * 0.9) + lookX * 6) * s;
-    ctx.fillRect(ex - w / 2, y + (lookY * 5.5 - 1.5) * s - h / 2, w, h);
+    const ey = y + (lookY * 5.5 - 1.5) * s;
+    if (!lid && !slant) {
+      ctx.fillRect(ex - w / 2, ey - h / 2, w, h);
+      continue;
+    }
+    // Cut across the top. The inside corner comes down when it means it, and the outside one when it is worried.
+    const top = ey - h / 2 + Math.min(h - 2.6 * s, h * lid);
+    const [inner, outer] = [Math.max(0, slant), Math.max(0, -slant)].map((k) => Math.min(top + 4.6 * s * k, ey + h / 2 - 1.6 * s));
+    ctx.beginPath();
+    ctx.moveTo(ex - (d * w) / 2, inner);
+    ctx.lineTo(ex + (d * w) / 2, outer);
+    ctx.lineTo(ex + (d * w) / 2, ey + h / 2);
+    ctx.lineTo(ex - (d * w) / 2, ey + h / 2);
+    ctx.fill();
   }
+}
+
+/** Pleased with itself: two small arches. */
+function pleased(ctx: Ctx, x: number, y: number): void {
+  ctx.strokeStyle = css(INK);
+  ctx.lineWidth = 3.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const d of [-1, 1]) {
+    ctx.moveTo(x + d * 7 - 4, y + 2);
+    ctx.quadraticCurveTo(x + d * 7, y - 7, x + d * 7 + 4, y + 2);
+  }
+  ctx.stroke();
 }
 
 /** Screwed up tight: the outer ends of them pulled in towards the middle. */
@@ -4268,7 +4307,8 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   const [x, y] = [lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha)];
   // Hurt: blink, but never vanish.
   const biting = g.scene === "fight" || g.scene === "road";
-  const dim = p.invuln > 0 && p.invuln < 90 && biting && Math.floor(p.invuln * 14) % 2 === 0;
+  // Counted from the blow, so that it starts whole: the first of it is held still for you to see.
+  const dim = p.invuln > 0 && p.invuln < 90 && biting && Math.floor(Math.abs(PLAYER.invulnerable - p.invuln) * 14) % 2 === 1;
   // Down to the last edge, it cannot quite keep still.
   const shiver = p.edgeCount === 1 && biting ? Math.sin(g.time * 70) * 0.9 : 0;
   halo(ctx, p.x, p.y, 96, th.player, 0.2);
@@ -4298,7 +4338,8 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40, bend);
   const [ex, ey] = [-pose.curlX * 0.35, -pose.curlY * 0.35];
   if (pose.wince > 0) squeezed(ctx, ex, ey);
-  else eyes(ctx, ex, ey, 1, pose.lookX, pose.lookY, pose.open, INK);
+  else if (pose.glad > 0) pleased(ctx, ex + pose.lookX * 4, ey + pose.lookY * 3);
+  else eyes(ctx, ex, ey, 1, pose.lookX, pose.lookY, pose.open, INK, pose.feeling);
   ctx.restore();
 }
 
@@ -4307,6 +4348,7 @@ function posed(ctx: Ctx, { pose, ground }: Player, x: number, y: number): void {
   const feet = ground ? 20 : 0;
   ctx.translate(x, y + feet - pose.bob);
   ctx.rotate(pose.lean);
+  ctx.transform(1, 0, -pose.twist, 1, 0, 0);
   ctx.scale(pose.sx, pose.sy);
   ctx.translate(0, -feet);
   ctx.rotate(pose.roll);
@@ -4452,7 +4494,9 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
       ctx.fill();
       ctx.restore();
     }
-    const size = (s.mode === "stuck" ? 1.22 : overshoot(clamp(s.age / 0.16))) * s.r;
+    // One that has just been struck is at its biggest there and then: it was there a moment ago, and it is what you hit.
+    const born = clamp(s.age / 0.16);
+    const size = (s.mode === "stuck" ? 1.22 : yours ? 1.45 - 0.45 * born : overshoot(born)) * s.r;
     halo(ctx, 0, 0, size * 3, yours ? g.backdrop.theme.player : mix(RED, BONE, spent), 0.3);
     ctx.rotate(s.a);
     polygon(ctx, size * 1.42 + 5, 3);
@@ -16577,7 +16621,9 @@ export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0, ed
 export function spikes(ctx: Ctx, g: Game, v: View): void {
   if (g.bounds.rise < 0.01) return;
   const { theme: th } = g.backdrop;
-  const y = g.bounds.thorny + (1 - g.bounds.rise) * 90;
+  // Going down there is nowhere for them to lie: the floor drops away from under you, out of sight, and they with it.
+  const gone = 1 - g.bounds.rise;
+  const y = g.bounds.thorny + (g.road?.side === 2 ? gone * gone * 1400 : gone * 90);
   if (y - 20 > v.y1) return;
   const first = Math.floor((v.x0 + L) / 23);
   // Another row behind, out of the light.
@@ -21436,6 +21482,7 @@ import type { Minion } from "@/game/court/minions/minion";
 import { BIRTH, bodies, springIn, struck } from "@/game/court/minions/minions";
 import type { Shot } from "@/game/court/shots";
 import type { Game } from "@/game/game";
+import { RIM } from "@/game/king/shield";
 import { BLOOD, RED } from "@/game/palette";
 import type { Dir } from "@/game/player/blade";
 import { FIGHT, PHRASE } from "@/game/tuning";
@@ -21552,8 +21599,12 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
     : (points[0] ?? foes[0] ?? bells[0] ?? met.bells[0] ?? saws[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
   const x = main.x - cam.x;
   const size = met.king ? king.r : 18;
-  const cx = Math.max(box.x0, Math.min(box.x1, main.x)) - ox * size * 0.4;
-  const cy = Math.max(box.y0, Math.min(box.y1, main.y)) - oy * size * 0.4;
+  // A blow that the shield took lands on the shield, not on him behind it.
+  const blocked = met.king && fighting && !exposed;
+  const from = Math.atan2(p.y - king.y, p.x - king.x);
+  const rim = Math.min(king.r * RIM, Math.hypot(p.x - king.x, p.y - king.y));
+  const cx = blocked ? king.x + Math.cos(from) * rim : Math.max(box.x0, Math.min(box.x1, main.x)) - ox * size * 0.4;
+  const cy = blocked ? king.y + Math.sin(from) * rim : Math.max(box.y0, Math.min(box.y1, main.y)) - oy * size * 0.4;
 
   for (const s of shots) bat(g, s, out);
   for (const f of foes) if (struck(g, f, dir, out, box)) g.court.free(f, out);
@@ -21572,9 +21623,9 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   if (!met.king || !flying) king.movement.forget();
   if (met.king) {
     if (flying && !done) king.movement.pester();
-    king.struck(ox, oy, hurts ? 6 : flying ? 1.5 : 0.4);
-    fx.shake(hurts ? 8 : 3 + Math.min(4, n * 0.6), ox, oy);
-    if (fighting && !hurts) {
+    king.struck(ox, oy, hurts ? 6 : flying ? 1.5 : 0.4, !blocked);
+    fx.shake(hurts ? 8 : blocked ? 3 : 3 + Math.min(4, n * 0.6), ox, oy);
+    if (blocked) {
       // Off the shield. It will hold you up, and that is all it will do.
       fx.ring(king.x, king.y, king.r * 1.45, king.r * 1.75, melody.ward.hue, 5, 0.22);
       glint(g);
@@ -24459,6 +24510,7 @@ export class Duel {
     // Any that were still answering go with it.
     melody.lit.forEach((i) => this.shed(i));
     shield.breach();
+    p.pose.cheer();
     audio.shield.shatter();
     melody.updateBand();
     instruments.flash();
@@ -25675,9 +25727,16 @@ import { FLOOR, L, R } from "@/game/tuning";
 
 /**
  * Show you, for \`s\` seconds, where he is about to be. \`ways\` is asked again until it is fixed, \`lock\` of the way
- * through; \`lean\` is what he does meanwhile, given how far through it is.
+ * through; \`lean\` is what he does meanwhile, given how far through it is, and how far he has gathered himself: all
+ * of the way by the click, and held there until he goes.
  */
-export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t: number, locked: boolean) => void, lock = 0.62): Script {
+export function* warn(
+  k: King,
+  s: number,
+  ways: () => readonly Way[],
+  lean?: (t: number, locked: boolean, pose: number) => void,
+  lock = 0.62
+): Script {
   const { body } = k;
   const span = s / k.tempo;
   audio.king.warn(k.corner);
@@ -25692,7 +25751,7 @@ export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t:
       for (const l of body.limbs) l.v -= 4;
     }
     if (!locked) now = ways();
-    lean?.(u, locked);
+    lean?.(u, locked, 1 - (1 - Math.min(1, u / lock)) ** 2);
     fidget(k, u, locked);
     k.warning = { ways: now, t: u, locked };
     yield;
@@ -25714,6 +25773,7 @@ function fidget(k: King, u: number, locked: boolean): void {
   if (still && !locked) {
     body.stretchTo = body.spinSpeed = 0;
     body.limbsTo = 1;
+    body.cock();
   }
   body.spin += Math.cos(k.g.time * 13) * 2.4 * wobble * (0.4 + u) * DT;
   // Whatever is heaviest would like to be at the bottom.
@@ -26004,13 +26064,13 @@ export function* lunge(k: King, times: number): Script {
         ]),
       ];
     };
-    yield* warn(k, n === 0 ? 0.78 : 0.56, aim, (t) => {
+    yield* warn(k, n === 0 ? 0.78 : 0.56, aim, (t, _, pose) => {
       // Back, back, and flat, like something pulled on a string.
       k.vx = -Math.cos(a) * 120 * t;
       k.vy = -Math.sin(a) * 120 * t;
       body.stretchAxis = a;
-      body.stretchTo = -0.26 * t;
-      body.limbsTo = 1 - 0.25 * t;
+      body.stretchTo = -0.26 * pose;
+      body.limbsTo = 1 - 0.25 * pose;
     });
     launch(k, a);
     const v = 1250;
@@ -26166,10 +26226,10 @@ function* roll(k: King): Script {
         [b, y],
       ]),
     ],
-    (t) => {
+    (t, _, pose) => {
       carry(k, k.x + (a - way * 8 * t - k.x) * 0.25, k.y + (y - k.y) * 0.25);
       body.stretchAxis = Math.PI / 2;
-      body.stretchTo = -0.14 * t;
+      body.stretchTo = -0.14 * pose;
       body.spinSpeed = way * (3 + 19 * t * t);
       beat += DT * (4 + 14 * t);
       if (beat < 1) return;
@@ -26355,13 +26415,13 @@ export function* skip(k: King, times: number, tired = true): Script {
       k,
       n ? 0.5 : 0.85,
       plan,
-      (t) => {
+      (_, __, pose) => {
         k.vx *= 0.8;
         k.vy *= 0.8;
         // Down, before up.
         body.stretchAxis = Math.PI / 2;
-        body.stretchTo = -0.34 * t;
-        body.limbsTo = 1 - 0.25 * t;
+        body.stretchTo = -0.34 * pose;
+        body.limbsTo = 1 - 0.25 * pose;
       },
       0.5
     );
@@ -26435,13 +26495,13 @@ function* slam(k: King): Script {
         [x, end],
       ]),
     ],
-    (t) => {
+    (t, _, pose) => {
       k.vx = (x - k.x) * 14;
       // He draws himself up and gathers before he lets go.
       k.vy = (180 - 34 * t - k.y) * 10;
       body.stretchAxis = Math.PI / 2;
-      body.stretchTo = -0.24 * t;
-      body.limbsTo = 1 - 0.3 * t;
+      body.stretchTo = -0.24 * pose;
+      body.limbsTo = 1 - 0.3 * pose;
     },
     0.7
   );
@@ -26474,6 +26534,7 @@ function* slam(k: King): Script {
 export const SLAM = [{ name: "slam", charges: true, run: slam }] as const satisfies readonly Attack[];
 `,"src/game/king/attacks/stakes.ts":`import { clamp } from "@/engine/math";
 import { wait, type Script } from "@/engine/script";
+import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
 import { stake, type Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
@@ -26493,7 +26554,16 @@ function* stakes(k: King, count: number): Script {
   k.setOff();
   body.sizeTo = 0.86;
   body.limbsTo = 0.7;
-  yield* wait(0.25 / k.tempo);
+  // The one that goes next: whichever is nearest the top of him. It comes out ahead of the rest before it goes.
+  const next = () => body.limbToward(-Math.PI / 2);
+  const reach = (s: number) =>
+    (function* (): Script {
+      for (let t = 0; t < s; t += DT) {
+        body.cock(new Set([next()]), Math.min(1, t / s));
+        yield;
+      }
+    })();
+  yield* reach(0.25 / k.tempo);
   const lane = clamp(Math.floor((g.player.x - L) / LANE_W), 0, LANES - 1);
   // The first where you are, and then out to either side, never two next to each other.
   const lanes = [0, 2, -2, 4, -4, 6, -6]
@@ -26505,9 +26575,13 @@ function* stakes(k: King, count: number): Script {
   springOut(k);
   const mine: Shot[] = [];
   for (const [n, i] of lanes.entries()) {
-    const taken = body.limbs.findIndex((l) => !l.away);
+    const taken = next();
     if (taken < 0) break;
+    body.cock();
     body.detach(taken);
+    // Off the top of him, and down he goes under the push of it.
+    body.stretchAxis = Math.PI / 2;
+    body.stretch = -0.24;
     const q = stake(laneMid(i), 1.1 / k.tempo, taken);
     mine.push(q);
     g.shots.push(q);
@@ -26516,7 +26590,7 @@ function* stakes(k: King, count: number): Script {
     k.vy += k.manner.recoil;
     if (n === 0) audio.king.throwPoint();
     audio.king.warn(i);
-    yield* wait(beat);
+    yield* n < lanes.length - 1 ? reach(beat) : wait(beat);
   }
   // He can't do much without them.
   k.toY = 420;
@@ -26614,11 +26688,21 @@ function* toss(k: King, count: number, rounds: number): Script {
         for (let i = 0; i < count; i++) angles[i] = a + (i - (count - 1) / 2) * 0.6;
         return angles.map((b) => throwPath(k, b));
       },
-      (t, locked) => {
+      (t, locked, pose) => {
         if (locked) hold(k);
         body.stretchAxis = (angles[0] + angles[count - 1]) / 2;
-        body.stretchTo = -0.2 * t;
+        body.stretchTo = -0.2 * pose;
         body.spinSpeed = -3 * t * Math.sign(spin);
+        // The ones that are going, out in front; the rest of him tucked in behind.
+        const out = new Set<number>();
+        for (const b of angles) {
+          const i = body.limbToward(b, out);
+          if (i >= 0) out.add(i);
+        }
+        body.limbsTo = 1 - 0.25 * pose;
+        body.cock(out, pose);
+        // And there he stays, so that they are the same ones when he lets go.
+        if (locked) body.steer = 0;
       }
     );
     const taken = new Set<number>();
@@ -26630,6 +26714,9 @@ function* toss(k: King, count: number, rounds: number): Script {
       flung.push(throwLimb(k, i, a, 1250, "out"));
     }
     k.drifting = true;
+    body.cock();
+    body.steer = null;
+    body.limbsTo = 1;
     body.stretchTo = null;
     body.stretch = 0.28;
     body.spinSpeed = 9 * Math.sign(spin);
@@ -26679,15 +26766,20 @@ function* volley(k: King, count: number): Script {
         far = clamp(Math.hypot(g.player.y - k.y, g.player.x - k.x) + 60, 330, 720);
         return [throwPath(k, a, far)];
       },
-      (t, locked) => {
+      (_, locked, pose) => {
         if (locked) hold(k);
         body.stretchAxis = a;
-        body.stretchTo = -0.2 * t;
+        body.stretchTo = -0.2 * pose;
+        // The one that is going, out in front; the rest of him tucked in behind.
+        body.limbsTo = 1 - 0.25 * pose;
+        body.cock(new Set([body.limbToward(a)]), 0.75 * pose);
       },
       0.55
     );
     const i = body.limbToward(a);
     k.drifting = true;
+    body.cock();
+    body.limbsTo = 1;
     if (i < 0) break;
     mine.push(throwLimb(k, i, a, (far - k.r * 0.8) * 3.05, "out"));
     body.stretchTo = null;
@@ -26749,7 +26841,8 @@ const UP: readonly Bench[] = [
 ];
 
 const RIGHT: readonly Bench[] = [
-  { x: 1390, y: 372, job: "peel", way: -1 },
+  // The first is in sight as you set off, as it is going up: somewhere to be going.
+  { x: 860, y: 372, job: "peel", way: -1 },
   { x: 2330, y: 372, job: "peel", way: -1 },
   { x: 3440, y: 372, job: "cut", way: -1 },
   { x: 4196, y: 384, job: "cut", way: -1 },
@@ -26808,6 +26901,8 @@ export interface Limb {
   away: boolean;
   /** Come half off, and hanging by a bit of tape: 0 or 1. */
   slack: number;
+  /** Held out past the others, ready to be thrown: that much longer again. */
+  cock: number;
 }
 
 /** A scrap of something that has come loose, on the end of a thread, and where on him it is caught. */
@@ -26887,6 +26982,7 @@ export class Body {
       out: grown,
       away: false,
       slack: 0,
+      cock: 0,
     }));
     this.scraps = Array.from({ length: 2 + Math.min(4, g.companions.n) }, (_, j) => ({
       strand: new Rope(x, y, 4 + (j % 2) * 2, 9, 0.965),
@@ -26904,7 +27000,13 @@ export class Body {
     this.steer = null;
     this.sizeTo = this.limbsTo = 1;
     this.stretchTo = null;
+    this.cock();
     this.spinSpeed = IDLE * (this.spinSpeed < 0 ? -1 : 1);
+  }
+
+  /** Put these points out ahead of the rest, this far; and no others. With nothing said, none of them. */
+  cock(which?: ReadonlySet<number>, much = 0): void {
+    this.limbs.forEach((l, i) => (l.cock = which?.has(i) ? much : 0));
   }
 
   // --- which way round he is -------------------------------------------------------------------------------
@@ -27077,7 +27179,7 @@ export class Body {
     l.bv += ((drag - l.bend) * pull - l.bv * (l.slack ? 5 : damp)) * dt;
     l.bend += l.bv * dt;
     const breath = Math.sin(g.time * 2.3 + i * 1.7) * 0.03;
-    const len = l.out && !l.away ? this.limbsTo + breath : 0;
+    const len = l.out && !l.away ? this.limbsTo + l.cock + breath : 0;
     l.v += ((len - l.len) * (last ? 130 : 300) - l.v * (last ? 8 : 12)) * dt;
     l.len = Math.max(-0.1, l.len + l.v * dt);
   }
@@ -27697,10 +27799,12 @@ export class King {
 
   // --- what is done to him ----------------------------------------------------------------------------------
 
-  /** Hit, from this way. */
-  struck(dx: number, dy: number, damage: number): void {
-    this.flash = 0.07;
-    this.face.wince(0.16);
+  /** Hit, from this way. Not \`felt\` is off his shield: it moves him, and that is all. */
+  struck(dx: number, dy: number, damage: number, felt = true): void {
+    if (felt) {
+      this.flash = 0.07;
+      this.face.wince(0.16);
+    }
     this.body.struck(dx, dy, damage);
     if (!this.drifting) return;
     this.vx += dx * 90 * this.manner.flinch;
@@ -29809,6 +29913,138 @@ export class Dash {
     p.vy = this.dy * (this.dy < 0 ? 470 : 600);
   }
 }
+`,"src/game/player/feeling.ts":`import type { Game } from "@/game/game";
+import type { Player } from "./player";
+
+/** How it feels, as far as two marks on a piece of card can show it. */
+interface Mood {
+  /** How large its eyes are. Small when it is frightened, large when it would like to know. */
+  size: number;
+  /** How much of them is shut from the top, 0 to 1. */
+  lid: number;
+  /** The tops of them slant in when it means it (1), and out when it is worried (-1). */
+  slant: number;
+  /** How far it puts its head on one side, towards what it is looking at. */
+  tilt: number;
+}
+
+const MOODS = {
+  calm: { size: 1, lid: 0, slant: 0, tilt: 0 },
+  /** He is talking again. */
+  judging: { size: 1, lid: 0.56, slant: 0.1, tilt: -0.05 },
+  set: { size: 0.98, lid: 0.14, slant: 0.8, tilt: 0 },
+  afraid: { size: 0.68, lid: 0, slant: -0.3, tilt: 0 },
+  worried: { size: 0.95, lid: 0.06, slant: -0.85, tilt: 0 },
+  curious: { size: 1.2, lid: 0, slant: 0, tilt: 0.07 },
+  drowsy: { size: 1, lid: 0.5, slant: -0.12, tilt: 0.03 },
+} as const satisfies Record<string, Mood>;
+
+type At = { x: number; y: number };
+
+/** What it has noticed, and what it makes of that. Pose shows it. Nothing in the game may ask. */
+export class Feeling {
+  size = 1;
+  lid = 0;
+  slant = 0;
+  tilt = 0;
+  mood: keyof typeof MOODS = "calm";
+  /** Seconds it has felt like that. It doesn't flicker between one thing and another. */
+  private felt = 0;
+  /** What is coming at it, if anything is. */
+  danger: At | null = null;
+  /** The nearest thing there is still something to be had from. */
+  private wants: At | null = null;
+
+  constructor(
+    private readonly g: Game,
+    private readonly p: Player
+  ) {}
+
+  clear(): void {
+    this.mood = "calm";
+    this.size = 1;
+    this.lid = this.slant = this.tilt = this.felt = 0;
+    this.danger = this.wants = null;
+  }
+
+  update(dt: number, idle: number): void {
+    const { scene } = this.g;
+    // From the ending on it is as it was. That is somebody else's scene.
+    const its = scene !== "ending" && scene !== "home" && scene !== "done";
+    this.danger = its ? this.coming() : null;
+    this.wants = its ? this.nearest() : null;
+    const now = its ? this.feel(idle) : "calm";
+    this.felt += dt;
+    if (now !== this.mood && (this.felt > 0.25 || now === "afraid" || now === "set")) [this.mood, this.felt] = [now, 0];
+    const to = MOODS[this.mood];
+    // Alarm is quick, and everything else comes over it.
+    const k = 1 - Math.exp(-(this.mood === "afraid" || this.mood === "set" ? 30 : 11) * dt);
+    this.size += (to.size - this.size) * k;
+    this.lid += (to.lid - this.lid) * k;
+    this.slant += (to.slant - this.slant) * k;
+    this.tilt += (to.tilt - this.tilt) * k;
+  }
+
+  /** What to look at by itself, if anything. With time on its hands it looks round, and always comes back to him. */
+  mind(idle: number): At | null {
+    const { p, danger, wants } = this;
+    const { focus } = this.g;
+    if (danger) return danger;
+    if (this.mood === "judging") return focus;
+    if (idle > 0.5) {
+      const turn = Math.floor((idle - 0.5) / 1.7) % 4;
+      if (turn === 1 && wants) return wants;
+      if (turn === 3) return { x: p.x - p.face * 200, y: p.y - 40 };
+      return focus;
+    }
+    // In the air, at whatever it might land on next.
+    return p.airborne && wants && Math.hypot(wants.x - p.x, wants.y - p.y) < 280 ? wants : null;
+  }
+
+  private feel(idle: number): keyof typeof MOODS {
+    const { g, p, wants } = this;
+    const { king, scene, shield, speech } = g;
+    if (p.dashing || p.blade.swing) return "set";
+    if (this.danger) return "afraid";
+    const fight = scene === "fight";
+    if (fight && shield.exposed) return "set";
+    const talking = speech.word && !speech.word.title && speech.word.t > 0.3;
+    if (idle > 0.15 && king.here && (talking || king.face.gloat > 0)) return "judging";
+    if (fight && p.edgeCount === 1) return "worried";
+    if (idle > 0.1 && wants && Math.hypot(wants.x - p.x, wants.y - p.y) < 190) return "curious";
+    return idle > 7 && !fight ? "drowsy" : "calm";
+  }
+
+  /** The nearest thing on its way here. */
+  private coming(): At | null {
+    const { g, p } = this;
+    let [best, found]: [number, At | null] = [230, null];
+    for (const s of g.shots) {
+      if (s.mode === "struck" || s.mode === "hang" || s.mode === "stuck" || s.mode === "loose") continue;
+      const [dx, dy] = [p.x - s.x, p.y - s.y];
+      const d = Math.hypot(dx, dy);
+      // The ones that go round him are moved about by hand, and have no speed of their own.
+      const [vx, vy] = [s.x - s.px, s.y - s.py];
+      if (d < best && vx * dx + vy * dy > d * 0.8) [best, found] = [d, s];
+    }
+    if (p.ground)
+      for (const w of g.arena.saws) {
+        const d = Math.hypot(p.x - w.x, p.y - w.y) - w.r;
+        if (d < Math.min(best, 80)) [best, found] = [d, w];
+      }
+    return found;
+  }
+
+  private nearest(): At | null {
+    const { g, p } = this;
+    let [best, found]: [number, At | null] = [520, null];
+    for (const b of g.melody.wanted) {
+      const d = Math.hypot(b.x - p.x, b.y - p.y);
+      if (d < best) [best, found] = [d, b];
+    }
+    return found;
+  }
+}
 `,"src/game/player/input.ts":`import { ACTIONS, save, type Action } from "@/game/save";
 import { DT } from "@/engine/time";
 import { PLAYER } from "@/game/tuning";
@@ -30200,10 +30436,11 @@ export class Player extends Body {
     if (this.airT < 0.06) return;
     const { g } = this;
     const hard = Math.min(1, speed / 700);
-    this.pose.land(hard, speed);
+    this.pose.land(hard);
     if (hard > 0.4) for (const d of [-1, 1]) g.wind.push(this.x + d * 50, this.y, d * 420 * hard, -120 * hard, 130);
     if (!solid) this.ground!.dipV += 40 + 160 * hard;
-    if (hard > 0.25) g.dust(this.x, this.y + 20, 3 + Math.round(hard * 5));
+    // Out from under both sides of it, and not up over its face.
+    if (hard > 0.25) for (const d of [-1, 1]) g.dust(this.x + d * 22, this.y + 20, 2 + Math.round(hard * 2));
     audio.player.land(hard);
   }
 
@@ -30356,7 +30593,9 @@ export class Player extends Body {
     this.invuln = P.invulnerable;
     this.blade.swing = null;
     this.pose.hurt();
-    g.fx.burst(this.x, this.y, 12, g.backdrop.theme.playerEdge, 460);
+    // Out of the edge that was hit, and not across your face: that is the picture the world holds still on.
+    const at = Math.atan2(fromY - this.y, dx);
+    g.fx.burst(this.x + Math.cos(at) * 28, this.y + Math.sin(at) * 28, 12, g.backdrop.theme.playerEdge, 460, at, 1.3);
     g.fx.shake(12);
     g.clock.freeze(0.11);
     audio.player.hurt();
@@ -30371,6 +30610,7 @@ export class Player extends Body {
     this.edges[i] = true;
     this.mend[i] = 0;
     this.pose.squash(1.3, 1.3);
+    this.pose.cheer();
     return true;
   }
 
@@ -30395,6 +30635,7 @@ export class Player extends Body {
 `,"src/game/player/pose.ts":`import { TAU, clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { PLAYER } from "@/game/tuning";
+import { Feeling } from "./feeling";
 import type { Player } from "./player";
 
 /**
@@ -30408,6 +30649,14 @@ export class Pose {
   private svx = 0;
   private svy = 0;
   lean = 0;
+  /** How far the top of it has gone sideways over its feet, and how fast. */
+  twist = 0;
+  private twistV = 0;
+  /** Which way it was facing. */
+  private faced = 1;
+  /** How far it has come down so far, and seconds left of getting over the last time. */
+  private drop = 0;
+  private heavy = 0;
   /** How much of a somersault is still to come, in radians, and which way it turns. */
   roll = 0;
   private rollWay = 0;
@@ -30430,8 +30679,10 @@ export class Pose {
   lookY = 0;
   /** 0 shut, 1 open, more when frightened. */
   open = 1;
-  /** Seconds left of having them screwed up. */
+  /** Seconds left of having them screwed up; and of being pleased. */
   wince = 0;
+  glad = 0;
+  readonly feeling: Feeling;
   /** Seconds to the next blink. */
   private blink = 2;
   /** Seconds left of having them shut; and of being astonished. */
@@ -30447,12 +30698,16 @@ export class Pose {
   constructor(
     private readonly g: Game,
     private readonly p: Player
-  ) {}
+  ) {
+    this.feeling = new Feeling(g, p);
+  }
 
   reset(): void {
     this.squash(1, 1);
     this.lean = this.roll = this.bob = 0;
-    this.shut = this.idle = this.wide = this.wince = 0;
+    this.shut = this.idle = this.wide = this.wince = this.glad = 0;
+    this.twist = this.twistV = this.drop = this.heavy = 0;
+    this.feeling.clear();
     this.curlX = this.curlY = this.ear = this.earV = this.curlVx = this.curlVy = 0;
   }
 
@@ -30482,17 +30737,31 @@ export class Pose {
     this.wide = 0.5;
   }
 
+  /** That went well. */
+  cheer(): void {
+    this.glad = 0.55;
+  }
+
   hurt(): void {
+    this.glad = 0;
     this.squash(1.4, 0.62);
     this.wince = 0.34;
     this.shut = 0.45;
     this.roll = 0;
   }
 
-  /** Down on something, this hard: 0 to 1. */
-  land(hard: number, speed: number): void {
-    this.squash(1 + 0.42 * hard, 1 - 0.38 * hard);
-    if (speed > 800) this.wince = 0.13;
+  /**
+   * Down on something, this hard: 0 to 1. Everything falls equally fast before long, so how flat it goes is by how far
+   * it has come: hardly at all off a step, a little after a jump, and a good deal from the top of the room.
+   */
+  land(hard: number): void {
+    const far = clamp(this.drop / 460) ** 0.7;
+    const wide = 1 + 0.06 * hard + 0.31 * far;
+    // As much of it as there was before.
+    this.squash(wide, 1 / wide ** 0.92);
+    this.heavy = 0.03 + 0.13 * far;
+    if (this.drop > 300) this.wince = 0.16;
+    this.twistV += this.p.vx * 0.0035 * hard;
     this.earV -= 14 * hard;
     this.curlVy += 170 * hard;
   }
@@ -30509,7 +30778,10 @@ export class Pose {
     const { p } = this;
     const pace = Math.min(1, Math.abs(p.vx) / PLAYER.speed);
     this.idle = pace > 0.1 || !p.ground || p.blade.swing ? 0 : this.idle + dt;
+    this.drop = p.ground || p.vy <= 0 ? 0 : this.drop + p.vy * dt;
+    this.feeling.update(dt, this.idle);
     this.stretch(dt);
+    this.sway(dt, pace);
     this.balance(dt, this.step(dt, pace));
     if (this.roll) {
       this.roll += this.rollWay * 17 * dt;
@@ -30530,12 +30802,33 @@ export class Pose {
       [wide, tall] = [1 - 0.13 * k, 1 + 0.15 * k];
     } else if (this.idle > 0) {
       const breath = Math.sin(this.idle * 2.7) * 0.022;
-      [wide, tall] = [1 - breath, 1 + breath];
+      const { up, down } = this.g.input.held;
+      // Down, it makes itself small; up, it stands on its toes; and frightened, it shrinks a little.
+      const crouch = down ? 0.13 : up ? -0.05 : this.feeling.mood === "afraid" ? 0.06 : 0;
+      [wide, tall] = [1 - breath + crouch * 0.8, 1 + breath - crouch];
     }
-    this.svx += ((wide - this.sx) * 360 - this.svx * 16) * dt;
-    this.svy += ((tall - this.sy) * 360 - this.svy * 16) * dt;
+    // From high up it stays down for a moment, and then gets up.
+    this.heavy = Math.max(0, this.heavy - dt);
+    const [stiff, drag] = this.heavy > 0 ? [90, 18] : [300, 17];
+    this.svx += ((wide - this.sx) * stiff - this.svx * drag) * dt;
+    this.svy += ((tall - this.sy) * stiff - this.svy * drag) * dt;
     this.sx = Math.max(0.5, this.sx + this.svx * dt);
     this.sy = Math.max(0.5, this.sy + this.svy * dt);
+  }
+
+  /** The top of it goes after its eyes, away from what frightens it, and round a little late when it turns. */
+  private sway(dt: number, pace: number): void {
+    const { p, feeling } = this;
+    let want = this.lookX * 0.045 * (1 - pace);
+    if (feeling.danger) want = -Math.sign(feeling.danger.x - p.x) * 0.11;
+    if (p.face !== this.faced) {
+      this.faced = p.face;
+      this.twistV -= p.face * 1.5;
+      // Turning over, for a moment it is thinner.
+      if (p.ground) this.svx -= 2.4;
+    }
+    this.twistV += ((want - this.twist) * 210 - this.twistV * 15) * dt;
+    this.twist = clamp(this.twist + this.twistV * dt, -0.22, 0.22);
   }
 
   /** A square runs in little hops, corner to corner. Returns how far this one tips it. */
@@ -30562,12 +30855,22 @@ export class Pose {
     const { g, p } = this;
     const ax = p.stunned ? 0 : g.input.x;
     let want = 0;
-    if (p.ground) want = ax * p.vx < -40 ? -Math.sign(p.vx) * 0.24 : p.vx * 0.00034 + tip;
-    else if (!p.onWall) want = clamp(p.vx * 0.0005, -0.2, 0.2);
+    if (p.ground) {
+      want = ax * p.vx < -40 ? -Math.sign(p.vx) * 0.24 : p.vx * 0.00034 + tip;
+      // Its head on one side; and right at the end of a ledge it isn't sure about this.
+      if (this.idle > 0) want += this.feeling.tilt * (Math.sign(this.lookX) || 1) + this.brink * (0.05 + 0.035 * Math.sin(this.idle * 7));
+    } else if (!p.onWall) want = clamp(p.vx * 0.0005, -0.2, 0.2);
     this.lean += (want - this.lean) * Math.min(1, 16 * dt);
     if (p.ground && ax * p.vx < -80 && Math.random() < 0.4) g.dust(p.x + Math.sign(p.vx) * 16, p.y + 20, 1);
     if (p.onWall && p.vy > 40 && Math.random() < 0.2)
       g.fx.burst(p.x + p.onWall * 20, p.y - 14, 1, g.backdrop.theme.slab, 90, -Math.PI / 2, 0.6, 300);
+  }
+
+  /** Standing with nothing under one side of it: which side, or 0. */
+  private get brink(): number {
+    const { ground, x } = this.p;
+    if (!ground || ground.solid) return 0;
+    return x > ground.x + ground.w - 9 ? 1 : x < ground.x + 9 ? -1 : 0;
   }
 
   /** What a sheet of card does about being moved: bends, shows its edge, and lifts at one corner. */
@@ -30590,9 +30893,10 @@ export class Pose {
     this.ear = clamp(this.ear + this.earV * dt, 0, 1.1);
   }
 
-  /** At what it is doing, or, given a moment, at him. */
+  /** At what it is doing, at whatever is coming, or, given a moment, at him. */
   private look(dt: number): void {
     const { g, p } = this;
+    const { feeling } = this;
     const { swing } = p.blade;
     this.glancing = Math.max(0, this.glancing - dt);
     let [x, y] = [p.face * 0.75, clamp(p.vy / 420, -1, 1) * 0.9];
@@ -30600,10 +30904,16 @@ export class Pose {
     else {
       if (p.onWall) x = -p.onWall;
       if (swing) [x, y] = swing.dir === "side" ? [p.face, 0] : [p.face * 0.4, swing.dir === "up" ? -1 : 1];
-      const at = g.gaze ?? (this.idle > 0.5 ? g.focus : null);
+      const { up, down } = g.input.held;
+      const free = !swing && !p.dashing;
+      const at = g.gaze ?? (free ? feeling.mind(this.idle) : null);
       if (at) {
         const d = Math.hypot(at.x - p.x, at.y - p.y) || 1;
         [x, y] = [(at.x - p.x) / d, (at.y - p.y) / d];
+      }
+      if (this.idle > 0 && !g.gaze && !feeling.danger) {
+        if (this.brink) [x, y] = [this.brink * 0.6, 1];
+        if (up || down) y = down ? 1 : -1;
       }
     }
     this.lookX += (x - this.lookX) * Math.min(1, 20 * dt);
@@ -30618,9 +30928,10 @@ export class Pose {
     this.shut = Math.max(0, this.shut - dt);
     this.wide = Math.max(0, this.wide - dt);
     this.wince = Math.max(0, this.wince - dt);
+    this.glad = Math.max(0, this.glad - dt);
     let open = 1;
     if (p.edgeCount === 1 || (p.vy > 620 && !p.ground)) open = 1.25;
-    if (swing && swing.t < 0.14) open = 0.55;
+    if (swing && swing.t < 0.14) open = 0.72;
     if (this.shut > 0 || this.blink < 0) open = 0.12;
     if (this.wide > 0) open = 1.45;
     this.open += (open - this.open) * Math.min(1, 34 * dt);
@@ -30772,6 +31083,7 @@ export class Road {
     // What you have reached, you keep.
     g.tally();
     if (again) return;
+    p.pose.cheer();
     if (p.heal()) audio.player.heal();
     else audio.story.tick();
     const line = (save.wins ? ROAD_AGAIN : ON_THE_ROAD)[this.side];
