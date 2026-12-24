@@ -39,12 +39,12 @@ export const bells = {
         return;
       }
       // Two strings, a hair apart, for the shimmer, and the bell itself on top.
-      pluck(s, { midi: f, level: 0.56, ring: 1.5, send: 0.3 });
-      pluck(s, { midi: f, at: 0.011, level: 0.2, ring: 1.2, send: 0.2, bend: 1.0035 });
+      pluck(s, { midi: f, level: 0.56, ring: 1.5, send: 0.3, keep: true });
+      pluck(s, { midi: f, at: 0.011, level: 0.2, ring: 1.2, send: 0.2, bend: 1.0035, keep: true });
       mallet(s, { freq: hz(f), level: 0.2, decay: 1.6, send: 0.5 });
       [4, 7, 9, 11].slice(0, 2 + Math.round((2 * k) / Math.max(1, n - 1))).forEach((d, i) => jingle(d, i, 0.12 - i * 0.012));
       // Home again. It has its octave under it.
-      if (k === n - 1) pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.36, ring: 1.6, send: 0.3 });
+      if (k === n - 1) pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.36, ring: 1.6, send: 0.3, keep: true });
     },
     () => band.leanBack()
   ),

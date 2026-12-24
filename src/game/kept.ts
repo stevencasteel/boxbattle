@@ -19,9 +19,9 @@ export function keep(g: Game): void {
   const { scene, fight, stop, road, run } = g;
   // The first fight is where you learn what bells are for. Nobody is dropped into it without that, so it begins at the beginning.
   if (scene === "fight" && !fight) return;
-  let at: [Kept["kind"], number];
+  let at: [Kept["kind"], number, number?];
   if (scene === "fight") at = ["fight", fight];
-  else if (scene === "road") at = ["road", road!.side];
+  else if (scene === "road") at = ["road", road!.side, road!.leg];
   else if (scene === "home") at = ["road", 3];
   else if (scene === "ending") at = ["bottom", 3];
   else if (scene === "turn") {
@@ -29,19 +29,20 @@ export function keep(g: Game): void {
     const next = FIGHTS[fight];
     at = !next ? ["road", 2] : next.corner !== stop ? ["road", stop] : ["fight", fight];
   } else return;
-  const [kind, i] = at;
-  const { time, falls, notes, saved } = run;
+  const [kind, i, leg = 0] = at;
+  const { time, falls, notes, saved, spared } = run;
   g.inRun = true;
-  save.kept = { kind, i, time, falls, notes, saved, here: kind === "fight" ? g.falls.here : 0, hp: g.duel.hp };
+  save.kept = { kind, i, leg, time, falls, notes, saved, here: kind === "fight" ? g.falls.here : 0, hp: g.duel.hp, spared };
   persist();
 }
 
-/** Leaving in the middle: you begin this part again, but the time and the falls stay spent. */
+/** Leaving in the middle: you begin this fight or this stretch again, but the time and the falls stay spent. */
 export function tally(g: Game): void {
   const k = save.kept;
   if (!g.inRun || !k) return;
-  const { time, falls, notes } = g.run;
-  Object.assign(k, { time, falls, notes });
+  const { time, falls, notes, spared } = g.run;
+  Object.assign(k, { time, falls, notes, spared });
+  if (k.kind === "road" && g.road?.side === k.i) k.leg = g.road.leg;
   if (k.kind === "fight" && (g.scene === "fight" || g.scene === "dead")) Object.assign(k, { here: g.falls.here, hp: g.duel.hp });
   persist();
 }
@@ -86,10 +87,10 @@ export function enterRoad(g: Game, side: number, leg = 0, first?: () => void): v
   g.backdrop.set(plan.themes[0]);
   g.go("road");
   p.place(plan.from.x, plan.from.y);
-  for (let i = 0; i < leg; i++) {
+  for (let i = 0; i < Math.min(leg, plan.rests.length); i++) {
     const { opens } = plan.locks[i];
     if (opens) arena.open(opens);
-    road.reach();
+    road.reach(true);
   }
   arena.settle();
   const { home } = road;
@@ -131,7 +132,7 @@ function enterBottom(g: Game, met: boolean, first: () => void): [Scene, Script] 
 /** Put everything back as it was, and say what goes on from there. */
 function restore(g: Game, k: Kept): [Scene, Script | null] {
   const first = () => {
-    Object.assign(g.run, { time: k.time, falls: k.falls, notes: k.notes, saved: k.saved });
+    Object.assign(g.run, { time: k.time, falls: k.falls, notes: k.notes, saved: k.saved, spared: k.spared });
     // You have had the one-plate lesson.
     g.shield.taught = true;
     if (k.kind !== "fight") return;
@@ -149,7 +150,7 @@ function restore(g: Game, k: Kept): [Scene, Script | null] {
     return ["fight", null];
   }
   if (k.kind === "road" && k.i < 3) {
-    enterRoad(g, k.i, 0, first);
+    enterRoad(g, k.i, k.leg, first);
     trail(g.fight);
     return ["road", null];
   }

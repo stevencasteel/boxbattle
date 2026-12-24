@@ -10,7 +10,12 @@ import { Pause } from "./Pause";
 import { Results } from "./Results";
 import { PauseButton, Touch } from "./Touch";
 
-const Source = lazy(() => import("./Source"));
+/** If it can't be fetched, the sheet is put away again and the game stays where it was. */
+function Gone({ onClose }: { onClose: () => void }) {
+  useEffect(onClose, [onClose]);
+  return <></>;
+}
+const Source = lazy(() => import("./Source").catch(() => ({ default: Gone })));
 
 const game = new Game();
 exposeForTests(game);
@@ -111,7 +116,9 @@ export function App() {
       <div className="stage">
         <canvas ref={canvas} role="img" aria-label="Box Battle. Press Enter to begin." />
         {scene === "title" && panel === "none" && <Title />}
-        {scene === "done" && game.result && <Results result={game.result} under={panel !== "none"} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />}
+        {scene === "done" && game.result && (
+          <Results result={game.result} under={panel !== "none"} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />
+        )}
         {panel === "pause" && (
           <Pause
             inRun={scene !== "title" && scene !== "done"}

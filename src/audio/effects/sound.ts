@@ -14,6 +14,7 @@ export class Sound implements Cue {
   out: AudioNode;
   /** The player's own guitar plays all the strings in the effects. */
   readonly strings: AudioNode;
+  readonly hall: AudioNode;
 
   constructor(
     readonly mixer: Mixer,
@@ -21,6 +22,7 @@ export class Sound implements Cue {
   ) {
     this.out = mixer.sound;
     this.strings = mixer.lead;
+    this.hall = mixer.hall;
   }
 
   /** The rest of it comes from `x` across the screen, though never from quite as far over as that. */

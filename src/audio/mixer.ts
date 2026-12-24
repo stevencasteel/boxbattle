@@ -18,8 +18,9 @@ export class Mixer {
   readonly sound: GainNode;
   /** The player's own guitar, which has an echo. */
   readonly lead: AudioNode;
-  /** A stone hall. However much is sent to it comes back later from all round. */
+  /** A stone hall. However much is sent to it comes back later from all round. The band has its own way in. */
   readonly hall: GainNode;
+  readonly bandHall: GainNode;
   /** The band, a fader to each part of it. */
   readonly layers: Readonly<Record<Layer, GainNode>>;
   /** The guitar that plays the tune, through its amplifier. */
@@ -66,7 +67,8 @@ export class Mixer {
 
     const verb = ctx.createConvolver();
     verb.buffer = this.stone();
-    this.hall = this.fader(1, verb);
+    this.hall = this.fader(soundLevel, verb);
+    this.bandHall = this.fader(musicLevel, verb);
     verb.connect(this.fader(0.5, master));
 
     const duck = this.fader(1, this.music);
@@ -99,7 +101,7 @@ export class Mixer {
       [four, 0.12],
       [leaning, 0.3],
     ] as const)
-      part.connect(this.fader(amount, this.hall));
+      part.connect(this.fader(amount, this.bandHall));
     this.kitSides = [-0.35, 0, 0.35].map((x) => this.panner(x, drums));
 
     const lungs = ctx.createOscillator();
@@ -137,8 +139,8 @@ export class Mixer {
   setVolumes(sound: number, music: number): void {
     this.soundLevel = sound;
     this.musicLevel = music;
-    this.sound.gain.setTargetAtTime(sound, this.ctx.currentTime, 0.03);
-    this.music.gain.setTargetAtTime(music, this.ctx.currentTime, 0.03);
+    for (const g of [this.sound, this.hall]) g.gain.setTargetAtTime(sound, this.ctx.currentTime, 0.03);
+    for (const g of [this.music, this.bandHall]) g.gain.setTargetAtTime(music, this.ctx.currentTime, 0.03);
   }
 
   /** Something to turn up or down, on the way to `to`. */

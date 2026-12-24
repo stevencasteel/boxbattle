@@ -260,7 +260,7 @@ What is quietly on your side:
 - Hold jump and you hang at the top of the arc, where the aiming is done. After a bounce you hang whether you hold it or not.
 - Down is how you aim, so it never makes you fall faster.
 - Clip the corner of something overhead and you slide round it.
-- The downward strike is wider than it looks: you needn't be over the middle of a thing to bounce off it. In the air with no direction held, it goes down if there is anything under you.
+- The downward strike is wider than it looks: you needn't be over the middle of a thing to bounce off it. In the air with no direction held, it goes down if there is anything under you. Struck from where you stand, a floor that can be broken only shudders: it wants it from higher up.
 - Thorns only bite what is moving towards them.
 
 ## Animation
@@ -273,7 +273,7 @@ The twelve principles, as they are used here:
 - **Eyes first.** Every character looks before it moves. The player's eyes lead its turns, look at the king when idle, squint into a swing and shut on a heavy landing.
 - **Secondary action.** The square runs in little hops, corner to corner, breathes at rest, somersaults on the second jump and shivers on its last edge. Anything on a thread is really on one: bells, lanterns, washing, tassels, his words, the frame round his health. One wind blows through all of it, and dashes, landings, pages, shears and roars push that wind, so whatever happens in the room is felt a moment later by everything near it.
 - **Arcs.** Struck notes fly from the hit to the piece they light, so cause and effect are one movement.
-- **Timing.** Hit-stop grows with the melody. A broken shield is followed by a moment of slow time that catches up with itself.
+- **Timing.** Everything stops for a moment on a blow, and longer for the ones that matter. A broken shield is followed by a moment of slow time that catches up with itself.
 - **Staging.** One idea on screen at a time; the brightest thing is the thing that matters.
 
 None of this moves a hitbox.
@@ -407,7 +407,9 @@ Whatever can be done in one can be done in all of them.
 
 - Nothing hurts without an amber warning and a low organ breath first, and a click when the warning has stopped moving.
 - The hurtbox is smaller than the square; reaches are longer than the blade looks.
-- Presses are buffered in game time, so hit-stop never eats one.
+- Presses are buffered in game time, so hit-stop never eats one, and a jump asked for during a dash waits for the end of it.
+- What he throws goes from where you were shown it would. He stands still from the click until it is gone.
+- Seeing stars, or on his way to the middle to begin something, he can't hurt you. The waves he sends along the ground are seen for a tenth of a second before they can.
 - In a fight, spikes throw you back up, with your jump and dash returned.
 - Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
 - Breaking a shield mends one of your edges, and clears the air. So does taking a bar off him. In the first fight a broken shield mends all of you.
@@ -423,7 +425,9 @@ Whatever can be done in one can be done in all of them.
 The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.
 
 - Every stretch of road is proved passable by a search through the real game, twice: once as fast as it can be done, and once with five or six decisions a second and no dash.
-- *Unbreakable*, in Options, lets anyone see the ending.
+- After two slips on a stretch of road, or forty seconds of trying with nothing new to show for it, dots in your own colour show the way.
+- A run is kept at the start of every fight and road and at every ledge, and begins again from there. Two tabs at once can't lose each other a win or a best time.
+- *Unbreakable*, in Options, lets anyone see the ending. A run it has made a difference to sets no best time.
 
 ## The camera
 
@@ -440,6 +444,8 @@ src/game/duel.ts       you and him: what he has left, and what happens when a pi
 src/game/road.ts       the way from one corner to the next, while you are on it
 src/game/glass.ts      how large the picture is on the glass, and so how large its words and your health are drawn.
                        Only for drawing: nothing that happens in the game may ask
+src/game/save.ts       what is kept in the browser: settings, keys, the best time, and the run you are on
+src/game/kept.ts       writing that run down, and beginning again in the middle of it
 src/game/clock.ts      stopping dead on a blow, and time running slow after a big one
 src/game/falls.ts      coming apart, being put back, and what you are let off
 src/game/speech.ts     his words, and where on the screen there is room for them
@@ -460,6 +466,7 @@ src/art/world/         what you stand on, strike and avoid
 src/art/overlay/       health, his words, and the frame of the window
 src/app/               the page round it: options, credits, results, touch, source viewer, and ways in for testing
 src/app/styles/        the measurements everything is laid out with (tokens.css), and a sheet to each screen
+src/app/padMenu.ts     working the menus with a gamepad
 scripts/qa/            the bot that plays it, the search that proves the roads, the hands that judge them, the camera
 ```
 

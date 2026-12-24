@@ -17,7 +17,7 @@ export function mallet(cue: Cue, { freq, level, decay, send, at = 0, out }: Stru
   const { ctx } = mixer;
   const t = cue.now + at;
   const ringing = envelope(cue, { level, attack: 0.002, decay, at, out });
-  if (send > 0) ringing.connect(mixer.fader(send, mixer.hall));
+  if (send > 0) ringing.connect(mixer.fader(send, cue.hall));
   const bite = ctx.createOscillator();
   const depth = ctx.createGain();
   bite.frequency.value = freq * 3.01;

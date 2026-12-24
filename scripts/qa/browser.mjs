@@ -52,7 +52,13 @@ export async function open() {
     p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("requestfailed", (r) => errors.push(`${r.url()} ${r.failure()?.errorText}`));
-    await p.goto(`${base}?qa=1`);
+    try {
+      await p.goto(`${base}?qa=1`);
+    } catch (e) {
+      // Nobody else is going to stop them.
+      await close();
+      throw e;
+    }
     await p.waitForFunction(() => window.__BOX__);
     await p.evaluate(() => document.fonts.ready);
     return p;

@@ -3,7 +3,7 @@ import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { lay } from "@/game/road";
-import { greeting } from "@/game/story/words";
+import { greeting, readingTime } from "@/game/story/words";
 import { R, T } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { ROADS } from "@/game/world/roads/roads";
@@ -105,7 +105,8 @@ function* presents(g: Game): Script {
   fx.shake(4);
   audio.workshop.slap(king.x, 1);
   yield* wait(0.3);
-  g.speech.say(greeting(1), 1.8, 60);
+  const line = greeting(1);
+  g.speech.say(line, readingTime(line, 1.8), 60);
   yield* wait(0.9);
 }
 

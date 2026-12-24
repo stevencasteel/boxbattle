@@ -25,7 +25,7 @@ function shouldInclude(filePath) {
 
   const ignoredPaths = ["node_modules", ".git", "dist", ".vscode", "BOX_BATTLE_ARCHIVE", "archive", "raw_assets", "shots"];
   // Somebody else's work, and only here to be read.
-  if (relPath.startsWith("kits/design-kit/")) return false;
+  if (relPath.startsWith("kits/")) return false;
   const segments = relPath.split("/");
   if (segments.some((segment) => ignoredPaths.includes(segment))) return false;
 

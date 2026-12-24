@@ -1,15 +1,14 @@
 name: Deploy to GitHub Pages and Itch.io
 
+# Everything pushed is checked. Only main is put where people play it, and only if the checks pass.
 on:
   push:
-    branches:
-      - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-and-deploy:
+  check:
     runs-on: ubuntu-latest
 
     steps:
@@ -19,7 +18,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install Dependencies
@@ -28,15 +27,60 @@ jobs:
       - name: Build Project
         run: npm run build
 
+      - name: Listen to every note
+        run: npm run qa:scales
+
+      # Playwright is deliberately not a dependency of the game.
+      - name: Install a Browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.63.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps --only-shell chromium
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+
+      - name: Look at the menus, and at what is kept
+        run: |
+          npm run qa:layout -- --sizes phone,laptop
+          npm run qa:keep
+
+      - name: Hand over what was checked
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 5
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # One at a time, and never stopped halfway.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Fetch what was checked
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
       - name: Deploy to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           folder: dist
           branch: gh-pages
 
+      # This one version, and only if it is the one we looked at.
       - name: Install Butler
         run: |
-          curl -L -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
+          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  butler.zip" | sha256sum -c
           unzip butler.zip
           chmod +x butler
           ./butler -V

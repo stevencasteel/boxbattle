@@ -55,7 +55,7 @@ export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0, ed
   }
   const shade = mix(th.spikeTip, BLOOD, 0.5);
   const light = edged ? mix(th.spikeTip, BONE, 0.3) : th.spikeTip;
-  const flip = edged && lit === 1;
+  const flip = edged && lit === 0;
   fill(th.spike, 0, 1);
   fill(mix(th.spike, [0, 0, 0], 0.3), 1, 1);
   fill(flip ? shade : light, 0, k);

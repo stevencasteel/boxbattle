@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{js,ts,html,json,md}\"",
     "check": "tsc -b && eslint .",
-    "kit": "node scripts/refresh_design_kit.mjs",
+    "kit": "node scripts/refresh_kits.mjs",
     "qa:roads": "node scripts/qa/roads.mjs",
     "qa:hands": "node scripts/qa/hands.mjs",
     "qa:fights": "node scripts/qa/fights.mjs",
@@ -20,7 +20,9 @@
     "qa:capture": "node scripts/qa/capture.mjs",
     "qa:listen": "node scripts/qa/listen.mjs",
     "qa:scales": "node scripts/qa/scales.mjs",
-    "qa:layout": "node scripts/qa/layout.mjs"
+    "qa:layout": "node scripts/qa/layout.mjs",
+    "qa:keep": "node scripts/qa/keep.mjs",
+    "qa:paint": "node scripts/qa/paint.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jost": "^5.3.1",

@@ -4,7 +4,7 @@ import { audio } from "@/audio/audio";
 import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { throwLimb, throwPath, towardPlayer, warn } from "./common";
+import { hold, throwLimb, throwPath, towardPlayer, warn } from "./common";
 
 /** He throws parts of himself. They come back, and so can you make them. */
 function* toss(k: King, count: number, rounds: number): Script {
@@ -20,7 +20,8 @@ function* toss(k: King, count: number, rounds: number): Script {
         for (let i = 0; i < count; i++) angles[i] = a + (i - (count - 1) / 2) * 0.6;
         return angles.map((b) => throwPath(k, b));
       },
-      (t) => {
+      (t, locked) => {
+        if (locked) hold(k);
         body.stretchAxis = (angles[0] + angles[count - 1]) / 2;
         body.stretchTo = -0.2 * t;
         body.spinSpeed = -3 * t * Math.sign(spin);
@@ -34,6 +35,7 @@ function* toss(k: King, count: number, rounds: number): Script {
       taken.add(i);
       flung.push(throwLimb(k, i, a, 1250, "out"));
     }
+    k.drifting = true;
     body.stretchTo = null;
     body.stretch = 0.28;
     body.spinSpeed = 9 * Math.sign(spin);

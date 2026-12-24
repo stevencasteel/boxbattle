@@ -41,7 +41,7 @@ import { keep, resume, tally } from "./kept";
 import { THEMES } from "./palette";
 import type { Road } from "./road";
 import { Run, type Result } from "./run";
-import { save } from "./save";
+import { catchUp, save } from "./save";
 import { Speech } from "./speech";
 import { SUN } from "./tuning";
 
@@ -355,6 +355,7 @@ export class Game {
   begin(): void {
     if (this.scene !== "title" && this.scene !== "done") return;
     // Where you left off, if you did.
+    if (this.scene === "title") catchUp();
     if (this.scene === "title" && save.kept) {
       resume(this, save.kept);
       return;

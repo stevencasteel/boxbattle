@@ -4,7 +4,7 @@ Box Battle is a finished small game by Steven Casteel. Read this first, then [do
 
 ## Pushing to `main` makes it public
 
-[deploy.yml](.github/workflows/deploy.yml) builds every push to `main` and puts it on GitHub Pages and itch.io, where people play it. Documents count too. Work on a branch, and only merge or push to `main` when Steven has asked for it.
+[deploy.yml](.github/workflows/deploy.yml) checks everything that is pushed, and puts `main` on GitHub Pages and itch.io, where people play it. Documents count too. Work on a branch, and only merge or push to `main` when Steven has asked for it.
 
 ## What Steven has decided
 
@@ -20,12 +20,13 @@ Don't change these without asking.
 - **If the maths makes a worse tune, the tune wins.**
 - **His health** is shown in sections. Keep them.
 
-## Design Kit
+## The kits
 
-[Design Kit](https://github.com/stevencasteel/design-kit) is shared design guidance. It lives in `kits/design-kit`, is not part of the game and is never committed.
+[Design Kit](https://github.com/stevencasteel/design-kit) is shared design guidance, and [Agent Kit](https://github.com/stevencasteel/agent-kit) is about several agents working together. They live in `kits/`, are not part of the game and are never committed.
 
-- When a session starts, one agent runs `npm run kit` before anyone reads it, and everybody keeps to that revision until the session ends. If it reports a problem, say so and get on with whatever doesn't need it. Never reset or delete a copy it has left alone.
+- Before each task, one agent runs `npm run kit`, which looks for anything new once a day at the most, and everybody keeps to that revision until the task is done. If it reports a problem, say so and get on with whatever doesn't need it. Never reset or delete a copy it has left alone.
 - For a design review, read this file and [docs/DESIGN.md](docs/DESIGN.md) first, then `kits/design-kit/START.md`. What Steven has decided comes before anything in the kit. A review ends with findings, unless he has asked for changes.
+- When more than one agent is working, start from `kits/agent-kit/START.md`. It gives nobody leave to do anything: this file does.
 
 ## Working on it
 
@@ -44,6 +45,7 @@ Before calling it done, run `npm run build`, and then what fits the change. Thes
 | A road, or how you move   | `npm run qa:roads` (some minutes) and `npm run qa:hands` |
 | Bells or music            | `npm run qa:scales`, and listen with `npm run qa:listen` |
 | A menu, a button, a style | `npm run qa:layout`                                      |
-| How anything looks        | `npm run qa:capture`, and look at the pictures           |
+| How anything looks        | `npm run qa:paint`, then `npm run qa:capture`, and look  |
+| What is kept, or options  | `npm run qa:keep`                                        |
 
 [docs/AI_INSTRUCTIONS.txt](docs/AI_INSTRUCTIONS.txt) has Steven's preferences for commands to paste into a terminal on a Mac.

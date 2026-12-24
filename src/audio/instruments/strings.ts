@@ -21,6 +21,8 @@ interface Pluck {
   level: number;
   /** How long before a finger comes down on it. */
   ring: number;
+  /** The tune you are playing: never stopped to make room for anything else. */
+  keep?: boolean;
   /** How much of it the hall gets. */
   send?: number;
   /** How far out of tune: 1 is not at all. */
@@ -88,7 +90,7 @@ function makeString(ctx: AudioContext, midi: number, { soft: edge, along, ring, 
 
 export function pluck(
   cue: Cue,
-  { midi, at = 0, level, ring, send = 0, bend = 1, touch = "pick", out = cue.strings }: Pluck
+  { midi, at = 0, level, ring, send = 0, bend = 1, touch = "pick", out = cue.strings, keep }: Pluck
 ): AudioBufferSourceNode {
   const { mixer } = cue;
   const t = cue.now + at;
@@ -100,10 +102,10 @@ export function pluck(
   g.gain.setTargetAtTime(0, t + ring, 0.04);
   s.connect(g);
   g.connect(out);
-  if (send > 0) g.connect(mixer.fader(send, mixer.hall));
+  if (send > 0) g.connect(mixer.fader(send, cue.hall));
   s.start(t);
   s.stop(t + ring + 0.2);
-  signIn(mixer, t, t + Math.min(ring + 0.2, s.buffer.duration), level, damper(g.gain, s));
+  signIn(mixer, t, t + Math.min(ring + 0.2, s.buffer.duration), level, keep ? undefined : damper(g.gain, s));
   return s;
 }
 

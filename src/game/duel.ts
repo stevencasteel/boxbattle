@@ -176,7 +176,7 @@ export class Duel {
     clock.slow(0.3, 0.26);
     this.clearShots();
     king.stagger(FIGHT.reel);
-    if (melody.chain >= ward.n) g.speech.mutter("aloft", 25);
+    if (melody.chain >= ward.n && !melody.cameDown) g.speech.mutter("aloft", 25);
     // Something back for your trouble; and all of it, if you are new to this, or have had enough of it already.
     let healed = p.heal();
     while ((!g.fight || g.falls.here >= MERCY_WHOLE) && p.heal()) healed = true;

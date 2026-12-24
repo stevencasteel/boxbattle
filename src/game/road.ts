@@ -6,7 +6,7 @@ import { uncover } from "@/game/story/core";
 import { nextCorner } from "@/game/story/scenes/corner";
 import { asleep, ending } from "@/game/story/scenes/ending";
 import { WORDMARK } from "@/game/story/wordmark";
-import { ON_THE_ROAD, ROAD_AGAIN } from "@/game/story/words";
+import { ON_THE_ROAD, readingTime, ROAD_AGAIN } from "@/game/story/words";
 import { OPEN_FLOOR } from "@/game/world/ground";
 import { FIGHTS } from "@/game/world/fights";
 import type { Lock, RoadPlan, Stream } from "@/game/world/roads/plan";
@@ -25,6 +25,11 @@ export class Road {
   leg = 0;
   /** Slips on this stretch of it. After a couple, it shows you the way. */
   slips = 0;
+  /** Seconds since you got anywhere new, while you are trying to. A long time of that, and it does the same. */
+  idle = 0;
+  /** The most you have had rung on this stretch, and seconds since you last did anything about it. */
+  private most = 0;
+  private rested = 0;
   /** Pieces of him hung along the way down so far, */
   shed = 0;
   /** and what each of them lights. */
@@ -61,10 +66,21 @@ export class Road {
     return Math.max(0, Math.min(1, ((x - 500) * dx + (y - (dy > 0 ? 500 : 880)) * dy) / long));
   }
 
+  /** Would you like to be shown the way? */
+  get lost(): boolean {
+    return this.slips > 1 || this.idle > 40;
+  }
+
   update(): void {
     const { g, plan, side } = this;
     const { player: p, arena, bounds } = g;
     if (g.scene === "road") {
+      const { jump, slash, dash } = g.input.held;
+      this.rested = jump || slash || dash ? 0 : this.rested + DT;
+      // Standing and looking is allowed, and isn't being stuck.
+      if (this.rested < 5) this.idle += DT;
+      const rung = g.melody.lit.length;
+      if (rung > this.most) [this.most, this.idle] = [rung, 0];
       const ahead = (q: { x: number; y: number }) => (q.x - p.x) * plan.dx + (q.y - p.y) * plan.dy;
       const rest = plan.rests[this.leg];
       if (rest && (p.ground?.id === `rest${this.leg}` || ahead(rest) < -240)) this.reach();
@@ -109,12 +125,12 @@ export class Road {
     plan.shed?.slice(0, this.shed).forEach((q, i) => shots.push({ ...point(q.x, q.y, 0, 0, i, "loose"), age: 0.2 }));
   }
 
-  /** A ledge. Breathe. */
-  reach(): void {
+  /** A ledge. Breathe. `again` if you are only being put back on it. */
+  reach(again = false): void {
     const { g, plan } = this;
     const { player: p, arena, backdrop } = g;
     const rest = plan.rests[this.leg];
-    g.falls.here = this.slips = 0;
+    g.falls.here = this.slips = this.idle = this.most = 0;
     // It is possible to go straight past a ledge before it has appeared. You will want it there if you fall.
     const { opens } = plan.locks[this.leg];
     if (opens && !arena.opened.has(opens)) arena.open(opens);
@@ -125,10 +141,13 @@ export class Road {
     backdrop.change(plan.themes[this.leg] ?? backdrop.theme, rest.x, rest.y);
     if (this.lock) g.melody.start(this.lock.ward, plan.mood);
     g.fx.ring(rest.x, rest.y, 20, 200, backdrop.theme.text, 5, 0.5);
+    // What you have reached, you keep.
+    g.tally();
+    if (again) return;
     if (p.heal()) audio.player.heal();
     else audio.story.tick();
     const line = (save.wins ? ROAD_AGAIN : ON_THE_ROAD)[this.side];
-    if (line?.ledge === this.leg) g.speech.say(line.text, 2.3, 38, 88);
+    if (line?.ledge === this.leg) g.speech.say(line.text, readingTime(line.text, 2.3), 38, 88);
   }
 
   /** He falls ahead of you, and comes apart as he goes. */

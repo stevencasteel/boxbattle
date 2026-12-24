@@ -3,8 +3,9 @@ import type { Result } from "@/game/run";
 import { save } from "@/game/save";
 
 export const clock = (s: number): string => {
-  const m = Math.floor(s / 60);
-  return `${m}:${(s - m * 60).toFixed(1).padStart(4, "0")}`;
+  // To the tenth first, or there would be a 0:60.0.
+  const tenths = Math.round(s * 10);
+  return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, "0")}`;
 };
 
 interface Props {
@@ -36,7 +37,7 @@ export function Results({ result: r, under, onAgain, onTitle }: Props) {
         <h1>{clock(r.time)}</h1>
         <p>
           {r.notes} notes. {falls}.
-          {!r.first && (
+          {!r.first && r.best !== null && (
             <>
               <br />
               {r.record ? "Your best yet." : `Your best is ${clock(r.best)}.`}

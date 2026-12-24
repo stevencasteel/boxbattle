@@ -5,7 +5,8 @@ export interface Result {
   time: number;
   deaths: number;
   notes: number;
-  best: number;
+  /** Null if there has never been one to keep. */
+  best: number | null;
   record: boolean;
   first: boolean;
 }
@@ -19,16 +20,18 @@ export class Run {
   notes = 0;
   /** How many of his court have been knocked back into shape. */
   saved = 0;
+  /** Unbreakable has made a difference: an edge that would have gone, or a bell that would have fallen quiet. */
+  spared = false;
 
   /** That was all of it. Write it down. */
   finish(): Result {
     const { time, falls, notes } = this;
-    const record = !save.unbreakable && (save.bestTime === null || time < save.bestTime);
+    const record = !this.spared && (save.bestTime === null || time < save.bestTime);
     const first = save.wins === 0;
     save.wins++;
     if (record) save.bestTime = time;
     save.kept = null;
     persist();
-    return { time, deaths: falls, notes, best: save.bestTime ?? time, record, first };
+    return { time, deaths: falls, notes, best: save.bestTime, record, first };
   }
 }

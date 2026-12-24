@@ -5,7 +5,7 @@ import type { Game } from "@/game/game";
 import { LAYER } from "@/game/king/transformation";
 import { RED } from "@/game/palette";
 import { persist, save } from "@/game/save";
-import { NAME, greeting } from "@/game/story/words";
+import { NAME, greeting, readingTime } from "@/game/story/words";
 import { FLOOR, T } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { rack } from "@/game/world/wards";
@@ -52,7 +52,8 @@ export function* intro(g: Game, x: number, y: number): Script {
   yield* wait(met ? 0.9 : 1.35);
   king.face.gloat = 0.9;
   transformation.clear();
-  g.speech.say(greeting(0), 1.9);
+  const line = greeting(0);
+  g.speech.say(line, readingTime(line, 1.9));
   yield* wait(1.1);
   g.run.notes = 0;
   g.duel.engage(4);

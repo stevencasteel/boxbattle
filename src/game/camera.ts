@@ -29,10 +29,12 @@ export class Camera {
 
   /** Where the window goes on the road, for somebody at `q` who last touched something at `foot`. */
   aim(q: { x: number; y: number }, foot = q.y): { x: number; y: number } {
-    const { dx, dy, long } = this.g.road!.plan;
+    const { leg, plan } = this.g.road!;
+    const { dx, dy, long } = plan;
     let [x, y] = [0, 0];
     if (dx) x = dx > 0 ? Math.max(0, Math.min(long, q.x - 360)) : Math.min(0, Math.max(-long, q.x - 600));
-    if (dy < 0) y = Math.min(0, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
+    // Setting off up, a little higher, or the first ledge and the last bell before it are only half in.
+    if (dy < 0) y = Math.min(leg ? 0 : -40, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
     if (dy > 0) y = Math.max(0, Math.min(long, q.y - 300));
     return { x, y };
   }

@@ -59,6 +59,8 @@ export class Band {
     this.place = this.pass = -1;
     this.cued = null;
     this.last = false;
+    // Always the top of the page, and not one of the last place's.
+    this.section = SCORE[mood].form[0];
     this.turn(SCORE[mood], true);
     if (!this.mixer) return;
     const { ctx, echoTime } = this.mixer;

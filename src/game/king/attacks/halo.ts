@@ -5,13 +5,15 @@ import { audio } from "@/audio/audio";
 import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { springOut, throwLimb, warn, untilGone } from "./common";
+import { hold, springOut, throwLimb, warn, untilGone } from "./common";
 
 /** Half of him steps off and circles. The ring breathes: in is a wall, out is a door. */
 function* halo(k: King): Script {
   const { g, body } = k;
   k.toX = 500;
   k.toY = 470;
+  // On his way to the middle, whoever is in the way.
+  k.setOff();
   body.limbsTo = 0.7;
   // As far out as they will go.
   const round = () => [
@@ -23,7 +25,13 @@ function* halo(k: King): Script {
       w: 42,
     },
   ];
-  yield* warn(k, 1, round, undefined, 0.75);
+  const stop = (_: number, locked: boolean) => {
+    if (!locked) return;
+    k.arrive();
+    hold(k);
+  };
+  yield* warn(k, 1, round, stop, 0.75);
+  k.drifting = true;
   const way = body.spinSpeed < 0 ? -1 : 1;
   const mine: Shot[] = [];
   springOut(k);

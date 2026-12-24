@@ -80,7 +80,7 @@ export interface Step {
 export function play(b: Step): void {
   const { mixer, t: now, four } = b;
   const { layers, tuneGuitar } = mixer;
-  const on = (out: AudioNode, strings = out): Cue => ({ mixer, now, out, strings });
+  const on = (out: AudioNode, strings = out): Cue => ({ mixer, now, out, strings, hall: mixer.bandHall });
   const [pad, bass] = [on(layers.pad), on(layers.bass)];
   guitars(b, on(layers.tap), on(layers.weave));
   if (four) box(on(layers.four), { level: b.calm ? 0.36 : 0.5, at: four.late });

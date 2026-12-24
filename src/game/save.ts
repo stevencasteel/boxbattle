@@ -10,6 +10,8 @@ export interface Kept {
   kind: "fight" | "road" | "bottom";
   /** Which fight, or which side of the square. */
   i: number;
+  /** On a road, how many ledges you had got to. */
+  leg: number;
   time: number;
   falls: number;
   notes: number;
@@ -17,6 +19,8 @@ export interface Kept {
   /** Falls in this fight, which mercy counts, and what he had left. */
   here: number;
   hp: number;
+  /** Unbreakable has made a difference to it, so it sets no times. */
+  spared: boolean;
 }
 
 export interface Save {
@@ -99,9 +103,11 @@ function sound(k: Partial<Kept> | null | undefined): Kept | null {
   const count = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
   const amount = (v: unknown) => Number.isFinite(v) && (v as number) >= 0;
   const { kind, i, time, falls, notes, saved, here, hp } = k;
+  // Neither of these was always written down.
+  const { leg = 0, spared = false } = k;
   if (!kind || !Object.keys(last).includes(kind) || !count(i) || i! > last[kind]) return null;
-  if (![falls, notes, saved, here].every(count) || !amount(time) || !amount(hp)) return null;
-  return { kind, i, time, falls, notes, saved, here, hp } as Kept;
+  if (![falls, notes, saved, here, leg].every(count) || !amount(time) || !amount(hp)) return null;
+  return { kind, i, leg, time, falls, notes, saved, here, hp, spared: !!spared } as Kept;
 }
 
 function load(): Save {
@@ -131,6 +137,23 @@ function load(): Save {
 
 export const save: Save = load();
 
+const parts = (s: Save): Record<string, string | undefined> =>
+  Object.fromEntries(Object.entries(s).map(([k, v]) => [k, JSON.stringify(v)]));
+/** What this tab last read or wrote, part by part. */
+let mine = parts(save);
+
+/** Another tab may have got further. Only if nothing here is still waiting to be written. */
+export function catchUp(): void {
+  try {
+    const disk = JSON.parse(localStorage.getItem(KEY)!) as Partial<Save>;
+    if (disk.edition !== EDITION || JSON.stringify(save.kept) !== mine.kept) return;
+    save.kept = sound(disk.kept);
+    mine.kept = JSON.stringify(save.kept);
+  } catch {
+    // Nothing to catch up with.
+  }
+}
+
 /** The next one of these, and it is remembered that it has been. */
 export function nextOf<T>(key: string, lines: readonly T[]): T {
   const n = Number(save.said[key]) || 0;
@@ -142,7 +165,26 @@ export function nextOf<T>(key: string, lines: readonly T[]): T {
 export function persist(): void {
   chosen ||= save.shake !== untouched;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...save, shake: chosen ? save.shake : undefined }));
+    let disk: Partial<Save> = {};
+    try {
+      disk = (JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {}) as Partial<Save>;
+    } catch {
+      // Unreadable: write it afresh.
+    }
+    // A newer game's save is not ours to write over.
+    if (Number(disk.edition) > EDITION) return;
+    const now = parts(save);
+    const out: Record<string, unknown> = { ...save, shake: chosen ? save.shake : undefined };
+    if (disk.edition === EDITION) {
+      // Only what this tab has changed. The rest stays as whoever wrote last left it.
+      for (const k of Object.keys(now)) if (now[k] === mine[k]) out[k] = disk[k as keyof Save];
+      // Records only ever get better.
+      out.wins = Math.max(save.wins, Number(disk.wins) || 0);
+      const times = [save.bestTime, disk.bestTime].filter((t): t is number => typeof t === "number");
+      out.bestTime = times.length ? Math.min(...times) : null;
+    }
+    localStorage.setItem(KEY, JSON.stringify(out));
+    mine = now;
   } catch {
     // Private mode or a sandboxed iframe: play on without saving.
   }

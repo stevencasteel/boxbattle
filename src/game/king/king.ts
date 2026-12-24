@@ -220,10 +220,13 @@ export class King {
     // Low enough to get at. If he was going round, he drops to the far end of it, and hangs there.
     if (!this.g.shield.exposed || !this.movement.circle(true)) this.toY = manner.sags ? 795 : Math.min(620, Math.max(this.toY, 480));
     if (manner.sags) body.sag();
+    // Seeing stars, he is no danger to anybody.
+    this.setOff();
     for (let t = 0; t < s; t += DT) {
       body.spinSpeed *= 0.965;
       yield;
     }
+    this.arrive();
   }
 
   /** A whole section of him gone, from this side. As big as he can be, and then he isn't there to be hit. */

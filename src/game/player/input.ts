@@ -133,6 +133,11 @@ export class Input {
     }
   }
 
+  /** Nothing could be done about it this tick, so a press that is waiting gets no older. */
+  keep(a: Action): void {
+    if (this.buffer[a] > 0) this.buffer[a] = Math.min(PLAYER.buffer, this.buffer[a] + DT);
+  }
+
   /** True once per press, up to a few frames late. */
   take(a: Action): boolean {
     if (this.buffer[a] <= 0) return false;

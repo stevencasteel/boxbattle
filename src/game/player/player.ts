@@ -144,6 +144,8 @@ export class Player extends Body {
     else if (this.stun > 0) this.reel(dt);
     else if (this.dashing) {
       this.dash.update(dt);
+      // A jump asked for on the way waits for the end of it. A dash is longer than a press would last.
+      this.g.input.keep("jump");
       this.blade.use();
       this.travel(dt);
     } else this.run(dt);
@@ -379,9 +381,10 @@ export class Player extends Body {
     const dx = fromX - this.x;
     g.melody.land();
     g.melody.stumble();
-    if (!save.unbreakable && !g.road) {
+    if (!g.road) {
       const i = facing(dx, fromY - this.y).find((e) => this.edges[e]);
-      if (i !== undefined) this.edges[i] = false;
+      if (save.unbreakable) g.run.spared = true;
+      else if (i !== undefined) this.edges[i] = false;
     }
     this.vx = 420 * (dx === 0 ? -this.face : -Math.sign(dx));
     this.vy = -470;

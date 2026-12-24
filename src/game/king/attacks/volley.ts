@@ -4,7 +4,7 @@ import { audio } from "@/audio/audio";
 import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { throwLimb, throwPath, towardPlayer, warn, untilGone } from "./common";
+import { hold, throwLimb, throwPath, towardPlayer, warn, untilGone } from "./common";
 
 /** One at a time, each at you, on the beat. Anyone who can count can send them all back. */
 function* volley(k: King, count: number): Script {
@@ -22,13 +22,15 @@ function* volley(k: King, count: number): Script {
         far = clamp(Math.hypot(g.player.y - k.y, g.player.x - k.x) + 60, 330, 720);
         return [throwPath(k, a, far)];
       },
-      (t) => {
+      (t, locked) => {
+        if (locked) hold(k);
         body.stretchAxis = a;
         body.stretchTo = -0.2 * t;
       },
       0.55
     );
     const i = body.limbToward(a);
+    k.drifting = true;
     if (i < 0) break;
     mine.push(throwLimb(k, i, a, (far - k.r * 0.8) * 3.05, "out"));
     body.stretchTo = null;

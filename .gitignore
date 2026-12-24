@@ -33,5 +33,6 @@ node_modules/
 .DS_Store
 shots/
 
-# Shared design guidance, fetched by `npm run kit`
+# Shared guidance, fetched by `npm run kit`
 /kits/design-kit/
+/kits/agent-kit/

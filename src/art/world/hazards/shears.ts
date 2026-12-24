@@ -55,7 +55,7 @@ export function shears(ctx: Ctx, g: Game, s: Shears): void {
     ctx.setLineDash([]);
   }
   const shake = s.warn ? Math.sin(g.time * 90) * 0.012 * (0.4 + s.warn) : 0;
-  const tone = (c: RGB) => mix(mix(c, AMBER, s.warn * 0.4), BONE, clamp(s.kick * 2 - 1.2));
+  const tone = (c: RGB) => mix(c, BONE, clamp(s.kick * 2 - 1.2));
   // Whichever is on top, or to the left, has the light on it.
   const lower = Math.cos(a) - Math.sin(a) > 0 ? 1 : -1;
   for (const shadow of [true, false]) {

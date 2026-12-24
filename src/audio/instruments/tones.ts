@@ -42,7 +42,7 @@ export function envelope(cue: Cue, { level, attack, decay, at = 0, out = cue.out
   g.gain.linearRampToValueAtTime(level, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
   g.connect(out);
-  if (hall) g.connect(cue.mixer.hall);
+  if (hall) g.connect(cue.hall);
   return g;
 }
 

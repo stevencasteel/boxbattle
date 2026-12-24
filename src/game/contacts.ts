@@ -18,6 +18,8 @@ export function contacts(g: Game): void {
   for (const f of g.court.minions) if (stings(f, p.x, p.y, h) && p.hurt(f.x, f.y)) return;
   for (const s of g.shots) {
     // Yours, or not down yet, or stuck fast.
+    // Drawn from under him before it is anywhere. You are shown it first.
+    if (s.kind === "wave" && s.age < 0.1) continue;
     if (s.mode === "struck" || s.mode === "hang" || s.mode === "stuck") continue;
     if (!inBox(s.x, s.y, s.r * 0.75, box) || !p.hurt(s.x, s.y)) continue;
     // His points go on their way; they are still his.

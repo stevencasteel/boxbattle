@@ -15,6 +15,16 @@ import { LEFT } from "./wards";
 export const drumIn = (g: Game, b: Box): Slab | undefined =>
   g.arena.slabs.find((s) => s.hits > 0 && overlap(b, { x0: s.x, y0: s.y, x1: s.x + s.w, y1: s.y + s.h }));
 
+/** Struck by somebody standing on it. It moves, and that is all. */
+export function shudder(g: Game): void {
+  const { ground, x } = g.player;
+  const s = g.arena.slabs.find((q) => q.hits > 0 && q === ground);
+  if (!s) return;
+  s.dipV += 130;
+  g.fx.burst(x, s.y, 4, g.backdrop.theme.slab, 260, -Math.PI / 2, 1.2);
+  audio.player.land(0.6);
+}
+
 /** A floor that will not take much more of this. */
 export function crack(g: Game, s: Slab): void {
   const { player: p, fx, arena, cam, clock } = g;

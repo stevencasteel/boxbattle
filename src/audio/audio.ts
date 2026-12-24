@@ -66,6 +66,25 @@ export const audio = {
     openMixer()?.setVolumes(sound, music);
   },
 
+  /** One note, as loud as that slider has just been put. By itself, because while you choose, everything else is stopped. */
+  sample(level: number): void {
+    if (level <= 0) return;
+    const ctx = new AudioContext();
+    const out = ctx.createGain();
+    out.connect(ctx.destination);
+    out.gain.setValueAtTime(0, ctx.currentTime);
+    out.gain.linearRampToValueAtTime(0.25 * level, ctx.currentTime + 0.004);
+    out.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.9);
+    [523.25, 1046.5].forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = freq;
+      o.connect(out);
+      o.start();
+      o.stop(ctx.currentTime + 0.95);
+      if (i) o.onended = () => void ctx.close();
+    });
+  },
+
   band,
   bells,
   bowstrings,

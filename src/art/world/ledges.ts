@@ -7,6 +7,7 @@ import { isDay } from "@/art/scenery/tones";
 import { hash } from "@/engine/noise";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
+import type { Pt } from "@/game/world/hazards/hazard";
 import type { Slab } from "@/game/world/ground";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
@@ -276,15 +277,35 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
     ring(ctx, g, lock.at.x, lock.at.y, lock.ward, 42);
 }
 
+/** Further than this is more than one bounce. */
+const HOP = 330;
+
+/** Between two things that are too far apart there are shears to come down on the back of, or it is the near end of a ledge you want. */
+function across(g: Game, stops: Pt[]): Pt[] {
+  const { plan, leg } = g.road!;
+  const rest = plan.rests[leg];
+  return stops.flatMap((b, i) => {
+    const a = stops[i - 1];
+    if (!a || !plan.dx || Math.hypot(b.x - a.x, b.y - a.y) <= HOP) return [b];
+    const back = g.hazards.ofKind("shears").find((s) => s.at.x > a.x && s.tip(0)[0] < b.x);
+    if (back) {
+      // Whichever blade is on top, about two thirds of the way along it, wherever it is by now.
+      const [x, y] = [-1, 1].map((k) => back.tip(k)).reduce((p, q) => (q[1] < p[1] ? q : p));
+      return [{ x: lerp(back.at.x, x, 0.65), y: lerp(back.at.y, y, 0.65) }, b];
+    }
+    return [rest && b.x === rest.x ? { x: rest.x - plan.dx * (rest.w / 2 - 50), y: rest.y } : b];
+  });
+}
+
 /** Stuck? This is the way: your own arc from one thing to the next, in your colour. */
 export function trail(ctx: Ctx, g: Game, v: View): void {
   const { plan, leg } = g.road!;
   if (plan.dy > 0) return trailDown(ctx, g, v);
-  const stops = way(plan, leg);
+  const stops = across(g, way(plan, leg));
   ctx.fillStyle = css(g.backdrop.theme.lit, 0.5);
   for (let i = 1; i < stops.length; i++) {
     const [a, b] = [stops[i - 1], stops[i]];
-    if (Math.hypot(b.x - a.x, b.y - a.y) > 330 || !seen(v, Math.min(a.x, b.x), b.y - 200, Math.abs(b.x - a.x), 400)) continue;
+    if (Math.hypot(b.x - a.x, b.y - a.y) > HOP || !seen(v, Math.min(a.x, b.x), b.y - 200, Math.abs(b.x - a.x), 400)) continue;
     const rise = Math.max(40, 120 - Math.max(0, a.y - b.y) / 2);
     for (let k = 1; k < 9; k++) {
       const t = k / 9;

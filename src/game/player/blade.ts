@@ -3,6 +3,7 @@ import type { Box } from "@/engine/shapes";
 import { anythingIn, strike } from "@/game/bells/strike";
 import type { Game } from "@/game/game";
 import { PLAYER } from "@/game/tuning";
+import { shudder } from "@/game/world/breaking";
 import type { Player } from "./player";
 
 export type Dir = "side" | "up" | "down";
@@ -10,6 +11,8 @@ export type Dir = "side" | "up" | "down";
 /** One swing of it, `t` seconds in. */
 export interface Swing {
   dir: Dir;
+  /** Down was held, whichever way it went. */
+  down: boolean;
   face: number;
   t: number;
   /** It has met something. One swing meets one thing. */
@@ -50,14 +53,19 @@ export class Blade {
     if (this.cooldown <= 0 && this.g.input.take("slash")) {
       const dir = this.aim();
       this.flip = !this.flip;
-      this.swing = { dir, face: this.p.face, t: 0, hit: false, flip: this.flip };
+      const { down } = this.g.input.held;
+      this.swing = { dir, down, face: this.p.face, t: 0, hit: false, flip: this.flip };
       this.cooldown = PLAYER.swingCooldown;
       if (dir === "side") this.p.pose.squash(1.2, 0.86);
       else this.p.pose.squash(0.86, 1.2);
       audio.player.swing();
     }
     const { swing } = this;
-    if (swing && !swing.hit && swing.t <= PLAYER.swingTime) swing.hit = strike(this.g, this.reach(swing.dir, swing.face), swing.dir);
+    if (swing && !swing.hit && swing.t <= PLAYER.swingTime) {
+      swing.hit = strike(this.g, this.reach(swing.dir, swing.face), swing.dir);
+      // Down, at the floor you are standing on: one that can be broken gives a little, and wants it from higher up.
+      if (!swing.hit && !swing.t && swing.down) shudder(this.g);
+    }
   }
 
   /**

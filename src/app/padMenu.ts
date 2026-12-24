@@ -16,7 +16,10 @@ const AGAIN = 120;
 const SETTLE = 150;
 const SETTLE_RESULTS = 600;
 
-const shown = (el: Element | null): el is HTMLElement => !!el?.checkVisibility({ visibilityProperty: true });
+// Safari only learnt to say so in 17.4.
+const shown = (el: Element | null): el is HTMLElement =>
+  !!el &&
+  (el.checkVisibility?.({ visibilityProperty: true }) ?? (el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"));
 const all = (root: ParentNode, q: string) => [...root.querySelectorAll<HTMLElement>(q)].filter(shown);
 const find = (q: string) => document.querySelector<HTMLElement>(q);
 
@@ -54,7 +57,9 @@ export function padMenu(game: Game): () => void {
   const walk = (items: HTMLElement[], by: 1 | -1, sheet: Element | null) => {
     const at = items.indexOf(document.activeElement as HTMLElement);
     // It stops at both ends, as the keys do. What is written past the last button can still be read.
-    const to = at < 0 ? (items.find((i) => i.matches(".ticket")) ?? items[0]) : items[at + by];
+    // Off the bottom of a sheet of settings is the first of them, as the keys have it. Never off the top.
+    const round = by > 0 ? sheet?.querySelector<HTMLElement>(".settings input") : null;
+    const to = at < 0 ? (items.find((i) => i.matches(".ticket")) ?? items[0]) : (items[at + by] ?? round);
     if (to) focus(to);
     else sheet?.scrollBy({ top: by * 60 });
   };

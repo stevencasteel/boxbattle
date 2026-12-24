@@ -241,7 +241,8 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   const { player: p } = g;
   const s = p.blade.swing;
   if (!s) return;
-  const t = clamp((s.t + alpha / 60) / 0.17);
+  // Held still by a blow, it is held where it can be seen, and not where it sets off.
+  const t = Math.max(s.hit ? 0.3 : 0, clamp((s.t + alpha / 60) / 0.17));
   if (t >= 1) return;
   const base = s.dir === "up" ? -Math.PI / 2 : s.dir === "down" ? Math.PI / 2 : s.face > 0 ? 0 : Math.PI;
   const way = s.flip ? 1 : -1;

@@ -12,6 +12,8 @@ export interface Cue {
   out: AudioNode;
   /** Where it goes if it comes from a string. */
   strings: AudioNode;
+  /** The way into the stone hall, which is turned down along with whoever is playing. */
+  hall: AudioNode;
 }
 
 /** As many sounds as there may be at one time. */

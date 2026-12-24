@@ -10,6 +10,9 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
   const back = useRef<HTMLButtonElement>(null);
   const [, redraw] = useState(0);
   const [asking, setAsking] = useState<Action | null>(null);
+  /** Starting over has been pressed once, and when. */
+  const [armed, setArmed] = useState(false);
+  const armedAt = useRef(0);
   const change = (fn: () => void) => {
     fn();
     persist();
@@ -66,6 +69,9 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
         value={save[key]}
         style={{ "--v": save[key] } as React.CSSProperties}
         onChange={(e) => change(() => (save[key] = Number(e.target.value)))}
+        // How loud that is, once it is let go of.
+        onPointerUp={() => audio.sample(save[key])}
+        onKeyUp={(e) => /^Arrow(Left|Right)$/.test(e.key) && audio.sample(save[key])}
       />
     </label>
   );
@@ -93,11 +99,19 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
           <button
             className="line quit"
             onClick={() => {
+              // It can't be undone, so it takes two, and two by accident come closer together than that.
+              if (!armed) {
+                armedAt.current = performance.now();
+                return setArmed(true);
+              }
+              if (performance.now() - armedAt.current < 500) return;
               change(() => (save.kept = null));
               back.current?.focus();
             }}
+            onBlur={() => setArmed(false)}
+            onKeyDown={(e) => e.repeat && e.preventDefault()}
           >
-            <span>Start over</span>
+            <span>{armed ? "Start over?" : "Start over"}</span>
           </button>
         )}
         <div className="settings">

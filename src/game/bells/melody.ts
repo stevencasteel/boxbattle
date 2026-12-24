@@ -20,6 +20,8 @@ export class Melody {
   lit: number[] = [];
   /** Strikes since the player last stood on something. */
   chain = 0;
+  /** You have stood on something since the first bell of this lot. */
+  cameDown = false;
   /** Seconds a finished tune goes on shining, when it was only for its own sake. */
   blaze = 0;
   /** How much of its light the last bell has lost to your standing about, 0 to 1. It gets it back in the air. */
@@ -98,6 +100,7 @@ export class Melody {
       scene === "fight" ? exposed : scene === "road" ? road!.unlocked : scene !== "title" && scene !== "home" && scene !== "done";
     const i = spent ? -1 : (marks.find((k) => !this.lit.includes(k)) ?? -1);
     if (i < 0) return -1;
+    if (!this.spare) this.cameDown = false;
     this.lit.push(i);
     this.drain = 0;
     instruments.play(i);
@@ -155,6 +158,7 @@ export class Melody {
 
   /** Both feet on the ground. The song stops. */
   land(): void {
+    this.cameDown = true;
     if (this.chain === 0) return;
     const { king, scene } = this.g;
     king.movement.forget();
@@ -215,7 +219,9 @@ export class Melody {
     const { breaking, exposed } = this.g.shield;
     const { hush } = this;
     const spare = this.spare && !exposed && !breaking && !solids.hypercube.heavy;
-    if (!hush || !spare || !player.ground) {
+    // Never falling, you would never be let off this. Whoever can't be broken is let off it from the start.
+    if (hush && spare && player.ground && save.unbreakable) this.g.run.spared = true;
+    if (!hush || save.unbreakable || !spare || !player.ground) {
       this.drain = spare ? Math.max(0, this.drain - DT * 3) : 0;
       if (!this.drain) this.ebbing = false;
       return;

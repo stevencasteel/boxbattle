@@ -83,7 +83,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   saws(ctx, g, view, alpha);
   hazards(ctx, g, view);
   bells(ctx, g, view);
-  if (g.road && g.road.slips > 1) trail(ctx, g, view);
+  if (g.road?.lost) trail(ctx, g, view);
   solids(ctx, g, alpha);
   minions(ctx, g, alpha);
   // His shots come out from under him.

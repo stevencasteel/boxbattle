@@ -2,7 +2,7 @@ import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
-import { LISTENS } from "@/game/story/words";
+import { LISTENS, readingTime } from "@/game/story/words";
 import { FIGHTS } from "@/game/world/fights";
 import { rack } from "@/game/world/wards";
 
@@ -18,7 +18,8 @@ export function* reel(g: Game): Script {
   king.body.sizeTo = 0.8;
   yield* wait(0.5);
   king.face.awe = 1.3;
-  g.speech.say(LISTENS[g.fight - 1], 1.9, 56, 215);
+  const line = LISTENS[g.fight - 1];
+  g.speech.say(line, readingTime(line, 1.9), 56, 215);
   yield* wait(1);
 }
 
