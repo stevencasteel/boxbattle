@@ -159,6 +159,7 @@ export class Duel {
     // Any that were still answering go with it.
     melody.lit.forEach((i) => this.shed(i));
     shield.breach();
+    p.pose.cheer();
     audio.shield.shatter();
     melody.updateBand();
     instruments.flash();

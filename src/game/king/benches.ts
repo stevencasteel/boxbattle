@@ -44,7 +44,8 @@ const UP: readonly Bench[] = [
 ];
 
 const RIGHT: readonly Bench[] = [
-  { x: 1390, y: 372, job: "peel", way: -1 },
+  // The first is in sight as you set off, as it is going up: somewhere to be going.
+  { x: 860, y: 372, job: "peel", way: -1 },
   { x: 2330, y: 372, job: "peel", way: -1 },
   { x: 3440, y: 372, job: "cut", way: -1 },
   { x: 4196, y: 384, job: "cut", way: -1 },

@@ -5,19 +5,58 @@ import { clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import type { Player } from "@/game/player/player";
+import { PLAYER } from "@/game/tuning";
 
 /** You: the square and its four edges, its eyes, and the blade. The square and the eyes are shared with everybody else who is one. */
 
 /** Two upright marks. You have them, and so did he. */
-export function eyes(ctx: Ctx, x: number, y: number, s: number, lookX: number, lookY: number, open: number, color: RGB): void {
-  const h = Math.max(2.6, 12 * open) * s;
-  const w = (open < 0.3 ? 7.5 : 5.2) * s;
+export function eyes(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  s: number,
+  lookX: number,
+  lookY: number,
+  open: number,
+  color: RGB,
+  feel?: { size: number; lid: number; slant: number }
+): void {
+  const { size, lid, slant } = feel ?? { size: 1, lid: 0, slant: 0 };
+  const h = Math.max(2.6, 12 * open * size) * s;
+  // Nearly shut, they are wider than they are tall.
+  const w = (open < 0.3 ? 7.5 : (5.2 + 2.2 * lid) * (0.35 + 0.65 * size)) * s;
   ctx.fillStyle = css(color);
   for (const d of [-1, 1]) {
     // The far eye tucks in as the head turns.
     const ex = x + (d * (6.6 - Math.abs(lookX) * 0.9) + lookX * 6) * s;
-    ctx.fillRect(ex - w / 2, y + (lookY * 5.5 - 1.5) * s - h / 2, w, h);
+    const ey = y + (lookY * 5.5 - 1.5) * s;
+    if (!lid && !slant) {
+      ctx.fillRect(ex - w / 2, ey - h / 2, w, h);
+      continue;
+    }
+    // Cut across the top. The inside corner comes down when it means it, and the outside one when it is worried.
+    const top = ey - h / 2 + Math.min(h - 2.6 * s, h * lid);
+    const [inner, outer] = [Math.max(0, slant), Math.max(0, -slant)].map((k) => Math.min(top + 4.6 * s * k, ey + h / 2 - 1.6 * s));
+    ctx.beginPath();
+    ctx.moveTo(ex - (d * w) / 2, inner);
+    ctx.lineTo(ex + (d * w) / 2, outer);
+    ctx.lineTo(ex + (d * w) / 2, ey + h / 2);
+    ctx.lineTo(ex - (d * w) / 2, ey + h / 2);
+    ctx.fill();
   }
+}
+
+/** Pleased with itself: two small arches. */
+function pleased(ctx: Ctx, x: number, y: number): void {
+  ctx.strokeStyle = css(INK);
+  ctx.lineWidth = 3.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const d of [-1, 1]) {
+    ctx.moveTo(x + d * 7 - 4, y + 2);
+    ctx.quadraticCurveTo(x + d * 7, y - 7, x + d * 7 + 4, y + 2);
+  }
+  ctx.stroke();
 }
 
 /** Screwed up tight: the outer ends of them pulled in towards the middle. */
@@ -192,7 +231,8 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   const [x, y] = [lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha)];
   // Hurt: blink, but never vanish.
   const biting = g.scene === "fight" || g.scene === "road";
-  const dim = p.invuln > 0 && p.invuln < 90 && biting && Math.floor(p.invuln * 14) % 2 === 0;
+  // Counted from the blow, so that it starts whole: the first of it is held still for you to see.
+  const dim = p.invuln > 0 && p.invuln < 90 && biting && Math.floor(Math.abs(PLAYER.invulnerable - p.invuln) * 14) % 2 === 1;
   // Down to the last edge, it cannot quite keep still.
   const shiver = p.edgeCount === 1 && biting ? Math.sin(g.time * 70) * 0.9 : 0;
   halo(ctx, p.x, p.y, 96, th.player, 0.2);
@@ -222,7 +262,8 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40, bend);
   const [ex, ey] = [-pose.curlX * 0.35, -pose.curlY * 0.35];
   if (pose.wince > 0) squeezed(ctx, ex, ey);
-  else eyes(ctx, ex, ey, 1, pose.lookX, pose.lookY, pose.open, INK);
+  else if (pose.glad > 0) pleased(ctx, ex + pose.lookX * 4, ey + pose.lookY * 3);
+  else eyes(ctx, ex, ey, 1, pose.lookX, pose.lookY, pose.open, INK, pose.feeling);
   ctx.restore();
 }
 
@@ -231,6 +272,7 @@ function posed(ctx: Ctx, { pose, ground }: Player, x: number, y: number): void {
   const feet = ground ? 20 : 0;
   ctx.translate(x, y + feet - pose.bob);
   ctx.rotate(pose.lean);
+  ctx.transform(1, 0, -pose.twist, 1, 0, 0);
   ctx.scale(pose.sx, pose.sy);
   ctx.translate(0, -feet);
   ctx.rotate(pose.roll);

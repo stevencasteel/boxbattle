@@ -33,8 +33,7 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 
 ## Showing it to people
 
-- [ ] A new trailer. The one in `raw_assets/branding` is of the game before it was rebuilt.
-- [ ] Look over the itch.io page: its pictures and description may be of the old game too.
+- [ ] Put the new trailer, cover, screenshots and description on the itch.io page. The ones in `raw_assets/branding` are of the game before it was rebuilt.
 
 ## Steam, later
 

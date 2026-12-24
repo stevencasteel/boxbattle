@@ -195,10 +195,12 @@ export class King {
 
   // --- what is done to him ----------------------------------------------------------------------------------
 
-  /** Hit, from this way. */
-  struck(dx: number, dy: number, damage: number): void {
-    this.flash = 0.07;
-    this.face.wince(0.16);
+  /** Hit, from this way. Not `felt` is off his shield: it moves him, and that is all. */
+  struck(dx: number, dy: number, damage: number, felt = true): void {
+    if (felt) {
+      this.flash = 0.07;
+      this.face.wince(0.16);
+    }
     this.body.struck(dx, dy, damage);
     if (!this.drifting) return;
     this.vx += dx * 90 * this.manner.flinch;

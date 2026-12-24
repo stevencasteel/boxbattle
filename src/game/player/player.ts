@@ -238,10 +238,11 @@ export class Player extends Body {
     if (this.airT < 0.06) return;
     const { g } = this;
     const hard = Math.min(1, speed / 700);
-    this.pose.land(hard, speed);
+    this.pose.land(hard);
     if (hard > 0.4) for (const d of [-1, 1]) g.wind.push(this.x + d * 50, this.y, d * 420 * hard, -120 * hard, 130);
     if (!solid) this.ground!.dipV += 40 + 160 * hard;
-    if (hard > 0.25) g.dust(this.x, this.y + 20, 3 + Math.round(hard * 5));
+    // Out from under both sides of it, and not up over its face.
+    if (hard > 0.25) for (const d of [-1, 1]) g.dust(this.x + d * 22, this.y + 20, 2 + Math.round(hard * 2));
     audio.player.land(hard);
   }
 
@@ -394,7 +395,9 @@ export class Player extends Body {
     this.invuln = P.invulnerable;
     this.blade.swing = null;
     this.pose.hurt();
-    g.fx.burst(this.x, this.y, 12, g.backdrop.theme.playerEdge, 460);
+    // Out of the edge that was hit, and not across your face: that is the picture the world holds still on.
+    const at = Math.atan2(fromY - this.y, dx);
+    g.fx.burst(this.x + Math.cos(at) * 28, this.y + Math.sin(at) * 28, 12, g.backdrop.theme.playerEdge, 460, at, 1.3);
     g.fx.shake(12);
     g.clock.freeze(0.11);
     audio.player.hurt();
@@ -409,6 +412,7 @@ export class Player extends Body {
     this.edges[i] = true;
     this.mend[i] = 0;
     this.pose.squash(1.3, 1.3);
+    this.pose.cheer();
     return true;
   }
 

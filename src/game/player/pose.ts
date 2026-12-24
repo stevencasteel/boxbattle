@@ -1,6 +1,7 @@
 import { TAU, clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { PLAYER } from "@/game/tuning";
+import { Feeling } from "./feeling";
 import type { Player } from "./player";
 
 /**
@@ -14,6 +15,14 @@ export class Pose {
   private svx = 0;
   private svy = 0;
   lean = 0;
+  /** How far the top of it has gone sideways over its feet, and how fast. */
+  twist = 0;
+  private twistV = 0;
+  /** Which way it was facing. */
+  private faced = 1;
+  /** How far it has come down so far, and seconds left of getting over the last time. */
+  private drop = 0;
+  private heavy = 0;
   /** How much of a somersault is still to come, in radians, and which way it turns. */
   roll = 0;
   private rollWay = 0;
@@ -36,8 +45,10 @@ export class Pose {
   lookY = 0;
   /** 0 shut, 1 open, more when frightened. */
   open = 1;
-  /** Seconds left of having them screwed up. */
+  /** Seconds left of having them screwed up; and of being pleased. */
   wince = 0;
+  glad = 0;
+  readonly feeling: Feeling;
   /** Seconds to the next blink. */
   private blink = 2;
   /** Seconds left of having them shut; and of being astonished. */
@@ -53,12 +64,16 @@ export class Pose {
   constructor(
     private readonly g: Game,
     private readonly p: Player
-  ) {}
+  ) {
+    this.feeling = new Feeling(g, p);
+  }
 
   reset(): void {
     this.squash(1, 1);
     this.lean = this.roll = this.bob = 0;
-    this.shut = this.idle = this.wide = this.wince = 0;
+    this.shut = this.idle = this.wide = this.wince = this.glad = 0;
+    this.twist = this.twistV = this.drop = this.heavy = 0;
+    this.feeling.clear();
     this.curlX = this.curlY = this.ear = this.earV = this.curlVx = this.curlVy = 0;
   }
 
@@ -88,17 +103,31 @@ export class Pose {
     this.wide = 0.5;
   }
 
+  /** That went well. */
+  cheer(): void {
+    this.glad = 0.55;
+  }
+
   hurt(): void {
+    this.glad = 0;
     this.squash(1.4, 0.62);
     this.wince = 0.34;
     this.shut = 0.45;
     this.roll = 0;
   }
 
-  /** Down on something, this hard: 0 to 1. */
-  land(hard: number, speed: number): void {
-    this.squash(1 + 0.42 * hard, 1 - 0.38 * hard);
-    if (speed > 800) this.wince = 0.13;
+  /**
+   * Down on something, this hard: 0 to 1. Everything falls equally fast before long, so how flat it goes is by how far
+   * it has come: hardly at all off a step, a little after a jump, and a good deal from the top of the room.
+   */
+  land(hard: number): void {
+    const far = clamp(this.drop / 460) ** 0.7;
+    const wide = 1 + 0.06 * hard + 0.31 * far;
+    // As much of it as there was before.
+    this.squash(wide, 1 / wide ** 0.92);
+    this.heavy = 0.03 + 0.13 * far;
+    if (this.drop > 300) this.wince = 0.16;
+    this.twistV += this.p.vx * 0.0035 * hard;
     this.earV -= 14 * hard;
     this.curlVy += 170 * hard;
   }
@@ -115,7 +144,10 @@ export class Pose {
     const { p } = this;
     const pace = Math.min(1, Math.abs(p.vx) / PLAYER.speed);
     this.idle = pace > 0.1 || !p.ground || p.blade.swing ? 0 : this.idle + dt;
+    this.drop = p.ground || p.vy <= 0 ? 0 : this.drop + p.vy * dt;
+    this.feeling.update(dt, this.idle);
     this.stretch(dt);
+    this.sway(dt, pace);
     this.balance(dt, this.step(dt, pace));
     if (this.roll) {
       this.roll += this.rollWay * 17 * dt;
@@ -136,12 +168,33 @@ export class Pose {
       [wide, tall] = [1 - 0.13 * k, 1 + 0.15 * k];
     } else if (this.idle > 0) {
       const breath = Math.sin(this.idle * 2.7) * 0.022;
-      [wide, tall] = [1 - breath, 1 + breath];
+      const { up, down } = this.g.input.held;
+      // Down, it makes itself small; up, it stands on its toes; and frightened, it shrinks a little.
+      const crouch = down ? 0.13 : up ? -0.05 : this.feeling.mood === "afraid" ? 0.06 : 0;
+      [wide, tall] = [1 - breath + crouch * 0.8, 1 + breath - crouch];
     }
-    this.svx += ((wide - this.sx) * 360 - this.svx * 16) * dt;
-    this.svy += ((tall - this.sy) * 360 - this.svy * 16) * dt;
+    // From high up it stays down for a moment, and then gets up.
+    this.heavy = Math.max(0, this.heavy - dt);
+    const [stiff, drag] = this.heavy > 0 ? [90, 18] : [300, 17];
+    this.svx += ((wide - this.sx) * stiff - this.svx * drag) * dt;
+    this.svy += ((tall - this.sy) * stiff - this.svy * drag) * dt;
     this.sx = Math.max(0.5, this.sx + this.svx * dt);
     this.sy = Math.max(0.5, this.sy + this.svy * dt);
+  }
+
+  /** The top of it goes after its eyes, away from what frightens it, and round a little late when it turns. */
+  private sway(dt: number, pace: number): void {
+    const { p, feeling } = this;
+    let want = this.lookX * 0.045 * (1 - pace);
+    if (feeling.danger) want = -Math.sign(feeling.danger.x - p.x) * 0.11;
+    if (p.face !== this.faced) {
+      this.faced = p.face;
+      this.twistV -= p.face * 1.5;
+      // Turning over, for a moment it is thinner.
+      if (p.ground) this.svx -= 2.4;
+    }
+    this.twistV += ((want - this.twist) * 210 - this.twistV * 15) * dt;
+    this.twist = clamp(this.twist + this.twistV * dt, -0.22, 0.22);
   }
 
   /** A square runs in little hops, corner to corner. Returns how far this one tips it. */
@@ -168,12 +221,22 @@ export class Pose {
     const { g, p } = this;
     const ax = p.stunned ? 0 : g.input.x;
     let want = 0;
-    if (p.ground) want = ax * p.vx < -40 ? -Math.sign(p.vx) * 0.24 : p.vx * 0.00034 + tip;
-    else if (!p.onWall) want = clamp(p.vx * 0.0005, -0.2, 0.2);
+    if (p.ground) {
+      want = ax * p.vx < -40 ? -Math.sign(p.vx) * 0.24 : p.vx * 0.00034 + tip;
+      // Its head on one side; and right at the end of a ledge it isn't sure about this.
+      if (this.idle > 0) want += this.feeling.tilt * (Math.sign(this.lookX) || 1) + this.brink * (0.05 + 0.035 * Math.sin(this.idle * 7));
+    } else if (!p.onWall) want = clamp(p.vx * 0.0005, -0.2, 0.2);
     this.lean += (want - this.lean) * Math.min(1, 16 * dt);
     if (p.ground && ax * p.vx < -80 && Math.random() < 0.4) g.dust(p.x + Math.sign(p.vx) * 16, p.y + 20, 1);
     if (p.onWall && p.vy > 40 && Math.random() < 0.2)
       g.fx.burst(p.x + p.onWall * 20, p.y - 14, 1, g.backdrop.theme.slab, 90, -Math.PI / 2, 0.6, 300);
+  }
+
+  /** Standing with nothing under one side of it: which side, or 0. */
+  private get brink(): number {
+    const { ground, x } = this.p;
+    if (!ground || ground.solid) return 0;
+    return x > ground.x + ground.w - 9 ? 1 : x < ground.x + 9 ? -1 : 0;
   }
 
   /** What a sheet of card does about being moved: bends, shows its edge, and lifts at one corner. */
@@ -196,9 +259,10 @@ export class Pose {
     this.ear = clamp(this.ear + this.earV * dt, 0, 1.1);
   }
 
-  /** At what it is doing, or, given a moment, at him. */
+  /** At what it is doing, at whatever is coming, or, given a moment, at him. */
   private look(dt: number): void {
     const { g, p } = this;
+    const { feeling } = this;
     const { swing } = p.blade;
     this.glancing = Math.max(0, this.glancing - dt);
     let [x, y] = [p.face * 0.75, clamp(p.vy / 420, -1, 1) * 0.9];
@@ -206,10 +270,16 @@ export class Pose {
     else {
       if (p.onWall) x = -p.onWall;
       if (swing) [x, y] = swing.dir === "side" ? [p.face, 0] : [p.face * 0.4, swing.dir === "up" ? -1 : 1];
-      const at = g.gaze ?? (this.idle > 0.5 ? g.focus : null);
+      const { up, down } = g.input.held;
+      const free = !swing && !p.dashing;
+      const at = g.gaze ?? (free ? feeling.mind(this.idle) : null);
       if (at) {
         const d = Math.hypot(at.x - p.x, at.y - p.y) || 1;
         [x, y] = [(at.x - p.x) / d, (at.y - p.y) / d];
+      }
+      if (this.idle > 0 && !g.gaze && !feeling.danger) {
+        if (this.brink) [x, y] = [this.brink * 0.6, 1];
+        if (up || down) y = down ? 1 : -1;
       }
     }
     this.lookX += (x - this.lookX) * Math.min(1, 20 * dt);
@@ -224,9 +294,10 @@ export class Pose {
     this.shut = Math.max(0, this.shut - dt);
     this.wide = Math.max(0, this.wide - dt);
     this.wince = Math.max(0, this.wince - dt);
+    this.glad = Math.max(0, this.glad - dt);
     let open = 1;
     if (p.edgeCount === 1 || (p.vy > 620 && !p.ground)) open = 1.25;
-    if (swing && swing.t < 0.14) open = 0.55;
+    if (swing && swing.t < 0.14) open = 0.72;
     if (this.shut > 0 || this.blink < 0) open = 0.12;
     if (this.wide > 0) open = 1.45;
     this.open += (open - this.open) * Math.min(1, 34 * dt);

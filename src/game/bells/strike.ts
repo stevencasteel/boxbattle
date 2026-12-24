@@ -4,6 +4,7 @@ import type { Minion } from "@/game/court/minions/minion";
 import { BIRTH, bodies, springIn, struck } from "@/game/court/minions/minions";
 import type { Shot } from "@/game/court/shots";
 import type { Game } from "@/game/game";
+import { RIM } from "@/game/king/shield";
 import { BLOOD, RED } from "@/game/palette";
 import type { Dir } from "@/game/player/blade";
 import { FIGHT, PHRASE } from "@/game/tuning";
@@ -120,8 +121,12 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
     : (points[0] ?? foes[0] ?? bells[0] ?? met.bells[0] ?? saws[0] ?? shots[0] ?? snag ?? { x: p.x, y: drum!.y });
   const x = main.x - cam.x;
   const size = met.king ? king.r : 18;
-  const cx = Math.max(box.x0, Math.min(box.x1, main.x)) - ox * size * 0.4;
-  const cy = Math.max(box.y0, Math.min(box.y1, main.y)) - oy * size * 0.4;
+  // A blow that the shield took lands on the shield, not on him behind it.
+  const blocked = met.king && fighting && !exposed;
+  const from = Math.atan2(p.y - king.y, p.x - king.x);
+  const rim = Math.min(king.r * RIM, Math.hypot(p.x - king.x, p.y - king.y));
+  const cx = blocked ? king.x + Math.cos(from) * rim : Math.max(box.x0, Math.min(box.x1, main.x)) - ox * size * 0.4;
+  const cy = blocked ? king.y + Math.sin(from) * rim : Math.max(box.y0, Math.min(box.y1, main.y)) - oy * size * 0.4;
 
   for (const s of shots) bat(g, s, out);
   for (const f of foes) if (struck(g, f, dir, out, box)) g.court.free(f, out);
@@ -140,9 +145,9 @@ export function strike(g: Game, box: Box, dir: Dir): boolean {
   if (!met.king || !flying) king.movement.forget();
   if (met.king) {
     if (flying && !done) king.movement.pester();
-    king.struck(ox, oy, hurts ? 6 : flying ? 1.5 : 0.4);
-    fx.shake(hurts ? 8 : 3 + Math.min(4, n * 0.6), ox, oy);
-    if (fighting && !hurts) {
+    king.struck(ox, oy, hurts ? 6 : flying ? 1.5 : 0.4, !blocked);
+    fx.shake(hurts ? 8 : blocked ? 3 : 3 + Math.min(4, n * 0.6), ox, oy);
+    if (blocked) {
       // Off the shield. It will hold you up, and that is all it will do.
       fx.ring(king.x, king.y, king.r * 1.45, king.r * 1.75, melody.ward.hue, 5, 0.22);
       glint(g);

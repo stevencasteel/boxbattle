@@ -267,10 +267,11 @@ What is quietly on your side:
 
 The twelve principles, as they are used here:
 
-- **Squash and stretch, volume, exaggeration.** Everything alive is on springs that roughly keep its volume. The king is drawn out on the way down and flat for a moment when he lands.
+- **Squash and stretch, volume, exaggeration.** Everything alive is on springs that roughly keep its volume. The king is drawn out on the way down and flat for a moment when he lands. How flat the player goes is by how far it fell: hardly at all off a step, and from the top of the room it stays down for a moment before it gets up.
 - **Anticipation.** The king always draws away from where he is about to go. The player never does: input is answered on the same frame, so its preparation is replaced by follow-through.
 - **Follow-through and overlap.** Each of his points has its own two springs (length and bend), so they trail his movement, crumple on the side that was hit, and settle at different times.
-- **Eyes first.** Every character looks before it moves. The player's eyes lead its turns, look at the king when idle, squint into a swing and shut on a heavy landing.
+- **Eyes first.** Every character looks before it moves. The player's eyes lead its turns, look at the king when idle, squint into a swing and shut on a heavy landing. With time on its hands it looks round, at the next bell and over its shoulder, and always comes back to him.
+- **Acting.** It has no eyelids and no mouth, so what it feels is in the size and the cut of two black marks, and in how it stands: slits while he is talking, small and leaning away from what is coming, slanted in when it means it and out on its last edge, large for a bell close by, and two arches when a shield goes. It is small on purpose. See `player/feeling.ts`.
 - **Secondary action.** The square runs in little hops, corner to corner, breathes at rest, somersaults on the second jump and shivers on its last edge. Anything on a thread is really on one: bells, lanterns, washing, tassels, his words, the frame round his health. One wind blows through all of it, and dashes, landings, pages, shears and roars push that wind, so whatever happens in the room is felt a moment later by everything near it.
 - **Arcs.** Struck notes fly from the hit to the piece they light, so cause and effect are one movement.
 - **Timing.** Everything stops for a moment on a blow, and longer for the ones that matter. A broken shield is followed by a moment of slow time that catches up with itself.

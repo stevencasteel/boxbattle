@@ -96,7 +96,9 @@ export function points(ctx: Ctx, g: Game, alpha: number): void {
       ctx.fill();
       ctx.restore();
     }
-    const size = (s.mode === "stuck" ? 1.22 : overshoot(clamp(s.age / 0.16))) * s.r;
+    // One that has just been struck is at its biggest there and then: it was there a moment ago, and it is what you hit.
+    const born = clamp(s.age / 0.16);
+    const size = (s.mode === "stuck" ? 1.22 : yours ? 1.45 - 0.45 * born : overshoot(born)) * s.r;
     halo(ctx, 0, 0, size * 3, yours ? g.backdrop.theme.player : mix(RED, BONE, spent), 0.3);
     ctx.rotate(s.a);
     polygon(ctx, size * 1.42 + 5, 3);

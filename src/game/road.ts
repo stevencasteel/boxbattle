@@ -144,6 +144,7 @@ export class Road {
     // What you have reached, you keep.
     g.tally();
     if (again) return;
+    p.pose.cheer();
     if (p.heal()) audio.player.heal();
     else audio.story.tick();
     const line = (save.wins ? ROAD_AGAIN : ON_THE_ROAD)[this.side];
