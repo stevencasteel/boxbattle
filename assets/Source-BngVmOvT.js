@@ -1,4 +1,4 @@
-import{n as e,t}from"./index-D6LftuWl.js";var n=e(),r={"index.html":`<!doctype html>
+import{n as e,t}from"./index-C3q6IET3.js";var n=e(),r={"index.html":`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -30,7 +30,7 @@ import{n as e,t}from"./index-D6LftuWl.js";var n=e(),r={"index.html":`<!doctype h
     "preview": "vite preview",
     "format": "prettier --write \\"src/**/*.{ts,tsx,css}\\" \\"*.{js,ts,html,json,md}\\"",
     "check": "tsc -b && eslint .",
-    "kit": "node scripts/refresh_design_kit.mjs",
+    "kit": "node scripts/refresh_kits.mjs",
     "qa:roads": "node scripts/qa/roads.mjs",
     "qa:hands": "node scripts/qa/hands.mjs",
     "qa:fights": "node scripts/qa/fights.mjs",
@@ -38,7 +38,9 @@ import{n as e,t}from"./index-D6LftuWl.js";var n=e(),r={"index.html":`<!doctype h
     "qa:capture": "node scripts/qa/capture.mjs",
     "qa:listen": "node scripts/qa/listen.mjs",
     "qa:scales": "node scripts/qa/scales.mjs",
-    "qa:layout": "node scripts/qa/layout.mjs"
+    "qa:layout": "node scripts/qa/layout.mjs",
+    "qa:keep": "node scripts/qa/keep.mjs",
+    "qa:paint": "node scripts/qa/paint.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jost": "^5.3.1",
@@ -153,7 +155,7 @@ const stranger = (folder, ...forbidden) => ({
 });
 
 export default defineConfig([
-  globalIgnores(["dist"]),
+  globalIgnores(["dist", "kits"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended, reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
@@ -244,7 +246,12 @@ import { Pause } from "./Pause";
 import { Results } from "./Results";
 import { PauseButton, Touch } from "./Touch";
 
-const Source = lazy(() => import("./Source"));
+/** If it can't be fetched, the sheet is put away again and the game stays where it was. */
+function Gone({ onClose }: { onClose: () => void }) {
+  useEffect(onClose, [onClose]);
+  return <></>;
+}
+const Source = lazy(() => import("./Source").catch(() => ({ default: Gone })));
 
 const game = new Game();
 exposeForTests(game);
@@ -345,7 +352,9 @@ export function App() {
       <div className="stage">
         <canvas ref={canvas} role="img" aria-label="Box Battle. Press Enter to begin." />
         {scene === "title" && panel === "none" && <Title />}
-        {scene === "done" && game.result && <Results result={game.result} under={panel !== "none"} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />}
+        {scene === "done" && game.result && (
+          <Results result={game.result} under={panel !== "none"} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />
+        )}
         {panel === "pause" && (
           <Pause
             inRun={scene !== "title" && scene !== "done"}
@@ -453,6 +462,9 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
   const back = useRef<HTMLButtonElement>(null);
   const [, redraw] = useState(0);
   const [asking, setAsking] = useState<Action | null>(null);
+  /** Starting over has been pressed once, and when. */
+  const [armed, setArmed] = useState(false);
+  const armedAt = useRef(0);
   const change = (fn: () => void) => {
     fn();
     persist();
@@ -509,6 +521,9 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
         value={save[key]}
         style={{ "--v": save[key] } as React.CSSProperties}
         onChange={(e) => change(() => (save[key] = Number(e.target.value)))}
+        // How loud that is, once it is let go of.
+        onPointerUp={() => audio.sample(save[key])}
+        onKeyUp={(e) => /^Arrow(Left|Right)$/.test(e.key) && audio.sample(save[key])}
       />
     </label>
   );
@@ -536,11 +551,19 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
           <button
             className="line quit"
             onClick={() => {
+              // It can't be undone, so it takes two, and two by accident come closer together than that.
+              if (!armed) {
+                armedAt.current = performance.now();
+                return setArmed(true);
+              }
+              if (performance.now() - armedAt.current < 500) return;
               change(() => (save.kept = null));
               back.current?.focus();
             }}
+            onBlur={() => setArmed(false)}
+            onKeyDown={(e) => e.repeat && e.preventDefault()}
           >
-            <span>Start over</span>
+            <span>{armed ? "Start over?" : "Start over"}</span>
           </button>
         )}
         <div className="settings">
@@ -573,8 +596,9 @@ import type { Result } from "@/game/run";
 import { save } from "@/game/save";
 
 export const clock = (s: number): string => {
-  const m = Math.floor(s / 60);
-  return \`\${m}:\${(s - m * 60).toFixed(1).padStart(4, "0")}\`;
+  // To the tenth first, or there would be a 0:60.0.
+  const tenths = Math.round(s * 10);
+  return \`\${Math.floor(tenths / 600)}:\${((tenths % 600) / 10).toFixed(1).padStart(4, "0")}\`;
 };
 
 interface Props {
@@ -606,7 +630,7 @@ export function Results({ result: r, under, onAgain, onTitle }: Props) {
         <h1>{clock(r.time)}</h1>
         <p>
           {r.notes} notes. {falls}.
-          {!r.first && (
+          {!r.first && r.best !== null && (
             <>
               <br />
               {r.record ? "Your best yet." : \`Your best is \${clock(r.best)}.\`}
@@ -781,7 +805,10 @@ const AGAIN = 120;
 const SETTLE = 150;
 const SETTLE_RESULTS = 600;
 
-const shown = (el: Element | null): el is HTMLElement => !!el?.checkVisibility({ visibilityProperty: true });
+// Safari only learnt to say so in 17.4.
+const shown = (el: Element | null): el is HTMLElement =>
+  !!el &&
+  (el.checkVisibility?.({ visibilityProperty: true }) ?? (el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"));
 const all = (root: ParentNode, q: string) => [...root.querySelectorAll<HTMLElement>(q)].filter(shown);
 const find = (q: string) => document.querySelector<HTMLElement>(q);
 
@@ -819,7 +846,9 @@ export function padMenu(game: Game): () => void {
   const walk = (items: HTMLElement[], by: 1 | -1, sheet: Element | null) => {
     const at = items.indexOf(document.activeElement as HTMLElement);
     // It stops at both ends, as the keys do. What is written past the last button can still be read.
-    const to = at < 0 ? (items.find((i) => i.matches(".ticket")) ?? items[0]) : items[at + by];
+    // Off the bottom of a sheet of settings is the first of them, as the keys have it. Never off the top.
+    const round = by > 0 ? sheet?.querySelector<HTMLElement>(".settings input") : null;
+    const to = at < 0 ? (items.find((i) => i.matches(".ticket")) ?? items[0]) : (items[at + by] ?? round);
     if (to) focus(to);
     else sheet?.scrollBy({ top: by * 60 });
   };
@@ -4288,7 +4317,8 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   const { player: p } = g;
   const s = p.blade.swing;
   if (!s) return;
-  const t = clamp((s.t + alpha / 60) / 0.17);
+  // Held still by a blow, it is held where it can be seen, and not where it sets off.
+  const t = Math.max(s.hit ? 0.3 : 0, clamp((s.t + alpha / 60) / 0.17));
   if (t >= 1) return;
   const base = s.dir === "up" ? -Math.PI / 2 : s.dir === "down" ? Math.PI / 2 : s.face > 0 ? 0 : Math.PI;
   const way = s.flip ? 1 : -1;
@@ -5214,7 +5244,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   saws(ctx, g, view, alpha);
   hazards(ctx, g, view);
   bells(ctx, g, view);
-  if (g.road && g.road.slips > 1) trail(ctx, g, view);
+  if (g.road?.lost) trail(ctx, g, view);
   solids(ctx, g, alpha);
   minions(ctx, g, alpha);
   // His shots come out from under him.
@@ -15805,7 +15835,7 @@ export function shears(ctx: Ctx, g: Game, s: Shears): void {
     ctx.setLineDash([]);
   }
   const shake = s.warn ? Math.sin(g.time * 90) * 0.012 * (0.4 + s.warn) : 0;
-  const tone = (c: RGB) => mix(mix(c, AMBER, s.warn * 0.4), BONE, clamp(s.kick * 2 - 1.2));
+  const tone = (c: RGB) => mix(c, BONE, clamp(s.kick * 2 - 1.2));
   // Whichever is on top, or to the left, has the light on it.
   const lower = Math.cos(a) - Math.sin(a) > 0 ? 1 : -1;
   for (const shadow of [true, false]) {
@@ -15855,6 +15885,7 @@ import { isDay } from "@/art/scenery/tones";
 import { hash } from "@/engine/noise";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
+import type { Pt } from "@/game/world/hazards/hazard";
 import type { Slab } from "@/game/world/ground";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
@@ -16124,15 +16155,35 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
     ring(ctx, g, lock.at.x, lock.at.y, lock.ward, 42);
 }
 
+/** Further than this is more than one bounce. */
+const HOP = 330;
+
+/** Between two things that are too far apart there are shears to come down on the back of, or it is the near end of a ledge you want. */
+function across(g: Game, stops: Pt[]): Pt[] {
+  const { plan, leg } = g.road!;
+  const rest = plan.rests[leg];
+  return stops.flatMap((b, i) => {
+    const a = stops[i - 1];
+    if (!a || !plan.dx || Math.hypot(b.x - a.x, b.y - a.y) <= HOP) return [b];
+    const back = g.hazards.ofKind("shears").find((s) => s.at.x > a.x && s.tip(0)[0] < b.x);
+    if (back) {
+      // Whichever blade is on top, about two thirds of the way along it, wherever it is by now.
+      const [x, y] = [-1, 1].map((k) => back.tip(k)).reduce((p, q) => (q[1] < p[1] ? q : p));
+      return [{ x: lerp(back.at.x, x, 0.65), y: lerp(back.at.y, y, 0.65) }, b];
+    }
+    return [rest && b.x === rest.x ? { x: rest.x - plan.dx * (rest.w / 2 - 50), y: rest.y } : b];
+  });
+}
+
 /** Stuck? This is the way: your own arc from one thing to the next, in your colour. */
 export function trail(ctx: Ctx, g: Game, v: View): void {
   const { plan, leg } = g.road!;
   if (plan.dy > 0) return trailDown(ctx, g, v);
-  const stops = way(plan, leg);
+  const stops = across(g, way(plan, leg));
   ctx.fillStyle = css(g.backdrop.theme.lit, 0.5);
   for (let i = 1; i < stops.length; i++) {
     const [a, b] = [stops[i - 1], stops[i]];
-    if (Math.hypot(b.x - a.x, b.y - a.y) > 330 || !seen(v, Math.min(a.x, b.x), b.y - 200, Math.abs(b.x - a.x), 400)) continue;
+    if (Math.hypot(b.x - a.x, b.y - a.y) > HOP || !seen(v, Math.min(a.x, b.x), b.y - 200, Math.abs(b.x - a.x), 400)) continue;
     const rise = Math.max(40, 120 - Math.max(0, a.y - b.y) / 2);
     for (let k = 1; k < 9; k++) {
       const t = k / 9;
@@ -16512,7 +16563,7 @@ export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0, ed
   }
   const shade = mix(th.spikeTip, BLOOD, 0.5);
   const light = edged ? mix(th.spikeTip, BONE, 0.3) : th.spikeTip;
-  const flip = edged && lit === 1;
+  const flip = edged && lit === 0;
   fill(th.spike, 0, 1);
   fill(mix(th.spike, [0, 0, 0], 0.3), 1, 1);
   fill(flip ? shade : light, 0, k);
@@ -16883,7 +16934,7 @@ export interface Step {
 export function play(b: Step): void {
   const { mixer, t: now, four } = b;
   const { layers, tuneGuitar } = mixer;
-  const on = (out: AudioNode, strings = out): Cue => ({ mixer, now, out, strings });
+  const on = (out: AudioNode, strings = out): Cue => ({ mixer, now, out, strings, hall: mixer.bandHall });
   const [pad, bass] = [on(layers.pad), on(layers.bass)];
   guitars(b, on(layers.tap), on(layers.weave));
   if (four) box(on(layers.four), { level: b.calm ? 0.36 : 0.5, at: four.late });
@@ -17118,6 +17169,25 @@ export const audio = {
     openMixer()?.setVolumes(sound, music);
   },
 
+  /** One note, as loud as that slider has just been put. By itself, because while you choose, everything else is stopped. */
+  sample(level: number): void {
+    if (level <= 0) return;
+    const ctx = new AudioContext();
+    const out = ctx.createGain();
+    out.connect(ctx.destination);
+    out.gain.setValueAtTime(0, ctx.currentTime);
+    out.gain.linearRampToValueAtTime(0.25 * level, ctx.currentTime + 0.004);
+    out.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.9);
+    [523.25, 1046.5].forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = freq;
+      o.connect(out);
+      o.start();
+      o.stop(ctx.currentTime + 0.95);
+      if (i) o.onended = () => void ctx.close();
+    });
+  },
+
   band,
   bells,
   bowstrings,
@@ -17192,6 +17262,8 @@ export class Band {
     this.place = this.pass = -1;
     this.cued = null;
     this.last = false;
+    // Always the top of the page, and not one of the last place's.
+    this.section = SCORE[mood].form[0];
     this.turn(SCORE[mood], true);
     if (!this.mixer) return;
     const { ctx, echoTime } = this.mixer;
@@ -17479,12 +17551,12 @@ export const bells = {
         return;
       }
       // Two strings, a hair apart, for the shimmer, and the bell itself on top.
-      pluck(s, { midi: f, level: 0.56, ring: 1.5, send: 0.3 });
-      pluck(s, { midi: f, at: 0.011, level: 0.2, ring: 1.2, send: 0.2, bend: 1.0035 });
+      pluck(s, { midi: f, level: 0.56, ring: 1.5, send: 0.3, keep: true });
+      pluck(s, { midi: f, at: 0.011, level: 0.2, ring: 1.2, send: 0.2, bend: 1.0035, keep: true });
       mallet(s, { freq: hz(f), level: 0.2, decay: 1.6, send: 0.5 });
       [4, 7, 9, 11].slice(0, 2 + Math.round((2 * k) / Math.max(1, n - 1))).forEach((d, i) => jingle(d, i, 0.12 - i * 0.012));
       // Home again. It has its octave under it.
-      if (k === n - 1) pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.36, ring: 1.6, send: 0.3 });
+      if (k === n - 1) pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.36, ring: 1.6, send: 0.3, keep: true });
     },
     () => band.leanBack()
   ),
@@ -18390,6 +18462,7 @@ export class Sound implements Cue {
   out: AudioNode;
   /** The player's own guitar plays all the strings in the effects. */
   readonly strings: AudioNode;
+  readonly hall: AudioNode;
 
   constructor(
     readonly mixer: Mixer,
@@ -18397,6 +18470,7 @@ export class Sound implements Cue {
   ) {
     this.out = mixer.sound;
     this.strings = mixer.lead;
+    this.hall = mixer.hall;
   }
 
   /** The rest of it comes from \`x\` across the screen, though never from quite as far over as that. */
@@ -18773,6 +18847,8 @@ export interface Cue {
   out: AudioNode;
   /** Where it goes if it comes from a string. */
   strings: AudioNode;
+  /** The way into the stone hall, which is turned down along with whoever is playing. */
+  hall: AudioNode;
 }
 
 /** As many sounds as there may be at one time. */
@@ -18949,7 +19025,7 @@ export function mallet(cue: Cue, { freq, level, decay, send, at = 0, out }: Stru
   const { ctx } = mixer;
   const t = cue.now + at;
   const ringing = envelope(cue, { level, attack: 0.002, decay, at, out });
-  if (send > 0) ringing.connect(mixer.fader(send, mixer.hall));
+  if (send > 0) ringing.connect(mixer.fader(send, cue.hall));
   const bite = ctx.createOscillator();
   const depth = ctx.createGain();
   bite.frequency.value = freq * 3.01;
@@ -19054,6 +19130,8 @@ interface Pluck {
   level: number;
   /** How long before a finger comes down on it. */
   ring: number;
+  /** The tune you are playing: never stopped to make room for anything else. */
+  keep?: boolean;
   /** How much of it the hall gets. */
   send?: number;
   /** How far out of tune: 1 is not at all. */
@@ -19121,7 +19199,7 @@ function makeString(ctx: AudioContext, midi: number, { soft: edge, along, ring, 
 
 export function pluck(
   cue: Cue,
-  { midi, at = 0, level, ring, send = 0, bend = 1, touch = "pick", out = cue.strings }: Pluck
+  { midi, at = 0, level, ring, send = 0, bend = 1, touch = "pick", out = cue.strings, keep }: Pluck
 ): AudioBufferSourceNode {
   const { mixer } = cue;
   const t = cue.now + at;
@@ -19133,10 +19211,10 @@ export function pluck(
   g.gain.setTargetAtTime(0, t + ring, 0.04);
   s.connect(g);
   g.connect(out);
-  if (send > 0) g.connect(mixer.fader(send, mixer.hall));
+  if (send > 0) g.connect(mixer.fader(send, cue.hall));
   s.start(t);
   s.stop(t + ring + 0.2);
-  signIn(mixer, t, t + Math.min(ring + 0.2, s.buffer.duration), level, damper(g.gain, s));
+  signIn(mixer, t, t + Math.min(ring + 0.2, s.buffer.duration), level, keep ? undefined : damper(g.gain, s));
   return s;
 }
 
@@ -19202,7 +19280,7 @@ export function envelope(cue: Cue, { level, attack, decay, at = 0, out = cue.out
   g.gain.linearRampToValueAtTime(level, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
   g.connect(out);
-  if (hall) g.connect(cue.mixer.hall);
+  if (hall) g.connect(cue.hall);
   return g;
 }
 
@@ -19337,8 +19415,9 @@ export class Mixer {
   readonly sound: GainNode;
   /** The player's own guitar, which has an echo. */
   readonly lead: AudioNode;
-  /** A stone hall. However much is sent to it comes back later from all round. */
+  /** A stone hall. However much is sent to it comes back later from all round. The band has its own way in. */
   readonly hall: GainNode;
+  readonly bandHall: GainNode;
   /** The band, a fader to each part of it. */
   readonly layers: Readonly<Record<Layer, GainNode>>;
   /** The guitar that plays the tune, through its amplifier. */
@@ -19385,7 +19464,8 @@ export class Mixer {
 
     const verb = ctx.createConvolver();
     verb.buffer = this.stone();
-    this.hall = this.fader(1, verb);
+    this.hall = this.fader(soundLevel, verb);
+    this.bandHall = this.fader(musicLevel, verb);
     verb.connect(this.fader(0.5, master));
 
     const duck = this.fader(1, this.music);
@@ -19418,7 +19498,7 @@ export class Mixer {
       [four, 0.12],
       [leaning, 0.3],
     ] as const)
-      part.connect(this.fader(amount, this.hall));
+      part.connect(this.fader(amount, this.bandHall));
     this.kitSides = [-0.35, 0, 0.35].map((x) => this.panner(x, drums));
 
     const lungs = ctx.createOscillator();
@@ -19456,8 +19536,8 @@ export class Mixer {
   setVolumes(sound: number, music: number): void {
     this.soundLevel = sound;
     this.musicLevel = music;
-    this.sound.gain.setTargetAtTime(sound, this.ctx.currentTime, 0.03);
-    this.music.gain.setTargetAtTime(music, this.ctx.currentTime, 0.03);
+    for (const g of [this.sound, this.hall]) g.gain.setTargetAtTime(sound, this.ctx.currentTime, 0.03);
+    for (const g of [this.music, this.bandHall]) g.gain.setTargetAtTime(music, this.ctx.currentTime, 0.03);
   }
 
   /** Something to turn up or down, on the way to \`to\`. */
@@ -21120,6 +21200,8 @@ export class Melody {
   lit: number[] = [];
   /** Strikes since the player last stood on something. */
   chain = 0;
+  /** You have stood on something since the first bell of this lot. */
+  cameDown = false;
   /** Seconds a finished tune goes on shining, when it was only for its own sake. */
   blaze = 0;
   /** How much of its light the last bell has lost to your standing about, 0 to 1. It gets it back in the air. */
@@ -21198,6 +21280,7 @@ export class Melody {
       scene === "fight" ? exposed : scene === "road" ? road!.unlocked : scene !== "title" && scene !== "home" && scene !== "done";
     const i = spent ? -1 : (marks.find((k) => !this.lit.includes(k)) ?? -1);
     if (i < 0) return -1;
+    if (!this.spare) this.cameDown = false;
     this.lit.push(i);
     this.drain = 0;
     instruments.play(i);
@@ -21255,6 +21338,7 @@ export class Melody {
 
   /** Both feet on the ground. The song stops. */
   land(): void {
+    this.cameDown = true;
     if (this.chain === 0) return;
     const { king, scene } = this.g;
     king.movement.forget();
@@ -21315,7 +21399,9 @@ export class Melody {
     const { breaking, exposed } = this.g.shield;
     const { hush } = this;
     const spare = this.spare && !exposed && !breaking && !solids.hypercube.heavy;
-    if (!hush || !spare || !player.ground) {
+    // Never falling, you would never be let off this. Whoever can't be broken is let off it from the start.
+    if (hush && spare && player.ground && save.unbreakable) this.g.run.spared = true;
+    if (!hush || save.unbreakable || !spare || !player.ground) {
       this.drain = spare ? Math.max(0, this.drain - DT * 3) : 0;
       if (!this.drain) this.ebbing = false;
       return;
@@ -21672,10 +21758,12 @@ export class Camera {
 
   /** Where the window goes on the road, for somebody at \`q\` who last touched something at \`foot\`. */
   aim(q: { x: number; y: number }, foot = q.y): { x: number; y: number } {
-    const { dx, dy, long } = this.g.road!.plan;
+    const { leg, plan } = this.g.road!;
+    const { dx, dy, long } = plan;
     let [x, y] = [0, 0];
     if (dx) x = dx > 0 ? Math.max(0, Math.min(long, q.x - 360)) : Math.min(0, Math.max(-long, q.x - 600));
-    if (dy < 0) y = Math.min(0, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
+    // Setting off up, a little higher, or the first ledge and the last bell before it are only half in.
+    if (dy < 0) y = Math.min(leg ? 0 : -40, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
     if (dy > 0) y = Math.max(0, Math.min(long, q.y - 300));
     return { x, y };
   }
@@ -21791,6 +21879,8 @@ export function contacts(g: Game): void {
   for (const f of g.court.minions) if (stings(f, p.x, p.y, h) && p.hurt(f.x, f.y)) return;
   for (const s of g.shots) {
     // Yours, or not down yet, or stuck fast.
+    // Drawn from under him before it is anywhere. You are shown it first.
+    if (s.kind === "wave" && s.age < 0.1) continue;
     if (s.mode === "struck" || s.mode === "hang" || s.mode === "stuck") continue;
     if (!inBox(s.x, s.y, s.r * 0.75, box) || !p.hurt(s.x, s.y)) continue;
     // His points go on their way; they are still his.
@@ -24386,7 +24476,7 @@ export class Duel {
     clock.slow(0.3, 0.26);
     this.clearShots();
     king.stagger(FIGHT.reel);
-    if (melody.chain >= ward.n) g.speech.mutter("aloft", 25);
+    if (melody.chain >= ward.n && !melody.cameDown) g.speech.mutter("aloft", 25);
     // Something back for your trouble; and all of it, if you are new to this, or have had enough of it already.
     let healed = p.heal();
     while ((!g.fight || g.falls.here >= MERCY_WHOLE) && p.heal()) healed = true;
@@ -24947,7 +25037,7 @@ import { keep, resume, tally } from "./kept";
 import { THEMES } from "./palette";
 import type { Road } from "./road";
 import { Run, type Result } from "./run";
-import { save } from "./save";
+import { catchUp, save } from "./save";
 import { Speech } from "./speech";
 import { SUN } from "./tuning";
 
@@ -25261,6 +25351,7 @@ export class Game {
   begin(): void {
     if (this.scene !== "title" && this.scene !== "done") return;
     // Where you left off, if you did.
+    if (this.scene === "title") catchUp();
     if (this.scene === "title" && save.kept) {
       resume(this, save.kept);
       return;
@@ -25381,9 +25472,9 @@ export function keep(g: Game): void {
   const { scene, fight, stop, road, run } = g;
   // The first fight is where you learn what bells are for. Nobody is dropped into it without that, so it begins at the beginning.
   if (scene === "fight" && !fight) return;
-  let at: [Kept["kind"], number];
+  let at: [Kept["kind"], number, number?];
   if (scene === "fight") at = ["fight", fight];
-  else if (scene === "road") at = ["road", road!.side];
+  else if (scene === "road") at = ["road", road!.side, road!.leg];
   else if (scene === "home") at = ["road", 3];
   else if (scene === "ending") at = ["bottom", 3];
   else if (scene === "turn") {
@@ -25391,19 +25482,20 @@ export function keep(g: Game): void {
     const next = FIGHTS[fight];
     at = !next ? ["road", 2] : next.corner !== stop ? ["road", stop] : ["fight", fight];
   } else return;
-  const [kind, i] = at;
-  const { time, falls, notes, saved } = run;
+  const [kind, i, leg = 0] = at;
+  const { time, falls, notes, saved, spared } = run;
   g.inRun = true;
-  save.kept = { kind, i, time, falls, notes, saved, here: kind === "fight" ? g.falls.here : 0, hp: g.duel.hp };
+  save.kept = { kind, i, leg, time, falls, notes, saved, here: kind === "fight" ? g.falls.here : 0, hp: g.duel.hp, spared };
   persist();
 }
 
-/** Leaving in the middle: you begin this part again, but the time and the falls stay spent. */
+/** Leaving in the middle: you begin this fight or this stretch again, but the time and the falls stay spent. */
 export function tally(g: Game): void {
   const k = save.kept;
   if (!g.inRun || !k) return;
-  const { time, falls, notes } = g.run;
-  Object.assign(k, { time, falls, notes });
+  const { time, falls, notes, spared } = g.run;
+  Object.assign(k, { time, falls, notes, spared });
+  if (k.kind === "road" && g.road?.side === k.i) k.leg = g.road.leg;
   if (k.kind === "fight" && (g.scene === "fight" || g.scene === "dead")) Object.assign(k, { here: g.falls.here, hp: g.duel.hp });
   persist();
 }
@@ -25448,10 +25540,10 @@ export function enterRoad(g: Game, side: number, leg = 0, first?: () => void): v
   g.backdrop.set(plan.themes[0]);
   g.go("road");
   p.place(plan.from.x, plan.from.y);
-  for (let i = 0; i < leg; i++) {
+  for (let i = 0; i < Math.min(leg, plan.rests.length); i++) {
     const { opens } = plan.locks[i];
     if (opens) arena.open(opens);
-    road.reach();
+    road.reach(true);
   }
   arena.settle();
   const { home } = road;
@@ -25493,7 +25585,7 @@ function enterBottom(g: Game, met: boolean, first: () => void): [Scene, Script] 
 /** Put everything back as it was, and say what goes on from there. */
 function restore(g: Game, k: Kept): [Scene, Script | null] {
   const first = () => {
-    Object.assign(g.run, { time: k.time, falls: k.falls, notes: k.notes, saved: k.saved });
+    Object.assign(g.run, { time: k.time, falls: k.falls, notes: k.notes, saved: k.saved, spared: k.spared });
     // You have had the one-plate lesson.
     g.shield.taught = true;
     if (k.kind !== "fight") return;
@@ -25511,7 +25603,7 @@ function restore(g: Game, k: Kept): [Scene, Script | null] {
     return ["fight", null];
   }
   if (k.kind === "road" && k.i < 3) {
-    enterRoad(g, k.i, 0, first);
+    enterRoad(g, k.i, k.leg, first);
     trail(g.fight);
     return ["road", null];
   }
@@ -25585,7 +25677,7 @@ import { FLOOR, L, R } from "@/game/tuning";
  * Show you, for \`s\` seconds, where he is about to be. \`ways\` is asked again until it is fixed, \`lock\` of the way
  * through; \`lean\` is what he does meanwhile, given how far through it is.
  */
-export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t: number) => void, lock = 0.62): Script {
+export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t: number, locked: boolean) => void, lock = 0.62): Script {
   const { body } = k;
   const span = s / k.tempo;
   audio.king.warn(k.corner);
@@ -25600,12 +25692,19 @@ export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t:
       for (const l of body.limbs) l.v -= 4;
     }
     if (!locked) now = ways();
-    lean?.(u);
+    lean?.(u, locked);
     fidget(k, u, locked);
     k.warning = { ways: now, t: u, locked };
     yield;
   }
   k.warning = null;
+}
+
+/** Stay where he is, with nothing pulling at him: what he is about to throw goes from here, and you have been shown where. */
+export function hold(k: King): void {
+  k.drifting = false;
+  k.vx *= 0.6;
+  k.vy *= 0.6;
 }
 
 /** What shows of the state he is in while he winds up. \`u\` is how far through it he is. */
@@ -25771,13 +25870,15 @@ import { audio } from "@/audio/audio";
 import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { springOut, throwLimb, warn, untilGone } from "./common";
+import { hold, springOut, throwLimb, warn, untilGone } from "./common";
 
 /** Half of him steps off and circles. The ring breathes: in is a wall, out is a door. */
 function* halo(k: King): Script {
   const { g, body } = k;
   k.toX = 500;
   k.toY = 470;
+  // On his way to the middle, whoever is in the way.
+  k.setOff();
   body.limbsTo = 0.7;
   // As far out as they will go.
   const round = () => [
@@ -25789,7 +25890,13 @@ function* halo(k: King): Script {
       w: 42,
     },
   ];
-  yield* warn(k, 1, round, undefined, 0.75);
+  const stop = (_: number, locked: boolean) => {
+    if (!locked) return;
+    k.arrive();
+    hold(k);
+  };
+  yield* warn(k, 1, round, stop, 0.75);
+  k.drifting = true;
   const way = body.spinSpeed < 0 ? -1 : 1;
   const mine: Shot[] = [];
   springOut(k);
@@ -26491,7 +26598,7 @@ import { audio } from "@/audio/audio";
 import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { throwLimb, throwPath, towardPlayer, warn } from "./common";
+import { hold, throwLimb, throwPath, towardPlayer, warn } from "./common";
 
 /** He throws parts of himself. They come back, and so can you make them. */
 function* toss(k: King, count: number, rounds: number): Script {
@@ -26507,7 +26614,8 @@ function* toss(k: King, count: number, rounds: number): Script {
         for (let i = 0; i < count; i++) angles[i] = a + (i - (count - 1) / 2) * 0.6;
         return angles.map((b) => throwPath(k, b));
       },
-      (t) => {
+      (t, locked) => {
+        if (locked) hold(k);
         body.stretchAxis = (angles[0] + angles[count - 1]) / 2;
         body.stretchTo = -0.2 * t;
         body.spinSpeed = -3 * t * Math.sign(spin);
@@ -26521,6 +26629,7 @@ function* toss(k: King, count: number, rounds: number): Script {
       taken.add(i);
       flung.push(throwLimb(k, i, a, 1250, "out"));
     }
+    k.drifting = true;
     body.stretchTo = null;
     body.stretch = 0.28;
     body.spinSpeed = 9 * Math.sign(spin);
@@ -26552,7 +26661,7 @@ import { audio } from "@/audio/audio";
 import type { Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
 import type { Attack } from "./attack";
-import { throwLimb, throwPath, towardPlayer, warn, untilGone } from "./common";
+import { hold, throwLimb, throwPath, towardPlayer, warn, untilGone } from "./common";
 
 /** One at a time, each at you, on the beat. Anyone who can count can send them all back. */
 function* volley(k: King, count: number): Script {
@@ -26570,13 +26679,15 @@ function* volley(k: King, count: number): Script {
         far = clamp(Math.hypot(g.player.y - k.y, g.player.x - k.x) + 60, 330, 720);
         return [throwPath(k, a, far)];
       },
-      (t) => {
+      (t, locked) => {
+        if (locked) hold(k);
         body.stretchAxis = a;
         body.stretchTo = -0.2 * t;
       },
       0.55
     );
     const i = body.limbToward(a);
+    k.drifting = true;
     if (i < 0) break;
     mine.push(throwLimb(k, i, a, (far - k.r * 0.8) * 3.05, "out"));
     body.stretchTo = null;
@@ -27611,10 +27722,13 @@ export class King {
     // Low enough to get at. If he was going round, he drops to the far end of it, and hangs there.
     if (!this.g.shield.exposed || !this.movement.circle(true)) this.toY = manner.sags ? 795 : Math.min(620, Math.max(this.toY, 480));
     if (manner.sags) body.sag();
+    // Seeing stars, he is no danger to anybody.
+    this.setOff();
     for (let t = 0; t < s; t += DT) {
       body.spinSpeed *= 0.965;
       yield;
     }
+    this.arrive();
   }
 
   /** A whole section of him gone, from this side. As big as he can be, and then he isn't there to be hit. */
@@ -29401,6 +29515,7 @@ import type { Box } from "@/engine/shapes";
 import { anythingIn, strike } from "@/game/bells/strike";
 import type { Game } from "@/game/game";
 import { PLAYER } from "@/game/tuning";
+import { shudder } from "@/game/world/breaking";
 import type { Player } from "./player";
 
 export type Dir = "side" | "up" | "down";
@@ -29408,6 +29523,8 @@ export type Dir = "side" | "up" | "down";
 /** One swing of it, \`t\` seconds in. */
 export interface Swing {
   dir: Dir;
+  /** Down was held, whichever way it went. */
+  down: boolean;
   face: number;
   t: number;
   /** It has met something. One swing meets one thing. */
@@ -29448,14 +29565,19 @@ export class Blade {
     if (this.cooldown <= 0 && this.g.input.take("slash")) {
       const dir = this.aim();
       this.flip = !this.flip;
-      this.swing = { dir, face: this.p.face, t: 0, hit: false, flip: this.flip };
+      const { down } = this.g.input.held;
+      this.swing = { dir, down, face: this.p.face, t: 0, hit: false, flip: this.flip };
       this.cooldown = PLAYER.swingCooldown;
       if (dir === "side") this.p.pose.squash(1.2, 0.86);
       else this.p.pose.squash(0.86, 1.2);
       audio.player.swing();
     }
     const { swing } = this;
-    if (swing && !swing.hit && swing.t <= PLAYER.swingTime) swing.hit = strike(this.g, this.reach(swing.dir, swing.face), swing.dir);
+    if (swing && !swing.hit && swing.t <= PLAYER.swingTime) {
+      swing.hit = strike(this.g, this.reach(swing.dir, swing.face), swing.dir);
+      // Down, at the floor you are standing on: one that can be broken gives a little, and wants it from higher up.
+      if (!swing.hit && !swing.t && swing.down) shudder(this.g);
+    }
   }
 
   /**
@@ -29822,6 +29944,11 @@ export class Input {
     }
   }
 
+  /** Nothing could be done about it this tick, so a press that is waiting gets no older. */
+  keep(a: Action): void {
+    if (this.buffer[a] > 0) this.buffer[a] = Math.min(PLAYER.buffer, this.buffer[a] + DT);
+  }
+
   /** True once per press, up to a few frames late. */
   take(a: Action): boolean {
     if (this.buffer[a] <= 0) return false;
@@ -29979,6 +30106,8 @@ export class Player extends Body {
     else if (this.stun > 0) this.reel(dt);
     else if (this.dashing) {
       this.dash.update(dt);
+      // A jump asked for on the way waits for the end of it. A dash is longer than a press would last.
+      this.g.input.keep("jump");
       this.blade.use();
       this.travel(dt);
     } else this.run(dt);
@@ -30214,9 +30343,10 @@ export class Player extends Body {
     const dx = fromX - this.x;
     g.melody.land();
     g.melody.stumble();
-    if (!save.unbreakable && !g.road) {
+    if (!g.road) {
       const i = facing(dx, fromY - this.y).find((e) => this.edges[e]);
-      if (i !== undefined) this.edges[i] = false;
+      if (save.unbreakable) g.run.spared = true;
+      else if (i !== undefined) this.edges[i] = false;
     }
     this.vx = 420 * (dx === 0 ? -this.face : -Math.sign(dx));
     this.vy = -470;
@@ -30504,7 +30634,7 @@ import { uncover } from "@/game/story/core";
 import { nextCorner } from "@/game/story/scenes/corner";
 import { asleep, ending } from "@/game/story/scenes/ending";
 import { WORDMARK } from "@/game/story/wordmark";
-import { ON_THE_ROAD, ROAD_AGAIN } from "@/game/story/words";
+import { ON_THE_ROAD, readingTime, ROAD_AGAIN } from "@/game/story/words";
 import { OPEN_FLOOR } from "@/game/world/ground";
 import { FIGHTS } from "@/game/world/fights";
 import type { Lock, RoadPlan, Stream } from "@/game/world/roads/plan";
@@ -30523,6 +30653,11 @@ export class Road {
   leg = 0;
   /** Slips on this stretch of it. After a couple, it shows you the way. */
   slips = 0;
+  /** Seconds since you got anywhere new, while you are trying to. A long time of that, and it does the same. */
+  idle = 0;
+  /** The most you have had rung on this stretch, and seconds since you last did anything about it. */
+  private most = 0;
+  private rested = 0;
   /** Pieces of him hung along the way down so far, */
   shed = 0;
   /** and what each of them lights. */
@@ -30559,10 +30694,21 @@ export class Road {
     return Math.max(0, Math.min(1, ((x - 500) * dx + (y - (dy > 0 ? 500 : 880)) * dy) / long));
   }
 
+  /** Would you like to be shown the way? */
+  get lost(): boolean {
+    return this.slips > 1 || this.idle > 40;
+  }
+
   update(): void {
     const { g, plan, side } = this;
     const { player: p, arena, bounds } = g;
     if (g.scene === "road") {
+      const { jump, slash, dash } = g.input.held;
+      this.rested = jump || slash || dash ? 0 : this.rested + DT;
+      // Standing and looking is allowed, and isn't being stuck.
+      if (this.rested < 5) this.idle += DT;
+      const rung = g.melody.lit.length;
+      if (rung > this.most) [this.most, this.idle] = [rung, 0];
       const ahead = (q: { x: number; y: number }) => (q.x - p.x) * plan.dx + (q.y - p.y) * plan.dy;
       const rest = plan.rests[this.leg];
       if (rest && (p.ground?.id === \`rest\${this.leg}\` || ahead(rest) < -240)) this.reach();
@@ -30607,12 +30753,12 @@ export class Road {
     plan.shed?.slice(0, this.shed).forEach((q, i) => shots.push({ ...point(q.x, q.y, 0, 0, i, "loose"), age: 0.2 }));
   }
 
-  /** A ledge. Breathe. */
-  reach(): void {
+  /** A ledge. Breathe. \`again\` if you are only being put back on it. */
+  reach(again = false): void {
     const { g, plan } = this;
     const { player: p, arena, backdrop } = g;
     const rest = plan.rests[this.leg];
-    g.falls.here = this.slips = 0;
+    g.falls.here = this.slips = this.idle = this.most = 0;
     // It is possible to go straight past a ledge before it has appeared. You will want it there if you fall.
     const { opens } = plan.locks[this.leg];
     if (opens && !arena.opened.has(opens)) arena.open(opens);
@@ -30623,10 +30769,13 @@ export class Road {
     backdrop.change(plan.themes[this.leg] ?? backdrop.theme, rest.x, rest.y);
     if (this.lock) g.melody.start(this.lock.ward, plan.mood);
     g.fx.ring(rest.x, rest.y, 20, 200, backdrop.theme.text, 5, 0.5);
+    // What you have reached, you keep.
+    g.tally();
+    if (again) return;
     if (p.heal()) audio.player.heal();
     else audio.story.tick();
     const line = (save.wins ? ROAD_AGAIN : ON_THE_ROAD)[this.side];
-    if (line?.ledge === this.leg) g.speech.say(line.text, 2.3, 38, 88);
+    if (line?.ledge === this.leg) g.speech.say(line.text, readingTime(line.text, 2.3), 38, 88);
   }
 
   /** He falls ahead of you, and comes apart as he goes. */
@@ -30708,7 +30857,8 @@ export interface Result {
   time: number;
   deaths: number;
   notes: number;
-  best: number;
+  /** Null if there has never been one to keep. */
+  best: number | null;
   record: boolean;
   first: boolean;
 }
@@ -30722,17 +30872,19 @@ export class Run {
   notes = 0;
   /** How many of his court have been knocked back into shape. */
   saved = 0;
+  /** Unbreakable has made a difference: an edge that would have gone, or a bell that would have fallen quiet. */
+  spared = false;
 
   /** That was all of it. Write it down. */
   finish(): Result {
     const { time, falls, notes } = this;
-    const record = !save.unbreakable && (save.bestTime === null || time < save.bestTime);
+    const record = !this.spared && (save.bestTime === null || time < save.bestTime);
     const first = save.wins === 0;
     save.wins++;
     if (record) save.bestTime = time;
     save.kept = null;
     persist();
-    return { time, deaths: falls, notes, best: save.bestTime ?? time, record, first };
+    return { time, deaths: falls, notes, best: save.bestTime, record, first };
   }
 }
 `,"src/game/save.ts":`/** One profile, in localStorage: settings, bindings and the best run. */
@@ -30747,6 +30899,8 @@ export interface Kept {
   kind: "fight" | "road" | "bottom";
   /** Which fight, or which side of the square. */
   i: number;
+  /** On a road, how many ledges you had got to. */
+  leg: number;
   time: number;
   falls: number;
   notes: number;
@@ -30754,6 +30908,8 @@ export interface Kept {
   /** Falls in this fight, which mercy counts, and what he had left. */
   here: number;
   hp: number;
+  /** Unbreakable has made a difference to it, so it sets no times. */
+  spared: boolean;
 }
 
 export interface Save {
@@ -30836,9 +30992,11 @@ function sound(k: Partial<Kept> | null | undefined): Kept | null {
   const count = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
   const amount = (v: unknown) => Number.isFinite(v) && (v as number) >= 0;
   const { kind, i, time, falls, notes, saved, here, hp } = k;
+  // Neither of these was always written down.
+  const { leg = 0, spared = false } = k;
   if (!kind || !Object.keys(last).includes(kind) || !count(i) || i! > last[kind]) return null;
-  if (![falls, notes, saved, here].every(count) || !amount(time) || !amount(hp)) return null;
-  return { kind, i, time, falls, notes, saved, here, hp } as Kept;
+  if (![falls, notes, saved, here, leg].every(count) || !amount(time) || !amount(hp)) return null;
+  return { kind, i, leg, time, falls, notes, saved, here, hp, spared: !!spared } as Kept;
 }
 
 function load(): Save {
@@ -30868,6 +31026,23 @@ function load(): Save {
 
 export const save: Save = load();
 
+const parts = (s: Save): Record<string, string | undefined> =>
+  Object.fromEntries(Object.entries(s).map(([k, v]) => [k, JSON.stringify(v)]));
+/** What this tab last read or wrote, part by part. */
+let mine = parts(save);
+
+/** Another tab may have got further. Only if nothing here is still waiting to be written. */
+export function catchUp(): void {
+  try {
+    const disk = JSON.parse(localStorage.getItem(KEY)!) as Partial<Save>;
+    if (disk.edition !== EDITION || JSON.stringify(save.kept) !== mine.kept) return;
+    save.kept = sound(disk.kept);
+    mine.kept = JSON.stringify(save.kept);
+  } catch {
+    // Nothing to catch up with.
+  }
+}
+
 /** The next one of these, and it is remembered that it has been. */
 export function nextOf<T>(key: string, lines: readonly T[]): T {
   const n = Number(save.said[key]) || 0;
@@ -30879,7 +31054,26 @@ export function nextOf<T>(key: string, lines: readonly T[]): T {
 export function persist(): void {
   chosen ||= save.shake !== untouched;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...save, shake: chosen ? save.shake : undefined }));
+    let disk: Partial<Save> = {};
+    try {
+      disk = (JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {}) as Partial<Save>;
+    } catch {
+      // Unreadable: write it afresh.
+    }
+    // A newer game's save is not ours to write over.
+    if (Number(disk.edition) > EDITION) return;
+    const now = parts(save);
+    const out: Record<string, unknown> = { ...save, shake: chosen ? save.shake : undefined };
+    if (disk.edition === EDITION) {
+      // Only what this tab has changed. The rest stays as whoever wrote last left it.
+      for (const k of Object.keys(now)) if (now[k] === mine[k]) out[k] = disk[k as keyof Save];
+      // Records only ever get better.
+      out.wins = Math.max(save.wins, Number(disk.wins) || 0);
+      const times = [save.bestTime, disk.bestTime].filter((t): t is number => typeof t === "number");
+      out.bestTime = times.length ? Math.min(...times) : null;
+    }
+    localStorage.setItem(KEY, JSON.stringify(out));
+    mine = now;
   } catch {
     // Private mode or a sandboxed iframe: play on without saving.
   }
@@ -32259,7 +32453,7 @@ import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { lay } from "@/game/road";
-import { greeting } from "@/game/story/words";
+import { greeting, readingTime } from "@/game/story/words";
 import { R, T } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { ROADS } from "@/game/world/roads/roads";
@@ -32361,7 +32555,8 @@ function* presents(g: Game): Script {
   fx.shake(4);
   audio.workshop.slap(king.x, 1);
   yield* wait(0.3);
-  g.speech.say(greeting(1), 1.8, 60);
+  const line = greeting(1);
+  g.speech.say(line, readingTime(line, 1.8), 60);
   yield* wait(0.9);
 }
 
@@ -32502,7 +32697,7 @@ import type { Game } from "@/game/game";
 import { LAYER } from "@/game/king/transformation";
 import { RED } from "@/game/palette";
 import { persist, save } from "@/game/save";
-import { NAME, greeting } from "@/game/story/words";
+import { NAME, greeting, readingTime } from "@/game/story/words";
 import { FLOOR, T } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { rack } from "@/game/world/wards";
@@ -32549,7 +32744,8 @@ export function* intro(g: Game, x: number, y: number): Script {
   yield* wait(met ? 0.9 : 1.35);
   king.face.gloat = 0.9;
   transformation.clear();
-  g.speech.say(greeting(0), 1.9);
+  const line = greeting(0);
+  g.speech.say(line, readingTime(line, 1.9));
   yield* wait(1.1);
   g.run.notes = 0;
   g.duel.engage(4);
@@ -32644,7 +32840,7 @@ function stickPointOn(g: Game): void {
 import { wait, type Script } from "@/engine/script";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
-import { LISTENS } from "@/game/story/words";
+import { LISTENS, readingTime } from "@/game/story/words";
 import { FIGHTS } from "@/game/world/fights";
 import { rack } from "@/game/world/wards";
 
@@ -32660,7 +32856,8 @@ export function* reel(g: Game): Script {
   king.body.sizeTo = 0.8;
   yield* wait(0.5);
   king.face.awe = 1.3;
-  g.speech.say(LISTENS[g.fight - 1], 1.9, 56, 215);
+  const line = LISTENS[g.fight - 1];
+  g.speech.say(line, readingTime(line, 1.9), 56, 215);
   yield* wait(1);
 }
 
@@ -33752,6 +33949,16 @@ import { LEFT } from "./wards";
 
 export const drumIn = (g: Game, b: Box): Slab | undefined =>
   g.arena.slabs.find((s) => s.hits > 0 && overlap(b, { x0: s.x, y0: s.y, x1: s.x + s.w, y1: s.y + s.h }));
+
+/** Struck by somebody standing on it. It moves, and that is all. */
+export function shudder(g: Game): void {
+  const { ground, x } = g.player;
+  const s = g.arena.slabs.find((q) => q.hits > 0 && q === ground);
+  if (!s) return;
+  s.dipV += 130;
+  g.fx.burst(x, s.y, 4, g.backdrop.theme.slab, 260, -Math.PI / 2, 1.2);
+  audio.player.land(0.6);
+}
 
 /** A floor that will not take much more of this. */
 export function crack(g: Game, s: Slab): void {
