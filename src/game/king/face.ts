@@ -63,6 +63,12 @@ export class Face {
     this.minding = { at, t: s };
   }
 
+  /** Something has hold of it already. */
+  get taken(): boolean {
+    const { look, minding, peeking, dizzy, awe, gloat, anger, wincing } = this;
+    return !!look || !!minding || peeking + dizzy + awe + gloat + anger + wincing > 0;
+  }
+
   /** The moods wear off. This goes before he does anything new, so that whatever he feels lasts. */
   wearOff(dt: number): void {
     this.wincing = Math.max(0, this.wincing - dt);

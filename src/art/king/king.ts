@@ -11,15 +11,20 @@ import { AMBER, BLOOD, BONE, RED, css, mix } from "@/game/palette";
 /** How he is standing, this instant. */
 function posed(g: Game): Figure {
   const { king: k } = g;
+  const { airs } = k;
   const { theme: th } = g.backdrop;
   const planning = k.warning !== null || k.pipes.some((p) => p.t < p.warn);
   return {
     form: k.body.form,
     r: k.r,
     time: g.time,
-    spin: k.body.spin,
-    limbs: k.body.limbs.map((l, i) => ({ a: k.body.limbAngle(i), len: Math.max(0, l.len), bend: l.bend })),
-    look: k.face,
+    spin: k.body.spin + airs.lean,
+    limbs: k.body.limbs.map((l, i) => ({
+      a: k.body.limbAngle(i) + airs.lean,
+      len: Math.max(0, l.len + (i === airs.point && !l.away ? airs.out : 0)),
+      bend: l.bend,
+    })),
+    look: airs.look,
     gone: Math.max(g.companions.missing, k.body.form.index),
     hurt: g.scene === "fight" ? 1 - g.duel.hp / g.duel.hpMax : 0,
     gape: k.body.gape,
@@ -45,7 +50,8 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
     ctx.save();
     ctx.translate(x + dx, y + dy);
     stretch(ctx, k.body.stretchAxis, k.body.stretch);
-    ctx.scale(k.body.size, k.body.size);
+    stretch(ctx, Math.PI / 2, k.airs.tall);
+    ctx.scale(k.body.size * k.airs.size, k.body.size * k.airs.size);
     work();
     ctx.restore();
   };

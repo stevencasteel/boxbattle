@@ -88,6 +88,7 @@ export class Mind {
     const { player: p, speech } = k.g;
     const attack = ATTACKS.find((a) => a.name === move)!;
     k.movement.leave();
+    k.airs.end();
     // How near he ever got.
     let near = 999;
     for (const s = attack.run(k); !s.next().done; ) {
@@ -111,6 +112,7 @@ export class Mind {
       [k.toX, k.toY] = open.length ? open[Math.floor(dice.roll() * open.length)] : (spots[1] ?? spots[0]);
     }
     k.untilWarning = s / k.tempo;
+    k.airs.begin(s / k.tempo);
     yield* wait(s / k.tempo);
   }
 }

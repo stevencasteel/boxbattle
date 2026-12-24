@@ -75,8 +75,5 @@ export const LODGED: readonly { x: number; y: number; a: number; what: Oddment }
   { x: 48, y: -4640, a: 0.4, what: "vane" },
 ];
 
-/** One go at trying something on, in seconds: up off the plank, a look at it, on, a look at you, off, and away. */
-export const TRY = { lift: 0.55, look: 1.25, slap: 1.4, doubt: 2.35, rip: 2.6, again: 3.3 } as const;
-
 /** Where the picture stands that he tries himself out on. */
 export const picture = (b: Bench): { x: number; y: number } => ({ x: b.x + b.way * 124, y: b.y + 6 });

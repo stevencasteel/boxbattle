@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/24/2026, 8:10:41 AM
+ [SYSTEM] Generated: 12/24/2026, 8:15:51 AM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -444,20 +444,25 @@
 │   │   │   │   ├── swing.ts
 │   │   │   │   ├── toss.ts
 │   │   │   │   └── volley.ts
+│   │   │   ├── acting.ts
+│   │   │   ├── airs.ts
 │   │   │   ├── benches.ts
 │   │   │   ├── body.ts
 │   │   │   ├── crooked.ts
 │   │   │   ├── face.ts
 │   │   │   ├── forms.ts
+│   │   │   ├── grinding.ts
 │   │   │   ├── king.ts
 │   │   │   ├── manners.ts
 │   │   │   ├── mind.ts
 │   │   │   ├── movement.ts
+│   │   │   ├── noticing.ts
 │   │   │   ├── orbit.ts
 │   │   │   ├── plate.ts
 │   │   │   ├── recover.ts
 │   │   │   ├── shield.ts
 │   │   │   ├── transformation.ts
+│   │   │   ├── trying.ts
 │   │   │   └── workshop.ts
 │   │   ├── player/
 │   │   │   ├── blade.ts
@@ -1248,6 +1253,7 @@ The twelve principles, as they are used here:
 - **Follow-through and overlap.** Each of his points has its own two springs (length and bend), so they trail his movement, crumple on the side that was hit, and settle at different times.
 - **Eyes first.** Every character looks before it moves. The player's eyes lead its turns, look at the king when idle, squint into a swing and shut on a heavy landing. With time on its hands it looks round, at the next bell and over its shoulder, and always comes back to him.
 - **Acting.** It has no eyelids and no mouth, so what it feels is in the size and the cut of two black marks, and in how it stands: slits while he is talking, small and leaning away from what is coming, slanted in when it means it and out on its last edge, large for a bell close by, and two arches when a shield goes. It is small on purpose. See `player/feeling.ts`. Left alone it finds things to do: little ones first, then it has had enough of waiting, then it shows off, then it nods off (`player/idling.ts`). It is only ever drawn, there is more stillness than fidgeting, and the first thing you press is the end of it. Those he sends have opinions as well: they look to him for leave, laugh when you are hurt and worry when he is open. The ones you free keep a habit of what they were.
+- **He thinks.** On the roads you can watch him make up his mind. Going up he is unsure: he turns a thing over, holds his breath while it stays on, sees himself, looks to see whether you saw, and whips it off, or hurls it, or only lets go of it. Going across he flinches at the stone, and then he likes it: he blows off the dust, tries the edge, counts his teeth, shows you. By the end he does it with his eye shut. Now and then he sees how plain you are, and goes small, and presses harder. He notices you too: when you come close, when you fall, when you play well, when you only stand there. He doesn't start until you can see him, and no two benches go the same way. See `king/trying.ts`, `grinding.ts` and `noticing.ts`. In a fight there is only time for it in the gaps: he crows when he has hurt you, feels for a shield that isn't there, admires a point, and taps when you hang back. That is laid over how he is drawn, never over what he does, and it is gone before he can be warning you of anything (`king/airs.ts`).
 - **Secondary action.** The square runs in little hops, corner to corner, breathes at rest, somersaults on the second jump and shivers on its last edge. Anything on a thread is really on one: bells, lanterns, washing, tassels, his words, the frame round his health. One wind blows through all of it, and dashes, landings, pages, shears and roars push that wind, so whatever happens in the room is felt a moment later by everything near it.
 - **Arcs.** Struck notes fly from the hit to the piece they light, so cause and effect are one movement.
 - **Timing.** Everything stops for a moment on a blow, and longer for the ones that matter. A broken shield is followed by a moment of slow time that catches up with itself.
@@ -9548,15 +9554,20 @@ import { AMBER, BLOOD, BONE, RED, css, mix } from "@/game/palette";
 /** How he is standing, this instant. */
 function posed(g: Game): Figure {
   const { king: k } = g;
+  const { airs } = k;
   const { theme: th } = g.backdrop;
   const planning = k.warning !== null || k.pipes.some((p) => p.t < p.warn);
   return {
     form: k.body.form,
     r: k.r,
     time: g.time,
-    spin: k.body.spin,
-    limbs: k.body.limbs.map((l, i) => ({ a: k.body.limbAngle(i), len: Math.max(0, l.len), bend: l.bend })),
-    look: k.face,
+    spin: k.body.spin + airs.lean,
+    limbs: k.body.limbs.map((l, i) => ({
+      a: k.body.limbAngle(i) + airs.lean,
+      len: Math.max(0, l.len + (i === airs.point && !l.away ? airs.out : 0)),
+      bend: l.bend,
+    })),
+    look: airs.look,
     gone: Math.max(g.companions.missing, k.body.form.index),
     hurt: g.scene === "fight" ? 1 - g.duel.hp / g.duel.hpMax : 0,
     gape: k.body.gape,
@@ -9582,7 +9593,8 @@ export function king(ctx: Ctx, g: Game, alpha: number): void {
     ctx.save();
     ctx.translate(x + dx, y + dy);
     stretch(ctx, k.body.stretchAxis, k.body.stretch);
-    ctx.scale(k.body.size, k.body.size);
+    stretch(ctx, Math.PI / 2, k.airs.tall);
+    ctx.scale(k.body.size * k.airs.size, k.body.size * k.airs.size);
     work();
     ctx.restore();
   };
@@ -11507,7 +11519,7 @@ function under(ctx: Ctx, r: number, a: number, { i, t }: Peel): void {
 ────────────────────────────────────────────────────
 /** His workshops along the road, and him in one of them, trying something on. What stands in them is in `furniture`. */
 
-import { DECK, furnish } from "./furniture";
+import { furnish } from "./furniture";
 import { king } from "./king";
 import { HOT, PALE_TAPE, oddment, woodOf, type Wood } from "./oddments";
 import { box, cut } from "@/art/paper/edges";
@@ -11515,9 +11527,9 @@ import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
 import { type Ctx, type Pt } from "@/art/paper/pen";
 import { seen, type View } from "@/art/world/view";
-import { TAU, clamp, easeOut, lerp } from "@/engine/math";
+import { clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { LODGED, TRY, type Bench, type Oddment } from "@/game/king/benches";
+import { LODGED, type Oddment } from "@/game/king/benches";
 import { css, mix, type RGB } from "@/game/palette";
 
 /** A strip of tape: what he picks things up with, having nothing else. */
@@ -11537,28 +11549,18 @@ function reach(ctx: Ctx, from: Pt, to: Pt, gap: RGB): void {
   }
 }
 
-/** The thing he is trying on: up off the plank, a look at it, and on. */
-function trying(ctx: Ctx, g: Game, b: Bench, w: Wood): void {
+/** The thing he is trying on, wherever he has got it. */
+function trying(ctx: Ctx, g: Game, w: Wood): void {
   const { workshop: s, king: k } = g;
-  const t = s.go;
-  if (s.t < 0.05 || t > TRY.rip || (b.job === "keep" && t >= TRY.slap)) return;
-  const pile: Pt = [b.x + b.way * 104, b.y + DECK - 16];
-  const eye: Pt = [k.x + b.way * 112, k.y - 34];
-  const on = s.fitted(b);
-  const up = easeOut(clamp((t - 0.12) / (TRY.lift - 0.12)));
-  const put = clamp((t - TRY.look) / (TRY.slap - TRY.look)) ** 2;
-  const turning = Math.sin(clamp((t - TRY.lift) / 0.7) * TAU) * 0.5;
-  const doubt = clamp((t - TRY.doubt) / (TRY.rip - TRY.doubt));
-  const x = lerp(lerp(pile[0], eye[0], up), on.x, put);
-  const y = lerp(lerp(pile[1], eye[1], up), on.y, put) + doubt * 5;
-  const out = b.way > 0 ? -0.5 : Math.PI + 0.5;
-  const a = lerp(-Math.PI / 2 + turning, out, put) + doubt * 0.7 * b.way;
-  if (put < 1) reach(ctx, [k.x + b.way * k.r * 0.5, k.y + 8], [x, y], w.gap);
+  const { held: h, way } = s;
+  if (!h) return;
+  const [x, y] = [k.x + way * h.x, k.y + h.y];
+  if (!h.on) reach(ctx, [k.x + way * k.r * (h.hidden ? -0.3 : 0.5), k.y + 8], [x, y], w.gap);
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(a);
-  oddment(ctx, s.holding, w.gap, w.body, 0);
-  if (put === 1) {
+  ctx.rotate(way > 0 ? h.a : Math.PI - h.a);
+  oddment(ctx, h.what, w.gap, w.body, 0);
+  if (h.on) {
     ctx.beginPath();
     cut(ctx, box(-4, -22, 11, 44), 1, 5, 8);
     ink(ctx, PALE_TAPE, 0.3);
@@ -11617,9 +11619,9 @@ export function workshop(ctx: Ctx, g: Game, v: View, alpha: number): void {
     furnish(ctx, g, b, i, w);
     ctx.restore();
   });
+  if (s.held?.hidden) trying(ctx, g, w);
   king(ctx, g, alpha);
-  const { bench } = s;
-  if (bench && (bench.job === "try" || bench.job === "keep") && s.t > 0) trying(ctx, g, bench, w);
+  if (!s.held?.hidden) trying(ctx, g, w);
   sparks(ctx, g);
 }
 
@@ -29916,6 +29918,383 @@ export function resume(g: Game, k: Kept): void {
 
 
 
+● ./src/game/king/acting.ts
+────────────────────────────────────────────────────
+import { turnTo } from "@/engine/math";
+import type { Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import type { At } from "@/game/world/wards";
+import type { Look } from "./face";
+import type { King } from "./king";
+
+/**
+ * How he holds himself between fights, when there is nobody to frighten and he can be seen to think. What he goes
+ * through at each bench is in trying.ts and grinding.ts, and what he makes of you in noticing.ts; they say how he
+ * should be, a beat at a time, and this gets him there. All of it goes on to the springs he already has.
+ */
+
+/** The faces he has when he thinks nobody is looking. A brow that comes down in front is cross, and behind is sorry. */
+export const LOOKS = {
+  easy: { lid: 0.14 },
+  curious: { lid: 0, pupil: 1.16 },
+  doubting: { lid: 0.42, tilt: 0.16, pupil: 0.78 },
+  cross: { lid: 0.46, tilt: 0.42, pupil: 0.74 },
+  sorry: { lid: 0.4, tilt: -0.34, pupil: 1 },
+  alarmed: { lid: -0.15, pupil: 0.52 },
+  thrilled: { lid: -0.15, pupil: 1.24 },
+  smug: { lid: 0.54, pupil: 0.92 },
+  bracing: { lid: 0.95 },
+  /** Through one eye, if you have only the one. */
+  squinting: { lid: 0.56, pupil: 0.72 },
+  careful: { lid: 0.32, pupil: 0.86 },
+  innocent: { lid: 0.08, pupil: 0.9 },
+} as const satisfies Record<string, Look>;
+export type Feels = keyof typeof LOOKS;
+
+/** Something to look at: a way to look in, or a thing that may be moving. Nothing at all is you. */
+export type Sight = At | (() => At) | null;
+
+export class Pose {
+  /** Off the upright, or off whichever way round he was, and how firmly he goes to it. */
+  lean = 0;
+  grip = 9;
+  /** Which way round he is when he isn't leaning; null has him upright. */
+  round: number | null = null;
+  /** Standing up tall, or drawn down small. */
+  tall = 0;
+  big = 1;
+  /** How far out all of his points are. */
+  perk = 1;
+  /** Away from where he stands at the bench; `x` is towards his tools. */
+  x = 0;
+  y = 0;
+  feels: Feels = "easy";
+  sight: Sight = null;
+
+  constructor(private readonly k: King) {}
+
+  /** Nothing on his mind. */
+  rest(): void {
+    this.lean = this.tall = this.x = this.y = 0;
+    this.big = this.perk = 1;
+    this.round = null;
+    this.grip = 9;
+    this.feels = "easy";
+    this.sight = null;
+  }
+
+  /** Feel this, and look at that. */
+  look(feels: Feels, sight: Sight = null): void {
+    this.feels = feels;
+    this.sight = sight;
+  }
+
+  /** The state of him now, to be put back afterwards. */
+  save(): () => void {
+    const { lean, grip, round, tall, big, perk, x, y, feels, sight } = this;
+    return () => Object.assign(this, { lean, grip, round, tall, big, perk, x, y, feels, sight });
+  }
+
+  /** All of a sudden: thrown this far, and drawn in (less than nothing) or let out. */
+  start(vx: number, vy: number, size = 0): void {
+    this.k.vx += vx;
+    this.k.vy += vy;
+    this.k.body.sizeV += size;
+  }
+
+  /** `way` is which side of him his tools are; `turning` leaves how he turns to somebody else. */
+  apply(way: number, turning: boolean, size: number): void {
+    const { body } = this.k;
+    this.wear();
+    body.sizeTo = size * this.big;
+    body.limbsTo = this.perk;
+    body.stretchAxis = Math.PI / 2;
+    body.stretchTo = this.tall;
+    if (turning) body.steer = null;
+    else body.steer = turnTo(body.spin, (this.round ?? 0) + this.lean * way) * this.grip;
+  }
+
+  /** Only his face, which he takes with him. */
+  wear(): void {
+    const { face, x, y } = this.k;
+    const { sight } = this;
+    const at = typeof sight === "function" ? sight() : sight;
+    const { player: p } = this.k.g;
+    const look: Look = LOOKS[this.feels];
+    const front = Math.sign(at ? at[0] : p.x - x) || 1;
+    // Never quite level with you: he is higher up, and would like it noticed.
+    face.look = { ...look, tilt: (look.tilt ?? 0) * front, at: at ?? toward(p.x - x, p.y - y) };
+  }
+}
+
+export const toward = (x: number, y: number): At => {
+  const d = Math.hypot(x, y) || 1;
+  return [x / d, y / d];
+};
+
+/** For this long, `each` tick of it, from 0 to 1. */
+export function* over(s: number, each: (u: number) => void): Script {
+  for (let t = 0; t < s; t += DT) {
+    each(t / s);
+    yield;
+  }
+  each(1);
+}
+
+
+
+● ./src/game/king/airs.ts
+────────────────────────────────────────────────────
+import { Dice } from "@/engine/dice";
+import { clamp, lerp } from "@/engine/math";
+import { FIGHTS } from "@/game/world/fights";
+import type { At } from "@/game/world/wards";
+import type { King } from "./king";
+
+/**
+ * What he lets you see of himself in a fight, in the gaps when he isn't doing anything to you. All of it is only laid over
+ * how he is drawn: where he is, which way round, and what he does next are never any different for it. It has gone again
+ * before he could be warning you of anything, and nothing in the game may ask about it.
+ */
+
+interface Eye {
+  lid: number;
+  tilt: number;
+  pupil: number;
+  lookX: number;
+  lookY: number;
+}
+
+/** How he is for a moment, `t` seconds into it. */
+type Air = (a: Airs, t: number) => void;
+
+/** Seconds it takes to come over him and to go, and how long before the end of a gap there must be nothing left of it. */
+const FADE = 0.16;
+const CLEAR = 0.06;
+/** A gap shorter than this isn't long enough to feel anything in. */
+const LEAST = 0.7;
+/** How much of him joins in, fight by fight. By the end there is nothing left to see but the eye. */
+const MUCH = [1, 1, 0.9, 0.8, 0.45, 0.25];
+/** Farther off than this, for this long, is keeping out of his way. */
+const ALOOF = 400;
+const PATIENT = 3;
+
+/** That went in. He looks you up and down, all shoulders. */
+const crows: Air = (a, t) => {
+  a.eye(t < 0.75 ? 0.55 : 0.42, 0.92, a.you);
+  a.tall = 0.09 + 0.045 * Math.sin(t * 21) * clamp(1.1 - t);
+  a.size = 1.03;
+  a.lean = -0.12;
+};
+
+/** He feels for the shield on one side of him, and on the other. It isn't there. He looks at you. */
+const misses: Air = (a, t) => {
+  // Not while he is still seeing stars.
+  if (t < 0.5) {
+    a.wanted = 0;
+    return;
+  }
+  if (t < 0.68) a.eye(0.1, 0.8, [1, 0.3]);
+  else if (t < 0.86) a.eye(0.1, 0.8, [-1, 0.3]);
+  else a.eye(-0.15, 0.5, a.you);
+  if (t < 0.86) return;
+  a.size = 0.94;
+  a.tall = 0.1;
+};
+
+/** One more like that and it's over. He leans away, and can't decide which to watch, you or the bells. */
+const wary: Air = (a, t) => {
+  const bell = a.nearestBell;
+  a.eye(0, 0.62, bell && t % 0.95 > 0.62 ? bell : a.you);
+  a.size = 0.95;
+  a.lean = -0.1;
+};
+
+/** Well? He hasn't got all day. */
+const waits: Air = (a, t) => {
+  a.eye(0.44, 0.84, t > 0.45 && t < 0.8 ? [0.2, -1] : a.you);
+  a.tall = -0.09 * Math.max(0, Math.sin(t * 15)) * (t < 0.85 ? 1 : 0);
+};
+
+/** Look at that one. Now look at him looking at it. */
+const admires: Air = (a, t) => {
+  a.point = a.chosen;
+  a.out = 0.16 * clamp(t * 6);
+  if (t < 0.55) a.eye(0, 1.18, a.along(a.chosen));
+  else a.eye(0.5, 0.95, a.you);
+  a.lean = 0.05 * Math.sin(t * 9);
+};
+
+/** The first one he ever made. Is it still on? It's still on. */
+const checks: Air = (a, t) => {
+  a.point = a.last;
+  a.eye(t < 0.6 ? 0.05 : 0.2, t < 0.6 ? 0.66 : 1.05, a.along(a.last));
+  a.out = -0.12 * Math.max(0, Math.sin(clamp(t / 0.6) * Math.PI * 2));
+};
+
+/** You are rather good at that. He would never say. */
+const hears: Air = (a, t) => {
+  a.eye(0.06, 1.14, a.you);
+  a.lean = 0.09 * Math.sin(t * 7);
+};
+
+export class Airs {
+  /** How much of this there is to be seen, 0 to 1, and how much there would be, left to itself. */
+  shown = 0;
+  wanted = 0;
+  /** Laid over him: turned by this, taller, larger, and one of his points this much longer. */
+  lean = 0;
+  tall = 0;
+  size = 1;
+  point = -1;
+  out = 0;
+  /** The point that has caught his eye. */
+  chosen = 0;
+  private readonly face: Eye = { lid: 0, tilt: 0, pupil: 1, lookX: 0, lookY: 0 };
+
+  private air: Air | null = null;
+  private t = 0;
+  /** Seconds of the gap left. */
+  private left = 0;
+  /** What has happened since he last had a moment to himself. */
+  private struck = false;
+  private edges = 4;
+  private away = 0;
+  /** Nobody else throws these, so the fight falls out the same with him or without him. */
+  private readonly dice = new Dice(11);
+
+  constructor(private readonly k: King) {}
+
+  clear(): void {
+    this.air = null;
+    this.shown = this.left = this.away = 0;
+    this.struck = false;
+    this.edges = this.k.g.player.edgeCount;
+  }
+
+  /** He has this long to himself. `bare` is that his shield has just gone, and he hasn't noticed yet. */
+  begin(s: number, bare = false): void {
+    this.left = s;
+    if (bare) this.put(misses);
+    else if (s >= LEAST) this.put(this.feel());
+  }
+
+  /** That's over: something has happened to him, or he is about to do something, and means it. */
+  end(): void {
+    this.air = null;
+    this.shown = this.left = 0;
+  }
+
+  update(dt: number): void {
+    const { k } = this;
+    const { player: p, scene } = k.g;
+    if (p.edgeCount < this.edges && scene === "fight") this.struck = true;
+    this.edges = p.edgeCount;
+    this.away = scene === "fight" && !p.dead && Math.hypot(p.x - k.x, p.y - k.y) > ALOOF ? this.away + dt : 0;
+    this.left = Math.max(0, this.left - dt);
+    this.t += dt;
+    const { face } = k;
+    [this.lean, this.tall, this.size, this.point, this.out, this.wanted] = [0, 0, 1, -1, 0, 1];
+    if (!this.air || !this.left || k.warning || k.pipes.length || !k.live) {
+      this.end();
+      return;
+    }
+    this.air(this, this.t);
+    // Stars have to wear off, but anything else that takes hold of his face can have it.
+    if (face.taken && this.air !== misses) this.wanted = 0;
+    const to = Math.min(this.wanted, clamp((this.left - CLEAR) / FADE));
+    this.shown = to < this.shown ? Math.max(to, this.shown - dt / 0.08) : Math.min(to, this.shown + dt / FADE);
+    // Never more than there is time to be rid of.
+    this.shown = Math.min(this.shown, clamp((this.left - CLEAR) / FADE));
+    const much = MUCH[k.fight] * this.shown;
+    this.lean *= much * (Math.sign(p.x - k.x) || 1);
+    this.tall *= much;
+    this.size = lerp(1, this.size, much);
+    this.out *= Math.max(0.5, MUCH[k.fight]) * this.shown;
+    // It begins from wherever his eye was.
+    if (this.shown) return;
+    const { lid, tilt, pupil, lookX, lookY } = face;
+    Object.assign(this.face, { lid, tilt, pupil, lookX, lookY });
+  }
+
+  /** His eye, as it is to be drawn. */
+  get look(): Eye {
+    const { face: a, shown } = this;
+    const { face: f } = this.k;
+    if (!shown) return f;
+    const mix = (key: keyof Eye) => lerp(f[key], a[key], shown);
+    // He goes on blinking.
+    const lid = f.lid > 0.8 ? f.lid : mix("lid");
+    return { lid, tilt: mix("tilt"), pupil: mix("pupil"), lookX: mix("lookX"), lookY: mix("lookY") };
+  }
+
+  // --- what there is for him to look at ----------------------------------------------------------------------------
+
+  get you(): At {
+    return this.toward(this.k.g.player);
+  }
+
+  /** The nearest of the bells you still want. */
+  get nearestBell(): At | null {
+    const { x, y, g } = this.k;
+    const far = (b: { x: number; y: number }) => Math.hypot(b.x - x, b.y - y);
+    const [bell] = g.melody.wanted.sort((a, b) => far(a) - far(b));
+    return bell ? this.toward(bell) : null;
+  }
+
+  /** The crooked one. */
+  get last(): number {
+    return this.k.body.limbs.length - 1;
+  }
+
+  along(i: number): At {
+    const a = this.k.body.limbAngle(i);
+    return [Math.cos(a), Math.sin(a)];
+  }
+
+  private toward(q: { x: number; y: number }): At {
+    const [x, y] = [q.x - this.k.x, q.y - this.k.y];
+    const d = Math.hypot(x, y) || 1;
+    return [x / d, y / d];
+  }
+
+  /** Towards this lid, this pupil, and a look this way. Eyes are quick. */
+  eye(lid: number, pupil: number, [x, y]: At): void {
+    const f = this.face;
+    f.lid = lerp(f.lid, lid, 0.3);
+    f.pupil = lerp(f.pupil, pupil, 0.24);
+    f.tilt = lerp(f.tilt, 0, 0.24);
+    f.lookX = lerp(f.lookX, x, 0.22);
+    f.lookY = lerp(f.lookY, y, 0.22);
+  }
+
+  private put(air: Air | null): void {
+    this.air = air;
+    this.t = this.shown = 0;
+    this.struck = false;
+    if (air === waits) this.away = 0;
+    this.chosen = Math.floor(this.dice.roll() * this.last);
+  }
+
+  /** What there is to feel about how it's going. */
+  private feel(): Air | null {
+    const { k } = this;
+    const { duel, melody, shield } = k.g;
+    if (shield.lesson) return null;
+    if (this.struck) return crows;
+    if (this.away > PATIENT) return waits;
+    const near = duel.hp <= FIGHTS[k.fight].hp;
+    const roll = this.dice.roll();
+    if (near) return roll < 0.75 ? wary : checks;
+    if (shield.exposed) return roll < 0.6 ? wary : null;
+    if (melody.chain > 3) return hears;
+    if (roll < 0.45) return admires;
+    return roll < 0.7 ? checks : null;
+  }
+}
+
+
+
 ● ./src/game/king/attacks/attack.ts
 ────────────────────────────────────────────────────
 import type { Script } from "@/engine/script";
@@ -31176,9 +31555,6 @@ export const LODGED: readonly { x: number; y: number; a: number; what: Oddment }
   { x: 48, y: -4640, a: 0.4, what: "vane" },
 ];
 
-/** One go at trying something on, in seconds: up off the plank, a look at it, on, a look at you, off, and away. */
-export const TRY = { lift: 0.55, look: 1.25, slap: 1.4, doubt: 2.35, rip: 2.6, again: 3.3 } as const;
-
 /** Where the picture stands that he tries himself out on. */
 export const picture = (b: Bench): { x: number; y: number } => ({ x: b.x + b.way * 124, y: b.y + 6 });
 
@@ -31654,6 +32030,12 @@ export class Face {
     this.minding = { at, t: s };
   }
 
+  /** Something has hold of it already. */
+  get taken(): boolean {
+    const { look, minding, peeking, dizzy, awe, gloat, anger, wincing } = this;
+    return !!look || !!minding || peeking + dizzy + awe + gloat + anger + wincing > 0;
+  }
+
   /** The moods wear off. This goes before he does anything new, so that whatever he feels lasts. */
   wearOff(dt: number): void {
     this.wincing = Math.max(0, this.wincing - dt);
@@ -31929,6 +32311,328 @@ export const cornerAt = (s: SheetShape, j: number): number => s.a - Math.PI * 0.
 
 
 
+● ./src/game/king/grinding.ts
+────────────────────────────────────────────────────
+import { turnTo } from "@/engine/math";
+import { wait, type Script } from "@/engine/script";
+import { toward } from "./acting";
+import { picture, type Bench } from "./benches";
+import type { Workshop } from "./workshop";
+
+/**
+ * On the way across: him and the stone. The first touch of it frightens him. By the last bench he doesn't look at what
+ * he is doing, he is looking at whether you are looking. Every so often he sees how plain you are, and presses harder.
+ */
+
+/** Getting on with it, for this many beats of the band. */
+function* work(s: Workshop, beats: number): Script {
+  const { pose } = s;
+  s.press(true);
+  for (const until = s.beats + beats; s.beats < until; ) yield;
+  pose.x = 0;
+}
+
+/** Off the stone, with the point he has just done up where he can see it. */
+function* lift(s: Workshop, t = 0.26): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -30;
+  pose.round = s.showing(s.edge, -0.1);
+  pose.grip = 12;
+  pose.look("careful", s.atEdge);
+  yield* wait(t);
+}
+
+/** A good breath, and off goes the dust. */
+function* blow(s: Workshop): Script {
+  const { pose } = s;
+  pose.tall = 0.1;
+  pose.big = 1.06;
+  pose.lean = -0.1;
+  yield* wait(0.26);
+  pose.look("squinting", s.atEdge);
+  pose.tall = -0.07;
+  pose.big = 0.96;
+  pose.lean = 0.12;
+  s.puff();
+  yield* wait(0.24);
+  pose.tall = pose.lean = 0;
+  pose.big = 1;
+}
+
+/** He would like it noted that he wasn't frightened. */
+function* firstTouch(s: Workshop): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -34;
+  pose.look("careful", s.atStone);
+  yield* wait(0.3);
+  // Nearer. Nearer.
+  pose.x = -12;
+  pose.lean = -0.16;
+  pose.look("squinting", s.atStone);
+  yield* wait(0.42);
+  pose.x = 6;
+  yield* wait(0.2);
+  s.touch();
+  pose.look("bracing");
+  pose.x = -46;
+  pose.big = 0.84;
+  pose.perk = 0.8;
+  pose.start(-s.way * 190, -90, -2.4);
+  yield* wait(0.42);
+  pose.look("alarmed", s.atStone);
+  yield* wait(0.32);
+  pose.sight = null;
+  yield* wait(0.36);
+  // Is he still all there? He is.
+  pose.look("cross", s.atStone);
+  pose.big = pose.perk = 1;
+  pose.x = 0;
+  pose.lean = 0;
+  yield* wait(0.24);
+}
+
+/** With his eye half shut, at arm's length. And then it turns out he rather likes it. */
+function* wary(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("squinting", s.atStone);
+  pose.x = -5;
+  yield* work(s, 2);
+  pose.look("careful", s.atStone);
+  yield* work(s, 2);
+  pose.look("curious", s.atStone);
+  yield* work(s, 2);
+}
+
+/** He puts his work where he can see it, and touches it, and it's sharp! */
+function* inspect(s: Workshop): Script {
+  const { pose } = s;
+  yield* lift(s);
+  yield* blow(s);
+  pose.look("squinting", s.atEdge);
+  yield* wait(0.42);
+  // Only to see.
+  s.prod(s.edge);
+  pose.look("bracing");
+  pose.start(-s.way * 70, -40, -1.8);
+  yield* wait(0.2);
+  pose.look("thrilled", s.atEdge);
+  pose.start(0, -80, 2.4);
+  yield* wait(0.4);
+  pose.sight = null;
+  pose.perk = 1.12;
+  yield* wait(0.3);
+}
+
+/** Look. Look at that. No, look. */
+function* show(s: Workshop): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -8;
+  pose.round = s.showing(s.edge, -0.1);
+  pose.look("smug");
+  pose.tall = 0.14;
+  pose.perk = 1.14;
+  yield* wait(0.8);
+}
+
+/** He can do this without looking. He can't. */
+function* showOff(s: Workshop): Script {
+  const { pose } = s;
+  pose.rest();
+  pose.look("smug");
+  pose.tall = 0.08;
+  yield* work(s, 3);
+  s.touch(16);
+  s.press(false);
+  pose.look("alarmed", s.atStone);
+  pose.tall = 0;
+  pose.x = -34;
+  pose.start(-s.way * 160, -70, -2);
+  yield* wait(0.36);
+  pose.sight = null;
+  yield* wait(0.3);
+  // He meant that.
+  pose.look("innocent", [-s.way * 0.4, -0.9]);
+  yield* wait(0.5);
+  pose.look("careful", s.atStone);
+  pose.x = 0;
+}
+
+/** One at a time, past his eye. He is always right about how many. */
+function* count(s: Workshop): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -26;
+  pose.grip = 20;
+  pose.look("careful", [s.way, 0.1]);
+  const out = s.teeth;
+  for (const i of out.slice(-6)) {
+    pose.round = s.showing(i, -0.1);
+    pose.start(0, 0, 0.7);
+    yield* wait(0.17);
+  }
+  pose.look(out.length > 7 ? "smug" : "doubting");
+  yield* wait(0.45);
+}
+
+/** You have four, and they aren't even sharp, and you are still coming. */
+function* fear(s: Workshop): Script {
+  const { pose } = s;
+  s.press(false);
+  pose.x = -20;
+  pose.look("careful");
+  yield* wait(0.3);
+  pose.look("alarmed");
+  pose.big = 0.9;
+  pose.perk = 0.82;
+  pose.lean = -0.1;
+  pose.grip = 4;
+  yield* wait(0.8);
+  // Farther, then.
+  pose.rest();
+  pose.look("cross", s.atStone);
+  pose.start(0, 0, 2);
+  pose.x = 7;
+  yield* wait(0.12);
+  pose.tall = -0.07;
+  yield* work(s, 6);
+}
+
+/** With his eye shut, on the beat, all for himself; and then all for you. */
+function* flourish(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("bracing");
+  yield* work(s, 4);
+  s.press(false);
+  s.twirl();
+  pose.x = -18;
+  pose.start(0, -170, 1);
+  pose.look("smug");
+  yield* wait(0.42);
+  pose.round = s.showing(s.edge, -0.75);
+  pose.tall = 0.17;
+  pose.perk = 1.14;
+  yield* wait(0.75);
+}
+
+/** Round and round, shining, and round the other way to see the other side. */
+function* preen(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("easy", s.atStone);
+  yield* work(s, 1);
+  yield* lift(s, 0.3);
+  pose.look("thrilled", s.atEdge);
+  pose.lean = 0.3;
+  yield* wait(0.45);
+  pose.lean = -0.3;
+  yield* wait(0.45);
+  pose.look("smug");
+  pose.tall = 0.15;
+  yield* wait(0.55);
+}
+
+/** The next lot goes off down the road at you, and he hangs over the edge to see if it got there. */
+function* fling(s: Workshop): Script {
+  const { pose } = s;
+  pose.rest();
+  pose.look("easy", s.atStone);
+  yield* work(s, 3);
+  s.press(false);
+  pose.look("curious");
+  pose.x = 26;
+  pose.y = 26;
+  pose.round = s.showing(s.edge, -0.1);
+  pose.lean = 0.2;
+  yield* wait(0.55);
+  pose.x = pose.y = 0;
+  if (s.whim() < 0.5) {
+    pose.look("smug");
+    pose.perk = 1.12;
+    s.laugh(0.8);
+    yield* wait(0.8);
+  } else {
+    // Missed.
+    pose.look("cross");
+    pose.tall = -0.08;
+    pose.start(0, 110, -1.6);
+    yield* wait(0.5);
+  }
+}
+
+/** Himself, at five. He knows him. Back, and through it, and he doesn't look round. Not until it's done. */
+export function* cutPicture(s: Workshop, b: Bench): Script {
+  const { pose } = s;
+  const there = () => s.from(picture(b));
+  s.press(false);
+  s.whirl(4);
+  pose.look("sorry", there);
+  pose.big = 0.95;
+  yield* wait(0.42);
+  pose.look("careful");
+  yield* wait(0.2);
+  pose.big = 1;
+  pose.look("bracing");
+  s.whirl(15);
+  pose.x = -34;
+  yield* wait(0.45);
+  pose.x = 130;
+  yield* wait(0.27);
+  s.slice(b);
+  yield* wait(0.5);
+  s.whirl(3);
+  pose.look("smug", [s.way, -0.5]);
+  pose.tall = 0.12;
+  yield* wait(0.45);
+  // Well. Perhaps once.
+  pose.look("sorry", () => {
+    const [x, y] = there();
+    return toward(x, y + 1.2);
+  });
+  pose.tall = -0.05;
+  pose.perk = 0.9;
+  yield* wait(0.65);
+  pose.look("cross");
+  pose.start(0, 0, 2.4);
+  pose.perk = 1.1;
+  yield* wait(0.35);
+  s.finished = true;
+}
+
+/** Whatever there is to do at bench `at`, for as long as he is there. */
+export function* sharpen(s: Workshop, at: number): Script {
+  if (at < 2) {
+    if (!s.bold) {
+      yield* firstTouch(s);
+      s.bold = true;
+    }
+    yield* wary(s);
+  }
+  if (at === 8) for (;;) yield* fling(s);
+  const first = [[inspect], [inspect, fear], [inspect, show], [showOff], [count, fear], [flourish, count], [preen]][at];
+  if (at > 1 && at !== 3) yield* work(s, 2);
+  for (const go of first) {
+    yield* go(s);
+    s.pose.rest();
+    s.pose.look("careful", s.atStone);
+  }
+  const any = [inspect, show, showOff, count, fear, flourish];
+  for (let last = first[0]; ; ) {
+    s.pose.rest();
+    s.pose.look(at < 4 ? "careful" : "easy", s.atStone);
+    yield* work(s, 3 + Math.floor(s.whim() * 4));
+    const others = any.filter((q) => q !== last);
+    last = others[Math.floor(s.whim() * others.length)];
+    yield* last(s);
+  }
+}
+
+/** The way round he has to be for point `i` to be pointing `a`, on the side his tools are. */
+export const roundFor = (spin: number, limb: number, a: number, way: number): number => spin + turnTo(limb, way > 0 ? a : Math.PI - a);
+
+
+
 ● ./src/game/king/king.ts
 ────────────────────────────────────────────────────
 import { audio } from "@/audio/audio";
@@ -31938,6 +32642,7 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { LANE_W, PHASES, PLAYER, laneX } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
+import { Airs } from "./airs";
 import { Body, type Limb } from "./body";
 import { CrookedPoint } from "./crooked";
 import { Face } from "./face";
@@ -31995,6 +32700,8 @@ export class King {
   readonly face = new Face(this);
   readonly mind = new Mind(this);
   readonly movement = new Movement(this);
+  /** Only for drawing. Nothing in the game may ask. */
+  readonly airs = new Airs(this);
   private readonly crooked = new CrookedPoint(this);
 
   /** On screen at all. */
@@ -32041,6 +32748,7 @@ export class King {
     this.mind.clear();
     this.movement.clear();
     this.face.clear();
+    this.airs.clear();
     this.quiet();
   }
 
@@ -32075,6 +32783,7 @@ export class King {
   /** Stop everything he was doing. */
   quiet(): void {
     this.mind.stop();
+    this.airs.end();
     this.movement.leave();
     this.warning = null;
     this.pipes.length = 0;
@@ -32157,6 +32866,7 @@ export class King {
     if (manner.sags) body.sag();
     // Seeing stars, he is no danger to anybody.
     this.setOff();
+    if (this.g.shield.exposed) this.airs.begin(s, true);
     for (let t = 0; t < s; t += DT) {
       body.spinSpeed *= 0.965;
       yield;
@@ -32250,6 +32960,7 @@ export class King {
     this.y += this.vy * dt;
     this.body.update(dt);
     this.face.update(dt);
+    this.airs.update(dt);
     if (!this.pipes.length) return;
     for (const p of this.pipes) p.t += dt;
     this.pipes = this.pipes.filter((p) => p.t < p.warn + p.fire + 0.16);
@@ -32548,6 +33259,7 @@ export class Mind {
     const { player: p, speech } = k.g;
     const attack = ATTACKS.find((a) => a.name === move)!;
     k.movement.leave();
+    k.airs.end();
     // How near he ever got.
     let near = 999;
     for (const s = attack.run(k); !s.next().done; ) {
@@ -32571,6 +33283,7 @@ export class Mind {
       [k.toX, k.toY] = open.length ? open[Math.floor(dice.roll() * open.length)] : (spots[1] ?? spots[0]);
     }
     k.untilWarning = s / k.tempo;
+    k.airs.begin(s / k.tempo);
     yield* wait(s / k.tempo);
   }
 }
@@ -32722,6 +33435,218 @@ export class Movement {
     const { word: w } = g.speech;
     const under = w && !w.title && g.scene === "fight" && w.y < 200 && Math.abs(x - w.x) < w.hw + r * 1.6;
     return under ? w.y + w.hh + r * 1.9 : -Infinity;
+  }
+}
+
+
+
+● ./src/game/king/noticing.ts
+────────────────────────────────────────────────────
+import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import { over } from "./acting";
+import { hide } from "./trying";
+import type { Workshop } from "./workshop";
+
+/**
+ * What he makes of you, from up there. He would tell you he hadn't noticed. Going up you make him nervous, and going
+ * across he wants you to look. Each of these breaks in on whatever he was doing, and then he goes back to it.
+ */
+
+type Aside = (s: Workshop) => Script;
+
+/** You have come to pieces. To begin with it is a relief. Later on it is funny. */
+function* fell(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("alarmed");
+  pose.tall = 0.14;
+  pose.start(0, -70, 1.4);
+  yield* wait(0.55);
+  if (s.nerve < 0.5) {
+    pose.look("careful");
+    pose.tall = -0.1;
+    pose.big = 0.96;
+    yield* wait(0.5);
+    pose.big = 1;
+    s.laugh(0.5);
+    yield* wait(0.5);
+    // You're back. He was busy.
+    pose.look("innocent", s.atPile);
+    pose.tall = 0;
+    yield* wait(0.3);
+    return;
+  }
+  pose.look("smug");
+  pose.lean = -0.14;
+  pose.perk = 1.1;
+  s.laugh(0.9);
+  yield* wait(1.15);
+}
+
+/** It's a good tune, and he has stopped to listen to it, and he would rather he hadn't. */
+function* tune(s: Workshop): Script {
+  const { pose } = s;
+  const beat = audio.band.beatLength;
+  pose.look("curious");
+  yield* wait(0.2);
+  pose.grip = 6;
+  yield* over(beat * 4, (u) => {
+    pose.lean = 0.13 * Math.sin(u * Math.PI * 4);
+    pose.tall = 0.05 * Math.sin(u * Math.PI * 8);
+    if (u > 0.4) pose.feels = "easy";
+  });
+  pose.grip = 16;
+  pose.look("alarmed", s.nerve < 0.5 ? s.atPile : s.atStone);
+  pose.start(0, 0, -1.8);
+  yield* wait(0.24);
+  pose.look("cross", s.nerve < 0.5 ? s.atPile : s.atStone);
+  yield* wait(0.22);
+}
+
+/** Oh. It isn't shut any more. */
+function* opened(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("alarmed");
+  pose.big = 0.9;
+  pose.start(-s.way * 60, -60, -2);
+  yield* wait(0.45);
+  pose.look("cross");
+  pose.big = 1;
+  pose.tall = 0.06;
+  yield* wait(0.4);
+}
+
+/** Nothing. What? */
+function* hides(s: Workshop): Script {
+  const { pose } = s;
+  hide(s.held, true);
+  pose.look("alarmed");
+  pose.start(-s.way * 80, 0, -1.6);
+  yield* wait(0.26);
+  pose.look("innocent", [-s.way * 0.5, -1]);
+  pose.lean = -0.1;
+  yield* wait(0.55);
+  // Are you still there?
+  pose.look("careful");
+  yield* wait(0.3);
+  hide(s.held, false);
+}
+
+/** He heard you. He makes a good deal of being larger than you are. */
+function* bristles(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("smug");
+  pose.big = 1.05;
+  pose.perk = 1.18;
+  pose.lean = 0.12;
+  pose.tall = 0.1;
+  yield* wait(0.75);
+}
+
+/** You are staring. He looks to see; he isn't looking; he turns his back. */
+function* shy(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("careful");
+  yield* wait(0.4);
+  pose.look("innocent", s.atPile);
+  yield* wait(0.45);
+  pose.look("alarmed");
+  yield* wait(0.35);
+  pose.look("doubting", [-s.way, 0.1]);
+  pose.lean = -0.2;
+  pose.big = 0.92;
+  pose.x = -10;
+  yield* wait(0.8);
+  pose.look("squinting");
+  yield* wait(0.45);
+}
+
+/** An audience! This side. And this side. */
+function* poses(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("curious");
+  yield* wait(0.3);
+  pose.look("smug");
+  pose.tall = 0.16;
+  pose.perk = 1.14;
+  pose.lean = -0.18;
+  yield* wait(0.65);
+  pose.start(0, -60, 0.8);
+  pose.lean = 0.2;
+  pose.sight = [s.way * 0.6, -0.8];
+  yield* wait(0.65);
+  pose.sight = null;
+  yield* wait(0.35);
+}
+
+/** Well, come on, if you're coming. It is no fun by himself. */
+function* waits(s: Workshop): Script {
+  const { pose } = s;
+  pose.look("doubting");
+  for (const sight of [null, s.onward, null]) {
+    pose.sight = sight;
+    pose.start(0, 150, -1.3);
+    yield* wait(0.36);
+  }
+  pose.look("sorry");
+  pose.tall = -0.08;
+  yield* wait(0.6);
+}
+
+/** What he is moved by, and which of these it comes to. */
+export const ASIDES = { fell, tune, opened, hides, bristles, shy, poses, waits } satisfies Record<string, Aside>;
+export type Prompt = keyof typeof ASIDES;
+
+/** Keeps an eye on you, and says when there is something to be made of it. */
+export class Notice {
+  /** Seconds you have been standing about, and how often he has made something of that. */
+  private stood = 0;
+  private stared = 0;
+  private wasDead = false;
+  private wasOpen = false;
+  /** He has had his fright, or made his point, at this bench. */
+  private met = false;
+  /** Stretches he has already heard you play. */
+  private heard = -1;
+
+  constructor(private readonly s: Workshop) {}
+
+  clear(): void {
+    this.stood = this.stared = 0;
+    this.wasDead = this.wasOpen = this.met = false;
+    this.heard = -1;
+  }
+
+  /** At another bench. */
+  settle(): void {
+    this.stood = 0;
+    this.met = false;
+  }
+
+  /** Whatever has just happened, if anything has. */
+  update(dt: number): Prompt | null {
+    const { g, bench, nerve } = this.s;
+    const { player: p, road, melody } = g;
+    if (!road || !bench) return null;
+    const { wasDead, wasOpen } = this;
+    this.wasDead = p.dead;
+    this.wasOpen = road.unlocked;
+    this.stood = p.ground && Math.hypot(p.vx, p.vy) < 12 && !p.dead ? this.stood + dt : 0;
+    if (!this.stood) this.stared = 0;
+    if (p.dead && !wasDead) return "fell";
+    if (p.dead) return null;
+    if (road.unlocked && !wasOpen && g.scene === "road" && melody.lit.length) return "opened";
+    if (melody.chain > 3 && this.heard !== road.leg && !road.unlocked) {
+      this.heard = road.leg;
+      return "tune";
+    }
+    if (!this.met && Math.hypot(p.x - bench.x, p.y - bench.y) < 370) {
+      this.met = true;
+      return nerve < 0.5 ? "hides" : "bristles";
+    }
+    if (this.stood < 3 + this.stared * 6) return null;
+    this.stared++;
+    return this.stared % 2 ? (nerve < 0.5 ? "shy" : "poses") : "waits";
   }
 }
 
@@ -33519,20 +34444,438 @@ export class Transformation {
 
 
 
+● ./src/game/king/trying.ts
+────────────────────────────────────────────────────
+import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import { over, toward } from "./acting";
+import type { Oddment } from "./benches";
+import type { Workshop } from "./workshop";
+
+/**
+ * On the way up: what he goes through with each of the things he tries on. He picks something up, and has hopes of
+ * it, and then he sees himself. No two benches are the same, and he is a little surer of himself at each of them.
+ */
+
+/** Something he has got hold of. Where it is goes by him, with `x` towards the bench, and it is always a moment behind. */
+export interface Held {
+  readonly what: Oddment;
+  x: number;
+  y: number;
+  a: number;
+  vx: number;
+  vy: number;
+  va: number;
+  /** Where he is holding it, or trying to. */
+  to: Hold;
+  grip: number;
+  /** Taped on him, and how far it has slipped from where he put it. */
+  on: boolean;
+  slip: number;
+  /** Behind his back; and where it was before that. */
+  hidden: boolean;
+  was?: Hold;
+}
+type Hold = readonly [x: number, y: number, a: number];
+
+const UP = -Math.PI / 2;
+/** On the plank with the others; up where he can see it; held against him; and where nobody will look. */
+const PILE: Hold = [104, 54, UP];
+const OUT: Hold = [106, -36, UP];
+const NEAR: Hold = [84, -26, -0.9];
+const HIDDEN: Hold = [-46, 26, 2.5];
+/** Which way out from him it goes on. */
+const FITS = -0.5;
+
+/** How it leaves him: over his shoulder; hurled; or only let go of. */
+export type Parting = "over" | "hurled" | "dropped";
+
+/** What he is holding, a tick later. `lean` is his, `r` how large he is. */
+export function carry(h: Held, lean: number, r: number, dt: number): void {
+  const a = FITS + lean;
+  const [x, y, to] = h.on ? [Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86, a + h.slip] : h.to;
+  const w = h.on ? 30 : h.grip;
+  h.vx += ((x - h.x) * w * w - h.vx * 1.5 * w) * dt;
+  h.vy += ((y - h.y) * w * w - h.vy * 1.5 * w) * dt;
+  // It swings on its tape, and turns in his hand.
+  h.va += ((to - h.a) * 190 - h.va * 13) * dt;
+  h.x += h.vx * dt;
+  h.y += h.vy * dt;
+  h.a += h.va * dt;
+}
+
+// --- the things his hands do --------------------------------------------------------------------------------------
+
+/** Up off the plank, this quickly. */
+function* pick(s: Workshop, t = 0.4): Script {
+  const { pose } = s;
+  pose.rest();
+  pose.look("curious", toward(s.way * 0.8, 0.8));
+  pose.lean = 0.07;
+  pose.tall = -0.05;
+  yield* wait(t * 0.4);
+  s.held = {
+    what: s.next(),
+    x: PILE[0],
+    y: PILE[1],
+    a: PILE[2],
+    vx: 0,
+    vy: 0,
+    va: 0,
+    to: OUT,
+    grip: 13,
+    on: false,
+    slip: 0,
+    hidden: false,
+  };
+  pose.sight = s.atHeld;
+  pose.lean = pose.tall = 0;
+  yield* wait(t);
+}
+
+const hold = (s: Workshop, to: Hold, grip = 13): void => {
+  if (s.held) Object.assign(s.held, { to, grip, on: false, hidden: false });
+};
+
+/** And on. */
+function* fix(s: Workshop, hard: number): Script {
+  hold(s, [118, -48, -0.8], 20);
+  s.pose.lean = -0.05;
+  yield* wait(0.1);
+  if (s.held) s.held.on = true;
+  s.pose.lean = 0;
+  s.pose.start(-s.way * 50 * hard, 0, 2.2 * hard);
+  s.say((x) => audio.workshop.slap(x, 0.6 * hard));
+}
+
+/** Behind his back with it, or out again. */
+export function hide(h: Held | null, away: boolean): void {
+  if (!h || h.on || h.hidden === away) return;
+  [h.to, h.was] = [away ? HIDDEN : (h.was ?? OUT), h.to];
+  h.hidden = away;
+}
+
+function rip(s: Workshop, how: Parting): void {
+  s.pose.start(0, 0, -1.4);
+  s.say(audio.workshop.tape);
+  s.part(how);
+}
+
+const slips = (s: Workshop, to: number, t: number): Script =>
+  over(t, (u) => {
+    if (s.held) s.held.slip = to * u * u;
+  });
+
+// --- and what goes with them --------------------------------------------------------------------------------------
+
+type Go = (s: Workshop) => Script;
+
+/** He has no idea. He turns it over, and it won't stay on, and he hopes you didn't see that. */
+function* unsure(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.42);
+  hold(s, [100, -40, UP + 0.75]);
+  pose.lean = 0.08;
+  yield* wait(0.32);
+  hold(s, [100, -40, UP - 0.75]);
+  pose.lean = -0.1;
+  yield* wait(0.36);
+  hold(s, NEAR);
+  pose.lean = 0;
+  yield* wait(0.16);
+  yield* fix(s, 0.5);
+  // Don't anybody breathe.
+  pose.look("careful", s.atHeld);
+  pose.big = 0.95;
+  yield* wait(0.34);
+  yield* slips(s, 1.5, 0.42);
+  pose.look("alarmed", s.atHeld);
+  yield* wait(0.2);
+  pose.sight = null;
+  yield* wait(0.38);
+  if (s.held) Object.assign(s.held, { on: false, to: HIDDEN, grip: 22, hidden: true });
+  s.say(audio.workshop.tape);
+  pose.lean = -0.13;
+  pose.look("innocent", [s.way * 0.25, -1]);
+  yield* wait(0.75);
+  s.part("dropped");
+  pose.lean = 0;
+  yield* wait(0.35);
+}
+
+/** Now that is more like it. Isn't it? */
+function* vain(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.3);
+  yield* fix(s, 1);
+  pose.tall = 0.17;
+  pose.perk = 1.1;
+  pose.lean = -0.15;
+  pose.look("smug");
+  yield* wait(0.85);
+  pose.sight = s.atHeld;
+  yield* wait(0.26);
+  pose.look("careful");
+  yield* wait(0.3);
+  // He has seen it.
+  pose.look("doubting", s.atHeld);
+  pose.tall = -0.06;
+  pose.perk = 0.9;
+  pose.lean = 0.05;
+  yield* wait(0.4);
+  rip(s, "over");
+  pose.look("cross", s.atPile);
+  yield* wait(0.45);
+}
+
+/** This one? No. */
+function* nope(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.38);
+  yield* wait(0.12);
+  pose.look("easy");
+  yield* wait(0.3);
+  pose.look("smug", s.atHeld);
+  yield* wait(0.22);
+  pose.lean = 0.1;
+  // He doesn't trouble to watch it go.
+  s.part("over");
+  pose.sight = s.atPile;
+  yield* wait(0.4);
+}
+
+/** It won't stay up, and he takes it personally. */
+function* cross(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.26);
+  yield* fix(s, 1);
+  pose.look("smug");
+  yield* wait(0.24);
+  yield* slips(s, 1.5, 0.16);
+  pose.look("doubting", s.atHeld);
+  yield* wait(0.26);
+  if (s.held) s.held.slip = 0;
+  s.pose.start(0, 0, 1.6);
+  s.say((x) => audio.workshop.slap(x, 0.6));
+  yield* wait(0.3);
+  yield* slips(s, 1.7, 0.14);
+  pose.look("cross", s.atHeld);
+  pose.tall = -0.1;
+  yield* wait(0.42);
+  // Back,
+  s.say(audio.workshop.tape);
+  hold(s, [66, -92, -2.4], 20);
+  pose.lean = 0.24;
+  pose.tall = 0.08;
+  pose.x = 8;
+  yield* wait(0.24);
+  // and away.
+  s.part("hurled");
+  pose.lean = -0.26;
+  pose.grip = 16;
+  pose.x = -8;
+  pose.start(-s.way * 120, 0, 1.6);
+  pose.sight = [-s.way, 0.2];
+  yield* wait(0.45);
+  // That's better.
+  pose.grip = 6;
+  pose.lean = pose.x = 0;
+  pose.tall = 0.09;
+  yield* wait(0.28);
+  pose.look("sorry", s.atPile);
+  pose.tall = -0.09;
+  yield* wait(0.45);
+}
+
+/** It nearly gets away from him. He meant to do that. */
+function* fumble(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.22);
+  for (const [vy, va] of [
+    [-420, 9],
+    [-300, -11],
+  ]) {
+    if (s.held) Object.assign(s.held, { grip: 7, vy, va, to: [100, 6, UP] });
+    pose.look("alarmed", s.atHeld);
+    pose.start(s.way * 40, 0, 0.8);
+    yield* wait(0.3);
+    pose.lean = vy < -400 ? 0.12 : -0.08;
+  }
+  hold(s, NEAR, 24);
+  pose.start(0, 0, -1.4);
+  yield* wait(0.2);
+  pose.look("careful");
+  pose.lean = 0;
+  yield* wait(0.36);
+  yield* fix(s, 0.8);
+  pose.look("smug", [-s.way * 0.5, -0.8]);
+  pose.tall = 0.12;
+  yield* wait(0.5);
+  pose.look("doubting", s.atHeld);
+  yield* wait(0.4);
+  rip(s, "over");
+  yield* wait(0.35);
+}
+
+/** He would have liked this one, once. It isn't enough like a point. */
+function* fond(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.4);
+  hold(s, [88, -20, UP + 0.3], 8);
+  pose.look("sorry", s.atHeld);
+  pose.lean = 0.12;
+  pose.grip = 5;
+  yield* wait(0.75);
+  yield* fix(s, 0.45);
+  pose.look("easy");
+  yield* wait(0.55);
+  pose.look("careful", s.atHeld);
+  yield* wait(0.3);
+  s.say(audio.workshop.tape);
+  hold(s, [100, -4, UP + 0.5], 7);
+  pose.tall = -0.08;
+  pose.perk = 0.88;
+  pose.look("sorry", s.atHeld);
+  yield* wait(0.45);
+  s.part("dropped");
+  pose.sight = [-s.way * 0.7, 1];
+  pose.big = 0.94;
+  yield* wait(0.75);
+  pose.big = 1;
+}
+
+/** He holds his breath, and it stays on. */
+function* holds(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.36);
+  yield* wait(0.14);
+  yield* fix(s, 1);
+  s.keep();
+  pose.look("bracing");
+  pose.big = 0.86;
+  pose.lean = -0.14;
+  yield* wait(0.36);
+  pose.look("squinting", s.atNew);
+  yield* wait(0.3);
+  pose.look("thrilled", s.atNew);
+  pose.big = 1;
+  pose.lean = 0;
+  pose.start(0, -210, 3);
+  yield* wait(0.36);
+  s.say(audio.workshop.tape);
+  pose.start(0, 0, -1);
+  yield* wait(0.3);
+  s.say(audio.workshop.tape);
+  pose.start(0, 0, -1);
+  pose.sight = null;
+  pose.perk = 1.12;
+  yield* wait(0.45);
+  s.laugh(0.6);
+  yield* wait(0.6);
+}
+
+/** Of course it stays on. */
+function* suits(s: Workshop): Script {
+  const { pose } = s;
+  yield* pick(s, 0.26);
+  // He needn't even look.
+  pose.look("smug");
+  yield* wait(0.14);
+  yield* fix(s, 1);
+  s.keep();
+  s.say(audio.workshop.tape);
+  pose.tall = 0.18;
+  pose.perk = 1.12;
+  pose.lean = -0.16;
+  yield* wait(0.7);
+  pose.lean = 0.16;
+  yield* wait(0.5);
+  pose.sight = s.atNew;
+  yield* wait(0.3);
+}
+
+/** Once it is on he can't leave it alone: a good look at it, a good look at you, and every so often is it still there? */
+function* admire(s: Workshop): Script {
+  const { pose } = s;
+  pose.rest();
+  if (s.whim() < 0.35 + 0.4 * s.nerve) {
+    const side = s.whim() < 0.5 ? -1 : 1;
+    pose.look("thrilled", s.atNew);
+    pose.lean = 0.12 * side;
+    yield* wait(0.6);
+    pose.look("smug");
+    pose.tall = 0.13;
+    pose.perk = 1.1;
+    pose.lean = -0.12 * side;
+    yield* wait(0.8);
+    return;
+  }
+  pose.look("careful", s.atNew);
+  yield* wait(0.35);
+  pose.look("alarmed", s.atNew);
+  pose.start(0, 0, -1);
+  yield* wait(0.3);
+  s.say((x) => audio.workshop.slap(x, 0.4));
+  pose.start(0, 0, 1.6);
+  s.prod();
+  yield* wait(0.3);
+  // No. It's all right.
+  pose.look("easy", s.atNew);
+  pose.tall = -0.06;
+  yield* wait(0.6);
+}
+
+/** Which of them, at which bench; and when he has been through those, anything. */
+const GOES: readonly (readonly Go[])[] = [
+  [unsure, nope, fumble],
+  [vain, cross, nope],
+  [holds],
+  [fond, nope, vain],
+  [cross, fumble, vain],
+  [suits],
+  [vain, nope, fond, cross],
+];
+const ANY: readonly Go[] = [vain, nope, cross, fumble, fond, unsure];
+
+/** For as long as he is at it. `again` is when he has been here before and got what he wanted. */
+export function* tryOn(s: Workshop, at: number, keeps: boolean, again: boolean): Script {
+  if (!again) for (const go of GOES[at]) yield* go(s);
+  for (let last: Go | null = null; ; ) {
+    if (keeps) {
+      yield* admire(s);
+      continue;
+    }
+    const others = ANY.filter((q) => q !== last);
+    last = others[Math.floor(s.whim() * others.length)];
+    yield* last(s);
+  }
+}
+
+
+
 ● ./src/game/king/workshop.ts
 ────────────────────────────────────────────────────
-import { TAU } from "@/engine/math";
+import { Dice } from "@/engine/dice";
+import { TAU, turnTo } from "@/engine/math";
+import type { Script } from "@/engine/script";
+import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
 import { SIZE } from "@/game/tuning";
-import { BENCHES, TEETH, TRIES, TRY, picture, type Bench, type Oddment } from "./benches";
+import type { At } from "@/game/world/wards";
+import { Pose, toward } from "./acting";
+import { BENCHES, TEETH, TRIES, picture, type Bench, type Oddment } from "./benches";
+import { cutPicture, roundFor, sharpen } from "./grinding";
+import { ASIDES, Notice } from "./noticing";
+import { carry, tryOn, type Held, type Parting } from "./trying";
 
 /**
  * Where he goes between fights. All along the road there are cradles on ropes, a good way back from anything
  * you can touch, and he is always at the next one, making himself up into something. Going up he tries things
  * on. Going right he has got hold of a grindstone. You never catch him, and nothing in here can touch you.
  *
- * What there is at each is in benches.ts, and what it all looks like is in art/king/workshop.ts.
+ * What there is at each is in benches.ts, what goes through his mind there in trying.ts and grinding.ts, what he makes of
+ * you in noticing.ts, and what it all looks like in art/king/workshop.ts. This is the work itself, and his hands.
  */
 
 /** Something in the air, or stuck where it landed. */
@@ -33561,11 +34904,12 @@ export interface Spark {
 /** The colours of what comes off on the stone, and off the picture. */
 const TIN = [164, 169, 182] as const;
 const CARD = [213, 154, 108] as const;
-const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 const MOST_SPARKS = 90;
+/** He is a good way back. */
+const SMALL = 0.84;
 
 export class Workshop {
-  /** Which bench he is at, and how long he has been there. */
+  /** Which bench he is at, and how long you have been able to see him there. */
   at = -1;
   t = 0;
   /** The farthest along he has been. Falling off the road doesn't undo any of his work. */
@@ -33578,11 +34922,38 @@ export class Workshop {
   private turnV = 0;
   /** Halves of the picture he tested himself on, coming apart: 0, whole, to 1. */
   parted = 0;
-  private beats = 0;
+  /** Beats of the band, since he got hold of a stone. */
+  beats = 0;
   private wasBeat = 0;
-  private toSpin = 0;
 
-  constructor(private readonly g: Game) {}
+  /** How he is standing, and what he has in his hands. */
+  readonly pose: Pose;
+  held: Held | null = null;
+  /** Once he has tried himself out on something he has no reason to stay. */
+  finished = false;
+  /** He has touched the stone, and lived. */
+  bold = false;
+  /** The tooth he did last. */
+  edge = 0;
+  /** Up against the stone; and, for a wheel, how fast he is going round. */
+  private pressing = false;
+  private whirling = 0;
+  private toSpin = 0;
+  /** How many he has tried on, and what he has kept, which won't be the same thing twice. */
+  private tried = 0;
+  /** What he is going through, a tick at a time, and anything that has broken in on it. */
+  private act: Script | null = null;
+  private aside: Script | null = null;
+  private readonly notice: Notice;
+  /** Which of several things he feels like doing. Nothing hangs on it, and nobody else throws these. */
+  private readonly dice = new Dice(5);
+  /** Seconds since he set off for this one. */
+  private going = 0;
+
+  constructor(readonly g: Game) {
+    this.pose = new Pose(g.king);
+    this.notice = new Notice(this);
+  }
 
   get benches(): readonly Bench[] {
     return BENCHES[this.g.road?.side ?? 3];
@@ -33592,21 +34963,29 @@ export class Workshop {
     return this.benches[this.at];
   }
 
-  /** What he has in his hands. */
-  get holding(): Oddment {
-    const n = Math.floor(this.t / TRY.again);
-    return TRIES[(this.at * 2 + n) % TRIES.length];
+  /** Which side of him his tools are. */
+  get way(): number {
+    return this.bench?.way ?? 1;
   }
 
-  /** How far through this one he is, in seconds. */
-  get go(): number {
-    return this.bench?.job === "keep" ? Math.min(this.t, TRY.doubt) : this.t % TRY.again;
+  /** How sure of himself he is, 0 to 1. It goes up all along the way. */
+  get nerve(): number {
+    const along = Math.max(0, this.at) / Math.max(1, this.benches.length - 1);
+    return this.g.road?.side ? 0.55 + 0.45 * along : 0.4 * along;
   }
 
   clear(): void {
+    if (this.at >= 0) {
+      this.letGo();
+      this.laugh(0);
+    }
     this.at = -1;
-    this.t = this.far = this.heat = this.turnV = this.parted = 0;
+    this.t = this.far = this.heat = this.turnV = this.parted = this.tried = this.edge = this.whirling = 0;
     this.rejects.length = this.sparks.length = 0;
+    this.held = this.act = this.aside = null;
+    this.finished = this.bold = this.pressing = false;
+    this.pose.rest();
+    this.notice.clear();
   }
 
   /** There already. For testing. */
@@ -33633,13 +35012,19 @@ export class Workshop {
     if (!this.g.road || this.g.road.side > 1) return;
     this.walk();
     const { bench } = this;
-    if (!bench) return;
     const { king } = this.g;
-    // Not until he has got there.
-    if (!this.t && Math.hypot(king.x - bench.x, king.y - bench.y) > 60) return;
-    const was = this.t;
+    if (!bench || (!this.t && !this.arrived(bench))) {
+      this.goOn(dt);
+      return;
+    }
+    // He doesn't begin until there is somebody to see it.
+    if (!this.t && !this.seen(bench)) return;
     this.t += dt;
-    this.work(bench, was);
+    this.work(bench);
+    this.pose.apply(bench.way, this.pressing || this.whirling > 0, SMALL);
+    king.toX = bench.x + bench.way * this.pose.x;
+    king.toY = bench.y + this.pose.y;
+    if (this.held) carry(this.held, this.pose.lean, king.r, dt);
   }
 
   /** On to the next, if you have nearly got to this one. */
@@ -33649,19 +35034,54 @@ export class Workshop {
     const near = (b: Bench) => (b.x - p.x) * dx + (b.y - p.y) * dy < 60 || Math.hypot(b.x - p.x, b.y - p.y) < 230;
     let at = this.benches.findIndex((b) => !near(b));
     if (at < 0) at = this.benches.length;
-    // Once he has tried himself out on something he has no reason to stay.
-    if (this.bench?.job === "test" && at <= this.at && this.t > 3) at = this.at + 1;
+    if (this.finished && at <= this.at) at = this.at + 1;
     if (at < this.at && this.benches[at + 1]?.job === "fling") at = this.at;
-    if (at !== this.at) {
-      this.at = at;
-      this.t = 0;
-      this.far = Math.max(this.far, Math.min(at, this.benches.length - 1));
-      this.dress();
-    }
+    if (at !== this.at) this.leave(at);
     const b = this.bench ?? { x: 500 + dx * (long - (dx ? 0 : 340)), y: dy ? 380 + dy * long : 420 };
     king.toX = b.x;
     king.toY = b.y;
-    king.body.sizeTo = 0.84;
+    king.body.sizeTo = SMALL;
+  }
+
+  /** You nearly had him. Whatever he was holding, he isn't. */
+  private leave(at: number): void {
+    const { king } = this.g;
+    if (this.held) this.part("over");
+    if (this.t) this.pose.start(0, 0, -2.6);
+    this.at = at;
+    this.t = this.going = 0;
+    this.finished = this.pressing = false;
+    this.whirling = 0;
+    this.act = null;
+    this.pose.rest();
+    this.notice.settle();
+    this.dice.reseed(Math.floor(this.g.time * 60) + at);
+    this.letGo();
+    king.body.spinSpeed = 0;
+    this.far = Math.max(this.far, Math.min(at, this.benches.length - 1));
+    this.dress();
+  }
+
+  /** He is his own again. */
+  private letGo(): void {
+    const { body, face } = this.g.king;
+    body.steer = body.stretchTo = face.look = null;
+    body.limbsTo = 1;
+  }
+
+  /** On his way. He looks where he is going, and then, once, at you. */
+  private goOn(dt: number): void {
+    this.going += dt;
+    if (this.aside) {
+      if (this.aside.next().done) this.aside = null;
+    } else if (this.going > 0.4 && this.going < 1) this.pose.look(this.nerve < 0.5 ? "careful" : "smug");
+    else this.pose.look("easy", this.onward);
+    this.pose.wear();
+  }
+
+  private arrived(b: Bench): boolean {
+    const { king } = this.g;
+    return Math.hypot(king.x - b.x, king.y - b.y) <= 60;
   }
 
   /** What he has got on by now. From a little way along he is already most of the way to who you will meet next. */
@@ -33685,88 +35105,158 @@ export class Workshop {
     return this.benches.slice(0, this.far).filter((b) => b.job === "keep").length;
   }
 
-  private work(b: Bench, was: number): void {
+  private work(b: Bench): void {
+    if (!this.act) this.act = this.begin(b);
     const { king } = this.g;
-    king.face.lookX += (b.way * 0.9 - king.face.lookX) * 0.3;
-    king.face.lookY += (0.5 - king.face.lookY) * 0.3;
-    if (b.job === "try" || b.job === "keep") this.fit(b, was);
-    else {
-      this.grind(b);
-      if (b.job === "test") this.test(b, was);
-    }
+    const prompt = this.notice.update(DT);
+    // One thing at a time. He never lets anything get in the way of cutting himself in half.
+    if (prompt && !this.aside && b.job !== "test") this.aside = this.break(ASIDES[prompt](this));
+    if (this.aside) {
+      if (this.aside.next().done) this.aside = null;
+    } else this.act.next();
+    if (this.road?.side) this.grind(b);
+    if (this.whirling) king.body.spinSpeed += (this.whirling - king.body.spinSpeed) * 0.05;
+    else king.body.spinSpeed = 0;
   }
 
-  // --- on the way up -------------------------------------------------------------------------------------------
+  private get road() {
+    return this.g.road;
+  }
 
-  private fit(b: Bench, was: number): void {
-    const { king } = this.g;
-    const cycle = b.job === "keep" ? 1e9 : TRY.again;
-    const [t0, t1] = [was % cycle, this.t % cycle];
-    const now = (s: number) => t0 < s && t1 >= s;
-    king.body.spin += wrap(-king.body.spin) * 0.12;
-    king.body.spinSpeed = 0;
-    const x = b.x - this.g.cam.x;
-    const seen = this.seen(b);
-    if (now(TRY.slap)) {
-      king.body.sizeV += 2.2;
-      king.body.stretchAxis = 0;
-      if (seen) audio.workshop.slap(x, 0.6);
-      if (b.job === "keep") this.keep();
-    }
-    // Well? He would like to know what you think.
-    if (t1 > TRY.slap + 0.2 && t1 < TRY.doubt) this.lookAtYou();
-    if (b.job === "keep") {
-      if ((now(TRY.doubt) || now(TRY.doubt + 0.5)) && seen) audio.workshop.tape(x);
-      if (this.t > TRY.doubt + 1) this.lookAtYou();
+  private begin(b: Bench): Script {
+    const { side } = this.road!;
+    if (b.job === "test") return cutPicture(this, b);
+    if (side) return sharpen(this, this.at);
+    return tryOn(this, this.at, b.job === "keep", b.job === "keep" && !this.spare);
+  }
+
+  /** Stop, do this, and go back to exactly what he was at. */
+  private *break(first: Script): Script {
+    const back = this.pose.save();
+    const { pressing, whirling, at } = this;
+    this.pose.rest();
+    this.press(false);
+    // Clear of the stone, whichever way round he had got to.
+    if (this.road?.side) [this.pose.x, this.pose.round] = [-10, this.g.king.body.spin];
+    yield* first;
+    // He has gone on to the next one since.
+    if (this.at !== at) {
+      this.pose.rest();
       return;
     }
-    if (now(TRY.rip) || (t1 < t0 && t0 < TRY.rip)) {
-      king.body.sizeV -= 1.4;
-      if (seen) audio.workshop.tape(x);
-      this.toss(b);
-    }
+    back();
+    this.pressing = pressing;
+    this.whirling = whirling;
   }
 
-  private lookAtYou(): void {
-    const { king, player: p } = this.g;
-    const d = Math.hypot(p.x - king.x, p.y - king.y) || 1;
-    king.face.lookX += ((p.x - king.x) / d - king.face.lookX) * 0.35;
-    king.face.lookY += ((p.y - king.y) / d - king.face.lookY) * 0.35;
+  // --- what he can see, from where he is -----------------------------------------------------------------------------
+
+  /** The way to a place, and how far, by him. */
+  from({ x, y }: { x: number; y: number }): At {
+    const { king } = this.g;
+    return toward(x - king.x, y - king.y);
   }
 
-  private keep(): void {
+  /** Whatever is in his hands, or has just left them. */
+  readonly atHeld = (): At => {
+    const { held: h, way } = this;
+    if (h) return toward(h.x * way, h.y);
+    const q = this.rejects[this.rejects.length - 1];
+    return q ? this.from(q) : [way, 0.4];
+  };
+  readonly atPile = (): At => toward(this.way, 0.6);
+  readonly atStone = (): At => (this.bench ? this.from(this.contact(this.bench)) : [0, 0]);
+  readonly atEdge = (): At => this.along(this.edge);
+  /** The one he has just kept. */
+  readonly atNew = (): At => this.along(this.newest);
+  readonly onward = (): At => {
+    const { dx, dy } = this.g.road!.plan;
+    return [dx, dy];
+  };
+
+  private along(i: number): At {
+    const a = this.g.king.body.limbAngle(i);
+    return [Math.cos(a), Math.sin(a)];
+  }
+
+  /** Which of his teeth he has cut so far. */
+  get teeth(): number[] {
     const { limbs } = this.g.king.body;
-    const l = limbs.slice(4, -1).find((q) => !q.out);
+    return limbs.flatMap((l, i) => (l.out && i < limbs.length - 1 ? [i] : []));
+  }
+
+  private get newest(): number {
+    return this.teeth[this.teeth.length - 1] ?? 0;
+  }
+
+  // --- what he can do about it ---------------------------------------------------------------------------------------
+
+  whim(): number {
+    return this.dice.roll();
+  }
+
+  /** A sound, if you are there to hear it. */
+  say(sound: (x: number) => void): void {
+    const b = this.bench;
+    if (b && this.seen(b)) sound(b.x - this.g.cam.x);
+  }
+
+  /** All shoulders. */
+  laugh(s: number): void {
+    this.g.king.face.gloat = s;
+  }
+
+  /** The next of the things he has to try. */
+  next(): Oddment {
+    return TRIES[(this.at * 2 + this.tried++) % TRIES.length];
+  }
+
+  /** A flick at one of his points. The new one, unless you say. */
+  prod(i = this.newest): void {
+    const l = this.g.king.body.limbs[i];
+    if (l) l.bv += 9;
+  }
+
+  /** Is there anything still to go on him? */
+  private get spare(): boolean {
+    return this.g.king.body.limbs.slice(4, -1).some((l) => !l.out);
+  }
+
+  /** This one can stay. */
+  keep(): void {
+    const l = this.g.king.body.limbs.slice(4, -1).find((q) => !q.out);
+    this.held = null;
     if (!l) return;
     l.out = true;
     l.len = 0.8;
     l.v = 6;
   }
 
-  /** Over his shoulder, down the side of the road, where there is nobody. */
-  private toss(b: Bench): void {
-    const { x, y } = this.fitted(b);
-    const out = b.x < 500 ? -1 : 1;
+  /** And this one can't. All of them end up down the side of the road, where there is nobody. */
+  part(how: Parting): void {
+    const { held: h, bench: b, way } = this;
+    const { king } = this.g;
+    this.held = null;
+    if (!h) return;
+    const out = king.x < 500 ? -1 : 1;
+    const [vx, vy] = {
+      over: [b?.catches ? 40 + Math.random() * 90 : 62 + Math.random() * 30, -330],
+      hurled: [250 + Math.random() * 60, -430],
+      dropped: [b?.catches ? 30 : 46, -60],
+    }[how];
     if (this.rejects.length > 7) this.rejects.shift();
     this.rejects.push({
-      what: this.holding,
-      x,
-      y,
-      vx: out * (b.catches ? -40 - Math.random() * 90 : 62 + Math.random() * 30),
-      vy: -330,
-      a: 0,
-      va: out * (3 + Math.random() * 3),
-      stop: b.catches ?? Infinity,
+      what: h.what,
+      x: king.x + way * h.x,
+      y: king.y + h.y,
+      // From the far side of him it has farther to go.
+      vx: out * (vx + (how === "dropped" ? 0 : Math.max(0, h.x - 50) * 1.4)),
+      vy,
+      a: way > 0 ? h.a : Math.PI - h.a,
+      va: out * { over: 3 + Math.random() * 3, hurled: 11, dropped: 1.3 }[how],
+      stop: b?.catches ?? Infinity,
       stuck: false,
     });
-  }
-
-  /** Where on him the thing he is trying goes. */
-  fitted(b: Bench): { x: number; y: number; a: number } {
-    const { king: k } = this.g;
-    const a = b.way > 0 ? -0.5 : Math.PI + 0.5;
-    const d = k.r * 0.86;
-    return { x: k.x + Math.cos(a) * d, y: k.y + Math.sin(a) * d, a };
   }
 
   private fall(dt: number): void {
@@ -33779,7 +35269,7 @@ export class Workshop {
       q.a += q.va * dt;
       if (q.y < q.stop) continue;
       // Head first, among the thorns.
-      Object.assign(q, { y: q.stop, stuck: true, a: Math.PI / 2 + wrap(q.a) * 0.12 });
+      Object.assign(q, { y: q.stop, stuck: true, a: Math.PI / 2 + turnTo(0, q.a) * 0.12 });
     }
     this.rejects = this.rejects.filter((q) => q.y < cam.y + SIZE + 900);
     for (const s of this.sparks) {
@@ -33792,11 +35282,53 @@ export class Workshop {
     this.sparks = this.sparks.filter((s) => s.life > 0);
   }
 
-  // --- and across ------------------------------------------------------------------------------------------------
+  // --- at the stone --------------------------------------------------------------------------------------------------
 
   /** Where he meets the stone. */
   contact(b: Bench): { x: number; y: number } {
     return { x: b.x + b.way * 78, y: b.y + 14 };
+  }
+
+  /** On to the stone, or off it. */
+  press(on: boolean): void {
+    if (on && !this.pressing) this.toSpin = this.g.king.body.spin;
+    if (!on && this.pressing) this.pose.round = this.g.king.body.spin;
+    this.pressing = on;
+    const { job } = this.bench ?? {};
+    this.whirling = on && (job === "polish" || job === "fling") ? 9 : 0;
+  }
+
+  /** Round and round, this fast, with no stone. */
+  whirl(speed: number): void {
+    this.whirling = speed;
+  }
+
+  /** Once round, for show. */
+  twirl(): void {
+    this.g.king.body.spin -= this.way * TAU * 0.6;
+  }
+
+  /** The way round he has to be to have point `i` pointing `a`. */
+  showing(i: number, a: number): number {
+    const { body } = this.g.king;
+    return roundFor(body.spin, body.limbAngle(i), a, this.way);
+  }
+
+  /** Only just touching it. */
+  touch(n = 5): void {
+    const { bench: b } = this;
+    if (!b) return;
+    this.heat = 0.8;
+    this.spray(b, n, 0);
+    this.say((x) => audio.workshop.sharpen(x, 0));
+  }
+
+  /** Dust, off the end of the tooth he has just done. */
+  puff(): void {
+    const { king, fx } = this.g;
+    const [c, s] = this.along(this.edge);
+    const d = king.r * 1.1;
+    fx.burst(king.x + c * d, king.y + s * d, 9, TIN, 150, Math.atan2(s - 0.3, c), 0.5, 260);
   }
 
   private grind(b: Bench): void {
@@ -33805,33 +35337,30 @@ export class Workshop {
     const struck = beat !== this.wasBeat;
     this.wasBeat = beat;
     if (struck) this.beats++;
+    if (!this.pressing) return;
     const fine = Math.min(1, this.far / 6);
-    const whirring = b.job === "polish" || b.job === "test" || b.job === "fling";
-    if (whirring) {
-      king.body.spinSpeed += (9 - king.body.spinSpeed) * 0.03;
-    } else {
-      king.body.spinSpeed = 0;
-      king.body.spin += wrap(this.toSpin - king.body.spin) * 0.24;
-    }
-    if (b.job === "test") return;
+    const whirring = this.whirling > 0;
+    if (!whirring) king.body.spin += turnTo(king.body.spin, this.toSpin + this.pose.lean * b.way * 0.4) * 0.24;
     if (!struck) {
       if (this.heat > 0.3) this.spray(b, whirring ? 1 : 2, fine);
       return;
     }
-    if (b.job === "cut") this.tooth(b);
+    if (b.job === "cut") this.tooth();
     else if (b.job === "peel") this.peel(b);
     this.heat = 1;
     king.body.sizeV += 0.5;
     this.spray(b, 9, fine);
-    if (this.seen(b)) audio.workshop.sharpen(b.x - this.g.cam.x, fine);
+    this.say((x) => audio.workshop.sharpen(x, fine));
   }
 
   /** The next one round to the stone, and it comes away a tooth. */
-  private tooth(b: Bench): void {
+  private tooth(): void {
     const { king } = this.g;
     const due = king.body.limbs.findIndex((l) => !l.out);
-    const i = due >= 0 && due < TEETH[this.at] ? due : this.beats % (king.body.limbs.length - 1);
-    this.toSpin = king.body.spin + wrap((b.way > 0 ? 0 : Math.PI) - king.body.limbAngle(i));
+    const done = this.teeth;
+    const i = due >= 0 && due < TEETH[this.at] ? due : done[this.beats % done.length];
+    this.edge = i;
+    this.toSpin = this.showing(i, 0);
     const l = king.body.limbs[i];
     if (!l.out) {
       l.out = true;
@@ -33841,13 +35370,14 @@ export class Workshop {
 
   /** Round by a corner; and every other time, a strip of it curls up and drops off. */
   private peel(b: Bench): void {
-    const { king, fx, cam } = this.g;
+    const { king, fx } = this.g;
     this.toSpin = king.body.spin + Math.PI / 4;
+    this.edge = (this.edge + 1) % 4;
     if (this.beats % 3) return;
     const { x, y } = this.contact(b);
     fx.scrap(x, y, Math.PI / 2 - b.way * 0.6, 220, 26, TIN);
     fx.scrap(x, y, Math.PI / 2 - b.way * 0.2, 160, 16, TIN);
-    if (this.seen(b)) audio.workshop.dropTin(b.x - cam.x);
+    this.say(audio.workshop.dropTin);
   }
 
   /** Long arcs, off the top of the stone and away down the road. */
@@ -33860,19 +35390,13 @@ export class Workshop {
     }
   }
 
-  /** Back, and through it, and he doesn't look round. */
-  private test(b: Bench, was: number): void {
-    const { king, fx, cam } = this.g;
-    const at = (s: number) => was < s && this.t >= s;
-    king.body.spinSpeed += (15 - king.body.spinSpeed) * 0.05;
-    if (this.t > 0.7 && this.t < 1.15) king.toX = b.x + 34;
-    if (this.t >= 1.15 && this.t < 1.6) king.toX = b.x + b.way * 130;
-    if (!at(1.42)) return;
+  /** Through the picture. */
+  slice(b: Bench): void {
     this.parted = 0.001;
     this.heat = 1;
     const { x, y } = picture(b);
-    for (let i = 0; i < 9; i++) fx.scrap(x, y, Math.random() * TAU, 260, 10, CARD);
-    audio.workshop.cut(b.x - cam.x);
+    for (let i = 0; i < 9; i++) this.g.fx.scrap(x, y, Math.random() * TAU, 260, 10, CARD);
+    this.say(audio.workshop.cut);
   }
 
   private seen(b: Bench): boolean {

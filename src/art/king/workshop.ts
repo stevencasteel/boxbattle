@@ -1,6 +1,6 @@
 /** His workshops along the road, and him in one of them, trying something on. What stands in them is in `furniture`. */
 
-import { DECK, furnish } from "./furniture";
+import { furnish } from "./furniture";
 import { king } from "./king";
 import { HOT, PALE_TAPE, oddment, woodOf, type Wood } from "./oddments";
 import { box, cut } from "@/art/paper/edges";
@@ -8,9 +8,9 @@ import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
 import { type Ctx, type Pt } from "@/art/paper/pen";
 import { seen, type View } from "@/art/world/view";
-import { TAU, clamp, easeOut, lerp } from "@/engine/math";
+import { clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { LODGED, TRY, type Bench, type Oddment } from "@/game/king/benches";
+import { LODGED, type Oddment } from "@/game/king/benches";
 import { css, mix, type RGB } from "@/game/palette";
 
 /** A strip of tape: what he picks things up with, having nothing else. */
@@ -30,28 +30,18 @@ function reach(ctx: Ctx, from: Pt, to: Pt, gap: RGB): void {
   }
 }
 
-/** The thing he is trying on: up off the plank, a look at it, and on. */
-function trying(ctx: Ctx, g: Game, b: Bench, w: Wood): void {
+/** The thing he is trying on, wherever he has got it. */
+function trying(ctx: Ctx, g: Game, w: Wood): void {
   const { workshop: s, king: k } = g;
-  const t = s.go;
-  if (s.t < 0.05 || t > TRY.rip || (b.job === "keep" && t >= TRY.slap)) return;
-  const pile: Pt = [b.x + b.way * 104, b.y + DECK - 16];
-  const eye: Pt = [k.x + b.way * 112, k.y - 34];
-  const on = s.fitted(b);
-  const up = easeOut(clamp((t - 0.12) / (TRY.lift - 0.12)));
-  const put = clamp((t - TRY.look) / (TRY.slap - TRY.look)) ** 2;
-  const turning = Math.sin(clamp((t - TRY.lift) / 0.7) * TAU) * 0.5;
-  const doubt = clamp((t - TRY.doubt) / (TRY.rip - TRY.doubt));
-  const x = lerp(lerp(pile[0], eye[0], up), on.x, put);
-  const y = lerp(lerp(pile[1], eye[1], up), on.y, put) + doubt * 5;
-  const out = b.way > 0 ? -0.5 : Math.PI + 0.5;
-  const a = lerp(-Math.PI / 2 + turning, out, put) + doubt * 0.7 * b.way;
-  if (put < 1) reach(ctx, [k.x + b.way * k.r * 0.5, k.y + 8], [x, y], w.gap);
+  const { held: h, way } = s;
+  if (!h) return;
+  const [x, y] = [k.x + way * h.x, k.y + h.y];
+  if (!h.on) reach(ctx, [k.x + way * k.r * (h.hidden ? -0.3 : 0.5), k.y + 8], [x, y], w.gap);
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(a);
-  oddment(ctx, s.holding, w.gap, w.body, 0);
-  if (put === 1) {
+  ctx.rotate(way > 0 ? h.a : Math.PI - h.a);
+  oddment(ctx, h.what, w.gap, w.body, 0);
+  if (h.on) {
     ctx.beginPath();
     cut(ctx, box(-4, -22, 11, 44), 1, 5, 8);
     ink(ctx, PALE_TAPE, 0.3);
@@ -110,9 +100,9 @@ export function workshop(ctx: Ctx, g: Game, v: View, alpha: number): void {
     furnish(ctx, g, b, i, w);
     ctx.restore();
   });
+  if (s.held?.hidden) trying(ctx, g, w);
   king(ctx, g, alpha);
-  const { bench } = s;
-  if (bench && (bench.job === "try" || bench.job === "keep") && s.t > 0) trying(ctx, g, bench, w);
+  if (!s.held?.hidden) trying(ctx, g, w);
   sparks(ctx, g);
 }
 

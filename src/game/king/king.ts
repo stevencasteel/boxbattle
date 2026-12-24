@@ -5,6 +5,7 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { LANE_W, PHASES, PLAYER, laneX } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
+import { Airs } from "./airs";
 import { Body, type Limb } from "./body";
 import { CrookedPoint } from "./crooked";
 import { Face } from "./face";
@@ -62,6 +63,8 @@ export class King {
   readonly face = new Face(this);
   readonly mind = new Mind(this);
   readonly movement = new Movement(this);
+  /** Only for drawing. Nothing in the game may ask. */
+  readonly airs = new Airs(this);
   private readonly crooked = new CrookedPoint(this);
 
   /** On screen at all. */
@@ -108,6 +111,7 @@ export class King {
     this.mind.clear();
     this.movement.clear();
     this.face.clear();
+    this.airs.clear();
     this.quiet();
   }
 
@@ -142,6 +146,7 @@ export class King {
   /** Stop everything he was doing. */
   quiet(): void {
     this.mind.stop();
+    this.airs.end();
     this.movement.leave();
     this.warning = null;
     this.pipes.length = 0;
@@ -224,6 +229,7 @@ export class King {
     if (manner.sags) body.sag();
     // Seeing stars, he is no danger to anybody.
     this.setOff();
+    if (this.g.shield.exposed) this.airs.begin(s, true);
     for (let t = 0; t < s; t += DT) {
       body.spinSpeed *= 0.965;
       yield;
@@ -317,6 +323,7 @@ export class King {
     this.y += this.vy * dt;
     this.body.update(dt);
     this.face.update(dt);
+    this.airs.update(dt);
     if (!this.pipes.length) return;
     for (const p of this.pipes) p.t += dt;
     this.pipes = this.pipes.filter((p) => p.t < p.warn + p.fire + 0.16);
