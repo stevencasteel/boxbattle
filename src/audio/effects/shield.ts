@@ -10,24 +10,18 @@ import { effect } from "./sound";
 export const shield = {
   /** A plate coming off his shield. Thin glass. */
   losePlate: effect((s) => {
-    hiss(s, { filter: "highpass", freq: 5200, q: 0.7, level: 0.2, attack: 0.001, decay: 0.09 });
-    [0, 0.034, 0.081].forEach((d, i) => hiss(s, { freq: 3600 + i * 900, q: 7, level: 0.34 - i * 0.07, at: d, attack: 0.001, decay: 0.09 }));
+    [0, 0.034, 0.081].forEach((d, i) => hiss(s, { freq: 2300 + i * 500, q: 7, level: 0.22 - i * 0.05, at: d, attack: 0.001, decay: 0.07 }));
   }),
 
   /**
-   * The plate that is tuned to bell `k` of `n`, answering it, from `x`: the same note a long way up, so soft that you
+   * The plate that is tuned to bell `k` of `n`, answering it, from `x`: the same note an octave up, so soft that you
    * notice it when it stops. It comes up after the bell and trembles, because it is about to go.
    */
   answer: effect((s, k: number, n: number, x: number) => {
     const step = band.climb(k, n);
-    const freq = hz(pitch(s.mode, LEAD, step)) * (step < 7 ? 4 : 2);
+    const freq = hz(pitch(s.mode, LEAD, step)) * 2;
     s.from(x);
-    for (const [off, level] of [
-      [0.997, 0.016],
-      [1.003, 0.016],
-      [2.004, 0.006],
-    ])
-      tone(s, { freq: freq * off, at: 0.05, dur: 0.6, level, attack: 0.14, decay: 0.42 });
+    for (const off of [0.997, 1.003]) tone(s, { freq: freq * off, at: 0.05, dur: 0.34, level: 0.011, attack: 0.1, decay: 0.24 });
   }),
 
   /** The last of them. It all goes at once, and the whole band comes in through the gap. */
@@ -49,7 +43,7 @@ export const shield = {
       hiss(s, { filter: "highpass", freq: 3600, to: 7800, q: 0.6, level: 0.3, attack: 0.001, decay: 0.5 });
     },
     () => {
-      band.hush(0.1, 0.42);
+      band.hush(0.45, 0.42);
       band.breathe();
     }
   ),

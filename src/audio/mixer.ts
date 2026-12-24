@@ -12,10 +12,16 @@ function curve(n: number, f: (x: number) => number): Float32Array<ArrayBuffer> {
   return Float32Array.from({ length: n }, (_, i) => f(i / half - 1));
 }
 
+/** How quiet the small sounds go for something important, and for how many seconds. */
+const SHY = 0.3;
+const ROOM = 0.15;
+
 /** One desk. Everything public on it is somewhere to plug in, or a fader. */
 export class Mixer {
   /** Everything that isn't the band. */
   readonly sound: GainNode;
+  /** The part of that which is only small: feet, air and paper. It gets out of the way of what matters. */
+  readonly small: GainNode;
   /** The player's own guitar, which has an echo. */
   readonly lead: AudioNode;
   /** A stone hall. However much is sent to it comes back later from all round. The band has its own way in. */
@@ -59,6 +65,7 @@ export class Mixer {
     limiter.connect(this.fader(0.8 / 2, ceiling));
     const master = this.fader(1.15, limiter);
     this.sound = this.fader(soundLevel, master);
+    this.small = this.fader(1, this.sound);
     this.music = this.fader(musicLevel, master);
 
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -141,6 +148,15 @@ export class Mixer {
     this.musicLevel = music;
     for (const g of [this.sound, this.hall]) g.gain.setTargetAtTime(sound, this.ctx.currentTime, 0.03);
     for (const g of [this.music, this.bandHall]) g.gain.setTargetAtTime(music, this.ctx.currentTime, 0.03);
+  }
+
+  /** Something that has to be heard is starting: the small sounds drop, and come back a moment later. */
+  makeWay(): void {
+    const t = this.ctx.currentTime;
+    const { gain } = this.small;
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(SHY, t, 0.008);
+    gain.setTargetAtTime(1, t + ROOM, 0.05);
   }
 
   /** Something to turn up or down, on the way to `to`. */

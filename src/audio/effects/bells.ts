@@ -4,7 +4,7 @@ import { CHORDS, LEAD, RHYTHM, hz, pitch } from "../harmony";
 import { drum, edge, mallet, wood } from "../instruments/percussion";
 import { chug, pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
-import { effect } from "./sound";
+import { effect, type Sound } from "./sound";
 
 /** One layer off something that takes a few strikes. A shell, cracking. */
 const crackShell = effect((s, x: number) => {
@@ -15,14 +15,61 @@ const crackShell = effect((s, x: number) => {
   wood(s, { freq: s.chord(RHYTHM, 1), level: 0.5, decay: 0.14 });
 });
 
+/** The bell that is still sounding. It lets go when the next is struck, or the two of them are neighbouring notes at once. */
+let ringing: GainNode[] = [];
+
+/** A way in of its own for one bell, to `to`, so that all of it can be let go of together. */
+function own(s: Sound, to: AudioNode, send: number): GainNode {
+  const g = s.mixer.fader(1, to);
+  if (send > 0) g.connect(s.mixer.fader(send, s.hall));
+  ringing.push(g);
+  return g;
+}
+
+/** The body of a bell: a round note with a little of the octave over it, and nothing glassy. */
+function toll(s: Sound, freq: number, level: number, decay: number, out: AudioNode, at = 0): void {
+  tone(s, { freq, at, dur: decay, level, attack: 0.004, decay, out });
+  tone(s, { freq: freq * 2, at, dur: decay * 0.4, level: level * 0.14, attack: 0.003, decay: decay * 0.35, out });
+}
+
 export const bells = {
   /**
-   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before. A
-   * jingle runs up off the top of it, and it is a longer one the nearer you are to the last. One that has
-   * been rung already says its own again, with a shorter jingle; and one that hasn't had its rest is a hand
-   * laid on a ringing bell, the more so the less of a bounce there was in it (`give`).
+   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before, and it is
+   * one short note, so that what you hear is your tune. Only the last of them has something run up off the top of
+   * it. One that has been rung already says its own again, small and dry, and a little more of it if there was a
+   * good bounce in it (`give`); one that hasn't had its rest is a hand laid on a ringing bell.
    */
   ring: effect(
+    (s, k: number, n: number, x: number, fresh: boolean, give: number) => {
+      const m = s.mode;
+      const step = band.climb(k, n);
+      const midi = pitch(m, LEAD, step);
+      const f = hz(midi);
+      s.from(x);
+      for (const g of ringing) g.gain.setTargetAtTime(0, s.now, 0.06);
+      ringing = [];
+      edge(s, { level: 0.07 });
+      if (!fresh) {
+        const open = Math.max(0, give * 1.8 - 0.8);
+        pluck(s, { midi, level: 0.13 + 0.08 * open, ring: 0.08 + 0.2 * open, touch: "harp", out: own(s, s.strings, 0) });
+        toll(s, f, 0.04 + 0.04 * open, 0.12 + 0.12 * open, own(s, s.out, 0));
+        return;
+      }
+      const last = k === n - 1;
+      const string = own(s, s.strings, last ? 0.3 : 0.15);
+      const body = own(s, s.out, last ? 0.5 : 0.2);
+      pluck(s, { midi, level: 0.34, ring: last ? 1.5 : 0.65, touch: "harp", keep: true, out: string });
+      toll(s, f, 0.12, last ? 1.4 : 0.55, body);
+      if (!last) return;
+      // Home again. It has its octave under it, and it runs on up off the top.
+      pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.27, ring: 1.6, touch: "harp", keep: true, out: string });
+      [4, 7].forEach((d, i) => toll(s, hz(pitch(m, LEAD, step + d)), 0.045 - i * 0.012, 0.5, body, 0.07 + i * 0.075));
+    },
+    () => band.leanBack()
+  ),
+
+  /** The same on the walk home, and after it. There is nobody to talk over there, so it rings out, with a jingle running up off it. */
+  ringHome: effect(
     (s, k: number, n: number, x: number, fresh: boolean, give: number) => {
       const m = s.mode;
       const step = band.climb(k, n);
@@ -53,7 +100,9 @@ export const bells = {
   preview: effect((s, k: number, n: number, x: number) => {
     const f = pitch(s.mode, LEAD, band.climb(k, n));
     pluck(s, { midi: f, level: 0.2, ring: 0.9, send: 0.4, touch: "harp" });
-    mallet(s, { freq: hz(f), level: 0.09, decay: 1, send: 0.6, out: s.at(x) });
+    const out = s.at(x);
+    out.connect(s.mixer.fader(0.5, s.hall));
+    toll(s, hz(f), 0.06, 0.7, out);
   }),
 
   /** A bell that can't be rung yet, or not from there, or not before the others. Not a punishment. */
@@ -84,16 +133,16 @@ export const bells = {
     });
   }),
 
-  /** A bell that nobody touched, catching the light: two pinpricks, a long way up. */
+  /** A bell that nobody touched, catching the light: one pinprick, up there. */
   glint: effect((s, x: number) => {
     s.from(x);
-    [0, 0.07].forEach((d, i) => mallet(s, { freq: s.degree(18 + i * 2, 2), at: 0.09 + d, level: 0.045, decay: 0.5, send: 0.6 }));
+    tone(s, { freq: s.degree(18, 1), at: 0.09, dur: 0.22, level: 0.03, attack: 0.004, decay: 0.2 });
   }),
 
   /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out. Always one lower than the last. */
   fallSilent: effect((s, k: number, n: number) => {
-    mallet(s, { freq: hz(pitch(s.mode, LEAD, band.climb(k, n))), level: 0.12, decay: 0.2, send: 0.2 });
-    hiss(s, { freq: 1900, q: 2, level: 0.12, attack: 0.001, decay: 0.035 });
+    tone(s, { freq: hz(pitch(s.mode, LEAD, band.climb(k, n))), dur: 0.14, level: 0.085, attack: 0.003, decay: 0.13 });
+    hiss(s, { freq: 1500, q: 2, level: 0.08, attack: 0.001, decay: 0.03 });
   }),
 
   /** `k` bells, and you came down, and they have all to be rung again: two damped steps from wherever it had got to. */

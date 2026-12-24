@@ -12,9 +12,9 @@ export class Clock {
   /** The picture has been drawn right up to the last tick, and must not go back from there. */
   private caughtUp = false;
 
-  /** Stopped dead on a blow. */
+  /** Stopped for long enough that a sheet can be printed without anybody seeing it take longer. */
   get held(): boolean {
-    return this.hold > 0.05;
+    return this.hold > 0.1;
   }
 
   freeze(s: number): void {

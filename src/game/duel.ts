@@ -20,6 +20,8 @@ export class Duel {
   hpWas = 0;
   /** Seconds since he lost a section of it. */
   snapped = 99;
+  /** How many times his shield has gone since he last lost a bar. */
+  private openings = 0;
   /** Where he waits, behind his one plate. */
   post: At = [730, 640];
   /** He has counted eleven, and been pleased with it. */
@@ -30,6 +32,7 @@ export class Duel {
   clear(): void {
     this.counted = false;
     this.snapped = 99;
+    this.openings = 0;
   }
 
   /** Has he lost a bar of it yet? */
@@ -50,6 +53,7 @@ export class Duel {
     melody.start(shield.ward, mood);
     // On the far side of whatever you are going to have to walk past.
     this.post = [p.x < 500 ? 730 : 270, 640];
+    this.openings = 0;
     this.hpMax = bars * hp;
     this.hp = this.hpWas = g.falls.here >= MERCY_WHOLE ? Math.ceil(this.hp / hp) * hp : this.hpMax;
     // A bar he has already lost is not lost again, so what losing it set off has to be set off here.
@@ -159,6 +163,7 @@ export class Duel {
     // Any that were still answering go with it.
     melody.lit.forEach((i) => this.shed(i));
     shield.breach();
+    this.openings++;
     p.pose.cheer();
     audio.shield.shatter();
     melody.updateBand();
@@ -173,8 +178,9 @@ export class Duel {
     }
     fx.shake(14);
     instruments.quake(king.x, 0.9);
-    clock.freeze(0.17);
-    clock.slow(0.3, 0.26);
+    // Stopped only long enough to feel it: the pieces have to be seen going.
+    clock.freeze(0.07);
+    clock.slow(0.45, 0.22);
     this.clearShots();
     king.stagger(FIGHT.reel);
     if (melody.chain >= ward.n && !melody.cameDown) g.speech.mutter("aloft", 25);
@@ -191,7 +197,10 @@ export class Duel {
     const { lesson } = shield;
     // His first shield is worth a scratch. The real ones come after.
     const least = lesson ? this.hpMax - FIGHT.lesson.most : (Math.ceil(this.hp / bar) - 1) * bar;
-    this.hp = Math.max(least, this.hp - d);
+    // A bar should be a battle, not a siege. He is softer every time he has to be opened again for the same one,
+    // and once more for somebody who keeps falling.
+    const soft = Math.max(1, this.openings) + (this.g.falls.here >= MERCY_WHOLE ? 1 : 0);
+    this.hp = Math.max(least, this.hp - d * soft);
     shield.patience = 0;
     audio.king.wound(d > 1);
     fx.burst(king.x, king.y, 4 + d * 2, king.body.scrapColor(0), 520, out, 0.8);
@@ -218,7 +227,11 @@ export class Duel {
     const { g } = this;
     const { fx, king, player: p, clock } = g;
     this.snapped = 0;
-    if (p.heal()) audio.player.heal();
+    this.openings = 0;
+    // All of you, so that each bar is a battle of its own.
+    let healed = false;
+    while (p.heal()) healed = true;
+    if (healed) audio.player.heal();
     this.clearShots();
     this.reshield(0.5);
     if (!FIGHTS[g.fight + 1] && this.hp <= FIGHTS[g.fight].hp) g.solids.hypercube.dare();
@@ -242,8 +255,8 @@ export class Duel {
     }
     fx.shake(16);
     g.instruments.quake(king.x, 1.1);
-    clock.freeze(0.16);
-    clock.slow(0.4, 0.14);
+    clock.freeze(0.07);
+    clock.slow(0.5, 0.16);
   }
 
   /** The nearest thing to stand on that isn't underneath him. */
@@ -265,14 +278,16 @@ export class Duel {
     const { g } = this;
     const { fx, king, player: p, melody, clock, shield } = g;
     const { corner: here } = FIGHTS[g.fight];
-    audio.king.beaten();
+    // The very last one holds longer, on the way into the ending.
+    const last = !FIGHTS[g.fight + 1];
+    audio.king.beaten(last);
     shield.open = shield.solid = 0;
     melody.lit = Array.from({ length: melody.ward.n }, (_, i) => i);
     // The rest of him went with a bang. This just stops.
     fx.flash = 0.22;
     fx.ring(king.x, king.y, king.r * 1.2, 300, g.backdrop.theme.text, 3, 0.9);
-    clock.freeze(0.3);
-    clock.slow(0.16, 0.5);
+    clock.freeze(last ? 0.3 : 0.08);
+    clock.slow(last ? 0.16 : 0.4, last ? 0.5 : 0.35);
     king.stop();
     g.instruments.flash();
     g.lights.toKing();

@@ -175,7 +175,6 @@ export class Road {
     fx.burst(x, y, 6, LAYER[layer], 260, a);
     for (let i = 0; i < 4; i++) fx.chunk(x, y, a + (i - 1.5) * 0.5, 240, 26, 14, LAYER[layer]);
     fx.ring(next.x, next.y, 60, 20, RED, 5, 0.3);
-    audio.king.losePoint(nth);
     if (layer === "card") audio.workshop.tape(king.x - cam.x);
     else if (layer === "tin") audio.workshop.dropTin(king.x - cam.x);
     else audio.workshop.loseGlass(nth);

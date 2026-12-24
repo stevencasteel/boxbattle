@@ -132,7 +132,9 @@ export class Melody {
     const fresh = lit ? !b || b.tone < 0 || b.marks.length > 1 : b!.tone < 0;
     const k = !fresh ? b!.tone : lit ? Math.min(n - 1, this.sung++) : this.over++ % PHRASE;
     if (b) b.tone = k;
-    audio.bells.ring(k, n, x, lit || fresh, give);
+    const { scene } = this.g;
+    const ring = scene === "home" || scene === "ending" || scene === "done" ? audio.bells.ringHome : audio.bells.ring;
+    ring(k, n, x, lit || fresh, give);
   }
 
   /** How much of the band is playing. */

@@ -46,7 +46,7 @@ Each was then moved up or down to where it could be sung. The upside-down one th
 
 **Chords with no home.** A diminished seventh is a square on the circle of twelve and an augmented chord is a triangle. All their sides are the same, so no note of them is the bottom. He gets nearer to those as he gets nearer to round: one in the fourth fight, two diminished and one augmented in the fifth, three and one in the sixth. Each falls out into a plain major chord that isn't the one you would expect: E diminished into F, D sharp diminished into G, G augmented into C. The very last one doesn't. It is left hanging, and goes round again. A major chord is lopsided, four semitones and three and five, and it is the one that sounds like somewhere.
 
-**His song.** `audio.king.orbit(speed, x)` is one soft held voice for the last fight, two octaves from his slowest to his quickest, always on a note of the chord. `audio.shield.answer(k, n, x)` is a plate answering the bell it is tuned to, an octave or two up, just before it goes.
+**His song.** `audio.king.orbit(speed, x)` is one soft held voice for the last fight, two octaves from his slowest to his quickest, always on a note of the chord. `audio.shield.answer(k, n, x)` is a plate answering the bell it is tuned to, an octave up, just before it goes.
 
 **Where the tune beat the maths.** The eleventh and twelfth notes are mostly in the chords, because a tune with all of them in it isn't one. The harmony under the first fight was left rich: only the tune and the bells are in five. The bells at home and on the way down have no third among them, since a bell may not change its note. The way down lost its one minor chord, which was lovely, because that needed another note the bells there stand on.
 

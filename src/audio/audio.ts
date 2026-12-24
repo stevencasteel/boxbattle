@@ -2,7 +2,7 @@
  * Everything you hear is made here, as it is needed. This is the only file of it the rest of the game knows:
  * it switches the sound on and off, and has the band and every effect on it, by who makes them.
  *
- *   The player has the bells: each is the next note up, with a jingle after it. Everything else they strike
+ *   The player has the bells: each is the next note up, one short note. Everything else they strike
  *   is a muted string and a drum, on the root of whatever chord the band is on: in tune, and going nowhere.
  *   Every stroke starts with the same small tick, whatever it lands on, so that it is always their stroke.
  */
@@ -16,6 +16,7 @@ import { paper } from "./effects/paper";
 import { player } from "./effects/player";
 import { shield } from "./effects/shield";
 import { solids } from "./effects/solids";
+import { leading } from "./effects/sound";
 import { story } from "./effects/story";
 import { workshop } from "./effects/workshop";
 import { BASS, RHYTHM } from "./harmony";
@@ -86,14 +87,15 @@ export const audio = {
   },
 
   band,
-  bells,
+  // A bell, and his shield going, are what you most want to hear.
+  bells: { ...bells, ring: leading(bells.ring) },
   bowstrings,
   companions,
   king,
   minions,
   paper,
   player,
-  shield,
+  shield: { ...shield, shatter: leading(shield.shatter) },
   solids,
   story,
   workshop,

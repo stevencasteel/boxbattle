@@ -112,7 +112,14 @@ export function pluck(
 /** Strings stopped with the side of the hand: these notes of the bar's chord, from `low` up. */
 export function chug(
   cue: Cue & { bar: Bar },
-  { low, notes, level, ring, send = 0.12 }: { low: number; notes: readonly number[]; level: number; ring: number; send?: number }
+  {
+    low,
+    notes,
+    level,
+    ring,
+    send = 0.12,
+    touch,
+  }: { low: number; notes: readonly number[]; level: number; ring: number; send?: number; touch?: Touch }
 ): void {
   // No two strokes are quite the same.
   const lean = level * (0.94 + Math.random() * 0.12);
@@ -123,6 +130,7 @@ export function chug(
       level: lean * (1 - i * 0.16),
       ring,
       send,
+      touch,
       bend: 1 + (Math.random() - 0.5) * 0.004,
     })
   );

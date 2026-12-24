@@ -24,8 +24,7 @@ export const workshop = {
     s.from(x);
     card(s, { level: 0.7, freq: 240 });
     edge(s, { level: 1.1 });
-    for (const m of [1, 2.76])
-      tone(s, { wave: "triangle", freq: 1240 * m, at: 0.008, dur: 0.06, level: 0.2 / m, attack: 0.001, decay: 0.05 });
+    hiss(s, { freq: 2600, q: 2, level: 1.1, at: 0.008, attack: 0.001, decay: 0.03 });
   }),
 
   /** A point held to the stone for a beat: the stone hums under it, and the sparks crackle. `fine` is how smooth it has got. */
@@ -41,18 +40,16 @@ export const workshop = {
   dropTin: effect((s, x: number) => {
     s.from(x);
     hiss(s, { freq: 1900, to: 3100, q: 5, level: 0.8, attack: 0.06, decay: 0.12 });
-    [0.42, 0.55, 0.63].forEach((d, i) =>
-      [1, 1.58, 2.41].forEach((m) =>
-        tone(s, { wave: "triangle", freq: (610 + i * 45) * m, at: d, dur: 0.1, level: (0.12 - i * 0.03) / m, attack: 0.001, decay: 0.09 })
-      )
-    );
+    [0.42, 0.55, 0.63].forEach((d, i) => {
+      card(s, { at: d, level: 0.18 - i * 0.04, freq: 380 + i * 30 });
+      hiss(s, { freq: 1500 + i * 200, q: 1.5, level: 0.4 - i * 0.1, at: d, attack: 0.001, decay: 0.06 });
+    });
   }),
 
   /** A clean cut, all the way through something, and the two halves of it going their own ways. */
   cut: effect((s, x: number) => {
     s.from(x);
     hiss(s, { freq: 3200, to: 7000, q: 1.4, level: 1.6, attack: 0.02, decay: 0.12 });
-    tone(s, { wave: "triangle", freq: 2350, to: 2300, dur: 0.9, level: 0.09, attack: 0.002, decay: 0.8 });
     card(s, { at: 0.5, level: 0.7, freq: 220 });
     card(s, { at: 0.66, level: 0.5, freq: 280 });
   }),
@@ -75,14 +72,12 @@ export const workshop = {
   /** Dark glass growing: small cracks, going up. `k` from 0 to 1. */
   growGlass: effect((s, k: number) => {
     crackle(s, { dur: 0.1, grains: 3, freq: 3600 + 2600 * k, level: 0.8 });
-    tone(s, { freq: 1500 + 1300 * k, to: 1540 + 1320 * k, dur: 0.24, level: 0.05, attack: 0.002, decay: 0.22 });
   }),
 
   /** One black plate shutting against the next. */
   shutPlate: effect((s, k: number) => {
     drum(s, { freq: 62 - k * 14, level: 0.6, decay: 0.35 });
     edge(s, { level: 0.8 });
-    tone(s, { freq: 1980, to: 1960, dur: 0.3, level: 0.06, attack: 0.001, decay: 0.28 });
   }),
 
   /** A blade of it coming away from him and going off, end over end. */

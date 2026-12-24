@@ -15,14 +15,21 @@ export class Sound implements Cue {
   /** The player's own guitar plays all the strings in the effects. */
   readonly strings: AudioNode;
   readonly hall: AudioNode;
+  /** Which part of the desk this one is on. */
+  private bus: GainNode;
 
   constructor(
     readonly mixer: Mixer,
     readonly now: number
   ) {
-    this.out = mixer.sound;
+    this.out = this.bus = mixer.sound;
     this.strings = mixer.lead;
     this.hall = mixer.hall;
+  }
+
+  /** This is one of the small ones, which gives way. Say so before anything else. */
+  small(): void {
+    this.out = this.bus = this.mixer.small;
   }
 
   /** The rest of it comes from `x` across the screen, though never from quite as far over as that. */
@@ -32,7 +39,7 @@ export class Sound implements Cue {
 
   /** Only what is sent here comes from `x`. */
   at(x: number): AudioNode {
-    return this.mixer.panner(Math.max(-1, Math.min(1, (x - 500) / 500)) * 0.4, this.mixer.sound);
+    return this.mixer.panner(Math.max(-1, Math.min(1, (x - 500) / 500)) * 0.4, this.bus);
   }
 
   /** What the band is on. */
@@ -74,12 +81,20 @@ export function effect<A extends unknown[]>(make: (s: Sound, ...a: A) => void, r
   };
 }
 
-/** The same, for what a whole crowd may do at once. */
-export function single<A extends unknown[]>(make: (s: Sound, ...a: A) => void): (...a: A) => void {
+/** The same, for what a whole crowd may do at once, or one thing may do over and over: never two within `gap` seconds. */
+export function single<A extends unknown[]>(make: (s: Sound, ...a: A) => void, gap = TOGETHER): (...a: A) => void {
   let last = -1;
   return effect((s, ...a) => {
-    if (s.now - last < TOGETHER) return;
+    if (s.now - last < gap) return;
     last = s.now;
     make(s, ...a);
   });
+}
+
+/** For something that has to be heard, made elsewhere: the small sounds give way as it starts. */
+export function leading<A extends unknown[]>(play: (...a: A) => void): (...a: A) => void {
+  return (...a) => {
+    openMixer()?.makeWay();
+    play(...a);
+  };
 }

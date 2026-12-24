@@ -12,6 +12,9 @@ import { rack } from "@/game/world/wards";
 export function* reel(g: Game): Script {
   const { king } = g;
   audio.band.still();
+  // Where he fell, for long enough to see what you have done.
+  king.face.dizzy = 1.4;
+  yield* wait(1.4);
   king.toX = 500;
   king.toY = 400;
   king.face.dizzy = 0.5;
@@ -20,7 +23,7 @@ export function* reel(g: Game): Script {
   king.face.awe = 1.3;
   const line = LISTENS[g.fight - 1];
   g.speech.say(line, readingTime(line, 1.9), 56, 215);
-  yield* wait(1);
+  yield* wait(1.6);
 }
 
 /** Same corner, another room entirely, and somebody worse in it. */

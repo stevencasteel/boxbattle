@@ -7,6 +7,7 @@ import { single } from "./sound";
 export const minions = {
   /** The frog, pressing itself flat. */
   squat: single((s, x: number) => {
+    s.mixer.makeWay();
     s.from(x);
     [0, 0.06, 0.11, 0.15].forEach((d, i) => hiss(s, { freq: 1500 - i * 200, q: 4, level: 1.9, at: d, attack: 0.004, decay: 0.035 }));
     tone(s, { wave: "triangle", freq: 260, to: 170, dur: 0.2, level: 0.22, attack: 0.03, decay: 0.15 });
@@ -42,6 +43,7 @@ export const minions = {
 
   /** The dart, with its nose up: a paper wing starting to buzz. */
   sight: single((s, x: number) => {
+    s.mixer.makeWay();
     s.from(x);
     for (let i = 0; i < 7; i++)
       hiss(s, { freq: 1700 + i * 170, q: 5, level: 0.5 + i * 0.12, at: 0.5 * (1 - (1 - i / 7) ** 1.7), attack: 0.003, decay: 0.03 });
@@ -71,11 +73,13 @@ export const minions = {
 
   /** One small foot, on a bell it has its wings round. */
   shuffle: single((s, x: number) => {
+    s.small();
     hiss(s, { freq: 1500 + Math.random() * 500, q: 2.5, level: 0.22, attack: 0.006, decay: 0.035, out: s.at(x) });
   }),
 
   /** All wings and no going anywhere. */
   flutter: single((s, x: number) => {
+    s.small();
     s.from(x);
     [0, 0.075, 0.14, 0.2, 0.26].forEach((d, i) =>
       hiss(s, { freq: 1500 - i * 110, to: 800, q: 1.1, level: 1 - i * 0.14, at: d, attack: 0.012, decay: 0.04 })

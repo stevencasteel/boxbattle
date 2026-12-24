@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/24/2026, 4:17:12 PM
+ [SYSTEM] Generated: 12/24/2026, 6:47:39 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -126,6 +126,35 @@
 │   │   ├── Gemini_Generated_Image_9g0sim9g0sim9g0s.png
 │   │   ├── May 24, 2026, 04_51_39 PM.png
 │   │   └── May 24, 2026, 04_51_42 PM.png
+│   ├── explorer/
+│   │   ├── Box-Battle-Scenes.html
+│   │   └── README.md
+│   ├── itch/
+│   │   ├── 1-cover/
+│   │   │   ├── cover_1260x1000.png
+│   │   │   ├── cover_630x500.png
+│   │   │   └── cover_animated_630x500.gif
+│   │   ├── 2-trailer/
+│   │   │   └── boxbattle_trailer_1080p60.mp4
+│   │   ├── 3-screenshots/
+│   │   │   ├── 1-ring-the-bells.png
+│   │   │   ├── 2-the-road-up.png
+│   │   │   ├── 3-the-loft.png
+│   │   │   ├── 4-bowstrings.png
+│   │   │   ├── 5-shears.png
+│   │   │   ├── 6-the-window.png
+│   │   │   ├── 7-while-his-shield-is-down.png
+│   │   │   └── 8-the-last-room.png
+│   │   ├── 4-loops/
+│   │   │   ├── bells_break_his_shield.gif
+│   │   │   ├── he_grinds_another_side.gif
+│   │   │   ├── he_tries_one_on.gif
+│   │   │   ├── the_square_balancing.gif
+│   │   │   └── the_square_tossing_its_blade.gif
+│   │   ├── 5-theme/
+│   │   │   ├── banner_1920x760.png
+│   │   │   └── banner_960x380.png
+│   │   └── HANDOFF.md
 │   └── retired/
 │       ├── sfx/
 │       │   ├── crowd_defeat.mp3
@@ -1019,7 +1048,7 @@ He has a shield. It is a ring of plates, and there is a bell to every plate, and
 
 Everything else will hold you up, and that is all it does for you. Bells are the only things with a tune in them, so what you hear is how far you have got. There is always somewhere to go, and getting there without touching the floor is the game.
 
-When the last one goes he is on his heels, and for ten seconds in the first fight, down to about seven and a half in the last, he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points four times. Bumping into him is free then, unless he is coming at you. Then it grows back.
+When the last one goes he is on his heels, and for ten or eleven seconds in the first two fights, and about nine after that, he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points four times. Bumping into him is free then, unless he is coming at you. Then it grows back.
 
 **Nothing is explained in words.** Bell, plate and king always move as one cause and effect, and nothing else moves just then.
 
@@ -1049,9 +1078,9 @@ One new thing to a fight, and the first time it is shown there are plain bells b
 
 In the first fight a bell stays rung for good. After that they fall quiet while you stand about, the last one first: you can see the light run out of it, and its plate come creeping back. Leave the ground and both recover, in a third of a second. Each fight is a little less patient than the one before; the very first time is very slow, and waits for him to stop whatever he is doing.
 
-The plates on him, the marks on the bells and the shapes behind you are all one shape and one colour. The same light is the clock while he is open: the pieces go out one by one. His health is in two bars, or three in the last fight, and one bar is the most you can take while he is open.
+The plates on him, the marks on the bells and the shapes behind you are all one shape and one colour. The same light is the clock while he is open: the pieces go out one by one. His health is in two bars, or three in the last fight, and one bar is the most you can take while he is open. A bar is five to seven blows from the air, so that each is long enough to be a battle. It is not meant to be a siege: every time he has to be opened again for the same bar your blows count for more, twice as much the second time and three times the third.
 
-**Losing a bar ends it, there and then.** The world stops for a moment, he roars, you are thrown clear (which never hurts), and the new shield slams round him a plate at a time. There used to be a second or two when you could go on hitting him and nothing happened, and nobody could tell why. After that he is a little quicker and has something new to do. Taking your time over a shield doesn't do that.
+**Losing a bar ends it, there and then.** The world stops for a moment, he roars, you are thrown clear (which never hurts), and the new shield slams round him a plate at a time. There used to be a second or two when you could go on hitting him and nothing happened, and nobody could tell why. After that he is a little quicker and has something new to do, and it is the first thing he does. Taking your time over a shield doesn't do that.
 
 The roads use the same rule, so nothing there is only for show. See below.
 
@@ -1180,7 +1209,7 @@ The first is where you find out what bells are for, so it asks for one thing at 
 | 5     | Stakes, Chorale, Skip                           | Lunges                 | chords and steps, from the two sides of a room with no middle              |
 | 6     | Volley, Halo, Skip into Swing, Swing into Lunge | Chorale, Feint         | everything he has, over one ledge that swings                              |
 
-He opens each fight with what is new about it, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
+He opens each fight with what is new about it, and each new bar with what losing one taught him, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
 
 ## His court
 
@@ -1304,11 +1333,13 @@ It is a small math rock band, two tapped guitars, a bass and drums, that has bee
 
 **He counts it in.** Five points is 5/4, seven is 7/8, eleven is 11/8. When he is a square again it is in four, for the first and only time.
 
-**You have the bells.** Ring them in whatever order you like: each is higher than the last, from home to home two octaves above, with a jingle running up off the top of it that gets longer the nearer you are to the last. So you can hear how many are left, and the last one always sounds like the last one. A bell you have rung already says its own note again. When one falls quiet you hear it go.
+**You have the bells.** Ring them in whatever order you like: each is higher than the last, from home to home two octaves above. Each is one warm, short note, a soft string and a round tone, and it lets go of the one before, so that what you hear is your tune and not a heap of notes. Only the last has its octave under it and two more running up off the top, so the last one always sounds like the last one. A bell you have rung already says its own note again, small and dry. When one falls quiet you hear it go. For a while every bell had two strings, a glass mallet and a jingle of its own, and with a strike every second it was one long shimmer on top of everything else.
 
-**Everything else you strike is the rhythm section.** Each begins with the same small bright tick, because it is always your stroke, and then says what it was: stopped strings and a drum for him, a chink of glass on top if his shield is up, a wooden bar for his court, steel for a saw. They are in tune with whatever chord the band is on, and they never climb, so they sit in the music and don't sound like getting anywhere. For one version they had no pitch in them at all, and were fifteen decibels under the bells with nothing above 200 Hz: correct, and miserable to listen to.
+**Everything else you strike is the rhythm section.** Each begins with the same small bright tick, because it is always your stroke, and then says what it was: stopped strings and a drum for him, a dry chink on top if his shield is up, a wooden bar for his court, a scrape for a saw. They are in tune with whatever chord the band is on, and they never climb, so they sit in the music and don't sound like getting anywhere. For one version they had no pitch in them at all, and were fifteen decibels under the bells with nothing above 200 Hz: correct, and miserable to listen to.
 
-**The band has the tune, and you let it in.** Eight notes: four, then nearly the same four again, and every place grows a whole tune of its own out of them, sixteen bars in two halves. While his shield is up you get only the bones, the one note each bar leans on, sung a long way off. When it breaks everybody stops dead, and then the whole thing comes in over everything, and stops when the shield is back. So the first time you hear it you know it already. The first fight has it in five, the last fight has it in the minor, and at the end it comes home. On the roads you don't have to earn it: a whistle has it going up and coming down, and pipes going across.
+**Only bells ring.** Small high things that aren't bells are paper, wood and thud, not notes. Feet, air, folding and the little ones go on a fader of their own (`mixer.small`), which drops for a moment when something has to be heard: his warnings, a blow landing, being hurt, a bell, his shield breaking. What one thing can do many times a second (a saw, creases, pages, the little square on a falling floor) has a least time between two of them.
+
+**The band has the tune, and you let it in.** Eight notes: four, then nearly the same four again, and every place grows a whole tune of its own out of them, sixteen bars in two halves. While his shield is up you get only the bones, the one note each bar leans on, sung a long way off. When it breaks the band dips for a breath (it used to stop dead, which with the picture stopped as well felt like the game had stuck), and then the whole thing comes in over everything, and stops when the shield is back. So the first time you hear it you know it already. The first fight has it in five, the last fight has it in the minor, and at the end it comes home. On the roads you don't have to earn it: a whistle has it going up and coming down, and pipes going across.
 
 **The home note stays put. The light on it changes.** A place never leaves its key, or the tune would stop being one, and the notes that do move are ones no bell is hung on. What moves is the chord and the mode underneath, borrowed from other modes on the same home note, voiced wide: root, fifth, ninth, tenth, seventh.
 
@@ -1397,15 +1428,15 @@ Whatever can be done in one can be done in all of them.
 - What he throws goes from where you were shown it would. He stands still from the click until it is gone.
 - Seeing stars, or on his way to the middle to begin something, he can't hurt you. The waves he sends along the ground are seen for a tenth of a second before they can.
 - In a fight, spikes throw you back up, with your jump and dash returned.
-- Falling in a fight restarts that fight in under two seconds, never an earlier one, and a little sooner once you have seen him enjoy it. Whichever way you are still holding when you are put back takes you to the edge of what you are standing on, and no farther until you let go or press something. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
-- Breaking a shield mends one of your edges, and clears the air. So does taking a bar off him. In the first fight a broken shield mends all of you.
+- Falling in a fight restarts that fight in under two seconds, never an earlier one, and a little sooner once you have seen him enjoy it. Whichever way you are still holding when you are put back takes you to the edge of what you are standing on, and no farther until you let go or press something. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, breaking a shield mends all of you, your blows count once more, and he stops insisting on showing you what is new. None of this is announced.
+- Breaking a shield mends one of your edges, and clears the air. Taking a bar off him mends all of you. In the first fight a broken shield does too.
 - `npm run qa:fights` sends bots of four abilities at every fight, from somebody who has only just put a hand on the keys to somebody comfortable. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
 
 | Bot           | 1   | 2   | 3   | 4   | 5   | 6   |
 | ------------- | --- | --- | --- | --- | --- | --- |
-| First minutes | 0   | 1.3 | 1.1 | 2.8 | 5.0 | 5.0 |
-| First evening | 0   | 0.2 | 0.4 | 1.3 | 2.3 | 2.2 |
-| Has the hang  | 0   | 0   | 0   | 0   | 0   | 0.1 |
+| First minutes | 0   | 1.6 | 1.4 | 3.1 | 4.4 | 4.5 |
+| First evening | 0   | 0.5 | 0.3 | 1.9 | 2.8 | 2.8 |
+| Has the hang  | 0   | 0   | 0   | 0.1 | 0.1 | 0.1 |
 | Comfortable   | 0   | 0   | 0   | 0   | 0   | 0   |
 
 The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.
@@ -1570,7 +1601,7 @@ Each was then moved up or down to where it could be sung. The upside-down one th
 
 **Chords with no home.** A diminished seventh is a square on the circle of twelve and an augmented chord is a triangle. All their sides are the same, so no note of them is the bottom. He gets nearer to those as he gets nearer to round: one in the fourth fight, two diminished and one augmented in the fifth, three and one in the sixth. Each falls out into a plain major chord that isn't the one you would expect: E diminished into F, D sharp diminished into G, G augmented into C. The very last one doesn't. It is left hanging, and goes round again. A major chord is lopsided, four semitones and three and five, and it is the one that sounds like somewhere.
 
-**His song.** `audio.king.orbit(speed, x)` is one soft held voice for the last fight, two octaves from his slowest to his quickest, always on a note of the chord. `audio.shield.answer(k, n, x)` is a plate answering the bell it is tuned to, an octave or two up, just before it goes.
+**His song.** `audio.king.orbit(speed, x)` is one soft held voice for the last fight, two octaves from his slowest to his quickest, always on a note of the chord. `audio.shield.answer(k, n, x)` is a plate answering the bell it is tuned to, an octave up, just before it goes.
 
 **Where the tune beat the maths.** The eleventh and twelfth notes are mostly in the chords, because a tune with all of them in it isn't one. The harmony under the first fight was left rich: only the tune and the bells are in five. The bells at home and on the way down have no third among them, since a bell may not change its note. The way down lost its one minor chord, which was lovely, because that needed another note the bells there stand on.
 
@@ -1698,7 +1729,8 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 
 ## Showing it to people
 
-- [ ] Put the new trailer, cover, screenshots and description on the itch.io page. The ones in `raw_assets/branding` are of the game before it was rebuilt.
+- [ ] Update the itch.io page. Astra has the pictures, trailer and words; they are also in `raw_assets/itch`, and `HANDOFF.md` there says what goes where. The ones in `raw_assets/branding` are of the game before it was rebuilt.
+- [ ] When his planks and the last stretch of the first road are published, make the trailer, `2-the-road-up.png` and `he_tries_one_on.gif` again.
 
 ## Steam, later
 
@@ -20931,7 +20963,7 @@ function drums({ section, step, hole, fill, zone, s, n, len, bar, next, six, hig
  * Everything you hear is made here, as it is needed. This is the only file of it the rest of the game knows:
  * it switches the sound on and off, and has the band and every effect on it, by who makes them.
  *
- *   The player has the bells: each is the next note up, with a jingle after it. Everything else they strike
+ *   The player has the bells: each is the next note up, one short note. Everything else they strike
  *   is a muted string and a drum, on the root of whatever chord the band is on: in tune, and going nowhere.
  *   Every stroke starts with the same small tick, whatever it lands on, so that it is always their stroke.
  */
@@ -20945,6 +20977,7 @@ import { paper } from "./effects/paper";
 import { player } from "./effects/player";
 import { shield } from "./effects/shield";
 import { solids } from "./effects/solids";
+import { leading } from "./effects/sound";
 import { story } from "./effects/story";
 import { workshop } from "./effects/workshop";
 import { BASS, RHYTHM } from "./harmony";
@@ -21015,14 +21048,15 @@ export const audio = {
   },
 
   band,
-  bells,
+  // A bell, and his shield going, are what you most want to hear.
+  bells: { ...bells, ring: leading(bells.ring) },
   bowstrings,
   companions,
   king,
   minions,
   paper,
   player,
-  shield,
+  shield: { ...shield, shatter: leading(shield.shatter) },
   solids,
   story,
   workshop,
@@ -21352,7 +21386,7 @@ import { CHORDS, LEAD, RHYTHM, hz, pitch } from "../harmony";
 import { drum, edge, mallet, wood } from "../instruments/percussion";
 import { chug, pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
-import { effect } from "./sound";
+import { effect, type Sound } from "./sound";
 
 /** One layer off something that takes a few strikes. A shell, cracking. */
 const crackShell = effect((s, x: number) => {
@@ -21363,14 +21397,61 @@ const crackShell = effect((s, x: number) => {
   wood(s, { freq: s.chord(RHYTHM, 1), level: 0.5, decay: 0.14 });
 });
 
+/** The bell that is still sounding. It lets go when the next is struck, or the two of them are neighbouring notes at once. */
+let ringing: GainNode[] = [];
+
+/** A way in of its own for one bell, to `to`, so that all of it can be let go of together. */
+function own(s: Sound, to: AudioNode, send: number): GainNode {
+  const g = s.mixer.fader(1, to);
+  if (send > 0) g.connect(s.mixer.fader(send, s.hall));
+  ringing.push(g);
+  return g;
+}
+
+/** The body of a bell: a round note with a little of the octave over it, and nothing glassy. */
+function toll(s: Sound, freq: number, level: number, decay: number, out: AudioNode, at = 0): void {
+  tone(s, { freq, at, dur: decay, level, attack: 0.004, decay, out });
+  tone(s, { freq: freq * 2, at, dur: decay * 0.4, level: level * 0.14, attack: 0.003, decay: decay * 0.35, out });
+}
+
 export const bells = {
   /**
-   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before. A
-   * jingle runs up off the top of it, and it is a longer one the nearer you are to the last. One that has
-   * been rung already says its own again, with a shorter jingle; and one that hasn't had its rest is a hand
-   * laid on a ringing bell, the more so the less of a bounce there was in it (`give`).
+   * The `k`th bell of `n`. Only bells have notes in them, and every one is higher than the one before, and it is
+   * one short note, so that what you hear is your tune. Only the last of them has something run up off the top of
+   * it. One that has been rung already says its own again, small and dry, and a little more of it if there was a
+   * good bounce in it (`give`); one that hasn't had its rest is a hand laid on a ringing bell.
    */
   ring: effect(
+    (s, k: number, n: number, x: number, fresh: boolean, give: number) => {
+      const m = s.mode;
+      const step = band.climb(k, n);
+      const midi = pitch(m, LEAD, step);
+      const f = hz(midi);
+      s.from(x);
+      for (const g of ringing) g.gain.setTargetAtTime(0, s.now, 0.06);
+      ringing = [];
+      edge(s, { level: 0.07 });
+      if (!fresh) {
+        const open = Math.max(0, give * 1.8 - 0.8);
+        pluck(s, { midi, level: 0.13 + 0.08 * open, ring: 0.08 + 0.2 * open, touch: "harp", out: own(s, s.strings, 0) });
+        toll(s, f, 0.04 + 0.04 * open, 0.12 + 0.12 * open, own(s, s.out, 0));
+        return;
+      }
+      const last = k === n - 1;
+      const string = own(s, s.strings, last ? 0.3 : 0.15);
+      const body = own(s, s.out, last ? 0.5 : 0.2);
+      pluck(s, { midi, level: 0.34, ring: last ? 1.5 : 0.65, touch: "harp", keep: true, out: string });
+      toll(s, f, 0.12, last ? 1.4 : 0.55, body);
+      if (!last) return;
+      // Home again. It has its octave under it, and it runs on up off the top.
+      pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.27, ring: 1.6, touch: "harp", keep: true, out: string });
+      [4, 7].forEach((d, i) => toll(s, hz(pitch(m, LEAD, step + d)), 0.045 - i * 0.012, 0.5, body, 0.07 + i * 0.075));
+    },
+    () => band.leanBack()
+  ),
+
+  /** The same on the walk home, and after it. There is nobody to talk over there, so it rings out, with a jingle running up off it. */
+  ringHome: effect(
     (s, k: number, n: number, x: number, fresh: boolean, give: number) => {
       const m = s.mode;
       const step = band.climb(k, n);
@@ -21401,7 +21482,9 @@ export const bells = {
   preview: effect((s, k: number, n: number, x: number) => {
     const f = pitch(s.mode, LEAD, band.climb(k, n));
     pluck(s, { midi: f, level: 0.2, ring: 0.9, send: 0.4, touch: "harp" });
-    mallet(s, { freq: hz(f), level: 0.09, decay: 1, send: 0.6, out: s.at(x) });
+    const out = s.at(x);
+    out.connect(s.mixer.fader(0.5, s.hall));
+    toll(s, hz(f), 0.06, 0.7, out);
   }),
 
   /** A bell that can't be rung yet, or not from there, or not before the others. Not a punishment. */
@@ -21432,16 +21515,16 @@ export const bells = {
     });
   }),
 
-  /** A bell that nobody touched, catching the light: two pinpricks, a long way up. */
+  /** A bell that nobody touched, catching the light: one pinprick, up there. */
   glint: effect((s, x: number) => {
     s.from(x);
-    [0, 0.07].forEach((d, i) => mallet(s, { freq: s.degree(18 + i * 2, 2), at: 0.09 + d, level: 0.045, decay: 0.5, send: 0.6 }));
+    tone(s, { freq: s.degree(18, 1), at: 0.09, dur: 0.22, level: 0.03, attack: 0.004, decay: 0.2 });
   }),
 
   /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out. Always one lower than the last. */
   fallSilent: effect((s, k: number, n: number) => {
-    mallet(s, { freq: hz(pitch(s.mode, LEAD, band.climb(k, n))), level: 0.12, decay: 0.2, send: 0.2 });
-    hiss(s, { freq: 1900, q: 2, level: 0.12, attack: 0.001, decay: 0.035 });
+    tone(s, { freq: hz(pitch(s.mode, LEAD, band.climb(k, n))), dur: 0.14, level: 0.085, attack: 0.003, decay: 0.13 });
+    hiss(s, { freq: 1500, q: 2, level: 0.08, attack: 0.001, decay: 0.03 });
   }),
 
   /** `k` bells, and you came down, and they have all to be rung again: two damped steps from wherever it had got to. */
@@ -21578,6 +21661,7 @@ import { single } from "./sound";
 export const companions = {
   /** Very small, and pleased to see you. */
   hello: single((s, x: number) => {
+    s.small();
     s.from(x);
     tone(s, { freq: 520, to: 790, dur: 0.07, level: 0.17, attack: 0.006, decay: 0.055 });
     tone(s, { freq: 640, to: 1050, at: 0.1, dur: 0.1, level: 0.2, attack: 0.006, decay: 0.08 });
@@ -21585,6 +21669,7 @@ export const companions = {
 
   /** Well done. */
   cheer: single((s, x: number) => {
+    s.small();
     s.from(x);
     tone(s, { freq: 560, to: 1120, glide: 0.09, dur: 0.13, level: 0.12, attack: 0.01, decay: 0.11 });
     hiss(s, { freq: 2400, q: 1.4, level: 0.4, attack: 0.004, decay: 0.04 });
@@ -21592,6 +21677,7 @@ export const companions = {
 
   /** That looked sore. */
   wince: single((s, x: number) => {
+    s.small();
     s.from(x);
     tone(s, { freq: 760, to: 430, dur: 0.13, level: 0.12, attack: 0.008, decay: 0.11 });
   }),
@@ -21621,6 +21707,7 @@ const slam = single((s) => {
 export const king = {
   /** A warning always sounds before anything that can hurt: one low organ breath. */
   warn: effect((s, d: number) => {
+    s.mixer.makeWay();
     const out = organ(s, { level: 0.13, attack: 0.12, decay: 0.35, bright: [260, 1100], over: 0.4 });
     for (const det of [0.997, 1.004]) wave(s, { wave: "sawtooth", freq: s.degree(d, 0) * det, dur: 0.5, out });
     // The low of it gets lost under the band, so it starts with the breath catching on the little pipes, where the ear is keen.
@@ -21630,7 +21717,7 @@ export const king = {
       const freq = hz(midi + +((midi - s.mode.root - 4) % 12 === 0));
       tone(s, { freq, dur: 0.3, level: 0.08, attack: 0.03, decay: 0.24 });
     }
-    hiss(s, { freq: 2000, q: 1.5, level: 0.32, attack: 0.03, decay: 0.16 });
+    hiss(s, { freq: 2000, q: 1.5, level: 0.42, attack: 0.03, decay: 0.16 });
   }),
 
   /**
@@ -21638,9 +21725,10 @@ export const king = {
    * the same notes, so it is a latch as well as a bar of wood: small, dry, and up where the ear is keenest.
    */
   lock: effect((s) => {
+    s.mixer.makeWay();
     [0, 0.07].forEach((at, i) => {
       wood(s, { freq: s.chord(RHYTHM + 24, i), at, level: 0.34 - i * 0.04, decay: 0.08 });
-      hiss(s, { freq: 3500 - i * 500, q: 3, at, level: 1.3 - i * 0.2, attack: 0.001, decay: 0.026 });
+      hiss(s, { freq: 3500 - i * 500, q: 3, at, level: 1.7 - i * 0.25, attack: 0.001, decay: 0.026 });
     });
   }),
 
@@ -21676,7 +21764,8 @@ export const king = {
   }),
 
   /** Teeth, on something harder than they are. */
-  grind: effect((s, hard: number) => {
+  grind: single((s, hard: number) => {
+    s.small();
     hiss(s, { freq: 2600 + 1500 * hard, to: 1900, q: 5, level: 0.3 + 0.5 * hard, attack: 0.004, decay: 0.09 });
     tone(s, {
       wave: "sawtooth",
@@ -21686,7 +21775,7 @@ export const king = {
       attack: 0.006,
       decay: 0.08,
     });
-  }),
+  }, 0.14),
 
   /** One of his points, going into the floor, and shivering there. */
   stake: effect((s, x: number) => {
@@ -21732,7 +21821,6 @@ export const king = {
   /** His own point, put back where it came from. */
   pointReturned: effect((s) => {
     slam();
-    for (const d of [0, 4, 9]) mallet(s, { freq: s.degree(d, 1), level: 0.2, decay: 1.1, send: 0.4 });
     edge(s, { level: 0.5 });
     chug(s, { low: CHORDS, notes: [0, 1, 2, 4], level: 0.5, ring: 0.4, send: 0.3 });
   }),
@@ -21751,11 +21839,18 @@ export const king = {
 
   /** Nothing in the way of it this time. The whole chord, low down, and let go of. */
   wound: effect((s, deep: boolean) => {
-    edge(s, { level: 0.55 });
-    chug(s, { low: CHORDS, notes: deep ? [0, 1, 2, 4] : [0, 1, 2], level: deep ? 0.36 : 0.32, ring: deep ? 0.42 : 0.24, send: 0.25 });
-    drum(s, { freq: s.chord(BASS + 5), level: deep ? 0.42 : 0.4, decay: deep ? 0.3 : 0.2 });
+    s.mixer.makeWay();
+    edge(s, { level: 0.38 });
+    chug(s, {
+      low: CHORDS,
+      notes: deep ? [0, 1, 2, 4] : [0, 1, 2],
+      level: deep ? 0.36 : 0.32,
+      ring: deep ? 0.42 : 0.24,
+      send: 0.2,
+      touch: "harp",
+    });
+    drum(s, { freq: s.chord(BASS + 5), level: deep ? 0.48 : 0.44, decay: deep ? 0.3 : 0.2 });
     hiss(s, { freq: 900, to: 380, q: 0.8, level: deep ? 0.5 : 0.36, attack: 0.001, decay: 0.09 });
-    if (deep) mallet(s, { freq: s.chord(CHORDS + 24, 0), level: 0.12, decay: 0.5, send: 0.5 });
   }),
 
   /** He has had one bar too many taken off him, and he is not having it. */
@@ -21781,9 +21876,12 @@ export const king = {
     tone(s, { freq: 96, to: 42, dur: 1, level: 0.36, attack: 0.05, decay: 0.85 });
   }),
 
-  /** He is beaten here. The band stops dead, and one enormous chord is left ringing over the hole. */
+  /**
+   * He is beaten here, and one enormous chord is left ringing. The band sinks under it, and only the `last` time does
+   * it stop dead: a picture and a tune that stop together feel like something has broken.
+   */
   beaten: effect(
-    (s) => {
+    (s, _last: boolean) => {
       const m = s.mode;
       [0, 4, 8, 9, 13, 16, 18].forEach((d, i) => pluck(s, { midi: pitch(m, 40, d), at: i * 0.014, level: 0.4, ring: 1.8, send: 0.6 }));
       [14, 18, 20].forEach((d, i) => mallet(s, { freq: hz(pitch(m, LEAD, d)), at: 0.14 + i * 0.09, level: 0.07, decay: 1.6, send: 0.8 }));
@@ -21793,7 +21891,7 @@ export const king = {
       tone(s, { freq: 110, to: 41, dur: 0.9, level: 0.6, attack: 0.004, decay: 0.8 });
       hiss(s, { filter: "highpass", freq: 5000, q: 0.5, level: 0.1, attack: 0.004, decay: 0.9 });
     },
-    () => band.hush(0.05, 0.9)
+    (last) => (last ? band.hush(0.05, 0.9) : band.hush(0.3, 0.9))
   ),
 
   /** And down he comes. */
@@ -21817,6 +21915,7 @@ import { single } from "./sound";
 export const minions = {
   /** The frog, pressing itself flat. */
   squat: single((s, x: number) => {
+    s.mixer.makeWay();
     s.from(x);
     [0, 0.06, 0.11, 0.15].forEach((d, i) => hiss(s, { freq: 1500 - i * 200, q: 4, level: 1.9, at: d, attack: 0.004, decay: 0.035 }));
     tone(s, { wave: "triangle", freq: 260, to: 170, dur: 0.2, level: 0.22, attack: 0.03, decay: 0.15 });
@@ -21852,6 +21951,7 @@ export const minions = {
 
   /** The dart, with its nose up: a paper wing starting to buzz. */
   sight: single((s, x: number) => {
+    s.mixer.makeWay();
     s.from(x);
     for (let i = 0; i < 7; i++)
       hiss(s, { freq: 1700 + i * 170, q: 5, level: 0.5 + i * 0.12, at: 0.5 * (1 - (1 - i / 7) ** 1.7), attack: 0.003, decay: 0.03 });
@@ -21881,11 +21981,13 @@ export const minions = {
 
   /** One small foot, on a bell it has its wings round. */
   shuffle: single((s, x: number) => {
+    s.small();
     hiss(s, { freq: 1500 + Math.random() * 500, q: 2.5, level: 0.22, attack: 0.006, decay: 0.035, out: s.at(x) });
   }),
 
   /** All wings and no going anywhere. */
   flutter: single((s, x: number) => {
+    s.small();
     s.from(x);
     [0, 0.075, 0.14, 0.2, 0.26].forEach((d, i) =>
       hiss(s, { freq: 1500 - i * 110, to: 800, q: 1.1, level: 1 - i * 0.14, at: d, attack: 0.012, decay: 0.04 })
@@ -22028,6 +22130,7 @@ import { effect, single } from "./sound";
 export const paper = {
   /** Something being folded up. */
   fold: effect((s, x: number) => {
+    s.small();
     s.from(x);
     hiss(s, { freq: 2600, to: 1500, q: 1.1, level: 1.3, attack: 0.03, decay: 0.06 });
     card(s, { at: 0.085, level: 0.55 });
@@ -22037,6 +22140,7 @@ export const paper = {
 
   /** Something folded coming undone, gladly. The `k`th of a few. */
   unfold: effect((s, k: number, x: number) => {
+    s.small();
     s.from(x);
     crackle(s, { dur: 0.13, grains: 4, freq: 2500 + 220 * k, level: 2 });
     wood(s, { freq: s.chord(RHYTHM + 12), level: 0.55, decay: 0.12 });
@@ -22046,6 +22150,7 @@ export const paper = {
 
   /** A needle going through, and pulling its thread after it. */
   stitch: effect((s, x: number) => {
+    s.small();
     s.from(x);
     tone(s, { freq: 940, to: 300, glide: 0.03, dur: 0.05, level: 0.5, attack: 0.001, decay: 0.04 });
     hiss(s, { freq: 3000, q: 1.1, level: 2, attack: 0.001, decay: 0.018 });
@@ -22057,8 +22162,7 @@ export const paper = {
     s.from(x);
     hiss(s, { freq: 2600, to: 5600, q: 2, level: 1.5, attack: 0.05, decay: 0.02 });
     const at = 0.062;
-    for (const m of [1, 1.51, 2.3])
-      tone(s, { wave: "triangle", freq: 1870 * m, at, dur: 0.09, level: 0.24 / m, attack: 0.001, decay: 0.08 });
+    hiss(s, { freq: 3700, q: 2, level: 1.4, at, attack: 0.001, decay: 0.05 });
     edge(s, { at, level: 1.1 });
     card(s, { at, level: 0.4, freq: 420 });
   }),
@@ -22076,12 +22180,13 @@ export const paper = {
 
   /** A big page turning over. */
   turnPage: single((s, x: number) => {
+    s.small();
     s.from(x);
     hiss(s, { freq: 420, to: 1500, q: 0.7, level: 1.5, attack: 0.12, decay: 0.2 });
     crackle(s, { at: 0.05, dur: 0.2, grains: 5, freq: 2300, level: 1 });
     drum(s, { freq: 84, at: 0.27, level: 0.4, decay: 0.14 });
     hiss(s, { freq: 1100, to: 500, q: 0.8, level: 1.5, at: 0.27, attack: 0.001, decay: 0.07 });
-  }),
+  }, 0.3),
 
   /** A place standing itself up out of the page. */
   popUp: effect((s) => {
@@ -22101,7 +22206,7 @@ export const paper = {
 /** The player: what they do with their feet, what they strike, and what happens to them. */
 import { band } from "../band";
 import { CHORDS, RHYTHM, chordPitch, hz } from "../harmony";
-import { drum, edge, mallet, wood } from "../instruments/percussion";
+import { card, drum, edge, wood } from "../instruments/percussion";
 import { chug, pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
 import { effect } from "./sound";
@@ -22109,6 +22214,7 @@ import { effect } from "./sound";
 export const player = {
   /** Breath, and a finger drawn up a string: home to the fifth, or from there to the octave. */
   jump: effect((s, double: boolean) => {
+    s.small();
     const [from, to] = double ? [s.degree(4, 1), s.degree(7, 1)] : [s.degree(0, 1), s.degree(4, 1)];
     // The same two notes every time. It is the hand, and the breath, that differ.
     tone(s, { freq: from, to, glide: s.about(0.07, 0.2), dur: 0.13, level: s.about(0.23, 0.1), attack: 0.006, decay: s.about(0.115, 0.1) });
@@ -22122,6 +22228,7 @@ export const player = {
    * under it, and a little of the floor comes up.
    */
   land: effect<[hard: number, far?: number]>((s, hard, far = 0.4) => {
+    s.small();
     drum(s, { freq: s.chord(CHORDS), level: s.about(0.16 + hard * (0.12 + 0.2 * far), 0.07), decay: 0.09 + 0.09 * far });
     const sole = s.about(1, 0.18) * (1.1 - 0.3 * far);
     hiss(s, {
@@ -22140,6 +22247,7 @@ export const player = {
 
   /** Gone, and the air closing up behind. */
   dash: effect((s) => {
+    s.small();
     const air = s.about(1, 0.14);
     hiss(s, { freq: 600 * air, to: 2800 * air, q: 0.9, level: s.about(0.6, 0.1), attack: 0.012, decay: s.about(0.17, 0.12) });
     tone(s, { freq: s.degree(7, 1), to: s.degree(0, 1), dur: 0.16, level: 0.12, attack: 0.01, decay: 0.14 });
@@ -22147,6 +22255,7 @@ export const player = {
 
   /** Air. If it lands there will be something to hear, so this is only as loud as a miss. Every other one comes `back` the other way. */
   swing: effect((s, back: boolean) => {
+    s.small();
     const air = s.about(back ? 0.82 : 1.08, 0.09);
     hiss(s, {
       freq: 2600 * air,
@@ -22160,23 +22269,26 @@ export const player = {
 
   /** Anything else you strike: in tune with the band, and always the same, so it never sounds like getting anywhere. */
   strike: effect((s, on: "king" | "shield" | "mote" | "shot" | "steel", x: number) => {
+    // The blow says more than the air did before it.
+    s.mixer.makeWay();
     s.from(x);
-    edge(s, { level: 0.5 });
+    // You do this more than anything else, so the strings are the soft ones, and most of it is the drum.
+    edge(s, { level: 0.3 });
     if (on === "king") {
-      chug(s, { low: CHORDS, notes: [0, 1, 2], level: 0.37, ring: 0.13 });
+      chug(s, { low: CHORDS, notes: [0, 1, 2], level: 0.34, ring: 0.12, touch: "harp" });
       drum(s, { freq: s.chord(CHORDS), level: 0.42, decay: 0.18 });
     } else if (on === "shield") {
-      // Glass in the way: shorter, and with a chink to it.
-      chug(s, { low: CHORDS, notes: [0, 2], level: 0.44, ring: 0.06 });
-      mallet(s, { freq: s.chord(CHORDS + 36, 1), level: 0.1, decay: 0.2, send: 0.3 });
+      // Glass in the way: shorter, and with a dry chink to it. Only bells ring.
+      chug(s, { low: CHORDS, notes: [0, 2], level: 0.4, ring: 0.06, touch: "harp" });
+      hiss(s, { freq: 3200, q: 1.2, level: 0.22, attack: 0.001, decay: 0.03 });
       drum(s, { freq: s.chord(CHORDS), level: 0.3, decay: 0.1 });
     } else if (on === "steel") {
-      chug(s, { low: RHYTHM, notes: [0, 2], level: 0.43, ring: 0.09 });
-      const f = s.chord(RHYTHM + 12);
-      for (const p of [1, 2.76, 5.4]) tone(s, { wave: "triangle", freq: f * p, dur: 0.26, level: 0.17 / p, attack: 0.001, decay: 0.24 });
+      chug(s, { low: RHYTHM, notes: [0, 2], level: 0.38, ring: 0.09, touch: "harp" });
+      // Scraped, not rung.
+      hiss(s, { freq: 2400, to: 1700, q: 2, level: 0.6, attack: 0.001, decay: 0.07 });
     } else {
       const big = on === "mote";
-      chug(s, { low: RHYTHM, notes: [0, 2], level: big ? 0.42 : 0.37, ring: 0.08 });
+      chug(s, { low: RHYTHM, notes: [0, 2], level: big ? 0.38 : 0.33, ring: 0.08, touch: "harp" });
       wood(s, { freq: s.chord(RHYTHM + (big ? 0 : 12), big ? 0 : 1), level: big ? 0.42 : 0.3, decay: 0.2 });
     }
   }),
@@ -22184,6 +22296,7 @@ export const player = {
   /** Two strings that don't agree, and the wind knocked out of you. */
   hurt: effect(
     (s) => {
+      s.mixer.makeWay();
       const root = chordPitch(s.bar, RHYTHM, 0);
       // Not the one note that is being kept back, all the same.
       const third = s.mode.root + 4;
@@ -22198,14 +22311,14 @@ export const player = {
 
   /** The last of the edges, and you with them. */
   shatter: effect((s) => {
-    [7, 5, 2, 0].forEach((d, i) => mallet(s, { freq: s.degree(d, 2), at: i * 0.1, level: 0.2, decay: 0.7, send: 0.4 }));
+    [520, 440, 350, 260].forEach((freq, i) => card(s, { at: i * 0.1, level: 0.5 - i * 0.05, freq }));
     hiss(s, { filter: "highpass", freq: 3000, q: 0.7, level: 0.2, attack: 0.001, decay: 0.35 });
   }),
 
-  /** An edge back. */
+  /** An edge back: two knocks, going up. */
   heal: effect((s) => {
-    mallet(s, { freq: s.degree(4, 3), at: 0.32, level: 0.12, decay: 0.6, send: 0.4 });
-    mallet(s, { freq: s.degree(7, 3), at: 0.4, level: 0.14, decay: 0.9, send: 0.4 });
+    wood(s, { freq: s.degree(4, 1), at: 0.32, level: 0.34, decay: 0.11 });
+    wood(s, { freq: s.degree(7, 1), at: 0.42, level: 0.4, decay: 0.14 });
   }),
 };
 
@@ -22225,24 +22338,18 @@ import { effect } from "./sound";
 export const shield = {
   /** A plate coming off his shield. Thin glass. */
   losePlate: effect((s) => {
-    hiss(s, { filter: "highpass", freq: 5200, q: 0.7, level: 0.2, attack: 0.001, decay: 0.09 });
-    [0, 0.034, 0.081].forEach((d, i) => hiss(s, { freq: 3600 + i * 900, q: 7, level: 0.34 - i * 0.07, at: d, attack: 0.001, decay: 0.09 }));
+    [0, 0.034, 0.081].forEach((d, i) => hiss(s, { freq: 2300 + i * 500, q: 7, level: 0.22 - i * 0.05, at: d, attack: 0.001, decay: 0.07 }));
   }),
 
   /**
-   * The plate that is tuned to bell `k` of `n`, answering it, from `x`: the same note a long way up, so soft that you
+   * The plate that is tuned to bell `k` of `n`, answering it, from `x`: the same note an octave up, so soft that you
    * notice it when it stops. It comes up after the bell and trembles, because it is about to go.
    */
   answer: effect((s, k: number, n: number, x: number) => {
     const step = band.climb(k, n);
-    const freq = hz(pitch(s.mode, LEAD, step)) * (step < 7 ? 4 : 2);
+    const freq = hz(pitch(s.mode, LEAD, step)) * 2;
     s.from(x);
-    for (const [off, level] of [
-      [0.997, 0.016],
-      [1.003, 0.016],
-      [2.004, 0.006],
-    ])
-      tone(s, { freq: freq * off, at: 0.05, dur: 0.6, level, attack: 0.14, decay: 0.42 });
+    for (const off of [0.997, 1.003]) tone(s, { freq: freq * off, at: 0.05, dur: 0.34, level: 0.011, attack: 0.1, decay: 0.24 });
   }),
 
   /** The last of them. It all goes at once, and the whole band comes in through the gap. */
@@ -22264,7 +22371,7 @@ export const shield = {
       hiss(s, { filter: "highpass", freq: 3600, to: 7800, q: 0.6, level: 0.3, attack: 0.001, decay: 0.5 });
     },
     () => {
-      band.hush(0.1, 0.42);
+      band.hush(0.45, 0.42);
       band.breathe();
     }
   ),
@@ -22302,17 +22409,19 @@ export const solids = {
    * A thumbnail down a crease, and the card clicking over: the `k`th of `n`, and each is a step higher. Where there are a lot
    * of them it is one long run up from low down, and none of it is loud.
    */
-  crease: effect((s, k: number, x: number, n: number) => {
+  crease: single((s, k: number, x: number, n: number) => {
+    s.small();
     s.from(x);
     const few = Math.min(1, 7 / n);
     const up = (k * 5) / Math.max(5, n);
     hiss(s, { freq: 2300 + 260 * up, to: 3600 + 320 * up, q: 2.6, level: 0.9 * few, attack: 0.012, decay: 0.045 });
     wood(s, { freq: s.degree(k, n > 8 ? 0 : 1), at: 0.02, level: 0.24 + 0.18 * few, decay: 0.09 });
     edge(s, { at: 0.02, level: 0.3 * few });
-  }),
+  }, 0.07),
 
   /** An empty box going over on to its next side. The more sides it has the less there is in each: `heft` is 1 for a cube. */
   tumble: single((s, x: number, heft: number) => {
+    s.small();
     s.from(x);
     drum(s, { freq: s.chord(BASS + 12), level: 0.55 * heft, decay: 0.05 + 0.08 * heft });
     card(s, { level: 0.2 + 0.3 * heft, freq: 330 - 120 * heft });
@@ -22381,14 +22490,21 @@ export class Sound implements Cue {
   /** The player's own guitar plays all the strings in the effects. */
   readonly strings: AudioNode;
   readonly hall: AudioNode;
+  /** Which part of the desk this one is on. */
+  private bus: GainNode;
 
   constructor(
     readonly mixer: Mixer,
     readonly now: number
   ) {
-    this.out = mixer.sound;
+    this.out = this.bus = mixer.sound;
     this.strings = mixer.lead;
     this.hall = mixer.hall;
+  }
+
+  /** This is one of the small ones, which gives way. Say so before anything else. */
+  small(): void {
+    this.out = this.bus = this.mixer.small;
   }
 
   /** The rest of it comes from `x` across the screen, though never from quite as far over as that. */
@@ -22398,7 +22514,7 @@ export class Sound implements Cue {
 
   /** Only what is sent here comes from `x`. */
   at(x: number): AudioNode {
-    return this.mixer.panner(Math.max(-1, Math.min(1, (x - 500) / 500)) * 0.4, this.mixer.sound);
+    return this.mixer.panner(Math.max(-1, Math.min(1, (x - 500) / 500)) * 0.4, this.bus);
   }
 
   /** What the band is on. */
@@ -22440,14 +22556,22 @@ export function effect<A extends unknown[]>(make: (s: Sound, ...a: A) => void, r
   };
 }
 
-/** The same, for what a whole crowd may do at once. */
-export function single<A extends unknown[]>(make: (s: Sound, ...a: A) => void): (...a: A) => void {
+/** The same, for what a whole crowd may do at once, or one thing may do over and over: never two within `gap` seconds. */
+export function single<A extends unknown[]>(make: (s: Sound, ...a: A) => void, gap = TOGETHER): (...a: A) => void {
   let last = -1;
   return effect((s, ...a) => {
-    if (s.now - last < TOGETHER) return;
+    if (s.now - last < gap) return;
     last = s.now;
     make(s, ...a);
   });
+}
+
+/** For something that has to be heard, made elsewhere: the small sounds give way as it starts. */
+export function leading<A extends unknown[]>(play: (...a: A) => void): (...a: A) => void {
+  return (...a) => {
+    openMixer()?.makeWay();
+    play(...a);
+  };
 }
 
 
@@ -22462,7 +22586,7 @@ import { card, drum, mallet } from "../instruments/percussion";
 import { pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
 import { SCORE } from "../score";
-import { effect } from "./sound";
+import { effect, single } from "./sound";
 
 /** The last chord there is. */
 const HOME = SCORE.home.form[1].bars[0];
@@ -22482,15 +22606,17 @@ export const story = {
     hiss(s, { freq: 900, q: 1.2, level: 0.26, attack: 0.001, decay: 0.07 });
   }),
 
-  /** Something small landing. */
-  thud: effect((s) => {
+  /** Something small landing. He can bounce along a falling floor, so not every time he touches it. */
+  thud: single((s) => {
+    s.small();
     drum(s, { freq: s.chord(CHORDS), level: 0.5, decay: 0.18 });
     hiss(s, { freq: 700, to: 420, q: 0.8, level: 0.24, attack: 0.001, decay: 0.05 });
-  }),
+  }, 0.2),
 
   /** One more on a count. */
   tick: effect((s) => {
-    mallet(s, { freq: s.degree(4, 2), level: 0.16, decay: 0.16, send: 0.2 });
+    s.small();
+    card(s, { level: 0.22, freq: 420 });
   }),
 
   /**
@@ -22573,8 +22699,7 @@ export const workshop = {
     s.from(x);
     card(s, { level: 0.7, freq: 240 });
     edge(s, { level: 1.1 });
-    for (const m of [1, 2.76])
-      tone(s, { wave: "triangle", freq: 1240 * m, at: 0.008, dur: 0.06, level: 0.2 / m, attack: 0.001, decay: 0.05 });
+    hiss(s, { freq: 2600, q: 2, level: 1.1, at: 0.008, attack: 0.001, decay: 0.03 });
   }),
 
   /** A point held to the stone for a beat: the stone hums under it, and the sparks crackle. `fine` is how smooth it has got. */
@@ -22590,18 +22715,16 @@ export const workshop = {
   dropTin: effect((s, x: number) => {
     s.from(x);
     hiss(s, { freq: 1900, to: 3100, q: 5, level: 0.8, attack: 0.06, decay: 0.12 });
-    [0.42, 0.55, 0.63].forEach((d, i) =>
-      [1, 1.58, 2.41].forEach((m) =>
-        tone(s, { wave: "triangle", freq: (610 + i * 45) * m, at: d, dur: 0.1, level: (0.12 - i * 0.03) / m, attack: 0.001, decay: 0.09 })
-      )
-    );
+    [0.42, 0.55, 0.63].forEach((d, i) => {
+      card(s, { at: d, level: 0.18 - i * 0.04, freq: 380 + i * 30 });
+      hiss(s, { freq: 1500 + i * 200, q: 1.5, level: 0.4 - i * 0.1, at: d, attack: 0.001, decay: 0.06 });
+    });
   }),
 
   /** A clean cut, all the way through something, and the two halves of it going their own ways. */
   cut: effect((s, x: number) => {
     s.from(x);
     hiss(s, { freq: 3200, to: 7000, q: 1.4, level: 1.6, attack: 0.02, decay: 0.12 });
-    tone(s, { wave: "triangle", freq: 2350, to: 2300, dur: 0.9, level: 0.09, attack: 0.002, decay: 0.8 });
     card(s, { at: 0.5, level: 0.7, freq: 220 });
     card(s, { at: 0.66, level: 0.5, freq: 280 });
   }),
@@ -22624,14 +22747,12 @@ export const workshop = {
   /** Dark glass growing: small cracks, going up. `k` from 0 to 1. */
   growGlass: effect((s, k: number) => {
     crackle(s, { dur: 0.1, grains: 3, freq: 3600 + 2600 * k, level: 0.8 });
-    tone(s, { freq: 1500 + 1300 * k, to: 1540 + 1320 * k, dur: 0.24, level: 0.05, attack: 0.002, decay: 0.22 });
   }),
 
   /** One black plate shutting against the next. */
   shutPlate: effect((s, k: number) => {
     drum(s, { freq: 62 - k * 14, level: 0.6, decay: 0.35 });
     edge(s, { level: 0.8 });
-    tone(s, { freq: 1980, to: 1960, dur: 0.3, level: 0.06, attack: 0.001, decay: 0.28 });
   }),
 
   /** A blade of it coming away from him and going off, end over end. */
@@ -23189,7 +23310,14 @@ export function pluck(
 /** Strings stopped with the side of the hand: these notes of the bar's chord, from `low` up. */
 export function chug(
   cue: Cue & { bar: Bar },
-  { low, notes, level, ring, send = 0.12 }: { low: number; notes: readonly number[]; level: number; ring: number; send?: number }
+  {
+    low,
+    notes,
+    level,
+    ring,
+    send = 0.12,
+    touch,
+  }: { low: number; notes: readonly number[]; level: number; ring: number; send?: number; touch?: Touch }
 ): void {
   // No two strokes are quite the same.
   const lean = level * (0.94 + Math.random() * 0.12);
@@ -23200,6 +23328,7 @@ export function chug(
       level: lean * (1 - i * 0.16),
       ring,
       send,
+      touch,
       bend: 1 + (Math.random() - 0.5) * 0.004,
     })
   );
@@ -23392,10 +23521,16 @@ function curve(n: number, f: (x: number) => number): Float32Array<ArrayBuffer> {
   return Float32Array.from({ length: n }, (_, i) => f(i / half - 1));
 }
 
+/** How quiet the small sounds go for something important, and for how many seconds. */
+const SHY = 0.3;
+const ROOM = 0.15;
+
 /** One desk. Everything public on it is somewhere to plug in, or a fader. */
 export class Mixer {
   /** Everything that isn't the band. */
   readonly sound: GainNode;
+  /** The part of that which is only small: feet, air and paper. It gets out of the way of what matters. */
+  readonly small: GainNode;
   /** The player's own guitar, which has an echo. */
   readonly lead: AudioNode;
   /** A stone hall. However much is sent to it comes back later from all round. The band has its own way in. */
@@ -23439,6 +23574,7 @@ export class Mixer {
     limiter.connect(this.fader(0.8 / 2, ceiling));
     const master = this.fader(1.15, limiter);
     this.sound = this.fader(soundLevel, master);
+    this.small = this.fader(1, this.sound);
     this.music = this.fader(musicLevel, master);
 
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -23521,6 +23657,15 @@ export class Mixer {
     this.musicLevel = music;
     for (const g of [this.sound, this.hall]) g.gain.setTargetAtTime(sound, this.ctx.currentTime, 0.03);
     for (const g of [this.music, this.bandHall]) g.gain.setTargetAtTime(music, this.ctx.currentTime, 0.03);
+  }
+
+  /** Something that has to be heard is starting: the small sounds drop, and come back a moment later. */
+  makeWay(): void {
+    const t = this.ctx.currentTime;
+    const { gain } = this.small;
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(SHY, t, 0.008);
+    gain.setTargetAtTime(1, t + ROOM, 0.05);
   }
 
   /** Something to turn up or down, on the way to `to`. */
@@ -25370,7 +25515,9 @@ export class Melody {
     const fresh = lit ? !b || b.tone < 0 || b.marks.length > 1 : b!.tone < 0;
     const k = !fresh ? b!.tone : lit ? Math.min(n - 1, this.sung++) : this.over++ % PHRASE;
     if (b) b.tone = k;
-    audio.bells.ring(k, n, x, lit || fresh, give);
+    const { scene } = this.g;
+    const ring = scene === "home" || scene === "ending" || scene === "done" ? audio.bells.ringHome : audio.bells.ring;
+    ring(k, n, x, lit || fresh, give);
   }
 
   /** How much of the band is playing. */
@@ -25905,9 +26052,9 @@ export class Clock {
   /** The picture has been drawn right up to the last tick, and must not go back from there. */
   private caughtUp = false;
 
-  /** Stopped dead on a blow. */
+  /** Stopped for long enough that a sheet can be printed without anybody seeing it take longer. */
   get held(): boolean {
-    return this.hold > 0.05;
+    return this.hold > 0.1;
   }
 
   freeze(s: number): void {
@@ -28560,6 +28707,8 @@ export class Duel {
   hpWas = 0;
   /** Seconds since he lost a section of it. */
   snapped = 99;
+  /** How many times his shield has gone since he last lost a bar. */
+  private openings = 0;
   /** Where he waits, behind his one plate. */
   post: At = [730, 640];
   /** He has counted eleven, and been pleased with it. */
@@ -28570,6 +28719,7 @@ export class Duel {
   clear(): void {
     this.counted = false;
     this.snapped = 99;
+    this.openings = 0;
   }
 
   /** Has he lost a bar of it yet? */
@@ -28590,6 +28740,7 @@ export class Duel {
     melody.start(shield.ward, mood);
     // On the far side of whatever you are going to have to walk past.
     this.post = [p.x < 500 ? 730 : 270, 640];
+    this.openings = 0;
     this.hpMax = bars * hp;
     this.hp = this.hpWas = g.falls.here >= MERCY_WHOLE ? Math.ceil(this.hp / hp) * hp : this.hpMax;
     // A bar he has already lost is not lost again, so what losing it set off has to be set off here.
@@ -28699,6 +28850,7 @@ export class Duel {
     // Any that were still answering go with it.
     melody.lit.forEach((i) => this.shed(i));
     shield.breach();
+    this.openings++;
     p.pose.cheer();
     audio.shield.shatter();
     melody.updateBand();
@@ -28713,8 +28865,9 @@ export class Duel {
     }
     fx.shake(14);
     instruments.quake(king.x, 0.9);
-    clock.freeze(0.17);
-    clock.slow(0.3, 0.26);
+    // Stopped only long enough to feel it: the pieces have to be seen going.
+    clock.freeze(0.07);
+    clock.slow(0.45, 0.22);
     this.clearShots();
     king.stagger(FIGHT.reel);
     if (melody.chain >= ward.n && !melody.cameDown) g.speech.mutter("aloft", 25);
@@ -28731,7 +28884,10 @@ export class Duel {
     const { lesson } = shield;
     // His first shield is worth a scratch. The real ones come after.
     const least = lesson ? this.hpMax - FIGHT.lesson.most : (Math.ceil(this.hp / bar) - 1) * bar;
-    this.hp = Math.max(least, this.hp - d);
+    // A bar should be a battle, not a siege. He is softer every time he has to be opened again for the same one,
+    // and once more for somebody who keeps falling.
+    const soft = Math.max(1, this.openings) + (this.g.falls.here >= MERCY_WHOLE ? 1 : 0);
+    this.hp = Math.max(least, this.hp - d * soft);
     shield.patience = 0;
     audio.king.wound(d > 1);
     fx.burst(king.x, king.y, 4 + d * 2, king.body.scrapColor(0), 520, out, 0.8);
@@ -28758,7 +28914,11 @@ export class Duel {
     const { g } = this;
     const { fx, king, player: p, clock } = g;
     this.snapped = 0;
-    if (p.heal()) audio.player.heal();
+    this.openings = 0;
+    // All of you, so that each bar is a battle of its own.
+    let healed = false;
+    while (p.heal()) healed = true;
+    if (healed) audio.player.heal();
     this.clearShots();
     this.reshield(0.5);
     if (!FIGHTS[g.fight + 1] && this.hp <= FIGHTS[g.fight].hp) g.solids.hypercube.dare();
@@ -28782,8 +28942,8 @@ export class Duel {
     }
     fx.shake(16);
     g.instruments.quake(king.x, 1.1);
-    clock.freeze(0.16);
-    clock.slow(0.4, 0.14);
+    clock.freeze(0.07);
+    clock.slow(0.5, 0.16);
   }
 
   /** The nearest thing to stand on that isn't underneath him. */
@@ -28805,14 +28965,16 @@ export class Duel {
     const { g } = this;
     const { fx, king, player: p, melody, clock, shield } = g;
     const { corner: here } = FIGHTS[g.fight];
-    audio.king.beaten();
+    // The very last one holds longer, on the way into the ending.
+    const last = !FIGHTS[g.fight + 1];
+    audio.king.beaten(last);
     shield.open = shield.solid = 0;
     melody.lit = Array.from({ length: melody.ward.n }, (_, i) => i);
     // The rest of him went with a bang. This just stops.
     fx.flash = 0.22;
     fx.ring(king.x, king.y, king.r * 1.2, 300, g.backdrop.theme.text, 3, 0.9);
-    clock.freeze(0.3);
-    clock.slow(0.16, 0.5);
+    clock.freeze(last ? 0.3 : 0.08);
+    clock.slow(last ? 0.16 : 0.4, last ? 0.5 : 0.35);
     king.stop();
     g.instruments.flash();
     g.lights.toKing();
@@ -32920,7 +33082,10 @@ export class King {
     // Up out of the way, to be furious in private.
     const { spots } = movement;
     if (!movement.circle()) [this.toX, this.toY] = spots[Math.floor(g.dice.roll() * spots.length)];
-    yield* wait(1.3);
+    // It hurt, and it shows.
+    this.face.dizzy = 1;
+    // Not in the first fight, where bells ring quickly and he has little enough time to do anything.
+    yield* wait(this.fight ? 1.9 : 1.3);
   }
 
   /** He pulls himself in, and his shield closes round him. */
@@ -33179,6 +33344,7 @@ export const MANNERS: readonly Manner[] = [
 ● ./src/game/king/mind.ts
 ────────────────────────────────────────────────────
 import { wait, type Script } from "@/engine/script";
+import { MERCY_WHOLE } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { ATTACKS, type Move } from "./attacks/list";
 import type { King } from "./king";
@@ -33189,6 +33355,8 @@ export class Mind {
   last: Move | "" = "";
   /** Going straight on into another. */
   chaining = false;
+  /** Everything he has done in this fight, or begun to. */
+  private readonly shown = new Set<Move>();
   /** What he is in the middle of, a tick at a time. */
   private script: Script | null = null;
 
@@ -33196,6 +33364,7 @@ export class Mind {
 
   clear(): void {
     this.last = "";
+    this.shown.clear();
     this.chaining = false;
   }
 
@@ -33251,14 +33420,16 @@ export class Mind {
     }
   }
 
-  /** He opens each fight with what is new about it, then never repeats himself. */
+  /** He opens each fight with what is new about it, and each new bar with what losing one taught him. Then he never repeats himself. */
   private pick(first: boolean): Move {
     const { g, fight } = this.k;
     const { moves, fury } = FIGHTS[fight];
     let pick = moves[0];
     if (!first) {
       const others = (g.duel.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== this.last);
-      pick = others[Math.floor(g.dice.roll() * others.length)] ?? pick;
+      // Somebody who keeps falling has seen quite enough of it already.
+      const unseen = g.duel.bloodied && g.falls.here < MERCY_WHOLE ? fury.find((n) => !this.shown.has(n)) : undefined;
+      pick = unseen ?? others[Math.floor(g.dice.roll() * others.length)] ?? pick;
     }
     return ATTACKS.find((a) => a.due?.(g))?.name ?? pick;
   }
@@ -33267,6 +33438,7 @@ export class Mind {
     const { k } = this;
     const { player: p, speech } = k.g;
     const attack = ATTACKS.find((a) => a.name === move)!;
+    this.shown.add(move);
     k.movement.leave();
     k.airs.end();
     // How near he ever got.
@@ -37637,7 +37809,6 @@ export class Road {
     fx.burst(x, y, 6, LAYER[layer], 260, a);
     for (let i = 0; i < 4; i++) fx.chunk(x, y, a + (i - 1.5) * 0.5, 240, 26, 14, LAYER[layer]);
     fx.ring(next.x, next.y, 60, 20, RED, 5, 0.3);
-    audio.king.losePoint(nth);
     if (layer === "card") audio.workshop.tape(king.x - cam.x);
     else if (layer === "tin") audio.workshop.dropTin(king.x - cam.x);
     else audio.workshop.loseGlass(nth);
@@ -39854,6 +40025,9 @@ import { rack } from "@/game/world/wards";
 export function* reel(g: Game): Script {
   const { king } = g;
   audio.band.still();
+  // Where he fell, for long enough to see what you have done.
+  king.face.dizzy = 1.4;
+  yield* wait(1.4);
   king.toX = 500;
   king.toY = 400;
   king.face.dizzy = 0.5;
@@ -39862,7 +40036,7 @@ export function* reel(g: Game): Script {
   king.face.awe = 1.3;
   const line = LISTENS[g.fight - 1];
   g.speech.say(line, readingTime(line, 1.9), 56, 215);
-  yield* wait(1);
+  yield* wait(1.6);
 }
 
 /** Same corner, another room entirely, and somebody worse in it. */
@@ -41205,7 +41379,7 @@ export const FIGHTS: readonly Fight[] = [
     hush: null,
     pace: 0.72,
     bars: 2,
-    hp: 6,
+    hp: 10,
     open: 9,
     meek: true,
     moves: ["swing"],
@@ -41255,10 +41429,10 @@ export const FIGHTS: readonly Fight[] = [
       ),
     ],
     hush: [2.6, 1.5],
-    pace: 0.66,
+    pace: 0.62,
     bars: 2,
-    hp: 7,
-    open: 9,
+    hp: 12,
+    open: 10,
     meek: true,
     moves: ["organ", "skip"],
     fury: ["lunge", "toss"],
@@ -41296,8 +41470,8 @@ export const FIGHTS: readonly Fight[] = [
     hush: [2.1, 1.2],
     pace: 0.67,
     bars: 2,
-    hp: 7,
-    open: 7,
+    hp: 14,
+    open: 8,
     meek: false,
     moves: ["stakes", "slam"],
     fury: ["roll", "swings"],
@@ -41333,8 +41507,8 @@ export const FIGHTS: readonly Fight[] = [
     hush: [1.8, 1.1],
     pace: 0.76,
     bars: 2,
-    hp: 7,
-    open: 7,
+    hp: 14,
+    open: 8,
     meek: false,
     moves: ["saw", "halo", "swings"],
     fury: ["toss", "feint"],
@@ -41370,8 +41544,8 @@ export const FIGHTS: readonly Fight[] = [
     hush: [2.2, 1.3],
     pace: 0.6,
     bars: 2,
-    hp: 7,
-    open: 6.9,
+    hp: 14,
+    open: 8,
     meek: false,
     moves: ["stakes", "chorale", "skips"],
     fury: ["lunges"],
@@ -41421,8 +41595,8 @@ export const FIGHTS: readonly Fight[] = [
     hush: [1.8, 1.1],
     pace: 0.56,
     bars: 3,
-    hp: 6,
-    open: 7.2,
+    hp: 11,
+    open: 8.2,
     meek: false,
     moves: ["volley", "halo", "skip", "swing"],
     fury: ["chorale", "feint"],

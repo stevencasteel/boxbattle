@@ -6,7 +6,7 @@ import { card, drum, mallet } from "../instruments/percussion";
 import { pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
 import { SCORE } from "../score";
-import { effect } from "./sound";
+import { effect, single } from "./sound";
 
 /** The last chord there is. */
 const HOME = SCORE.home.form[1].bars[0];
@@ -26,15 +26,17 @@ export const story = {
     hiss(s, { freq: 900, q: 1.2, level: 0.26, attack: 0.001, decay: 0.07 });
   }),
 
-  /** Something small landing. */
-  thud: effect((s) => {
+  /** Something small landing. He can bounce along a falling floor, so not every time he touches it. */
+  thud: single((s) => {
+    s.small();
     drum(s, { freq: s.chord(CHORDS), level: 0.5, decay: 0.18 });
     hiss(s, { freq: 700, to: 420, q: 0.8, level: 0.24, attack: 0.001, decay: 0.05 });
-  }),
+  }, 0.2),
 
   /** One more on a count. */
   tick: effect((s) => {
-    mallet(s, { freq: s.degree(4, 2), level: 0.16, decay: 0.16, send: 0.2 });
+    s.small();
+    card(s, { level: 0.22, freq: 420 });
   }),
 
   /**

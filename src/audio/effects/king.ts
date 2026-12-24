@@ -18,6 +18,7 @@ const slam = single((s) => {
 export const king = {
   /** A warning always sounds before anything that can hurt: one low organ breath. */
   warn: effect((s, d: number) => {
+    s.mixer.makeWay();
     const out = organ(s, { level: 0.13, attack: 0.12, decay: 0.35, bright: [260, 1100], over: 0.4 });
     for (const det of [0.997, 1.004]) wave(s, { wave: "sawtooth", freq: s.degree(d, 0) * det, dur: 0.5, out });
     // The low of it gets lost under the band, so it starts with the breath catching on the little pipes, where the ear is keen.
@@ -27,7 +28,7 @@ export const king = {
       const freq = hz(midi + +((midi - s.mode.root - 4) % 12 === 0));
       tone(s, { freq, dur: 0.3, level: 0.08, attack: 0.03, decay: 0.24 });
     }
-    hiss(s, { freq: 2000, q: 1.5, level: 0.32, attack: 0.03, decay: 0.16 });
+    hiss(s, { freq: 2000, q: 1.5, level: 0.42, attack: 0.03, decay: 0.16 });
   }),
 
   /**
@@ -35,9 +36,10 @@ export const king = {
    * the same notes, so it is a latch as well as a bar of wood: small, dry, and up where the ear is keenest.
    */
   lock: effect((s) => {
+    s.mixer.makeWay();
     [0, 0.07].forEach((at, i) => {
       wood(s, { freq: s.chord(RHYTHM + 24, i), at, level: 0.34 - i * 0.04, decay: 0.08 });
-      hiss(s, { freq: 3500 - i * 500, q: 3, at, level: 1.3 - i * 0.2, attack: 0.001, decay: 0.026 });
+      hiss(s, { freq: 3500 - i * 500, q: 3, at, level: 1.7 - i * 0.25, attack: 0.001, decay: 0.026 });
     });
   }),
 
@@ -73,7 +75,8 @@ export const king = {
   }),
 
   /** Teeth, on something harder than they are. */
-  grind: effect((s, hard: number) => {
+  grind: single((s, hard: number) => {
+    s.small();
     hiss(s, { freq: 2600 + 1500 * hard, to: 1900, q: 5, level: 0.3 + 0.5 * hard, attack: 0.004, decay: 0.09 });
     tone(s, {
       wave: "sawtooth",
@@ -83,7 +86,7 @@ export const king = {
       attack: 0.006,
       decay: 0.08,
     });
-  }),
+  }, 0.14),
 
   /** One of his points, going into the floor, and shivering there. */
   stake: effect((s, x: number) => {
@@ -129,7 +132,6 @@ export const king = {
   /** His own point, put back where it came from. */
   pointReturned: effect((s) => {
     slam();
-    for (const d of [0, 4, 9]) mallet(s, { freq: s.degree(d, 1), level: 0.2, decay: 1.1, send: 0.4 });
     edge(s, { level: 0.5 });
     chug(s, { low: CHORDS, notes: [0, 1, 2, 4], level: 0.5, ring: 0.4, send: 0.3 });
   }),
@@ -148,11 +150,18 @@ export const king = {
 
   /** Nothing in the way of it this time. The whole chord, low down, and let go of. */
   wound: effect((s, deep: boolean) => {
-    edge(s, { level: 0.55 });
-    chug(s, { low: CHORDS, notes: deep ? [0, 1, 2, 4] : [0, 1, 2], level: deep ? 0.36 : 0.32, ring: deep ? 0.42 : 0.24, send: 0.25 });
-    drum(s, { freq: s.chord(BASS + 5), level: deep ? 0.42 : 0.4, decay: deep ? 0.3 : 0.2 });
+    s.mixer.makeWay();
+    edge(s, { level: 0.38 });
+    chug(s, {
+      low: CHORDS,
+      notes: deep ? [0, 1, 2, 4] : [0, 1, 2],
+      level: deep ? 0.36 : 0.32,
+      ring: deep ? 0.42 : 0.24,
+      send: 0.2,
+      touch: "harp",
+    });
+    drum(s, { freq: s.chord(BASS + 5), level: deep ? 0.48 : 0.44, decay: deep ? 0.3 : 0.2 });
     hiss(s, { freq: 900, to: 380, q: 0.8, level: deep ? 0.5 : 0.36, attack: 0.001, decay: 0.09 });
-    if (deep) mallet(s, { freq: s.chord(CHORDS + 24, 0), level: 0.12, decay: 0.5, send: 0.5 });
   }),
 
   /** He has had one bar too many taken off him, and he is not having it. */
@@ -178,9 +187,12 @@ export const king = {
     tone(s, { freq: 96, to: 42, dur: 1, level: 0.36, attack: 0.05, decay: 0.85 });
   }),
 
-  /** He is beaten here. The band stops dead, and one enormous chord is left ringing over the hole. */
+  /**
+   * He is beaten here, and one enormous chord is left ringing. The band sinks under it, and only the `last` time does
+   * it stop dead: a picture and a tune that stop together feel like something has broken.
+   */
   beaten: effect(
-    (s) => {
+    (s, _last: boolean) => {
       const m = s.mode;
       [0, 4, 8, 9, 13, 16, 18].forEach((d, i) => pluck(s, { midi: pitch(m, 40, d), at: i * 0.014, level: 0.4, ring: 1.8, send: 0.6 }));
       [14, 18, 20].forEach((d, i) => mallet(s, { freq: hz(pitch(m, LEAD, d)), at: 0.14 + i * 0.09, level: 0.07, decay: 1.6, send: 0.8 }));
@@ -190,7 +202,7 @@ export const king = {
       tone(s, { freq: 110, to: 41, dur: 0.9, level: 0.6, attack: 0.004, decay: 0.8 });
       hiss(s, { filter: "highpass", freq: 5000, q: 0.5, level: 0.1, attack: 0.004, decay: 0.9 });
     },
-    () => band.hush(0.05, 0.9)
+    (last) => (last ? band.hush(0.05, 0.9) : band.hush(0.3, 0.9))
   ),
 
   /** And down he comes. */

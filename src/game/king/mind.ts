@@ -1,4 +1,5 @@
 import { wait, type Script } from "@/engine/script";
+import { MERCY_WHOLE } from "@/game/tuning";
 import { FIGHTS } from "@/game/world/fights";
 import { ATTACKS, type Move } from "./attacks/list";
 import type { King } from "./king";
@@ -9,6 +10,8 @@ export class Mind {
   last: Move | "" = "";
   /** Going straight on into another. */
   chaining = false;
+  /** Everything he has done in this fight, or begun to. */
+  private readonly shown = new Set<Move>();
   /** What he is in the middle of, a tick at a time. */
   private script: Script | null = null;
 
@@ -16,6 +19,7 @@ export class Mind {
 
   clear(): void {
     this.last = "";
+    this.shown.clear();
     this.chaining = false;
   }
 
@@ -71,14 +75,16 @@ export class Mind {
     }
   }
 
-  /** He opens each fight with what is new about it, then never repeats himself. */
+  /** He opens each fight with what is new about it, and each new bar with what losing one taught him. Then he never repeats himself. */
   private pick(first: boolean): Move {
     const { g, fight } = this.k;
     const { moves, fury } = FIGHTS[fight];
     let pick = moves[0];
     if (!first) {
       const others = (g.duel.bloodied ? [...moves, ...fury] : moves).filter((n) => n !== this.last);
-      pick = others[Math.floor(g.dice.roll() * others.length)] ?? pick;
+      // Somebody who keeps falling has seen quite enough of it already.
+      const unseen = g.duel.bloodied && g.falls.here < MERCY_WHOLE ? fury.find((n) => !this.shown.has(n)) : undefined;
+      pick = unseen ?? others[Math.floor(g.dice.roll() * others.length)] ?? pick;
     }
     return ATTACKS.find((a) => a.due?.(g))?.name ?? pick;
   }
@@ -87,6 +93,7 @@ export class Mind {
     const { k } = this;
     const { player: p, speech } = k.g;
     const attack = ATTACKS.find((a) => a.name === move)!;
+    this.shown.add(move);
     k.movement.leave();
     k.airs.end();
     // How near he ever got.

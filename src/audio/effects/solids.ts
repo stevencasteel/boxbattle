@@ -9,17 +9,19 @@ export const solids = {
    * A thumbnail down a crease, and the card clicking over: the `k`th of `n`, and each is a step higher. Where there are a lot
    * of them it is one long run up from low down, and none of it is loud.
    */
-  crease: effect((s, k: number, x: number, n: number) => {
+  crease: single((s, k: number, x: number, n: number) => {
+    s.small();
     s.from(x);
     const few = Math.min(1, 7 / n);
     const up = (k * 5) / Math.max(5, n);
     hiss(s, { freq: 2300 + 260 * up, to: 3600 + 320 * up, q: 2.6, level: 0.9 * few, attack: 0.012, decay: 0.045 });
     wood(s, { freq: s.degree(k, n > 8 ? 0 : 1), at: 0.02, level: 0.24 + 0.18 * few, decay: 0.09 });
     edge(s, { at: 0.02, level: 0.3 * few });
-  }),
+  }, 0.07),
 
   /** An empty box going over on to its next side. The more sides it has the less there is in each: `heft` is 1 for a cube. */
   tumble: single((s, x: number, heft: number) => {
+    s.small();
     s.from(x);
     drum(s, { freq: s.chord(BASS + 12), level: 0.55 * heft, decay: 0.05 + 0.08 * heft });
     card(s, { level: 0.2 + 0.3 * heft, freq: 330 - 120 * heft });

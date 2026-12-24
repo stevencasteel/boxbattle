@@ -38,7 +38,7 @@ He has a shield. It is a ring of plates, and there is a bell to every plate, and
 
 Everything else will hold you up, and that is all it does for you. Bells are the only things with a tune in them, so what you hear is how far you have got. There is always somewhere to go, and getting there without touching the floor is the game.
 
-When the last one goes he is on his heels, and for ten seconds in the first fight, down to about seven and a half in the last, he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points four times. Bumping into him is free then, unless he is coming at you. Then it grows back.
+When the last one goes he is on his heels, and for ten or eleven seconds in the first two fights, and about nine after that, he is only a king: anything hurts him, from the ground a little, from the air twice as much, and one of his own points four times. Bumping into him is free then, unless he is coming at you. Then it grows back.
 
 **Nothing is explained in words.** Bell, plate and king always move as one cause and effect, and nothing else moves just then.
 
@@ -68,9 +68,9 @@ One new thing to a fight, and the first time it is shown there are plain bells b
 
 In the first fight a bell stays rung for good. After that they fall quiet while you stand about, the last one first: you can see the light run out of it, and its plate come creeping back. Leave the ground and both recover, in a third of a second. Each fight is a little less patient than the one before; the very first time is very slow, and waits for him to stop whatever he is doing.
 
-The plates on him, the marks on the bells and the shapes behind you are all one shape and one colour. The same light is the clock while he is open: the pieces go out one by one. His health is in two bars, or three in the last fight, and one bar is the most you can take while he is open.
+The plates on him, the marks on the bells and the shapes behind you are all one shape and one colour. The same light is the clock while he is open: the pieces go out one by one. His health is in two bars, or three in the last fight, and one bar is the most you can take while he is open. A bar is five to seven blows from the air, so that each is long enough to be a battle. It is not meant to be a siege: every time he has to be opened again for the same bar your blows count for more, twice as much the second time and three times the third.
 
-**Losing a bar ends it, there and then.** The world stops for a moment, he roars, you are thrown clear (which never hurts), and the new shield slams round him a plate at a time. There used to be a second or two when you could go on hitting him and nothing happened, and nobody could tell why. After that he is a little quicker and has something new to do. Taking your time over a shield doesn't do that.
+**Losing a bar ends it, there and then.** The world stops for a moment, he roars, you are thrown clear (which never hurts), and the new shield slams round him a plate at a time. There used to be a second or two when you could go on hitting him and nothing happened, and nobody could tell why. After that he is a little quicker and has something new to do, and it is the first thing he does. Taking your time over a shield doesn't do that.
 
 The roads use the same rule, so nothing there is only for show. See below.
 
@@ -199,7 +199,7 @@ The first is where you find out what bells are for, so it asks for one thing at 
 | 5     | Stakes, Chorale, Skip                           | Lunges                 | chords and steps, from the two sides of a room with no middle              |
 | 6     | Volley, Halo, Skip into Swing, Swing into Lunge | Chorale, Feint         | everything he has, over one ledge that swings                              |
 
-He opens each fight with what is new about it, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
+He opens each fight with what is new about it, and each new bar with what losing one taught him, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
 
 ## His court
 
@@ -323,11 +323,13 @@ It is a small math rock band, two tapped guitars, a bass and drums, that has bee
 
 **He counts it in.** Five points is 5/4, seven is 7/8, eleven is 11/8. When he is a square again it is in four, for the first and only time.
 
-**You have the bells.** Ring them in whatever order you like: each is higher than the last, from home to home two octaves above, with a jingle running up off the top of it that gets longer the nearer you are to the last. So you can hear how many are left, and the last one always sounds like the last one. A bell you have rung already says its own note again. When one falls quiet you hear it go.
+**You have the bells.** Ring them in whatever order you like: each is higher than the last, from home to home two octaves above. Each is one warm, short note, a soft string and a round tone, and it lets go of the one before, so that what you hear is your tune and not a heap of notes. Only the last has its octave under it and two more running up off the top, so the last one always sounds like the last one. A bell you have rung already says its own note again, small and dry. When one falls quiet you hear it go. For a while every bell had two strings, a glass mallet and a jingle of its own, and with a strike every second it was one long shimmer on top of everything else.
 
-**Everything else you strike is the rhythm section.** Each begins with the same small bright tick, because it is always your stroke, and then says what it was: stopped strings and a drum for him, a chink of glass on top if his shield is up, a wooden bar for his court, steel for a saw. They are in tune with whatever chord the band is on, and they never climb, so they sit in the music and don't sound like getting anywhere. For one version they had no pitch in them at all, and were fifteen decibels under the bells with nothing above 200 Hz: correct, and miserable to listen to.
+**Everything else you strike is the rhythm section.** Each begins with the same small bright tick, because it is always your stroke, and then says what it was: stopped strings and a drum for him, a dry chink on top if his shield is up, a wooden bar for his court, a scrape for a saw. They are in tune with whatever chord the band is on, and they never climb, so they sit in the music and don't sound like getting anywhere. For one version they had no pitch in them at all, and were fifteen decibels under the bells with nothing above 200 Hz: correct, and miserable to listen to.
 
-**The band has the tune, and you let it in.** Eight notes: four, then nearly the same four again, and every place grows a whole tune of its own out of them, sixteen bars in two halves. While his shield is up you get only the bones, the one note each bar leans on, sung a long way off. When it breaks everybody stops dead, and then the whole thing comes in over everything, and stops when the shield is back. So the first time you hear it you know it already. The first fight has it in five, the last fight has it in the minor, and at the end it comes home. On the roads you don't have to earn it: a whistle has it going up and coming down, and pipes going across.
+**Only bells ring.** Small high things that aren't bells are paper, wood and thud, not notes. Feet, air, folding and the little ones go on a fader of their own (`mixer.small`), which drops for a moment when something has to be heard: his warnings, a blow landing, being hurt, a bell, his shield breaking. What one thing can do many times a second (a saw, creases, pages, the little square on a falling floor) has a least time between two of them.
+
+**The band has the tune, and you let it in.** Eight notes: four, then nearly the same four again, and every place grows a whole tune of its own out of them, sixteen bars in two halves. While his shield is up you get only the bones, the one note each bar leans on, sung a long way off. When it breaks the band dips for a breath (it used to stop dead, which with the picture stopped as well felt like the game had stuck), and then the whole thing comes in over everything, and stops when the shield is back. So the first time you hear it you know it already. The first fight has it in five, the last fight has it in the minor, and at the end it comes home. On the roads you don't have to earn it: a whistle has it going up and coming down, and pipes going across.
 
 **The home note stays put. The light on it changes.** A place never leaves its key, or the tune would stop being one, and the notes that do move are ones no bell is hung on. What moves is the chord and the mode underneath, borrowed from other modes on the same home note, voiced wide: root, fifth, ninth, tenth, seventh.
 
@@ -416,15 +418,15 @@ Whatever can be done in one can be done in all of them.
 - What he throws goes from where you were shown it would. He stands still from the click until it is gone.
 - Seeing stars, or on his way to the middle to begin something, he can't hurt you. The waves he sends along the ground are seen for a tenth of a second before they can.
 - In a fight, spikes throw you back up, with your jump and dash returned.
-- Falling in a fight restarts that fight in under two seconds, never an earlier one, and a little sooner once you have seen him enjoy it. Whichever way you are still holding when you are put back takes you to the edge of what you are standing on, and no farther until you let go or press something. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
-- Breaking a shield mends one of your edges, and clears the air. So does taking a bar off him. In the first fight a broken shield mends all of you.
+- Falling in a fight restarts that fight in under two seconds, never an earlier one, and a little sooner once you have seen him enjoy it. Whichever way you are still holding when you are put back takes you to the edge of what you are standing on, and no farther until you let go or press something. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, breaking a shield mends all of you, your blows count once more, and he stops insisting on showing you what is new. None of this is announced.
+- Breaking a shield mends one of your edges, and clears the air. Taking a bar off him mends all of you. In the first fight a broken shield does too.
 - `npm run qa:fights` sends bots of four abilities at every fight, from somebody who has only just put a hand on the keys to somebody comfortable. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
 
 | Bot           | 1   | 2   | 3   | 4   | 5   | 6   |
 | ------------- | --- | --- | --- | --- | --- | --- |
-| First minutes | 0   | 1.3 | 1.1 | 2.8 | 5.0 | 5.0 |
-| First evening | 0   | 0.2 | 0.4 | 1.3 | 2.3 | 2.2 |
-| Has the hang  | 0   | 0   | 0   | 0   | 0   | 0.1 |
+| First minutes | 0   | 1.6 | 1.4 | 3.1 | 4.4 | 4.5 |
+| First evening | 0   | 0.5 | 0.3 | 1.9 | 2.8 | 2.8 |
+| Has the hang  | 0   | 0   | 0   | 0.1 | 0.1 | 0.1 |
 | Comfortable   | 0   | 0   | 0   | 0   | 0   | 0   |
 
 The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.

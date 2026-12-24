@@ -274,7 +274,10 @@ export class King {
     // Up out of the way, to be furious in private.
     const { spots } = movement;
     if (!movement.circle()) [this.toX, this.toY] = spots[Math.floor(g.dice.roll() * spots.length)];
-    yield* wait(1.3);
+    // It hurt, and it shows.
+    this.face.dizzy = 1;
+    // Not in the first fight, where bells ring quickly and he has little enough time to do anything.
+    yield* wait(this.fight ? 1.9 : 1.3);
   }
 
   /** He pulls himself in, and his shield closes round him. */
