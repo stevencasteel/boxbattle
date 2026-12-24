@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/24/2026, 7:26:51 AM
+ [SYSTEM] Generated: 12/24/2026, 7:27:59 AM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -29547,9 +29547,16 @@ import { FLOOR, L, R } from "@/game/tuning";
 
 /**
  * Show you, for `s` seconds, where he is about to be. `ways` is asked again until it is fixed, `lock` of the way
- * through; `lean` is what he does meanwhile, given how far through it is.
+ * through; `lean` is what he does meanwhile, given how far through it is, and how far he has gathered himself: all
+ * of the way by the click, and held there until he goes.
  */
-export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t: number, locked: boolean) => void, lock = 0.62): Script {
+export function* warn(
+  k: King,
+  s: number,
+  ways: () => readonly Way[],
+  lean?: (t: number, locked: boolean, pose: number) => void,
+  lock = 0.62
+): Script {
   const { body } = k;
   const span = s / k.tempo;
   audio.king.warn(k.corner);
@@ -29564,7 +29571,7 @@ export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t:
       for (const l of body.limbs) l.v -= 4;
     }
     if (!locked) now = ways();
-    lean?.(u, locked);
+    lean?.(u, locked, 1 - (1 - Math.min(1, u / lock)) ** 2);
     fidget(k, u, locked);
     k.warning = { ways: now, t: u, locked };
     yield;
@@ -29586,6 +29593,7 @@ function fidget(k: King, u: number, locked: boolean): void {
   if (still && !locked) {
     body.stretchTo = body.spinSpeed = 0;
     body.limbsTo = 1;
+    body.cock();
   }
   body.spin += Math.cos(k.g.time * 13) * 2.4 * wobble * (0.4 + u) * DT;
   // Whatever is heaviest would like to be at the bottom.
@@ -29901,13 +29909,13 @@ export function* lunge(k: King, times: number): Script {
         ]),
       ];
     };
-    yield* warn(k, n === 0 ? 0.78 : 0.56, aim, (t) => {
+    yield* warn(k, n === 0 ? 0.78 : 0.56, aim, (t, _, pose) => {
       // Back, back, and flat, like something pulled on a string.
       k.vx = -Math.cos(a) * 120 * t;
       k.vy = -Math.sin(a) * 120 * t;
       body.stretchAxis = a;
-      body.stretchTo = -0.26 * t;
-      body.limbsTo = 1 - 0.25 * t;
+      body.stretchTo = -0.26 * pose;
+      body.limbsTo = 1 - 0.25 * pose;
     });
     launch(k, a);
     const v = 1250;
@@ -30073,10 +30081,10 @@ function* roll(k: King): Script {
         [b, y],
       ]),
     ],
-    (t) => {
+    (t, _, pose) => {
       carry(k, k.x + (a - way * 8 * t - k.x) * 0.25, k.y + (y - k.y) * 0.25);
       body.stretchAxis = Math.PI / 2;
-      body.stretchTo = -0.14 * t;
+      body.stretchTo = -0.14 * pose;
       body.spinSpeed = way * (3 + 19 * t * t);
       beat += DT * (4 + 14 * t);
       if (beat < 1) return;
@@ -30272,13 +30280,13 @@ export function* skip(k: King, times: number, tired = true): Script {
       k,
       n ? 0.5 : 0.85,
       plan,
-      (t) => {
+      (_, __, pose) => {
         k.vx *= 0.8;
         k.vy *= 0.8;
         // Down, before up.
         body.stretchAxis = Math.PI / 2;
-        body.stretchTo = -0.34 * t;
-        body.limbsTo = 1 - 0.25 * t;
+        body.stretchTo = -0.34 * pose;
+        body.limbsTo = 1 - 0.25 * pose;
       },
       0.5
     );
@@ -30357,13 +30365,13 @@ function* slam(k: King): Script {
         [x, end],
       ]),
     ],
-    (t) => {
+    (t, _, pose) => {
       k.vx = (x - k.x) * 14;
       // He draws himself up and gathers before he lets go.
       k.vy = (180 - 34 * t - k.y) * 10;
       body.stretchAxis = Math.PI / 2;
-      body.stretchTo = -0.24 * t;
-      body.limbsTo = 1 - 0.3 * t;
+      body.stretchTo = -0.24 * pose;
+      body.limbsTo = 1 - 0.3 * pose;
     },
     0.7
   );
@@ -30401,6 +30409,7 @@ export const SLAM = [{ name: "slam", charges: true, run: slam }] as const satisf
 ────────────────────────────────────────────────────
 import { clamp } from "@/engine/math";
 import { wait, type Script } from "@/engine/script";
+import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
 import { stake, type Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
@@ -30420,7 +30429,16 @@ function* stakes(k: King, count: number): Script {
   k.setOff();
   body.sizeTo = 0.86;
   body.limbsTo = 0.7;
-  yield* wait(0.25 / k.tempo);
+  // The one that goes next: whichever is nearest the top of him. It comes out ahead of the rest before it goes.
+  const next = () => body.limbToward(-Math.PI / 2);
+  const reach = (s: number) =>
+    (function* (): Script {
+      for (let t = 0; t < s; t += DT) {
+        body.cock(new Set([next()]), Math.min(1, t / s));
+        yield;
+      }
+    })();
+  yield* reach(0.25 / k.tempo);
   const lane = clamp(Math.floor((g.player.x - L) / LANE_W), 0, LANES - 1);
   // The first where you are, and then out to either side, never two next to each other.
   const lanes = [0, 2, -2, 4, -4, 6, -6]
@@ -30432,9 +30450,13 @@ function* stakes(k: King, count: number): Script {
   springOut(k);
   const mine: Shot[] = [];
   for (const [n, i] of lanes.entries()) {
-    const taken = body.limbs.findIndex((l) => !l.away);
+    const taken = next();
     if (taken < 0) break;
+    body.cock();
     body.detach(taken);
+    // Off the top of him, and down he goes under the push of it.
+    body.stretchAxis = Math.PI / 2;
+    body.stretch = -0.24;
     const q = stake(laneMid(i), 1.1 / k.tempo, taken);
     mine.push(q);
     g.shots.push(q);
@@ -30443,7 +30465,7 @@ function* stakes(k: King, count: number): Script {
     k.vy += k.manner.recoil;
     if (n === 0) audio.king.throwPoint();
     audio.king.warn(i);
-    yield* wait(beat);
+    yield* n < lanes.length - 1 ? reach(beat) : wait(beat);
   }
   // He can't do much without them.
   k.toY = 420;
@@ -30551,11 +30573,21 @@ function* toss(k: King, count: number, rounds: number): Script {
         for (let i = 0; i < count; i++) angles[i] = a + (i - (count - 1) / 2) * 0.6;
         return angles.map((b) => throwPath(k, b));
       },
-      (t, locked) => {
+      (t, locked, pose) => {
         if (locked) hold(k);
         body.stretchAxis = (angles[0] + angles[count - 1]) / 2;
-        body.stretchTo = -0.2 * t;
+        body.stretchTo = -0.2 * pose;
         body.spinSpeed = -3 * t * Math.sign(spin);
+        // The ones that are going, out in front; the rest of him tucked in behind.
+        const out = new Set<number>();
+        for (const b of angles) {
+          const i = body.limbToward(b, out);
+          if (i >= 0) out.add(i);
+        }
+        body.limbsTo = 1 - 0.25 * pose;
+        body.cock(out, pose);
+        // And there he stays, so that they are the same ones when he lets go.
+        if (locked) body.steer = 0;
       }
     );
     const taken = new Set<number>();
@@ -30567,6 +30599,9 @@ function* toss(k: King, count: number, rounds: number): Script {
       flung.push(throwLimb(k, i, a, 1250, "out"));
     }
     k.drifting = true;
+    body.cock();
+    body.steer = null;
+    body.limbsTo = 1;
     body.stretchTo = null;
     body.stretch = 0.28;
     body.spinSpeed = 9 * Math.sign(spin);
@@ -30621,15 +30656,20 @@ function* volley(k: King, count: number): Script {
         far = clamp(Math.hypot(g.player.y - k.y, g.player.x - k.x) + 60, 330, 720);
         return [throwPath(k, a, far)];
       },
-      (t, locked) => {
+      (_, locked, pose) => {
         if (locked) hold(k);
         body.stretchAxis = a;
-        body.stretchTo = -0.2 * t;
+        body.stretchTo = -0.2 * pose;
+        // The one that is going, out in front; the rest of him tucked in behind.
+        body.limbsTo = 1 - 0.25 * pose;
+        body.cock(new Set([body.limbToward(a)]), 0.75 * pose);
       },
       0.55
     );
     const i = body.limbToward(a);
     k.drifting = true;
+    body.cock();
+    body.limbsTo = 1;
     if (i < 0) break;
     mine.push(throwLimb(k, i, a, (far - k.r * 0.8) * 3.05, "out"));
     body.stretchTo = null;
@@ -30761,6 +30801,8 @@ export interface Limb {
   away: boolean;
   /** Come half off, and hanging by a bit of tape: 0 or 1. */
   slack: number;
+  /** Held out past the others, ready to be thrown: that much longer again. */
+  cock: number;
 }
 
 /** A scrap of something that has come loose, on the end of a thread, and where on him it is caught. */
@@ -30840,6 +30882,7 @@ export class Body {
       out: grown,
       away: false,
       slack: 0,
+      cock: 0,
     }));
     this.scraps = Array.from({ length: 2 + Math.min(4, g.companions.n) }, (_, j) => ({
       strand: new Rope(x, y, 4 + (j % 2) * 2, 9, 0.965),
@@ -30857,7 +30900,13 @@ export class Body {
     this.steer = null;
     this.sizeTo = this.limbsTo = 1;
     this.stretchTo = null;
+    this.cock();
     this.spinSpeed = IDLE * (this.spinSpeed < 0 ? -1 : 1);
+  }
+
+  /** Put these points out ahead of the rest, this far; and no others. With nothing said, none of them. */
+  cock(which?: ReadonlySet<number>, much = 0): void {
+    this.limbs.forEach((l, i) => (l.cock = which?.has(i) ? much : 0));
   }
 
   // --- which way round he is -------------------------------------------------------------------------------
@@ -31030,7 +31079,7 @@ export class Body {
     l.bv += ((drag - l.bend) * pull - l.bv * (l.slack ? 5 : damp)) * dt;
     l.bend += l.bv * dt;
     const breath = Math.sin(g.time * 2.3 + i * 1.7) * 0.03;
-    const len = l.out && !l.away ? this.limbsTo + breath : 0;
+    const len = l.out && !l.away ? this.limbsTo + l.cock + breath : 0;
     l.v += ((len - l.len) * (last ? 130 : 300) - l.v * (last ? 8 : 12)) * dt;
     l.len = Math.max(-0.1, l.len + l.v * dt);
   }

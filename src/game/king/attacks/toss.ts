@@ -20,11 +20,21 @@ function* toss(k: King, count: number, rounds: number): Script {
         for (let i = 0; i < count; i++) angles[i] = a + (i - (count - 1) / 2) * 0.6;
         return angles.map((b) => throwPath(k, b));
       },
-      (t, locked) => {
+      (t, locked, pose) => {
         if (locked) hold(k);
         body.stretchAxis = (angles[0] + angles[count - 1]) / 2;
-        body.stretchTo = -0.2 * t;
+        body.stretchTo = -0.2 * pose;
         body.spinSpeed = -3 * t * Math.sign(spin);
+        // The ones that are going, out in front; the rest of him tucked in behind.
+        const out = new Set<number>();
+        for (const b of angles) {
+          const i = body.limbToward(b, out);
+          if (i >= 0) out.add(i);
+        }
+        body.limbsTo = 1 - 0.25 * pose;
+        body.cock(out, pose);
+        // And there he stays, so that they are the same ones when he lets go.
+        if (locked) body.steer = 0;
       }
     );
     const taken = new Set<number>();
@@ -36,6 +46,9 @@ function* toss(k: King, count: number, rounds: number): Script {
       flung.push(throwLimb(k, i, a, 1250, "out"));
     }
     k.drifting = true;
+    body.cock();
+    body.steer = null;
+    body.limbsTo = 1;
     body.stretchTo = null;
     body.stretch = 0.28;
     body.spinSpeed = 9 * Math.sign(spin);

@@ -33,13 +33,13 @@ function* slam(k: King): Script {
         [x, end],
       ]),
     ],
-    (t) => {
+    (t, _, pose) => {
       k.vx = (x - k.x) * 14;
       // He draws himself up and gathers before he lets go.
       k.vy = (180 - 34 * t - k.y) * 10;
       body.stretchAxis = Math.PI / 2;
-      body.stretchTo = -0.24 * t;
-      body.limbsTo = 1 - 0.3 * t;
+      body.stretchTo = -0.24 * pose;
+      body.limbsTo = 1 - 0.3 * pose;
     },
     0.7
   );

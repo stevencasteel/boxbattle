@@ -14,9 +14,16 @@ import { FLOOR, L, R } from "@/game/tuning";
 
 /**
  * Show you, for `s` seconds, where he is about to be. `ways` is asked again until it is fixed, `lock` of the way
- * through; `lean` is what he does meanwhile, given how far through it is.
+ * through; `lean` is what he does meanwhile, given how far through it is, and how far he has gathered himself: all
+ * of the way by the click, and held there until he goes.
  */
-export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t: number, locked: boolean) => void, lock = 0.62): Script {
+export function* warn(
+  k: King,
+  s: number,
+  ways: () => readonly Way[],
+  lean?: (t: number, locked: boolean, pose: number) => void,
+  lock = 0.62
+): Script {
   const { body } = k;
   const span = s / k.tempo;
   audio.king.warn(k.corner);
@@ -31,7 +38,7 @@ export function* warn(k: King, s: number, ways: () => readonly Way[], lean?: (t:
       for (const l of body.limbs) l.v -= 4;
     }
     if (!locked) now = ways();
-    lean?.(u, locked);
+    lean?.(u, locked, 1 - (1 - Math.min(1, u / lock)) ** 2);
     fidget(k, u, locked);
     k.warning = { ways: now, t: u, locked };
     yield;
@@ -53,6 +60,7 @@ function fidget(k: King, u: number, locked: boolean): void {
   if (still && !locked) {
     body.stretchTo = body.spinSpeed = 0;
     body.limbsTo = 1;
+    body.cock();
   }
   body.spin += Math.cos(k.g.time * 13) * 2.4 * wobble * (0.4 + u) * DT;
   // Whatever is heaviest would like to be at the bottom.

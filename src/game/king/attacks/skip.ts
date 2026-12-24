@@ -36,13 +36,13 @@ export function* skip(k: King, times: number, tired = true): Script {
       k,
       n ? 0.5 : 0.85,
       plan,
-      (t) => {
+      (_, __, pose) => {
         k.vx *= 0.8;
         k.vy *= 0.8;
         // Down, before up.
         body.stretchAxis = Math.PI / 2;
-        body.stretchTo = -0.34 * t;
-        body.limbsTo = 1 - 0.25 * t;
+        body.stretchTo = -0.34 * pose;
+        body.limbsTo = 1 - 0.25 * pose;
       },
       0.5
     );

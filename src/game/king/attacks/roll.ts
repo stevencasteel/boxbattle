@@ -26,10 +26,10 @@ function* roll(k: King): Script {
         [b, y],
       ]),
     ],
-    (t) => {
+    (t, _, pose) => {
       carry(k, k.x + (a - way * 8 * t - k.x) * 0.25, k.y + (y - k.y) * 0.25);
       body.stretchAxis = Math.PI / 2;
-      body.stretchTo = -0.14 * t;
+      body.stretchTo = -0.14 * pose;
       body.spinSpeed = way * (3 + 19 * t * t);
       beat += DT * (4 + 14 * t);
       if (beat < 1) return;

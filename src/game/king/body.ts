@@ -22,6 +22,8 @@ export interface Limb {
   away: boolean;
   /** Come half off, and hanging by a bit of tape: 0 or 1. */
   slack: number;
+  /** Held out past the others, ready to be thrown: that much longer again. */
+  cock: number;
 }
 
 /** A scrap of something that has come loose, on the end of a thread, and where on him it is caught. */
@@ -101,6 +103,7 @@ export class Body {
       out: grown,
       away: false,
       slack: 0,
+      cock: 0,
     }));
     this.scraps = Array.from({ length: 2 + Math.min(4, g.companions.n) }, (_, j) => ({
       strand: new Rope(x, y, 4 + (j % 2) * 2, 9, 0.965),
@@ -118,7 +121,13 @@ export class Body {
     this.steer = null;
     this.sizeTo = this.limbsTo = 1;
     this.stretchTo = null;
+    this.cock();
     this.spinSpeed = IDLE * (this.spinSpeed < 0 ? -1 : 1);
+  }
+
+  /** Put these points out ahead of the rest, this far; and no others. With nothing said, none of them. */
+  cock(which?: ReadonlySet<number>, much = 0): void {
+    this.limbs.forEach((l, i) => (l.cock = which?.has(i) ? much : 0));
   }
 
   // --- which way round he is -------------------------------------------------------------------------------
@@ -291,7 +300,7 @@ export class Body {
     l.bv += ((drag - l.bend) * pull - l.bv * (l.slack ? 5 : damp)) * dt;
     l.bend += l.bv * dt;
     const breath = Math.sin(g.time * 2.3 + i * 1.7) * 0.03;
-    const len = l.out && !l.away ? this.limbsTo + breath : 0;
+    const len = l.out && !l.away ? this.limbsTo + l.cock + breath : 0;
     l.v += ((len - l.len) * (last ? 130 : 300) - l.v * (last ? 8 : 12)) * dt;
     l.len = Math.max(-0.1, l.len + l.v * dt);
   }

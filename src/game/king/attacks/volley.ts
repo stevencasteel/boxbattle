@@ -22,15 +22,20 @@ function* volley(k: King, count: number): Script {
         far = clamp(Math.hypot(g.player.y - k.y, g.player.x - k.x) + 60, 330, 720);
         return [throwPath(k, a, far)];
       },
-      (t, locked) => {
+      (_, locked, pose) => {
         if (locked) hold(k);
         body.stretchAxis = a;
-        body.stretchTo = -0.2 * t;
+        body.stretchTo = -0.2 * pose;
+        // The one that is going, out in front; the rest of him tucked in behind.
+        body.limbsTo = 1 - 0.25 * pose;
+        body.cock(new Set([body.limbToward(a)]), 0.75 * pose);
       },
       0.55
     );
     const i = body.limbToward(a);
     k.drifting = true;
+    body.cock();
+    body.limbsTo = 1;
     if (i < 0) break;
     mine.push(throwLimb(k, i, a, (far - k.r * 0.8) * 3.05, "out"));
     body.stretchTo = null;

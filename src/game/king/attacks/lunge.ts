@@ -28,13 +28,13 @@ export function* lunge(k: King, times: number): Script {
         ]),
       ];
     };
-    yield* warn(k, n === 0 ? 0.78 : 0.56, aim, (t) => {
+    yield* warn(k, n === 0 ? 0.78 : 0.56, aim, (t, _, pose) => {
       // Back, back, and flat, like something pulled on a string.
       k.vx = -Math.cos(a) * 120 * t;
       k.vy = -Math.sin(a) * 120 * t;
       body.stretchAxis = a;
-      body.stretchTo = -0.26 * t;
-      body.limbsTo = 1 - 0.25 * t;
+      body.stretchTo = -0.26 * pose;
+      body.limbsTo = 1 - 0.25 * pose;
     });
     launch(k, a);
     const v = 1250;

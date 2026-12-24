@@ -1,5 +1,6 @@
 import { clamp } from "@/engine/math";
 import { wait, type Script } from "@/engine/script";
+import { DT } from "@/engine/time";
 import { audio } from "@/audio/audio";
 import { stake, type Shot } from "@/game/court/shots";
 import type { King } from "@/game/king/king";
@@ -19,7 +20,16 @@ function* stakes(k: King, count: number): Script {
   k.setOff();
   body.sizeTo = 0.86;
   body.limbsTo = 0.7;
-  yield* wait(0.25 / k.tempo);
+  // The one that goes next: whichever is nearest the top of him. It comes out ahead of the rest before it goes.
+  const next = () => body.limbToward(-Math.PI / 2);
+  const reach = (s: number) =>
+    (function* (): Script {
+      for (let t = 0; t < s; t += DT) {
+        body.cock(new Set([next()]), Math.min(1, t / s));
+        yield;
+      }
+    })();
+  yield* reach(0.25 / k.tempo);
   const lane = clamp(Math.floor((g.player.x - L) / LANE_W), 0, LANES - 1);
   // The first where you are, and then out to either side, never two next to each other.
   const lanes = [0, 2, -2, 4, -4, 6, -6]
@@ -31,9 +41,13 @@ function* stakes(k: King, count: number): Script {
   springOut(k);
   const mine: Shot[] = [];
   for (const [n, i] of lanes.entries()) {
-    const taken = body.limbs.findIndex((l) => !l.away);
+    const taken = next();
     if (taken < 0) break;
+    body.cock();
     body.detach(taken);
+    // Off the top of him, and down he goes under the push of it.
+    body.stretchAxis = Math.PI / 2;
+    body.stretch = -0.24;
     const q = stake(laneMid(i), 1.1 / k.tempo, taken);
     mine.push(q);
     g.shots.push(q);
@@ -42,7 +56,7 @@ function* stakes(k: King, count: number): Script {
     k.vy += k.manner.recoil;
     if (n === 0) audio.king.throwPoint();
     audio.king.warn(i);
-    yield* wait(beat);
+    yield* n < lanes.length - 1 ? reach(beat) : wait(beat);
   }
   // He can't do much without them.
   k.toY = 420;
