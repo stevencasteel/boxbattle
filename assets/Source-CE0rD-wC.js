@@ -1,4 +1,4 @@
-import{n as e,t}from"./index-DDV9zaHH.js";var n=e(),r={"index.html":`<!doctype html>
+import{n as e,t}from"./index-DSgSYzMf.js";var n=e(),r={"index.html":`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -6026,8 +6026,9 @@ export function drawForm(ctx: Ctx, index: number, o: Showing): void {
   ctx.restore();
 }
 `,"src/art/king/furniture.ts":`/**
- * What stands in his workshops: a plank on ropes, a pot, a ladder, a grindstone, a portrait. All of it is a good way back:
- * paler than anything you can stand on, no bright line along the top of any of it, and behind everything that matters.
+ * What stands in his workshops: ropes, a pot, a ladder, a grindstone, a portrait. All of it is a good way back: pale, with
+ * no bright line along the top of any of it, and behind everything that matters. The plank it stands on is not one of
+ * these. You can stand on that, so it is with the ledges, and looks like them.
  */
 
 import { drawForm } from "./figure";
@@ -6038,15 +6039,13 @@ import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { easeOut, lerp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import type { Game } from "@/game/game";
-import { picture, type Bench, type Oddment } from "@/game/king/benches";
+import { DECK, picture, plank, type Bench, type Oddment } from "@/game/king/benches";
 import { css, mix } from "@/game/palette";
 
-/** How far the plank he stands on is below the middle of him. */
-export const DECK = 70;
-
-/** A plank on two ropes, that come together on a hook. It hangs from something a long way up. */
+/** Two ropes for the plank, that come together on a hook. It hangs from something a long way up. */
 function cradle(ctx: Ctx, w: Wood, b: Bench, time: number): void {
-  const [x0, x1] = b.way > 0 ? [-92, 160] : [-160, 92];
+  const { x: x0, w: long } = plank(b);
+  const x1 = x0 + long;
   const mid = (x0 + x1) / 2;
   const sway = Math.sin(time * 0.7 + b.x) * 2;
   lines(
@@ -6064,11 +6063,6 @@ function cradle(ctx: Ctx, w: Wood, b: Bench, time: number): void {
     ]
   );
   card(ctx, () => blob(ctx, mid + sway, -190, 9, 1, 3), w.body, w.gap);
-  card(ctx, () => cut(ctx, box(x0, DECK, x1 - x0, 15), 1.8, b.x), w.body, w.gap);
-  lines(ctx, w.lit, 1.6, [
-    [x0 + 3, DECK + 2.5],
-    [x1 - 4, DECK + 2],
-  ]);
 }
 
 function pot(ctx: Ctx, w: Wood, x: number): void {
@@ -27572,7 +27566,7 @@ const UP: readonly Bench[] = [
   { x: 176, y: -1448, job: "keep", way: 1, catches: -1326 },
   { x: 186, y: -2380, job: "try", way: 1, ladder: 3 },
   { x: 200, y: -2935, job: "try", way: 1 },
-  { x: 182, y: -3962, job: "keep", way: 1, ladder: 5 },
+  { x: 182, y: -4130, job: "keep", way: 1, ladder: 5 },
   { x: 850, y: -4660, job: "try", way: -1 },
 ];
 
@@ -27582,7 +27576,7 @@ const RIGHT: readonly Bench[] = [
   { x: 2330, y: 372, job: "peel", way: -1 },
   { x: 3440, y: 372, job: "cut", way: -1 },
   { x: 4196, y: 384, job: "cut", way: -1 },
-  { x: 5120, y: 372, job: "cut", way: -1 },
+  { x: 5330, y: 372, job: "cut", way: -1 },
   { x: 5700, y: 372, job: "cut", way: -1 },
   { x: 6240, y: 372, job: "polish", way: -1 },
   { x: 6590, y: 350, job: "test", way: -1 },
@@ -27607,6 +27601,15 @@ export const LODGED: readonly { x: number; y: number; a: number; what: Oddment }
   { x: 950, y: -3330, a: 2.7, what: "cone" },
   { x: 48, y: -4640, a: 0.4, what: "vane" },
 ];
+
+/** How far the plank he stands on is below the middle of him. */
+export const DECK = 70;
+/** And where it starts, and how wide it is: most of it is on the side his tools are. */
+export const plank = (b: Bench): { x: number; w: number } => ({ x: b.way > 0 ? -92 : -160, w: 252 });
+
+/** They are real planks. Once he has gone, or before he comes, anybody can stand on them. */
+export const planks = (side: number): { x: number; y: number; w: number }[] =>
+  BENCHES[side].map((b) => ({ x: b.x + plank(b).x, y: b.y + DECK, w: plank(b).w }));
 
 /** Where the picture stands that he tries himself out on. */
 export const picture = (b: Bench): { x: number; y: number } => ({ x: b.x + b.way * 124, y: b.y + 6 });
@@ -38256,6 +38259,7 @@ export function pavingOf(p: RoadPlan): Paving {
     else put("block", true, b, { thorny: !!b.thorns?.includes("u") }, b.from);
   }
   if (p.step) put("step", false, { ...p.step, h: LEDGE_H }, {}, FLOOR);
+  p.planks?.forEach((q) => put("plank", false, { ...q, h: LEDGE_H }));
   p.drums?.forEach((d, i) => {
     // A floor of paper isn't for breaking. Not by you.
     if (d.paper) put("sheet", true, d, { marks: marks.drums[i] });
@@ -38688,8 +38692,11 @@ export interface RoadPlan {
   shed?: readonly { x: number; y: number }[];
   streams?: readonly Stream[];
   rests: readonly Rest[];
+  /** His, but they will hold you too. Measured from the left. */
+  planks?: readonly { x: number; y: number; w: number }[];
 }
-`,"src/game/world/roads/right.ts":`import { THEMES } from "@/game/palette";
+`,"src/game/world/roads/right.ts":`import { planks } from "@/game/king/benches";
+import { THEMES } from "@/game/palette";
 import { FLOOR, R, SIZE, T } from "@/game/tuning";
 import { SAW_LAP, SHEARS_LATER, THROW_EVERY } from "../timing";
 import { ward } from "../wards";
@@ -38704,6 +38711,7 @@ const gate = (x: number, top: number, bottom: number): Block[] => [
 /** The same bounce, sideways, after a bell that runs. Then: what he throws at you is a bell that comes to meet you. */
 export const RIGHT: RoadPlan = {
   long: 7430,
+  planks: planks(1),
   dx: 1,
   dy: 0,
   mood: "right",
@@ -38827,7 +38835,8 @@ export function way(p: RoadPlan, leg: number): { x: number; y: number }[] {
   );
   return [from, ...between.sort((a, b) => along(p, a) - along(p, b)), ...(to ? [to] : [])];
 }
-`,"src/game/world/roads/up.ts":`import { THEMES } from "@/game/palette";
+`,"src/game/world/roads/up.ts":`import { planks } from "@/game/king/benches";
+import { THEMES } from "@/game/palette";
 import { L } from "@/game/tuning";
 import { SAW_LAP, SAW_LATER } from "../timing";
 import { ward } from "../wards";
@@ -38836,6 +38845,7 @@ import type { RoadPlan } from "./plan";
 /** Bounce, and what is shut opens. */
 export const UP: RoadPlan = {
   long: 6120,
+  planks: planks(0),
   dx: 0,
   dy: -1,
   mood: "up",
@@ -38886,11 +38896,12 @@ export const UP: RoadPlan = {
     { x: 380, y: -3925 },
     { x: 620, y: -4135 },
     { x: 380, y: -4345 },
-    // Beads: once, twice, once, three times. Each brings the next, and all of them the sky.
-    { x: 440, y: -4580, hits: 1, gives: "a" },
-    { x: 590, y: -4670, hits: 2, needs: "a", gives: "b" },
-    { x: 700, y: -4765, hits: 1, needs: "b", gives: "c" },
-    { x: 580, y: -4865, hits: 3, needs: "c", gives: "d" },
+    // Beads: once, twice, once, three times. Each brings the next, and all of them the sky. You have to stay on the
+    // last of them while the sky is still shut, so that is a whole bounce below it, with room to spare.
+    { x: 420, y: -4580, hits: 1, gives: "a" },
+    { x: 580, y: -4670, hits: 2, needs: "a", gives: "b" },
+    { x: 700, y: -4750, hits: 1, needs: "b", gives: "c" },
+    { x: 500, y: -4700, hits: 3, needs: "c", gives: "d" },
   ],
   blocks: [
     { x: L, y: -1910, w: 394, h: 60, door: { when: "up2", dx: -400, dy: 0 } },
@@ -38917,7 +38928,7 @@ export const UP: RoadPlan = {
     { kind: "page", x: L, y: -4220, w: 310 },
     // The biggest there is, and then a harp to go up through, whose strings are as long as 12, 10⅔, 9 and 8:
     // a note, the one above it, its fourth and its fifth.
-    { kind: "string", x: 330, y: -4910, x1: 550, y1: -4910, power: 1750, needs: "up6" },
+    { kind: "string", x: 330, y: -4875, x1: 550, y1: -4875, power: 1750, needs: "up6" },
     { kind: "string", x: 308, y: -4992, x1: 692, y1: -4992, quick: true, needs: "up6", after: 0.3 },
     { kind: "string", x: 329, y: -5031, x1: 671, y1: -5031, quick: true, needs: "up6", after: 0.42 },
     { kind: "string", x: 356, y: -5070, x1: 644, y1: -5070, quick: true, needs: "up6", after: 0.54 },
