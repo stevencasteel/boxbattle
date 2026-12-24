@@ -118,4 +118,6 @@ export interface RoadPlan {
   shed?: readonly { x: number; y: number }[];
   streams?: readonly Stream[];
   rests: readonly Rest[];
+  /** His, but they will hold you too. Measured from the left. */
+  planks?: readonly { x: number; y: number; w: number }[];
 }

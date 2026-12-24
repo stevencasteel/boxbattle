@@ -6,14 +6,14 @@ Every bell you ring is the next note up. Touch the floor and the music stops.
 
 Everything in the game is there because it serves that sentence. If something new doesn't, it shouldn't go in.
 
-| So…                             | …this                                                                                              |
-| ------------------------------- | -------------------------------------------------------------------------------------------------- |
-| the melody needs a score        | bells hang where the tune wants you, and each lights a piece of the scene behind you               |
-| the melody needs to be worth it | ring every bell and whatever is shut opens: a door, a ledge that wasn't there, or him              |
-| staying up needs to be possible | every strike gives back the jump and the dash, and downward strikes bounce off anything             |
-| staying up needs to be hard     | side strikes in a row hold you up less and less, until you bounce; hit him too often and he moves   |
-| the boss is the other musician  | he is counted in his own points, and his pipes fire in chords on the same eight lanes               |
-| the floor is the enemy          | each corner takes ground away, until there is one ledge, and it swings                             |
+| So…                             | …this                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| the melody needs a score        | bells hang where the tune wants you, and each lights a piece of the scene behind you              |
+| the melody needs to be worth it | ring every bell and whatever is shut opens: a door, a ledge that wasn't there, or him             |
+| staying up needs to be possible | every strike gives back the jump and the dash, and downward strikes bounce off anything           |
+| staying up needs to be hard     | side strikes in a row hold you up less and less, until you bounce; hit him too often and he moves |
+| the boss is the other musician  | he is counted in his own points, and his pipes fire in chords on the same eight lanes             |
+| the floor is the enemy          | each corner takes ground away, until there is one ledge, and it swings                            |
 
 ## A shape is a sound you can see
 
@@ -55,14 +55,14 @@ A new shield brings its own bells. The ones already hanging slide to their new p
 
 **A bell in a fight wants a moment to itself.** It drains when you strike it and fills again from the bottom, in 1.1 seconds. Strike it before then and it still holds you up, but it gives less, and wants longer: 155 high, then 109, then 69, then 32. You can always save yourself on the bell you have just left. You can't live there. On a road they are ready again before you come down.
 
-| Fight | Shields, in order, and round again                        | What is new about the bells                                     |
-| ----- | --------------------------------------------------------- | --------------------------------------------------------------- |
-| 1     | three organ pipes; four lanterns                          | nothing. They are bells                                         |
-| 2     | five moons, which wax; four chimes                        | some **swing**, and some go round each other                    |
+| Fight | Shields, in order, and round again                         | What is new about the bells                                     |
+| ----- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| 1     | three organ pipes; four lanterns                           | nothing. They are bells                                         |
+| 2     | five moons, which wax; four chimes                         | some **swing**, and some go round each other                    |
 | 3     | four windows, with somebody home; a harp with five strings | some wear **hats**: knock it off from the side or from below    |
-| 4     | five flowers; a rose window with six petals               | some have a **crane** sitting on them; one wants striking twice |
-| 5     | four chimes; five moons                                   | some are a **tune**: he plays it to you, and you play it back   |
-| 6     | five stars; six; seven                                    | all of the above                                                |
+| 4     | five flowers; a rose window with six petals                | some have a **crane** sitting on them; one wants striking twice |
+| 5     | four chimes; five moons                                    | some are a **tune**: he plays it to you, and you play it back   |
+| 6     | five stars; six; seven                                     | all of the above                                                |
 
 One new thing to a fight, and the first time it is shown there are plain bells beside it. **A bell that won't ring yet still holds you up**, as high as any other, and always shows you why: the hat rattles, the crane says something rude, the right one in the tune puts its hand up. So getting it wrong costs you a moment and never a fall.
 
@@ -88,15 +88,15 @@ The window is always square and always the same size. The world is one too, four
 
 Every fight won changes something, and never the same thing twice running:
 
-| Fight  | Where        | Then                                                                       |
-| ------ | ------------ | -------------------------------------------------------------------------- |
-| 1      | five         | he leaves through the roof, and you go **up** after him                    |
-| 2      | seven        | the room tips over: new ground, new court, new attacks, new key            |
-| 3      | seven, again | he goes through the wall, and you go **right**                             |
-| 4      | eleven       | the two sides of the room pull apart                                       |
-| 5      | eleven, again | almost all of what you stand on goes                                      |
-| 6      | eleven, last | there is nowhere left to go up to. Everything goes **down**                |
-| none   | the ground   | and **left**, back past the bells, to the title you started from           |
+| Fight | Where         | Then                                                             |
+| ----- | ------------- | ---------------------------------------------------------------- |
+| 1     | five          | he leaves through the roof, and you go **up** after him          |
+| 2     | seven         | the room tips over: new ground, new court, new attacks, new key  |
+| 3     | seven, again  | he goes through the wall, and you go **right**                   |
+| 4     | eleven        | the two sides of the room pull apart                             |
+| 5     | eleven, again | almost all of what you stand on goes                             |
+| 6     | eleven, last  | there is nowhere left to go up to. Everything goes **down**      |
+| none  | the ground    | and **left**, back past the bells, to the title you started from |
 
 Down and left are the joke and the point. The game teaches that up is good and the ground is death for as long as it can. Then it drops you, and the ground is where he stops being afraid.
 
@@ -147,13 +147,13 @@ Aphelion has five points, then seven, then eleven, and is vain about it. An aphe
 
 - He isn't made of points. He is made of squares, taped over one another at angles, and each fight tears one loose. You can see the tape, and there is more of it every time.
 - There are six fights, so there are **six squares**. They follow you about on a thread, get in the way of nothing, and he looks round at them more the more there are.
-- Losing a fight stops him mid-attack. *I know that song.* *Don't play that here.* *How does it end?*
+- Losing a fight stops him mid-attack. _I know that song._ _Don't play that here._ _How does it end?_
 - The first time you fall in a fight, and every third time after that, he says one line. In order, they stop being taunts.
 - When he falls, his points drop off one by one, and each one lets some of the light back in. What is left is a square your size with your eyes.
 - You walk him home. He has things to say on the way, and gets smaller words for them.
 - The game ends where it began. He hops up into the O of the title, which was always his, and it is the title again.
 - And then the six squares lie down in a cross, and fold up into a box. It is big enough for two. That is all the name of the game ever meant. (The ending itself hasn't changed by a word or a moment. This comes after it, and can be skipped once you have seen it.)
-- After that, the thing in the O of the title has a face, and he greets you as someone he has met. *Once more, then?* He keeps count of how often, and says something else each time.
+- After that, the thing in the O of the title has a face, and he greets you as someone he has met. _Once more, then?_ He keeps count of how often, and says something else each time.
 
 Nobody else speaks. What he says hangs on a strip of torn paper, on two threads. It looks for a space with nothing in it, he flies round it, and if you come its way it is pulled up until you have gone. He never says what to do. Now and then, with nothing planned, he mutters: when he misses, when you stand too long. There are six of those, never twice in a run, and none after the third fight: by then his saying nothing is worse. Every line is in [words.ts](../src/game/story/words.ts).
 
@@ -179,25 +179,25 @@ Nobody else speaks. What he says hangs on a strip of torn paper, on two threads.
 
 **He gets better at it.** The warnings and what they cover never change their meaning. What changes is how he winds up, how he finishes, and what it costs him, all in [manners.ts](../src/game/king/manners.ts). While he is getting over something he can't hurt you.
 
-| Fight | How he goes about it                                                                      | Good for nothing for |
-| ----- | ----------------------------------------------------------------------------------------- | -------------------- |
-| 1     | ends the swing wound up in his own thread; falls flat, and his crooked point sticks in the floor | 1.2 s         |
-| 2     | his heavy side pulls him over; stays on the wall he hit; hunts for the notes, and is startled by them | 1.1 s     |
-| 3     | it works, more or less. The first good roll makes him laugh, for the last time              | 0.95 s               |
-| 4     | the saw. His teeth stick in the wall. His first lie                                        | 0.8 s                |
-| 5     | stops dead, and nothing wasted                                                             | 0.65 s               |
-| 6     | perfectly still until it clicks; goes straight from one thing into another. In the last bar the crooked point slips, and he shoves it back without slowing | 0.5 s |
+| Fight | How he goes about it                                                                                                                                       | Good for nothing for |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| 1     | ends the swing wound up in his own thread; falls flat, and his crooked point sticks in the floor                                                           | 1.2 s                |
+| 2     | his heavy side pulls him over; stays on the wall he hit; hunts for the notes, and is startled by them                                                      | 1.1 s                |
+| 3     | it works, more or less. The first good roll makes him laugh, for the last time                                                                             | 0.95 s               |
+| 4     | the saw. His teeth stick in the wall. His first lie                                                                                                        | 0.8 s                |
+| 5     | stops dead, and nothing wasted                                                                                                                             | 0.65 s               |
+| 6     | perfectly still until it clicks; goes straight from one thing into another. In the last bar the crooked point slips, and he shoves it back without slowing | 0.5 s                |
 
 The first is where you find out what bells are for, so it asks for one thing at a time. All the floor is there, the bells can be reached from it, nobody else is, he has one slow attack until he has lost a bar, and with his shield down he doesn't fight back. He doesn't in the second either.
 
-| Fight | Attacks             | Once he has lost a bar  | What they ask                                                                      |
-| ----- | ------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
-| 1     | Swing               | Slam                    | get above it, or get on it; leave the shadow, and jump the wave                    |
-| 2     | Chords, Skip        | Lunge, Toss             | stand in the lanes that sounded last; go under him while he is up                  |
-| 3     | Stakes, Slam        | Roll, Swing twice       | let him build you a way across the thorns                                          |
-| 4     | Saw, Halo, Swing twice | Toss, Feint             | go over the top of him; the ring breathes; strike his points back into him                                 |
-| 5     | Stakes, Chorale, Skip | Lunges                | chords and steps, from the two sides of a room with no middle                      |
-| 6     | Volley, Halo, Skip into Swing, Swing into Lunge | Chorale, Feint    | everything he has, over one ledge that swings                                      |
+| Fight | Attacks                                         | Once he has lost a bar | What they ask                                                              |
+| ----- | ----------------------------------------------- | ---------------------- | -------------------------------------------------------------------------- |
+| 1     | Swing                                           | Slam                   | get above it, or get on it; leave the shadow, and jump the wave            |
+| 2     | Chords, Skip                                    | Lunge, Toss            | stand in the lanes that sounded last; go under him while he is up          |
+| 3     | Stakes, Slam                                    | Roll, Swing twice      | let him build you a way across the thorns                                  |
+| 4     | Saw, Halo, Swing twice                          | Toss, Feint            | go over the top of him; the ring breathes; strike his points back into him |
+| 5     | Stakes, Chorale, Skip                           | Lunges                 | chords and steps, from the two sides of a room with no middle              |
+| 6     | Volley, Halo, Skip into Swing, Swing into Lunge | Chorale, Feint         | everything he has, over one ledge that swings                              |
 
 He opens each fight with what is new about it, never repeats himself, and drifts within reach after every attack. He is also shy: a few hits in a row (fewer, the farther you get) and he darts to the far side of the room, so a tune has to travel to follow him. Not while he is open; then he stays and takes it.
 
@@ -207,23 +207,23 @@ They were squares too. He throws one, and it is folded into something with more 
 
 They come a few at a time, and the next lot wait until these are finished with. Each is a stepping stone with a catch, and each shows you in amber, all the way to where it ends, before it comes at you.
 
-| Who          | From fight | What it does                                                | What it is good for                                       |
-| ------------ | ---------- | ----------------------------------------------------------- | --------------------------------------------------------- |
-| **Frog**     | 2          | squats, and hops at you                                     | land on it while it is squashed flat: up to the ceiling   |
-| **Dart**     | 3          | glides about, lines you up, swoops                          | its back is as good as a bell                             |
-| **Crane**    | 4          | has its wings round a bell                                  | strike it, and the bell is yours                          |
-| **Pinwheel** | 5          | winds itself up, and blows you about. It can't hurt         | ride it                                                   |
-| **Dolls**    | 6          | cut from one sheet, holding hands, and go over in a row     | each you let go looks for the others                      |
+| Who          | From fight | What it does                                            | What it is good for                                     |
+| ------------ | ---------- | ------------------------------------------------------- | ------------------------------------------------------- |
+| **Frog**     | 2          | squats, and hops at you                                 | land on it while it is squashed flat: up to the ceiling |
+| **Dart**     | 3          | glides about, lines you up, swoops                      | its back is as good as a bell                           |
+| **Crane**    | 4          | has its wings round a bell                              | strike it, and the bell is yours                        |
+| **Pinwheel** | 5          | winds itself up, and blows you about. It can't hurt     | ride it                                                 |
+| **Dolls**    | 6          | cut from one sheet, holding hands, and go over in a row | each you let go looks for the others                    |
 
 Nothing starts while he is winding up, or while another of them is. One thing at a time.
 
 **From the fourth fight he folds solids instead.** Each starts as a flat sheet, a true net, and shuts one crease at a time. Then it goes along in front of him over its real edges, and each has more faces than the last, so each is nearer to rolling. The top is always safe to land on, and struck, most of them fall open into something to stand on.
 
-| Fight | He folds | How it goes |
-| ----- | -------- | ----------- |
-| 4 | a tetrahedron, then a cube | too pointed to roll, so it leaps; the cube goes over a quarter turn at a time |
-| 5 | an octahedron, then a dodecahedron | two faces at a time; twelve faces, and it goes over twelve times, and rests |
-| 6 | an icosahedron, until there is nothing after it; then a hypercube | always one face too far, and has to rock back. The hypercube never quite shuts |
+| Fight | He folds                                                          | How it goes                                                                    |
+| ----- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 4     | a tetrahedron, then a cube                                        | too pointed to roll, so it leaps; the cube goes over a quarter turn at a time  |
+| 5     | an octahedron, then a dodecahedron                                | two faces at a time; twelve faces, and it goes over twelve times, and rests    |
+| 6     | an icosahedron, until there is nothing after it; then a hypercube | always one face too far, and has to rock back. The hypercube never quite shuts |
 
 When one is spent the next shows round it for a moment in dashed lines, with the old one fitting exactly inside.
 
@@ -313,6 +313,8 @@ The king makes himself, six times, and gets better at it. A big square of quilte
 
 **Somebody lives here.** Washing on the lines. The door he left by, and tally marks beside it. A stall that sells crowns, with as many points as you like. His workbench, with what he has in mind pinned up over it in order, and a sheet of paper with a square cut out. Notices, on which he has improved since the last one. A statue of him that they had got as far as the ninth point of. Nobody points any of it out. Each is there once, a long way from the next.
 
+**His planks hold you.** The one he stands on at each of his benches looks like a ledge, so it is one, with the same bright line along the top. What stands on it is only scenery. None of them hangs over a ledge you are falling towards, or just under a bell: it would catch you when you didn't want it to.
+
 Each sheet is printed once, at the size of the screen, a place or two ahead of you, and afterwards only laid down, and only the parts of it with anything on them. If a machine still can't keep up, it is given a smaller picture.
 
 ## Sound
@@ -329,17 +331,17 @@ It is a small math rock band, two tapped guitars, a bass and drums, that has bee
 
 **The home note stays put. The light on it changes.** A place never leaves its key, or the tune would stop being one, and the notes that do move are ones no bell is hung on. What moves is the chord and the mode underneath, borrowed from other modes on the same home note, voiced wide: root, fifth, ninth, tenth, seventh.
 
-| Place    | Bar             | Home, and what it is seen through                                          |
-| -------- | --------------- | -------------------------------------------------------------------------- |
-| Title    | 4/4, 126        | F Lydian, with an E♭ out of Mixolydian                                     |
-| Five     | 5/4, 148        | the same, reordered                                                        |
-| Up       | 5/4, 176        | a slip jig and a jig, one after the other, which makes his five            |
-| Seven    | 7/8, 152        | two guitars, nearly alone; the same room again, darker, with a harp        |
-| Right    | 7/8, 148        | a reel with its last step missing, over one long held note                 |
-| Eleven   | 11/8, 154       | one guitar in the cold; the next room along, everybody at once             |
-| The last | 11/8, 164       | the title's tune, gone dark                                                |
-| Down     | 11/8, 148       | the brightest chords there are, and the bass goes down the stairs          |
-| Home     | 4/4, 100        | F, and nothing but F                                                       |
+| Place    | Bar       | Home, and what it is seen through                                   |
+| -------- | --------- | ------------------------------------------------------------------- |
+| Title    | 4/4, 126  | F Lydian, with an E♭ out of Mixolydian                              |
+| Five     | 5/4, 148  | the same, reordered                                                 |
+| Up       | 5/4, 176  | a slip jig and a jig, one after the other, which makes his five     |
+| Seven    | 7/8, 152  | two guitars, nearly alone; the same room again, darker, with a harp |
+| Right    | 7/8, 148  | a reel with its last step missing, over one long held note          |
+| Eleven   | 11/8, 154 | one guitar in the cold; the next room along, everybody at once      |
+| The last | 11/8, 164 | the title's tune, gone dark                                         |
+| Down     | 11/8, 148 | the brightest chords there are, and the bass goes down the stairs   |
+| Home     | 4/4, 100  | F, and nothing but F                                                |
 
 **However odd the bar, there is a beat to nod to.** The cymbal counts straight through the bar lines and never starts over. Bass and kick are one instrument, and the last note of each bar steps towards the next chord. The second guitar plays the same shape every bar, with holes in it where you go.
 
@@ -355,12 +357,12 @@ Everything outside a fight (the title, the options, the results, the buttons und
 
 **2. There are only so many distances.** All of them build on 4 and 8. Ours are 4, 8, 12, 16, 24, 32, 48 and 64, in [tokens.css](../src/app/styles/tokens.css), and nothing in a style sheet uses any other.
 
-| Distance | What it says | For instance |
-| -------- | ------------ | ------------ |
-| 4, 8 | the same thing | a name and the note under it; a key and the next key |
-| 12, 16 | the same group | one row and the next; the inside of a button |
-| 24, 32 | another group | sound, then keys, then leaving; the edge of a sheet |
-| 48, 64 | another part of the page | the picture and what stands beside it |
+| Distance | What it says             | For instance                                         |
+| -------- | ------------------------ | ---------------------------------------------------- |
+| 4, 8     | the same thing           | a name and the note under it; a key and the next key |
+| 12, 16   | the same group           | one row and the next; the inside of a button         |
+| 24, 32   | another group            | sound, then keys, then leaving; the edge of a sheet  |
+| 48, 64   | another part of the page | the picture and what stands beside it                |
 
 The distances don't change with the size of the window. A smaller window takes the next one down. (IBM)
 
@@ -372,18 +374,19 @@ The distances don't change with the size of the window. A smaller window takes t
 
 **6. It is the room that matters, not the machine.** Apple and Google both say to go by how much space there is and never by what device it is or which way up. The game is a square, so there are only three questions: is there room **beside** it, **below** it, or **neither**? And is it so short a window that a sheet has to spread sideways instead?
 
-| Room | When | What goes there |
-| ---- | ---- | --------------- |
-| beside | wider than 118 to 100 | thumbs at both sides; the links by the picture |
-| below | narrower than 88 to 100 | thumbs underneath; the links between |
-| neither | in between | the picture gives up a strip along the bottom; under a finger, enough for both thumbs |
-| short | under 580 high, and at least 480 wide | sheets go to two columns |
+| Room    | When                                  | What goes there                                                                       |
+| ------- | ------------------------------------- | ------------------------------------------------------------------------------------- |
+| beside  | wider than 118 to 100                 | thumbs at both sides; the links by the picture                                        |
+| below   | narrower than 88 to 100               | thumbs underneath; the links between                                                  |
+| neither | in between                            | the picture gives up a strip along the bottom; under a finger, enough for both thumbs |
+| short   | under 580 high, and at least 480 wide | sheets go to two columns                                                              |
 
 Whatever can be done in one can be done in all of them.
 
 **7. Big enough to hit, big enough to read.** Anything you tap is at least 48 across, counting the empty space round it that also answers, and 8 from the next; what your thumbs live on is a good deal bigger. Google asks for 48, Apple and Microsoft for 44. Words are 16 or more, and never under 14. That goes for the ones painted in the picture too: on a phone the picture is a third of the size, so what has to be read in it has a least size on the glass as well as a size in the picture: 24 for your health, 15 for a mutter. They don't all grow alike. Your health grows most and the map least, because what you care about is what you want to see better. (Apple: never under 11 on a phone, text in a game should be as easy to read as text anywhere, and not everything is equally important when things get bigger.) Words and what they are on differ by at least 4.5 to 1.
 
 **8. Thumbs.** From [Apple, on game controls](https://developer.apple.com/design/human-interface-guidelines/game-controls):
+
 - The stick is wherever the thumb comes down, in as large an area as there is.
 - The button you use most is where the other thumb already rests, and the others are round it.
 - A button shows what it does with a picture, never a word or a letter.
@@ -417,19 +420,19 @@ Whatever can be done in one can be done in all of them.
 - Breaking a shield mends one of your edges, and clears the air. So does taking a bar off him. In the first fight a broken shield mends all of you.
 - `npm run qa:fights` sends bots of four abilities at every fight, from somebody who has only just put a hand on the keys to somebody comfortable. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
 
-| Bot            | 1   | 2   | 3   | 4   | 5   | 6   |
-| -------------- | --- | --- | --- | --- | --- | --- |
-| First minutes  | 0   | 1.3 | 1.1 | 2.8 | 5.0 | 5.0 |
-| First evening  | 0   | 0.2 | 0.4 | 1.3 | 2.3 | 2.2 |
-| Has the hang   | 0   | 0   | 0   | 0   | 0   | 0.1 |
-| Comfortable    | 0   | 0   | 0   | 0   | 0   | 0   |
+| Bot           | 1   | 2   | 3   | 4   | 5   | 6   |
+| ------------- | --- | --- | --- | --- | --- | --- |
+| First minutes | 0   | 1.3 | 1.1 | 2.8 | 5.0 | 5.0 |
+| First evening | 0   | 0.2 | 0.4 | 1.3 | 2.3 | 2.2 |
+| Has the hang  | 0   | 0   | 0   | 0   | 0   | 0.1 |
+| Comfortable   | 0   | 0   | 0   | 0   | 0   | 0   |
 
 The bots don't learn, and people do. The first fight has twice been too hard for a person when they said it was fine, so read the top two rows first.
 
 - Every stretch of road is proved passable by a search through the real game, twice: once as fast as it can be done, and once with five or six decisions a second and no dash.
 - After two slips on a stretch of road, or forty seconds of trying with nothing new to show for it, dots in your own colour show the way.
 - A run is kept at the start of every fight and road and at every ledge, and begins again from there. Two tabs at once can't lose each other a win or a best time.
-- *Unbreakable*, in Options, lets anyone see the ending. A run it has made a difference to sets no best time.
+- _Unbreakable_, in Options, lets anyone see the ending. A run it has made a difference to sets no best time.
 
 ## The camera
 

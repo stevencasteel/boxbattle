@@ -99,20 +99,23 @@ window.solve = ({ beam = 70, hold = 7, limit = 260, dash = true } = {}) => {
   const { plan: path } = g.road;
   const along = () => p.x * path.dx + p.y * path.dy;
   // There is nothing to be had from standing at a shut door: what counts is being where the notes are.
-  // Nor from being a long way past one that hasn't been rung.
+  // Nor from being a long way past one that hasn't been rung, or hanging about over it: come down as far as you would strike it from.
+  const ABOVE = path.dy < 0 ? 75 : 130;
   const near = () => {
     const { lock } = g.road;
     if (!lock?.at || g.road.unlocked) return along();
-    let far = lock.at.x * path.dx + lock.at.y * path.dy - 260;
+    const shut = lock.at.x * path.dx + lock.at.y * path.dy - 260;
+    let far = path.dy < 0 ? Infinity : shut;
     let next = null;
     for (const b of g.arena.bells) {
       if (b.of !== "road" || !b.marks.some((i) => !g.melody.lit.includes(i)) || (b.needs && !g.arena.opened.has(b.needs))) continue;
-      const to = b.x * path.dx + b.y * path.dy + 130;
+      const to = b.x * path.dx + b.y * path.dy + ABOVE;
       if (to < far) [far, next] = [to, b];
     }
+    if (!next) far = shut;
     // Once it is level with the next one, being in line with it counts as well.
-    const off = next && along() > far - 130 ? Math.abs((next.x - p.x) * path.dy) + Math.abs((next.y - p.y) * path.dx) : 0;
-    return Math.min(along(), far) - off * 0.35;
+    const off = next && along() > far - ABOVE ? Math.abs((next.x - p.x) * path.dy) + Math.abs((next.y - p.y) * path.dx) : 0;
+    return Math.min(along(), far) - off * 0.35 - (path.dy < 0 && next ? Math.max(0, along() - far) * 0.35 : 0);
   };
   const MOVES = [];
   for (const x of [[], ["left"], ["right"]])

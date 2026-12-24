@@ -39,7 +39,7 @@ const UP: readonly Bench[] = [
   { x: 176, y: -1448, job: "keep", way: 1, catches: -1326 },
   { x: 186, y: -2380, job: "try", way: 1, ladder: 3 },
   { x: 200, y: -2935, job: "try", way: 1 },
-  { x: 182, y: -3962, job: "keep", way: 1, ladder: 5 },
+  { x: 182, y: -4130, job: "keep", way: 1, ladder: 5 },
   { x: 850, y: -4660, job: "try", way: -1 },
 ];
 
@@ -49,7 +49,7 @@ const RIGHT: readonly Bench[] = [
   { x: 2330, y: 372, job: "peel", way: -1 },
   { x: 3440, y: 372, job: "cut", way: -1 },
   { x: 4196, y: 384, job: "cut", way: -1 },
-  { x: 5120, y: 372, job: "cut", way: -1 },
+  { x: 5330, y: 372, job: "cut", way: -1 },
   { x: 5700, y: 372, job: "cut", way: -1 },
   { x: 6240, y: 372, job: "polish", way: -1 },
   { x: 6590, y: 350, job: "test", way: -1 },
@@ -74,6 +74,15 @@ export const LODGED: readonly { x: number; y: number; a: number; what: Oddment }
   { x: 950, y: -3330, a: 2.7, what: "cone" },
   { x: 48, y: -4640, a: 0.4, what: "vane" },
 ];
+
+/** How far the plank he stands on is below the middle of him. */
+export const DECK = 70;
+/** And where it starts, and how wide it is: most of it is on the side his tools are. */
+export const plank = (b: Bench): { x: number; w: number } => ({ x: b.way > 0 ? -92 : -160, w: 252 });
+
+/** They are real planks. Once he has gone, or before he comes, anybody can stand on them. */
+export const planks = (side: number): { x: number; y: number; w: number }[] =>
+  BENCHES[side].map((b) => ({ x: b.x + plank(b).x, y: b.y + DECK, w: plank(b).w }));
 
 /** Where the picture stands that he tries himself out on. */
 export const picture = (b: Bench): { x: number; y: number } => ({ x: b.x + b.way * 124, y: b.y + 6 });

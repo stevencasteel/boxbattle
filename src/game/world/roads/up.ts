@@ -1,3 +1,4 @@
+import { planks } from "@/game/king/benches";
 import { THEMES } from "@/game/palette";
 import { L } from "@/game/tuning";
 import { SAW_LAP, SAW_LATER } from "../timing";
@@ -7,6 +8,7 @@ import type { RoadPlan } from "./plan";
 /** Bounce, and what is shut opens. */
 export const UP: RoadPlan = {
   long: 6120,
+  planks: planks(0),
   dx: 0,
   dy: -1,
   mood: "up",
@@ -57,11 +59,12 @@ export const UP: RoadPlan = {
     { x: 380, y: -3925 },
     { x: 620, y: -4135 },
     { x: 380, y: -4345 },
-    // Beads: once, twice, once, three times. Each brings the next, and all of them the sky.
-    { x: 440, y: -4580, hits: 1, gives: "a" },
-    { x: 590, y: -4670, hits: 2, needs: "a", gives: "b" },
-    { x: 700, y: -4765, hits: 1, needs: "b", gives: "c" },
-    { x: 580, y: -4865, hits: 3, needs: "c", gives: "d" },
+    // Beads: once, twice, once, three times. Each brings the next, and all of them the sky. You have to stay on the
+    // last of them while the sky is still shut, so that is a whole bounce below it, with room to spare.
+    { x: 420, y: -4580, hits: 1, gives: "a" },
+    { x: 580, y: -4670, hits: 2, needs: "a", gives: "b" },
+    { x: 700, y: -4750, hits: 1, needs: "b", gives: "c" },
+    { x: 500, y: -4700, hits: 3, needs: "c", gives: "d" },
   ],
   blocks: [
     { x: L, y: -1910, w: 394, h: 60, door: { when: "up2", dx: -400, dy: 0 } },
@@ -88,7 +91,7 @@ export const UP: RoadPlan = {
     { kind: "page", x: L, y: -4220, w: 310 },
     // The biggest there is, and then a harp to go up through, whose strings are as long as 12, 10⅔, 9 and 8:
     // a note, the one above it, its fourth and its fifth.
-    { kind: "string", x: 330, y: -4910, x1: 550, y1: -4910, power: 1750, needs: "up6" },
+    { kind: "string", x: 330, y: -4875, x1: 550, y1: -4875, power: 1750, needs: "up6" },
     { kind: "string", x: 308, y: -4992, x1: 692, y1: -4992, quick: true, needs: "up6", after: 0.3 },
     { kind: "string", x: 329, y: -5031, x1: 671, y1: -5031, quick: true, needs: "up6", after: 0.42 },
     { kind: "string", x: 356, y: -5070, x1: 644, y1: -5070, quick: true, needs: "up6", after: 0.54 },

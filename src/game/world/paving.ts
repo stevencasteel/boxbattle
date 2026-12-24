@@ -27,6 +27,7 @@ export function pavingOf(p: RoadPlan): Paving {
     else put("block", true, b, { thorny: !!b.thorns?.includes("u") }, b.from);
   }
   if (p.step) put("step", false, { ...p.step, h: LEDGE_H }, {}, FLOOR);
+  p.planks?.forEach((q) => put("plank", false, { ...q, h: LEDGE_H }));
   p.drums?.forEach((d, i) => {
     // A floor of paper isn't for breaking. Not by you.
     if (d.paper) put("sheet", true, d, { marks: marks.drums[i] });

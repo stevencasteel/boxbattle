@@ -1,3 +1,4 @@
+import { planks } from "@/game/king/benches";
 import { THEMES } from "@/game/palette";
 import { FLOOR, R, SIZE, T } from "@/game/tuning";
 import { SAW_LAP, SHEARS_LATER, THROW_EVERY } from "../timing";
@@ -13,6 +14,7 @@ const gate = (x: number, top: number, bottom: number): Block[] => [
 /** The same bounce, sideways, after a bell that runs. Then: what he throws at you is a bell that comes to meet you. */
 export const RIGHT: RoadPlan = {
   long: 7430,
+  planks: planks(1),
   dx: 1,
   dy: 0,
   mood: "right",

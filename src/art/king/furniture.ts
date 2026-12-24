@@ -1,6 +1,7 @@
 /**
- * What stands in his workshops: a plank on ropes, a pot, a ladder, a grindstone, a portrait. All of it is a good way back:
- * paler than anything you can stand on, no bright line along the top of any of it, and behind everything that matters.
+ * What stands in his workshops: ropes, a pot, a ladder, a grindstone, a portrait. All of it is a good way back: pale, with
+ * no bright line along the top of any of it, and behind everything that matters. The plank it stands on is not one of
+ * these. You can stand on that, so it is with the ledges, and looks like them.
  */
 
 import { drawForm } from "./figure";
@@ -11,15 +12,13 @@ import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { easeOut, lerp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import type { Game } from "@/game/game";
-import { picture, type Bench, type Oddment } from "@/game/king/benches";
+import { DECK, picture, plank, type Bench, type Oddment } from "@/game/king/benches";
 import { css, mix } from "@/game/palette";
 
-/** How far the plank he stands on is below the middle of him. */
-export const DECK = 70;
-
-/** A plank on two ropes, that come together on a hook. It hangs from something a long way up. */
+/** Two ropes for the plank, that come together on a hook. It hangs from something a long way up. */
 function cradle(ctx: Ctx, w: Wood, b: Bench, time: number): void {
-  const [x0, x1] = b.way > 0 ? [-92, 160] : [-160, 92];
+  const { x: x0, w: long } = plank(b);
+  const x1 = x0 + long;
   const mid = (x0 + x1) / 2;
   const sway = Math.sin(time * 0.7 + b.x) * 2;
   lines(
@@ -37,11 +36,6 @@ function cradle(ctx: Ctx, w: Wood, b: Bench, time: number): void {
     ]
   );
   card(ctx, () => blob(ctx, mid + sway, -190, 9, 1, 3), w.body, w.gap);
-  card(ctx, () => cut(ctx, box(x0, DECK, x1 - x0, 15), 1.8, b.x), w.body, w.gap);
-  lines(ctx, w.lit, 1.6, [
-    [x0 + 3, DECK + 2.5],
-    [x1 - 4, DECK + 2],
-  ]);
 }
 
 function pot(ctx: Ctx, w: Wood, x: number): void {
