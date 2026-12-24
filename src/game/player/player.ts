@@ -238,12 +238,12 @@ export class Player extends Body {
     if (this.airT < 0.06) return;
     const { g } = this;
     const hard = Math.min(1, speed / 700);
-    this.pose.land(hard);
+    const far = this.pose.land(hard);
     if (hard > 0.4) for (const d of [-1, 1]) g.wind.push(this.x + d * 50, this.y, d * 420 * hard, -120 * hard, 130);
     if (!solid) this.ground!.dipV += 40 + 160 * hard;
     // Out from under both sides of it, and not up over its face.
-    if (hard > 0.25) for (const d of [-1, 1]) g.dust(this.x + d * 22, this.y + 20, 2 + Math.round(hard * 2));
-    audio.player.land(hard);
+    if (hard > 0.25) for (const d of [-1, 1]) g.dust(this.x + d * 22, this.y + 20, 2 + Math.round(hard + far * 3));
+    audio.player.land(hard, far);
   }
 
   // --- what you can ask for -------------------------------------------------------------------------------------

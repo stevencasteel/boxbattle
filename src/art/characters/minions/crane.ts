@@ -4,7 +4,7 @@ import { CRANE } from "@/game/court/minions/crane";
 import type { Minion } from "@/game/court/minions/minion";
 import type { V3 } from "@/game/court/minions/sheet";
 import { BONE, INK, RED, css, mix } from "@/game/palette";
-import { bead, blinks, type Look } from "./look";
+import { bead, feels, giggle, type Look } from "./look";
 
 /** A bird, with two wings it can put round something, and a beak with a tongue in it. */
 
@@ -15,7 +15,7 @@ const SIZE = 36;
 /** Wings up, wings down, or both of them round the front of whatever it is sitting on. */
 function pose(f: Minion): V3[] {
   const held = f.mode === "perched" ? clamp(-f.roll * 1.6 - 0.2) : 0;
-  const nag = f.gag > 0 ? Math.sin(f.age * 30) * 0.08 : 0;
+  const nag = f.gag > 0 ? Math.sin(f.age * 30) * 0.08 : giggle(f) * 0.07;
   const out = f.gag > 0 ? 0.2 : 0;
   const yaw = Math.abs(f.yaw) < 0.25 ? 0.25 * Math.sign(f.yaw || 1) : f.yaw;
   return sheet.bent.map(([x, y, z], i): V3 => {
@@ -63,7 +63,7 @@ function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number]): void {
     (h[1] * 0.24 + b[1] * 0.44 + n[1] * 0.32) * s,
     5,
     look,
-    f.mode === "dazed" ? 1.3 : f.gag > 0 ? 0.3 : blinks(f),
+    f.mode === "dazed" ? 1.3 : f.gag > 0 ? 0.3 : feels(f),
     BONE,
     f.mode === "perched" && f.gag <= 0 ? 0.3 * f.way : 0
   );

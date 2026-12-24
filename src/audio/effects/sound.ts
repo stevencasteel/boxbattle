@@ -49,6 +49,11 @@ export class Sound implements Cue {
     return hz(chordPitch(this.bar, low, k));
   }
 
+  /** That, or up to `by` of it either way: nobody does the same small thing twice in exactly the same way. Never for a note. */
+  about(value: number, by: number): number {
+    return value * (1 + (Math.random() * 2 - 1) * by);
+  }
+
   /** A step of the mode that is sounding, from the C below middle C. In hertz. */
   degree(step: number, octave = 0): number {
     return hz(pitch(this.mode, 48 + 12 * octave, step));

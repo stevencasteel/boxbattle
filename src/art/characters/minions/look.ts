@@ -50,6 +50,10 @@ export function bead(ctx: Ctx, x: number, y: number, r: number, look: readonly [
 
 /** Everybody blinks, and never two together. */
 export const blinks = (f: Minion, i = 0): number => ((f.age + i * 0.9 + f.homeX * 0.013) % 2.7 < 0.1 ? 0.1 : 1);
+/** Screwed up with laughing, wide with worry, or blinking the way it always does. */
+export const feels = (f: Minion, i = 0): number => (f.glee > 0 ? 0.45 : f.worry > 0 ? 1.25 : blinks(f, i));
+/** Shaking with it, from side to side: 1 to -1, and nothing when it isn't laughing. */
+export const giggle = (f: Minion): number => Math.sin(f.age * 26) * clamp(f.glee * 4);
 /** The whites of their eyes, which go amber when they are about to do something. */
 export const mood = (f: Minion): RGB => (f.tell > 0 ? mix(BONE, AMBER, clamp(f.tell * 3)) : BONE);
 

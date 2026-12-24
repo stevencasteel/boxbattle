@@ -6,6 +6,7 @@ import { stepAt } from "@/game/court/minions/sheet";
 import type { Game } from "@/game/game";
 import { FLOOR, L, R, T } from "@/game/tuning";
 import type { Bell } from "@/game/world/bells/bell";
+import { carry, habitOf } from "./habits";
 import { HALF, float, little, spring, stepLeap, type Doing, type Little } from "./little";
 import { seatAt, seatFor } from "./seats";
 
@@ -81,7 +82,8 @@ export class Freed {
       k.px = k.x;
       k.py = k.y;
       k.t += dt;
-      k.sqV += (260 * ((this.duck > 0 && k.doing === "sitting" ? 0.42 : 0) - k.sq) - 15 * k.sqV) * dt;
+      const low = k.doing !== "sitting" ? 0 : this.duck > 0 ? habitOf(k).duck : habitOf(k).sit(this.g, k).low;
+      k.sqV += (260 * (low - k.sq) - 15 * k.sqV) * dt;
       k.sq += k.sqV * dt;
       this[k.doing](k, dt);
       this.eyes(k, dt);
@@ -91,7 +93,8 @@ export class Freed {
 
   private cheer(n: number): void {
     this.all.forEach((k, i) => {
-      if (k.doing === "sitting" && !k.joy) [k.joy, k.wait] = [n, 0.12 + i * 0.09];
+      // One after another; but those who were holding hands, together.
+      if (k.doing === "sitting" && !k.joy) [k.joy, k.wait] = [n, 0.12 + (k.kind === "dolls" ? 0 : i * 0.09)];
     });
   }
 
@@ -145,7 +148,7 @@ export class Freed {
 
   /** On its way to somewhere, a hop at a time. */
   off(k: Little, dt: number): void {
-    if (!stepLeap(k, dt)) return;
+    if (!stepLeap(k, dt)) return carry(k);
     if (k.bell) {
       const b = k.bell;
       k.bell = null;
@@ -177,12 +180,20 @@ export class Freed {
     const [x, y] = seatAt(k.seat!);
     if (Math.hypot(x - this.g.cam.x - 500, y - this.g.cam.y - 500) > 1100) k.doing = "leaving";
     [k.x, k.y] = [x, y];
-    k.a += ((slab ? Math.sin(k.t * 1.7 + x) * 0.05 : -k.seat!.side * (0.2 + Math.sin(k.t * 1.3 + y) * 0.08)) - k.a) * Math.min(1, 9 * dt);
+    const habit = habitOf(k);
+    // In the wings, leaning in from the side to see.
+    const lean = habit.sit(this.g, k).lean + (slab ? 0 : -k.seat!.side * 0.22);
+    k.a += (lean - k.a) * Math.min(1, 9 * dt);
+    k.turn = 0;
     if (k.joy) {
       k.wait -= dt;
       if (k.wait <= 0 && k.wait + dt > 0) audio.companions.cheer(k.x - this.g.cam.x);
       const u = -k.wait / 0.34;
-      if (u >= 0) k.y -= Math.sin(Math.min(1, u) * Math.PI) * 20;
+      if (u >= 0 && u < 1) {
+        const [up, turn] = habit.joy(u);
+        k.y -= up;
+        k.turn = turn;
+      }
       if (u >= 1) {
         k.joy--;
         k.wait = 0.03;
@@ -198,7 +209,7 @@ export class Freed {
 
   /** Out of the picture, back the way everybody comes on. */
   leaving(k: Little, dt: number): void {
-    if (k.leap && !stepLeap(k, dt)) return;
+    if (k.leap && !stepLeap(k, dt)) return carry(k);
     const side = k.x < 500 ? -1 : 1;
     k.x += side * 90 * dt;
     if (k.x < L - 40 || k.x > R + 40) k.t = 99;
@@ -241,6 +252,7 @@ export class Freed {
     k.doing = doing;
     k.t = 0;
     k.joy = 0;
+    k.turn = 0;
   }
 
   private leave(k: Little): void {

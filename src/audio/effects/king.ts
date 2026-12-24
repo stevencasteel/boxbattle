@@ -30,10 +30,15 @@ export const king = {
     hiss(s, { freq: 2000, q: 1.5, level: 0.32, attack: 0.03, decay: 0.16 });
   }),
 
-  /** The moment he stops choosing. Whatever is amber now is where it will be. */
+  /**
+   * The moment he stops choosing. Whatever is amber now is where it will be. It is over in a tenth of a second and the band has
+   * the same notes, so it is a latch as well as a bar of wood: small, dry, and up where the ear is keenest.
+   */
   lock: effect((s) => {
-    wood(s, { freq: s.chord(RHYTHM + 24), level: 0.26, decay: 0.07 });
-    wood(s, { freq: s.chord(RHYTHM + 24, 1), at: 0.07, level: 0.22, decay: 0.07 });
+    [0, 0.07].forEach((at, i) => {
+      wood(s, { freq: s.chord(RHYTHM + 24, i), at, level: 0.34 - i * 0.04, decay: 0.08 });
+      hiss(s, { freq: 3500 - i * 500, q: 3, at, level: 1.3 - i * 0.2, attack: 0.001, decay: 0.026 });
+    });
   }),
 
   /** The pipes speak: the lanes he fires are the chord you hear. */

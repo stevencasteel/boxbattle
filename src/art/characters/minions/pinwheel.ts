@@ -6,7 +6,7 @@ import type { Minion } from "@/game/court/minions/minion";
 import type { V3 } from "@/game/court/minions/sheet";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix } from "@/game/palette";
-import { bead, blinks, mood, streamer, type Look } from "./look";
+import { bead, feels, giggle, mood, streamer, type Look } from "./look";
 
 /** Four sails on a stick, and one eye in the middle of them. */
 
@@ -16,7 +16,7 @@ const SIZE = 32;
 
 /** Round and round, and turned towards wherever it is going to blow. */
 function pose(f: Minion, alpha: number): V3[] {
-  const a = lerp(f.pa, f.a, alpha);
+  const a = lerp(f.pa, f.a, alpha) + giggle(f) * 0.16;
   const [c, s] = [Math.cos(a), Math.sin(a)];
   const [cr, sr] = [Math.cos(f.roll), Math.sin(f.roll)];
   const thin = 0.74;
@@ -33,7 +33,7 @@ function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number]): void {
   const [x, y] = [at[0][0] * SIZE, at[0][1] * SIZE];
   // Giddy: it is still going round in there.
   const seen: [number, number] = f.mode === "dazed" ? [Math.cos(f.t * 11), Math.sin(f.t * 11)] : look;
-  bead(ctx, x, y, 9, seen, f.mode === "aiming" ? 1 - f.tell * 0.5 : f.mode === "going" ? 0.3 : blinks(f), mood(f));
+  bead(ctx, x, y, 9, seen, f.mode === "aiming" ? 1 - f.tell * 0.5 : f.mode === "going" ? 0.3 : feels(f), mood(f));
 }
 
 /** Pushed into the ground, or whatever there is, and it bends when it blows. */

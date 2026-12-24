@@ -38,8 +38,9 @@ export interface Little {
   /** Squash (positive is flat and wide), on a spring. */
   sq: number;
   sqV: number;
-  /** How far over it is. */
+  /** How far over it is, and how much farther for joy. */
   a: number;
+  turn: number;
   /** Where its eyes are, and how open. */
   lookX: number;
   lookY: number;
@@ -72,6 +73,7 @@ export const little = (kind: MinionKind, was: Minion | null, x: number, y: numbe
   sq: 0,
   sqV: 0,
   a: 0,
+  turn: 0,
   lookX: 0,
   lookY: 0,
   open: 1,

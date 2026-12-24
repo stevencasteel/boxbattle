@@ -47,7 +47,7 @@ function square(ctx: Ctx, g: Game, k: Little, alpha: number, gap: RGB): void {
   if (k.doing === "sitting" && k.seat?.slab) feet(ctx, k, gap);
   ctx.scale(1 + k.sq * 0.7, 1 - k.sq);
   ctx.translate(0, -h);
-  ctx.rotate(k.a);
+  ctx.rotate(k.a + k.turn);
   ctx.fillStyle = "rgb(0 0 0 / 0.25)";
   ctx.fillRect(-h + 3, -h + 4, h * 2, h * 2);
   ctx.beginPath();

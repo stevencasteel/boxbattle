@@ -2,6 +2,7 @@ import { TAU, clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { PLAYER } from "@/game/tuning";
 import { Feeling } from "./feeling";
+import { Idling } from "./idling";
 import type { Player } from "./player";
 
 /**
@@ -49,6 +50,8 @@ export class Pose {
   wince = 0;
   glad = 0;
   readonly feeling: Feeling;
+  /** What it finds to do, if you leave it alone. On top of everything else in here. */
+  readonly idling: Idling;
   /** Seconds to the next blink. */
   private blink = 2;
   /** Seconds left of having them shut; and of being astonished. */
@@ -66,6 +69,7 @@ export class Pose {
     private readonly p: Player
   ) {
     this.feeling = new Feeling(g, p);
+    this.idling = new Idling(g, p);
   }
 
   reset(): void {
@@ -74,6 +78,7 @@ export class Pose {
     this.shut = this.idle = this.wide = this.wince = this.glad = 0;
     this.twist = this.twistV = this.drop = this.heavy = 0;
     this.feeling.clear();
+    this.idling.clear();
     this.curlX = this.curlY = this.ear = this.earV = this.curlVx = this.curlVy = 0;
   }
 
@@ -119,8 +124,9 @@ export class Pose {
   /**
    * Down on something, this hard: 0 to 1. Everything falls equally fast before long, so how flat it goes is by how far
    * it has come: hardly at all off a step, a little after a jump, and a good deal from the top of the room.
+   * Gives back how far that was, from 0 to 1, for whatever else goes by it.
    */
-  land(hard: number): void {
+  land(hard: number): number {
     const far = clamp(this.drop / 460) ** 0.7;
     const wide = 1 + 0.06 * hard + 0.31 * far;
     // As much of it as there was before.
@@ -130,6 +136,7 @@ export class Pose {
     this.twistV += this.p.vx * 0.0035 * hard;
     this.earV -= 14 * hard;
     this.curlVy += 170 * hard;
+    return far;
   }
 
   /** Up off something, with this much spring in it: 0 to 1. */
@@ -145,7 +152,9 @@ export class Pose {
     const pace = Math.min(1, Math.abs(p.vx) / PLAYER.speed);
     this.idle = pace > 0.1 || !p.ground || p.blade.swing ? 0 : this.idle + dt;
     this.drop = p.ground || p.vy <= 0 ? 0 : this.drop + p.vy * dt;
-    this.feeling.update(dt, this.idle);
+    this.idling.update(dt);
+    this.feeling.update(dt, this.idle, this.idling.mood);
+    this.bump(this.idling.thud);
     this.stretch(dt);
     this.sway(dt, pace);
     this.balance(dt, this.step(dt, pace));
@@ -156,6 +165,15 @@ export class Pose {
     this.flex(dt);
     this.look(dt);
     this.blinks(dt);
+  }
+
+  /** Down on its own feet again, or a corner of it, for no better reason than that it felt like it. */
+  private bump(hard: number): void {
+    if (!hard) return;
+    this.svy -= 3.4 * hard;
+    this.svx += 2.8 * hard;
+    this.earV -= 7 * hard;
+    this.curlVy += 90 * hard;
   }
 
   /** At rest it breathes; falling or rising it draws out thin; on a wall it flattens. */
@@ -171,7 +189,8 @@ export class Pose {
       const { up, down } = this.g.input.held;
       // Down, it makes itself small; up, it stands on its toes; and frightened, it shrinks a little.
       const crouch = down ? 0.13 : up ? -0.05 : this.feeling.mood === "afraid" ? 0.06 : 0;
-      [wide, tall] = [1 - breath + crouch * 0.8, 1 + breath - crouch];
+      const { shape } = this.idling;
+      [wide, tall] = [(1 - breath + crouch * 0.8) * shape.wide, (1 + breath - crouch) * shape.tall];
     }
     // From high up it stays down for a moment, and then gets up.
     this.heavy = Math.max(0, this.heavy - dt);
@@ -253,7 +272,7 @@ export class Pose {
     const up = p.dashing
       ? 1
       : p.ground
-        ? 0.1 + 0.05 * Math.sin(this.idle * 1.3)
+        ? this.idling.shape.ear + 0.05 * Math.sin(this.idle * 1.3)
         : Math.min(0.85, 0.12 + Math.max(0, p.vy) / 900 + Math.abs(p.vx) / 2600);
     this.earV += ((up - this.ear) * 300 - this.earV * 13) * dt;
     this.ear = clamp(this.ear + this.earV * dt, 0, 1.1);
@@ -280,6 +299,7 @@ export class Pose {
       if (this.idle > 0 && !g.gaze && !feeling.danger) {
         if (this.brink) [x, y] = [this.brink * 0.6, 1];
         if (up || down) y = down ? 1 : -1;
+        if (this.idling.look) ({ x, y } = this.idling.look);
       }
     }
     this.lookX += (x - this.lookX) * Math.min(1, 20 * dt);
@@ -298,8 +318,10 @@ export class Pose {
     let open = 1;
     if (p.edgeCount === 1 || (p.vy > 620 && !p.ground)) open = 1.25;
     if (swing && swing.t < 0.14) open = 0.72;
-    if (this.shut > 0 || this.blink < 0) open = 0.12;
-    if (this.wide > 0) open = 1.45;
+    const { eyes } = this.idling;
+    if (this.shut > 0 || this.blink < 0 || eyes === "shut") open = 0.12;
+    if (this.wide > 0 || eyes === "wide") open = 1.45;
+    if (eyes === "glad") this.glad = Math.max(this.glad, 0.03);
     this.open += (open - this.open) * Math.min(1, 34 * dt);
   }
 }

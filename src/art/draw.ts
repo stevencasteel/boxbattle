@@ -22,7 +22,7 @@ import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
 import { fitPrints, printAhead } from "@/art/scenery/prints";
 import { bells } from "@/art/world/bells/bells";
-import { effects, lights, streaks } from "@/art/world/effects";
+import { effects, lights, rings, streaks } from "@/art/world/effects";
 import { hazards } from "@/art/world/hazards/hazards";
 import { slabs, trail } from "@/art/world/ledges";
 import { saws } from "@/art/world/saws";
@@ -101,6 +101,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   companions(ctx, g);
   if (g.core) core(ctx, g, alpha);
   points(ctx, g, alpha);
+  rings(ctx, g, true);
   streaks(ctx, g);
   player(ctx, g, alpha);
   slash(ctx, g, alpha);

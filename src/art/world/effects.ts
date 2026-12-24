@@ -1,6 +1,7 @@
 import { halo } from "@/art/paper/halo";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, lerp } from "@/engine/math";
+import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
 import { BONE, css, mix } from "@/game/palette";
 
@@ -24,16 +25,37 @@ export function streaks(ctx: Ctx, g: Game): void {
   }
 }
 
+/** Any ring that goes farther than this is something happening to the room, and passes behind you. */
+const WIDE = 100;
+
+/** Rings of paper, cut out with scissors, a snip at a time, and thinner in some places than in others. The `wide` ones, or the rest. */
+export function rings(ctx: Ctx, g: Game, wide: boolean): void {
+  for (const r of g.fx.rings) {
+    if (r.to > WIDE !== wide) continue;
+    const t = r.life / r.max;
+    const half = Math.max(0.5, r.width * t) / 2;
+    // The same snips for as long as it lasts, however big it gets.
+    const n = Math.round(12 + Math.min(r.to, 460) / 16);
+    const slip = 0.4 * half + r.r * 0.008;
+    ctx.fillStyle = css(r.color, Math.min(1, t * 1.6));
+    ctx.beginPath();
+    for (const side of [1, -1]) {
+      for (let i = 0; i < n; i++) {
+        const at = i + side * n + r.seed;
+        const a = ((i + hash(at) * 0.5) / n) * TAU;
+        const q = Math.max(0, r.r + side * half + (hash(at + 0.5) - 0.5) * 2 * slip);
+        if (i) ctx.lineTo(r.x + Math.cos(a) * q, r.y + Math.sin(a) * q);
+        else ctx.moveTo(r.x + Math.cos(a) * q, r.y + Math.sin(a) * q);
+      }
+      ctx.closePath();
+    }
+    ctx.fill("evenodd");
+  }
+}
+
 export function effects(ctx: Ctx, g: Game): void {
   const { fx } = g;
-  for (const r of fx.rings) {
-    const t = r.life / r.max;
-    ctx.strokeStyle = css(r.color, Math.min(1, t * 1.6));
-    ctx.lineWidth = Math.max(0.5, r.width * t);
-    ctx.beginPath();
-    ctx.arc(r.x, r.y, r.r, 0, TAU);
-    ctx.stroke();
-  }
+  rings(ctx, g, false);
   for (const s of fx.shards) {
     const t = Math.min(1, (s.life / s.max) * 1.8);
     const c = Math.cos(s.a);

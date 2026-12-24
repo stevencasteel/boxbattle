@@ -10,25 +10,52 @@ export const player = {
   /** Breath, and a finger drawn up a string: home to the fifth, or from there to the octave. */
   jump: effect((s, double: boolean) => {
     const [from, to] = double ? [s.degree(4, 1), s.degree(7, 1)] : [s.degree(0, 1), s.degree(4, 1)];
-    tone(s, { freq: from, to, glide: 0.07, dur: 0.13, level: 0.24, attack: 0.006, decay: 0.12 });
-    hiss(s, { freq: 900, to: 2200, q: 0.8, level: 0.12, attack: 0.008, decay: 0.08 });
+    // The same two notes every time. It is the hand, and the breath, that differ.
+    tone(s, { freq: from, to, glide: s.about(0.07, 0.2), dur: 0.13, level: s.about(0.23, 0.1), attack: 0.006, decay: s.about(0.115, 0.1) });
+    const breath = s.about(1, 0.22);
+    hiss(s, { freq: 900 * breath, to: 2200 * breath, q: 0.8, level: s.about(0.13, 0.25), attack: 0.008, decay: s.about(0.08, 0.2) });
   }),
 
-  /** Feet, on something. `hard` from 0 to 1. */
-  land: effect((s, hard: number) => {
-    drum(s, { freq: s.chord(CHORDS), level: 0.16 + hard * 0.2, decay: 0.12 });
-    hiss(s, { freq: 700, to: 420, q: 0.8, level: 0.12 + hard * 0.12, attack: 0.001, decay: 0.05 });
+  /**
+   * Feet, on something. `hard` from 0 to 1, and it is 1 for anything more than a hop; so how `far` it has come, 0 to 1
+   * as well, is what the weight goes by. A jump sounds as if it weighed nothing much. From the top of the room there is a floor
+   * under it, and a little of the floor comes up.
+   */
+  land: effect<[hard: number, far?: number]>((s, hard, far = 0.4) => {
+    drum(s, { freq: s.chord(CHORDS), level: s.about(0.16 + hard * (0.12 + 0.2 * far), 0.07), decay: 0.09 + 0.09 * far });
+    const sole = s.about(1, 0.18) * (1.1 - 0.3 * far);
+    hiss(s, {
+      freq: 700 * sole,
+      to: 420 * sole,
+      q: 0.8,
+      level: s.about(0.12 + hard * 0.12, 0.2),
+      attack: 0.001,
+      decay: 0.045 + 0.03 * far,
+    });
+    const heavy = (far - 0.5) * 2;
+    if (heavy <= 0) return;
+    drum(s, { freq: s.chord(CHORDS) / 2, level: 0.26 * heavy, decay: 0.12 + 0.14 * heavy });
+    hiss(s, { freq: 1500, to: 600, q: 0.7, level: 0.2 * heavy, at: 0.04, attack: 0.02, decay: 0.05 + 0.12 * heavy });
   }),
 
   /** Gone, and the air closing up behind. */
   dash: effect((s) => {
-    hiss(s, { freq: 600, to: 2800, q: 0.9, level: 0.62, attack: 0.012, decay: 0.17 });
+    const air = s.about(1, 0.14);
+    hiss(s, { freq: 600 * air, to: 2800 * air, q: 0.9, level: s.about(0.6, 0.1), attack: 0.012, decay: s.about(0.17, 0.12) });
     tone(s, { freq: s.degree(7, 1), to: s.degree(0, 1), dur: 0.16, level: 0.12, attack: 0.01, decay: 0.14 });
   }),
 
-  /** Air. If it lands there will be something to hear, so this is only as loud as a miss. */
-  swing: effect((s) => {
-    hiss(s, { freq: 2600, to: 900, q: 1, level: 0.34, attack: 0.012, decay: 0.085 });
+  /** Air. If it lands there will be something to hear, so this is only as loud as a miss. Every other one comes `back` the other way. */
+  swing: effect((s, back: boolean) => {
+    const air = s.about(back ? 0.82 : 1.08, 0.09);
+    hiss(s, {
+      freq: 2600 * air,
+      to: 900 * air,
+      q: 1,
+      level: s.about(0.34, 0.12),
+      attack: back ? 0.018 : 0.011,
+      decay: s.about(0.085, 0.15),
+    });
   }),
 
   /** Anything else you strike: in tune with the band, and always the same, so it never sounds like getting anywhere. */

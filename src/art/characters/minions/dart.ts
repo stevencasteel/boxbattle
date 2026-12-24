@@ -4,7 +4,7 @@ import { DART } from "@/game/court/minions/dart";
 import type { Minion } from "@/game/court/minions/minion";
 import type { V3 } from "@/game/court/minions/sheet";
 import { css, type RGB } from "@/game/palette";
-import { bead, blinks, mood, streamer, type Look } from "./look";
+import { bead, feels, giggle, mood, streamer, type Look } from "./look";
 
 /** An aeroplane, with one eye and a tail like a kite. */
 
@@ -15,7 +15,9 @@ const SIZE = 34;
 /** Wings up a little from the keel, and then the whole of it banked, tipped and turned round. */
 function pose(f: Minion, alpha: number): V3[] {
   const flap = 0.22 + clamp(Math.abs(f.vy) / 900) * 0.25 + Math.sin(f.age * 9) * 0.05;
-  const [cr, sr] = [Math.cos(f.roll), Math.sin(f.roll)];
+  // Waggles its wings when it is pleased.
+  const roll = f.roll + giggle(f) * 0.35;
+  const [cr, sr] = [Math.cos(roll), Math.sin(roll)];
   const nose = lerp(f.pa, f.a, alpha);
   const [cp, sp] = [Math.cos(nose), Math.sin(nose)];
   const yaw = Math.acos(clamp((f.yaw + 1) / 2) * 2 - 1);
@@ -42,7 +44,7 @@ function face(ctx: Ctx, f: Minion, at: V3[], look: [number, number]): void {
     (lerp(a[1], b[1], 0.95) - 0.06) * s,
     5.2,
     look,
-    f.mode === "aiming" ? 0.62 : f.mode === "going" ? 1.1 : blinks(f),
+    f.mode === "aiming" ? 0.62 : f.mode === "going" ? 1.1 : feels(f),
     mood(f),
     f.mode !== "idle" ? 0.28 * f.way : 0
   );

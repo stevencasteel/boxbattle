@@ -58,7 +58,7 @@ export class Blade {
       this.cooldown = PLAYER.swingCooldown;
       if (dir === "side") this.p.pose.squash(1.2, 0.86);
       else this.p.pose.squash(0.86, 1.2);
-      audio.player.swing();
+      audio.player.swing(this.flip);
     }
     const { swing } = this;
     if (swing && !swing.hit && swing.t <= PLAYER.swingTime) {

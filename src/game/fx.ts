@@ -27,6 +27,8 @@ export interface Ring {
   life: number;
   max: number;
   color: RGB;
+  /** Which way the knife slipped. */
+  seed: number;
 }
 
 /** A solid smear between where a dash began and where the body is now. */
@@ -120,7 +122,7 @@ export class Fx {
   }
 
   ring(x: number, y: number, from: number, to: number, color: RGB, width = 6, max = 0.35): void {
-    if (this.rings.length < 24) this.rings.push({ x, y, r: from, to, width, life: max, max, color });
+    if (this.rings.length < 24) this.rings.push({ x, y, r: from, to, width, life: max, max, color, seed: Math.random() * 90 });
   }
 
   /** One large piece of something, tumbling away. */

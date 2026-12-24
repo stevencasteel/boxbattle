@@ -2,8 +2,8 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { RED } from "@/game/palette";
 import { letGo } from "./minions/crane";
-import type { Minion } from "./minions/minion";
-import { perch, stepMinion, summon, type MinionKind } from "./minions/minions";
+import { atEase, type Minion } from "./minions/minion";
+import { BIRTH, perch, stepMinion, summon, type MinionKind } from "./minions/minions";
 import type { Track } from "./solids/solid";
 import { SOLIDS, type SolidKind } from "./solids/solids";
 
@@ -41,6 +41,9 @@ export class Court {
   /** Seconds before anybody else may come, and which lot of them it will be. */
   private rest = 0;
   private wave = 0;
+  /** How things stood last tick: how many edges you had, and whether he was open. */
+  private edges = 4;
+  private wasOpen = false;
 
   constructor(private readonly g: Game) {}
 
@@ -55,8 +58,20 @@ export class Court {
   }
 
   update(): void {
+    const { player, shield } = this.g;
+    const hurt = player.edgeCount < this.edges;
+    const opened = shield.exposed && !this.wasOpen;
+    [this.edges, this.wasOpen] = [player.edgeCount, shield.exposed];
+    if (hurt || opened) this.minions.forEach((f) => this.react(f, hurt));
     for (const f of this.minions) stepMinion(this.g, f, DT);
     this.minions = this.minions.filter((f) => f.alive);
+  }
+
+  /** That went well, or it didn't. Only from those with nothing better to do: nothing gets in the way of a warning. */
+  private react(f: Minion, well: boolean): void {
+    if (f.age < BIRTH || !atEase(f)) return;
+    [f.glee, f.worry] = well ? [0.9, 0] : [0, 1.3];
+    f.sqV += well ? -5 : 5;
   }
 
   /** Somebody for every bell that wants sitting on, and then the next lot, if it is time. */

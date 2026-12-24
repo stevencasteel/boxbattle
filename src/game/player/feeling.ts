@@ -24,6 +24,7 @@ const MOODS = {
   drowsy: { size: 1, lid: 0.5, slant: -0.12, tilt: 0.03 },
 } as const satisfies Record<string, Mood>;
 
+export type MoodName = keyof typeof MOODS;
 type At = { x: number; y: number };
 
 /** What it has noticed, and what it makes of that. Pose shows it. Nothing in the game may ask. */
@@ -32,13 +33,13 @@ export class Feeling {
   lid = 0;
   slant = 0;
   tilt = 0;
-  mood: keyof typeof MOODS = "calm";
+  mood: MoodName = "calm";
   /** Seconds it has felt like that. It doesn't flicker between one thing and another. */
   private felt = 0;
   /** What is coming at it, if anything is. */
   danger: At | null = null;
   /** The nearest thing there is still something to be had from. */
-  private wants: At | null = null;
+  wants: At | null = null;
 
   constructor(
     private readonly g: Game,
@@ -52,13 +53,14 @@ export class Feeling {
     this.danger = this.wants = null;
   }
 
-  update(dt: number, idle: number): void {
+  /** `acting` is what it is making of something it has found to do with itself. */
+  update(dt: number, idle: number, acting: MoodName | null): void {
     const { scene } = this.g;
     // From the ending on it is as it was. That is somebody else's scene.
     const its = scene !== "ending" && scene !== "home" && scene !== "done";
     this.danger = its ? this.coming() : null;
     this.wants = its ? this.nearest() : null;
-    const now = its ? this.feel(idle) : "calm";
+    const now = its ? this.feel(idle, acting) : "calm";
     this.felt += dt;
     if (now !== this.mood && (this.felt > 0.25 || now === "afraid" || now === "set")) [this.mood, this.felt] = [now, 0];
     const to = MOODS[this.mood];
@@ -86,18 +88,19 @@ export class Feeling {
     return p.airborne && wants && Math.hypot(wants.x - p.x, wants.y - p.y) < 280 ? wants : null;
   }
 
-  private feel(idle: number): keyof typeof MOODS {
+  private feel(idle: number, acting: MoodName | null): MoodName {
     const { g, p, wants } = this;
     const { king, scene, shield, speech } = g;
     if (p.dashing || p.blade.swing) return "set";
     if (this.danger) return "afraid";
+    if (acting) return acting;
     const fight = scene === "fight";
     if (fight && shield.exposed) return "set";
     const talking = speech.word && !speech.word.title && speech.word.t > 0.3;
     if (idle > 0.15 && king.here && (talking || king.face.gloat > 0)) return "judging";
     if (fight && p.edgeCount === 1) return "worried";
     if (idle > 0.1 && wants && Math.hypot(wants.x - p.x, wants.y - p.y) < 190) return "curious";
-    return idle > 7 && !fight ? "drowsy" : "calm";
+    return idle > 22 && !fight ? "drowsy" : "calm";
   }
 
   /** The nearest thing on its way here. */

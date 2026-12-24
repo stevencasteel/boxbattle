@@ -1,7 +1,7 @@
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
-import { clamp, easeOut, lerp } from "@/engine/math";
+import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import type { Player } from "@/game/player/player";
@@ -241,11 +241,13 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   ctx.fillStyle = "rgb(0 0 0 / 0.3)";
   ctx.fillRect(-20, -20, 40, 40);
   ctx.restore();
+  toy(ctx, g, x, y);
   ctx.save();
   posed(ctx, p, x + shiver, y);
   ctx.globalAlpha = dim ? 0.45 : 1;
   // Turned over in the air, its edge is still on the side away from where it is going.
-  const [c, s] = [Math.cos(pose.roll + pose.lean), Math.sin(pose.roll + pose.lean)];
+  const a = pose.roll + pose.lean + pose.idling.lean + pose.idling.turn;
+  const [c, s] = [Math.cos(a), Math.sin(a)];
   const bend: Bend = {
     curlX: pose.curlX,
     curlY: pose.curlY,
@@ -267,15 +269,41 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   ctx.restore();
 }
 
+/** The blade, thrown up from behind it and caught there again. A sliver, no longer than its own side: nobody could be hurt with that. */
+function toy(ctx: Ctx, { player: p, backdrop }: Game, x: number, y: number): void {
+  const u = p.pose.idling.shape.toss % 1;
+  if (!u) return;
+  ctx.save();
+  ctx.translate(x + p.face * (9 + 8 * u), y - 8 - 50 * 4 * u * (1 - u));
+  ctx.rotate(p.face * (0.5 + u * TAU * 1.5));
+  const cut = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, -15);
+    ctx.quadraticCurveTo(10, -1, 1, 15);
+    ctx.quadraticCurveTo(1.5, 0, 0, -15);
+    ctx.closePath();
+  };
+  cut();
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = css(mix(backdrop.theme.field, backdrop.theme.wall, 0.4), 0.9);
+  ctx.stroke();
+  ctx.fillStyle = css(backdrop.theme.text);
+  ctx.fill();
+  inkOver(ctx, "drag", 0.4);
+  ctx.restore();
+}
+
 /** To where it is, pulled and turned however it is. On the ground it is squashed from its feet. */
 function posed(ctx: Ctx, { pose, ground }: Player, x: number, y: number): void {
   const feet = ground ? 20 : 0;
-  ctx.translate(x, y + feet - pose.bob);
-  ctx.rotate(pose.lean);
-  ctx.transform(1, 0, -pose.twist, 1, 0, 0);
+  const { idling: q } = pose;
+  ctx.translate(x + q.x, y + feet - pose.bob - q.lift);
+  ctx.rotate(pose.lean + q.lean);
+  ctx.transform(1, 0, -pose.twist - q.twist, 1, 0, 0);
   ctx.scale(pose.sx, pose.sy);
   ctx.translate(0, -feet);
-  ctx.rotate(pose.roll);
+  ctx.rotate(pose.roll + q.turn);
 }
 
 /** One bone crescent, sweeping. Alternate swings alternate direction, and it grows with the melody. */

@@ -70,6 +70,11 @@ export interface Minion {
   bell: Bell | null;
   /** Seconds left of whatever face it is pulling. */
   gag: number;
+  /** Seconds left of being pleased, because you have been hurt; and of being worried, because he is open. Only to look at. */
+  glee: number;
+  worry: number;
+  /** How much it is looking at him and not at you, 0 to 1. */
+  glance: number;
   dolls: Doll[];
   /** How far apart dolls are, or how fast a pinwheel is going round. */
   arm: number;
@@ -108,6 +113,23 @@ export function go(f: Minion, mode: Mode): void {
   f.mode = mode;
   f.t = 0;
   f.tell = 0;
+  // Whatever it thought about that, it has something else to do now.
+  f.glee = f.worry = 0;
+}
+
+/** Not in the middle of anything, and so at leisure to have opinions. */
+export const atEase = (f: Minion): boolean => f.mode === "idle" || f.mode === "perched";
+
+/** What it makes of how things are going. Nothing here changes where it is or what it does next. */
+export function feel(f: Minion, dt: number): void {
+  const was = f.glee;
+  f.glee = Math.max(0, f.glee - dt);
+  f.worry = Math.max(0, f.worry - dt);
+  // Up and down on the spot, twice.
+  if (was > 0.6 && f.glee <= 0.6) f.sqV -= 5;
+  // Every so often, and always before it starts anything, it looks to him to see if it should.
+  const asks = atEase(f) && (f.worry > 0 || (f.glee <= 0 && f.t % 3 > 0.55 && f.t % 3 < 1.05));
+  f.glance = ease(f.glance, asks ? 1 : 0, 16, dt);
 }
 
 /** Knocked back, and dazed if there is anything left of it. */

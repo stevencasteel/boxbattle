@@ -9,7 +9,7 @@ import { CRANE, PERCH } from "./crane";
 import { DART } from "./dart";
 import { DOLLS } from "./dolls";
 import { FROG } from "./frog";
-import { knock, type At, type Home, type Minion, type Species } from "./minion";
+import { feel, knock, type At, type Home, type Minion, type Species } from "./minion";
 import { PINWHEEL } from "./pinwheel";
 
 /**
@@ -79,6 +79,9 @@ function send(g: Game, kind: MinionKind, { x: homeX, y: homeY, ...on }: Home): v
     seat: null,
     bell: null,
     gag: 0,
+    glee: 0,
+    worry: 0,
+    glance: 0,
     dolls: [],
     arm: 0,
     tail: null,
@@ -122,6 +125,7 @@ export function stepMinion(g: Game, f: Minion, dt: number): void {
   if (f.age < BIRTH) arrive(g, f, dt);
   else {
     f.t += dt;
+    feel(f, dt);
     speciesOf(f).update(g, f, dt);
   }
 }

@@ -43,6 +43,11 @@ function thrown(ctx: Ctx, f: Minion, alpha: number, gap: RGB): void {
   });
 }
 
+const wayTo = (x: number, y: number, to: { x: number; y: number }): [number, number] => {
+  const d = Math.hypot(to.x - x, to.y - y) || 1;
+  return [(to.x - x) / d, (to.y - y) / d];
+};
+
 function folded(ctx: Ctx, g: Game, f: Minion, alpha: number, gap: RGB): void {
   const look = LOOKS[f.kind];
   const color = f.flash > 0 ? BONE : RED;
@@ -58,9 +63,9 @@ function folded(ctx: Ctx, g: Game, f: Minion, alpha: number, gap: RGB): void {
     // Something held as tight as it will go.
     if (f.tell > LOCK) ctx.translate(Math.sin(f.age * 90) * 1.6, 0);
     paper(ctx, MINIONS[f.kind].sheet, at, look.size, color, gap);
-    const [dx, dy] = [g.player.x - x, g.player.y - y];
-    const d = Math.hypot(dx, dy) || 1;
-    look.face(ctx, f, at, [dx / d, dy / d], i);
+    const [toX, toY] = wayTo(x, y, g.player);
+    const [kx, ky] = wayTo(x, y, g.king);
+    look.face(ctx, f, at, [lerp(toX, kx, f.glance), lerp(toY, ky, f.glance)], i);
     ctx.restore();
     look.inFront?.(ctx, f, x, y);
   });
