@@ -2,7 +2,7 @@
  * Everything you hear is made here, as it is needed. This is the only file of it the rest of the game knows:
  * it switches the sound on and off, and has the band and every effect on it, by who makes them.
  *
- *   The player has the bells: each is the next note up, one short note. Everything else they strike
+ *   The player has the bells: each is the next note of the theme, and short. Everything else they strike
  *   is a muted string and a drum, on the root of whatever chord the band is on: in tune, and going nowhere.
  *   Every stroke starts with the same small tick, whatever it lands on, so that it is always their stroke.
  */

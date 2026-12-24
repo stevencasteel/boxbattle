@@ -15,6 +15,9 @@ const slam = single((s) => {
   hiss(s, { filter: "lowpass", freq: 900, to: 120, q: 0.6, level: 0.55, attack: 0.001, decay: 0.32 });
 });
 
+/** How far through the theme your blows have got. */
+export const blows = { n: 0 };
+
 export const king = {
   /** A warning always sounds before anything that can hurt: one low organ breath. */
   warn: effect((s, d: number) => {
@@ -152,14 +155,13 @@ export const king = {
   wound: effect((s, deep: boolean) => {
     s.mixer.makeWay();
     edge(s, { level: 0.38 });
-    chug(s, {
-      low: CHORDS,
-      notes: deep ? [0, 1, 2, 4] : [0, 1, 2],
-      level: deep ? 0.36 : 0.32,
-      ring: deep ? 0.42 : 0.24,
-      send: 0.2,
-      touch: "harp",
-    });
+    chug(s, { low: CHORDS, notes: [0, 1], level: deep ? 0.36 : 0.3, ring: deep ? 0.3 : 0.18, send: 0.15, touch: "harp" });
+    // Every blow is the next note of the theme, unless the chord has something against it.
+    let midi = pitch(s.mode, LEAD, band.theme(blows.n++));
+    const chord = [0, 1, 2, 4].map((k) => chordPitch(s.bar, CHORDS, k));
+    if (chord.some((c) => [1, 11].includes((((c - midi) % 12) + 12) % 12)))
+      midi = chord.map((c) => c + 12 * Math.round((midi - c) / 12)).sort((a, b) => Math.abs(a - midi) - Math.abs(b - midi))[0];
+    pluck(s, { midi, level: deep ? 0.42 : 0.3, ring: deep ? 0.5 : 0.3, send: 0.25, touch: "harp" });
     drum(s, { freq: s.chord(BASS + 5), level: deep ? 0.48 : 0.44, decay: deep ? 0.3 : 0.2 });
     hiss(s, { freq: 900, to: 380, q: 0.8, level: deep ? 0.5 : 0.36, attack: 0.001, decay: 0.09 });
   }),
@@ -192,10 +194,14 @@ export const king = {
    * it stop dead: a picture and a tune that stop together feel like something has broken.
    */
   beaten: effect(
-    (s, _last: boolean) => {
+    (s, last: boolean) => {
       const m = s.mode;
       [0, 4, 8, 9, 13, 16, 18].forEach((d, i) => pluck(s, { midi: pitch(m, 40, d), at: i * 0.014, level: 0.4, ring: 1.8, send: 0.6 }));
-      [14, 18, 20].forEach((d, i) => mallet(s, { freq: hz(pitch(m, LEAD, d)), at: 0.14 + i * 0.09, level: 0.07, decay: 1.6, send: 0.8 }));
+      // The theme goes on by itself over the top of it. Not the last time: that is somebody else's to finish.
+      const over = last ? [14, 18, 20] : [0, 1, 2, 3].map((k) => band.theme(k) + 7);
+      over.forEach((d, i) =>
+        mallet(s, { freq: hz(pitch(m, LEAD, d)), at: 0.14 + i * (last ? 0.09 : band.sixteenth * 3), level: 0.07, decay: 1.6, send: 0.8 })
+      );
       // And under it, while he listens, the floor moves and the chord doesn't.
       [4, 8, 9, 13].forEach((d) => sing(s, { midi: pitch(m, LEAD, d), at: 0.1, level: 0.045, dur: 1.9, swell: 0.7 }));
       pluck(s, { midi: pitch(m, BASS, 5), at: 0.95, level: 0.5, ring: 1.3, send: 0.4, out: s.out });

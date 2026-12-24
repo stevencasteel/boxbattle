@@ -1,7 +1,7 @@
 /**
  * Listens to every note that is really played, in every place, and says which ones they were. Fails if a bell ever
- * changes its note, if the tune or the drums don't add up to their bars, or if the note that is being kept for the
- * end, the major third from home, is heard anywhere in the last three fights.
+ * changes its note, if what they say repeats itself, comes to rest or uses a note that moves, if the tune or the drums
+ * don't add up to their bars, or if the note that is being kept for the end, the major third from home, is heard anywhere in the last three fights.
  *
  *   npm run qa:scales
  *
@@ -86,7 +86,7 @@ const { output } = await build({
   build: { write: false, minify: false, lib: { entry: path.join(root, "scripts/qa/listen.entry.ts"), formats: ["es"], name: "Listen" } },
 }).then((r) => (Array.isArray(r) ? r[0] : r));
 globalThis.setTimeout = later;
-const { audio, SCORE, climb, pitch, LEAD, stringOf, choirOf, openMixer } = await import(
+const { audio, SCORE, climb, phrase, pitch, LEAD, stringOf, choirOf, openMixer } = await import(
   `data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`
 );
 globalThis.setTimeout = () => 0;
@@ -155,6 +155,14 @@ for (const mood of Object.keys(SCORE)) {
     );
   }
   if (zone.climb.some((s, i) => i && s <= zone.climb[i - 1])) wrong.push(`${mood}: a bell doesn't rise`);
+  // What the bells say: only notes that nothing contradicts, never the same one twice running, and never at rest.
+  // More than eight only ever hang in the last fight.
+  for (let n = 1; mood !== "home" && n <= (mood === "threeC" ? 12 : 8); n++) {
+    const said = Array.from({ length: n }, (_, k) => phrase(mood, k, n));
+    if (said.some((s) => !zone.climb.includes(s))) wrong.push(`${mood}: ${n} bells use a note that moves: ${said}`);
+    if (said.some((s, k) => k && s === said[k - 1])) wrong.push(`${mood}: ${n} bells say a note twice: ${said}`);
+    if (n > 3 && said[n - 1] % 7 === 0) wrong.push(`${mood}: ${n} bells come to rest: ${said}`);
+  }
   // Then out loud, three times round without the tune and three with it.
   const count = {};
   const round = zone.form.reduce((n, f) => n + f.bars.length, 0) * len * (60 / zone.bpm / 4);

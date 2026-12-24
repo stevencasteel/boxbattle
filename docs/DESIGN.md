@@ -2,7 +2,7 @@
 
 ## One idea
 
-Every bell you ring is the next note up. Touch the floor and the music stops.
+Every bell you ring is the next note of the tune. Touch the floor and the music stops.
 
 Everything in the game is there because it serves that sentence. If something new doesn't, it shouldn't go in.
 
@@ -323,9 +323,11 @@ It is a small math rock band, two tapped guitars, a bass and drums, that has bee
 
 **He counts it in.** Five points is 5/4, seven is 7/8, eleven is 11/8. When he is a square again it is in four, for the first and only time.
 
-**You have the bells.** Ring them in whatever order you like: each is higher than the last, from home to home two octaves above. Each is one warm, short note, a soft string and a round tone, and it lets go of the one before, so that what you hear is your tune and not a heap of notes. Only the last has its octave under it and two more running up off the top, so the last one always sounds like the last one. A bell you have rung already says its own note again, small and dry. When one falls quiet you hear it go. For a while every bell had two strings, a glass mallet and a jingle of its own, and with a strike every second it was one long shimmer on top of everything else.
+**You have the bells.** Ring them in whatever order you like: they say the theme, as that place has it, and a bell keeps the note it was given. Each is one warm, short note, a soft string and a round tone, and it lets go of the one before, so that what you hear is your tune and not a heap of notes. Only the last has its octave under it and the theme beginning again off the top, so the last one always sounds like the last one. A bell you have rung already says its own note again, small and dry. When one falls quiet you hear it go. For a while every bell had two strings, a glass mallet and a jingle of its own, and with a strike every second it was one long shimmer on top of everything else. And until then they only climbed, a scale from home to home, which was in tune with everything and part of none of it: you heard the ladder and not the music.
 
-**Everything else you strike is the rhythm section.** Each begins with the same small bright tick, because it is always your stroke, and then says what it was: stopped strings and a drum for him, a dry chink on top if his shield is up, a wooden bar for his court, a scrape for a saw. They are in tune with whatever chord the band is on, and they never climb, so they sit in the music and don't sound like getting anywhere. For one version they had no pitch in them at all, and were fifteen decibels under the bells with nothing above 200 Hz: correct, and miserable to listen to.
+**It is all one tune.** The bells say the theme, being hurt is the beginning of it falling over and going flat, being mended is its first two notes, a shield going is the first four in a rush and the rest in the glass, every blow that tells is the next note, and when he is beaten it rings out over the chord. It asks and never gets an answer: nowhere does it come to rest, until the walk home, where the bells climb, and the last eight notes finish it. The phrases are `SAID` in `score.ts`, written by hand; `npm run qa:scales` checks them.
+
+**Everything else you strike is the rhythm section.** Each begins with the same small bright tick, because it is always your stroke, and then says what it was: stopped strings and a drum for him, a dry chink on top if his shield is up, a wooden bar for his court, a scrape for a saw. They are in tune with whatever chord the band is on, and there is no tune in them, so they sit in the music and don't sound like getting anywhere. For one version they had no pitch in them at all, and were fifteen decibels under the bells with nothing above 200 Hz: correct, and miserable to listen to.
 
 **Only bells ring.** Small high things that aren't bells are paper, wood and thud, not notes. Feet, air, folding and the little ones go on a fader of their own (`mixer.small`), which drops for a moment when something has to be heard: his warnings, a blow landing, being hurt, a bell, his shield breaking. What one thing can do many times a second (a saw, creases, pages, the little square on a falling floor) has a least time between two of them.
 

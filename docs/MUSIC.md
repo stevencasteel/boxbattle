@@ -97,7 +97,7 @@ More than [a hundred voices tracked one over another](https://en.wikipedia.org/w
 ## The rules it keeps
 
 - **No bell is ever contradicted.** A place never changes home, and the only steps of the scale that change are ones no bell uses. That is checked for every bar.
-- **No tune sits right next to a bell.** Two notes as close as neighbouring piano keys, sounding together, are what people hear as "out of tune". Of all the notes in all the tunes, five do it, and each is an eighth note in passing. To get there some tunes moved, the whistle on the way up went an octave higher, and outside the title and the first fight some of the bells got other notes. They still climb from home to home.
+- **No tune sits right next to a bell.** Two notes as close as neighbouring piano keys, sounding together, are what people hear as "out of tune". Of all the notes in all the tunes, five do it, and each is an eighth note in passing. To get there some tunes moved, the whistle on the way up went an octave higher, and outside the title and the first fight some of the bells got other notes. On the walk home they climb, from home to home; everywhere else they say the theme, in those same notes.
 - When you ring a bell, whoever has the tune leans back for a moment.
 - What the band does about you, it does on the beat. If he loses a bar of health, it breaks off, fills, and comes back in the second half of the form.
 - The title, the walk home and the last eight notes keep their key and speed, and the title and the last eight notes their tune.

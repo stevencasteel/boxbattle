@@ -4,9 +4,10 @@
  * He counts in his points: five of them is 5/4, seven is 7/8, eleven is 11/8. When he is a square again
  * the music is in four, in one plain key, for the first and only time.
  *
- * You have the bells, and nothing else you can strike has a note in it. Whichever order you ring them in
- * they go up, each higher than the last, from home to home two octaves above: so you can hear how far
- * there is to go, and the last one always sounds like the last one.
+ * You have the bells. Whichever order you ring them in, they say the theme, the way that place has it, and a bell
+ * keeps the note it was given. Whatever else you do is a piece of the same thing: being hurt is the beginning of it
+ * falling over, being mended is its first two notes, and every blow that tells is the next one. It never comes to
+ * rest. On the walk home the bells only climb, and then it is finished.
  *
  * The band has the tune: eight notes, four and then nearly the same four again. It has to wait for you to
  * let it in, which is when his shield is down. Until then you get the bones of it: the one note each bar
@@ -787,5 +788,32 @@ export const SCORE = {
 /** A place, by its music. */
 export type Mood = keyof typeof SCORE;
 
-/** The step of the mode that the `k`th bell of `n` rings in that place. The first is always home, and so is the last. */
+/**
+ * What you say in each place, with bells and with everything else you do: its own turn of the theme, by hand, out of
+ * notes that nothing there contradicts. Four that ask, and four that ask again. Wherever it is cut short it stops
+ * somewhere other than home, because that is kept for the walk home.
+ */
+const SAID = {
+  title: THEME,
+  one: THEME,
+  up: [4, 7, 11, 8, 4, 7, 11, 4],
+  two: [11, 7, 3, 4, 11, 7, 1, 4],
+  twoB: [11, 7, 3, 4, 11, 7, 2, 3],
+  right: [4, 7, 8, 4, 2, 7, 11, 8],
+  three: [10, 11, 7, 4, 7, 10, 3, 4],
+  threeB: [10, 11, 7, 4, 7, 10, 2, 3],
+  threeC: [10, 7, 14, 11, 7, 4, 10, 11],
+  down: [14, 11, 8, 5, 11, 8, 4, 5],
+  home: THEME,
+} as const satisfies Record<Mood, readonly number[]>;
+
+/** Note `k` of that, cut to `n`: how it begins, and how it ends. With more than eight, the end of the first half leads in. */
+export function phrase(m: Mood, k: number, n: number): number {
+  const said = SAID[m];
+  if (n === 5) return said[k < 4 ? k : 6];
+  if (n > 8) return said[k < n - 8 ? k + 12 - n : k + 8 - n];
+  return said[k < 4 ? k : Math.max(4, k + 8 - n)];
+}
+
+/** The step of the mode that the `k`th bell of `n` rings on the walk home, where they only go up: from home to home. */
 export const climb = (m: Mood, k: number, n: number): number => SCORE[m].climb[n < 2 ? 7 : Math.round((7 * Math.min(k, n - 1)) / (n - 1))];

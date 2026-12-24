@@ -1,6 +1,6 @@
 /** The player: what they do with their feet, what they strike, and what happens to them. */
 import { band } from "../band";
-import { CHORDS, RHYTHM, chordPitch, hz } from "../harmony";
+import { CHORDS, LEAD, RHYTHM, pitch } from "../harmony";
 import { card, drum, edge, wood } from "../instruments/percussion";
 import { chug, pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
@@ -74,16 +74,16 @@ export const player = {
       drum(s, { freq: s.chord(CHORDS), level: 0.42, decay: 0.18 });
     } else if (on === "shield") {
       // Glass in the way: shorter, and with a dry chink to it. Only bells ring.
-      chug(s, { low: CHORDS, notes: [0, 2], level: 0.4, ring: 0.06, touch: "harp" });
+      chug(s, { low: CHORDS, notes: [0], level: 0.4, ring: 0.06, touch: "harp" });
       hiss(s, { freq: 3200, q: 1.2, level: 0.22, attack: 0.001, decay: 0.03 });
       drum(s, { freq: s.chord(CHORDS), level: 0.3, decay: 0.1 });
     } else if (on === "steel") {
-      chug(s, { low: RHYTHM, notes: [0, 2], level: 0.38, ring: 0.09, touch: "harp" });
+      chug(s, { low: RHYTHM, notes: [0], level: 0.38, ring: 0.09, touch: "harp" });
       // Scraped, not rung.
       hiss(s, { freq: 2400, to: 1700, q: 2, level: 0.6, attack: 0.001, decay: 0.07 });
     } else {
       const big = on === "mote";
-      chug(s, { low: RHYTHM, notes: [0, 2], level: big ? 0.38 : 0.33, ring: 0.08, touch: "harp" });
+      chug(s, { low: RHYTHM, notes: [0], level: big ? 0.38 : 0.33, ring: 0.08, touch: "harp" });
       wood(s, { freq: s.chord(RHYTHM + (big ? 0 : 12), big ? 0 : 1), level: big ? 0.42 : 0.3, decay: 0.2 });
     }
   }),
@@ -92,13 +92,19 @@ export const player = {
   hurt: effect(
     (s) => {
       s.mixer.makeWay();
-      const root = chordPitch(s.bar, RHYTHM, 0);
-      // Not the one note that is being kept back, all the same.
-      const third = s.mode.root + 4;
-      [0, 1, 6].forEach((d, i) =>
-        pluck(s, { midi: root - 12 + d + +((root + d - third) % 12 === 0), at: i * 0.012, level: 0.24, ring: 0.2, send: 0.3, bend: 0.985 })
+      // The way the theme begins, falling over backwards.
+      const fall = [0, 1, 2].map((k) => band.theme(k)).sort((a, b) => b - a);
+      fall.forEach((step, i) =>
+        pluck(s, {
+          midi: pitch(s.mode, LEAD, step) - 12,
+          at: i * 0.075,
+          level: 0.34 - i * 0.03,
+          ring: 0.16 + i * 0.14,
+          send: 0.3,
+          bend: i === 2 ? 0.975 : 1,
+        })
       );
-      drum(s, { freq: hz(root - 13), level: 0.6, decay: 0.3 });
+      drum(s, { freq: s.chord(CHORDS) / 2, level: 0.6, decay: 0.3 });
       hiss(s, { filter: "lowpass", freq: 1500, to: 220, q: 0.7, level: 0.5, attack: 0.001, decay: 0.16 });
     },
     () => band.hush(0.15, 0.9)
@@ -112,7 +118,7 @@ export const player = {
 
   /** An edge back: two knocks, going up. */
   heal: effect((s) => {
-    wood(s, { freq: s.degree(4, 1), at: 0.32, level: 0.34, decay: 0.11 });
-    wood(s, { freq: s.degree(7, 1), at: 0.42, level: 0.4, decay: 0.14 });
+    wood(s, { freq: s.degree(band.theme(0), 1), at: 0.32, level: 0.34, decay: 0.11 });
+    wood(s, { freq: s.degree(band.theme(1), 1), at: 0.42, level: 0.4, decay: 0.14 });
   }),
 };

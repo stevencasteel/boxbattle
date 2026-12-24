@@ -13,7 +13,7 @@ Don't change these without asking.
 - **The ending** stays exactly as it is: the words, the timing, the sizes and the small red square. So does _Once more, then?_
 - **The colours** stay. Green is you, bone is safe, amber is about to hurt, red and pointed hurts. Don't use them for anything else.
 - **No instructions**, in words or in signs. If something isn't obvious, change the thing itself.
-- **A bell never changes its note.** Ringing them always climbs.
+- **A bell never changes its note.** Ringing them says the theme of the place, and it doesn't come to rest before the walk home.
 - **No sprays of bullets.** Every attack is one big move that you can bounce on.
 - **No clutter, and nothing that looks like clean vector art.** It is all cut paper, printed by hand.
 - **When unsure, make it easier.** The bots don't learn and don't get frustrated. If a person says it is too hard, it is.

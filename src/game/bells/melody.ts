@@ -121,8 +121,8 @@ export class Melody {
   }
 
   /**
-   * Bells are the only things with notes in them. A new one is the next note up, and that is its note from
-   * then on, however often you come back to it. One with several strikes in it goes up at each, and keeps the last.
+   * Bells are what the tune is in. A new one is the next note of it, and that is its note from
+   * then on, however often you come back to it. One with several strikes in it goes on at each, and keeps the last.
    */
   sound(b: Bell | undefined, lit: boolean, give: number, x: number): void {
     if (!lit && !b) return;

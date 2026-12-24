@@ -42,7 +42,7 @@ export const bells = {
   ring: effect(
     (s, k: number, n: number, x: number, fresh: boolean, give: number) => {
       const m = s.mode;
-      const step = band.climb(k, n);
+      const step = band.bell(k, n);
       const midi = pitch(m, LEAD, step);
       const f = hz(midi);
       s.from(x);
@@ -61,9 +61,9 @@ export const bells = {
       pluck(s, { midi, level: 0.34, ring: last ? 1.5 : 0.65, touch: "harp", keep: true, out: string });
       toll(s, f, 0.12, last ? 1.4 : 0.55, body);
       if (!last) return;
-      // Home again. It has its octave under it, and it runs on up off the top.
+      // It has its octave under it, and the theme beginning again off the top.
       pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.27, ring: 1.6, touch: "harp", keep: true, out: string });
-      [4, 7].forEach((d, i) => toll(s, hz(pitch(m, LEAD, step + d)), 0.045 - i * 0.012, 0.5, body, 0.07 + i * 0.075));
+      [0, 1].forEach((d, i) => toll(s, hz(pitch(m, LEAD, band.theme(d) + 7)), 0.045 - i * 0.012, 0.5, body, 0.07 + i * 0.075));
     },
     () => band.leanBack()
   ),
@@ -98,7 +98,7 @@ export const bells = {
 
   /** The scene showing you which order: bell `k` of `n`, played softly by itself. */
   preview: effect((s, k: number, n: number, x: number) => {
-    const f = pitch(s.mode, LEAD, band.climb(k, n));
+    const f = pitch(s.mode, LEAD, band.bell(k, n));
     pluck(s, { midi: f, level: 0.2, ring: 0.9, send: 0.4, touch: "harp" });
     const out = s.at(x);
     out.connect(s.mixer.fader(0.5, s.hall));
@@ -139,25 +139,27 @@ export const bells = {
     tone(s, { freq: s.degree(18, 1), at: 0.09, dur: 0.22, level: 0.03, attack: 0.004, decay: 0.2 });
   }),
 
-  /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out. Always one lower than the last. */
+  /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out: the tune, taken back a note at a time. */
   fallSilent: effect((s, k: number, n: number) => {
-    tone(s, { freq: hz(pitch(s.mode, LEAD, band.climb(k, n))), dur: 0.14, level: 0.085, attack: 0.003, decay: 0.13 });
+    tone(s, { freq: hz(pitch(s.mode, LEAD, band.bell(k, n))), dur: 0.14, level: 0.085, attack: 0.003, decay: 0.13 });
     hiss(s, { freq: 1500, q: 2, level: 0.08, attack: 0.001, decay: 0.03 });
   }),
 
-  /** `k` bells, and you came down, and they have all to be rung again: two damped steps from wherever it had got to. */
+  /** `k` bells, and you came down, and they have all to be rung again: two damped notes, back the way it came. */
   allLost: effect((s, k: number, n: number) => {
     if (k < 2) return;
-    const from = band.climb(k - 1, n);
-    const m = s.mode;
-    pluck(s, { midi: pitch(m, LEAD, from - 2), level: 0.24, ring: 0.05 });
-    pluck(s, { midi: pitch(m, LEAD, from - 4), at: 0.09, level: 0.24, ring: 0.05 });
+    const from = band.bell(k - 1, n);
+    const back = band.homeward ? [from - 2, from - 4] : [band.bell(k - 2, n), band.bell(Math.max(0, k - 3), n)];
+    back.forEach((d, i) => pluck(s, { midi: pitch(s.mode, LEAD, d), at: i * 0.09, level: 0.24, ring: 0.05 }));
   }),
 
-  /** What was shut is open: the same thing, in passing. */
+  /** What was shut is open: the theme begins, in passing. */
   open: effect((s) => {
     const m = s.mode;
-    [4, 8, 9, 13, 15].forEach((d, i) => pluck(s, { midi: pitch(m, 52, d), at: i * 0.02, level: 0.3, ring: 1.2, send: 0.5 }));
+    const run = band.homeward ? [4, 8, 9, 13, 15] : [0, 1, 2, 3].map((k) => band.theme(k));
+    run.forEach((d, i) =>
+      pluck(s, { midi: pitch(m, band.homeward ? 52 : LEAD, d), at: i * (band.homeward ? 0.02 : 0.045), level: 0.3, ring: 1.2, send: 0.5 })
+    );
     hiss(s, { filter: "highpass", freq: 6000, q: 0.5, level: 0.06, attack: 0.004, decay: 0.4 });
   }),
 

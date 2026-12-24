@@ -9,7 +9,7 @@ import { letGo } from "./instruments/cue";
 import type { Mixer } from "./mixer";
 import { play, type Step } from "./arrangement";
 import { barLength, cycleLength, type Section, type Zone } from "./notation";
-import { SCORE, climb, type Mood } from "./score";
+import { SCORE, climb, phrase, type Mood } from "./score";
 
 export class Band {
   private mixer: Mixer | null = null;
@@ -142,9 +142,24 @@ export class Band {
     return this.bars[0].bar;
   }
 
-  /** Which step of the mode bell `k` of `n` is, in this place. */
+  /** Which step of the mode bell `k` of `n` is, in this place: a note of the theme, or on the walk home the next one up. */
+  bell(k: number, n: number): number {
+    return this.homeward ? climb(this.mood, k, n) : phrase(this.mood, k, n);
+  }
+
+  /** Always the next one up. For what comes after the last fight. */
   climb(k: number, n: number): number {
     return climb(this.mood, k, n);
+  }
+
+  /** Note `k` of the theme as this place has it, round and round. */
+  theme(k: number): number {
+    return phrase(this.mood, k % 8, 8);
+  }
+
+  /** The walk home, which sounds as it always did. */
+  get homeward(): boolean {
+    return this.mood === "home";
   }
 
   /** You rang a bell. Whoever has the tune leans back for it. */
@@ -182,7 +197,7 @@ export class Band {
 
   // --- keeping time --------------------------------------------------------------------------------------
 
-  private get sixteenth(): number {
+  get sixteenth(): number {
     return 60 / SCORE[this.mood].bpm / 4;
   }
 

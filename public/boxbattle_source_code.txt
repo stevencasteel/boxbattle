@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/24/2026, 6:47:39 PM
+ [SYSTEM] Generated: 12/24/2026, 7:25:25 PM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -706,7 +706,7 @@ Don't change these without asking.
 - **The ending** stays exactly as it is: the words, the timing, the sizes and the small red square. So does _Once more, then?_
 - **The colours** stay. Green is you, bone is safe, amber is about to hurt, red and pointed hurts. Don't use them for anything else.
 - **No instructions**, in words or in signs. If something isn't obvious, change the thing itself.
-- **A bell never changes its note.** Ringing them always climbs.
+- **A bell never changes its note.** Ringing them says the theme of the place, and it doesn't come to rest before the walk home.
 - **No sprays of bullets.** Every attack is one big move that you can bounce on.
 - **No clutter, and nothing that looks like clean vector art.** It is all cut paper, printed by hand.
 - **When unsure, make it easier.** The bots don't learn and don't get frustrated. If a person says it is too hard, it is.
@@ -783,7 +783,7 @@ Touch controls appear on phones. Every key can be changed in Options.
 
 - **Every strike gives back your jump and your dash.** Hit something and you can keep going up.
 - **Strike downward to bounce**: off the king, his court, his shots, the bells, even the spikes.
-- **Bells break his shield.** Each one is the next note up, lights a shape in the scene behind you, and takes a plate off him. The bright ones are the ones you still need. After the first fight they fall quiet if you stand about, so stay in the air. Some swing, some wear hats, some have somebody sitting on them, and some want playing in order: any of them will still hold you up.
+- **Bells break his shield.** Each one is the next note of the tune, lights a shape in the scene behind you, and takes a plate off him. The bright ones are the ones you still need. After the first fight they fall quiet if you stand about, so stay in the air. Some swing, some wear hats, some have somebody sitting on them, and some want playing in order: any of them will still hold you up.
 - **Then hit him.** You have a few seconds before it grows back, and it hurts him twice as much from the air.
 - **His court were squares once.** Strike them and they unfold, and are on your side.
 - **Between fights there are roads**: thorns, saws, shears, bowstrings that fling you, pages that turn, floors that break, and doors and ledges that open to bells too. Miss, and you are back on the last ledge, no worse off. Miss twice, and it shows you the way.
@@ -1012,7 +1012,7 @@ protocol based on scope:
 
 ## One idea
 
-Every bell you ring is the next note up. Touch the floor and the music stops.
+Every bell you ring is the next note of the tune. Touch the floor and the music stops.
 
 Everything in the game is there because it serves that sentence. If something new doesn't, it shouldn't go in.
 
@@ -1333,9 +1333,11 @@ It is a small math rock band, two tapped guitars, a bass and drums, that has bee
 
 **He counts it in.** Five points is 5/4, seven is 7/8, eleven is 11/8. When he is a square again it is in four, for the first and only time.
 
-**You have the bells.** Ring them in whatever order you like: each is higher than the last, from home to home two octaves above. Each is one warm, short note, a soft string and a round tone, and it lets go of the one before, so that what you hear is your tune and not a heap of notes. Only the last has its octave under it and two more running up off the top, so the last one always sounds like the last one. A bell you have rung already says its own note again, small and dry. When one falls quiet you hear it go. For a while every bell had two strings, a glass mallet and a jingle of its own, and with a strike every second it was one long shimmer on top of everything else.
+**You have the bells.** Ring them in whatever order you like: they say the theme, as that place has it, and a bell keeps the note it was given. Each is one warm, short note, a soft string and a round tone, and it lets go of the one before, so that what you hear is your tune and not a heap of notes. Only the last has its octave under it and the theme beginning again off the top, so the last one always sounds like the last one. A bell you have rung already says its own note again, small and dry. When one falls quiet you hear it go. For a while every bell had two strings, a glass mallet and a jingle of its own, and with a strike every second it was one long shimmer on top of everything else. And until then they only climbed, a scale from home to home, which was in tune with everything and part of none of it: you heard the ladder and not the music.
 
-**Everything else you strike is the rhythm section.** Each begins with the same small bright tick, because it is always your stroke, and then says what it was: stopped strings and a drum for him, a dry chink on top if his shield is up, a wooden bar for his court, a scrape for a saw. They are in tune with whatever chord the band is on, and they never climb, so they sit in the music and don't sound like getting anywhere. For one version they had no pitch in them at all, and were fifteen decibels under the bells with nothing above 200 Hz: correct, and miserable to listen to.
+**It is all one tune.** The bells say the theme, being hurt is the beginning of it falling over and going flat, being mended is its first two notes, a shield going is the first four in a rush and the rest in the glass, every blow that tells is the next note, and when he is beaten it rings out over the chord. It asks and never gets an answer: nowhere does it come to rest, until the walk home, where the bells climb, and the last eight notes finish it. The phrases are `SAID` in `score.ts`, written by hand; `npm run qa:scales` checks them.
+
+**Everything else you strike is the rhythm section.** Each begins with the same small bright tick, because it is always your stroke, and then says what it was: stopped strings and a drum for him, a dry chink on top if his shield is up, a wooden bar for his court, a scrape for a saw. They are in tune with whatever chord the band is on, and there is no tune in them, so they sit in the music and don't sound like getting anywhere. For one version they had no pitch in them at all, and were fifteen decibels under the bells with nothing above 200 Hz: correct, and miserable to listen to.
 
 **Only bells ring.** Small high things that aren't bells are paper, wood and thud, not notes. Feet, air, folding and the little ones go on a fader of their own (`mixer.small`), which drops for a moment when something has to be heard: his warnings, a blow landing, being hurt, a bell, his shield breaking. What one thing can do many times a second (a saw, creases, pages, the little square on a falling floor) has a least time between two of them.
 
@@ -1652,7 +1654,7 @@ More than [a hundred voices tracked one over another](https://en.wikipedia.org/w
 ## The rules it keeps
 
 - **No bell is ever contradicted.** A place never changes home, and the only steps of the scale that change are ones no bell uses. That is checked for every bar.
-- **No tune sits right next to a bell.** Two notes as close as neighbouring piano keys, sounding together, are what people hear as "out of tune". Of all the notes in all the tunes, five do it, and each is an eighth note in passing. To get there some tunes moved, the whistle on the way up went an octave higher, and outside the title and the first fight some of the bells got other notes. They still climb from home to home.
+- **No tune sits right next to a bell.** Two notes as close as neighbouring piano keys, sounding together, are what people hear as "out of tune". Of all the notes in all the tunes, five do it, and each is an eighth note in passing. To get there some tunes moved, the whistle on the way up went an octave higher, and outside the title and the first fight some of the bells got other notes. On the walk home they climb, from home to home; everywhere else they say the theme, in those same notes.
 - When you ring a bell, whoever has the tune leans back for a moment.
 - What the band does about you, it does on the beat. If he loses a bar of health, it breaks off, fills, and comes back in the second half of the form.
 - The title, the walk home and the last eight notes keep their key and speed, and the title and the last eight notes their tune.
@@ -2659,16 +2661,17 @@ window.hand = ({ side, leg, route, tries = 60, skill = "first", seed = 1, limit 
 ────────────────────────────────────────────────────
 /** What listen.mjs and scales.mjs need of the game: its sound, and enough of the score to know which note is which. */
 import { LEAD, hz, pitch } from "@/audio/harmony";
-import { SCORE, climb, type Mood } from "@/audio/score";
+import { SCORE, climb, phrase, type Mood } from "@/audio/score";
 
 export { audio } from "@/audio/audio";
 export { choirOf } from "@/audio/instruments/choir";
 export { stringOf } from "@/audio/instruments/strings";
 export { openMixer } from "@/audio/mixer";
-export { LEAD, SCORE, climb, pitch };
+export { LEAD, SCORE, climb, phrase, pitch };
 
 /** What bell `k` of `n` sounds like there, in hertz. */
-export const bellAt = (mood: Mood, k: number, n: number): number => hz(pitch(SCORE[mood].form[0].bars[0].mode, LEAD, climb(mood, k, n)));
+export const bellAt = (mood: Mood, k: number, n: number): number =>
+  hz(pitch(SCORE[mood].form[0].bars[0].mode, LEAD, (mood === "home" ? climb : phrase)(mood, k, n)));
 
 
 
@@ -20963,7 +20966,7 @@ function drums({ section, step, hole, fill, zone, s, n, len, bar, next, six, hig
  * Everything you hear is made here, as it is needed. This is the only file of it the rest of the game knows:
  * it switches the sound on and off, and has the band and every effect on it, by who makes them.
  *
- *   The player has the bells: each is the next note up, one short note. Everything else they strike
+ *   The player has the bells: each is the next note of the theme, and short. Everything else they strike
  *   is a muted string and a drum, on the root of whatever chord the band is on: in tune, and going nowhere.
  *   Every stroke starts with the same small tick, whatever it lands on, so that it is always their stroke.
  */
@@ -21077,7 +21080,7 @@ import { letGo } from "./instruments/cue";
 import type { Mixer } from "./mixer";
 import { play, type Step } from "./arrangement";
 import { barLength, cycleLength, type Section, type Zone } from "./notation";
-import { SCORE, climb, type Mood } from "./score";
+import { SCORE, climb, phrase, type Mood } from "./score";
 
 export class Band {
   private mixer: Mixer | null = null;
@@ -21210,9 +21213,24 @@ export class Band {
     return this.bars[0].bar;
   }
 
-  /** Which step of the mode bell `k` of `n` is, in this place. */
+  /** Which step of the mode bell `k` of `n` is, in this place: a note of the theme, or on the walk home the next one up. */
+  bell(k: number, n: number): number {
+    return this.homeward ? climb(this.mood, k, n) : phrase(this.mood, k, n);
+  }
+
+  /** Always the next one up. For what comes after the last fight. */
   climb(k: number, n: number): number {
     return climb(this.mood, k, n);
+  }
+
+  /** Note `k` of the theme as this place has it, round and round. */
+  theme(k: number): number {
+    return phrase(this.mood, k % 8, 8);
+  }
+
+  /** The walk home, which sounds as it always did. */
+  get homeward(): boolean {
+    return this.mood === "home";
   }
 
   /** You rang a bell. Whoever has the tune leans back for it. */
@@ -21250,7 +21268,7 @@ export class Band {
 
   // --- keeping time --------------------------------------------------------------------------------------
 
-  private get sixteenth(): number {
+  get sixteenth(): number {
     return 60 / SCORE[this.mood].bpm / 4;
   }
 
@@ -21424,7 +21442,7 @@ export const bells = {
   ring: effect(
     (s, k: number, n: number, x: number, fresh: boolean, give: number) => {
       const m = s.mode;
-      const step = band.climb(k, n);
+      const step = band.bell(k, n);
       const midi = pitch(m, LEAD, step);
       const f = hz(midi);
       s.from(x);
@@ -21443,9 +21461,9 @@ export const bells = {
       pluck(s, { midi, level: 0.34, ring: last ? 1.5 : 0.65, touch: "harp", keep: true, out: string });
       toll(s, f, 0.12, last ? 1.4 : 0.55, body);
       if (!last) return;
-      // Home again. It has its octave under it, and it runs on up off the top.
+      // It has its octave under it, and the theme beginning again off the top.
       pluck(s, { midi: pitch(m, LEAD, step - 7), level: 0.27, ring: 1.6, touch: "harp", keep: true, out: string });
-      [4, 7].forEach((d, i) => toll(s, hz(pitch(m, LEAD, step + d)), 0.045 - i * 0.012, 0.5, body, 0.07 + i * 0.075));
+      [0, 1].forEach((d, i) => toll(s, hz(pitch(m, LEAD, band.theme(d) + 7)), 0.045 - i * 0.012, 0.5, body, 0.07 + i * 0.075));
     },
     () => band.leanBack()
   ),
@@ -21480,7 +21498,7 @@ export const bells = {
 
   /** The scene showing you which order: bell `k` of `n`, played softly by itself. */
   preview: effect((s, k: number, n: number, x: number) => {
-    const f = pitch(s.mode, LEAD, band.climb(k, n));
+    const f = pitch(s.mode, LEAD, band.bell(k, n));
     pluck(s, { midi: f, level: 0.2, ring: 0.9, send: 0.4, touch: "harp" });
     const out = s.at(x);
     out.connect(s.mixer.fader(0.5, s.hall));
@@ -21521,25 +21539,27 @@ export const bells = {
     tone(s, { freq: s.degree(18, 1), at: 0.09, dur: 0.22, level: 0.03, attack: 0.004, decay: 0.2 });
   }),
 
-  /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out. Always one lower than the last. */
+  /** The `k`th bell of `n`, falling quiet; or a piece of the clock going out: the tune, taken back a note at a time. */
   fallSilent: effect((s, k: number, n: number) => {
-    tone(s, { freq: hz(pitch(s.mode, LEAD, band.climb(k, n))), dur: 0.14, level: 0.085, attack: 0.003, decay: 0.13 });
+    tone(s, { freq: hz(pitch(s.mode, LEAD, band.bell(k, n))), dur: 0.14, level: 0.085, attack: 0.003, decay: 0.13 });
     hiss(s, { freq: 1500, q: 2, level: 0.08, attack: 0.001, decay: 0.03 });
   }),
 
-  /** `k` bells, and you came down, and they have all to be rung again: two damped steps from wherever it had got to. */
+  /** `k` bells, and you came down, and they have all to be rung again: two damped notes, back the way it came. */
   allLost: effect((s, k: number, n: number) => {
     if (k < 2) return;
-    const from = band.climb(k - 1, n);
-    const m = s.mode;
-    pluck(s, { midi: pitch(m, LEAD, from - 2), level: 0.24, ring: 0.05 });
-    pluck(s, { midi: pitch(m, LEAD, from - 4), at: 0.09, level: 0.24, ring: 0.05 });
+    const from = band.bell(k - 1, n);
+    const back = band.homeward ? [from - 2, from - 4] : [band.bell(k - 2, n), band.bell(Math.max(0, k - 3), n)];
+    back.forEach((d, i) => pluck(s, { midi: pitch(s.mode, LEAD, d), at: i * 0.09, level: 0.24, ring: 0.05 }));
   }),
 
-  /** What was shut is open: the same thing, in passing. */
+  /** What was shut is open: the theme begins, in passing. */
   open: effect((s) => {
     const m = s.mode;
-    [4, 8, 9, 13, 15].forEach((d, i) => pluck(s, { midi: pitch(m, 52, d), at: i * 0.02, level: 0.3, ring: 1.2, send: 0.5 }));
+    const run = band.homeward ? [4, 8, 9, 13, 15] : [0, 1, 2, 3].map((k) => band.theme(k));
+    run.forEach((d, i) =>
+      pluck(s, { midi: pitch(m, band.homeward ? 52 : LEAD, d), at: i * (band.homeward ? 0.02 : 0.045), level: 0.3, ring: 1.2, send: 0.5 })
+    );
     hiss(s, { filter: "highpass", freq: 6000, q: 0.5, level: 0.06, attack: 0.004, decay: 0.4 });
   }),
 
@@ -21704,6 +21724,9 @@ const slam = single((s) => {
   hiss(s, { filter: "lowpass", freq: 900, to: 120, q: 0.6, level: 0.55, attack: 0.001, decay: 0.32 });
 });
 
+/** How far through the theme your blows have got. */
+export const blows = { n: 0 };
+
 export const king = {
   /** A warning always sounds before anything that can hurt: one low organ breath. */
   warn: effect((s, d: number) => {
@@ -21841,14 +21864,13 @@ export const king = {
   wound: effect((s, deep: boolean) => {
     s.mixer.makeWay();
     edge(s, { level: 0.38 });
-    chug(s, {
-      low: CHORDS,
-      notes: deep ? [0, 1, 2, 4] : [0, 1, 2],
-      level: deep ? 0.36 : 0.32,
-      ring: deep ? 0.42 : 0.24,
-      send: 0.2,
-      touch: "harp",
-    });
+    chug(s, { low: CHORDS, notes: [0, 1], level: deep ? 0.36 : 0.3, ring: deep ? 0.3 : 0.18, send: 0.15, touch: "harp" });
+    // Every blow is the next note of the theme, unless the chord has something against it.
+    let midi = pitch(s.mode, LEAD, band.theme(blows.n++));
+    const chord = [0, 1, 2, 4].map((k) => chordPitch(s.bar, CHORDS, k));
+    if (chord.some((c) => [1, 11].includes((((c - midi) % 12) + 12) % 12)))
+      midi = chord.map((c) => c + 12 * Math.round((midi - c) / 12)).sort((a, b) => Math.abs(a - midi) - Math.abs(b - midi))[0];
+    pluck(s, { midi, level: deep ? 0.42 : 0.3, ring: deep ? 0.5 : 0.3, send: 0.25, touch: "harp" });
     drum(s, { freq: s.chord(BASS + 5), level: deep ? 0.48 : 0.44, decay: deep ? 0.3 : 0.2 });
     hiss(s, { freq: 900, to: 380, q: 0.8, level: deep ? 0.5 : 0.36, attack: 0.001, decay: 0.09 });
   }),
@@ -21881,10 +21903,14 @@ export const king = {
    * it stop dead: a picture and a tune that stop together feel like something has broken.
    */
   beaten: effect(
-    (s, _last: boolean) => {
+    (s, last: boolean) => {
       const m = s.mode;
       [0, 4, 8, 9, 13, 16, 18].forEach((d, i) => pluck(s, { midi: pitch(m, 40, d), at: i * 0.014, level: 0.4, ring: 1.8, send: 0.6 }));
-      [14, 18, 20].forEach((d, i) => mallet(s, { freq: hz(pitch(m, LEAD, d)), at: 0.14 + i * 0.09, level: 0.07, decay: 1.6, send: 0.8 }));
+      // The theme goes on by itself over the top of it. Not the last time: that is somebody else's to finish.
+      const over = last ? [14, 18, 20] : [0, 1, 2, 3].map((k) => band.theme(k) + 7);
+      over.forEach((d, i) =>
+        mallet(s, { freq: hz(pitch(m, LEAD, d)), at: 0.14 + i * (last ? 0.09 : band.sixteenth * 3), level: 0.07, decay: 1.6, send: 0.8 })
+      );
       // And under it, while he listens, the floor moves and the chord doesn't.
       [4, 8, 9, 13].forEach((d) => sing(s, { midi: pitch(m, LEAD, d), at: 0.1, level: 0.045, dur: 1.9, swell: 0.7 }));
       pluck(s, { midi: pitch(m, BASS, 5), at: 0.95, level: 0.5, ring: 1.3, send: 0.4, out: s.out });
@@ -22205,7 +22231,7 @@ export const paper = {
 ────────────────────────────────────────────────────
 /** The player: what they do with their feet, what they strike, and what happens to them. */
 import { band } from "../band";
-import { CHORDS, RHYTHM, chordPitch, hz } from "../harmony";
+import { CHORDS, LEAD, RHYTHM, pitch } from "../harmony";
 import { card, drum, edge, wood } from "../instruments/percussion";
 import { chug, pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
@@ -22279,16 +22305,16 @@ export const player = {
       drum(s, { freq: s.chord(CHORDS), level: 0.42, decay: 0.18 });
     } else if (on === "shield") {
       // Glass in the way: shorter, and with a dry chink to it. Only bells ring.
-      chug(s, { low: CHORDS, notes: [0, 2], level: 0.4, ring: 0.06, touch: "harp" });
+      chug(s, { low: CHORDS, notes: [0], level: 0.4, ring: 0.06, touch: "harp" });
       hiss(s, { freq: 3200, q: 1.2, level: 0.22, attack: 0.001, decay: 0.03 });
       drum(s, { freq: s.chord(CHORDS), level: 0.3, decay: 0.1 });
     } else if (on === "steel") {
-      chug(s, { low: RHYTHM, notes: [0, 2], level: 0.38, ring: 0.09, touch: "harp" });
+      chug(s, { low: RHYTHM, notes: [0], level: 0.38, ring: 0.09, touch: "harp" });
       // Scraped, not rung.
       hiss(s, { freq: 2400, to: 1700, q: 2, level: 0.6, attack: 0.001, decay: 0.07 });
     } else {
       const big = on === "mote";
-      chug(s, { low: RHYTHM, notes: [0, 2], level: big ? 0.38 : 0.33, ring: 0.08, touch: "harp" });
+      chug(s, { low: RHYTHM, notes: [0], level: big ? 0.38 : 0.33, ring: 0.08, touch: "harp" });
       wood(s, { freq: s.chord(RHYTHM + (big ? 0 : 12), big ? 0 : 1), level: big ? 0.42 : 0.3, decay: 0.2 });
     }
   }),
@@ -22297,13 +22323,19 @@ export const player = {
   hurt: effect(
     (s) => {
       s.mixer.makeWay();
-      const root = chordPitch(s.bar, RHYTHM, 0);
-      // Not the one note that is being kept back, all the same.
-      const third = s.mode.root + 4;
-      [0, 1, 6].forEach((d, i) =>
-        pluck(s, { midi: root - 12 + d + +((root + d - third) % 12 === 0), at: i * 0.012, level: 0.24, ring: 0.2, send: 0.3, bend: 0.985 })
+      // The way the theme begins, falling over backwards.
+      const fall = [0, 1, 2].map((k) => band.theme(k)).sort((a, b) => b - a);
+      fall.forEach((step, i) =>
+        pluck(s, {
+          midi: pitch(s.mode, LEAD, step) - 12,
+          at: i * 0.075,
+          level: 0.34 - i * 0.03,
+          ring: 0.16 + i * 0.14,
+          send: 0.3,
+          bend: i === 2 ? 0.975 : 1,
+        })
       );
-      drum(s, { freq: hz(root - 13), level: 0.6, decay: 0.3 });
+      drum(s, { freq: s.chord(CHORDS) / 2, level: 0.6, decay: 0.3 });
       hiss(s, { filter: "lowpass", freq: 1500, to: 220, q: 0.7, level: 0.5, attack: 0.001, decay: 0.16 });
     },
     () => band.hush(0.15, 0.9)
@@ -22317,8 +22349,8 @@ export const player = {
 
   /** An edge back: two knocks, going up. */
   heal: effect((s) => {
-    wood(s, { freq: s.degree(4, 1), at: 0.32, level: 0.34, decay: 0.11 });
-    wood(s, { freq: s.degree(7, 1), at: 0.42, level: 0.4, decay: 0.14 });
+    wood(s, { freq: s.degree(band.theme(0), 1), at: 0.32, level: 0.34, decay: 0.11 });
+    wood(s, { freq: s.degree(band.theme(1), 1), at: 0.42, level: 0.4, decay: 0.14 });
   }),
 };
 
@@ -22333,6 +22365,7 @@ import { makeRoom } from "../instruments/cue";
 import { mallet } from "../instruments/percussion";
 import { pluck } from "../instruments/strings";
 import { hiss, tone } from "../instruments/tones";
+import { blows } from "./king";
 import { effect } from "./sound";
 
 export const shield = {
@@ -22346,7 +22379,7 @@ export const shield = {
    * notice it when it stops. It comes up after the bell and trembles, because it is about to go.
    */
   answer: effect((s, k: number, n: number, x: number) => {
-    const step = band.climb(k, n);
+    const step = band.bell(k, n);
     const freq = hz(pitch(s.mode, LEAD, step)) * 2;
     s.from(x);
     for (const off of [0.997, 1.003]) tone(s, { freq: freq * off, at: 0.05, dur: 0.34, level: 0.011, attack: 0.1, decay: 0.24 });
@@ -22357,12 +22390,15 @@ export const shield = {
     (s) => {
       const m = s.mode;
       makeRoom(s.mixer, 18);
-      [0, 4, 7, 11, 16].forEach((d, i) => pluck(s, { midi: pitch(m, 40, d), at: i * 0.012, level: 0.36, ring: 1.5, send: 0.5 }));
-      // Glass, falling: a handful of bright pieces, none of them on the beat.
-      for (let i = 0; i < 5; i++)
+      blows.n = 0;
+      pluck(s, { midi: pitch(m, 40, 0), level: 0.4, ring: 1.5, send: 0.5 });
+      // The theme, all at once.
+      [0, 1, 2, 3].forEach((k, i) => pluck(s, { midi: pitch(m, LEAD, band.theme(k)), at: i * 0.045, level: 0.36, ring: 1.5, send: 0.5 }));
+      // Glass, falling: a handful of bright pieces, and they are the rest of the theme.
+      for (let i = 0; i < 4; i++)
         mallet(s, {
-          freq: s.degree(18 - i + (i % 3) * 2, 2),
-          at: 0.07 + i * 0.06 + Math.random() * 0.02,
+          freq: s.degree(band.theme(4 + i), 2),
+          at: 0.18 + i * band.sixteenth,
           level: 0.07,
           decay: 0.4,
           send: 0.6,
@@ -22377,14 +22413,14 @@ export const shield = {
   ),
 
   /**
-   * It closes round him again: down, and shut. If it cost him something (`spent`) the band breaks off too, and
+   * It closes round him again: the theme backwards, and shut. If it cost him something (`spent`) the band breaks off too, and
    * comes back somewhere else; and once he is down to his `last` it doesn't hold anything back.
    */
   close: effect<[n: number, spent: boolean, last: boolean]>(
     (s, n) => {
       hiss(s, { freq: 420, to: 3200, q: 1.4, level: 0.3, attack: 0.26, decay: 0.08 });
-      for (let i = 0; i < Math.min(n, 11); i++)
-        mallet(s, { freq: s.degree(Math.min(n, 11) - i + 3, 1), at: i * 0.028, level: 0.06, decay: 0.2, send: 0.3 });
+      for (let i = 0; i < Math.min(n, 8); i++)
+        mallet(s, { freq: s.degree(band.theme(7 - i), 1), at: i * 0.028, level: 0.06, decay: 0.2, send: 0.3 });
       const at = 0.32;
       for (const m of [1, 1.5, 2.76])
         tone(s, { wave: "triangle", freq: 196 * m, at, dur: 0.5, level: 0.15 / m, attack: 0.001, decay: 0.42 });
@@ -23812,7 +23848,7 @@ export interface Zone {
   stuck?: number;
   /** The tune as it is written over the door: eight notes, in steps of the mode from the home note. */
   riff: readonly number[];
-  /** Your bells, in the same steps: always up, and always from home to home. */
+  /** The notes your bells may have, in the same steps, from home up to home. On the walk home, and only there, they are rung in this order. */
   climb: readonly number[];
   /** What is played, in order, and round again. */
   form: readonly Section[];
@@ -23848,9 +23884,10 @@ export function cycleLength(zone: Zone): number {
  * He counts in his points: five of them is 5/4, seven is 7/8, eleven is 11/8. When he is a square again
  * the music is in four, in one plain key, for the first and only time.
  *
- * You have the bells, and nothing else you can strike has a note in it. Whichever order you ring them in
- * they go up, each higher than the last, from home to home two octaves above: so you can hear how far
- * there is to go, and the last one always sounds like the last one.
+ * You have the bells. Whichever order you ring them in, they say the theme, the way that place has it, and a bell
+ * keeps the note it was given. Whatever else you do is a piece of the same thing: being hurt is the beginning of it
+ * falling over, being mended is its first two notes, and every blow that tells is the next one. It never comes to
+ * rest. On the walk home the bells only climb, and then it is finished.
  *
  * The band has the tune: eight notes, four and then nearly the same four again. It has to wait for you to
  * let it in, which is when his shield is down. Until then you get the bones of it: the one note each bar
@@ -24631,7 +24668,34 @@ export const SCORE = {
 /** A place, by its music. */
 export type Mood = keyof typeof SCORE;
 
-/** The step of the mode that the `k`th bell of `n` rings in that place. The first is always home, and so is the last. */
+/**
+ * What you say in each place, with bells and with everything else you do: its own turn of the theme, by hand, out of
+ * notes that nothing there contradicts. Four that ask, and four that ask again. Wherever it is cut short it stops
+ * somewhere other than home, because that is kept for the walk home.
+ */
+const SAID = {
+  title: THEME,
+  one: THEME,
+  up: [4, 7, 11, 8, 4, 7, 11, 4],
+  two: [11, 7, 3, 4, 11, 7, 1, 4],
+  twoB: [11, 7, 3, 4, 11, 7, 2, 3],
+  right: [4, 7, 8, 4, 2, 7, 11, 8],
+  three: [10, 11, 7, 4, 7, 10, 3, 4],
+  threeB: [10, 11, 7, 4, 7, 10, 2, 3],
+  threeC: [10, 7, 14, 11, 7, 4, 10, 11],
+  down: [14, 11, 8, 5, 11, 8, 4, 5],
+  home: THEME,
+} as const satisfies Record<Mood, readonly number[]>;
+
+/** Note `k` of that, cut to `n`: how it begins, and how it ends. With more than eight, the end of the first half leads in. */
+export function phrase(m: Mood, k: number, n: number): number {
+  const said = SAID[m];
+  if (n === 5) return said[k < 4 ? k : 6];
+  if (n > 8) return said[k < n - 8 ? k + 12 - n : k + 8 - n];
+  return said[k < 4 ? k : Math.max(4, k + 8 - n)];
+}
+
+/** The step of the mode that the `k`th bell of `n` rings on the walk home, where they only go up: from home to home. */
 export const climb = (m: Mood, k: number, n: number): number => SCORE[m].climb[n < 2 ? 7 : Math.round((7 * Math.min(k, n - 1)) / (n - 1))];
 
 
@@ -25504,8 +25568,8 @@ export class Melody {
   }
 
   /**
-   * Bells are the only things with notes in them. A new one is the next note up, and that is its note from
-   * then on, however often you come back to it. One with several strikes in it goes up at each, and keeps the last.
+   * Bells are what the tune is in. A new one is the next note of it, and that is its note from
+   * then on, however often you come back to it. One with several strikes in it goes on at each, and keeps the last.
    */
   sound(b: Bell | undefined, lit: boolean, give: number, x: number): void {
     if (!lit && !b) return;

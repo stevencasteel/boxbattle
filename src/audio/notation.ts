@@ -70,7 +70,7 @@ export interface Zone {
   stuck?: number;
   /** The tune as it is written over the door: eight notes, in steps of the mode from the home note. */
   riff: readonly number[];
-  /** Your bells, in the same steps: always up, and always from home to home. */
+  /** The notes your bells may have, in the same steps, from home up to home. On the walk home, and only there, they are rung in this order. */
   climb: readonly number[];
   /** What is played, in order, and round again. */
   form: readonly Section[];

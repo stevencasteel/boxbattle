@@ -22,7 +22,7 @@ Touch controls appear on phones. Every key can be changed in Options.
 
 - **Every strike gives back your jump and your dash.** Hit something and you can keep going up.
 - **Strike downward to bounce**: off the king, his court, his shots, the bells, even the spikes.
-- **Bells break his shield.** Each one is the next note up, lights a shape in the scene behind you, and takes a plate off him. The bright ones are the ones you still need. After the first fight they fall quiet if you stand about, so stay in the air. Some swing, some wear hats, some have somebody sitting on them, and some want playing in order: any of them will still hold you up.
+- **Bells break his shield.** Each one is the next note of the tune, lights a shape in the scene behind you, and takes a plate off him. The bright ones are the ones you still need. After the first fight they fall quiet if you stand about, so stay in the air. Some swing, some wear hats, some have somebody sitting on them, and some want playing in order: any of them will still hold you up.
 - **Then hit him.** You have a few seconds before it grows back, and it hurts him twice as much from the air.
 - **His court were squares once.** Strike them and they unfold, and are on your side.
 - **Between fights there are roads**: thorns, saws, shears, bowstrings that fling you, pages that turn, floors that break, and doors and ledges that open to bells too. Miss, and you are back on the last ledge, no worse off. Miss twice, and it shows you the way.
