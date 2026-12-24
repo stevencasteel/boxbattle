@@ -184,6 +184,7 @@ export function resume(g: Game, k: Kept): void {
       yield* shutters(g, true);
       yield* wait(0.1);
       const [scene, then] = restore(g, k);
+      g.input.carryOver();
       g.falls.shutter = 1;
       g.play(scene, open(g, then));
     })()

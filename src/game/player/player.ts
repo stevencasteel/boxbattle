@@ -193,8 +193,10 @@ export class Player extends Body {
   /** Running and falling, and anything you may ask for while you do. */
   private run(dt: number): void {
     const { input } = this.g;
-    const ax = this.wanted();
+    let ax = this.wanted();
     if (ax !== 0) this.face = ax;
+    // Still leaning on a key from before a fall, you go as far as the edge and no farther: you haven't seen it yet.
+    if (input.stale(ax) && this.ground && this.brink(ax)) ax = 0;
     const rate = (ax !== 0 ? P.accel : P.decel) * (this.blown > 0 ? 0.04 : this.recoil > 0 ? 0.15 : 1);
     if (!this.flung) this.vx += (ax * P.speed - this.vx) * Math.min(1, rate * dt);
     else if (ax * this.vx < P.speed) this.vx += ax * P.steer * dt;

@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/24/2026, 8:08:51 AM
+ [SYSTEM] Generated: 12/24/2026, 8:10:41 AM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -1247,7 +1247,7 @@ The twelve principles, as they are used here:
 - **Anticipation.** The king always draws away from where he is about to go. The player never does: input is answered on the same frame, so its preparation is replaced by follow-through.
 - **Follow-through and overlap.** Each of his points has its own two springs (length and bend), so they trail his movement, crumple on the side that was hit, and settle at different times.
 - **Eyes first.** Every character looks before it moves. The player's eyes lead its turns, look at the king when idle, squint into a swing and shut on a heavy landing. With time on its hands it looks round, at the next bell and over its shoulder, and always comes back to him.
-- **Acting.** It has no eyelids and no mouth, so what it feels is in the size and the cut of two black marks, and in how it stands: slits while he is talking, small and leaning away from what is coming, slanted in when it means it and out on its last edge, large for a bell close by, and two arches when a shield goes. It is small on purpose. See `player/feeling.ts`.
+- **Acting.** It has no eyelids and no mouth, so what it feels is in the size and the cut of two black marks, and in how it stands: slits while he is talking, small and leaning away from what is coming, slanted in when it means it and out on its last edge, large for a bell close by, and two arches when a shield goes. It is small on purpose. See `player/feeling.ts`. Left alone it finds things to do: little ones first, then it has had enough of waiting, then it shows off, then it nods off (`player/idling.ts`). It is only ever drawn, there is more stillness than fidgeting, and the first thing you press is the end of it. Those he sends have opinions as well: they look to him for leave, laugh when you are hurt and worry when he is open. The ones you free keep a habit of what they were.
 - **Secondary action.** The square runs in little hops, corner to corner, breathes at rest, somersaults on the second jump and shivers on its last edge. Anything on a thread is really on one: bells, lanterns, washing, tassels, his words, the frame round his health. One wind blows through all of it, and dashes, landings, pages, shears and roars push that wind, so whatever happens in the room is felt a moment later by everything near it.
 - **Arcs.** Struck notes fly from the hit to the piece they light, so cause and effect are one movement.
 - **Timing.** Everything stops for a moment on a blow, and longer for the ones that matter. A broken shield is followed by a moment of slow time that catches up with itself.
@@ -1388,7 +1388,7 @@ Whatever can be done in one can be done in all of them.
 - What he throws goes from where you were shown it would. He stands still from the click until it is gone.
 - Seeing stars, or on his way to the middle to begin something, he can't hurt you. The waves he sends along the ground are seen for a tenth of a second before they can.
 - In a fight, spikes throw you back up, with your jump and dash returned.
-- Falling in a fight restarts that fight in under two seconds, never an earlier one. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
+- Falling in a fight restarts that fight in under two seconds, never an earlier one, and a little sooner once you have seen him enjoy it. Whichever way you are still holding when you are put back takes you to the edge of what you are standing on, and no farther until you let go or press something. Each fall slows him by 8%, down to 60%, and after the first, each leaves one more bell already rung on every shield, up to four and never more than half. After two, bells stay rung, a bar he has lost stays lost, and breaking a shield mends all of you. None of this is announced.
 - Breaking a shield mends one of your edges, and clears the air. So does taking a bar off him. In the first fight a broken shield mends all of you.
 - `npm run qa:fights` sends bots of four abilities at every fight, from somebody who has only just put a hand on the keys to somebody comfortable. They see everything late, aim off, and lapse. Again a model, not people: it is for comparing one fight with another, and with last week. Falls before winning:
 
@@ -1408,7 +1408,7 @@ The bots don't learn, and people do. The first fight has twice been too hard for
 
 ## The camera
 
-In a fight it does not move. On a road it goes where the road goes and looks ahead. Going up, it holds on the last thing you stood on or bounced off instead of bobbing with you, so what you are aiming at keeps still. It never zooms, and the window never changes shape (see [DESIGN_EXCLUSIONS.txt](DESIGN_EXCLUSIONS.txt)). It shakes, along the direction of the blow, and that can be turned off.
+In a fight it does not move. On a road it goes where the road goes and looks ahead. Going up, it holds on the last thing you stood on or bounced off instead of bobbing with you, so what you are aiming at keeps still. Going down is the same: it goes down with you, and a bounce doesn't bring it back. It never zooms, and the window never changes shape (see [DESIGN_EXCLUSIONS.txt](DESIGN_EXCLUSIONS.txt)). It shakes, along the direction of the blow, and that can be turned off.
 
 ## Where things are
 
@@ -25845,7 +25845,8 @@ export class Camera {
     if (dx) x = dx > 0 ? Math.max(0, Math.min(long, q.x - 360)) : Math.min(0, Math.max(-long, q.x - 600));
     // Setting off up, a little higher, or the first ledge and the last bell before it are only half in.
     if (dy < 0) y = Math.min(leg ? 0 : -40, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
-    if (dy > 0) y = Math.max(0, Math.min(long, q.y - 300));
+    // Down is the same, the other way up: it goes down with them, and a bounce off a floor doesn't bring it back.
+    if (dy > 0) y = Math.max(0, Math.min(long, Math.max(q.y - 300, Math.min(foot - 300, q.y - 130))));
     return { x, y };
   }
 
@@ -28961,6 +28962,7 @@ export class Falls {
     yield* this.shut(true, 0.14);
     const { home, plan } = road;
     p.place(home?.x ?? plan.from.x, home ? home.y - 21 : plan.from.y);
+    g.input.carryOver();
     p.invuln = 0.5;
     cam.foot = p.y;
     arena.rewind();
@@ -28981,7 +28983,8 @@ export class Falls {
     const { g } = this;
     const { king, player, arena, shield, speech } = g;
     const { layout, corner, mood } = FIGHTS[g.fight];
-    yield* wait(0.65);
+    // The first time you see what happened, and how pleased he is about it. After that you would rather get on.
+    yield* wait(this.here > 1 ? 0.3 : 0.65);
     yield* this.shut(true, 0.36);
     g.shots.length = g.court.minions.length = 0;
     g.solids.clear();
@@ -28991,6 +28994,7 @@ export class Falls {
     arena.morph(layout, true);
     arena.hang(rack(shield.ward, mood), true);
     player.renew(layout.start.x, layout.start.y);
+    g.input.carryOver();
     player.invuln = 1.2;
     king.setFight(g.fight, Math.max(MERCY_FLOOR, 1 - this.here * MERCY_STEP));
     king.place(500, 300);
@@ -29903,6 +29907,7 @@ export function resume(g: Game, k: Kept): void {
       yield* shutters(g, true);
       yield* wait(0.1);
       const [scene, then] = restore(g, k);
+      g.input.carryOver();
       g.falls.shutter = 1;
       g.play(scene, open(g, then));
     })()
@@ -34197,6 +34202,12 @@ export class Body {
     return !this.g.arena.slabs.some((s) => s.solid && x + h > s.x && x - h < s.x + s.w && this.y + h > s.y && this.y - h < s.y + s.h);
   }
 
+  /** Nothing to stand on just ahead, that way. */
+  protected brink(way: number): boolean {
+    const [x, feet] = [this.x + way * 24, this.y + HALF];
+    return !this.g.arena.slabs.some((s) => x > s.x && x < s.x + s.w && Math.abs(s.y + s.dip - feet) < 30);
+  }
+
   /** The highest thing its feet have come down on, if they were at `feet` a moment ago. */
   private underfoot(feet: number, sinking: boolean): Slab | null {
     let ground: Slab | null = null;
@@ -34976,6 +34987,8 @@ export class Input {
   private readonly scripted = none();
   private readonly buffer: Record<Action, number> = { left: 0, right: 0, up: 0, down: 0, jump: 0, slash: 0, dash: 0 };
   released = none();
+  /** Which way was still held when they were put back after a fall: 0 once it is let go of, or anything is pressed. */
+  private leftOver = 0;
   enabled = true;
   /** What they have already found out how to do. */
   readonly used = new Set<Action>();
@@ -35093,6 +35106,7 @@ export class Input {
 
   /** Once per simulated tick. */
   tick(): void {
+    if (ACTIONS.some((a) => this.latched[a])) this.leftOver = 0;
     for (const a of ACTIONS) {
       const was = this.held[a];
       const now = this.enabled && (this.latched[a] || this.keys[a] || this.pad[a] || this.touch[a] || this.scripted[a]);
@@ -35104,6 +35118,17 @@ export class Input {
       this.held[a] = now;
       this.latched[a] = false;
     }
+    if (this.x !== this.leftOver) this.leftOver = 0;
+  }
+
+  /** They have been put back somewhere else. Whatever is held now was meant for where they were. */
+  carryOver(): void {
+    this.leftOver = this.x;
+  }
+
+  /** Is this way only still held from before a fall, and not asked for since? */
+  stale(way: number): boolean {
+    return way !== 0 && way === this.leftOver;
   }
 
   /** Nothing could be done about it this tick, so a press that is waiting gets no older. */
@@ -35322,8 +35347,10 @@ export class Player extends Body {
   /** Running and falling, and anything you may ask for while you do. */
   private run(dt: number): void {
     const { input } = this.g;
-    const ax = this.wanted();
+    let ax = this.wanted();
     if (ax !== 0) this.face = ax;
+    // Still leaning on a key from before a fall, you go as far as the edge and no farther: you haven't seen it yet.
+    if (input.stale(ax) && this.ground && this.brink(ax)) ax = 0;
     const rate = (ax !== 0 ? P.accel : P.decel) * (this.blown > 0 ? 0.04 : this.recoil > 0 ? 0.15 : 1);
     if (!this.flung) this.vx += (ax * P.speed - this.vx) * Math.min(1, rate * dt);
     else if (ax * this.vx < P.speed) this.vx += ax * P.steer * dt;

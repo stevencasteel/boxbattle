@@ -19,6 +19,8 @@ export class Input {
   private readonly scripted = none();
   private readonly buffer: Record<Action, number> = { left: 0, right: 0, up: 0, down: 0, jump: 0, slash: 0, dash: 0 };
   released = none();
+  /** Which way was still held when they were put back after a fall: 0 once it is let go of, or anything is pressed. */
+  private leftOver = 0;
   enabled = true;
   /** What they have already found out how to do. */
   readonly used = new Set<Action>();
@@ -136,6 +138,7 @@ export class Input {
 
   /** Once per simulated tick. */
   tick(): void {
+    if (ACTIONS.some((a) => this.latched[a])) this.leftOver = 0;
     for (const a of ACTIONS) {
       const was = this.held[a];
       const now = this.enabled && (this.latched[a] || this.keys[a] || this.pad[a] || this.touch[a] || this.scripted[a]);
@@ -147,6 +150,17 @@ export class Input {
       this.held[a] = now;
       this.latched[a] = false;
     }
+    if (this.x !== this.leftOver) this.leftOver = 0;
+  }
+
+  /** They have been put back somewhere else. Whatever is held now was meant for where they were. */
+  carryOver(): void {
+    this.leftOver = this.x;
+  }
+
+  /** Is this way only still held from before a fall, and not asked for since? */
+  stale(way: number): boolean {
+    return way !== 0 && way === this.leftOver;
   }
 
   /** Nothing could be done about it this tick, so a press that is waiting gets no older. */

@@ -98,6 +98,7 @@ export class Falls {
     yield* this.shut(true, 0.14);
     const { home, plan } = road;
     p.place(home?.x ?? plan.from.x, home ? home.y - 21 : plan.from.y);
+    g.input.carryOver();
     p.invuln = 0.5;
     cam.foot = p.y;
     arena.rewind();
@@ -118,7 +119,8 @@ export class Falls {
     const { g } = this;
     const { king, player, arena, shield, speech } = g;
     const { layout, corner, mood } = FIGHTS[g.fight];
-    yield* wait(0.65);
+    // The first time you see what happened, and how pleased he is about it. After that you would rather get on.
+    yield* wait(this.here > 1 ? 0.3 : 0.65);
     yield* this.shut(true, 0.36);
     g.shots.length = g.court.minions.length = 0;
     g.solids.clear();
@@ -128,6 +130,7 @@ export class Falls {
     arena.morph(layout, true);
     arena.hang(rack(shield.ward, mood), true);
     player.renew(layout.start.x, layout.start.y);
+    g.input.carryOver();
     player.invuln = 1.2;
     king.setFight(g.fight, Math.max(MERCY_FLOOR, 1 - this.here * MERCY_STEP));
     king.place(500, 300);

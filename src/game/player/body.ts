@@ -96,6 +96,12 @@ export class Body {
     return !this.g.arena.slabs.some((s) => s.solid && x + h > s.x && x - h < s.x + s.w && this.y + h > s.y && this.y - h < s.y + s.h);
   }
 
+  /** Nothing to stand on just ahead, that way. */
+  protected brink(way: number): boolean {
+    const [x, feet] = [this.x + way * 24, this.y + HALF];
+    return !this.g.arena.slabs.some((s) => x > s.x && x < s.x + s.w && Math.abs(s.y + s.dip - feet) < 30);
+  }
+
   /** The highest thing its feet have come down on, if they were at `feet` a moment ago. */
   private underfoot(feet: number, sinking: boolean): Slab | null {
     let ground: Slab | null = null;

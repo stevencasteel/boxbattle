@@ -35,7 +35,8 @@ export class Camera {
     if (dx) x = dx > 0 ? Math.max(0, Math.min(long, q.x - 360)) : Math.min(0, Math.max(-long, q.x - 600));
     // Setting off up, a little higher, or the first ledge and the last bell before it are only half in.
     if (dy < 0) y = Math.min(leg ? 0 : -40, Math.max(-long, Math.max(q.y - 760, Math.min(q.y - 260, foot - 690))));
-    if (dy > 0) y = Math.max(0, Math.min(long, q.y - 300));
+    // Down is the same, the other way up: it goes down with them, and a bounce off a floor doesn't bring it back.
+    if (dy > 0) y = Math.max(0, Math.min(long, Math.max(q.y - 300, Math.min(foot - 300, q.y - 130))));
     return { x, y };
   }
 
