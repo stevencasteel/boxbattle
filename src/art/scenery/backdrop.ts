@@ -24,8 +24,9 @@ export function viewpoint(g: Game, x: number, y: number, shakeX: number, shakeY:
   const { player: p, road, time } = g;
   const k = 1 - Math.exp(-4 * clamp(time - last));
   last = time;
-  leanX += ((road ? 0 : (p.x - 500) / 460) - leanX) * k;
-  leanY += ((road ? 0 : (p.y - 600) / 460) - leanY) * k;
+  // By where you are in the window, and not in the room: some of them are a good deal longer than that.
+  leanX += ((road ? 0 : clamp((p.x - g.cam.x - 500) / 460, -1, 1)) - leanX) * k;
+  leanY += ((road ? 0 : clamp((p.y - g.cam.y - 600) / 460, -1, 1)) - leanY) * k;
   const long = road ? road.plan.long * (road.plan.dx + road.plan.dy) : 0;
   return {
     x,
