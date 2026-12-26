@@ -1,4 +1,3 @@
-import { TAU } from "@/engine/math";
 import type { Box } from "@/engine/shapes";
 import type { Game } from "@/game/game";
 import { LEDGE_H, slab } from "@/game/world/ground";
@@ -60,7 +59,11 @@ export class Ring implements Thing {
   get tail(): number {
     const { from, turn } = this.plan;
     const back = Math.min(Math.abs(turn) * this.drawn, TAIL / this.r);
-    return Math.max(0, back) ? this.head - Math.sign(turn) * back : from;
+    return back > 0 ? this.head - Math.sign(turn) * back : from;
+  }
+  /** How much of its whole width the red is, from the end of its tail at 0 to the pencil at 1. */
+  wide(u: number): number {
+    return Math.min(1, 1.15 * Math.sqrt(u));
   }
 
   /** The red of it: strokes across the line, one behind another. */
@@ -68,10 +71,11 @@ export class Ring implements Thing {
     if (!this.hot || !this.drawn) return [];
     const { x, y, r0, r1 } = this.plan;
     const thick = Math.min(16, (r1 - r0) / 2);
-    return [0, 0.33, 0.66, 1].map((u) => {
+    return [0.25, 0.5, 0.75, 1].map((u) => {
       const a = this.tail + (this.head - this.tail) * u;
       const [c, s] = [Math.cos(a), Math.sin(a)];
-      const [q0, q1] = [r0 + thick, r1 - thick];
+      const far = Math.max(0, ((r1 - r0) / 2) * this.wide(u) - thick);
+      const [q0, q1] = [this.r - far, this.r + far];
       return { x: x + c * q0, y: y + s * q0, x2: x + c * q1, y2: y + s * q1, r: thick };
     });
   }
@@ -118,6 +122,3 @@ export class Ring implements Thing {
     return { x0: x - r1 - 20, x1: x + r1 + 20, y0: y - r1 - 20, y1: y + r1 + 20 };
   }
 }
-
-/** All the way round. */
-export const WHOLE = TAU;

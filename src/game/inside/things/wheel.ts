@@ -15,6 +15,8 @@ export interface WheelPlan {
   ay?: number;
   /** Or it goes round this far from there. */
   round?: number;
+  /** Somebody has drawn where it goes, in white pencil. Otherwise it is a slot. */
+  drawn?: boolean;
   /** Seconds there and back, and how far through that it begins. */
   lap?: number;
   from?: number;

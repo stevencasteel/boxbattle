@@ -109,7 +109,7 @@ function path(ctx: Ctx, th: Theme, m: Arm, alpha: number): void {
 
 draws<Arm>("arm", (m, { ctx, th, here }) => {
   const { plan, cx, cy, ends } = m;
-  path(ctx, th, m, here ? 0.34 : 0.13);
+  path(ctx, th, m, here ? 0.5 : 0.16);
   const body = mix(sheetTone(th, m.side), th.text, 0.16);
   const wheel = ends > 2;
   const w = wheel ? 22 : WIDE;
@@ -201,18 +201,18 @@ draws<Ring>("ring", (o, { ctx, th, here }) => {
     });
   if (!o.hot || !o.drawn) return;
   const way = Math.sign(o.plan.turn);
+  // It comes to a point behind her, and is cut into points all along the edge that comes first.
   const shape = () => {
-    ctx.moveTo(x + Math.cos(tail) * r, y + Math.sin(tail) * r);
-    ctx.arc(x, y, r1, tail + (head - tail) * 0.45, head, way < 0);
-    // Cut into points, all along the edge that comes first.
-    const n = Math.max(2, Math.round((r1 - r0) / 22));
-    for (let i = 0; i < n; i++) {
-      const [q, q2] = [r1 - ((i + 0.5) / n) * (r1 - r0), r1 - ((i + 1) / n) * (r1 - r0)];
-      const a = head + (way * 17) / q;
-      ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
-      ctx.lineTo(x + Math.cos(head) * q2, y + Math.sin(head) * q2);
+    const n = 12;
+    const out = (q: number, a: number) => ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+    for (let i = 0; i <= n; i++) out(r + ((r1 - r0) / 2) * o.wide(i / n), tail + ((head - tail) * i) / n);
+    const teeth = Math.max(2, Math.round((r1 - r0) / 22));
+    for (let i = 0; i < teeth; i++) {
+      const q = r1 - ((i + 0.5) / teeth) * (r1 - r0);
+      out(q, head + (way * 19) / q);
+      out(r1 - ((i + 1) / teeth) * (r1 - r0), head);
     }
-    ctx.arc(x, y, r0, head, tail + (head - tail) * 0.45, way > 0);
+    for (let i = n; i >= 0; i--) out(r - ((r1 - r0) / 2) * o.wide(i / n), tail + ((head - tail) * i) / n);
     ctx.closePath();
   };
   if (!here) {
@@ -222,9 +222,10 @@ draws<Ring>("ring", (o, { ctx, th, here }) => {
   ctx.beginPath();
   shape();
   ink(ctx, RED, 0.4);
+  // A fold down the length of it.
   ctx.beginPath();
-  ctx.arc(x, y, r0 + 5, head, tail, way > 0);
-  ctx.strokeStyle = css(BLOOD);
-  ctx.lineWidth = 7;
+  ctx.arc(x, y, r, tail, head, way < 0);
+  ctx.strokeStyle = css(BLOOD, 0.8);
+  ctx.lineWidth = 5;
   ctx.stroke();
 });
