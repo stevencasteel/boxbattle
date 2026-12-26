@@ -1,5 +1,10 @@
 /**
- * Photographs every scene of the production build. The same build gives the same pictures, to the pixel, so that what has
+ * Photographs every scene of the production build. 01 to 21 are the first act, and 22 on is inside the box: a room of each
+ * face, on both sides of the page (the one from behind is a b), and everybody in the middle of the best thing they do. 28 and
+ * 35 are kept for the post room, and who lives in it.
+ *
+ * Nothing here is by the clock. A scene waits for what it is a picture of, by name, so that somebody who has been made quicker
+ * or slower is still caught doing it. The same build gives the same pictures, to the pixel, so that what has
  * changed is what has changed.
  *
  *   npm run build && npm run qa:capture -- --out shots      [--only 12,12b,28-punch]
@@ -200,11 +205,88 @@ const SCENES = {
     for (let i = 0; i < 6000 && g.scene !== "done"; i++) step(1, g.scene === "home" ? (g.road ? ["left"] : []) : window.qa.beside(), false);
     step(1);
   },
+
+  "22-the-carton": () => {
+    const { step, game: g } = window.__BOX__;
+    g.run.finish();
+    g.toTitle();
+    step(80);
+    // It has something in it, and has been waiting for you.
+    for (let i = 0; i < 400; i++) step(1, g.player.x > 760 ? [] : ["right"], false);
+    step(1);
+  },
+  "23-the-bottom": () => {
+    window.qa.room("bottom", 330, 2850, "front", 30, [null, null]);
+    window.__BOX__.step(20);
+  },
+  "24-corrugate": () => {
+    // Half of the way through the page, and half of the page has gone over.
+    window.qa.room("corrugate-1", 2210, 640);
+    window.qa.through("right", 8);
+  },
+  "24b-corrugate-behind": () => window.qa.room("corrugate-4", 2170, 690, "back"),
+  "25-workbasket": () => {
+    // What was hanging by it is on its way down.
+    window.qa.room("workbasket-1", 440, 700);
+    const { step } = window.__BOX__;
+    step(2, ["right", "slash"]);
+    step(17);
+  },
+  "25b-workbasket-behind": () => window.qa.room("workbasket-3", 2470, 610, "back"),
+  "26-board": () => {
+    window.qa.room("board-2", 1940, 262);
+    window.__BOX__.step(3);
+  },
+  "26b-board-behind": () => window.qa.room("board-3", 480, 1420, "back"),
+  "27-spill": () => {
+    window.qa.room("spill-1");
+    window.__BOX__.step(16, ["right", "jump"]);
+  },
+  "27b-spill-behind": () => window.qa.room("spill-2", 3340, 640, "back", 70),
+  "29-lid": () => {
+    window.qa.room("lid-1", 420, 560);
+    window.__BOX__.step(2, ["up", "jump"]);
+  },
+  "29b-lid-behind": () => window.qa.room("lid-1", 560, 300, "back"),
+  "30-seam": () => window.qa.room("seam-2", 430, 1330, "front", 50),
+  "30b-seam-behind": () => window.qa.room("seam-1", 500, 1560, "back"),
+
+  // Up over his column, with his mouth open, on the way to being upside down.
+  "31-punch": () => window.qa.bout("punch", "chomp", [560, 850], (b) => b.omens[0]?.t > 0.8),
+  // With the page between them: half of what they are about to cut is on your side of it, and half isn't.
+  "32-shears": () => window.qa.bout("shears", "bite", [540, 800], (b) => b.omens[0]?.t > 0.86, { hurt: 2, args: [0.8] }),
+  "32b-shears-behind": () => {
+    window.qa.bout("shears", "round", [610, 850], (b) => b.omens[0]?.t > 0.8);
+    window.qa.behind();
+  },
+  "33-compass": () => window.qa.bout("compass", "whirl", [860, 700], (b) => b.pose.skirt >= 1 && b.x > 440 && b.x < 560),
+  "34-blot": () => window.qa.bout("blot", "stag", [840, 640], (b) => b.red === "charge" && b.x > 430),
+  "34b-blot-behind": () => {
+    window.qa.bout("blot", "skull", [500, 560], (b) => b.omens.length && b.omens[0].t > 0.8);
+    window.qa.behind();
+  },
+  "36-hand": () => window.qa.bout("hand", "slap", [620, 850], (b) => b.omens[0]?.t > 0.75),
+  "36b-both-hands": () => window.qa.bout("hand", "clap", [500, 500], (b) => b.omens[0]?.t > 0.86 && b.one.x > -400, { hurt: 2 }),
+
+  "37-top-of-the-seam": () => {
+    window.qa.room("seam-top", 480, 860, "front", 1);
+    const { step, game: g } = window.__BOX__;
+    for (let i = 0; i < 1200 && !g.speech.word?.text.startsWith("I came"); i++) step(1, [], false);
+    step(30);
+  },
+  "38-the-stack": () => {
+    const { step } = window.__BOX__;
+    window.qa.room("bottom", 500, 2850, "front", 30, [null, null]);
+    step(2, ["right", "slash"]);
+    step(5);
+  },
 };
 
 /** Things several of the scenes need. Runs in the page. */
 const helpers = () => {
-  const { step, game: g } = window.__BOX__;
+  const { step, game: g, ...box } = window.__BOX__;
+  /** Everybody that there is, already beaten. */
+  const FACES = box.faces.map((f) => f.id ?? f);
   window.qa = {
     /** So many of them, from the left. */
     rung(n) {
@@ -249,6 +331,64 @@ const helpers = () => {
       g.debugRoad(2, 3);
       step(30, [], false);
       window.replay(window.solve({ hold: 9, beam: 60 }).keys);
+    },
+    /** In a room, here (or where you come in), on this side of the page, for `ticks`. `worn` is what is on you, in front and behind. */
+    room(id, x = null, y = 0, side = "front", ticks = 30, worn = ["corrugate", "spill"]) {
+      const { page } = g.inside;
+      step(1, [], false);
+      g.debugInside(id, FACES, worn);
+      step(30, [], false);
+      if (page.side !== side) page.show(side);
+      for (let i = 0; i < ticks; i++) {
+        if (x !== null) g.player.place(x, y);
+        g.player.invuln = 1;
+        if (!i) g.cam.jump();
+        step(1, [], false);
+      }
+      g.player.invuln = 0;
+      page.since = 99;
+      g.redraw();
+    },
+    /** A dash through it, so many ticks ago. */
+    through(way, ticks) {
+      step(2, [way, "dash"]);
+      step(ticks);
+    },
+    /**
+     * Somebody doing one thing, by its name, until `when`. You are standing at (x, y). `hurt` is how many sections they have lost:
+     * some of it they keep until then.
+     */
+    bout(id, does, [x, y], when, { hurt = 0, args = [] } = {}) {
+      step(1, [], false);
+      g.debugInside(id, FACES, ["corrugate", "spill"]);
+      const stand = () => {
+        g.player.place(x, y);
+        g.player.invuln = 1;
+        step(1, [], false);
+      };
+      for (let i = 0; i < 900 && g.scene !== "bout"; i++) stand();
+      const { boss: b } = g.inside;
+      b.hp = b.hpWas = (b.bars - hurt) * b.each;
+      // Until it has got ready for that, if it has to; and then this, and nothing else.
+      for (let i = 0; hurt && i < 700 && !(b.pair || b.two?.here); i++) stand();
+      if (typeof b[does] !== "function") throw new Error(`${id} doesn't ${does} any more`);
+      b.omens = [];
+      b.doing = b[does](...args);
+      g.speech.word = null;
+      for (let i = 0; i < 900; i++) {
+        stand();
+        if (when(b)) break;
+        if (i === 899) throw new Error(`${id} never got round to it`);
+      }
+      g.player.invuln = 0;
+      g.redraw();
+    },
+    /** The same moment, from the other side of the page. */
+    behind() {
+      const { page } = g.inside;
+      page.show(page.side === "back" ? "front" : "back");
+      page.since = 99;
+      g.redraw();
     },
     beside: () => (g.core && Math.abs(g.core.x - g.player.x) > 60 ? [g.core.x > g.player.x ? "right" : "left"] : []),
   };

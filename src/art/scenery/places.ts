@@ -14,6 +14,7 @@ import { steeples } from "./places/steeples";
 import { street } from "./places/street";
 import { thicket } from "./places/thicket";
 import { fallingPaper } from "./places/fallingPaper";
+import { boxEdge } from "./places/boxEdge";
 import { boxBottom } from "./places/boxBottom";
 import { corrugate } from "./places/corrugate";
 import { drawingBoard } from "./places/drawingBoard";
@@ -51,5 +52,5 @@ export const PLACES = new Map<Theme, Place>([
   [INSIDE.post, postRoom],
   [INSIDE.lid, lid],
   [INSIDE.seam, seam],
-  [INSIDE.out, meadow],
+  [INSIDE.out, boxEdge],
 ]);

@@ -1,53 +1,174 @@
 import type { Ctx } from "@/art/paper/pen";
+import { PLACES } from "@/art/scenery/places";
 import { isDay } from "@/art/scenery/tones";
-import type { View } from "@/art/world/view";
+import { seen, type View } from "@/art/world/view";
+import { TAU } from "@/engine/math";
+import { wander } from "@/engine/noise";
 import type { Room } from "@/game/inside/room";
-import type { Theme } from "@/game/palette";
+import { BONE, css, mix, type Theme } from "@/game/palette";
 import { CELL } from "@/game/tuning";
+import type { Faced } from "@/art/world/faced";
 
-/** How many bodies in from the open it goes on getting darker, and how dark it is by then. */
-const DEEP = 5;
+/**
+ * Card gets darker the farther in it goes, so that what you see first is the shape of the open air. It goes in steps, because
+ * it is in layers: the top one stops a little way in, and there is another under it. Anything narrow is only the top one.
+ */
 
-/** Worked out once for each room, a dot to a body, and laid over it soft. */
-const made = new WeakMap<Room, HTMLCanvasElement>();
+/** How many bodies in from the open each layer begins. */
+const LAYERS = [4, 6, 9] as const;
+/** How much darker each is than the one over it. Never as far as black: that belongs to the edges of the window. */
+const STEPS = [0.27, 0.24, 0.16] as const;
 
-/** How far each body's width of card is from the open air, in the picture of the room. */
-function depths(map: readonly string[]): number[][] {
-  const far = map.map((row) => [...row].map((c) => (c === "#" ? DEEP + 1 : 0)));
-  for (let pass = 1; pass <= DEEP; pass++)
+/** One edge, all the way round, with the box that it is in; and what is marked along it, a little farther in. */
+interface Edge {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  line: Path2D;
+  marks: Path2D;
+}
+/** One layer: all of it, for filling in, and every edge that it has. */
+interface Layer {
+  all: Path2D;
+  edges: Edge[];
+}
+/** Worked out once for each room. */
+const made = new WeakMap<Room, Layer[]>();
+/** Any less of one than this, in bodies, and it would only look like a door. */
+const LEAST = 5;
+
+/** How far each body's width of card is from the open air, in the picture of the room. Of a folded one, only what is there on both sides. */
+function depths(map: readonly string[], folded = false): number[][] {
+  const deepest: number = LAYERS[LAYERS.length - 1];
+  const far = map.map((row) => [...row].map((c, i) => (c === "#" && (!folded || row[row.length - 1 - i] === "#") ? deepest : 0)));
+  for (let pass = 1; pass < deepest; pass++)
     for (const [j, row] of far.entries())
       for (const [i, d] of row.entries()) {
         if (d <= pass) continue;
-        const near = [far[j - 1]?.[i], far[j + 1]?.[i], row[i - 1], row[i + 1]].some((q) => q === pass - 1);
+        const near = [-1, 0, 1].some((dj) => [-1, 0, 1].some((di) => far[j + dj]?.[i + di] === pass - 1));
         if (near) row[i] = pass;
       }
   return far;
 }
 
-function make(room: Room): HTMLCanvasElement {
-  const { map } = room.plan;
-  const it = document.createElement("canvas");
-  [it.width, it.height] = [map[0].length, map.length];
-  const c = it.getContext("2d")!;
-  for (const [j, row] of depths(map).entries())
-    for (const [i, d] of row.entries()) {
-      if (d < 2) continue;
-      c.fillStyle = `rgb(0 0 0 / ${((d - 1) / DEEP) ** 0.8})`;
-      c.fillRect(i, j, 1, 1);
+/** How the edge of a layer has come away, for each thing it can be: how far out from where it would be, this far along the room. */
+const TORN: Record<Faced, (q: number) => number> = {
+  card: (q) => wander(q / 34) * 5 + wander(q / 9) * 2,
+  flutes: (q) => wander(q / 60) * 7 + Math.sin((q / 20) * TAU) * 2.6,
+  cloth: (q) => wander(q / 90) * 6,
+  graph: (q) => wander(q / 200) * 1.6,
+  wet: (q) => Math.sin((q / 240) * TAU) * 7 + wander(q / 26) * 6,
+  manila: (q) => wander(q / 120) * 3,
+};
+
+/** Round and round the bodies that are at least this far in, always with the dark on the right hand. */
+function edges(far: readonly number[][], from: number, kind: Faced): Edge[] {
+  const [high, wide] = [far.length, far[0].length];
+  // Off the edge of the picture there is only more of the same.
+  const dark = (i: number, j: number) => far[Math.max(0, Math.min(high - 1, j))][Math.max(0, Math.min(wide - 1, i))] >= from;
+  const next = new Map<string, [number, number, number, number][]>();
+  const add = (i0: number, j0: number, i1: number, j1: number) => {
+    const k = `${i0},${j0}`;
+    next.set(k, [...(next.get(k) ?? []), [i0, j0, i1, j1]]);
+  };
+  for (let j = -2; j < high + 2; j++)
+    for (let i = -2; i < wide + 2; i++) {
+      if (!dark(i, j)) continue;
+      const last = { u: j === -2, d: j === high + 1, l: i === -2, r: i === wide + 1 };
+      if (last.u || !dark(i, j - 1)) add(i, j, i + 1, j);
+      if (last.r || !dark(i + 1, j)) add(i + 1, j, i + 1, j + 1);
+      if (last.d || !dark(i, j + 1)) add(i + 1, j + 1, i, j + 1);
+      if (last.l || !dark(i - 1, j)) add(i, j + 1, i, j);
     }
-  return it;
+  const all: Edge[] = [];
+  for (const first of next.values())
+    while (first.length) {
+      const round = [first.pop()!];
+      for (;;) {
+        const [i0, j0, i1, j1] = round[round.length - 1];
+        const ways = next.get(`${i1},${j1}`);
+        if (!ways?.length) break;
+        // Where two corners touch, keep to the one you are on.
+        const turn = ways.findIndex(([, , a, b]) => (i1 - i0) * (b - j1) - (j1 - j0) * (a - i1) > 0);
+        round.push(...ways.splice(Math.max(0, turn), 1));
+      }
+      all.push(edge(round, kind));
+    }
+  return all;
 }
 
-/** Card gets darker the farther in it goes, so that what you see first is the shape of the open air. */
+function layer(far: readonly number[][], from: number, kind: Faced): Layer {
+  const kept = edges(far, from, kind).filter((e) => Math.min(e.w, e.h) >= LEAST * CELL);
+  const all = new Path2D();
+  for (const e of kept) all.addPath(e.line);
+  return { all, edges: kept };
+}
+
+function edge(round: readonly (readonly [number, number, number, number])[], kind: Faced): Edge {
+  const [line, marks] = [new Path2D(), new Path2D()];
+  const torn = TORN[kind];
+  const [xs, ys] = [round.map((s) => s[0] * CELL), round.map((s) => s[1] * CELL)];
+  const fine = kind === "flutes" ? 8 : 4;
+  for (const [i0, j0, i1, j1] of round) {
+    const [dx, dy] = [i1 - i0, j1 - j0];
+    /** Along it, and in from it. Which is the same for both of the pieces that meet at a corner. */
+    const at = (u: number, inward: number): [number, number] => {
+      const [x, y] = [(i0 + dx * u) * CELL, (j0 + dy * u) * CELL];
+      const [ex, ey] = [torn(y + 900), torn(x + 300)];
+      return [x + ex - dy * inward, y + ey + dx * inward];
+    };
+    for (let k = 0; k < fine; k++) line.lineTo(...at(k / fine, 0));
+    const run = (u0: number, u1: number, inward: number) => {
+      marks.moveTo(...at(u0, inward));
+      marks.lineTo(...at(u1, inward));
+    };
+    if (kind === "cloth") for (const u of [0.05, 0.55]) run(u, u + 0.3, 10);
+    else if (kind === "graph") for (let k = 0; k < 5; k++) line2(marks, at(k / 5, 0), at(k / 5, k ? 6 : 12));
+    else if (kind === "flutes") for (let k = 0; k < 4; k++) line2(marks, at((k + 0.5) / 4, 2), at((k + 0.5) / 4, 13));
+    else if (kind === "wet") for (let k = 0; k < fine; k++) run(k / fine, (k + 1) / fine, 9);
+    else if (kind === "manila") for (const inward of [6, 12]) run(0, 1, inward);
+  }
+  line.closePath();
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, line, marks };
+}
+
+function line2(p: Path2D, a: readonly [number, number], b: readonly [number, number]): void {
+  p.moveTo(...a);
+  p.lineTo(...b);
+}
+
 export function deepen(ctx: Ctx, th: Theme, room: Room, v: View): void {
+  const { facing } = PLACES.get(th)!;
   let it = made.get(room);
-  if (!it) made.set(room, (it = make(room)));
-  const [i0, j0] = [Math.max(0, Math.floor(v.x0 / CELL) - 1), Math.max(0, Math.floor(v.y0 / CELL) - 1)];
-  const [i1, j1] = [Math.min(it.width, Math.ceil(v.x1 / CELL) + 1), Math.min(it.height, Math.ceil(v.y1 / CELL) + 1)];
-  if (i1 <= i0 || j1 <= j0) return;
+  if (!it) {
+    const far = depths(room.plan.map, room.plan.folded);
+    made.set(room, (it = LAYERS.map((from) => layer(far, from, (facing as Faced | undefined) ?? "card"))));
+  }
+  const day = isDay(th);
+  const pale = mix(th.slab, day ? BONE : th.haze, 0.42);
   ctx.save();
-  ctx.globalAlpha = isDay(th) ? 0.4 : 0.66;
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(it, i0, j0, i1 - i0, j1 - j0, i0 * CELL, j0 * CELL, (i1 - i0) * CELL, (j1 - j0) * CELL);
+  ctx.lineJoin = "round";
+  for (const [i, { all, edges }] of it.entries()) {
+    const shown = edges.filter((e) => seen(v, e.x - 20, e.y - 20, e.w + 40, e.h + 40));
+    if (!shown.length) continue;
+    ctx.fillStyle = `rgb(0 0 0 / ${STEPS[i] * (day ? 0.5 : 1)})`;
+    ctx.fill(all, "evenodd");
+    for (const e of shown) {
+      // The one over it is as thick as this.
+      ctx.strokeStyle = `rgb(0 0 0 / ${day ? 0.12 : 0.3})`;
+      ctx.lineWidth = 9;
+      ctx.translate(3, 5);
+      ctx.stroke(e.line);
+      ctx.translate(-3, -5);
+      ctx.strokeStyle = css(pale, 0.62 - i * 0.17);
+      ctx.lineWidth = 2.6;
+      ctx.stroke(e.line);
+      ctx.strokeStyle = css(pale, 0.42 - i * 0.12);
+      ctx.lineWidth = 2;
+      ctx.stroke(e.marks);
+    }
+  }
   ctx.restore();
 }
