@@ -79,6 +79,19 @@ export interface BlotPose extends Figure {
   morph: number;
   /** How far the two halves are pulled apart, 0 to 1. */
   apart: number;
+  /** How large it is, if it isn't as large as that. */
+  size?: number;
+  /** Only this half of it: 1 for the right, -1 for the left. */
+  half?: 1 | -1;
+}
+
+/**
+ * The page was folded, so there are two of it: this one is in front, and the other is behind, as far from the other side of the
+ * window as this is from this one.
+ */
+export interface BlotsPose extends BlotPose {
+  /** Its halves, when they have gone their own ways. Then there is nothing in the middle. */
+  pack: readonly { x: number; y: number; half: 1 | -1 }[] | null;
 }
 
 /** About 200 across the block and 260 high. `x, y` is the middle of the block. */

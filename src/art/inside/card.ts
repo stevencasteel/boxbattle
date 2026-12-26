@@ -73,8 +73,9 @@ function openTops(s: Leaf, all: readonly Leaf[]): [number, number][] {
 }
 
 /** Everything on this side of the page, as card; and everything on the other, as the line where it would be cut. */
-export function card(ctx: Ctx, th: Theme, leaves: readonly Leaf[], side: Side, v: View): void {
+export function card(ctx: Ctx, th: Theme, all: readonly Leaf[], side: Side, v: View): void {
   const { facing } = PLACES.get(th)!;
+  const leaves = all.filter((s) => !s.bare);
   const here = leaves.filter((s) => on(s.side, side));
   const near = (s: Leaf) => seen(v, s.x - 20, s.y - 20, s.w + 40, s.h + 60);
   for (const s of leaves) {

@@ -3,7 +3,7 @@ import type { Boss, BossId } from "@/game/inside/bosses/boss";
 import type { Figure } from "@/game/inside/bosses/poses";
 import { on, type Side } from "@/game/inside/side";
 import type { Theme } from "@/game/palette";
-import { blot, blotOutline } from "./blot";
+import { blot, blotOutline, blots } from "./blot";
 import { compass, compassOutline } from "./compass";
 import { glove, gloveOutline, gloves } from "./hands";
 import { punch, punchOutline } from "./punch";
@@ -22,7 +22,7 @@ const CAST: Record<BossId, Drawn> = {
   punch: { it: punch, outline: punchOutline },
   shears: { it: shears, outline: shearsOutline },
   compass: { it: compass, outline: compassOutline },
-  blot: { it: blot, outline: blotOutline },
+  blot: { it: blot, outline: blotOutline, each: blots },
   stamp: { it: stamp, outline: stampOutline },
   hand: { it: glove, outline: gloveOutline, each: gloves },
 };

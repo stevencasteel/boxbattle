@@ -99,6 +99,9 @@ export abstract class Boss<P extends Figure = Figure> {
     this.pose.gone = 1;
   }
 
+  /** Where they are to somebody on this side of the page, if that isn't where they are. */
+  seenAt?(side: Side): { x: number; y: number };
+
   /** What comes of having beaten them, if it isn't only their face. */
   after?(): Script;
 

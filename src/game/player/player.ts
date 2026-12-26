@@ -334,6 +334,16 @@ export class Player extends Body {
     }
   }
 
+  /** You are in something that floats you: up, faster and faster, as far as this. It gives you everything back. */
+  buoy(push: number, most: number, dt: number): void {
+    this.refresh();
+    this.vy = Math.min(this.vy, Math.max(-most, this.vy - (P.gravity + push) * dt));
+    this.bounced = this.hang = true;
+    this.flung = false;
+    this.floats = 0;
+    this.ground = null;
+  }
+
   /** Down on a string. */
   nock(s: Bowstring): void {
     this.string = s;

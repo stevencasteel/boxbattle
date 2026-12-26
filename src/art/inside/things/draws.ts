@@ -1,5 +1,6 @@
 import type { Ctx } from "@/art/paper/pen";
 import type { Thing } from "@/game/inside/things/thing";
+import type { Side } from "@/game/inside/side";
 import type { Theme } from "@/game/palette";
 
 /**
@@ -13,6 +14,8 @@ export interface Look {
   /** How far between ticks this is. */
   alpha: number;
   here: boolean;
+  /** Which side of the page this is a picture of. */
+  side: Side;
 }
 export type Draw<T extends Thing = Thing> = (thing: T, look: Look) => void;
 

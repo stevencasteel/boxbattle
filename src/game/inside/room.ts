@@ -48,8 +48,8 @@ const FACE_AT: Readonly<Record<string, FaceId>> = {
   "6": "lid",
 };
 
-/** One rectangle of card. */
-export type Leaf = Sided<Slab>;
+/** One rectangle of card. If it is `bare`, what it belongs to draws it, and it isn't card. */
+export type Leaf = Sided<Slab> & { bare?: true };
 export type Spines = Sided<Thorns>;
 
 export interface Spot {

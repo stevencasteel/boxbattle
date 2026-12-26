@@ -5,6 +5,7 @@ import { bottom } from "./rooms/bottom";
 import { corrugate } from "./rooms/corrugate";
 import { lid } from "./rooms/lid";
 import { SEAM } from "./rooms/seam";
+import { spill } from "./rooms/spill";
 
 /** The six faces of the box, in the order they lie when it is opened out: which rooms each has, and who is at the end of it. */
 
@@ -23,7 +24,7 @@ export interface Face {
   den: DenPlan;
 }
 
-export const FACES: readonly Face[] = [corrugate, lid];
+export const FACES: readonly Face[] = [corrugate, spill, lid];
 
 const ROOMS = new Map<string, RoomPlan>([bottom, ...SEAM, ...FACES.flatMap((f) => [...f.rooms, f.den])].map((r) => [r.id, r]));
 
