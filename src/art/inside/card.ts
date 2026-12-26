@@ -54,6 +54,9 @@ function lip(ctx: Ctx, color: RGB, x: number, y: number, w: number): void {
   ctx.fill();
 }
 
+/** And what is left of it under ink, where nobody could. */
+const sunk = (th: Theme): RGB => mix(th.slab, th.edge, 0.1);
+
 /** Is there card of the same kind over this stretch of its top? Then it isn't an edge. */
 function openTops(s: Leaf, all: readonly Leaf[]): [number, number][] {
   let runs: [number, number][] = [[s.x, s.x + s.w]];
@@ -73,7 +76,7 @@ function openTops(s: Leaf, all: readonly Leaf[]): [number, number][] {
 }
 
 /** Everything on this side of the page, as card; and everything on the other, as the line where it would be cut. */
-export function card(ctx: Ctx, th: Theme, all: readonly Leaf[], side: Side, v: View): void {
+export function card(ctx: Ctx, th: Theme, all: readonly Leaf[], side: Side, v: View, wet: (x: number) => number = () => Infinity): void {
   const { facing } = PLACES.get(th)!;
   const leaves = all.filter((s) => !s.bare);
   const here = leaves.filter((s) => on(s.side, side));
@@ -106,7 +109,7 @@ export function card(ctx: Ctx, th: Theme, all: readonly Leaf[], side: Side, v: V
   for (const s of shown) {
     const y = s.y + s.dip;
     if (!s.solid) {
-      lip(ctx, th.edge, s.x, y, s.w);
+      lip(ctx, wet(s.x + s.w / 2) < y - 6 ? sunk(th) : th.edge, s.x, y, s.w);
       continue;
     }
     if (facing && facing !== "tin") front(ctx, th, facing, s, y);
@@ -119,7 +122,7 @@ export function card(ctx: Ctx, th: Theme, all: readonly Leaf[], side: Side, v: V
     for (const [a, b] of openTops(s, here)) {
       ctx.fillStyle = css(mix(sheetTone(th, s.side), INK, 0.4), 0.35);
       ctx.fillRect(a, y + 5, b - a, 5);
-      lip(ctx, th.edge, a, y, b - a);
+      lip(ctx, wet((a + b) / 2) < y - 6 ? sunk(th) : th.edge, a, y, b - a);
     }
   }
 }

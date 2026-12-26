@@ -253,7 +253,8 @@ export class Inside {
       this.fallOut();
       return;
     }
-    const thorn = arena.pricks(p.x - 17, p.y - 17, p.x + 17, p.y + 17, 10);
+    // What is under the ink is blunt.
+    const thorn = arena.pricks(p.x - 17, p.y - 17, p.x + 17, Math.min(p.y + 17, page.wet(p.x)), 10);
     if (thorn) {
       const [x, y] = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }[thorn.way];
       // Only what is coming at them. Brushing past on the way out is free.

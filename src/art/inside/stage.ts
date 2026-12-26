@@ -72,7 +72,7 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
     }
   };
   things(true);
-  card(ctx, th, page.leaves, s, v);
+  card(ctx, th, page.leaves, s, v, (x) => page.wet(x, s));
   if (g.inside.room) deepen(ctx, th, g.inside.room, v);
   things(false);
   for (const q of page.brads) {

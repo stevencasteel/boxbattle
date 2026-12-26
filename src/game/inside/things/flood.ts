@@ -1,5 +1,6 @@
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
+import { smooth } from "../bosses/moves";
 import { Ink, type Hollow } from "./ink";
 
 /** One stretch of the way up: to there, and how fast when it sets off and when it gets there. */
@@ -13,14 +14,21 @@ export interface FloodPlan extends Hollow {
   from: number;
   /** It stops at the end of each, until you have been somewhere else and come back. */
   rises: readonly Rise[];
+  /** How much higher it stands on the side of the page that you aren't on, while it is on its way. */
+  swell: number;
   /** At the top of the last it throws you out, this hard. */
   spout: number;
 }
 
 /** Units a second, when it is you that is waiting for it. */
 const HURRY = 620;
+/** Seconds it takes to change over, once you have been through. */
+const OVER = 0.75;
 
-/** So much ink that it is on both sides at once. It waits for you, and once you are on it, it is going up. */
+/**
+ * So much ink that it is on both sides at once. It waits for you, and once you are on it, it is going up; and it has a high side
+ * and a low side. The low one is always yours, so whoever goes through comes out under it, and is thrown out of the top.
+ */
 export class Flood extends Ink {
   private y: number;
   /** Which stretch of it this is, */
@@ -29,6 +37,8 @@ export class Flood extends Ink {
   /** and whether you have been off it since the last. */
   private off = true;
   private heard = 0;
+  /** How far each side is up on the least of them: 0 is level, and 1 is all of it. */
+  private lean = { front: 0, back: 0 };
 
   constructor(
     g: Game,
@@ -53,6 +63,23 @@ export class Flood extends Ink {
   }
 
   protected flow(dt: number): void {
+    this.rise(dt);
+    const { lean, going } = this;
+    for (const s of ["front", "back"] as const) {
+      const to = going && s !== this.g.inside.page.side ? 1 : 0;
+      lean[s] += Math.max(-dt / OVER, Math.min(dt / OVER, to - lean[s]));
+    }
+    this.lay();
+  }
+
+  /** Never out over the top of where it is going. */
+  private lay(): void {
+    const { lean, plan, y } = this;
+    const top = plan.rises[plan.rises.length - 1].to;
+    this.stand(Math.max(top, y - plan.swell * smooth(lean.front)), Math.max(top, y - plan.swell * smooth(lean.back)));
+  }
+
+  private rise(dt: number): void {
     const { g, plan } = this;
     const { player: p } = g;
     const riding = this.leaves.some((s) => s === p.ground);
@@ -70,7 +97,6 @@ export class Flood extends Ink {
     // It takes a moment to get hold of you.
     const v = late && !riding ? HURRY : (slow + (fast - slow) * u) * Math.min(1, 0.3 + (from - this.y) / 40);
     this.y = Math.max(to, this.y - v * dt);
-    this.stand(this.y, this.y);
     this.heard -= dt;
     if (this.heard <= 0) {
       audio.inside.ink(p.x - g.cam.x);
@@ -101,7 +127,8 @@ export class Flood extends Ink {
     this.going = false;
     this.off = true;
     this.y = this.foot(this.n);
-    this.stand(this.y, this.y);
+    this.lean = { front: 0, back: 0 };
+    this.lay();
     this.wet = { front: this.y, back: this.y };
   }
 }

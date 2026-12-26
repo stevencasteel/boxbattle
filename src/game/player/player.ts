@@ -180,13 +180,19 @@ export class Player extends Body {
       this.coyote -= dt;
       this.airT += dt;
     }
-    if (this.onWall) {
+    if (this.onWall && !this.prickly) {
       this.wallT = P.wallCoyote;
       this.wallAway = -this.onWall;
       this.refresh();
     } else {
       this.wallT -= dt;
     }
+  }
+
+  /** In the box, a wall with thorns on it is not a wall that you can kick off, however quickly you go into it. */
+  private get prickly(): boolean {
+    const { inside, arena } = this.g;
+    return inside.on && !!arena.pricks(this.x - 21, this.y - 12, this.x + 21, Math.min(this.y + 12, inside.page.wet(this.x)), 2);
   }
 
   private reel(dt: number): void {

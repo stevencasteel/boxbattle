@@ -36,6 +36,8 @@ export interface Thing {
   /** Is there anything here to strike? Asked before the blade goes that way. */
   inReach?(b: Box, side: Side): boolean;
   strike?(b: Box, dir: Dir, side: Side): Met | null;
+  /** How high it stands here, if it is something you can be under. What is under it can't prick anybody. */
+  skin?(x: number, side: Side): number;
   /** Somebody has gone through the page. */
   turned?(side: Side): void;
   /** Somebody has been put back: be as you were when they set out. */

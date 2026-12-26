@@ -4,6 +4,7 @@ import type { Game } from "@/game/game";
 import { BLOOD } from "@/game/palette";
 import type { Dir } from "@/game/player/blade";
 import { FIGHT, PHRASE } from "@/game/tuning";
+import type { Thorns } from "@/game/world/thorns";
 import { knockBrad, type Brad } from "./brads";
 import { on, other, type Side } from "./side";
 import type { Met } from "./things/thing";
@@ -106,8 +107,12 @@ export function biteInside(g: Game): boolean {
 
 /** Thorns will hold you up, but they don't sing. */
 function offThorns(g: Game, box: Box, dir: Dir): boolean {
-  if (dir !== "down" || !g.arena.pricks(box.x0 + 14, box.y0, box.x1 - 14, box.y1, 0)) return false;
   const { player: p, fx } = g;
+  // Not the ones at the side of you, and not the ones under the ink.
+  const y1 = Math.min(box.y1, g.inside.page.wet(p.x));
+  const [x0, x1] = [box.x0 + 14, box.x1 - 14];
+  const up = (t: Thorns) => t.way === "u" && x1 > t.x && x0 < t.x + t.w && y1 > t.y && box.y0 < t.y + t.h;
+  if (dir !== "down" || !g.arena.thorns.some(up)) return false;
   p.recoilFrom("down", false);
   fx.burst(p.x, p.y + 70, 5, BLOOD, 220, -Math.PI / 2, 0.9);
   audio.player.land(1);

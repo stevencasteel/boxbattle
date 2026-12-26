@@ -57,6 +57,11 @@ export class Page {
     arena.thorns = this.spines.filter((s) => on(s.side, side));
   }
 
+  /** How far up you would be under something wet here, on this side of it; or no way at all. */
+  wet(x: number, side = this.side): number {
+    return this.things.reduce((y, t) => Math.min(y, t.skin?.(x, side) ?? Infinity), Infinity);
+  }
+
   /** Something has been added to it, or taken away. */
   refresh(): void {
     this.show(this.side);

@@ -14,6 +14,8 @@ import { draws } from "./draws";
 /** The same ink that BLOT is: where it is thick, where a tide of it stopped, and from behind, where it has only come through. */
 const THICK = hex("#0c0d17");
 const THIN = hex("#69749c");
+/** The light on it: a colder blue than any of the card. */
+const WET = hex("#4a63a8");
 const pen = (side: Side): RGB => (side === "back" ? mix(THICK, THIN, 0.2) : THICK);
 
 /** How far apart the places are that its skin is worked out at. */
@@ -93,12 +95,18 @@ draws<Ink>("ink", (t, { ctx, th, time, side }) => {
   inkOver(ctx, "bare", side === "back" ? 0.16 : 0.1);
   ctx.save();
   ctx.clip();
-  // Where a tide of it stopped, and another.
   ctx.lineJoin = "round";
+  // Wet all the way along, just under the skin, and it is the only thing here that is: card is dry.
+  ctx.beginPath();
+  for (const [u, v] of top) ctx.lineTo(u, v + 11);
+  ctx.strokeStyle = css(mix(color, WET, side === "back" ? 0.55 : 0.75), 0.85);
+  ctx.lineWidth = 12;
+  ctx.stroke();
+  // Where a tide of it stopped, and another.
   for (const [deep, wide, a] of [
-    [19, 2.4, 0.5],
-    [44, 1.4, 0.3],
-    [92, 1.2, 0.18],
+    [30, 3, 0.62],
+    [58, 2, 0.36],
+    [104, 1.6, 0.22],
   ] as const) {
     ctx.beginPath();
     for (const [u, v] of top) ctx.lineTo(u, v + deep + wander(u * 0.013 + deep) * 5);
@@ -108,8 +116,15 @@ draws<Ink>("ink", (t, { ctx, th, time, side }) => {
   }
   ctx.restore();
   ctx.fillStyle = css(BONE, side === "back" ? 0.4 : 0.8);
-  shine(ctx, x + 16, y + 13, Math.min(120, w * 0.3), 5);
-  if (w > 200) shine(ctx, x + Math.min(120, w * 0.3) + 28, y + 14, 22, 4.4);
+  // Long, and here and there along it, going slowly by.
+  const [long, room] = [Math.min(170, w * 0.34), w - 32];
+  for (let i = 0; i < Math.max(1, Math.round(w / 330)); i++) {
+    const at = x + 16 + (i * 330 + 40 * Math.sin(time * 0.35 + i * 2)) * (room > 330 ? 1 : 0);
+    const thin = Math.min(long, x + w - 16 - at);
+    if (thin < 30) continue;
+    shine(ctx, at, y + 12, thin, 5.4);
+    if (at + thin + 40 < x + w - 12) shine(ctx, at + thin + 12, y + 13, 24, 4.4);
+  }
   lip(ctx, th, top);
   // And on the other side, only how high it stands.
   if (Math.abs(away - y) < 8) return;

@@ -19,7 +19,7 @@ const { half: HALF } = PLAYER;
 const UNDER = 14;
 /** How hard it pushes you up, and the fastest that you can come out of it. */
 const PUSH = 2900;
-const MOST = 1180;
+const MOST = 1400;
 
 /**
  * Ink, standing in a hollow of the page. It never hurts anybody. Its skin will hold you, and takes you with it when it rises; and
@@ -54,6 +54,10 @@ export abstract class Ink implements Thing {
     return this.leaves[side === "front" ? 0 : 1].y;
   }
 
+  skin(x: number, side: Side): number {
+    return this.over(x) ? this.level(side) : Infinity;
+  }
+
   update(dt: number): void {
     this.flow(dt);
     for (const side of ["front", "back"] as const) this.wet[side] = Math.min(this.level(side), this.wet[side] + 70 * dt);
@@ -68,12 +72,6 @@ export abstract class Ink implements Thing {
     const [f, b] = this.leaves;
     carry(f, f.x, front);
     carry(b, b.x, back);
-  }
-
-  /** Is that over the hollow, or in it? */
-  protected over(x: number): boolean {
-    const h = this.hollow;
-    return x > h.x - 4 && x < h.x + h.w + 4;
   }
 
   private hold(dt: number): void {
@@ -96,6 +94,12 @@ export abstract class Ink implements Thing {
   private roofed(x: number, y: number): boolean {
     const h = HALF - 2;
     return this.g.arena.slabs.some((s) => s.solid && x + h > s.x && x - h < s.x + s.w && y - h < s.y + s.h && y + h > s.y + 8);
+  }
+
+  /** Is that over the hollow, or in it? */
+  private over(x: number): boolean {
+    const h = this.hollow;
+    return x > h.x - 4 && x < h.x + h.w + 4;
   }
 
   splash(x: number, y: number, hard: number): void {
