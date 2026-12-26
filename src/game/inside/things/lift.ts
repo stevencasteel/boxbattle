@@ -88,7 +88,7 @@ export class Lift implements Thing {
     } else if (this.stage === 2) {
       if (this.since > this.stays && !weight.loaded) this.to(3);
     } else if (this.stage === 3) {
-      this.s = Math.max(0, this.s - BACK * dt);
+      this.s = Math.max(0, this.s - Math.max(BACK, rise / 4) * dt);
       if (!this.s) this.to(0);
     }
     const { plan } = this;
