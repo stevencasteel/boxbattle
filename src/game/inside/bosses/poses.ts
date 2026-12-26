@@ -71,6 +71,11 @@ export interface CompassPose extends Figure {
   kneePencil: number;
   /** The needle is in the page. */
   planted: boolean;
+  /** How far the red is out on each of them. At 0 it is only steel, or lead; at 1 the point of it is red; and at 2 it is red all the way up. */
+  sharpNeedle: number;
+  sharpPencil: number;
+  /** The pencil is going round her so fast that all there is to see is where it hurts: tiers of red, like a skirt. 0 to 1. */
+  skirt: number;
 }
 
 /** `puddle` is what is left of any of them when it lets go. `reach` and `gather` are a dog again, and the two ends of its stride. */

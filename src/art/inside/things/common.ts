@@ -26,10 +26,11 @@ draws<Wheel>("wheel", (w, { ctx, th, alpha, here }) => {
     }
   };
   ctx.lineCap = "round";
-  for (const [c, wide] of [
+  const lines = [
     [css(mix(th.wall, [0, 0, 0], 0.3), here ? 0.5 : 0.2), 9],
     [css(th.text, here ? 0.2 : 0.1), 2],
-  ] as const) {
+  ] as const;
+  for (const [c, wide] of plan.drawn ? [[css(mix(th.text, BONE, 0.4), here ? 0.62 : 0.2), 2.6] as const] : lines) {
     ctx.beginPath();
     slot();
     ctx.strokeStyle = c;

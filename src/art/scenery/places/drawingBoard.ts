@@ -73,8 +73,9 @@ export const drawingBoard: Place = {
         q.fillRect(0, i, SIZE, w);
       }
     }
-    // What it was set out with, and then the thing itself.
-    pencil(q, c, 0.36, 1.5, () => {
+    // What it was set out with, and then the thing itself. All of it was rubbed out, and can only just be seen: a line that is
+    // bright in here is where something is going to go.
+    pencil(q, c, 0.12, 1.5, () => {
       ruled(q, [X - R * 1.3, Y], [X + R * 1.3, Y], 0);
       ruled(q, [X, Y - R * 1.3], [X, Y + R * 1.25], 0);
       for (const i of [0, 1, 2]) ruled(q, corner(i, 1.22), corner(i + 3, 1.22), 0);
@@ -82,35 +83,38 @@ export const drawingBoard: Place = {
       q.arc(X, Y, R * 0.866, 0, TAU);
     });
     // He got this far round.
-    pencil(q, c, 0.75, 3, () => q.arc(X, Y, R, -0.35, TAU - 1.35));
-    pencil(q, c, 0.9, 4.6, () => {
+    pencil(q, c, 0.14, 2.4, () => q.arc(X, Y, R, -0.35, TAU - 1.35));
+    pencil(q, c, 0.2, 3.4, () => {
       for (let i = 0; i < 5; i++) ruled(q, corner(i), corner(i + 1), 26);
       for (const i of [1, 3]) ruled(q, corner(i), [X, Y] as const, 20);
     });
     // The far corners of it, which you wouldn't see, and what is still to do.
     q.setLineDash([9, 8]);
-    pencil(q, c, 0.5, 2, () => {
+    pencil(q, c, 0.14, 1.6, () => {
       for (const i of [0, 2, 4]) ruled(q, corner(i), [X, Y] as const, 0);
       ruled(q, corner(5), [X, Y] as const, 0);
       ruled(q, corner(5), corner(6), 0);
     });
     q.setLineDash([]);
+    q.save();
+    q.globalAlpha = 0.4;
     dimension(q, c, [X - R * 0.866, Y + R * 1.24], [X, Y + R * 1.24], 3);
     dimension(q, c, [X, Y + R * 1.24], [X + R * 0.866, Y + R * 1.24], 8);
+    q.restore();
     // How it opens out.
     q.save();
-    q.globalAlpha = 0.7;
+    q.globalAlpha = 0.45;
     boxNet(q, { ...c, body: mix(c.body, c.th.haze, 0.1), lit: c.th.haze, dim: c.tint }, 176, 900, 33, 0);
     q.restore();
     // The biggest set square there is. You can see what has been drawn through it.
     q.save();
-    q.globalAlpha = 0.34;
+    q.globalAlpha = 0.13;
     setSquare(q, r, { ...c, body: mix(c.body, c.lit, 0.35), lit: c.th.haze }, 962, 912, -520, -800, 0.07, 10);
     q.restore();
   },
   mid(q, c, r) {
     // Half of it is off the edge of the board.
-    protractor(q, r, { ...c, body: mix(c.body, c.lit, 0.35) }, 4, 690, 182, TAU / 4);
+    protractor(q, r, { ...c, body: mix(c.body, c.lit, 0.12) }, 4, 690, 182, TAU / 4);
     pencilStick(q, r, c, 912, 700, 54, 560, 0.09, mix(c.th.haze, BONE, 0.3));
   },
   near(q, c) {

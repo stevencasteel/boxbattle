@@ -4,5 +4,6 @@ import "./offcuts";
 import "./lid";
 import "./workbasket";
 import "./spill";
+import "./board";
 
 export { drawThing } from "./draws";

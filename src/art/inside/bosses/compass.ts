@@ -4,6 +4,7 @@
  * towards the foot that is about to move; a pleated ruff, which hides the hinge. One foot is a needle, and the other a pencil.
  */
 
+import { skirt, skirtOutline } from "./compassSkirt";
 import { gaze } from "./gaze";
 import { BOARD, BRASS, CREAM, HOLE, JAPAN, STEEL, WOOD } from "./materials";
 import { NOWHERE, clockwise, keptRim, through, type Knot } from "./outline";
@@ -109,6 +110,7 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
   const back = p.side === "back";
   const { upper, lower } = legOf(p, p[which], which === "needle" ? p.kneeNeedle : p.kneePencil);
   const n = which === "needle" ? 0 : 1;
+  const sharp = n ? p.sharpPencil : p.sharpNeedle;
   const way = n ? 1 : -1;
   const upperRim = keptRim(`compass/upper`, time, (seed) => [through(UPPER, 0.7, seed)]);
   const lowerRim = keptRim(`compass/lower`, time, (seed) => [through(LOWER, 0.7, seed)]);
@@ -119,7 +121,7 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
       rim: footRim,
       at: loose(p, lower, 4 + n, way * 210, -10),
       paint: (ctx, light) => (n ? pencil : needle)(ctx, light, back),
-      red: n ? lead : point,
+      red: (ctx, light) => (n ? lead : point)(ctx, light, Math.min(1, sharp)),
     },
     {
       rim: lowerRim,
@@ -129,6 +131,7 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
         else card(ctx, lowerRim, STEEL, light, { deep: 4, wear: 0.3, on: () => shank(ctx, light, way, 12, HELD) });
         if (!back) collar(ctx, light, (n ? CLASP : HELD) - 4, n ? 1.25 : 0.8);
       },
+      red: (ctx) => keen(ctx, sharp, 8, HELD + 12, 12, 9),
     },
     {
       rim: upperRim,
@@ -142,8 +145,17 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
         if (back) splayed(ctx, THIGH, 0, 8, light, 1.2);
         else rivet(ctx, THIGH, 0, 10.5, BRASS, light);
       },
+      red: (ctx) => keen(ctx, sharp, 34, THIGH - 10, 19, 14),
     },
   ];
+}
+
+/** When she steps on you all of it hurts, and so all of it is red: teeth down both edges, from here to there along it. */
+function keen(ctx: Ctx, sharp: number, from: number, to: number, w0: number, w1: number): void {
+  if (sharp < 1.5) return;
+  const edge = { teeth: 6, deep: 9, rough: 0.12 };
+  redEdge(ctx, [from, -w0], [to, -w1], edge, 5, 9);
+  redEdge(ctx, [to, w1], [from, w0], edge, 11, 9);
 }
 
 /** Down the middle of it, folded: bright steel on the one side, and blacked on the inside, so that he is never lost in the light. */
@@ -238,6 +250,8 @@ const NEEDLE: Pt[] = [
   [HELD - 10, 7.5],
 ];
 const FAT = 13;
+/** What a pencil writes in when it doesn't mean any harm. */
+const LEADEN = mix(JAPAN.base, STEEL.base, 0.35);
 const PENCIL: Pt[] = [
   [16, -FAT],
   [74, -FAT],
@@ -268,10 +282,12 @@ function needle(ctx: Ctx, light: Pt, back: boolean): void {
 }
 
 /** The end of it, that he means. Cut with teeth down both sides, so that it takes hold. */
-function point(ctx: Ctx, light: Pt): void {
+function point(ctx: Ctx, light: Pt, sharp: number): void {
   const [tip, w]: [Pt, number] = [[SHIN + 3, 0], 6];
-  fillPoints(ctx, [[STUNG, -w], tip, [STUNG, w]], css(RED));
-  fillPoints(ctx, [[STUNG, 0], tip, [STUNG, light[1] > 0 ? -w : w]], css(mix(RED, BLOOD, 0.55)));
+  fillPoints(ctx, [[STUNG, -w], tip, [STUNG, w]], css(mix(STEEL.lo, RED, sharp)));
+  fillPoints(ctx, [[STUNG, 0], tip, [STUNG, light[1] > 0 ? -w : w]], css(mix(mix(STEEL.lo, INK, 0.4), mix(RED, BLOOD, 0.55), sharp)));
+  // The teeth only come out when she means it.
+  if (sharp < 0.5) return;
   const edge = { teeth: 5, deep: 3.6, rough: 0.08 };
   redEdge(ctx, [STUNG, -w], [SHIN - 6, -1.4], edge, 3, 2);
   redEdge(ctx, [SHIN - 6, 1.4], [STUNG, w], edge, 8, 2);
@@ -315,7 +331,7 @@ function pencil(ctx: Ctx, light: Pt, back: boolean): void {
 }
 
 /** And red lead in it, thick, and freshly sharpened. */
-function lead(ctx: Ctx, light: Pt): void {
+function lead(ctx: Ctx, light: Pt, sharp: number): void {
   const w = 7.8;
   fillPoints(
     ctx,
@@ -325,7 +341,7 @@ function lead(ctx: Ctx, light: Pt): void {
       [LEAD, w],
       [LEAD + 4, 0],
     ],
-    css(RED)
+    css(mix(LEADEN, RED, sharp))
   );
   const side = light[1] > 0 ? -1 : 1;
   fillPoints(
@@ -335,7 +351,7 @@ function lead(ctx: Ctx, light: Pt): void {
       [SHIN + 2, 0],
       [LEAD, side * w],
     ],
-    css(mix(RED, BLOOD, 0.55))
+    css(mix(mix(LEADEN, INK, 0.5), mix(RED, BLOOD, 0.55), sharp))
   );
 }
 
@@ -480,9 +496,11 @@ export function compassTips(p: CompassPose): { needle: Pt; pencil: Pt } {
 export function compass(ctx: Ctx, p: CompassPose, time: number, th: Theme): void {
   const { all, eye } = pieces(p, time, th);
   puppet(ctx, p, th, all, [eye]);
+  skirt(ctx, p);
 }
 
 /** Only where he would be cut out, for when he is on the other side of the page. */
 export function compassOutline(ctx: Ctx, p: CompassPose, th: Theme): void {
   puppetOutline(ctx, p, th, pieces(p, 0, th).all);
+  skirtOutline(ctx, p, th);
 }

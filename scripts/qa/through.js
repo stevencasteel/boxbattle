@@ -113,6 +113,8 @@
     for (const x of [[], ["left"], ["right"]])
       for (const y of [[], ["jump"], ["down", "slash"], ["slash"], ["up", "slash"], ["dash"], ["up", "dash"], ["down", "dash"]])
         MOVES.push([...x, ...y]);
+    // Whatever carries you about by itself.
+    const rides = new Set(page.things.flatMap((t) => t.leaves ?? []));
     const PARTS = ["blade", "dash", "pose"];
     const save = () => {
       const all = [
@@ -197,7 +199,7 @@
               page.things.map((t) => t.stage ?? "").join(""),
             ].join();
             const seen = next.get(key);
-            if (!seen || seen.score < score) next.set(key, { back: save(), keys, score, side: page.side });
+            if (!seen || seen.score < score) next.set(key, { back: save(), keys, score, side: page.side, rides: rides.has(p.ground) });
           }
           if (answer) break;
         }
@@ -211,7 +213,9 @@
         const kept = new Set(head);
         const rest = all.filter((s) => !kept.has(s));
         const every = Math.max(1, Math.floor(rest.length / (beam - head.length + 1)));
-        states = [...head, ...rest.filter((_, i) => i % every === 0).slice(0, beam - head.length)];
+        // And whoever is standing on something that is on its way somewhere, or nobody would ever wait to be taken the long way round.
+        const riding = rest.filter((s) => s.rides).slice(0, Math.round(beam * 0.15));
+        states = [...new Set([...head, ...riding, ...rest.filter((_, i) => i % every === 0)])].slice(0, beam + riding.length);
       }
     } finally {
       delete p.hurt;
