@@ -6,7 +6,7 @@ import { slab } from "@/game/world/ground";
 import type { Leaf } from "../room";
 import { on, other, type Side } from "../side";
 import { Boss, FIGURE } from "./boss";
-import { drop, glide, leap, over } from "./moves";
+import { drop, glide, leap, over, smooth } from "./moves";
 import type { Part } from "./parts";
 import type { PunchPose } from "./poses";
 
@@ -42,6 +42,8 @@ export class Punch extends Boss<PunchPose> {
   private tiles: Tile[] = [];
   /** The tooth is out, and coming at you. */
   private biting = false;
+  /** He is coming along the floor, and not down on to it. */
+  private along = false;
   private jawTo = 0;
   /** What he did last, so that he doesn't do it again. */
   private last = "";
@@ -60,7 +62,7 @@ export class Punch extends Boss<PunchPose> {
     if (!this.biting || side !== this.side) return [];
     const { x, y, pose } = this;
     // Below him if he is coming down, and in front of him if he is coming along.
-    return Math.abs(pose.tilt) > 0.8 ? [{ x: x + pose.face * 60, y: y + 6, r: 44 }] : [{ x, y: y + 52, r: 46 }];
+    return this.along ? [{ x: x + pose.face * 58, y: y + 2, r: 46 }] : [{ x, y: y + 52, r: 46 }];
   }
 
   protected settle(): void {
@@ -78,7 +80,7 @@ export class Punch extends Boss<PunchPose> {
     page.refresh();
     [this.x, this.y] = [740, STANDS];
     Object.assign(this.pose, { side: "front", jaw: 0, fed: 0, face: -1 });
-    this.biting = false;
+    this.biting = this.along = false;
     this.jawTo = 0;
     this.last = "";
   }
@@ -152,12 +154,20 @@ export class Punch extends Boss<PunchPose> {
     this.squash(0.8, 1.26);
     this.jawTo = 1;
     audio.player.jump(true);
+    const { pose } = this;
     yield* leap(this, x, 470, 0.4 / this.tempo, 90);
     const where = { kind: "box", x: laneX(lane) - 6, y: 540, w: LANE_W + 12, h: FLOOR_Y - 540 } as const;
-    yield* this.warn([where], s, through ? "both" : this.side, () => (this.y += 0.25));
+    audio.inside.punchChomp(x, s / this.tempo);
+    // Mouth down.
+    yield* this.warn([where], s, through ? "both" : this.side, (u) => {
+      this.y = 470 - 26 * Math.sin((u * Math.PI) / 2);
+      pose.tilt = pose.face * 0.62 * smooth(u);
+    });
+    this.squash(0.78, 1.3);
     this.biting = true;
     yield* drop(this, STANDS + 22, 0.17);
     this.biting = false;
+    pose.tilt = 0;
     this.thud(1);
     this.jawTo = 0;
     this.clack();
@@ -173,7 +183,9 @@ export class Punch extends Boss<PunchPose> {
     this.jawTo = 1;
     const end = way > 0 ? R - 86 : L + 86;
     const from = this.x;
-    yield* over(0.25 / this.tempo, (u) => (this.pose.tilt = way * 1.1 * u));
+    audio.inside.punchChomp(from, 0.85 / this.tempo);
+    // Back on his heel first, the way anybody sets off.
+    yield* over(0.25 / this.tempo, (u) => (this.pose.tilt = -way * 0.22 * smooth(u)));
     yield* this.warn(
       [
         {
@@ -187,15 +199,27 @@ export class Punch extends Boss<PunchPose> {
       ],
       0.6,
       this.side,
-      (u) => (this.x = from - way * 34 * Math.sin((u * Math.PI) / 2))
+      (u) => {
+        this.x = from - way * 40 * Math.sin((u * Math.PI) / 2);
+        // Stamping, quicker and quicker.
+        this.y = STANDS - Math.abs(Math.sin(u * u * 14)) * 9;
+      }
     );
-    this.biting = true;
+    this.y = STANDS;
+    this.pose.tilt = way * 0.3;
+    this.squash(1.3, 0.8);
+    this.biting = this.along = true;
     const far = Math.abs(end - this.x);
     const x0 = this.x;
-    yield* over(Math.max(0.12, far / 980), (u) => (this.x = x0 + (end - x0) * u));
-    this.biting = false;
+    yield* over(Math.max(0.12, far / 980), (u) => {
+      this.x = x0 + (end - x0) * u;
+      this.y = STANDS - Math.abs(Math.sin((u * far) / 52)) * 14;
+    });
+    this.y = STANDS;
+    this.biting = this.along = false;
     this.jawTo = 0;
-    this.squash(0.7, 1.24);
+    this.pose.tilt = way * 0.1;
+    this.squash(0.66, 1.28);
     this.g.fx.shake(10, way, 0);
     this.clack();
     yield* this.stuck(1.3);
@@ -215,7 +239,7 @@ export class Punch extends Boss<PunchPose> {
   }
 
   protected *sag(s: number): Script {
-    this.biting = false;
+    this.biting = this.along = false;
     this.jawTo = 0.7;
     this.pose.open = 0.25;
     this.pose.side = "both";
@@ -244,7 +268,7 @@ export class Punch extends Boss<PunchPose> {
       t.leaf.dipV = -160;
     }
     if (mended) this.lay();
-    if (!this.biting && Math.abs(pose.tilt) < 0.5 && !this.reeling) pose.face = Math.sign(g.player.x - this.x) || pose.face;
+    if (!this.biting && !pose.wind && !this.reeling) pose.face = Math.sign(g.player.x - this.x) || pose.face;
   }
 
   /** Whatever of the floor is there. */
