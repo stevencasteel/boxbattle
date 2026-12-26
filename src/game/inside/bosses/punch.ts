@@ -54,7 +54,7 @@ export class Punch extends Boss<PunchPose> {
   readonly id = "punch";
   readonly name = "PUNCH";
   readonly bars = 3;
-  readonly each = 14;
+  readonly each = 12;
   readonly pose: PunchPose = { ...FIGURE, jaw: 0, foot: 0, drill: 0, buck: 0, fed: 0 };
   private readonly plates = new Plates(this.g);
   /** What of him is red: under his mouth, in front of it, all round it, inside it, or on top of him. */
@@ -75,6 +75,8 @@ export class Punch extends Boss<PunchPose> {
   /** Seconds that you have been off the floor; and times that you have been down on his head since you were on it. */
   private aloft = 0;
   private seat = 0;
+  /** How many sections he had lost when somebody last surprised him by it. */
+  private startled = -1;
   private bucking = false;
   /** Which side of the page he last saw you on, and seconds since you went through it. He is not clever: he takes a while to work that out. */
   private seen: Side = "front";
@@ -127,8 +129,13 @@ export class Punch extends Boss<PunchPose> {
     const met = super.strike(b, side);
     if (!met || this.reeling) return met;
     const { player: p } = this.g;
-    // It is only a lever, unless his teeth are in something. He can be taken by surprise by it, once.
-    if (dir === "down") return ++this.seat > SEAT || this.took >= ENOUGH ? { ...met, sound: "steel", dull: true } : met;
+    if (dir === "down") {
+      // It is only a lever, unless his teeth are in something. He can be taken by surprise by it, once to a section.
+      const pays = this.caught || this.startled < this.stage;
+      if (++this.seat > SEAT || this.took >= ENOUGH || !pays) return { ...met, sound: "steel", dull: true };
+      if (!this.caught) this.startled = this.stage;
+      return met;
+    }
     // From behind there is a good deal of him that isn't; but he has had enough of it before you have.
     if ((this.full || (p.x - this.x) * this.pose.face < -6) && this.took < ENOUGH) return met;
     this.squash(0.94, 1.05);
@@ -145,7 +152,7 @@ export class Punch extends Boss<PunchPose> {
     [this.x, this.y] = [740, STANDS];
     Object.assign(this.pose, { side: "front", jaw: 0, foot: 0, drill: 0, buck: 0, fed: 0, face: -1, open: 1 });
     this.stop();
-    Object.assign(this, { menu: [], course: -1, last: "", aloft: 0, seat: 0, since: 99, took: ENOUGH - 1 });
+    Object.assign(this, { menu: [], course: -1, last: "", aloft: 0, seat: 0, since: 99, startled: -1, took: ENOUGH - 1 });
   }
 
   /** Whatever that was, it is over. */
