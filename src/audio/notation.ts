@@ -58,6 +58,40 @@ export interface Section {
   fill?: readonly string[];
   /** Keeping time on the big cymbal, not the small ones. */
   ride?: boolean;
+  /**
+   * Inside the box: the bass, a bar to a string, in turn. A figure is a note of the chord, `>` a step away from the next
+   * root, and it holds until the next of them, or until a `-`.
+   */
+  low?: readonly string[];
+  /** Inside the box: a second voice, under the first or answering it. */
+  second?: readonly (readonly Note[])[];
+  /** Inside the box: what the other side of the page makes of it. */
+  back?: Side;
+  /** Inside the box: how hard pressed you have to be for this to be played, from and to. Anybody at all, if it doesn't say. */
+  press?: readonly [from: number, to: number];
+  /** Inside the box: whoever isn't in their usual place for this. */
+  with?: { front?: Partial<Cast>; back?: Partial<Cast> };
+}
+
+/** What one side of the page has to itself. The chords, the bass and your four belong to both. */
+export type Side = Pick<Section, "tune" | "second" | "tap" | "weave" | "kit" | "fill">;
+
+/** Whoever can be given a line of their own. */
+export type Voice = "guitar" | "harp" | "tine" | "wood" | "fiddle" | "cello" | "reed" | "tube" | "pipes" | "choir";
+
+/** Who plays what on one side of the page. */
+export interface Cast {
+  lead: Voice;
+  /** Whoever answers, or goes under the tune. */
+  second: Voice;
+  /** The shape in eighths. */
+  tap: Voice | "mute";
+  /** The chord at the top of the bar: struck and let ring, or held. */
+  chords: "strum" | "roll" | "choir" | "bows";
+  /** What keeps time, if anything does. */
+  time?: "hat" | "ride" | "shaker" | "brush";
+  /** How much of the top is let through, in hertz. */
+  bright: number;
 }
 
 export interface Zone {
@@ -83,6 +117,10 @@ export interface Zone {
   waits?: boolean;
   /** Bars the drums sit out at the very beginning. */
   alone?: number;
+  /** Only inside the box, where every page has two sides: who is on each. */
+  sides?: { front: Cast; back: Cast };
+  /** Sixteenths of the bar in which nobody at all may play: from, and up to. */
+  gap?: readonly [number, number];
 }
 
 /** How long a bar of it is, in sixteenths. */

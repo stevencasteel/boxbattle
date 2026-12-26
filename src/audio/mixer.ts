@@ -39,6 +39,9 @@ export class Mixer {
   readonly bandTone: AudioParam;
   /** Holds the whole band down for a moment. */
   readonly duck: AudioParam;
+  /** Where the band goes in, and where whoever has the tune does. For the two sides of the page (sides.ts), which are the same band again. */
+  readonly duckIn: AudioNode;
+  readonly leanIn: AudioNode;
   /** How long the lead's echo takes to come back. */
   readonly echoTime: AudioParam;
   /** Two seconds of hiss, which all hisses are cut out of. */
@@ -80,11 +83,13 @@ export class Mixer {
 
     const duck = this.fader(1, this.music);
     this.duck = duck.gain;
+    this.duckIn = duck;
     const guitars = this.filter("lowpass", 600, duck);
     guitars.Q.value = 0.4;
     this.bandTone = guitars.frequency;
     const leaning = this.fader(1, duck);
     this.tuneFader = leaning.gain;
+    this.leanIn = leaning;
     // The bass has a bit of a growl, which is also the only part of it a telephone can play.
     const growl = this.shaper(this.filter("lowpass", 3000, duck), 1025, (x) => Math.tanh(x * 2.2 + 0.18) * 0.72 - 0.128);
     this.layers = {
@@ -175,7 +180,8 @@ export class Mixer {
     return p;
   }
 
-  private filter(type: BiquadFilterType, freq: number, to: AudioNode): BiquadFilterNode {
+  /** Takes the top or the bottom off. */
+  filter(type: BiquadFilterType, freq: number, to: AudioNode): BiquadFilterNode {
     const f = this.ctx.createBiquadFilter();
     f.type = type;
     f.frequency.value = freq;
@@ -191,7 +197,7 @@ export class Mixer {
   }
 
   /** A small clean amplifier: no mud, some bite, barely breaking up. Gives back the end you plug into. */
-  private amp(to: AudioNode, side: number, edge = 3.5): AudioNode {
+  amp(to: AudioNode, side: number, edge = 3.5): AudioNode {
     const warm = this.shaper(this.panner(side, to), 1025, (x) => Math.tanh(x * 1.6) / Math.tanh(1.6));
     const bite = this.filter("peaking", 2300, warm);
     bite.gain.value = edge;

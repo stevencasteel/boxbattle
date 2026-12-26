@@ -10,6 +10,7 @@ import { band } from "./band";
 import { bells } from "./effects/bells";
 import { bowstrings } from "./effects/bowstrings";
 import { companions } from "./effects/companions";
+import { inside } from "./effects/inside";
 import { king } from "./effects/king";
 import { minions } from "./effects/minions";
 import { paper } from "./effects/paper";
@@ -22,6 +23,7 @@ import { workshop } from "./effects/workshop";
 import { BASS, RHYTHM } from "./harmony";
 import { choirOf } from "./instruments/choir";
 import { DRUMS, drumOf } from "./instruments/drumkit";
+import { barOf } from "./instruments/bars";
 import { stringOf } from "./instruments/strings";
 import { buildMixer, openMixer, type Mixer } from "./mixer";
 
@@ -34,6 +36,8 @@ function tuneUp(mixer: Mixer): void {
   [
     ...DRUMS.map((name) => () => drumOf(mixer, name)),
     () => choirOf(mixer),
+    () => barOf(mixer, "tine"),
+    () => barOf(mixer, "wood"),
     ...strings(72, BASS, "pick"),
     ...strings(36, RHYTHM, "mute"),
     ...strings(36, RHYTHM, "harp"),
@@ -91,6 +95,7 @@ export const audio = {
   bells: { ...bells, ring: leading(bells.ring) },
   bowstrings,
   companions,
+  inside,
   king,
   minions,
   paper,

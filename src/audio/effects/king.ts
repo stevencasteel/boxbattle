@@ -7,7 +7,7 @@ import { crackle, drum, edge, mallet, wood } from "../instruments/percussion";
 import { chug, pluck } from "../instruments/strings";
 import { envelope, hiss, tone, wave } from "../instruments/tones";
 import { orbit } from "./orbit";
-import { effect, single } from "./sound";
+import { effect, single, type Sound } from "./sound";
 
 /** All of his weight, coming down. */
 const slam = single((s) => {
@@ -17,6 +17,14 @@ const slam = single((s) => {
 
 /** How far through the theme your blows have got. */
 export const blows = { n: 0 };
+
+/** Every blow is the next note of the theme, unless the chord has something against it. A MIDI number. */
+export function nextBlow(s: Sound): number {
+  const midi = pitch(s.mode, LEAD, band.theme(blows.n++));
+  const chord = [0, 1, 2, 4].map((k) => chordPitch(s.bar, CHORDS, k));
+  if (!chord.some((c) => [1, 11].includes((((c - midi) % 12) + 12) % 12))) return midi;
+  return chord.map((c) => c + 12 * Math.round((midi - c) / 12)).sort((a, b) => Math.abs(a - midi) - Math.abs(b - midi))[0];
+}
 
 export const king = {
   /** A warning always sounds before anything that can hurt: one low organ breath. */
@@ -156,12 +164,7 @@ export const king = {
     s.mixer.makeWay();
     edge(s, { level: 0.38 });
     chug(s, { low: CHORDS, notes: [0, 1], level: deep ? 0.36 : 0.3, ring: deep ? 0.3 : 0.18, send: 0.15, touch: "harp" });
-    // Every blow is the next note of the theme, unless the chord has something against it.
-    let midi = pitch(s.mode, LEAD, band.theme(blows.n++));
-    const chord = [0, 1, 2, 4].map((k) => chordPitch(s.bar, CHORDS, k));
-    if (chord.some((c) => [1, 11].includes((((c - midi) % 12) + 12) % 12)))
-      midi = chord.map((c) => c + 12 * Math.round((midi - c) / 12)).sort((a, b) => Math.abs(a - midi) - Math.abs(b - midi))[0];
-    pluck(s, { midi, level: deep ? 0.42 : 0.3, ring: deep ? 0.5 : 0.3, send: 0.25, touch: "harp" });
+    pluck(s, { midi: nextBlow(s), level: deep ? 0.42 : 0.3, ring: deep ? 0.5 : 0.3, send: 0.25, touch: "harp" });
     drum(s, { freq: s.chord(BASS + 5), level: deep ? 0.48 : 0.44, decay: deep ? 0.3 : 0.2 });
     hiss(s, { freq: 900, to: 380, q: 0.8, level: deep ? 0.5 : 0.36, attack: 0.001, decay: 0.09 });
   }),

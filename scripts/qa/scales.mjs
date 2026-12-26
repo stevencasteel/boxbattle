@@ -7,16 +7,24 @@
  *
  * It plays the band and every effect on a pretend audio context that writes down what it is asked for, twice round
  * each place, with the tune let in and shut out. Strings and voices are known by the very buffer they are played from.
+ *
+ * Inside the box it reads both sides of every page as well: that the back of a tune is as long as the front of it, that neither
+ * leans for long on a note that rubs against the chord, that nobody plays in a hole, and that you can go round and
+ * round at every level of being hard pressed. `-- --tunes punch,shears` writes the tunes out, front and back.
  */
 import path from "path";
 import { fileURLToPath } from "url";
 import { build } from "vite";
+import { arg } from "./browser.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"];
 /** Where the third is withheld altogether; and where it may be heard, but only from the whistle. */
 const KEPT = ["three", "threeB", "threeC"];
 const HINTED = "down";
+/** The lowest and the highest that anything with a tune should go inside, in MIDI numbers; and how many sixteenths is a long note. */
+const REACH = [53, 87];
+const LONG = 6;
 
 let made = [];
 class Param {
@@ -86,7 +94,7 @@ const { output } = await build({
   build: { write: false, minify: false, lib: { entry: path.join(root, "scripts/qa/listen.entry.ts"), formats: ["es"], name: "Listen" } },
 }).then((r) => (Array.isArray(r) ? r[0] : r));
 globalThis.setTimeout = later;
-const { audio, SCORE, climb, phrase, pitch, LEAD, stringOf, choirOf, openMixer } = await import(
+const { audio, SCORE, climb, phrase, pitch, LEAD, stringOf, choirOf, barOf, openMixer, rubs } = await import(
   `data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`
 );
 globalThis.setTimeout = () => 0;
@@ -95,6 +103,10 @@ audio.unlock();
 const strings = new Map();
 for (const touch of ["pick", "mute", "harp"]) for (let midi = 24; midi < 112; midi++) strings.set(stringOf(openMixer(), midi, touch), midi);
 const choir = choirOf(openMixer());
+const bars = new Map([
+  [barOf(openMixer(), "tine"), 72],
+  [barOf(openMixer(), "wood"), 60],
+]);
 
 const midiOf = (freq) => 69 + 12 * Math.log2(freq / 440);
 /** Every pitch a source settles on or passes through on purpose, in MIDI numbers, and what played it. */
@@ -102,6 +114,7 @@ function heard(n) {
   const rates = (p) => (p.all.length ? p.all : [p.value]);
   if (n.kind === "buffer") {
     if (strings.has(n.buffer)) return [["string", strings.get(n.buffer)]];
+    if (bars.has(n.buffer)) return [["bar", bars.get(n.buffer) + 12 * Math.log2(n.playbackRate.value)]];
     if (n.buffer === choir) return [["voice", midiOf(262 * n.playbackRate.value)]];
     return [];
   }
@@ -112,6 +125,49 @@ function heard(n) {
 }
 
 const wrong = [];
+/** A line of a tune in the names of its notes, with a dot for every sixteenth that each is held. */
+const spell = (bar, notes) =>
+  notes
+    .map((q) => {
+      const midi = pitch(bar.mode, LEAD, q.step);
+      return `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}${".".repeat(q.len)}${q.len >= 4 && rubs(bar, q.step) ? "!" : ""}`;
+    })
+    .join(" ");
+const shown = arg("tunes", "").split(",");
+/** Both sides of one section of a place inside the box. */
+function readPage(mood, at, zone, part, len) {
+  const { gap } = zone;
+  const inHole = (n) => gap && n >= gap[0] && n < gap[1];
+  for (const [side, face] of [
+    ["front", part],
+    ["back", part.back],
+  ]) {
+    for (const drums of [...face.kit, ...(face.fill ?? []), ...(side === "front" ? part.low : [])]) {
+      if (drums.length !== len) wrong.push(`${at}, ${side}: "${drums}" is ${drums.length} long, not ${len}`);
+      if ([...drums].some((c, n) => inHole(n) && !".-".includes(c))) wrong.push(`${at}, ${side}: "${drums}" plays in the hole`);
+    }
+    for (const who of ["tune", "second"]) {
+      if (!face[who]) continue;
+      if (face[who].length !== part.bars.length)
+        wrong.push(`${at}, ${side}: the ${who} is ${face[who].length} bars, not ${part.bars.length}`);
+      face[who].forEach((notes, n) => {
+        const bar = part.bars[n];
+        const full = notes.reduce((end, q) => Math.max(end, q.at + q.len), 0);
+        if (full > len) wrong.push(`${at}, ${side}: bar ${n + 1} of the ${who} is ${full} long, not ${len}`);
+        for (const q of notes) {
+          const midi = pitch(bar.mode, LEAD, q.step);
+          if (midi < REACH[0] - (who === "second" ? 12 : 0) || midi > REACH[1])
+            wrong.push(`${at}, ${side}: bar ${n + 1} of the ${who} goes to ${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`);
+          if (q.len >= LONG && rubs(bar, q.step))
+            wrong.push(`${at}, ${side}: bar ${n + 1} of the ${who} leans on ${NAMES[midi % 12]}, which rubs`);
+          if (inHole(q.at)) wrong.push(`${at}, ${side}: bar ${n + 1} of the ${who} starts a note in the hole`);
+        }
+        if (shown.includes(mood))
+          console.log(`${at.padEnd(20)} ${side.padEnd(5)} ${who.padEnd(6)} ${String(n + 1).padStart(2)}  ${spell(bar, notes)}`);
+      });
+    }
+  }
+}
 const table = {};
 const EFFECTS = {
   bells: { ring: [0, 8, 300, true, 1], open: [], glint: [300], allLost: [8, 8], preview: [2, 8, 300], refuse: [300] },
@@ -145,6 +201,7 @@ for (const mood of Object.keys(SCORE)) {
     );
     if (part.tune && part.tune.length !== part.bars.length)
       wrong.push(`${at}: the tune is ${part.tune.length} bars and the chords are ${part.bars.length}`);
+    if (zone.sides) readPage(mood, at, zone, part, len);
     for (const drums of [...part.kit, ...(part.fill ?? [])])
       if (drums.length !== len) wrong.push(`${at}: "${drums}" is ${drums.length} long, not ${len}`);
     part.bars.forEach((bar, n) =>
@@ -171,6 +228,9 @@ for (const mood of Object.keys(SCORE)) {
     audio.band.solo(open);
     for (const chain of open ? [8] : [0, 8]) {
       audio.band.setChain(chain);
+      // Inside, harder and harder pressed, and the other way up each time.
+      if (zone.sides) audio.band.press(open ? 2 : chain / 8);
+      audio.band.turn(chain > 0);
       let next = ctx.currentTime + 0.3;
       for (const end = ctx.currentTime + round * 2.2; ctx.currentTime < end; ctx.currentTime += 0.03) {
         made = [];

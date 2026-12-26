@@ -30,6 +30,13 @@ const KIT = {
   crash: [1.2, 0.82, (t, n) => (clang(t, 7.3) * 0.35 + n) * (0.7 * exp(-4 * t) + 0.5 * exp(-16 * t))],
   // No snare on it, no click to it, and a hand moving about behind.
   skin: [0.5, 0, (t, n) => falling(74, 0.5, 18, t) * exp(-9 * t) + 0.35 * wave(139, t) * exp(-16 * t) + n * 0.16 * exp(-70 * t)],
+  // Inside the box, on the back of the page. A felt beater; a flat hand on thick card; a brush; dry rice in a paper bag.
+  felt: [0.4, 0, (t, n) => falling(47, 1.4, 24, t) * exp(-10 * t) + n * 0.2 * exp(-60 * t)],
+  slap: [0.16, 0.35, (t, n) => 0.7 * falling(236, 0.35, 70, t) * exp(-34 * t) + 0.3 * wave(410, t) * exp(-60 * t) + n * 0.7 * exp(-48 * t)],
+  brush: [0.2, 0.62, (t, n) => n * Math.min(1, t * 60) * exp(-17 * t)],
+  shaker: [0.09, 0.8, (t, n) => n * Math.min(1, t * 110) * exp(-52 * t)],
+  // And the thing that comes down on you, a long way off.
+  boom: [0.9, 0, (t, n) => Math.tanh(1.5 * falling(36, 1.9, 13, t) * exp(-4.6 * t)) + n * 0.35 * exp(-34 * t)],
 } as const satisfies Record<string, readonly [secs: number, thin: number, f: (t: number, n: number) => number]>;
 export type Drum = keyof typeof KIT;
 export const DRUMS = Object.keys(KIT) as Drum[];
@@ -65,14 +72,24 @@ function makeDrum(ctx: AudioContext, name: Drum): AudioBuffer {
   return buffer;
 }
 
-/** `rate` is how fast it is played back, and `side` where in the kit it stands. */
-export function hit(cue: Cue, { drum, level, rate = 1, side = 0 }: { drum: Drum; level: number; rate?: number; side?: -1 | 0 | 1 }): void {
+interface Hit {
+  drum: Drum;
+  level: number;
+  /** How fast it is played back. */
+  rate?: number;
+  /** Where in the kit it stands. */
+  side?: -1 | 0 | 1;
+  /** And which kit, from left to right, if it isn't the usual one. */
+  sides?: readonly AudioNode[];
+}
+
+export function hit(cue: Cue, { drum, level, rate = 1, side = 0, sides = cue.mixer.kitSides }: Hit): void {
   const { mixer, now } = cue;
   const s = mixer.ctx.createBufferSource();
   s.buffer = drumOf(mixer, drum);
   // Nobody hits a thing the same way twice.
   s.playbackRate.value = rate * (0.985 + Math.random() * 0.03);
-  s.connect(mixer.fader(level * (0.88 + Math.random() * 0.24), mixer.kitSides[side + 1]));
+  s.connect(mixer.fader(level * (0.88 + Math.random() * 0.24), sides[side + 1]));
   s.start(now);
   signIn(mixer, now, now + s.buffer.duration / rate);
 }

@@ -16,8 +16,14 @@ export interface Cue {
   hall: AudioNode;
 }
 
-/** As many sounds as there may be at one time. */
-const MOST = 29;
+/** As many sounds as there may be at one time. Inside the box both sides of the page are being played, so there it is more. */
+const MOST = { one: 29, both: 52 };
+let most = MOST.one;
+
+/** Whether what comes next has two sides to it. */
+export const seatBoth = (both: boolean): void => {
+  most = both ? MOST.both : MOST.one;
+};
 
 interface Sounding {
   at: number;
@@ -42,7 +48,7 @@ export function makeRoom(mixer: Mixer, n: number): void {
   const t = mixer.ctx.currentTime;
   sounding = sounding.filter((v) => v.until > t);
   const left = (v: Sounding) => v.level * Math.exp(-2.5 * Math.max(0, t - v.at));
-  while (sounding.length > MOST - n) {
+  while (sounding.length > most - n) {
     let quietest: Sounding | null = null;
     for (const v of sounding) if (v.cut && v.at < t && (!quietest || left(v) < left(quietest))) quietest = v;
     if (!quietest) break;

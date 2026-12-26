@@ -6,6 +6,8 @@ export { audio } from "@/audio/audio";
 export { choirOf } from "@/audio/instruments/choir";
 export { stringOf } from "@/audio/instruments/strings";
 export { openMixer } from "@/audio/mixer";
+export { barOf } from "@/audio/instruments/bars";
+export { rubs } from "@/audio/through/turning";
 export { LEAD, SCORE, climb, phrase, pitch };
 
 /** What bell `k` of `n` sounds like there, in hertz. */
