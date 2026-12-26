@@ -41,7 +41,7 @@ const cave = ({ light: LIGHT, strength = 1.1 }: Cave): Place => ({
     const { th } = c;
     const lit = mix(th.haze, BONE, 0.3);
     plain(q, th.field);
-    pool(q, r, LIGHT, [330, 160], 3, mix(th.haze, th.field, 0.3), mix(th.haze, BONE, 0.32), 0.9);
+    pool(q, r, LIGHT, [360, 230], 3, mix(th.haze, th.field, 0.3), mix(th.haze, BONE, 0.32), 0.9);
     // A way out: it has four sides, so somebody cut it.
     halo(q, ...LIGHT, 190, mix(th.haze, BONE, 0.8), 0.75);
     q.fillStyle = css(mix(th.haze, BONE, 0.86));
@@ -51,12 +51,12 @@ const cave = ({ light: LIGHT, strength = 1.1 }: Cave): Place => ({
     // One cave inside another, each a step darker, all the way back to where you are.
     const caves = [0, 1, 2, 3].map((i): Tear => {
       const near = 1 - i / 3;
-      const size = 96 + near * 260;
-      return { at: [LIGHT[0] - near * 46, LIGHT[1] + near * 50], size: [size * 1.06, size * 0.94], seed: i * 5 + 2, bare: 20 + near * 26 };
+      const size = 168 + near * 236;
+      return { at: [LIGHT[0] - near * 46, LIGHT[1] + near * 50], size: [size * 1.06, size * 0.94], seed: i * 5 + 2, bare: 14 + near * 14 };
     });
     for (let i = 3; i >= 0; i--) {
       const u = i / 3;
-      const body = mix(mix(th.field, th.haze, 0.16), mix(th.haze, BONE, 0.04), u ** 1.2 * 0.8);
+      const body = mix(mix(th.field, th.haze, 0.16), mix(th.haze, BONE, 0.22), u ** 0.9 * 0.86);
       const tones = { ...c, body, lit: mix(body, lit, 0.36), dim: mix(body, th.wall, 0.42) };
       tornSheet(q, tones, [caves[i]], 26 - u * 12, caves[i - 1]);
     }

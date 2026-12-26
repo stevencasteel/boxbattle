@@ -48,7 +48,7 @@ npm run qa:hands     # asks how often a person would manage each one, first time
 npm run qa:scales    # checks that every bell keeps its note
 npm run qa:listen    # records any fight or road to a sound file
 npm run qa:layout    # measures every menu and button at nine sizes of window
-npm run qa:capture   # photographs every scene into ./shots
+npm run qa:capture   # photographs every scene into ./shots (some of them: -- --only 12,31)
 ```
 
 The QA scripts need Playwright available globally. [docs/DESIGN.md](docs/DESIGN.md) explains why the game is the way it is; [src/game/tuning.ts](src/game/tuning.ts) is where to change how it feels. [AGENTS.md](AGENTS.md) is what to know before changing anything, and [docs/TODO.md](docs/TODO.md) is what is left.

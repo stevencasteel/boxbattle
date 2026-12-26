@@ -11,11 +11,11 @@
 import { bones } from "./handBones";
 import { cuffBehind, cuffInFront } from "./handCuff";
 import { fingerPieces } from "./handFinger";
-import { peaks, plate, showing, sides, slit } from "./handPalm";
+import { peaks, plate, showing, sides, slit, slitLine } from "./handPalm";
 import { paperOf } from "./handParts";
 import { BOARD, GLOVE } from "./materials";
 import { NOWHERE } from "./outline";
-import { loose, puppetOutline, type Piece } from "./puppet";
+import { loose, puppetOutline, stand, type Piece } from "./puppet";
 import { stillPuppet } from "./still";
 import type { Ctx } from "@/art/paper/pen";
 import type { HandPose } from "@/game/inside/bosses/poses";
@@ -85,4 +85,9 @@ export function hand(ctx: Ctx, p: HandPose, _time: number, th: Theme): void {
 export function handOutline(ctx: Ctx, p: HandPose, th: Theme): void {
   const one = { ...p, face: 1 };
   puppetOutline(ctx, one, th, pieces(one, false));
+  if (one.gone > 0) return;
+  ctx.save();
+  stand(ctx, one);
+  slitLine(ctx, one, th);
+  ctx.restore();
 }

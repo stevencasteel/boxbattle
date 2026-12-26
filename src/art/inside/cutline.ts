@@ -1,7 +1,8 @@
 /** Where something would be cut out, if it were on this side of the page: a dashed knife line, and nothing in it. */
 
 import type { Ctx, Pt } from "@/art/paper/pen";
-import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
+import { lerp } from "@/engine/math";
+import { AMBER, BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
 
 /** Along the line, and then not; no two the same, because they were done by hand. */
 const DASHES = [11, 6, 8, 7, 13, 6, 7, 8];
@@ -53,9 +54,9 @@ interface Loop {
 /**
  * The same, for something made of several pieces that overlap: only the outside of all of them together. It is walked round
  * and nothing is rubbed out. Every dash belongs to a place on its own piece, so that they go where the piece goes, and don't
- * creep along it.
+ * creep along it. The nearer it is to hurting (`wind`), the more it is amber, and the harder it was drawn.
  */
-export function cutlineRound(ctx: Ctx, pieces: readonly Outside[], th: Theme, color: RGB = ruled(th)): void {
+export function cutlineRound(ctx: Ctx, pieces: readonly Outside[], th: Theme, wind = 0): void {
   const loops = pieces.flatMap(({ rings, at: m }, piece) => {
     const flipped = m.a * m.d - m.b * m.c < 0;
     return rings.map((ring): Loop => {
@@ -68,8 +69,8 @@ export function cutlineRound(ctx: Ctx, pieces: readonly Outside[], th: Theme, co
   ctx.save();
   ctx.beginPath();
   for (const l of loops) walk(ctx, l, loops);
-  ctx.strokeStyle = css(color, FAINT);
-  ctx.lineWidth = WIDE;
+  ctx.strokeStyle = css(mix(ruled(th), AMBER, 0.8 * wind), lerp(FAINT, 0.95, wind));
+  ctx.lineWidth = WIDE * (1 + wind * 0.8);
   ctx.lineCap = "butt";
   ctx.lineJoin = "round";
   ctx.stroke();

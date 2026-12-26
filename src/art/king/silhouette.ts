@@ -77,16 +77,28 @@ function trace(fight: number): Pt[] {
 
 /**
  * Him, as he was in one of the fights, added to the path; `R` from the middle to the farthest of his points. `block` is
- * what he is being carved out of, and between which two angles that is still all there is.
+ * what he is being carved out of, and between which two angles that is still all there is. `amp` is how unsteady the knife was.
  */
-export function silhouette(q: Ctx, x: number, y: number, R: number, fight: number, a = 0, block?: readonly [number, number]): void {
+export function silhouette(
+  q: Ctx,
+  x: number,
+  y: number,
+  R: number,
+  fight: number,
+  a = 0,
+  block?: readonly [number, number],
+  amp = 0
+): void {
   const { pts, most } = outlineOf(fight);
   const k = R / most;
   const [c, s] = [Math.cos(a) * k, Math.sin(a) * k];
   pts.forEach(([u, v], i) => {
     const way = block ? Math.atan2(v, u) : 0;
     const rough = block && way > block[0] && way < block[1] ? (most * (0.92 + wander(i * 0.7) * 0.05)) / Math.hypot(u, v) : 1;
-    const [px, py] = [x + (u * c - v * s) * rough, y + (u * s + v * c) * rough];
+    const [px, py] = [
+      x + (u * c - v * s) * rough + wander(i * 0.61 + R) * amp,
+      y + (u * s + v * c) * rough + wander(i * 0.53 + R + 40) * amp,
+    ];
     if (i) q.lineTo(px, py);
     else q.moveTo(px, py);
   });

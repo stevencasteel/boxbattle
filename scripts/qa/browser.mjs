@@ -47,8 +47,10 @@ export async function open() {
   }
   const browser = await launch();
   const errors = [];
-  const page = async (options = { viewport: { width: 1200, height: 900 } }) => {
+  /** `first` is something to do in the page before anything of its own. */
+  const page = async (options = { viewport: { width: 1200, height: 900 } }, first = null) => {
     const p = await (await browser.newContext(options)).newPage();
+    if (first) await p.addInitScript(first);
     p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("requestfailed", (r) => errors.push(`${r.url()} ${r.failure()?.errorText}`));

@@ -1,4 +1,5 @@
 import { player, slash } from "@/art/characters/player";
+import { scraps } from "@/art/overlay/scraps";
 import { blob } from "@/art/paper/edges";
 import type { Ctx } from "@/art/paper/pen";
 import { row } from "@/art/world/thorns";
@@ -15,7 +16,7 @@ import { boss } from "./bosses/cast";
 import { brad, bradOutline } from "./brad";
 import { card } from "./card";
 import { cutline } from "./cutline";
-import { omens } from "./omens";
+import { omenEdges, omens } from "./omens";
 import { deepen } from "./depth";
 import { drawThing } from "./things/index";
 
@@ -82,6 +83,7 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
     else bradOutline(ctx, q.x, q.y, th);
   }
   if (b) boss(ctx, b, g.time, th, s, lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
+  if (b) omenEdges(ctx, b.omens, s);
   if (b) omens(ctx, th, b.omens, s, true);
 }
 
@@ -121,6 +123,7 @@ function spines(ctx: Ctx, th: Theme, t: Spines, s: Side, v: View): void {
 function people(ctx: Ctx, g: Game, alpha: number): void {
   rings(ctx, g, true);
   streaks(ctx, g);
+  scraps(ctx, g, g.backdrop.theme.wall);
   player(ctx, g, alpha);
   slash(ctx, g, alpha);
   effects(ctx, g);

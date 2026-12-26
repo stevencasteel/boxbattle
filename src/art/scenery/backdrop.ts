@@ -55,17 +55,20 @@ export function behind(ctx: Ctx, g: Game, th: Theme, from: Viewpoint): void {
   ctx.translate(-v.shakeX, -v.shakeY);
   drawSky(ctx, th, g.backdrop.sun);
   ctx.restore();
-  const { dial } = PLACES.get(th)!;
+  const { dial, brighter } = PLACES.get(th)!;
+  // Light that is in the picture comes from behind everything that was built, and not from in front of it.
+  const beyond = brighter === "ahead";
   const sheet = (depth: Depth) => {
     drawSheet(ctx, th, depth, v);
     if (dial?.on === depth) drawDial(ctx, g, th, dial, v);
   };
   if (dial?.on === "sky") drawDial(ctx, g, th, dial, v);
   sheet("deep");
+  if (beyond) shafts(ctx, g, th);
   sheet("far");
   drawHanging(ctx, g, th, "far", v);
   instruments(ctx, g, th, v, true);
-  shafts(ctx, g, th);
+  if (!beyond) shafts(ctx, g, th);
   sheet("mid");
   drawHanging(ctx, g, th, "mid", v);
   motes(ctx, g, v, false);

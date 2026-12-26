@@ -183,7 +183,8 @@ export function puppetOutline(ctx: Ctx, p: Figure, th: Theme, pieces: readonly P
   cutlineRound(
     ctx,
     pieces.filter((q) => !q.small && !q.inside).map(({ rim, at }) => ({ rings: rim.rings, at })),
-    th
+    th,
+    clamp(p.wind * 3)
   );
   ctx.restore();
 }

@@ -6,7 +6,9 @@
 import { cut } from "@/art/paper/edges";
 import { ink, inkOver } from "@/art/paper/ink";
 import { newCanvas, type Ctx, type Pt } from "@/art/paper/pen";
+import { lampOn } from "@/art/king/spot";
 import { watch } from "@/art/moment";
+import { isDay } from "@/art/scenery/tones";
 import { TAU, clamp, easeOut, overshoot } from "@/engine/math";
 import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
@@ -127,12 +129,14 @@ function print(th: Theme): NonNullable<typeof printed> {
   return { th, hole, halves, edge };
 }
 
-/** The room goes darker. Behind everybody. */
+/** The room goes darker, and in a fight the lamp that finds him when he is open has found where you were. Behind everybody. */
 export function hush(ctx: Ctx, g: Game): void {
   const t = apart(g);
   if (t === null || t > 60) return;
   ctx.fillStyle = css(mix(g.backdrop.theme.wall, INK, 0.4), 0.5 * clamp(t * 14 + 0.3));
   ctx.fillRect(-30, -30, SIZE + 60, SIZE + 60);
+  if (!g.road && !g.inside.on && !isDay(g.backdrop.theme))
+    lampOn(ctx, g.backdrop.theme, g.player.x - g.cam.x, g.player.y - g.cam.y, 0.72 * overshoot(clamp(t * 5)), clamp(t * 6));
 }
 
 export function torn(ctx: Ctx, g: Game): void {

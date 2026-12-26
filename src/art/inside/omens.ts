@@ -34,6 +34,21 @@ export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side, ove
   }
 }
 
+/** Only the edge of them, over whoever is waiting to do it: they may be as large as that themselves, and both sides of it have to be seen. */
+export function omenEdges(ctx: Ctx, all: readonly Omen[], side: Side): void {
+  ctx.save();
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = css(AMBER, 0.95);
+  for (const o of all) {
+    if (o.over || !on(o.side, side) || (o.shape.kind === "way" && o.shape.trail)) continue;
+    ctx.beginPath();
+    trace(ctx, o.shape, 1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** Where somebody is going to go who is on the way already: all one piece, however it doubles back, and plainest where they are. */
 function trail(ctx: Ctx, { pts, w, through }: Extract<Omen["shape"], { kind: "way" }>, t: number): void {
   const [[x, y]] = pts;
