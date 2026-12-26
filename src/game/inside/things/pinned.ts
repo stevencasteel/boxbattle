@@ -40,7 +40,7 @@ export class Pinned implements Thing {
 
   update(dt: number): void {
     // Not until you are down here to see it go.
-    if (this.back < 1 && (this.back || this.g.player.ground)) {
+    if (this.back < 1 && (this.back || (this.g.player.ground && !this.g.falls.shutter))) {
       if (!this.back) audio.paper.turnPage(this.g.player.x);
       this.back = Math.min(1, this.back + dt / 0.7);
       if (this.back === 1) {

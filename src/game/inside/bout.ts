@@ -44,7 +44,7 @@ export class Bout {
     const { stack } = this.inside;
     if (stack.on) {
       // The card has said who it is, and they come in as it opens.
-      yield* stack.hurried(coming, 1.5);
+      yield* stack.hurried(coming, 2.6);
       while (stack.table) yield;
       this.engage();
       return;
@@ -100,7 +100,7 @@ export class Bout {
     this.inside.tidy();
     // From this moment, whatever happens to the page. Whoever has something more to come sees to it themselves.
     const { stack } = this.inside;
-    if (stack.on) yield* stack.hurried(boss.fall(), 1.5);
+    if (stack.on) yield* stack.hurried(boss.fall(), 2);
     else {
       this.note(boss, true);
       if (!boss.after) progress.win(FACES.find((f) => f.boss === boss.id)!.id);

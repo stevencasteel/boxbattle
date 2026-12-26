@@ -11,14 +11,14 @@ export const DEAL = {
   /** The room you were in is folded up, twice, and is a card. */
   folded: 0.6,
   /** It is put with the ones you have done. */
-  put: 1,
+  put: 0.95,
   /** The next is off the top and over here, */
-  drawn: 1.45,
+  drawn: 1.35,
   /** and has been turned over, for you to see who it is. */
-  shown: 1.7,
-  held: 2.4,
+  shown: 1.65,
+  held: 2.15,
   /** And it is opened out, all round you. */
-  open: 3,
+  open: 2.65,
 } as const;
 /** And of what there is instead, when there aren't any more of them: they are all dealt out flat, folded up round you, and it is stamped. */
 export const MADE = {
