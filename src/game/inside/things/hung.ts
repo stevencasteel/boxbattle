@@ -18,21 +18,25 @@ export const PIN = 34;
 /** And how far over a strip the two ends of its sling come together. */
 export const SLING = 62;
 
-export interface HungPlan {
+/** What is holding it up: where the top of it is, the thread, and which side of the page that is on. */
+interface Hold {
+  y: number;
+  by: Thread;
+  thread?: Where;
+}
+
+export interface HungPlan extends Hold {
   /** What it is: a reel of thread; a cushion with pins in the bottom of it; or only a strip to stand on. */
   as: "reel" | "cushion" | "strip";
-  /** The left of it, the top, and how big. */
+  /** The left of it, and how big. Its thread goes from over the middle of it, up to there, and on to wherever it is tied. */
   x: number;
-  y: number;
   w: number;
   h?: number;
   side?: Where;
-  /** Its thread, from over the middle of it: up to there, and on to wherever it is tied. */
-  by: Thread;
-  /** Which side of the page that is on. */
-  thread?: Where;
   /** Seconds it lies there before it is wound up again. Without this it stays where it is. */
   mend?: number;
+  /** A second thread, longer than the first, that catches it on the way down: with the top of it here. It has to be cut as well. */
+  then?: Hold;
   /** It goes up again with somebody on it; or not until there is somebody on it. If this isn't said, it waits for them to get off. */
   lifts?: "all" | "you";
   /** Let down and pulled up again, over and over: how far, how often, and how far through that it begins. */
@@ -62,9 +66,12 @@ export class Hung implements Thing {
   readonly h: number;
   /** What time it is, by the page. */
   clock = 0;
-  /** Where it was cut. */
+  /** It is the second thread that has it. */
+  caught = false;
+  /** Where it was cut, and where it was hanging then. */
   cutX = 0;
   cutY = 0;
+  cutFrom: Hold;
   private kept = false;
   /** Seconds that somebody has been standing on it, down there. */
   private borne = 0;
@@ -81,6 +88,7 @@ export class Hung implements Thing {
     this.rest = plan.rest ?? this.under(room);
     this.kept = !!plan.down;
     this.y = this.py = y;
+    this.cutFrom = plan;
     this.leaves = [{ ...slab("hung", "here", as !== "strip", x, y, w, this.h), side }];
     this.rewind();
   }
@@ -104,12 +112,16 @@ export class Hung implements Thing {
   get whole(): boolean {
     return this.stage === 0 || this.stage === 3;
   }
+  /** What has hold of it. */
+  get hold(): Hold {
+    return (this.caught && this.plan.then) || this.plan;
+  }
   get threadSide(): Where {
-    return this.plan.thread ?? this.side;
+    return this.hold.thread ?? this.side;
   }
   /** All of the thread, from where it is tied on: over the middle of a strip, or it would tip. */
   get line(): Spot[] {
-    return [{ x: this.x, y: this.y - (this.plan.as === "strip" ? SLING : 0) }, ...this.plan.by];
+    return [{ x: this.x, y: this.y - (this.plan.as === "strip" ? SLING : 0) }, ...this.hold.by];
   }
   /** Seconds until it is wound up again, or null if it won't be. */
   get left(): number | null {
@@ -118,7 +130,10 @@ export class Hung implements Thing {
 
   /** Where it hangs at this moment. Quicker down than up, and it waits at both ends. */
   private hangs(t: number): number {
-    const { y, bob } = this.plan;
+    const { bob } = this.plan;
+    const { y } = this.hold;
+    // Caught, it goes on a little, and comes back.
+    if (this.caught) return y + 26 * Math.sin(this.since * 17) * Math.exp(-5 * this.since);
     if (!bob) return y;
     const u = (((t / bob.lap + (bob.from ?? 0)) % 1) + 1) % 1;
     const down = u < 0.4 ? 0 : u < 0.5 ? ((u - 0.4) / 0.1) ** 2 : u < 0.62 ? 1 : 1 - ((u - 0.62) / 0.38) ** 0.8;
@@ -140,7 +155,9 @@ export class Hung implements Thing {
     if (this.stage === 1) {
       this.v = Math.min(FASTEST, this.v + HEAVY * dt);
       this.y += this.v * dt;
-      if (this.y >= this.rest) this.land();
+      const { then } = this.plan;
+      if (then && !this.caught && this.cutFrom === this.plan && this.y >= then.y) this.snag(then.y);
+      else if (this.y >= this.rest) this.land();
     } else if (this.stage === 2) {
       const { mend, lifts } = this.plan;
       this.borne = this.leaf.loaded ? this.borne + dt : 0;
@@ -157,6 +174,16 @@ export class Hung implements Thing {
     [this.stage, this.since, this.v] = [stage, 0, 0];
   }
 
+  /** The second thread has gone tight. */
+  private snag(y: number): void {
+    const { g } = this;
+    this.y = y;
+    this.to(0);
+    this.caught = true;
+    audio.inside.land(this.x - g.cam.x, 0.6);
+    g.fx.shake(8, 0, 1);
+  }
+
   private land(): void {
     const { g, plan } = this;
     const hard = Math.min(1, this.v / 1100);
@@ -170,6 +197,8 @@ export class Hung implements Thing {
     }
     audio.inside.land(x, hard);
     g.fx.shake(9 * hard, 0, 1);
+    // Sawdust, out of a seam.
+    if (plan.as === "cushion") g.fx.burst(this.x + plan.w * 0.42, foot - this.h * 0.4, 9, g.backdrop.theme.tint, 260, -0.5, 0.7, 620);
     for (const d of [-1, 1]) {
       g.dust(this.x + (d * plan.w) / 2, foot, 5);
       g.wind.push(this.x + d * (plan.w / 2 + 30), foot - 30, d * 420 * hard, -120, 170);
@@ -181,7 +210,9 @@ export class Hung implements Thing {
     if (!this.whole) return;
     const { g } = this;
     [this.cutX, this.cutY] = [x, y];
+    this.cutFrom = this.hold;
     this.to(1);
+    this.caught = false;
     audio.inside.thread(x - g.cam.x);
     for (const a of [-2.2, -0.9]) g.fx.scrap(x, y, a, 260, 9, g.backdrop.theme.text);
   }
@@ -211,6 +242,8 @@ export class Hung implements Thing {
   rewind(): void {
     this.stage = this.kept ? 2 : 0;
     [this.since, this.v] = [9, 0];
+    this.caught = false;
+    this.cutFrom = this.plan;
     if (this.kept) this.y = this.rest;
     else this.y = this.plan.y;
     this.py = this.y;

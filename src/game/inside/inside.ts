@@ -221,16 +221,17 @@ export class Inside {
     }
     page.update(DT, pace(page.t));
     this.boss?.update(DT);
+    // Before you move, or you would have been put out at the side of it already, into whatever is there.
+    const crushed = page.squeeze();
     p.update(DT);
     if (p.dashing && !p.dead) g.fx.ghosts.push({ x: p.x, y: p.y, sx: p.pose.sx, sy: p.pose.sy, life: 1 });
     if (!p.dashing) this.bites = false;
     else if (this.bites && scene !== "dead" && biteInside(g)) this.bites = false;
-    const crushed = page.squeeze();
     if (scene === "inside" || scene === "bout") {
       progress.spend(DT);
       if (this.stack.on) this.stack.time += DT;
       if (this.room!.plan.theme === INSIDE.seam) this.seam += DT;
-      if (crushed) p.hurt(p.x, p.y - 40);
+      if (crushed) this.flatten();
       this.contacts();
     }
     if (g.scene === "inside") this.look();
@@ -264,6 +265,14 @@ export class Inside {
       const it = t.touch?.(b, page.side);
       if (it && p.hurt(it.x, it.y)) return;
     }
+  }
+
+  /** Something came down on you and there was nowhere to go. Neither luck nor a dash is any help with that. */
+  private flatten(): void {
+    const { player: p } = this.g;
+    p.dash.stop();
+    if (this.g.scene === "inside") p.invuln = 0;
+    p.hurt(p.x, p.y - 40);
   }
 
   /** Out of the bottom of the room. In a fight you are put back on your feet, with an edge less. */

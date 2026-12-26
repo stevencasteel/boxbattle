@@ -119,7 +119,7 @@ export class Page {
 
   /**
    * Anything solid that has moved into you takes you with it. If there is no room for you on the other side, that is that, and
-   * it returns true.
+   * it returns true: and you are out at whichever side of it there is room at, if there is one, and never inside of something else.
    */
   squeeze(): boolean {
     const { player: p, arena } = this.g;
@@ -130,13 +130,38 @@ export class Page {
     for (const [s, x, y] of this.was) {
       const [dx, dy] = [s.x - x, s.y - y];
       if (!s.solid || (!dx && !dy) || !on(s.side, this.side) || !into(s)) continue;
-      if (Math.abs(dy) >= Math.abs(dx)) {
+      // You are on it, and it may have given a little under you: that isn't being hit by it.
+      if (p.ground === s) p.y = Math.min(p.y, s.y - PLAYER.half);
+      else if (Math.abs(dy) >= Math.abs(dx)) {
         p.y = dy < 0 ? s.y - PLAYER.half : s.y + s.h + PLAYER.half;
         p.vy = dy < 0 ? Math.min(p.vy, 0) : Math.max(p.vy, 0);
       } else p.x = dx < 0 ? s.x - PLAYER.half : s.x + s.w + PLAYER.half;
-      if (!arena.slabs.some((q) => q !== s && q.solid && into(q, 6))) continue;
-      // Out at whichever side is nearer.
-      p.x = p.x < s.x + s.w / 2 ? s.x - PLAYER.half : s.x + s.w + PLAYER.half;
+      // Any of you at all inside something else, and you would be put out at the wrong side of that.
+      if (!arena.slabs.some((q) => q !== s && q.solid && into(q, -1))) continue;
+      const [l, r] = [s.x - PLAYER.half, s.x + s.w + PLAYER.half];
+      const near = p.x < s.x + s.w / 2 ? [l, r] : [r, l];
+      const free = (px: number, py: number) => {
+        const [bx, by] = [p.x, p.y];
+        [p.x, p.y] = [px, py];
+        const no = arena.slabs.some((q) => q.solid && q !== s && into(q));
+        [p.x, p.y] = [bx, by];
+        return !no;
+      };
+      // Only the corner of you: that is a near miss.
+      if (Math.abs(near[0] - p.x) <= THROUGH.nudge && free(near[0], p.y)) {
+        p.x = near[0];
+        continue;
+      }
+      const over = s.y - PLAYER.half;
+      for (const [px, py] of [
+        [near[0], p.y],
+        [near[1], p.y],
+        [p.x, over],
+      ] as const)
+        if (free(px, py)) {
+          [p.x, p.y] = [px, py];
+          break;
+        }
       return true;
     }
     return false;

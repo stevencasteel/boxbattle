@@ -15,9 +15,9 @@ const BACK = 260;
 
 export interface LiftPlan {
   /** What you stand on: the left of it, the top, and how wide. */
-  pan: { x: number; y: number; w: number };
+  pan: { x: number; y: number; w: number; side?: Where };
   /** What is on the other end: the same, and how high it is. */
-  weight: { x: number; y: number; w: number; h: number };
+  weight: { x: number; y: number; w: number; h: number; side?: Where };
   /** The tape between them goes over these. */
   over: readonly [Spot, Spot];
   /** The thread that is holding the weight back, from it to where it is tied; and which side of the page that is on. */
@@ -29,6 +29,8 @@ export interface LiftPlan {
   toss?: number;
   /** and how many seconds it stays there. */
   stays?: number;
+  /** The two of them are nearly as heavy as each other, so it only ever goes this fast. */
+  gently?: number;
 }
 
 /**
@@ -55,8 +57,8 @@ export class Lift implements Thing {
   ) {
     const { pan, weight: w } = plan;
     this.leaves = [
-      { ...slab("pan", "here", false, pan.x, pan.y, pan.w, LEDGE_H), side: "both" },
-      { ...slab("weight", "here", true, w.x, w.y, w.w, w.h), side: "both" },
+      { ...slab("pan", "here", false, pan.x, pan.y, pan.w, LEDGE_H), side: pan.side ?? "both" },
+      { ...slab("weight", "here", true, w.x, w.y, w.w, w.h), side: w.side ?? "both" },
     ];
   }
 
@@ -75,12 +77,12 @@ export class Lift implements Thing {
   }
 
   update(dt: number): void {
-    const { rise } = this.plan;
+    const { rise, gently } = this.plan;
     const [pan, weight] = this.leaves;
     this.ps = this.s;
     this.since += dt;
     if (this.stage === 1) {
-      this.v = Math.min(FASTEST, this.v + HEAVY * dt);
+      this.v = Math.min(gently ?? FASTEST, this.v + (gently ? HEAVY / 4 : HEAVY) * dt);
       this.s += this.v * dt;
       if (this.s >= rise) this.arrive();
     } else if (this.stage === 2) {
@@ -106,12 +108,13 @@ export class Lift implements Thing {
     this.to(2);
     const x = plan.weight.x + plan.weight.w / 2;
     const foot = plan.weight.y + plan.weight.h + plan.rise;
-    audio.inside.land(x - g.cam.x, 1);
-    g.fx.shake(11, 0, 1);
+    const hard = plan.gently ? 0.5 : 1;
+    audio.inside.land(x - g.cam.x, hard);
+    g.fx.shake(11 * hard, 0, 1);
     for (const d of [-1, 1]) g.dust(x + (d * plan.weight.w) / 2, foot, 6);
-    pan.dipV = -260;
+    pan.dipV = -260 * hard;
     // It stops, and you don't.
-    if (p.ground !== pan || p.dead) return;
+    if (plan.toss === 0 || p.ground !== pan || p.dead) return;
     p.ground = null;
     p.y = plan.pan.y - plan.rise - 24;
     p.recoilFrom("down", false, (plan.toss ?? 1050) / BOUNCE);

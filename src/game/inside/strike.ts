@@ -104,9 +104,11 @@ export function biteInside(g: Game): boolean {
   return true;
 }
 
-/** Thorns will hold you up, but they don't sing. */
+/** Thorns will hold you up, but they don't sing; and only the points of them, or a wall of them would be a ladder. */
 function offThorns(g: Game, box: Box, dir: Dir): boolean {
-  if (dir !== "down" || !g.arena.pricks(box.x0 + 14, box.y0, box.x1 - 14, box.y1, 0)) return false;
+  const [x0, x1] = [box.x0 + 14, box.x1 - 14];
+  if (dir !== "down" || !g.arena.thorns.some((t) => t.way === "u" && x1 > t.x && x0 < t.x + t.w && box.y1 > t.y && box.y0 < t.y + t.h))
+    return false;
   const { player: p, fx } = g;
   p.recoilFrom("down", false);
   fx.burst(p.x, p.y + 70, 5, BLOOD, 220, -Math.PI / 2, 0.9);

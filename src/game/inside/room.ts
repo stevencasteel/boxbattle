@@ -201,7 +201,11 @@ export class Room {
       ["l", 1, 0],
     ] as const;
     /** Which way they point here, and what they grow on. */
-    const root = (i: number, j: number) => roots.find(([, dx, dy]) => SOLID[this.cell(i + dx, j + dy)]);
+    const root = (i: number, j: number) => {
+      const on = (r: (typeof roots)[number]) => SOLID[this.cell(i + r[1], j + r[2])];
+      // On whatever is there on both sides, before anything that is only on one.
+      return roots.find((r) => on(r) === "both") ?? roots.find(on);
+    };
     const what = (c: string, i: number, j: number) => {
       const r = c === "x" && root(i, j);
       return r ? r[0] + SOLID[this.cell(i + r[1], j + r[2])] : null;

@@ -259,46 +259,110 @@ function cushion(ctx: Ctx, th: Theme, x: number, y: number, w: number, h: number
       ctx.fill();
     }
   }
-  const cloth = mix(mix(th.tint, th.slab, 0.42), BONE, 0.06 * warn);
-  const bulge = 7;
+  // Two halves of an old shirt, turn about, sewn up in segments; and it has been sat on, so it hangs over to one side.
+  const cloth = mix(mix(th.tint, th.wall, 0.22), BONE, 0.08 * warn);
+  const [mid, sag] = [x + w * 0.5, w * 0.05];
+  const [bulge, foot] = [9, y + h];
   ctx.beginPath();
-  ctx.moveTo(x + 5, y);
-  ctx.lineTo(x + w - 5, y);
-  ctx.bezierCurveTo(x + w + bulge, y + h * 0.25, x + w + bulge, y + h * 0.8, x + w - 12, y + h);
-  ctx.quadraticCurveTo(x + w / 2, y + h + 5, x + 12, y + h);
-  ctx.bezierCurveTo(x - bulge, y + h * 0.8, x - bulge, y + h * 0.25, x + 5, y);
+  ctx.moveTo(x + 4, y);
+  ctx.lineTo(x + w - 4, y);
+  ctx.bezierCurveTo(x + w + bulge, y + h * 0.2, x + w + bulge + 3, y + h * 0.86, x + w - 20, foot + 3);
+  ctx.quadraticCurveTo(mid + sag, foot + 9, x + 22, foot - 1);
+  ctx.bezierCurveTo(x - bulge + 2, y + h * 0.9, x - bulge, y + h * 0.22, x + 4, y);
   ctx.closePath();
-  ink(ctx, cloth, 0.55);
+  ink(ctx, cloth, 0.5);
   ctx.save();
   ctx.clip();
-  ctx.fillStyle = css(INK, 0.22);
-  ctx.fillRect(x - 10, y + h * 0.66, w + 20, h);
-  ctx.fillStyle = css(BONE, 0.12);
-  ctx.fillRect(x - 10, y + 6, w * 0.42, h * 0.3);
-  // The seams, and the stitches across them.
-  const seams = Math.max(1, Math.round(w / 60) - 1);
-  for (let i = 1; i <= seams; i++) {
-    const u = i / (seams + 1);
-    const [top, mid] = [x + w * (0.5 + (u - 0.5) * 0.86), x + w * (0.5 + (u - 0.5) * 1.14)];
-    ctx.strokeStyle = css(mix(cloth, INK, 0.55));
+  const n = Math.max(4, Math.round(w / 32));
+  const [cx, cy] = [mid + sag * 0.6, y + Math.min(26, h * 0.2)];
+  /** Down a seam from the button in the middle of the top, `u` of the way across. */
+  const seam = (u: number): [Pt, Pt, Pt] => {
+    const out = x - 14 + (w + 28) * u;
+    return [
+      [cx, cy],
+      [cx + (out - cx) * 1.16, y + h * 0.2],
+      [out + sag * 2 * u, foot + 12],
+    ];
+  };
+  const curve = ([, q, r]: [Pt, Pt, Pt]) => ctx.quadraticCurveTo(q[0], q[1], r[0], r[1]);
+  for (let i = 0; i < n; i++) {
+    const [l, r] = [seam(i / n), seam((i + 1) / n)];
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    curve(l);
+    ctx.lineTo(r[2][0], r[2][1]);
+    ctx.quadraticCurveTo(r[1][0], r[1][1], cx, cy);
+    ctx.fillStyle = css(i % 2 ? mix(cloth, th.wall, 0.34) : mix(cloth, BONE, 0.08), 0.75);
+    ctx.fill();
+  }
+  // It is round, and the light is over on the left of it.
+  ctx.fillStyle = css(INK, 0.2);
+  ctx.beginPath();
+  ctx.ellipse(x + w * 0.32, y + h * 0.18, w * 0.86, h * 0.72, 0.1, 0, TAU);
+  ctx.rect(x + w + 40, y - 20, -w - 80, h + 60);
+  ctx.fill("evenodd");
+  for (let i = 0; i <= n; i++) {
+    const it = seam(i / n);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    curve(it);
+    ctx.strokeStyle = css(mix(cloth, INK, 0.6), 0.9);
     ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.moveTo(top, y);
-    ctx.quadraticCurveTo(mid, y + h / 2, top, y + h + 4);
     ctx.stroke();
-    ctx.strokeStyle = css(mix(cloth, BONE, 0.45));
+    ctx.strokeStyle = css(mix(cloth, BONE, 0.5), 0.8);
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let q = 0.12; q < 1; q += 18 / h) {
-      const at = top + (mid - top) * 2 * q * (1 - q);
-      ctx.moveTo(at - 6, y + h * q - 2);
-      ctx.lineTo(at + 6, y + h * q + 2);
-    }
+    ctx.setLineDash([7, 9]);
     ctx.stroke();
+    ctx.setLineDash([]);
   }
   ctx.restore();
+  // The button that holds the top of it in.
+  ctx.beginPath();
+  blob(ctx, cx, cy, 11, 0.7, 4);
+  ink(ctx, mix(th.slab, th.wall, 0.4), 0.4);
+  ctx.fillStyle = css(mix(cloth, BONE, 0.5));
+  for (const d of [-3.4, 3.4]) ctx.fillRect(cx + d - 1.4, cy - 1.4, 2.8, 2.8);
   // The heads of the pins, along the top edge: only the heads.
   lip(ctx, th, x + 4, y, w - 8);
+}
+
+/** A length of tape measure, folded under and stitched, and the end of it hanging down. */
+function strip(ctx: Ctx, th: Theme, x: number, y: number, w: number, h: number): void {
+  const cloth = mix(BONE, th.slab, 0.42);
+  // The fold, underneath, and what is left over.
+  ctx.beginPath();
+  cut(ctx, box(x + 7, y + h - 4, w - 12, 9), 0.8, 5, 30);
+  ink(ctx, mix(cloth, th.wall, 0.62), 0.5);
+  ctx.beginPath();
+  cut(ctx, box(x + w - 30, y + h - 2, 15, 24), 0.8, 8);
+  ink(ctx, mix(cloth, th.wall, 0.4), 0.5);
+  ctx.beginPath();
+  cut(ctx, box(x, y, w, h + 3), 0.8, 3, 30);
+  ink(ctx, cloth, 0.4);
+  ctx.fillStyle = css(mix(th.wall, INK, 0.3), 0.85);
+  for (let i = 1; i * 12.5 < w; i++) ctx.fillRect(x + i * 12.5, y + 5, 2, i % 4 ? 5 : 11);
+  // A tin end on it.
+  ctx.beginPath();
+  cut(ctx, box(x - 3, y - 1, 11, h + 5), 0.6, 2);
+  ink(ctx, mix(STEEL.base, STEEL.lo, 0.4), 0.4);
+  lip(ctx, th, x, y, w);
+}
+
+/** What will catch it, not caught yet: hanging in a loop, and less of a loop the farther it falls. */
+function loose(ctx: Ctx, h: Hung, y: number, near: boolean): void {
+  const { then } = h.plan;
+  if (!then || h.caught || h.stage === 2 || (h.stage === 1 && h.cutFrom === then)) return;
+  const [peg] = then.by;
+  const spare = Math.max(0, then.y - y);
+  ctx.save();
+  ctx.strokeStyle = css(BONE, near ? 0.85 : 0.5);
+  ctx.lineWidth = near ? 4.4 : 2.6;
+  if (!near) ctx.setLineDash([9, 8]);
+  ctx.beginPath();
+  ctx.moveTo(h.x, y);
+  ctx.bezierCurveTo(h.x + spare * 0.12, y - spare * 0.05, peg.x + 6, y - 20, peg.x, peg.y);
+  ctx.stroke();
+  ctx.restore();
 }
 
 draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
@@ -310,11 +374,13 @@ draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
   line[0].y = y;
   line[0].x += shiver * 0.5;
   const near = on(h.threadSide, side);
-  const pulleys = plan.by.slice(0, -1);
+  const pulleys = h.hold.by.slice(0, -1);
+  loose(ctx, h, y, on(plan.then?.thread ?? "both", side));
   if (h.whole) thread(ctx, th, line, near, time);
-  else slack(ctx, [{ x: h.x, y: plan.y }, ...plan.by], h.cutX, h.cutY, h.since, near);
+  else slack(ctx, [{ x: h.x, y: h.cutFrom.y }, ...h.cutFrom.by], h.cutX, h.cutY, h.since, near);
   pulleys.forEach((p, i) => pulley(ctx, th, p, (i % 2 ? 1 : -1) * (h.y - plan.y) * 0.05));
-  tied(ctx, th, plan.by[plan.by.length - 1], near);
+  tied(ctx, th, h.hold.by[h.hold.by.length - 1], near);
+  if (plan.then && !h.caught) tied(ctx, th, plan.then.by[0], on(plan.then.thread ?? "both", side));
   if (plan.as === "strip") {
     // What it is slung from.
     const [mid, top] = [h.x, y - SLING];
@@ -322,6 +388,7 @@ draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
       const end = { x, y: y + 4 };
       thread(ctx, th, h.stage === 1 || h.stage === 2 ? [end, { x: (x + mid) / 2, y: y + 1 }] : [end, { x: mid, y: top }], near, time);
     }
+    strip(ctx, th, plan.x, y + h.leaf.dip, plan.w, h.h);
     return;
   }
   if (!on(h.side, side)) {
@@ -400,6 +467,7 @@ draws<Lift>("lift", (l, { ctx, th, time, alpha, side }) => {
   const near = on(l.threadSide, side);
   tape(ctx, th, [{ x: mid, y: ring }, over[0], over[1], { x: load, y: w.y + s }], s);
   over.forEach((p, i) => pulley(ctx, th, p, (i ? 1 : -1) * s * 0.055));
+  const pans = on(pan.side ?? "both", side);
   // The sling it hangs in.
   for (const x of [pan.x + 5, pan.x + pan.w - 5])
     tape(
@@ -409,11 +477,12 @@ draws<Lift>("lift", (l, { ctx, th, time, alpha, side }) => {
         { x: mid, y: ring },
         { x, y: top + 5 },
       ],
-      0
+      0,
+      pans
     );
   disc(ctx, mid, ring, 9);
   ink(ctx, mix(th.tint, th.wall, 0.2), 0.4);
-  thimble(ctx, w.x + shiver, w.y + s, w.w, w.h);
+  if (on(w.side ?? "both", side)) thimble(ctx, w.x + shiver, w.y + s, w.w, w.h);
   if (l.whole) thread(ctx, th, held, near, time);
   else slack(ctx, held, l.cutX, l.cutY, l.since, near);
   // Whatever it goes round on the way.
