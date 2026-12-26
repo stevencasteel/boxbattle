@@ -33,9 +33,9 @@ export interface ChasePlan {
 const TILE = CELL * 2;
 /** How much of him there is in front of the middle of him. */
 const SNOUT = 96;
-const [SLOW, FAST] = [185, 345];
+const [SLOW, FAST] = [185, 385];
 /** He would like to be about this far behind: nearer, and he has trodden on his own foot; farther, and he puts his back into it. */
-const [NEAR, FAR] = [150, 300];
+const [NEAR, FAR] = [150, 270];
 /** How far behind you he comes down. */
 const DROPS = 260;
 /** Seconds that it takes him to see where you have gone. */
