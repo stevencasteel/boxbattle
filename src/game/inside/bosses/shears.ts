@@ -142,7 +142,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
             { x: wall, y: FLOOR_Y },
           ],
           mend: 3.5,
-          lifts: true,
+          lifts: "all",
           rest: FLOOR_Y - LEDGE_H,
         })
     );

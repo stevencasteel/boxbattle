@@ -33,8 +33,8 @@ export interface HungPlan {
   thread?: Where;
   /** Seconds it lies there before it is wound up again. Without this it stays where it is. */
   mend?: number;
-  /** It will go up again with somebody on it. */
-  lifts?: boolean;
+  /** It goes up again with somebody on it; or not until there is somebody on it. If this isn't said, it waits for them to get off. */
+  lifts?: "all" | "you";
   /** Let down and pulled up again, over and over: how far, how often, and how far through that it begins. */
   bob?: { deep: number; lap: number; from?: number };
   /** It has been cut already. */
@@ -66,6 +66,8 @@ export class Hung implements Thing {
   cutX = 0;
   cutY = 0;
   private kept = false;
+  /** Seconds that somebody has been standing on it, down there. */
+  private borne = 0;
   private readonly rest: number;
 
   constructor(
@@ -140,7 +142,9 @@ export class Hung implements Thing {
       this.y += this.v * dt;
       if (this.y >= this.rest) this.land();
     } else if (this.stage === 2) {
-      if (this.plan.mend && this.since > this.plan.mend && (this.plan.lifts || !this.leaf.loaded)) this.to(3);
+      const { mend, lifts } = this.plan;
+      this.borne = this.leaf.loaded ? this.borne + dt : 0;
+      if (mend && this.since > mend && (lifts === "you" ? this.borne > 0.7 : lifts || !this.borne)) this.to(3);
     } else if (this.stage === 3) {
       const home = this.hangs(t);
       this.y = Math.max(home, this.y - WINDS * dt);
