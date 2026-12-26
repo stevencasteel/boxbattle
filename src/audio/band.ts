@@ -15,6 +15,9 @@ import { barLength, cycleLength, type Section, type Zone } from "./notation";
 import { SCORE, climb, phrase, type Mood } from "./score";
 import { Page } from "./sides";
 
+/** How far down the band goes while something winds itself up. */
+const ATTENDING = 0.55;
+
 export class Band {
   private mixer: Mixer | null = null;
   private mood: Mood = "title";
@@ -43,6 +46,8 @@ export class Band {
   private page: Page | null = null;
   private back = false;
   private pressed = 0;
+  /** Until when they have been told to be quiet. */
+  private hushed = 0;
   /** What chord we are on, and what chord we will be on shortly. */
   private bars: { t: number; bar: Bar }[] = [{ t: 0, bar: SCORE.title.form[0].bars[0] }];
 
@@ -231,6 +236,7 @@ export class Band {
     fader.cancelScheduledValues(ctx.currentTime);
     fader.setTargetAtTime(0.42, ctx.currentTime, 0.012);
     fader.setTargetAtTime(1, ctx.currentTime + 0.22, 0.2);
+    if (SCORE[this.mood].sides) this.page?.yield(ctx.currentTime);
   }
 
   /** Down `to` so much, all of them at once, and back up by the end of `secs`. */
@@ -238,10 +244,25 @@ export class Band {
     if (!this.mixer) return;
     const { duck, ctx } = this.mixer;
     const t = ctx.currentTime;
+    this.hushed = t + secs;
     duck.cancelScheduledValues(t);
     duck.setValueAtTime(to, t);
     duck.setValueAtTime(to, t + secs * 0.6);
     duck.linearRampToValueAtTime(1, t + secs);
+  }
+
+  /**
+   * Down a little for `secs`, and up again, both of them gently: something is coming, and it has to be heard over the drums. If they
+   * are already down for something bigger, they stay there.
+   */
+  attend(secs: number): void {
+    if (!this.mixer) return;
+    const { duck, ctx } = this.mixer;
+    const t = ctx.currentTime;
+    if (t < this.hushed) return;
+    duck.cancelScheduledValues(t);
+    duck.setTargetAtTime(ATTENDING, t, 0.03);
+    duck.setTargetAtTime(1, t + secs, 0.05);
   }
 
   /** Whoever is holding a long note lets go of it. */

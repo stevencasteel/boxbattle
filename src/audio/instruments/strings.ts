@@ -3,13 +3,14 @@ import { chordPitch, hz, type Bar } from "../harmony";
 import type { Mixer } from "../mixer";
 import { damper, signIn, type Cue } from "./cue";
 
-/** Plucked with a pick, with the side of the hand on it, or with the soft of a finger half way along. */
-export type Touch = "pick" | "mute" | "harp";
+/** Plucked with a pick, with the side of the hand on it, with the soft of a finger half way along; or, only inside the box, by a harpsichord. */
+export type Touch = "pick" | "mute" | "harp" | "quill";
 /** How soft the pick is, how far along (one part in so many), how long it rings beside the others, and the longest that is ever kept. */
 const TOUCH: Record<Touch, { soft: number; along: number; ring: number; longest: number }> = {
   pick: { soft: 0.62, along: 6, ring: 1, longest: 1.7 },
   mute: { soft: 0.4, along: 5, ring: 0.16, longest: 0.42 },
   harp: { soft: 0.26, along: 2.3, ring: 1.15, longest: 1.8 },
+  quill: { soft: 0.78, along: 9, ring: 0.62, longest: 1.1 },
 };
 
 /** Every string that has been worked out so far. */

@@ -9,7 +9,8 @@
  * each place, with the tune let in and shut out. Strings and voices are known by the very buffer they are played from.
  *
  * Inside the box it reads both sides of every page as well: that the back of a tune is as long as the front of it, that neither
- * leans for long on a note that rubs against the chord, that nobody plays in a hole, and that you can go round and
+ * leans for long on a note that rubs against the chord, that nobody plays or is still holding anything in a hole, that no tune
+ * comes to rest at home but the one that is meant to, and that on both sides, and that you can go round and
  * round at every level of being hard pressed. `-- --tunes punch,shears` writes the tunes out, front and back.
  */
 import path from "path";
@@ -101,11 +102,13 @@ globalThis.setTimeout = () => 0;
 audio.setVolumes(1, 1);
 audio.unlock();
 const strings = new Map();
-for (const touch of ["pick", "mute", "harp"]) for (let midi = 24; midi < 112; midi++) strings.set(stringOf(openMixer(), midi, touch), midi);
+for (const touch of ["pick", "mute", "harp", "quill"])
+  for (let midi = 24; midi < 112; midi++) strings.set(stringOf(openMixer(), midi, touch), midi);
 const choir = choirOf(openMixer());
 const bars = new Map([
   [barOf(openMixer(), "tine"), 72],
   [barOf(openMixer(), "wood"), 60],
+  [barOf(openMixer(), "felt"), 72],
 ]);
 
 const midiOf = (freq) => 69 + 12 * Math.log2(freq / 440);
@@ -134,6 +137,14 @@ const spell = (bar, notes) =>
     })
     .join(" ");
 const shown = arg("tunes", "").split(",");
+/** The one part of the inside, from which level on, that is allowed to come home. */
+const HOMECOMING = { hand: 3 };
+/** Whether a side of a section ends at rest: a last long note, home or the fifth from it, over the chord of home. */
+function rests(part, face) {
+  const end = face.tune?.findLast((bar) => bar.length)?.at(-1);
+  const bar = part.bars[face.tune?.findLastIndex((b) => b.length) ?? 0];
+  return !!end && end.len >= LONG && bar.on === 0 && end.step % 7 === 0;
+}
 /** Both sides of one section of a place inside the box. */
 function readPage(mood, at, zone, part, len) {
   const { gap } = zone;
@@ -142,6 +153,10 @@ function readPage(mood, at, zone, part, len) {
     ["front", part],
     ["back", part.back],
   ]) {
+    const mayRest = (part.press?.[0] ?? 0) >= (HOMECOMING[mood] ?? Infinity);
+    if (rests(part, face) !== mayRest) wrong.push(`${at}, ${side}: the tune ${mayRest ? "doesn't come" : "comes"} home`);
+    for (const drums of [...face.kit, ...(face.fill ?? [])])
+      if (/[^.ksgrochmlbdfpqwB]/.test(drums)) wrong.push(`${at}, ${side}: there is something in "${drums}" that nobody can hit`);
     for (const drums of [...face.kit, ...(face.fill ?? []), ...(side === "front" ? part.low : [])]) {
       if (drums.length !== len) wrong.push(`${at}, ${side}: "${drums}" is ${drums.length} long, not ${len}`);
       if ([...drums].some((c, n) => inHole(n) && !".-".includes(c))) wrong.push(`${at}, ${side}: "${drums}" plays in the hole`);
@@ -160,7 +175,8 @@ function readPage(mood, at, zone, part, len) {
             wrong.push(`${at}, ${side}: bar ${n + 1} of the ${who} goes to ${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`);
           if (q.len >= LONG && rubs(bar, q.step))
             wrong.push(`${at}, ${side}: bar ${n + 1} of the ${who} leans on ${NAMES[midi % 12]}, which rubs`);
-          if (inHole(q.at)) wrong.push(`${at}, ${side}: bar ${n + 1} of the ${who} starts a note in the hole`);
+          if (gap && q.at < gap[1] && q.at + q.len > gap[0])
+            wrong.push(`${at}, ${side}: bar ${n + 1} of the ${who} has a note in the hole`);
         }
         if (shown.includes(mood))
           console.log(`${at.padEnd(20)} ${side.padEnd(5)} ${who.padEnd(6)} ${String(n + 1).padStart(2)}  ${spell(bar, notes)}`);
@@ -250,14 +266,17 @@ for (const mood of Object.keys(SCORE)) {
   }
   // Then out loud, three times round without the tune and three with it.
   const count = {};
-  const round = zone.form.reduce((n, f) => n + f.bars.length, 0) * len * (60 / zone.bpm / 4);
+  // Once round is as much of the form as is ever played at one level.
+  const at = (level) => zone.form.filter(({ press: [from, to] = [0, 9] }) => from <= level && level <= to);
+  const long = Math.max(...[0, 1, 2, 3].map((level) => at(level).reduce((n, f) => n + f.bars.length, 0)));
+  const round = long * len * (60 / zone.bpm / 4);
   audio.band.enter(mood);
   for (const open of [false, true]) {
     audio.band.solo(open);
-    for (const chain of open ? [8] : [0, 8]) {
+    for (const chain of open ? (mood in HOMECOMING ? [8, 9] : [8]) : [0, 8]) {
       audio.band.setChain(chain);
       // Inside, harder and harder pressed, and the other way up each time.
-      if (zone.sides) audio.band.press(open ? 2 : chain / 8);
+      if (zone.sides) audio.band.press(chain > 8 ? HOMECOMING[mood] : open ? 2 : chain / 8);
       audio.band.turn(chain > 0);
       let next = ctx.currentTime + 0.3;
       for (const end = ctx.currentTime + round * 2.2; ctx.currentTime < end; ctx.currentTime += 0.03) {

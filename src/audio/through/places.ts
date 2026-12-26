@@ -1,7 +1,7 @@
 /** The bottom of the box and its six faces: what is played there while you climb. See inside.ts for how it all hangs together. */
-import { ionian, lydian, mixolydian, mixolydianFlat6 } from "../modes";
-import { bars, tune, type Zone } from "../notation";
-import { mirrored, page, place } from "./turning";
+import { tune, type Zone } from "../notation";
+import { ground } from "./ground";
+import { mirrored, page, place, returning } from "./turning";
 
 const [C, Db, Eb, Gb, Ab, Bb, B] = [0, 1, 3, 6, 8, 10, 11];
 const _ = null;
@@ -24,20 +24,10 @@ export const BOTTOM: Zone = place({
     front: { lead: "tine", second: "harp", tap: "harp", chords: "roll", time: "brush", bright: 7000, loud: 0.78 },
     back: { lead: "reed", second: "cello", tap: "harp", chords: "bows", bright: 4200, loud: 0.82 },
   },
-  form: [
+  form: returning(
     page(
       {
-        bars: bars(
-          C,
-          [0, ionian],
-          [2, ionian],
-          [3, ionian],
-          [1, lydian],
-          [0, ionian],
-          [5, ionian],
-          [3, mixolydianFlat6],
-          [4, ionian, "hung"]
-        ),
+        bars: ground(C, "0i 2i 3i 1l 0i 5i 3f 1l"),
         tune: tune("4:4 7:6 9:6", "8:6 6:10", "5:4 7:6 9:6", "8:10 5:6", "4:4 7:6 11:6", "9:6 7:10", "5:4 7:4 10:8", "8:12 -:4"),
         tap: [0, _, 1, 3, _, 4, 1, _],
         low: ["0.....1...2.....", "0.........1...>."],
@@ -48,7 +38,7 @@ export const BOTTOM: Zone = place({
     ),
     page(
       {
-        bars: bars(C, [5, ionian], [3, ionian], [0, ionian], [4, ionian], [5, ionian], [1, lydian], [6, mixolydian], [4, ionian, "hung"]),
+        bars: ground(C, "5i 3i 0i 4i 5i 1l 6m 3f"),
         tune: tune(
           "9:6 11:4 12:6",
           "/14:10 12:6",
@@ -57,7 +47,7 @@ export const BOTTOM: Zone = place({
           "9:6 11:4 12:6",
           "/15:6 12:4 10:6",
           "13:6 10:4 8:6",
-          "11:10 8:6"
+          "12:10 10:6"
         ),
         tap: [0, _, 3, 1, _, 4, 3, _],
         weave: [5, _, _, 6, _],
@@ -69,15 +59,15 @@ export const BOTTOM: Zone = place({
     ),
     page(
       {
-        bars: bars(C, [3, ionian], [4, ionian], [3, ionian], [4, ionian, "hung"]),
+        bars: ground(C, "3i 4i 3i 4i-"),
         tune: tune("9:16", "8:16", "7:10 9:6", "8:10 4:6"),
         tap: [0, _, 1, _, 3, _, 5, 4],
         low: ["0...............", "0.............>."],
         kit: [],
       },
       { tap: [5, _, 4, _, 3, _, 1, _], kit: [] }
-    ),
-  ],
+    )
+  ),
 });
 
 /**
@@ -94,22 +84,12 @@ export const CORRUGATE: Zone = place({
   alone: 2,
   sides: {
     front: { lead: "guitar", second: "harp", tap: "guitar", chords: "strum", time: "hat", bright: 9000, loud: 0.95 },
-    back: { lead: "tube", second: "reed", tap: "wood", chords: "choir", time: "shaker", bright: 5200, loud: 0.84 },
+    back: { lead: "tube", second: "reed", tap: "harp", chords: "choir", time: "shaker", bright: 5200, loud: 0.84 },
   },
-  form: [
+  form: returning(
     page(
       {
-        bars: bars(
-          Bb,
-          [0, mixolydian],
-          [0, mixolydian],
-          [6, mixolydian],
-          [3, ionian],
-          [0, mixolydian],
-          [0, mixolydian],
-          [5, ionian],
-          [4, ionian, "hung"]
-        ),
+        bars: ground(Bb, "0m 0m 6m 3i 0m 0m 5i 6m"),
         tune: tune(
           "4:4 7:4 9:2 8:4 9:4",
           "7:4 4:4 5:2 4:8",
@@ -130,17 +110,7 @@ export const CORRUGATE: Zone = place({
     ),
     page(
       {
-        bars: bars(
-          Bb,
-          [3, ionian],
-          [6, mixolydian],
-          [0, ionian],
-          [5, ionian],
-          [3, ionian],
-          [6, mixolydian],
-          [1, ionian],
-          [4, ionian, "hung"]
-        ),
+        bars: ground(Bb, "3i 6m 0i 5i 3i 6m 1i 6m"),
         tune: tune(
           "10:4 12:4 14:2 12:8",
           "13:4 12:4 10:2 8:8",
@@ -149,7 +119,7 @@ export const CORRUGATE: Zone = place({
           "10:4 12:4 14:2 /16:8",
           "15:4 13:4 12:2 10:8",
           "8:4 10:4 12:2 10:4 8:4",
-          "11:6 8:4 4:4 -:4"
+          "10:6 8:4 6:4 -:4"
         ),
         tap: [0, 3, 1, 4, _, 4, 1, 3, 0],
         weave: [5, _, 4, 3, _],
@@ -168,15 +138,15 @@ export const CORRUGATE: Zone = place({
     page(
       {
         with: { front: { lead: "tine" } },
-        bars: bars(Bb, [5, ionian], [1, ionian], [3, ionian], [0, ionian], [5, ionian], [1, ionian], [6, mixolydian], [4, ionian, "hung"]),
-        tune: tune("9:18", "10:10 8:8", "12:18", "11:10 9:8", "9:10 11:8", "10:18", "8:10 10:8", "8:18"),
+        bars: ground(Bb, "5i 1i 3i 0i 5i 1i 6m 3i"),
+        tune: tune("9:18", "10:10 8:8", "12:18", "11:10 9:8", "9:10 11:8", "10:18", "8:10 10:8", "12:18"),
         tap: [0, _, 3, _, 5, _, 4, _, 1],
         low: ["0.........2.......", "0.........1.....>."],
         kit: [],
       },
       { tap: [5, _, 1, _, 3, _, 1, _, 4], kit: [] }
-    ),
-  ],
+    )
+  ),
 });
 
 /**
@@ -192,12 +162,12 @@ export const WORKBASKET: Zone = place({
   alone: 2,
   sides: {
     front: { lead: "harp", second: "tine", tap: "mute", chords: "roll", time: "shaker", bright: 7500 },
-    back: { lead: "fiddle", second: "cello", tap: "harp", chords: "bows", time: "brush", bright: 5600 },
+    back: { lead: "fiddle", second: "cello", tap: "harp", chords: "pizz", time: "brush", bright: 5600 },
   },
-  form: [
+  form: returning(
     page(
       {
-        bars: bars(Eb, [0, ionian], [5, ionian], [3, ionian], [4, ionian], [0, ionian], [2, ionian], [3, ionian], [4, ionian, "hung"]),
+        bars: ground(Eb, "0i 5i 3i 4i 0i 2i 3i 4i-"),
         tune: tune(
           "11:6 14:6 16:4 15:2 14:6",
           "12:4 14:2 16:6 14:4 12:2 11:6",
@@ -218,7 +188,7 @@ export const WORKBASKET: Zone = place({
     ),
     page(
       {
-        bars: bars(Eb, [5, ionian], [2, ionian], [3, ionian], [0, ionian], [5, ionian], [1, ionian], [6, mixolydian], [4, ionian, "hung"]),
+        bars: ground(Eb, "5i 2i 3i 0i 5i 1i 6m 3i"),
         tune: tune(
           "16:4 15:2 14:6 12:4 14:2 16:6",
           "18:4 16:2 13:6 ^16:12",
@@ -227,7 +197,7 @@ export const WORKBASKET: Zone = place({
           "16:4 15:2 14:6 16:4 18:2 19:6",
           "19:4 17:2 15:6 ^17:12",
           "17:4 15:2 13:6 15:4 17:2 20:6",
-          "18:12 15:6 -:6"
+          "19:12 17:6 -:6"
         ),
         tap: [0, 3, 4, 5, 4, 3],
         weave: [5, _, 4, _],
@@ -246,15 +216,15 @@ export const WORKBASKET: Zone = place({
     page(
       {
         with: { front: { lead: "tine", tap: "harp" }, back: { tap: "fiddle" } },
-        bars: bars(Eb, [3, ionian], [0, ionian], [3, ionian], [0, ionian], [1, ionian], [5, ionian], [1, ionian], [4, ionian, "hung"]),
-        tune: tune("12:12 14:12", "11:18 9:6", "12:12 17:12", "16:18 14:6", "15:12 17:12", "14:18 12:6", "12:12 10:12", "11:18 -:6"),
+        bars: ground(Eb, "3i 0i 3i 0i 1i 5i 1i 5i"),
+        tune: tune("12:12 14:12", "11:18 9:6", "12:12 17:12", "16:18 14:6", "15:12 17:12", "14:18 12:6", "15:12 10:12", "12:18 -:6"),
         tap: [0, _, 1, 3, _, 4],
         low: ["0...........1...........", "0...........2.........>."],
         kit: [],
       },
       { tap: [5, 4, _, 3, 1, _], kit: [] }
-    ),
-  ],
+    )
+  ),
 });
 
 /**
@@ -270,12 +240,12 @@ export const BOARD: Zone = place({
   alone: 2,
   sides: {
     front: { lead: "guitar", second: "tine", tap: "harp", chords: "strum", time: "hat", bright: 8000, loud: 1.2 },
-    back: { lead: "reed", second: "harp", tap: "tine", chords: "bows", time: "shaker", bright: 5600, loud: 0.82 },
+    back: { lead: "reed", second: "harp", tap: "tine", chords: "chime", time: "shaker", bright: 5600, loud: 0.82 },
   },
   form: [
     page(
       {
-        bars: bars(Ab, [0, lydian], [1, lydian], [0, lydian], [1, lydian], [5, ionian], [3, ionian], [0, ionian], [4, ionian, "hung"]),
+        bars: ground(Ab, "0l 1l 0l 1l 5i 3i 0l 1l"),
         tune: tune(
           "4:6 7:6 9:4 8:12",
           "8:6 10:6 12:4 10:12",
@@ -302,7 +272,7 @@ export const BOARD: Zone = place({
     ),
     page(
       {
-        bars: bars(Ab, [2, ionian], [3, ionian], [0, ionian], [4, ionian], [2, ionian], [3, ionian], [1, lydian], [4, ionian, "hung"]),
+        bars: ground(Ab, "2i 3i 0i 4i 2i 3i 1l 5i"),
         tune: tune(
           "11:10 9:6 13:12",
           "12:10 10:6 14:12",
@@ -311,7 +281,7 @@ export const BOARD: Zone = place({
           "11:10 13:6 16:12",
           "/17:10 14:6 12:12",
           "15:6 12:6 10:4 12:12",
-          "11:16 -:12"
+          "14:16 -:12"
         ),
         tap: [0, 3, 1, 4, 3, 5, 4],
         weave: [5, _, 6, 4, _],
@@ -329,7 +299,7 @@ export const BOARD: Zone = place({
     // Only the wheels.
     page(
       {
-        bars: bars(Ab, [0, lydian], [0, lydian], [5, ionian], [5, ionian], [3, ionian], [3, ionian], [1, lydian], [4, ionian, "hung"]),
+        bars: ground(Ab, "0l 0l 5i 5i 3i 3i 1l 1l"),
         tune: tune("-:16 11:12", "-:16 8:12", "-:16 12:12", "-:16 9:12", "-:16 14:12", "-:16 10:12", "-:16 12:12", "8:16 -:12"),
         tap: [0, 1, 3, 4, 5, 4, 3, 1, 0],
         weave: [6, _, 4, _, 5],
@@ -358,11 +328,11 @@ export const SPILL: Zone = place({
     front: { lead: "harp", second: "tine", tap: "harp", chords: "roll", time: "brush", bright: 5200 },
     back: { lead: "choir", second: "cello", tap: "tine", chords: "bows", bright: 3600 },
   },
-  form: [
+  form: returning(
     page(
       {
-        bars: bars(Db, [0, ionian], [0, ionian], [5, ionian], [5, ionian], [3, ionian], [3, ionian], [4, ionian], [4, ionian, "hung"]),
-        tune: mirrored(tune("4:4 7:2 9:6", "5:4 7:2 9:4 11:2", "3:4 5:2 10:6", "4:4 8:2 11:6"), TIDE),
+        bars: ground(Db, "0i 0i 5i 5i 3i 3i 3f 3f"),
+        tune: mirrored(tune("4:4 7:2 9:6", "5:4 7:2 9:4 11:2", "3:4 5:2 10:6", "3:4 7:2 12:6"), TIDE),
         tap: [0, 1, 3, 4, 3, 1],
         low: ["0.....1.....", "2.....1...>."],
         kit: ["b.....d.....", "b.....d.d..."],
@@ -372,8 +342,8 @@ export const SPILL: Zone = place({
     ),
     page(
       {
-        bars: bars(Db, [2, ionian], [2, ionian], [3, ionian], [3, ionian], [1, ionian], [1, ionian], [4, ionian], [4, ionian, "hung"]),
-        tune: mirrored(tune("9:6 6:4 4:2", "10:6 7:4 5:2", "8:6 10:4 12:2", "11:6 8:4 11:2"), TIDE),
+        bars: ground(Db, "2i 2i 3i 3i 1i 1i 6m 6m"),
+        tune: mirrored(tune("9:6 6:4 4:2", "10:6 7:4 5:2", "8:6 10:4 12:2", "10:6 8:4 13:2"), TIDE),
         tap: [0, 3, 4, 5, 4, 3],
         weave: [5, _, _, 4],
         low: ["0.....2.....", "1.....0...>."],
@@ -384,25 +354,15 @@ export const SPILL: Zone = place({
     ),
     page(
       {
-        bars: bars(
-          Db,
-          [3, ionian],
-          [3, ionian],
-          [3, mixolydianFlat6],
-          [3, mixolydianFlat6],
-          [0, ionian],
-          [0, ionian],
-          [6, mixolydian],
-          [4, ionian, "hung"]
-        ),
+        bars: ground(Db, "3i 3i 3f 3f 0i 0i 6m 6m"),
         tune: tune("7:12", "9:6 7:6", "5:12", "7:6 5:6", "4:12", "7:6 9:6", "10:12", "8:12"),
         tap: [0, _, 4, _, 3, _],
         low: ["0...........", "0.........>."],
         kit: [],
       },
       { tap: [5, _, 3, _, 4, _], kit: [] }
-    ),
-  ],
+    )
+  ),
 });
 
 /**
@@ -418,12 +378,12 @@ export const POST: Zone = place({
   alone: 2,
   sides: {
     front: { lead: "wood", second: "harp", tap: "mute", chords: "strum", time: "hat", bright: 8500 },
-    back: { lead: "pipes", second: "reed", tap: "harp", chords: "bows", time: "shaker", bright: 4600, loud: 1.18 },
+    back: { lead: "pipes", second: "reed", tap: "harp", chords: "wheeze", time: "shaker", bright: 4600, loud: 1.18 },
   },
-  form: [
+  form: returning(
     page(
       {
-        bars: bars(Gb, [0, ionian], [0, ionian], [3, ionian], [0, ionian], [5, ionian], [1, ionian], [4, ionian], [4, ionian, "hung"]),
+        bars: ground(Gb, "0i 0i 3i 0i 5i 1i 4i 4i-"),
         tune: tune(
           "4:2 7:4 9:2 8:4 7:4",
           "-:2 7:4 9:2 8:4 4:4",
@@ -444,7 +404,7 @@ export const POST: Zone = place({
     ),
     page(
       {
-        bars: bars(Gb, [3, ionian], [4, ionian], [2, ionian], [5, ionian], [3, ionian], [1, ionian], [6, mixolydian], [4, ionian, "hung"]),
+        bars: ground(Gb, "3i 4i 2i 5i 3i 1i 6m 3i"),
         tune: tune(
           "12:4 14:4 12:2 10:2 7:4",
           "13:4 15:4 13:2 11:2 8:4",
@@ -453,7 +413,7 @@ export const POST: Zone = place({
           "12:4 14:4 17:4 16:4",
           "15:4 12:4 10:8",
           "15:4 13:4 10:4 8:4",
-          "11:10 -:6"
+          "10:10 -:6"
         ),
         tap: [0, 1, 3, 1, 4, 1, 3, 1],
         weave: [5, _, 4, _, _],
@@ -466,15 +426,15 @@ export const POST: Zone = place({
     ),
     page(
       {
-        bars: bars(Gb, [5, ionian], [3, ionian], [0, ionian], [4, ionian], [5, ionian], [3, ionian], [1, ionian], [4, ionian, "hung"]),
+        bars: ground(Gb, "5i 3i 0i 4i 5i 3i 1i 4i-"),
         tune: tune("12:16", "10:8 12:8", "11:16", "8:8 11:8", "14:16", "12:8 10:8", "8:16", "11:10 -:6"),
         tap: [0, 0, 1, 0, 3, 0, 1, 0],
         low: ["0...............", "0.............>."],
         kit: [],
       },
       { tap: [0, _, 3, _, 4, _, 3, _], kit: [] }
-    ),
-  ],
+    )
+  ),
 });
 
 /**
@@ -495,7 +455,7 @@ export const LID: Zone = place({
   form: [
     page(
       {
-        bars: bars(B, [0, lydian], [4, ionian], [5, ionian], [3, ionian], [0, ionian], [2, ionian], [1, lydian], [4, ionian, "hung"]),
+        bars: ground(B, "0l 4i 5i 3i 0i 2i 1l 4i-"),
         tune: tune(
           "4:6 7:4 9:4 8:4 7:6",
           "8:6 6:4 4:4 8:10",
@@ -520,7 +480,7 @@ export const LID: Zone = place({
     ),
     page(
       {
-        bars: bars(B, [3, ionian], [4, ionian], [5, ionian], [5, ionian], [3, ionian], [4, ionian], [6, mixolydian], [4, ionian, "hung"]),
+        bars: ground(B, "3i 4i 5i 5i 3i 4i 6m 2i"),
         tune: tune(
           "10:6 12:4 14:4 12:4 10:6",
           "11:6 13:4 15:4 13:4 11:6",
@@ -548,8 +508,8 @@ export const LID: Zone = place({
     page(
       {
         with: { front: { lead: "tine", tap: "harp" }, back: { lead: "choir" } },
-        bars: bars(B, [3, ionian], [0, ionian], [5, ionian], [4, ionian], [3, ionian], [0, ionian], [1, lydian], [4, ionian, "hung"]),
-        tune: tune("7:14 5:10", "4:24", "7:14 9:10", "8:24", "10:14 9:10", "7:14 9:10", "8:14 10:10", "11:24"),
+        bars: ground(B, "3i 0i 5i 4i 3i 0i 1l 1l"),
+        tune: tune("7:14 5:10", "4:24", "7:14 9:10", "8:24", "10:14 9:10", "7:14 9:10", "8:14 10:10", "12:24"),
         tap: [0, _, 1, _, 3, _, 5, _, 4, _, 3, _],
         low: ["0.............1.........", "0.............2.......>."],
         kit: [],

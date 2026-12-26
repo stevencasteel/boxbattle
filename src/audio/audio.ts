@@ -38,9 +38,11 @@ function tuneUp(mixer: Mixer): void {
     () => choirOf(mixer),
     () => barOf(mixer, "tine"),
     () => barOf(mixer, "wood"),
+    () => barOf(mixer, "felt"),
     ...strings(72, BASS, "pick"),
     ...strings(36, RHYTHM, "mute"),
     ...strings(36, RHYTHM, "harp"),
+    ...strings(36, RHYTHM, "quill"),
   ].forEach((make, i) => window.setTimeout(make, 40 + i * 14));
 }
 

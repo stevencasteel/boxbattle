@@ -69,17 +69,20 @@ export const folded = (tune: Tune, len: number): Note[][] => [...tune.map((bar) 
 /** Every bar followed by itself in a glass. */
 export const mirrored = (tune: Tune, len: number): Note[][] => tune.flatMap((bar) => [[...bar], backwards(bar, len)]);
 
-/** An octave down. */
-export const under = (tune: Tune): Note[][] => tune.map((bar) => bar.map((q) => ({ ...q, step: q.step - 7 })));
+/** So many steps down, all of it: seven is an octave, and two is a third. */
+export const under = (tune: Tune, by = 7): Note[][] => tune.map((bar) => bar.map((q) => ({ ...q, step: q.step - by, turn: "" })));
 
-/** A tune that answers `every` other bar by saying the one before it again, an octave lower. */
-export const echoed = (tune: Tune): Note[][] => tune.map((_, n) => (n % 2 ? tune[n - 1].map((q) => ({ ...q, step: q.step - 7 })) : []));
+/** Only every other bar of a tune: the odd ones, or the even. The rest is somebody else's. */
+export const turnsOf = (tune: Tune, even: boolean): Note[][] => tune.map((bar, n) => (n % 2 === +even ? [...bar] : []));
+
+/** A tune that answers every other bar by saying the one before it again, an octave lower. */
+export const echoed = (tune: Tune): Note[][] => under(tune.map((_, n) => (n % 2 ? tune[n - 1] : [])));
 
 /** What is written for the back of a section. Its tune is the front's, seen through the paper, unless it says otherwise. */
-export type Reverse = Omit<NonNullable<Section["back"]>, "tune" | "second"> & Partial<Pick<Section, "tune" | "second">>;
+export type Reverse = Partial<Omit<NonNullable<Section["back"]>, "with">>;
 
 /** A section with both its sides. */
-export const page = (front: Omit<Section, "back">, back: Reverse): Section => ({
+export const page = (front: Omit<Section, "back">, back: Reverse & Pick<Section, "tap" | "kit">): Section => ({
   ...front,
   back: {
     tune: front.tune && over(front.bars, front.tune),
@@ -87,6 +90,34 @@ export const page = (front: Omit<Section, "back">, back: Reverse): Section => ({
     ...back,
   },
 });
+
+/** The same section another time, with these things changed. A new tune on the front has a new back to it. */
+export const again = (was: Section, front: Partial<Omit<Section, "back">>, back: Reverse = {}): Section => {
+  const { tap, kit, ...rest } = was.back!;
+  return page(
+    { ...was, ...front },
+    {
+      ...rest,
+      tap,
+      kit,
+      ...(front.tune && { tune: over(front.bars ?? was.bars, front.tune) }),
+      ...(front.second && { second: over(front.bars ?? was.bars, front.second) }),
+      ...back,
+    }
+  );
+};
+
+/** The same section with the page the other way round: what was behind is in front. */
+export const swapped = (was: Section, front: Partial<Omit<Section, "back">> = {}): Section => ({
+  ...was,
+  tune: was.back!.tune,
+  second: was.back!.second,
+  ...front,
+  back: { ...was.back!, tune: was.tune, second: was.second },
+});
+
+/** The first part comes round once more before the quiet one, and it is what was behind it that you hear. */
+export const returning = (first: Section, next: Section, ...rest: Section[]): Section[] => [first, next, swapped(first), ...rest];
 
 /** A place with two sides. The first of the front's players is the one the rest of the game would call the lead. */
 export const place = (zone: Omit<Zone, "lead"> & Required<Pick<Zone, "sides">>): Zone => ({ ...zone, lead: "guitar" });

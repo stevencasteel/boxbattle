@@ -8,6 +8,9 @@
  *   npm run qa:listen -- --only journey,ending   a minute that goes through the whole game, and how it ends
  *   npm run qa:listen -- --only punch --side back   one side of the page all the way through; both, turning over, if it isn't said
  *   npm run qa:listen -- --only within,effects   the same minute for the inside of the box, and everything that makes a noise in there
+ *   npm run qa:listen -- --only bottom,punch --brads   strikes brads in both sides of those places and says how far each stands out
+ *
+ * With `--brads` there is no mp3: it fails if they aren't BRAD_OVER decibels over the band at their own pitch.
  */
 import fs from "fs";
 import path from "path";
@@ -19,6 +22,11 @@ import { arg, launch } from "./browser.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const out = path.resolve(arg("out", "listen"));
 const RATE = 44100;
+/**
+ * How far over the band, in decibels at its own pitch, a brad has to be: usually, and at the very worst, which is when whoever has the
+ * tune is on that note at that moment.
+ */
+const BRAD_OVER = { middle: 20, worst: 4 };
 
 /** How many bells there are, about, in each place; and what is pressing on you there. */
 const PLACES = {
@@ -249,6 +257,34 @@ const ffmpeg = (...args) => {
   return stderr;
 };
 
+/** Sixteen brads in a row in the middle of the band at its fullest, on each side: how far each is over what is playing anyway. */
+async function bradsIn(mood, render) {
+  const row = {};
+  const notes = await browser.newPage();
+  await notes.addScriptTag({ content: output[0].code });
+  for (const side of ["front", "back"]) {
+    const { breaks } = INSIDE[mood];
+    const cues = [
+      [0, "band.enter", mood],
+      [0, "band.turn", side === "back"],
+    ];
+    if (breaks) cues.push([0.02, "band.press", 2]);
+    const struck = Array.from({ length: 16 }, (_, k) => [5 + k * 0.47, "inside.brad", k, 500]);
+    const [all, alone] = [await render(14, [...cues, ...struck]), await render(14, cues)];
+    const over = [];
+    for (const [t, , k] of struck) {
+      const freq = await notes.evaluate(([mood, k]) => window.Listen.bellAt(mood, k % 8, 8), [mood, k]);
+      const [from, long] = [Math.floor((t + 0.03) * RATE), Math.floor(0.25 * RATE)];
+      over.push(db(tone(all, from, long, freq) / Math.max(1e-6, tone(alone, from, long, freq))));
+    }
+    over.sort((a, b) => a - b);
+    row[`${side}, worst`] = +over[0].toFixed(1);
+    row[`${side}, middle`] = +over[8].toFixed(1);
+  }
+  await notes.close();
+  return row;
+}
+
 /** Loudness by the broadcaster's measure, true peak, and how many samples are right against the end stop. */
 function measure(wav, samples) {
   const said = ffmpeg("-nostats", "-i", wav, "-af", "ebur128=peak=true", "-f", "null", "-");
@@ -283,15 +319,22 @@ const browser = await launch();
 fs.mkdirSync(out, { recursive: true });
 const wanted = arg("only", [...Object.keys(PLACES), ...Object.keys(MADE_UP)].join(",")).split(",");
 const rows = {};
+/** What comes out of `secs` of these cues, in a page of its own. */
+async function hear(secs, cues, only) {
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: output[0].code });
+  const raw = Buffer.from(await page.evaluate(render, { secs, cues, rate: RATE, only }), "base64");
+  await page.close();
+  return new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
+}
+const BRADS = process.argv.includes("--brads");
 for (const name of wanted) {
+  if (BRADS) {
+    if (INSIDE[name]) rows[name] = await bradsIn(name, hear);
+    continue;
+  }
   const { secs, cues } = MADE_UP[name]?.() ?? script(name);
-  const play = async (only) => {
-    const page = await browser.newPage();
-    await page.addScriptTag({ content: output[0].code });
-    const raw = Buffer.from(await page.evaluate(render, { secs, cues, rate: RATE, only }), "base64");
-    await page.close();
-    return new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
-  };
+  const play = (only) => hear(secs, cues, only);
   const samples = await play();
   const wav = path.join(out, `${name}.wav`);
   fs.writeFileSync(`${wav}.raw`, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
@@ -319,4 +362,9 @@ for (const name of wanted) {
 }
 await browser.close();
 console.table(rows);
-if (Object.values(rows).some((r) => r.clipped)) process.exitCode = 1;
+if (
+  Object.values(rows).some(
+    (r) => r.clipped || ["front", "back"].some((side) => ["worst", "middle"].some((how) => r[`${side}, ${how}`] < BRAD_OVER[how]))
+  )
+)
+  process.exitCode = 1;

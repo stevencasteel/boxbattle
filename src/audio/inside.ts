@@ -2,7 +2,7 @@
  * The score of the second half, inside the box. How any of it is written down is in notation.ts.
  *
  * **Everything has a front and a back.** They are the same bars, over the same chords and the same bass, at the same moment.
- * On the front somebody plucks it. On the back somebody bows it or blows it, and it is the front's tune seen through
+ * On the front somebody plucks it or strikes it (or, for THE STAMP, there is a band). On the back somebody bows it or blows it, and it is the front's tune seen through
  * the paper: turned over, bar by bar, about the middle note of the chord, so that what climbed falls, and it still fits.
  * Going through the page is a hand on two faders, and the note you were in the middle of has another side to it.
  *
@@ -15,11 +15,17 @@
  * was last. So by the end every note there is has been home to somebody.
  *
  * Whoever lives on a face has its home note as well, in the minor. Their tunes are the theme again, each with something done to
- * it that they would do: PUNCH bites it off, THE SHEARS cut it in two and take turns, COMPASS swings it round, BLOT folds it,
- * THE STAMP dots every i and leaves a hole for himself to come down in, and THE HAND has all the time in the world.
+ * it that they would do: PUNCH bites it off, THE SHEARS bow and take turns, COMPASS keeps one foot on it, BLOT folds it,
+ * THE STAMP dots every i and leaves a hole for himself to come down in, and THE HAND finds it, a finger at a time. You ought to know
+ * which of them it is from the rhythm alone.
  */
-import { BLOT, COMPASS, HAND, PUNCH, SHEARS, STAMP } from "./through/fights";
+import { BLOT } from "./through/blot";
+import { COMPASS } from "./through/compass";
+import { HAND } from "./through/hand";
 import { BOARD, BOTTOM, CORRUGATE, LID, POST, SPILL, WORKBASKET } from "./through/places";
+import { PUNCH } from "./through/punch";
+import { SHEARS } from "./through/shears";
+import { STAMP } from "./through/stamp";
 
 export const INSIDE = {
   bottom: BOTTOM,
@@ -41,7 +47,7 @@ export const INSIDE = {
 export const INSIDE_SAID = {
   bottom: [4, 7, 9, 8, 4, 7, 11, 9],
   corrugate: [4, 7, 9, 11, 8, 7, 9, 4],
-  punch: [4, 7, 10, 8, 4, 7, 11, 10],
+  punch: [4, 7, 10, 9, 4, 7, 11, 10],
   workbasket: [7, 11, 9, 8, 7, 14, 11, 9],
   shears: [11, 14, 10, 8, 11, 14, 10, 8],
   board: [4, 8, 9, 11, 7, 9, 8, 4],
