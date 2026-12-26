@@ -25,6 +25,8 @@ const LIFT = 0.06;
 /** Where the tooth is, along the jaw, and half as wide as it is. */
 const TOOTH = 98;
 const BORE = 23;
+/** How much farther out it comes when he means to go right through. */
+const LONG = 74;
 
 const FOOT: Knot[] = [
   [-84, 92, 1],
@@ -89,20 +91,22 @@ function pieces(p: PunchPose, time: number): { all: Piece[]; eye: Piece } {
   const jaw = loose(p, place(...HINGE, -p.jaw * WIDE), 1, 60, -120, 0.4);
   const lift = -p.jaw * WIDE - 0.05 - (p.jaw * LIFT + p.wind * 0.1);
   const lever = loose(p, place(...HINGE, lift), 2, -90, -190, 0.9);
-  const foot = loose(p, new DOMMatrix(), 0, -30, -40);
+  // The foot goes round the same hinge, as far as right over behind him.
+  const foot = loose(p, place(...HINGE, p.foot).translateSelf(-HINGE[0], -HINGE[1]), 0, -30, -40);
   const tooth = loose(p, place(...HINGE, -p.jaw * WIDE), 3, 150, -60, 0.4);
   const spring = loose(p, place(...HINGE, -p.jaw * WIDE), 4, 30, -260);
 
   const footRim = kept("foot", time, FOOT, 1.4);
   const jawRim = kept("jaw", time, JAW, 1.5);
   const leverRim = kept("lever", time, LEVER, 1.4);
+  const out = p.drill * LONG;
   const toothRim = rimOf([
     [TOOTH - BORE, 0],
     [TOOTH + BORE, 0],
-    [TOOTH + BORE + 1, 50],
-    [TOOTH + BORE - 5, 72],
-    [TOOTH - BORE + 5, 72],
-    [TOOTH - BORE - 1, 50],
+    [TOOTH + BORE + 1, 50 + out],
+    [TOOTH + BORE - 5, 72 + out],
+    [TOOTH - BORE + 5, 72 + out],
+    [TOOTH - BORE - 1, 50 + out],
   ]);
   const springRim = rimOf(clockwise(box(62, -76 - 60 * (p.jaw * LIFT + p.wind * 0.1), 22, 40)));
   const browRim = rimOf(clockwise([...BROW]));
@@ -110,7 +114,7 @@ function pieces(p: PunchPose, time: number): { all: Piece[]; eye: Piece } {
   return {
     all: [
       { rim: springRim, at: spring, paint: (ctx) => coil(ctx, 73, -44, -68 - 60 * (p.jaw * LIFT + p.wind * 0.1)) },
-      { rim: toothRim, at: tooth, paint: tube, red: teeth },
+      { rim: toothRim, at: tooth, paint: (ctx, light) => tube(ctx, light, out), red: (ctx) => teeth(ctx, out) },
       {
         rim: footRim,
         at: foot,
@@ -154,6 +158,8 @@ function pieces(p: PunchPose, time: number): { all: Piece[]; eye: Piece } {
           card(ctx, leverRim, ENAMEL, light, { deep: 5, wear: 0.3, on: () => leverFace(ctx, light) });
           rivet(ctx, 0, 0, 13, STEEL, light);
         },
+        // What he does about anybody who thinks that it is a seat.
+        ...(p.buck > 0.05 && { red: (ctx: Ctx) => redEdge(ctx, [-34, -78], [124, -97], { teeth: 7, deep: 30 * p.buck, rough: 0.12 }, 4, 8) }),
       },
     ],
     eye: {
@@ -191,16 +197,17 @@ function coil(ctx: Ctx, x: number, from: number, to: number): void {
 }
 
 /** A steel tube. */
-function tube(ctx: Ctx, light: Pt): void {
+function tube(ctx: Ctx, light: Pt, out: number): void {
   const l = TOOTH - BORE;
+  const h = 54 + out;
   ctx.beginPath();
-  cut(ctx, box(l, 0, BORE * 2, 54), 0.6, 3);
+  cut(ctx, box(l, 0, BORE * 2, h), 0.6, 3);
   ink(ctx, STEEL.base, 0.3);
   const strips = [0, 0.16, 0.38, 0.7, 1];
   strips.slice(1).forEach((b, i) => {
     const a = strips[i];
     const at = (u: number, y: number): Pt => [lerp(l, l + BORE * 2, u), y];
-    facet(ctx, [at(a, 0), at(b, 0), at(b, 54), at(a, 54)], STEEL, -Math.PI + ((a + b) / 2) * Math.PI, light, 0.9);
+    facet(ctx, [at(a, 0), at(b, 0), at(b, h), at(a, h)], STEEL, -Math.PI + ((a + b) / 2) * Math.PI, light, 0.9);
   });
   // In the shade of the jaw it comes out of.
   ctx.fillStyle = css(INK, 0.35);
@@ -208,8 +215,9 @@ function tube(ctx: Ctx, light: Pt): void {
 }
 
 /** Sharp all round the end of it. You can see a little way up inside. */
-function teeth(ctx: Ctx): void {
+function teeth(ctx: Ctx, out: number): void {
   const [l, r] = [TOOTH - BORE, TOOTH + BORE];
+  ctx.translate(0, out);
   ctx.beginPath();
   ctx.ellipse(TOOTH, 53, BORE, 7, 0, 0, Math.PI * 2);
   ctx.fillStyle = css(mix(BLOOD, HOLE, 0.45));

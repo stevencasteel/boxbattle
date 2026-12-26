@@ -14,6 +14,8 @@ export interface Met extends Bite {
   give: number;
   /** What it sounds like. Something that makes its own noise says nothing. */
   sound?: "steel" | "mote" | "shot" | "king";
+  /** It was somebody, but not anywhere that they would mind. It holds you up, and it does nothing to them. */
+  dull?: true;
 }
 
 /**

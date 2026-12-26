@@ -258,7 +258,10 @@ export class Inside {
     if (thorn) {
       const [x, y] = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }[thorn.way];
       // Only what is coming at them. Brushing past on the way out is free.
-      if (p.vx * x + p.vy * y <= 0 && p.hurt(p.x - x * 40, p.y - y * 60)) return;
+      if (p.vx * x + p.vy * y <= 0 && p.hurt(p.x - x * 40, p.y - y * 60)) {
+        if (g.scene === "bout" && thorn.way === "u") this.tossOut();
+        return;
+      }
     }
     const bite = boss?.touch(b, page.side);
     if (bite && p.hurt(bite.x, bite.y)) return;
@@ -266,6 +269,16 @@ export class Inside {
       const it = t.touch?.(b, page.side);
       if (it && p.hurt(it.x, it.y)) return;
     }
+  }
+
+  /** Up off the thorns, in a fight, and down on whatever floor there is nearest to there. Once is enough. */
+  private tossOut(): void {
+    const { player: p, arena } = this.g;
+    const near = (s: { x: number; w: number }) => Math.max(s.x + 34, Math.min(s.x + s.w - 34, p.x));
+    const [s] = arena.slabs
+      .filter((q) => q.w > 70 && q.y < p.y && q.y > p.y - 400)
+      .sort((a, b) => Math.abs(near(a) - p.x) - Math.abs(near(b) - p.x));
+    if (s) p.blow(near(s), s.y, 940);
   }
 
   /** Something came down on you and there was nowhere to go. Neither luck nor a dash is any help with that. */

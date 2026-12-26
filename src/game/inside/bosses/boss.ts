@@ -4,6 +4,7 @@ import { wait } from "@/engine/script";
 import type { Box } from "@/engine/shapes";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
+import type { Dir } from "@/game/player/blade";
 import { BOUT } from "@/game/tuning";
 import type { Room } from "../room";
 import type { Side } from "../side";
@@ -197,7 +198,7 @@ export abstract class Boss<P extends Figure = Figure> {
     return this.live && this.body(side).some((p) => partIn(p, b));
   }
 
-  strike(b: Box, side: Side): Met | null {
+  strike(b: Box, side: Side, _dir?: Dir): Met | null {
     if (!this.live) return null;
     const it = this.body(side).find((p) => partIn(p, b));
     return it ? { ...nearest(it, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2), give: 1, sound: "king" } : null;

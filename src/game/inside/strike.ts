@@ -39,10 +39,13 @@ export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
   const flying = p.airborne;
   const brads = bradsIn(g, box);
   const both = sides(g);
-  const struck = both.map((s) => boss?.strike(box, s)).find((m) => m) ?? null;
+  const met = both.map((s) => boss?.strike(box, s, dir)).find((m) => m) ?? null;
+  // Somewhere that they mind, or only the hard part of them.
+  const struck = met?.dull ? null : met;
   const things = page.things
     .map((t) => both.reduce<Met | null>((m, s) => m ?? t.strike?.(box, dir, s) ?? null, null))
     .filter((m): m is Met => !!m);
+  if (met?.dull) things.unshift(met);
   if (!brads.length && !struck && !things.length) return offThorns(g, box, dir);
 
   if (flying) melody.chain++;
