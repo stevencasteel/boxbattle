@@ -11,7 +11,7 @@ import { wander } from "@/engine/noise";
 export const boil = (time: number): number => (Math.floor(time * 7) % 4) * 37;
 
 /** Along these points with a knife: straight enough, and never quite. Adds to the current path. */
-export function cut(ctx: Ctx, pts: readonly Pt[], amp: number, seed: number, step = 26): void {
+export function cut(ctx: Ctx | Path2D, pts: readonly Pt[], amp: number, seed: number, step = 26): void {
   const n = pts.length;
   let d = seed * 13.7;
   for (let i = 0; i < n; i++) {
@@ -43,7 +43,7 @@ export const box = (x: number, y: number, w: number, h: number): Pt[] => [
 ];
 
 /** Round, by hand. */
-export function blob(ctx: Ctx, x: number, y: number, r: number, amp: number, seed: number, squash = 1): void {
+export function blob(ctx: Ctx | Path2D, x: number, y: number, r: number, amp: number, seed: number, squash = 1): void {
   const n = Math.max(30, Math.min(96, Math.round(r / 2.2)));
   for (let i = 0; i <= n; i++) {
     const a = (i / n) * TAU;

@@ -39,7 +39,7 @@ export interface PunchPose extends Figure {
   fed: number;
 }
 
-/** One blade: about 250 from the ring you would put a finger through to the point. `x, y` is where the rivet was. */
+/** One blade. Its edge is on the side you come to clockwise from the point, or anticlockwise if it faces left. About 250 from the ring you would put a finger through to the point. `x, y` is where the rivet was. */
 export interface BladePose extends Figure {
   /** Which way the point is. */
   a: number;
@@ -50,7 +50,10 @@ export interface BladePose extends Figure {
 /** When there is only one left it carries both. */
 export interface ShearsPose {
   blades: readonly BladePose[];
-  /** Riveted together again, this far open in radians; or null while they are apart. */
+  /**
+   * Riveted together again, this far open in radians; or null while they are apart. Together, the first of `blades` is where
+   * the rivet is and which way they both point, and is struck and beaten for the two of them.
+   */
   joined: number | null;
 }
 
@@ -86,7 +89,7 @@ export interface StampPose extends Figure {
   inked: number;
 }
 
-/** A glove. The palm is about 230 across. `x, y` is the middle of the palm. */
+/** A glove. The palm is about 230 across. `x, y` is the middle of the palm. Which hand it is says enough: `face` is not looked at. */
 export interface HandPose extends Figure {
   /** Which hand: 1 is the one with its thumb on the left when you see the back of it. */
   which: 1 | -1;
