@@ -92,7 +92,8 @@ export class Ring implements Thing {
       for (const d of [-1, 1]) {
         const at = x + d * Math.sqrt(far);
         // Not in the wall, and not where there is one.
-        if (at < 90 || at > 910 || page.leaves.some((s) => s.y === h && s.side === this.side && Math.abs(s.x + s.w / 2 - at) < wide)) continue;
+        if (at < 90 || at > 910 || page.leaves.some((s) => s.y === h && s.side === this.side && Math.abs(s.x + s.w / 2 - at) < wide))
+          continue;
         this.leaves.push({ ...slab("ring", "here", false, at - wide / 2, h, wide, LEDGE_H), side: this.side, dipV: -200 });
       }
     }

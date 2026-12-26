@@ -128,7 +128,8 @@ draws<Arm>("arm", (m, { ctx, th, here }) => {
   };
   const carrier = plan.on && Math.atan2(cy - plan.y, cx - plan.x);
   if (!here) {
-    if (carrier !== undefined) turned(plan.x, plan.y, carrier, () => cutline(ctx, () => ctx.rect(-OVER, -9, plan.on!.r + OVER * 2, 18), th));
+    if (carrier !== undefined)
+      turned(plan.x, plan.y, carrier, () => cutline(ctx, () => ctx.rect(-OVER, -9, plan.on!.r + OVER * 2, 18), th));
     each((from, to) => cutline(ctx, () => ctx.rect(from, -w / 2, to - from, w), th));
     return;
   }

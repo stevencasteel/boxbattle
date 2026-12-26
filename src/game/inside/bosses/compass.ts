@@ -107,7 +107,13 @@ export class Compass extends Boss<CompassPose> {
     for (;;) {
       if (this.pose.side !== this.g.inside.page.side) yield* this.follow();
       const { stage } = this;
-      const ways = [this.circle, this.walk, this.whirl, ...(stage ? [this.dart, this.circle] : []), ...(stage > 2 ? [this.fans, this.fans] : [])];
+      const ways = [
+        this.circle,
+        this.walk,
+        this.whirl,
+        ...(stage ? [this.dart, this.circle] : []),
+        ...(stage > 2 ? [this.fans, this.fans] : []),
+      ];
       // Somebody who is up out of the way isn't going to be troubled by anything along the floor.
       const high = this.g.player.y < 700;
       const open = ways.filter((w) => w.name !== this.last && !(high && (w === this.walk || w === this.whirl)));
