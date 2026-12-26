@@ -1,6 +1,6 @@
 import { printNext } from "@/art/scenery/prints";
 import type { Game } from "@/game/game";
-import { FACES } from "@/game/inside/faces";
+import { FACES, roomPlan } from "@/game/inside/faces";
 import { progress } from "@/game/inside/progress";
 import { INSIDE } from "@/game/palette";
 
@@ -11,8 +11,11 @@ export function lookAhead(g: Game): void {
     printNext(g.inside.door.here ? [INSIDE.bottom] : []);
     return;
   }
-  if (g.inside.room?.plan.id !== "bottom") {
-    printNext([INSIDE.bottom]);
+  const { plan } = g.inside.room ?? {};
+  if (plan?.id !== "bottom") {
+    // On, before back; and if there is only the one place left to go, it is the bottom.
+    const on = Object.values(plan?.exits ?? {}).map((to) => roomPlan(to).theme);
+    printNext([...new Set([...on.reverse(), INSIDE.bottom])].filter((th) => th !== plan?.theme).slice(0, 2));
     return;
   }
   const open = FACES.filter((f) => progress.opens(f.rooms[0].id) && !progress.has(f.id));
@@ -25,6 +28,6 @@ export function lookAhead(g: Game): void {
     open
       .sort((a, b) => far(a.rooms[0].id) - far(b.rooms[0].id))
       .slice(0, 2)
-      .map((f) => f.den.theme)
+      .map((f) => f.rooms[0].theme)
   );
 }

@@ -1,12 +1,14 @@
 import { INSIDE } from "@/game/palette";
-import { PLAYER } from "@/game/tuning";
+import { CELL, PLAYER } from "@/game/tuning";
 import type { FaceId } from "../faces";
 import { progress } from "../progress";
 import type { RoomPlan } from "../room";
+import { Daylight } from "../things/daylight";
 import { Friend } from "../things/friend";
 import { Net } from "../things/net";
 import { Pile } from "../things/pile";
 import { Pinned } from "../things/pinned";
+import { Torn } from "../things/torn";
 
 /** Where each face goes in the cross that a box makes when it is opened out, the middle being this one. */
 export const CROSS: Readonly<Record<FaceId, readonly [number, number]>> = {
@@ -27,15 +29,17 @@ export const bottom: RoomPlan = {
   theme: INSIDE.bottom,
   mood: "bottom",
   exits: { "1": "corrugate-1", "2": "workbasket-1", "3": "board-1", "4": "spill-1", "5": "post-1", "6": "lid-1" },
-  things: ({ g, mark }) => {
+  things: ({ g, mark, exits }) => {
     const [friend, wall] = [mark("r"), mark("w")];
     const down = friend.y + 20 - PLAYER.half;
     const pins = progress.now.won.map((f) => {
       const [i, j] = CROSS[f as FaceId];
-      return new Pinned(g, f as FaceId, { x: 500 + i * 96, y: 2600 + j * 88 });
+      return new Pinned(g, f as FaceId, { x: 500 + i * 96, y: friend.y - 260 + j * 88 });
     });
     const pile = progress.has("lid") ? [new Pile(g, { x: 560, y: friend.y + 20 })] : [];
     return [
+      new Daylight(exits, "1", -30),
+      new Torn({ x: wall.x + 20, y: wall.y - 7.5 * CELL, w: 2 * CELL, h: 8 * CELL }),
       new Net(g, { x: 180, y: friend.y + 20 }),
       ...pins,
       ...pile,
@@ -56,44 +60,31 @@ export const bottom: RoomPlan = {
     "######  o          ######",
     "#####               #####",
     "#####          bbbbb#####",
-    "#####               #####",
     "#####            q  #####",
     "#####               #####",
     "#####fffff          #####",
     "#####               #####",
     "#####  p            #####",
     "#####               #####",
-    "####                 ####",
     "####            =====####",
     "####                 ####",
     "####               o ####",
     "####                 ####",
-    "####                 ####",
-    "####                 ####",
     "####=====            ####",
     "####                 ####",
-    "####                 ####",
     "####    o            ####",
-    "###                   ###",
     "###                   ###",
     "###            ffff   ###",
     "###            bbbb   ###",
     "###                   ###",
     "###                   ###",
-    "###                   ###",
     "###   ====            ###",
-    "##                     ##",
-    "##                     ##",
     "##                     ##",
     "##                     ##",
     "##             o       ##",
     "##                     ##",
-    "##                     ##",
     "##     ===             ##",
     "##                     ##",
-    "##                     ##",
-    "#                       #",
-    "#                       #",
     "#                       #",
     "#                       #",
     "#                       #",
@@ -104,17 +95,15 @@ export const bottom: RoomPlan = {
     "######             ######",
     "#                       #",
     "#                       #",
-    "#                       #",
-    "#       ===             #",
-    "#                       #",
-    "#                       #",
-    "#                       #",
-    "#                       #",
-    "#                       #",
-    "#                    ####",
-    "3                    F  1",
-    "3                    F  1",
-    "3  a     r a        wF  1",
+    "#                   #####",
+    "#       ===         FF ##",
+    "#                   FF ##",
+    "#                   FF ##",
+    "#                   FF ##",
+    "#                   FF ##",
+    "3                   FF  1",
+    "3                   FF  1",
+    "3  a     r a       wFF  1",
     "###############44########",
     "###############44########",
     "###############44########",

@@ -33,8 +33,14 @@ export type Side = "front" | "back";
 
 /** About 170 across, and 190 high when he is shut. */
 export interface PunchPose extends Figure {
-  /** How far open the jaw is: 0 is shut, 1 as wide as it goes. */
+  /** How far open the jaw is: 0 is shut, 1 is what he would call open, and at 2 it is straight up and he is all mouth. */
   jaw: number;
+  /** How far round the hinge his foot has gone, in radians: 0 is under him, and at 2.7 it is in the air behind. */
+  foot: number;
+  /** How far out of the jaw the tooth has come, to go through more than one sheet: 0 to 1. */
+  drill: number;
+  /** How far the red is out along the top of the lever: 0 to 1. */
+  buck: number;
   /** How full he is of what he has bitten out, 0 to 1. */
   fed: number;
 }

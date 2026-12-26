@@ -15,7 +15,7 @@ import { street } from "./places/street";
 import { thicket } from "./places/thicket";
 import { fallingPaper } from "./places/fallingPaper";
 import { boxBottom } from "./places/boxBottom";
-import { corrugate } from "./places/corrugate";
+import { corrugate, crushed, drift, flats, slats } from "./places/corrugate";
 import { drawingBoard } from "./places/drawingBoard";
 import { lid } from "./places/lid";
 import { postRoom } from "./places/postRoom";
@@ -45,6 +45,10 @@ export const PLACES = new Map<Theme, Place>([
   // And inside the box.
   [INSIDE.bottom, boxBottom],
   [INSIDE.corrugate, corrugate],
+  [INSIDE.slats, slats],
+  [INSIDE.crushed, crushed],
+  [INSIDE.flats, flats],
+  [INSIDE.drift, drift],
   [INSIDE.workbasket, workbasket],
   [INSIDE.board, drawingBoard],
   [INSIDE.spill, spill],
