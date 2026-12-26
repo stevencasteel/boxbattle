@@ -1,49 +1,128 @@
 /** The second road: a long way across, past what was put up in his honour. */
 
 import { silhouette } from "@/art/king/silhouette";
-import { blob, box, cut } from "@/art/paper/edges";
+import { blob, box, cut, gouge } from "@/art/paper/edges";
 import { beam, brokenPipe, column, lancet, shard } from "@/art/scenery/cutouts/buildings";
-import { DOWN, ALONG, card, inside, gougeMarks, shadedRound } from "@/art/scenery/cutouts/card";
+import { ALONG, card, inside, gougeMarks, shadedRound } from "@/art/scenery/cutouts/card";
 import { ridge, vine } from "@/art/scenery/cutouts/land";
-import { flatBoxes, squareHole, tally } from "@/art/scenery/cutouts/signs";
-import { HIGH_CLOUDS } from "@/art/scenery/cutouts/weather";
+import { squareHole, tally } from "@/art/scenery/cutouts/signs";
+import { clouds } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
-import { creeper, strung } from "@/art/scenery/hanging/onStrings";
-import { type Place, type Paint } from "@/art/scenery/place";
-import { TAU } from "@/engine/math";
+import { creeper } from "@/art/scenery/hanging/onStrings";
+import { AHEAD, type Place, type Paint } from "@/art/scenery/place";
 import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
-/** Arches, going on a good deal longer than they need to. */
+/**
+ * An aqueduct, going on a good deal longer than it needed to. One arch of it was for him to go through, and the piece after that
+ * has come down: you can see right to the ground, and where the light is.
+ */
 const arches: Paint = (q, c, r) => {
-  const trace = () => {
-    cut(q, box(-60, 470, 1120, 600), 0, 2);
-    for (let i = -1; i < 9; i++) lancet(q, i * 125 + 22, 530, 82, 600);
-    // Somebody has been taking the squares out of it.
-    for (let i = -1; i < 17; i++) if ((i + 34) % 8 < 5) squareHole(q, i * 62.5 + 31, 500, 20, wander(((i + 16) % 16) * 5) * 0.1);
+  const stone = { ...c, body: mix(c.body, c.th.wall, 0.42) };
+  const low = () => {
+    // What is left of the rest of it, a long way behind.
+    cut(q, box(740, 560, 420, 520), 2, 2);
+    for (let i = 0; i < 4; i++) lancet(q, 768 + i * 98, 610, 62, 500);
   };
-  card(q, trace, c.body, 14);
+  const tone = mix(c.body, c.th.haze, 0.34);
+  card(q, low, tone, 8);
+  inside(q, low, () => gougeMarks(q, r, [740, 560, 420, 12], 26, c.sun, 0.4, ALONG, 40, 2.4));
+  const trace = () => {
+    cut(
+      q,
+      [
+        [30, 1080],
+        [30, 236],
+        [14, 236],
+        [14, 196],
+        [92, 196],
+        [92, 158],
+        [150, 158],
+        [150, 196],
+        [236, 196],
+        [236, 158],
+        [294, 158],
+        [294, 196],
+        [380, 196],
+        [380, 158],
+        [438, 158],
+        [438, 196],
+        [506, 196],
+        [530, 238],
+        [566, 226],
+        [578, 300],
+        // Where the next one sprang from.
+        [646, 330],
+        [668, 372],
+        [626, 380],
+        [600, 440],
+        [604, 610],
+        [622, 700],
+        [606, 1080],
+      ],
+      3,
+      6,
+      30
+    );
+    lancet(q, 120, 286, 344, 900);
+    for (const x of [46, 516]) squareHole(q, x + 26, 470, 34, wander(x) * 0.1);
+  };
+  card(q, trace, stone.body, 20);
   inside(q, trace, () => {
-    gougeMarks(q, r, [0, 470, 1000, 14], 60, c.lit, 0.6, ALONG, 46, 2.4);
-    gougeMarks(q, r, [0, 510, 1000, 500], 130, c.dim, 0.45, DOWN, 60, 2.6);
+    // Courses of stone, and the ring of the arch.
+    for (let y = 250; y < 1010; y += 46) {
+      q.fillStyle = css(stone.dim, 0.5);
+      q.beginPath();
+      for (let x = 20 + r() * 40; x < 660; x += 56 + r() * 40) gouge(q, x, y, 0, 40 + r() * 26, 2.2, 1);
+      q.fill();
+    }
+    q.strokeStyle = css(stone.dim, 0.6);
+    q.lineWidth = 5;
+    q.beginPath();
+    lancet(q, 90, 244, 404, 940);
+    q.stroke();
+    gougeMarks(q, r, [14, 196, 560, 10], 40, stone.lit, 0.7, ALONG, 46, 2.4);
+    // The light comes from the far side of it, and gets round the edge of each pier.
+    q.fillStyle = css(c.sun, 0.6);
+    q.beginPath();
+    for (const [x, y, h] of [
+      [118, 420, 620],
+      [602, 440, 560],
+    ] as const)
+      for (let t = 0; t < h; t += 70) gouge(q, x - 5 + r() * 2, y + t, Math.PI / 2, 60 + r() * 22, 5, 0);
+    q.fill();
   });
 };
 
+/** The foot of the statue. The ground is in front of that. */
 const PLINTH = 360;
 
 export const ruins: Place = {
   dial: { corners: 7, on: "sky" },
   air: 0.9,
   wrap: "x",
+  brighter: "ahead",
+  // Up out of it, and down along the ground towards you.
+  light: {
+    at: [AHEAD.x, AHEAD.y],
+    shafts: [
+      [2.66, 0.05],
+      [2.93, 0.03],
+      [3.32, 0.06],
+      [3.74, 0.04],
+      [4.3, 0.05],
+    ],
+    strength: 3,
+  },
+  mist: { far: 0.2 },
   drift: { deep: 4 },
-  deep: HIGH_CLOUDS,
+  // What the light is coming up from behind.
+  deep: clouds([40, 330, 330, 80], [560, 760, 420, 90], [330, 200, 300, 66]),
   far: arches,
   mid(q, c, r) {
-    const f = ridge(q, r, c, 800, 30, 3.1, 14);
-    column(q, r, c, 120, 640, 50, 300, true);
+    const f = ridge(q, r, c, 812, 30, 3.1, 14);
     column(q, r, c, 196, 716, 46, 200, true);
-    column(q, r, c, 760, 590, 56, 360, true);
     shard(q, c, 850, f(850) - 6, 40, 0.3);
   },
   near(q, c, r) {
@@ -79,7 +158,7 @@ export const ruins: Place = {
       x: 380,
       y: 400,
       w: 420,
-      h: 440,
+      h: 520,
       paint(q, c, r) {
         const [x, y, R] = [200, 170, 112];
         const body = () => silhouette(q, x, y, R, 3, 0, [1.7, 3.1]);
@@ -106,11 +185,11 @@ export const ruins: Place = {
         q.beginPath();
         blob(q, x, y, 30, 1, 5);
         q.fill();
-        const base = () => cut(q, box(x - 90, 330, 180, 120), 2, 6);
+        const base = () => cut(q, box(x - 90, 330, 180, 240), 2, 6);
         card(q, base, c.body, 12);
         tally(q, c, x - 62, 356, 9, 28);
         // And the poles for the ones who were doing it.
-        for (const px of [44, 330]) beam(q, r, c, px, 30, px, 440, 10);
+        for (const px of [44, 330]) beam(q, r, c, px, 30, px, 540, 10);
         for (const py of [92, 226]) beam(q, r, c, 20, py, 356, py, 9);
         beam(q, r, c, 44, 330, 330, 226, 7);
       },
@@ -118,64 +197,82 @@ export const ruins: Place = {
     {
       // Notices. He has improved since the last one.
       depth: "mid",
-      at: 0.84,
-      x: 420,
-      y: 520,
-      w: 380,
-      h: 300,
+      at: 0.86,
+      x: 60,
+      y: 330,
+      w: 760,
+      h: 600,
       paint(q, c, r) {
+        // It goes on down behind the ground.
+        const dark = mix(c.body, c.th.wall, 0.72);
         const wall = () =>
           cut(
             q,
             [
-              [10, 300],
-              [16, 70],
-              [90, 52],
-              [150, 84],
-              [260, 40],
-              [362, 66],
-              [370, 300],
+              [24, 640],
+              [34, 196],
+              [70, 168],
+              [82, 108],
+              [170, 96],
+              [236, 122],
+              [262, 72],
+              [430, 58],
+              [470, 24],
+              [640, 18],
+              [716, 40],
+              [706, 210],
+              [732, 262],
+              [724, 640],
             ],
-            3,
+            4,
             7
           );
-        card(q, wall, c.body, 14);
-        inside(q, wall, () => gougeMarks(q, r, [0, 40, 380, 260], 60, c.dim, 0.5, ALONG, 40, 3));
-        for (const i of [0, 1, 2]) {
-          const x = 84 + i * 104;
-          card(
-            q,
-            () =>
-              cut(
-                q,
-                [
-                  [x - 36, 118],
-                  [x + 36, 116 + i * 2],
-                  [x + 35, 204],
-                  [x - 34 + i * 8, 208],
-                ],
-                1.2,
-                i
-              ),
-            mix(c.body, c.lit, 0.24 + i * 0.16),
-            5
-          );
-          q.fillStyle = css(c.dim, 0.7);
+        card(q, wall, dark, 18);
+        inside(q, wall, () => gougeMarks(q, r, [0, 0, 760, 600], 130, c.dim, 0.6, ALONG, 60, 3.4));
+        // Each a bit bigger than the one before it, and so is the paper.
+        const paper = mix(c.th.haze, c.sun, 0.62);
+        for (const [i, x, y, w, h, form] of [
+          [0, 128, 268, 118, 162, 0],
+          [1, 302, 246, 158, 216, 2],
+          [2, 548, 226, 252, 338, 5],
+        ] as const) {
+          const sheet = () =>
+            cut(
+              q,
+              [
+                [x - w / 2, y - h / 2 + i * 3],
+                [x + w / 2, y - h / 2 - 5],
+                [x + w / 2 - 4, y + h / 2 - 20 + i * 14],
+                [x + w / 2 - 34, y + h / 2],
+                [x - w / 2 + 5, y + h / 2 - i * 4],
+              ],
+              1.8,
+              i * 3 + 1
+            );
+          q.save();
+          q.translate(x, y);
+          q.rotate([-0.05, 0.035, -0.02][i]);
+          q.translate(-x, -y);
+          card(q, sheet, mix(c.body, paper, [0.5, 0.68, 0.9][i]), 9, 0.4);
+          q.fillStyle = css(dark);
           q.beginPath();
-          silhouette(q, x, 162, 31, i);
+          silhouette(q, x, y - h * 0.04, w * 0.4, form, i ? 0.1 : 0);
           q.fill();
-          q.fillStyle = css(c.lit);
+          q.fillStyle = css(mix(c.body, paper, [0.5, 0.68, 0.9][i]));
           q.beginPath();
-          q.arc(x, 162, 6, 0, TAU);
+          blob(q, x, y - h * 0.04, w * 0.1, 1, i);
           q.fill();
+          q.fillStyle = css(dark);
+          q.fillRect(x - w * 0.03, y - h * 0.04 - w * 0.03, w * 0.06, w * 0.06);
+          // What it says doesn't matter.
+          q.fillRect(x - w * 0.3, y + h * 0.36, w * 0.6, h * 0.04);
+          q.restore();
         }
-        flatBoxes(q, c, 330, 292, 70, 3, 1);
       },
     },
   ],
   hanging: () => [
-    strung("mid", [788, 596], [1146, 646], 1.06, ["flag", "flag", "gap", "flag", "flag", "flag", "gap", "flag"], 24),
-    birds("mid", [sit(136, 640), sit(152, 640), sit(780, 588)], 12),
+    birds("far", [sit(172, 156), sit(190, 156), sit(404, 156)], 11),
     ...[
       [420, 80],
       [474, 120],

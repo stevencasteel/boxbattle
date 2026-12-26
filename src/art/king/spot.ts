@@ -63,25 +63,28 @@ function print(th: Theme): NonNullable<typeof printed> {
   return { th, round, beam };
 }
 
-/** Behind him, and in front of the room. */
-export function spot(ctx: Ctx, g: Game): void {
-  const { king: k, cam, backdrop } = g;
-  const { theme: th, dusk } = backdrop;
-  if (dusk < 0.02 || !k.here || g.road || isDay(th)) return;
+/** The lamp, found on (x, y) in the window: the beam it is at the end of, and the two rounds of it. */
+export function lampOn(ctx: Ctx, th: Theme, x: number, y: number, size: number, alpha: number): void {
   if (printed?.th !== th) printed = print(th);
-  const [x, y] = [k.x - cam.x, k.y - cam.y];
-  const size = ((k.r * WIDE) / ROUND) * overshoot(dusk);
   const far = Math.hypot(x - LAMP.x, y - LAMP.y);
   ctx.save();
-  ctx.globalAlpha = 0.13 * dusk;
+  ctx.globalAlpha = 0.13 * alpha;
   ctx.translate(LAMP.x, LAMP.y);
   ctx.rotate(Math.atan2(y - LAMP.y, x - LAMP.x));
   ctx.drawImage(printed.beam, 0, (-ROUND * size * 0.92) / 2, far, ROUND * size * 0.92);
   ctx.restore();
   ctx.save();
-  ctx.globalAlpha = Math.min(1, dusk * 1.6);
+  ctx.globalAlpha = Math.min(1, alpha * 1.6);
   ctx.translate(x, y);
   ctx.scale(size, size);
   ctx.drawImage(printed.round, -ROUND / 2, -ROUND / 2);
   ctx.restore();
+}
+
+/** Behind him, and in front of the room. */
+export function spot(ctx: Ctx, g: Game): void {
+  const { king: k, cam, backdrop } = g;
+  const { theme: th, dusk } = backdrop;
+  if (dusk < 0.02 || !k.here || g.road || isDay(th)) return;
+  lampOn(ctx, th, k.x - cam.x, k.y - cam.y, ((k.r * WIDE) / ROUND) * overshoot(dusk), dusk);
 }

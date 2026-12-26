@@ -1,7 +1,8 @@
 /**
- * Photographs every scene of the production build.
+ * Photographs every scene of the production build. The same build gives the same pictures, to the pixel, so that what has
+ * changed is what has changed.
  *
- *   npm run build && npm run qa:capture -- --out shots
+ *   npm run build && npm run qa:capture -- --out shots      [--only 12,12b,28-punch]
  */
 import fs from "fs";
 import path from "path";
@@ -13,6 +14,34 @@ const solver = path.join(path.dirname(fileURLToPath(import.meta.url)), "solver.j
 const out = path.resolve(arg("out", "shots"));
 fs.mkdirSync(out, { recursive: true });
 const { page, errors, close } = await open();
+
+/** What is only for show is left to chance in the game, and the clock starts as soon as there is a page. Not in here. */
+const settle = () => {
+  let seed = 1;
+  window.dice = (n) => (seed = n);
+  Math.random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  // The moment there is a game, its clock is stopped.
+  let box;
+  Object.defineProperty(window, "__BOX__", {
+    get: () => box,
+    set(v) {
+      box = v;
+      box.game.manual = true;
+    },
+  });
+};
+/** Every sheet is printed at the size of the window, and then one more picture is painted that owes nothing to how long that took. */
+const develop = () => {
+  const { game: g } = window.__BOX__;
+  for (let i = 0; i < 48; i++) g.redraw();
+  window.dice(5);
+  g.redraw();
+};
 
 const SCENES = {
   "01-title": () => window.__BOX__.step(80),
@@ -94,7 +123,7 @@ const SCENES = {
     for (let i = 0; i < 300 && !g.shots.length; i++) step(1, [], false);
     step(22);
   },
-  "12-gates": () => window.qa.along(1, 2, 9),
+  "12-gates": () => window.qa.along(1, 2, 4),
   "12b-shears": () => window.qa.along(1, 3, 8),
   "12c-at-the-stone": () => {
     const { step, game: g } = window.__BOX__;
@@ -102,15 +131,19 @@ const SCENES = {
     g.debugRoad(1, 3);
     step(121);
   },
-  "13-in-the-stream": () => window.qa.along(1, 4, 6),
+  "13-in-the-stream": () => window.qa.along(1, 4, 5),
   "14-eleven": () => {
     const { step, game: g } = window.__BOX__;
     g.reseed(3);
     g.debugFight(3);
-    for (let i = 0; i < 250; i++) {
+    // Down the middle, under the arch, with a ring about him: when it is nearly full.
+    const about = () => g.king.x > 480 && g.king.x < 520 && g.king.y > 425;
+    for (let i = 0; i < 900 && !(i > 400 && about()); i++) {
       g.player.place(215, 640);
+      g.player.invuln = 1;
       step(1, [], false);
     }
+    g.player.invuln = 0;
     step(1);
   },
   "15-nothing-to-stand-on": () => {
@@ -132,6 +165,11 @@ const SCENES = {
     const { step, game: g } = window.__BOX__;
     g.debugFight(1);
     step(60);
+    // On the swing in the middle of the room, with nothing under it.
+    for (let i = 0; i < 30; i++) {
+      g.player.place(500, 700);
+      step(1, [], false);
+    }
     g.player.edges = [false, false, true, false];
     g.player.invuln = 0;
     g.player.hurt(g.player.x + 50, g.player.y);
@@ -216,18 +254,25 @@ const helpers = () => {
   };
 };
 
+let shot = 0;
 try {
   // A few at a time: all of them at once is more than a small machine can paint.
-  const queue = Object.entries(SCENES);
+  const only = arg("only", null)?.split(",");
+  const queue = Object.entries(SCENES).filter(([name]) => !only || only.some((o) => name === o || name.startsWith(`${o}-`)));
+  shot = queue.length;
   const photograph = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, stage] = next;
-      const p = await page();
+      const p = await page(undefined, settle);
       await p.addScriptTag({ path: solver });
       await p.evaluate(helpers);
+      // Once it has been laid out, so that nothing is the wrong size.
+      await p.waitForTimeout(80);
+      await p.evaluate(() => window.dice(1));
       await p.evaluate(stage);
+      await p.evaluate(develop);
       await p.waitForTimeout(name === "21-results" ? 900 : 150);
-      await p.screenshot({ path: path.join(out, `${name}.png`) });
+      await p.screenshot({ path: path.join(out, `${name}.png`), animations: "disabled" });
       await p.close();
     }
   };
@@ -239,4 +284,4 @@ if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
 }
-console.log(`${Object.keys(SCENES).length} scenes in ${out}, no errors.`);
+console.log(`${shot} scenes in ${out}, no errors.`);

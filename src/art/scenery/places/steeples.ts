@@ -1,15 +1,14 @@
 /** Higher: bell towers, and the poles they were put up with. */
 
-import { cut } from "@/art/paper/edges";
+import { box, cut, gouge } from "@/art/paper/edges";
 import { balcony, beam, greatBell, lancet, tower } from "@/art/scenery/cutouts/buildings";
-import { card, inside, shadedRound } from "@/art/scenery/cutouts/card";
+import { card, inside } from "@/art/scenery/cutouts/card";
 import { HIGH_CLOUDS, CLOSE_PUFFS, CORNER_WISPS, cloudBanks, paler } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
 import { hung } from "@/art/scenery/hanging/onStrings";
-import { tassel } from "@/art/scenery/hanging/shapes";
-import { vane } from "@/art/scenery/hanging/turning";
+import { SHOP, crownShop } from "@/art/scenery/cutouts/shop";
 import { type Place } from "@/art/scenery/place";
-import { mix } from "@/game/palette";
+import { css, mix } from "@/game/palette";
 
 export const steeples: Place = {
   dial: { corners: 5, on: "sky" },
@@ -19,58 +18,64 @@ export const steeples: Place = {
   drift: { deep: 6, mid: 8 },
   deep: HIGH_CLOUDS,
   far(q, c, r) {
-    for (const [x, w] of [
-      [476, 70],
-      [604, 38],
-    ] as const)
-      tower(q, paler(c, 0.46), r, x, w, x % 3, false);
-    const near = { ...c, body: mix(c.body, c.th.wall, 0.4), glow: mix(c.glow, c.sun, 0.7) };
-    for (const [x, w, y] of [
-      [96, 150, 330],
-      [690, 170, 760],
-    ] as const) {
-      // A belfry, open on both sides, on a stalk.
-      tower(q, near, r, x + w * 0.2, w * 0.6, x % 3, false);
-      const room = () => {
-        cut(
-          q,
-          [
-            [x, y],
-            [x + w / 2, y - w * 1.3],
-            [x + w, y],
-            [x + w, y + w * 1.1],
-            [x, y + w * 1.1],
-          ],
-          2,
-          x
-        );
-        lancet(q, x + w * 0.18, y + w * 0.12, w * 0.64, w * 0.82);
-      };
-      card(q, room, mix(near.body, c.lit, 0.16), 14);
-      inside(q, room, () => shadedRound(q, r, c, x, y - w, w, w * 2.2));
-      greatBell(q, r, paler(c, 0.12), x + w / 2, y + w * 0.26, w * 0.4, 0);
-      balcony(q, near, x, w, y + w * 1.08);
-    }
-  },
-  mid: cloudBanks([560, 260, 280, 80], [120, 700, 260, 80]),
-  near(q, c, r) {
-    for (const x of [44, 956]) {
-      beam(q, r, c, x, -40, x, 1040, 26);
-      const way = x < 500 ? 1 : -1;
-      for (const y of [140, 640]) {
-        beam(q, r, c, x - way * 60, y, x + way * 62, y, 18);
-        beam(q, r, c, x - way * 50, y + 330, x + way * 40, y + 20, 14);
+    tower(q, paler(c, 0.46), r, 470, 74, 1, false);
+    // One of them is bigger than all of the rest put together, and dark, and you go up beside it for a long time.
+    const dark = { ...c, body: mix(c.body, c.th.wall, 0.74), dim: mix(c.dim, c.th.wall, 0.6), glow: mix(c.glow, c.sun, 0.7) };
+    const [x, w] = [668, 420];
+    const shaft = () => {
+      cut(q, box(x, -40, w, 1100), 2.6, 7, 40);
+      lancet(q, x + 82, 236, 226, 430);
+    };
+    card(q, shaft, dark.body, 24);
+    inside(q, shaft, () => {
+      for (let y = 20; y < 1000; y += 50) {
+        q.fillStyle = css(dark.lit, 0.34);
+        q.beginPath();
+        for (let i = x + 8 + r() * 40; i < 1000; i += 70 + r() * 40) gouge(q, i, y, 0, 48 + r() * 24, 2.4, 1);
+        q.fill();
       }
+      // The light comes round the edge of it, and round the edge of the hole in it.
+      q.fillStyle = css(mix(dark.body, c.sun, 0.5));
+      q.fillRect(x, -40, 7, 1100);
+      q.strokeStyle = css(mix(dark.body, c.sun, 0.34));
+      q.lineWidth = 9;
+      q.beginPath();
+      lancet(q, x + 82, 236, 226, 430);
+      q.stroke();
+    });
+    // And one bell in it, as big as a room.
+    inside(
+      q,
+      () => lancet(q, x + 82, 236, 226, 430),
+      () => greatBell(q, r, dark, x + 195, 330, 170, 0)
+    );
+    for (const y of [676, 180]) balcony(q, dark, x - 8, w, y);
+  },
+  mid: cloudBanks([90, 640, 300, 84]),
+  near(q, c, r) {
+    beam(q, r, c, 44, -40, 44, 1040, 26);
+    for (const y of [140, 640]) {
+      beam(q, r, c, -16, y, 106, y, 18);
+      beam(q, r, c, -6, y + 330, 84, y + 20, 14);
     }
   },
   front: CORNER_WISPS,
   close: CLOSE_PUFFS,
+  marks: [
+    {
+      // He has been in to look.
+      depth: "far",
+      at: 0.55,
+      x: -96,
+      y: 40,
+      w: SHOP[0],
+      h: SHOP[1],
+      paint: crownShop(true),
+    },
+  ],
   hanging: () => [
-    vane("far", 171, 140, 44),
-    vane("far", 775, 548, 50),
-    hung("far", 171, 500, 210, tassel(18), 3),
-    hung("far", 775, 950, 190, tassel(18), 3),
-    birds("near", [sit(98, 629), sit(84, 629), sit(898, 129)], 12),
+    birds("far", [sit(700, 178), sit(720, 178), sit(704, 674)], 12),
+    birds("near", [sit(98, 629), sit(84, 629)], 12),
     hung("near", 104, 148, 90, null, 5, 500),
   ],
 };

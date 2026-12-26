@@ -31,6 +31,9 @@ export type Paint = (q: Ctx, c: Tones, r: Rand) => void;
 /** What a sheet that rocks turns about, and where the light is coming from in it. */
 export const MIDDLE = { x: 500, y: 440 } as const;
 
+/** Where the light is on a road that goes across: low, in front of you, and a long way off. */
+export const AHEAD = { x: 770, y: 560 } as const;
+
 /** Something there is only one of, somewhere along a road. */
 export interface Mark {
   depth: "far" | "mid";
@@ -108,8 +111,10 @@ export interface Place extends Record<Depth, Paint> {
   marks?: readonly Mark[];
   /** None, where he has never been. */
   dial: DialPlan | null;
-  /** Where it is lighter, along a road that goes up or down: that is the way you are going. */
-  brighter?: "above" | "below";
+  /** Where it is lighter, along a road: that is the way you are going. `ahead` is low down at the right (see `AHEAD`). */
+  brighter?: "above" | "below" | "ahead";
+  /** How much paler a sheet is towards its foot, if that isn't what it says in depths.ts. */
+  mist?: Partial<Record<Depth, number>>;
   /** How far over everything that was built here is leaning, in radians. What hangs still hangs straight. */
   leans?: number;
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */

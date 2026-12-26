@@ -15,8 +15,10 @@ import { SIZE, SUN } from "@/game/tuning";
 function sun(ctx: Ctx, th: Theme, r: number): void {
   // By day it is paper; by night it is only a paler piece of the dark.
   const day = isDay(th);
-  const glow: RGB = day ? [255, 251, 242] : mix(th.haze, sunOf(th), 0.5 + 0.3 * Math.min(1, airOf(th)));
-  halo(ctx, SUN.x, SUN.y, r * 2.4 + 120, glow, day ? 0.8 : 0.5);
+  // Where the light is in front of you, it is only a disc in the sky.
+  const behind = PLACES.get(th)!.brighter === "ahead";
+  const glow: RGB = day ? [255, 251, 242] : mix(th.haze, sunOf(th), behind ? 0.2 : 0.5 + 0.3 * Math.min(1, airOf(th)));
+  if (!behind) halo(ctx, SUN.x, SUN.y, r * 2.4 + 120, glow, day ? 0.8 : 0.5);
   ctx.beginPath();
   blob(ctx, SUN.x, SUN.y, r, 2.4, 2);
   ink(ctx, glow, day ? 0.1 : 0.34);

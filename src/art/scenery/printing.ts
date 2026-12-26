@@ -12,7 +12,7 @@ import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { setPrintScale } from "@/art/scenery/cutouts/card";
 import { DEPTHS, type Depth } from "./depths";
 import { layDial } from "./dial/engraving";
-import { MIDDLE, wayOf, type Mark, type Place } from "./place";
+import { AHEAD, MIDDLE, wayOf, type Mark, type Place } from "./place";
 import { PLACES } from "./places";
 import { BLACK, airOf, isDay, sunOf, tones } from "./tones";
 import { TAU } from "@/engine/math";
@@ -35,19 +35,24 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
     return c;
   }
   const day = isDay(th);
-  const deep = day ? mix(th.field, th.tint, 0.72) : mix(th.field, th.haze, 0.62 * airOf(th));
+  const { brighter } = PLACES.get(th)!;
+  // On the way across the sun is behind you, and what there is to go towards is brighter than it is.
+  const ahead = brighter === "ahead";
+  const heart = ahead ? AHEAD : SUN;
+  const deep = day ? mix(th.field, th.tint, 0.72) : mix(th.field, th.haze, (ahead ? 0.36 : 0.62) * airOf(th));
+  const light = ahead ? mix(sunOf(th), BONE, 0.3) : mix(th.haze, sunOf(th), 0.62 * Math.min(1, airOf(th)));
   q.fillStyle = css(deep);
   q.fillRect(0, 0, SIZE, SIZE);
   const rings = 8;
   for (let i = 0; i < rings; i++) {
     const u = i / (rings - 1);
-    const R = 1120 * (1 - u) ** 1.25 + 214;
-    const tone = mix(deep, day ? th.haze : mix(th.haze, sunOf(th), 0.62 * Math.min(1, airOf(th))), u ** 1.5);
+    const R = ahead ? 980 * (1 - u) ** 1.15 + 120 : 1120 * (1 - u) ** 1.25 + 214;
+    const tone = mix(deep, day ? th.haze : light, u ** (ahead ? 1.1 : 1.5));
     q.save();
     q.shadowColor = `rgb(0 0 0 / ${day ? 0.13 : 0.26})`;
     q.shadowBlur = 22 * scale;
     q.beginPath();
-    blob(q, SUN.x, SUN.y, R, 13, i * 3 + 1);
+    blob(q, heart.x, heart.y, R, 13, i * 3 + 1);
     q.fillStyle = css(tone);
     q.fill();
     q.restore();
@@ -61,13 +66,12 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
       for (let k = 0; k < n; k++) {
         const t = r() * TAU;
         const d = R - 12 - r() ** 1.6 * 110;
-        gouge(q, SUN.x + Math.cos(t) * d, SUN.y + Math.sin(t) * d, t + Math.PI / 2, 26 + r() * 56, 1.6 + r() * 2, d * 0.02);
+        gouge(q, heart.x + Math.cos(t) * d, heart.y + Math.sin(t) * d, t + Math.PI / 2, 26 + r() * 56, 1.6 + r() * 2, d * 0.02);
       }
       q.fill();
     }
   }
-  const { brighter } = PLACES.get(th)!;
-  if (brighter) lightFrom(q, th, brighter === "above" ? 1 : -1, scale);
+  if (brighter && !ahead) lightFrom(q, th, brighter === "above" ? 1 : -1, scale);
   // Down the middle, where the two pages meet.
   for (const [x, w, color] of [
     [486, 14, BLACK],
@@ -120,9 +124,11 @@ function catchLight(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: nu
   const [edge, e] = newCanvas(w, h);
   e.drawImage(solid, 0, 0);
   e.globalCompositeOperation = "destination-out";
-  for (const [x, y] of tiles) e.drawImage(solid, 1.2 * k + x * w, 1.5 * k + y * h);
-  e.globalCompositeOperation = "source-in";
   const place = PLACES.get(th)!;
+  // The other side of everything, where the light is in front of you.
+  const across = place.brighter === "ahead" ? -1.8 : 1.2;
+  for (const [x, y] of tiles) e.drawImage(solid, across * k + x * Math.sign(across) * w, 1.5 * k + y * h);
+  e.globalCompositeOperation = "source-in";
   const [sx, sy] = (place.light?.at ?? [SUN.x, SUN.y]).map((v) => (v * k) / 2);
   const g = e.createRadialGradient(sx, sy, 0, sx, sy, 550 * k);
   const color = isDay(th) ? BONE : mix(th.haze, sunOf(th), 0.75);
@@ -139,7 +145,10 @@ function catchLight(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: nu
 function bathe(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number): void {
   const much = DEPTHS[depth].bathed * Math.min(1, airOf(th));
   if (!much) return;
-  const g = q.createRadialGradient(SUN.x * k, SUN.y * k, 120 * k, SUN.x * k, SUN.y * k, 760 * k);
+  // Or whatever there is in the window instead of it.
+  const at = PLACES.get(th)!.light?.at;
+  const [x, y] = at && at[1] > 0 && at[1] < SIZE ? at : [SUN.x, SUN.y];
+  const g = q.createRadialGradient(x * k, y * k, 120 * k, x * k, y * k, 760 * k);
   g.addColorStop(0, css(sunOf(th), much));
   g.addColorStop(0.45, css(sunOf(th), much * 0.42));
   g.addColorStop(1, css(sunOf(th), 0));
@@ -181,7 +190,7 @@ export function printSheet(th: Theme, place: Place, depth: Depth, scale: number)
   }
   q.setTransform(1, 0, 0, 1, 0, 0);
   const tiles = [0, -1].flatMap((x) => [0, -1].map((y) => [x, y] as const)).filter(([x, y]) => (across || !x) && (down || !y));
-  finish(c, q, th, depth, k, down ? 0 : DEPTHS[depth].mist, tiles);
+  finish(c, q, th, depth, k, down ? 0 : (place.mist?.[depth] ?? DEPTHS[depth].mist), tiles);
   if (place.dial?.on === depth) {
     q.scale(k, k);
     layDial(q, th, place.dial, k);
