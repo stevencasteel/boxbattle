@@ -7,7 +7,8 @@ import { carry, type Thing } from "./thing";
 
 /**
  * A lump of the ceiling that comes down behind you, on both sides of the page, and then comes after you as far as it can. And there
- * it is, and it is something to stand on. It goes home once you have gone a good way back.
+ * it is, and it is something to stand on. It was only squashed flat, being up there: with somebody on it, it gets its shape back. It
+ * goes home once you have gone a good way back.
  */
 export interface PressPlan {
   x: number;
@@ -20,12 +21,18 @@ export interface PressPlan {
   /** It begins when you are past here. */
   past: number;
   pace?: number;
+  /** How much higher it is with somebody on top of it. */
+  springs?: number;
 }
 
 /** Seconds that it hangs there for with dust coming out of the crack; coming down; and having come down. */
 const LOOSE = 0.35;
 const FALLS = 0.3;
 const RESTS = 0.35;
+/** Seconds to get its shape back; to think better of it, once nobody is there; and to lose it again. */
+const UP = 0.4;
+const KEEPS = 1.2;
+const DOWN = 0.7;
 
 export class Press implements Thing {
   readonly kind = "press";
@@ -34,6 +41,9 @@ export class Press implements Thing {
   /** Seconds since you went past, or less than nothing. */
   t = -1;
   shake = 0;
+  /** How much of its shape it has, from 0 to 1; and seconds since anybody was on it. */
+  tall = 0;
+  private left = 99;
 
   constructor(
     private readonly g: Game,
@@ -68,7 +78,10 @@ export class Press implements Thing {
     let along = Math.min(1, Math.max(0, (t - lands - RESTS) / slide));
     // Setting off is the hard part.
     along = along < 0.1 ? along * along * 5 + along * 0.5 : along;
-    carry(s, plan.x + plan.far * along, plan.y + plan.drop * down);
+    if (plan.springs && along >= 1 && t > lands + 0.1) this.spring(dt, s);
+    const more = (plan.springs ?? 0) * (1 - (1 - this.tall) ** 2);
+    s.h = plan.h + more;
+    carry(s, plan.x + plan.far * along, plan.y + plan.drop * down - more);
     if (plan.far && was < lands + RESTS + slide && t >= lands + RESTS + slide) {
       g.fx.shake(8, 1, 0);
       audio.inside.land(s.x - g.cam.x, 0.7);
@@ -76,18 +89,33 @@ export class Press implements Thing {
     if (along >= 1 && p.x < plan.x - 300) this.rewind();
   }
 
+  private spring(dt: number, s: Leaf): void {
+    const { g, plan } = this;
+    this.left = g.player.ground === s ? 0 : this.left + dt;
+    if (!this.left && !this.tall) {
+      audio.inside.snip(s.x - g.cam.x);
+      g.fx.shake(5, 0, -1);
+      for (const k of [0, 1]) g.dust(s.x + plan.w * k, plan.y + plan.h + plan.drop, 4);
+    }
+    this.tall = this.left < KEEPS ? Math.min(1, this.tall + dt / UP) : Math.max(0, this.tall - dt / DOWN);
+  }
+
   get stage(): string {
+    if (this.tall) return `s${Math.round(this.tall * 3)}`;
     return this.t < 0 ? "-" : `${Math.min(9, Math.floor(this.t))}`;
   }
 
   rewind(): void {
     this.t = -1;
-    this.shake = 0;
+    this.shake = this.tall = 0;
+    this.left = 99;
+    this.leaves[0].h = this.plan.h;
     carry(this.leaves[0], this.plan.x, this.plan.y);
   }
 
   bounds(): Box {
     const { x, y, w, h, drop, far } = this.plan;
+    // It goes up from the floor, and never higher than where it came from.
     return { x0: x - 10, x1: x + w + far + 10, y0: y - 10, y1: y + h + drop + 10 };
   }
 }
