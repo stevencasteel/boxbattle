@@ -38,14 +38,20 @@ export function scraps(ctx: Ctx, g: Game, under: RGB = BLOOD): void {
       ctx.fill();
     }
   }
+  let last: RGB | null = null;
+  let [front, back] = ["", ""];
   for (const s of g.fx.scraps) {
+    if (s.color !== last) {
+      last = s.color;
+      [front, back] = [css(last), css(mix(last, under, 0.45))];
+    }
     const face = Math.sin(s.turn);
     const q = s.size * Math.min(1, s.life * 3);
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.rotate(s.a);
     ctx.scale(1, Math.abs(face) * 0.85 + 0.15);
-    ctx.fillStyle = css(face > 0 ? s.color : mix(s.color, under, 0.45));
+    ctx.fillStyle = face > 0 ? front : back;
     ctx.beginPath();
     ctx.moveTo(-q * 0.5, -q * 0.4);
     ctx.lineTo(q * 0.45, -q * 0.5);

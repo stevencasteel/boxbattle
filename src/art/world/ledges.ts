@@ -6,7 +6,9 @@ import { disc, type Ctx } from "@/art/paper/pen";
 import { PLACES } from "@/art/scenery/places";
 import { isDay } from "@/art/scenery/tones";
 import { hash } from "@/engine/noise";
+import type { Facing } from "@/art/scenery/place";
 import { edge, front } from "./facing";
+import { asNumber, still } from "./still";
 import { seen, type View } from "./view";
 import { TAU, clamp, lerp } from "@/engine/math";
 import type { Pt } from "@/game/world/hazards/hazard";
@@ -213,6 +215,50 @@ function sheet(ctx: Ctx, th: Theme, s: Slab, y: number, v: View): void {
   }
 }
 
+/** All of a thing, for when it is being printed, whatever the window happens to be showing. */
+const ALL: View = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
+/** How far down the marks on the front of something solid may go, however thick it is. */
+const MARKED = 210;
+
+/** Nearly everything you stand on: what it is made of, and the line along the top of it. A door has something round it as well. */
+function piece(ctx: Ctx, th: Theme, s: Slab, y: number, facing: Facing | undefined, door: RGB | null, v: View): void {
+  if (s.id === "block" || door) {
+    block(ctx, th, s, y, v);
+    if (door) {
+      ctx.beginPath();
+      ctx.rect(s.x, y, s.w, s.h);
+      ctx.strokeStyle = css(door);
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    if (s.thorny) return;
+  } else {
+    board(ctx, th, s.x, y, s.w, s.h, th.slab, s.id.charCodeAt(0), v);
+    if (s.solid && s.w > 60 && facing && facing !== "tin") {
+      front(ctx, th, facing, s, y);
+      ctx.beginPath();
+      ctx.rect(s.x, y + 26, s.w, s.h - 26);
+      inkOver(ctx, "shade", 0.16);
+    } else if (s.solid && s.w > 60) {
+      // Ground: something under it.
+      ctx.beginPath();
+      ctx.rect(s.x, y + 26, s.w, s.h - 26);
+      inkOver(ctx, "shade", isDay(th) ? 0.07 : 0.32);
+      ctx.fillStyle = css(mix(th.slab, INK, 0.5), isDay(th) ? 0.2 : 0.5);
+      ctx.beginPath();
+      for (let i = 0; i < s.w / 30; i++)
+        gouge(ctx, s.x + 8 + hash(i + s.id.charCodeAt(0)) * (s.w - 60), y + 14 + hash(i * 2.3) * 30, 0, 26 + hash(i * 3.1) * 34, 2.2, 2);
+      ctx.fill();
+    } else if (s.w > 30) {
+      ctx.beginPath();
+      ctx.rect(s.x, y + s.h * 0.62, s.w, s.h * 0.4);
+      inkOver(ctx, "shade", 0.7);
+      if (facing && facing !== "tin") edge(ctx, th, facing, s, y, 0);
+    }
+  }
+  lip(ctx, th.edge, s.x, y, s.w);
+}
+
 export function slabs(ctx: Ctx, g: Game, v: View): void {
   const lock = g.road?.lock;
   const { theme: th } = g.backdrop;
@@ -237,50 +283,19 @@ export function slabs(ctx: Ctx, g: Game, v: View): void {
       ctx.lineTo(s.x + s.w / 2, y + s.h + 19);
       ctx.fill();
     }
-    if (s.id === "sheet") {
-      sheet(ctx, th, s, y, v);
-      continue;
-    }
     if (s.id === "drum") {
       drum(ctx, g, s, y, v);
       continue;
     }
-    if (s.id === "block" || s.id === "door") {
-      block(ctx, th, s, y, v);
-      if (s.id === "door") {
-        const shut = !g.arena.opened.has(s.needs!);
-        ctx.beginPath();
-        ctx.rect(s.x, y, s.w, s.h);
-        ctx.strokeStyle = css(mix(th.slab, g.melody.ward.hue, shut ? 0.62 : 0.3));
-        ctx.lineWidth = 5;
-        ctx.stroke();
-      }
-      if (s.thorny) continue;
-    } else {
-      board(ctx, th, s.x, y, s.w, s.h, th.slab, s.id.charCodeAt(0), v);
-      if (s.solid && s.w > 60 && facing && facing !== "tin") {
-        front(ctx, th, facing, s, y);
-        ctx.beginPath();
-        ctx.rect(s.x, y + 26, s.w, s.h - 26);
-        inkOver(ctx, "shade", 0.16);
-      } else if (s.solid && s.w > 60) {
-        // Ground: something under it.
-        ctx.beginPath();
-        ctx.rect(s.x, y + 26, s.w, s.h - 26);
-        inkOver(ctx, "shade", isDay(th) ? 0.07 : 0.32);
-        ctx.fillStyle = css(mix(th.slab, INK, 0.5), isDay(th) ? 0.2 : 0.5);
-        ctx.beginPath();
-        for (let i = 0; i < s.w / 30; i++)
-          gouge(ctx, s.x + 8 + hash(i + s.id.charCodeAt(0)) * (s.w - 60), y + 14 + hash(i * 2.3) * 30, 0, 26 + hash(i * 3.1) * 34, 2.2, 2);
-        ctx.fill();
-      } else if (s.w > 30) {
-        ctx.beginPath();
-        ctx.rect(s.x, y + s.h * 0.62, s.w, s.h * 0.4);
-        inkOver(ctx, "shade", 0.7);
-        if (facing) edge(ctx, th, facing, s, y, g.player.x);
-      }
-    }
-    lip(ctx, th.edge, s.x, y, s.w);
+    const door = s.id === "door" ? mix(th.slab, g.melody.ward.hue, g.arena.opened.has(s.needs!) ? 0.3 : 0.62) : null;
+    still(ctx, th, s, s.x - 8, y - 6, s.w + 24, Math.max(s.h + 26, s.solid ? MARKED : 0), door ? asNumber(door) : 0, (q) => {
+      const showing = q === ctx ? v : ALL;
+      if (s.id === "sheet") sheet(q, th, s, y, showing);
+      else piece(q, th, s, y, facing, door, showing);
+    });
+    // Tin shines somewhere else when you move, so that part of it is never still.
+    if (facing === "tin" && !(s.solid && s.w > 60) && s.w > 30 && s.id !== "sheet" && s.id !== "block" && !door)
+      edge(ctx, th, facing, s, y, g.player.x);
   }
   if (lock?.opens && lock.at && !g.arena.opened.has(lock.opens) && seen(v, lock.at.x - 90, lock.at.y - 90, 180, 180))
     ring(ctx, g, lock.at.x, lock.at.y, lock.ward, 42);

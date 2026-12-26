@@ -1,18 +1,69 @@
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
+import { disc, newCanvas, type Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import type { Way } from "@/game/king/king";
+import type { Pipe, Way } from "@/game/king/king";
 import { AMBER, BLOOD, BONE, INK, RED, css, mix } from "@/game/palette";
 import { LANE_W, SIZE, SPIKE_Y, T, laneX } from "@/game/tuning";
 import { wander } from "@/engine/noise";
 
 /** What is about to happen. */
 
+/** The light off his chords: as big as the window, and there are three of them at once. So they are put together very small, and laid on it once. */
+const SMALL = 104;
+let glow: { c: HTMLCanvasElement; q: Ctx; like: number } | null = null;
+
+function glare(ctx: Ctx, pipes: readonly Pipe[]): void {
+  let like = 0;
+  for (const p of pipes) if (p.t >= p.warn) like = like * 9 + p.lane + 1 + fading(p);
+  if (!like) return;
+  if (!glow) {
+    const [c, q] = newCanvas(SMALL, SMALL);
+    q.scale(SMALL / SIZE, SMALL / SIZE);
+    glow = { c, q, like: 0 };
+  }
+  const { c, q } = glow;
+  if (glow.like !== like) {
+    glow.like = like;
+    q.clearRect(0, 0, SIZE, SIZE);
+    for (const p of pipes) if (p.t >= p.warn) halo(q, laneX(p.lane) + LANE_W / 2, SIZE / 2, SIZE * 0.62, RED, 0.3 * fading(p));
+  }
+  ctx.drawImage(c, 0, 0, SIZE, SIZE);
+}
+
+/** How far through going off one is, and how much there is left of it. */
+const through = (p: Pipe): number => (p.t - p.warn) / (p.fire + 0.16);
+function fading(p: Pipe): number {
+  const t = through(p);
+  return t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38;
+}
+
+/** The two inks of a chord, each with how unevenly it went on already in it, because each covers a whole lane. */
+let inks: { red: CanvasPattern; blood: CanvasPattern } | null = null;
+function inked(ctx: Ctx): NonNullable<typeof inks> {
+  const make = (work: (q: Ctx) => void) => {
+    // As big as the larger of the textures, so that it goes on meeting itself.
+    const [c, q] = newCanvas(512, 512);
+    q.rect(0, 0, 512, 512);
+    work(q);
+    return ctx.createPattern(c, "repeat")!;
+  };
+  return (inks ??= {
+    red: make((q) => {
+      ink(q, RED, 0.4);
+      inkOver(q, "shine", 0.1);
+    }),
+    blood: make((q) => ink(q, BLOOD, 0.3, "bare")),
+  });
+}
+
 /** His chords: a lane fills with amber from the floor, and when it is full it speaks. */
 export function pipesOfWar(ctx: Ctx, g: Game): void {
-  for (const p of g.king.pipes) {
+  const { pipes } = g.king;
+  if (!pipes.length) return;
+  glare(ctx, pipes);
+  for (const p of pipes) {
     const x = laneX(p.lane) + 5;
     const w = LANE_W - 10;
     if (p.t < p.warn) {
@@ -25,8 +76,8 @@ export function pipesOfWar(ctx: Ctx, g: Game): void {
       ctx.fillRect(x + w - 3, T, 3, SIZE);
       ctx.fillRect(x, SIZE - h, w, 8);
     } else {
-      const t = (p.t - p.warn) / (p.fire + 0.16);
-      const k = t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38;
+      const t = through(p);
+      const k = fading(p);
       const ww = w * k;
       // Laid on so hard and fast that it has barely stayed inside the lines. Red all the way across, because all
       // of it hurts, and torn into points, so that it says so without the red.
@@ -40,16 +91,17 @@ export function pipesOfWar(ctx: Ctx, g: Game): void {
         for (let i = n; i >= 0; i--) ctx.lineTo(m + edge(i + 1, 50), T - 10 + i * 30);
         ctx.closePath();
       };
-      halo(ctx, x + w / 2, SIZE / 2, SIZE * 0.62, RED, 0.3 * k);
       bar(ww, 11 * k, 3 * k, 0);
       ctx.strokeStyle = css(INK);
       ctx.lineWidth = 9 * k;
       ctx.stroke();
-      ink(ctx, RED, 0.4);
-      inkOver(ctx, "shine", 0.1);
+      const { red, blood } = inked(ctx);
+      ctx.fillStyle = red;
+      ctx.fill();
       // The force of it, down the middle: deeper, never paler.
       bar(ww * 0.24 * (1 - t * 0.6), ww * 0.1, 5 * k, 7);
-      ink(ctx, BLOOD, 0.3, "bare");
+      ctx.fillStyle = blood;
+      ctx.fill();
     }
   }
 }

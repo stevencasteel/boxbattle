@@ -30,19 +30,42 @@ export interface PlateShape {
   dark: RGB;
 }
 
-const kept = new Map<string, HTMLCanvasElement>();
-
 /** As it always is; struck white; or swept clean, for when the sand is in the air. */
-type Look = "sanded" | "pale" | "clean";
+const LOOKS = ["sanded", "pale", "clean"] as const;
+type Look = (typeof LOOKS)[number];
 
-function painted(q: PlateShape, look: Look): HTMLCanvasElement {
-  const key = [q.ward.shape, q.ward.hue, q.i, q.far | 0, q.half.toFixed(2), q.size | 0, q.dark, look].join();
-  let c = kept.get(key);
-  if (!c) {
-    if (kept.size > 90) kept.clear();
-    kept.set(key, (c = paint(q, look)));
-  }
-  return c;
+/** All the plates of one shield, each as it looks each way. */
+type Ring = Pick<PlateShape, "ward" | "far" | "half" | "size" | "dark"> & Record<Look, HTMLCanvasElement[]>;
+/** The one he has, the one he will put up after it, and the one that has just gone; the last to be asked for at the end. */
+const rings: Ring[] = [];
+const RINGS = 3;
+
+const same = (r: Ring, { ward, far, half, size, dark }: PlateShape): boolean =>
+  r.ward === ward && r.far === far && r.half === half && r.size === size && r.dark.every((v, i) => v === dark[i]);
+
+function ringOf(q: PlateShape): Ring {
+  const last = rings[rings.length - 1];
+  if (last && same(last, q)) return last;
+  const at = rings.findIndex((r) => same(r, q));
+  const { ward, far, half, size, dark } = q;
+  const ring = at < 0 ? { ward, far, half, size, dark, sanded: [], pale: [], clean: [] } : rings.splice(at, 1)[0];
+  rings.push(ring);
+  if (rings.length > RINGS) rings.shift();
+  return ring;
+}
+
+const painted = (q: PlateShape, look: Look): HTMLCanvasElement => (ringOf(q)[look][q.i] ??= paint(q, look));
+
+/** Paint one that hasn't been yet, out of a whole shield, before he puts it up. False if there are none left to do. */
+export function plateAhead(q: Omit<PlateShape, "i">): boolean {
+  for (const look of LOOKS)
+    for (let i = 0; i < q.ward.n; i++) {
+      const one = { ...q, i };
+      if (ringOf(one)[look][i]) continue;
+      painted(one, look);
+      return true;
+    }
+  return false;
 }
 
 const bedOf = ({ i, far, half }: PlateShape): Bed => ({ i, half: half - 9 / far, inner: far - DEEP + 5, outer: far + DEEP - 5 });

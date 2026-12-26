@@ -11,7 +11,7 @@ import { sunOf } from "@/art/scenery/tones";
 import { TAU, clamp, easeOut, overshoot } from "@/engine/math";
 import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
-import { BONE, INK, css, mix, type RGB } from "@/game/palette";
+import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
 
 /** How long a strip is printed, how much room there is across it, and how many different ones there are. */
 const [LONG, ROOM] = [560, 150];
@@ -23,7 +23,8 @@ const GONE = 0.85;
 const CLEAR = 0.3;
 
 const since = watch();
-let printed: { hue: RGB; sun: RGB; strips: HTMLCanvasElement[] } | null = null;
+/** For the shield he has, and the one that has just gone. */
+const printed: { hue: RGB; th: Theme; strips: HTMLCanvasElement[] }[] = [];
 
 /** One strip, from the end that was nearest him. Even ones are torn off at the far end, and odd ones folded over. */
 function print(i: number, color: RGB, under: RGB): HTMLCanvasElement {
@@ -113,12 +114,30 @@ const foldedEnd = (far: number): Pt[] => [
   [LONG - 6, far],
 ];
 
-function stripsOf(hue: RGB, sun: RGB): HTMLCanvasElement[] {
-  if (printed?.hue !== hue || printed.sun !== sun) {
-    const faces = [mix(hue, INK, 0.12), mix(hue, BONE, 0.62), mix(hue, INK, 0.5)];
-    printed = { hue, sun, strips: Array.from({ length: CUTS }, (_, i) => print(i, faces[i % 3], mix(sun, BONE, 0.3))) };
+/** The strips of one shield, as many of them as have been printed. */
+function stripsOf(hue: RGB, th: Theme): HTMLCanvasElement[] {
+  let p = printed.find((q) => q.hue === hue && q.th === th);
+  if (!p) {
+    printed.push((p = { hue, th, strips: [] }));
+    if (printed.length > 2) printed.shift();
   }
-  return printed.strips;
+  return p.strips;
+}
+
+function strip(hue: RGB, th: Theme, i: number): HTMLCanvasElement {
+  const color = i % 3 === 1 ? mix(hue, BONE, 0.62) : mix(hue, INK, i % 3 ? 0.5 : 0.12);
+  return (stripsOf(hue, th)[i] ??= print(i, color, mix(sunOf(th), BONE, 0.3)));
+}
+
+/** Print one that will be wanted when the shield of this colour goes. False if they all have been. */
+export function stripAhead(hue: RGB, th: Theme): boolean {
+  const strips = stripsOf(hue, th);
+  for (let i = 0; i < CUTS; i++)
+    if (!strips[i]) {
+      strip(hue, th, i);
+      return true;
+    }
+  return false;
 }
 
 /** Behind everybody. */
@@ -126,7 +145,7 @@ export function rays(ctx: Ctx, g: Game): void {
   const { king: k, player: p, cam } = g;
   const t = since(g.scene === "fight" && g.shield.exposed, g.time);
   if (t === null || t > GONE) return;
-  const prints = stripsOf(g.melody.ward.hue, sunOf(g.backdrop.theme));
+  const { hue } = g.melody.ward;
   // Never the same twice in one fight.
   const seed = g.fight * 17 + g.shield.nth * 5;
   const you = Math.atan2(p.y - k.y, p.x - k.x);
@@ -146,7 +165,7 @@ export function rays(ctx: Ctx, g: Game): void {
     ctx.save();
     ctx.rotate(a + (h - 0.5) * u * 0.7);
     ctx.scale(size, (0.8 + hash(seed + i * 11) * 0.9) * overshoot(Math.min(1, u * 6)) * turn);
-    ctx.drawImage(prints[(i + seed) % CUTS], out / Math.max(0.3, size), -ROOM / 2);
+    ctx.drawImage(strip(hue, g.backdrop.theme, (i + seed) % CUTS), out / Math.max(0.3, size), -ROOM / 2);
     ctx.restore();
   }
   ctx.restore();

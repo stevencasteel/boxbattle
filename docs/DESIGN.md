@@ -323,7 +323,7 @@ The king makes himself, six times, and gets better at it. A big square of quilte
 
 **His planks hold you.** The one he stands on at each of his benches looks like a ledge, so it is one, with the same bright line along the top. What stands on it is only scenery. None of them hangs over a ledge you are falling towards, or just under a bell: it would catch you when you didn't want it to.
 
-Each sheet is printed once, at the size of the screen, a place or two ahead of you, and afterwards only laid down, and only the parts of it with anything on them. If a machine still can't keep up, it is given a smaller picture.
+Each sheet is printed once, at the size of the screen, a place or two ahead of you, and afterwards only laid down, and only the parts of it with anything on them. If a machine still can't keep up, it is given a smaller picture. What stands still in the world goes through `still` in [still.ts](../src/art/world/still.ts), which does the same for one ledge or one row of thorns: say everything that can change about it in `like`, or it will go on looking as it did. What a fight will want all at once is made a piece at a time beforehand, in [ahead.ts](../src/art/king/ahead.ts).
 
 ## Sound
 

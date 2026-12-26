@@ -1,7 +1,7 @@
 /** His fourth and fifth forms: a steel saw, and then a saw with dark glass growing in over it. */
 
 import { bladeRim, bladeLength, bladeWidth } from "./blades";
-import { fillPoints, keptPath, nearer, fillRed, serrate } from "./cutting";
+import { fillPoints, keptPath, keptPattern, nearer, fillRed, serrate } from "./cutting";
 import { bolt, torn } from "./fastenings";
 import type { Figure } from "./figure";
 import { HOLE, SMOKE, STEEL, lit, type Stuff } from "./materials";
@@ -14,21 +14,27 @@ import { css, hex, mix } from "@/game/palette";
 
 /** Turned on a lathe: the shine stays where the light is, however fast he goes round. */
 function brushedSteel(ctx: Ctx, f: Figure, r: number, s: Stuff): void {
-  const n = 32;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU;
-    const k = Math.cos(2 * (a - LIGHT)) * 0.5 + 0.5;
-    const c = mix(mix(s.lo, s.base, 0.3), mix(s.base, s.hi, 0.95), k ** 3.2 * (Math.cos(a - LIGHT) > 0 ? 1 : 0.6));
-    fillPoints(
-      ctx,
-      [
-        [0, 0],
-        [Math.cos(a - 0.11) * r, Math.sin(a - 0.11) * r],
-        [Math.cos(a + 0.11) * r, Math.sin(a + 0.11) * r],
-      ],
-      css(c)
-    );
-  }
+  ctx.fillStyle = keptPattern(ctx, `lathe/${f.form.material}`, 0, (q) => {
+    const n = 32;
+    // A little farther out than it will be seen, because it is the round of it that cuts it off.
+    const far = r * 1.02;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU;
+      const k = Math.cos(2 * (a - LIGHT)) * 0.5 + 0.5;
+      const c = mix(mix(s.lo, s.base, 0.3), mix(s.base, s.hi, 0.95), k ** 3.2 * (Math.cos(a - LIGHT) > 0 ? 1 : 0.6));
+      fillPoints(
+        q,
+        [
+          [0, 0],
+          [Math.cos(a - 0.11) * far, Math.sin(a - 0.11) * far],
+          [Math.cos(a + 0.11) * far, Math.sin(a + 0.11) * far],
+        ],
+        css(c)
+      );
+    }
+  });
+  disc(ctx, 0, 0, r);
+  ctx.fill();
   for (const [i, q] of [0.97, 0.9, 0.84, 0.77, 0.72, 0.66, 0.6].entries()) {
     ctx.beginPath();
     const a = f.spin + i * 2.1;

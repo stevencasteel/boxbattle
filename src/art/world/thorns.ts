@@ -4,8 +4,9 @@ import { lerp } from "@/engine/math";
 import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
 import { BLOOD, BONE, INK, mix, type RGB, type Theme } from "@/game/palette";
-import { L, SIZE } from "@/game/tuning";
+import { SIZE } from "@/game/tuning";
 import { THORN } from "@/game/world/thorns";
+import { still } from "./still";
 import { seen, type View } from "./view";
 
 /** Thorns, wherever they grow. */
@@ -65,6 +66,13 @@ export function row(ctx: Ctx, th: Theme, len: number, tall: number, from = 0, ed
   if (edged) inkOver(ctx, "worn", 0.35);
 }
 
+/** How wide a thorn along the bottom is, how many there are in a length of them, and how long that is. */
+const [EACH, IN] = [23, 22];
+const LENGTH = EACH * IN;
+/** Two rows of every length that can be in the window at once. There are never more than four of those. */
+const BACK = [{}, {}, {}, {}];
+const NEAR = [{}, {}, {}, {}];
+
 /** The thorns along the bottom of everything. */
 export function spikes(ctx: Ctx, g: Game, v: View): void {
   if (g.bounds.rise < 0.01) return;
@@ -72,25 +80,37 @@ export function spikes(ctx: Ctx, g: Game, v: View): void {
   // Going down there is nowhere for them to lie: the floor drops away from under you, out of sight, and they with it.
   const gone = 1 - g.bounds.rise;
   const y = g.bounds.thorny + (g.road?.side === 2 ? gone * gone * 1400 : gone * 90);
-  if (y - 20 > v.y1) return;
-  const first = Math.floor((v.x0 + L) / 23);
+  if (y - 24 > v.y1) return;
+  const [first, last] = [Math.floor((v.x0 - 30) / LENGTH), Math.floor((v.x1 + 30) / LENGTH)];
   // Another row behind, out of the light.
-  ctx.save();
-  ctx.translate(first * 23 - 11, y + 34);
-  ctx.globalAlpha = 0.9;
-  row(ctx, { ...th, spike: mix(th.spike, th.wall, 0.55), spikeTip: mix(th.spikeTip, th.wall, 0.62) }, 23 * 44, 56, first + 40, false);
-  ctx.restore();
+  for (let n = first; n <= last; n++) {
+    const x = n * LENGTH;
+    still(ctx, th, BACK[n & 3], x - 20, y - 40, LENGTH + 20, 78, n, (q) => {
+      q.save();
+      q.translate(x - 11, y + 34);
+      q.globalAlpha = 0.9;
+      row(q, { ...th, spike: mix(th.spike, th.wall, 0.55), spikeTip: mix(th.spikeTip, th.wall, 0.62) }, LENGTH, 56, n * IN + 40, false);
+      q.restore();
+    });
+  }
   // Thorns grow on something. Red all the way down would be a wall of danger where there is only a roof.
-  ctx.beginPath();
-  ctx.rect(v.x0 - 20, y + 40, SIZE + 40, SIZE + 260);
-  ink(ctx, th.slab, 0.4);
-  ctx.beginPath();
-  ctx.rect(v.x0 - 20, y + 40, SIZE + 40, 62);
-  ink(ctx, th.spike, 0.5);
-  ctx.save();
-  ctx.translate(first * 23, y + 41);
-  row(ctx, th, 23 * 43, 51, first, false);
-  ctx.restore();
+  if (y + 100 < v.y1) {
+    ctx.beginPath();
+    ctx.rect(v.x0 - 20, y + 100, SIZE + 40, v.y1 - y);
+    ink(ctx, th.slab, 0.4);
+  }
+  for (let n = first; n <= last; n++) {
+    const x = n * LENGTH;
+    still(ctx, th, NEAR[n & 3], x - 10, y - 20, LENGTH + 20, 124, n, (q) => {
+      q.beginPath();
+      q.rect(x, y + 40, LENGTH, 62);
+      ink(q, th.spike, 0.5);
+      q.save();
+      q.translate(x, y + 41);
+      row(q, th, LENGTH, 51, n * IN, false);
+      q.restore();
+    });
+  }
 }
 
 const TURN = { u: 0, r: Math.PI / 2, d: Math.PI, l: -Math.PI / 2 } as const;
@@ -99,14 +119,17 @@ const TURN = { u: 0, r: Math.PI / 2, d: Math.PI, l: -Math.PI / 2 } as const;
 export function thorns(ctx: Ctx, g: Game, v: View): void {
   for (const t of g.arena.thorns) {
     if (!seen(v, t.x - 10, t.y - 10, t.w + 20, t.h + 20)) continue;
-    ctx.save();
-    // Rooted in the face behind them.
-    if (t.way === "u") ctx.translate(t.x, t.y + t.h);
-    else if (t.way === "d") ctx.translate(t.x + t.w, t.y);
-    else if (t.way === "r") ctx.translate(t.x, t.y);
-    else ctx.translate(t.x + t.w, t.y + t.h);
-    ctx.rotate(TURN[t.way]);
-    row(ctx, g.backdrop.theme, t.way === "u" || t.way === "d" ? t.w : t.h, THORN + 4, t.w + t.h);
-    ctx.restore();
+    const { theme } = g.backdrop;
+    still(ctx, theme, t, t.x - 14, t.y - 14, t.w + 28, t.h + 28, 0, (q) => {
+      q.save();
+      // Rooted in the face behind them.
+      if (t.way === "u") q.translate(t.x, t.y + t.h);
+      else if (t.way === "d") q.translate(t.x + t.w, t.y);
+      else if (t.way === "r") q.translate(t.x, t.y);
+      else q.translate(t.x + t.w, t.y + t.h);
+      q.rotate(TURN[t.way]);
+      row(q, theme, t.way === "u" || t.way === "d" ? t.w : t.h, THORN + 4, t.w + t.h);
+      q.restore();
+    });
   }
 }
