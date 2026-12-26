@@ -50,6 +50,47 @@ Each was then moved up or down to where it could be sung. The upside-down one th
 
 **Where the tune beat the maths.** The eleventh and twelfth notes are mostly in the chords, because a tune with all of them in it isn't one. The harmony under the first fight was left rich: only the tune and the bells are in five. The bells at home and on the way down have no third among them, since a bell may not change its note. The way down lost its one minor chord, which was lovely, because that needed another note the bells there stand on.
 
+## Inside the box
+
+The second half is about going through, so the music has two sides as well.
+
+**Everything has a front and a back.** They are the same bars at the same moment, over one bass and your one four, and both are always being played. On the front it is plucked or struck. On the back it is bowed, blown or sung, with softer drums and less of the top. `audio.band.turn(back)` lets one up as it lets the other down, in about a twentieth of a second. Nobody stops and nobody starts, so it can be done four times in a second and the tune is still where it was.
+
+**The back of a tune is the front of it, seen through the paper.** Each bar is turned over about the middle note of its own chord. The root becomes the fifth and the fifth the root, what climbed falls, and it still fits. `over` in `through/turning.ts` does it, puts each bar in the octave where it follows best from the last, and moves any long note that has come to rest just above one in the chord. So **5 1' 3' 2'** at the bottom of the box has **1' 5 3 4** behind it. A tune written for the back by hand would be used in its place, but none has been needed yet.
+
+**Every bar is the same from either end**: 6 4 6, 4 4 2 4 4, 6 4 4 6. The king's were lopsided. These fold.
+
+**The homes go round the other side of the circle.** The first game used F, G, D, A and E. C is between F and G and nobody had been there: it is the bottom of the box. Then the faces go round the other way, B flat, E flat, A flat, D flat, G flat and B, and the next would be E, where he was last. All twelve have now been home to somebody, once.
+
+| | home | a bar, in sixteenths | on the front | on the back | |
+| --- | --- | --- | --- | --- | --- |
+| bottom | C | 6 4 6 | thumb piano | wooden reed | the theme as it was, the right way up |
+| corrugate | B flat | 4 4 2 4 4 | guitar | a cardboard tube, blown across | a thumbnail along the flutes, and knocking on the walls |
+| PUNCH | B flat minor | 6 4 4 6 | guitar over wood | a fat reed | a stomp and two hops, and a gulp at the end of everything |
+| workbasket | E flat | 6 6 6 6 | harp | fiddle | a treadle |
+| THE SHEARS | E flat minor | 4 2 4 | guitar, and a harp answers | fiddle, and a reed answers | a duet with very good manners |
+| board | A flat | 6 6 4 6 6 | guitar | reed | two wheels of different sizes in the guitars |
+| COMPASS | A flat minor | 4 4 4 | guitar | fiddle | right round by fourths, and in the major where she is pleased with herself |
+| spill | D flat | 6 6 | harp | people singing | every second bar is the one before it in a glass |
+| BLOT | D flat minor | 4 6 6 6 4 | marimba | cello | back to front from the middle, chords and all |
+| post | G flat | 4 4 4 4 | marimba | reed organ | always a moment late |
+| THE STAMP | F sharp minor | 4 8 4 | guitar | reed organ | a march with a hole in every bar |
+| lid | B | 6 4 4 4 6 | guitar | fiddle | six steps for six sides |
+| THE HAND | B minor | 4 4 4 4 4 | harp | cello | one beat to a finger |
+
+**Fights have parts.** `audio.band.press(level)` goes 0, 1, 2 as whoever it is loses a section. They break off on the beat, there is a bar of drums holding back, and it is the next part of the form. At 0 there is a tune and an answer to it. 1 begins with something nearly empty and then a faster one. 2 is everything, and each does its own trick with it:
+
+- THE SHEARS plays the tune and the back of the tune at once, because there is only one blade left to do both.
+- BLOT plays its tune forwards and backwards at once. The chords are the same either way, so it comes out.
+- THE STAMP has a hymn over his march.
+- THE HAND has a 3 as well, for when it opens: the theme the right way up, in the major, on the two instruments that were at the bottom of the box. It is the only tune in there that comes to rest at home.
+
+THE STAMP's hole is the third beat, and he is what falls in it. `audio.band.untilGap(least)` says how long there is until the next one that is far enough away.
+
+**What you do in there** is in `effects/inside.ts`. Going through is a page, flicked, and quieter than most things. Brads say the theme of the place as the bells did, each its own note: a steel tine on the front, a bar of wood on the back. Blows say the theme as well. Each wind-up is made of something nobody else uses: a spring in jerks, a long whisper with two bowed notes, a ratchet, three bubbles, two knocks and then nothing, all the air in the room, a string being pulled. `inside.face(n)` is the great reward, and it is the end of the theme, **5 1' 5' 1''**, which nobody but you gets to say. It is in the major wherever you are, with one more note in its last chord for each side you have.
+
+**What hasn't been done.** Nobody has listened to it: it was judged by its notes, by how loud each part is alone and by its spectrum. Nor have these tunes been compared with anybody else's.
+
 ## What we took
 
 ### Aquatic Ambiance (David Wise)
@@ -123,9 +164,11 @@ The second fight was the weakest: twenty seconds of accompaniment that could hav
 
 `score.ts` has everything that is played. `7:4` is step 7 (one octave up) for four sixteenths, `-:4` is a breath, `^` a cut, `~` a roll, `/` a slide. The instruments are in `src/audio/instruments`, and who plays what on each sixteenth is in `arrangement.ts`.
 
+The inside of the box begins at `inside.ts`. Its tunes are in `through/places.ts` and `through/fights.ts`, who plays what is in `arrangementInside.ts`, and the two sides of the mixing desk are in `sides.ts`. A place has a `sides` with who is on each, and a section has a `back`, a line for the bass (`low`), and `press` if it is only for when you are hard pressed.
+
 ## Hearing it without playing
 
-`npm run qa:listen` puts every place through the game's own band and mixing desk, faster than real time, with bells being rung and the tune let in part of the way through, and leaves an mp3 of each. It also says how loud each one is, whether anything clips, and how far each bell stands out over the band at its own pitch. `-- --only journey,ending` is a minute that goes through everywhere, and how it ends.
+`npm run qa:listen` puts every place through the game's own band and mixing desk, faster than real time, with bells being rung and the tune let in part of the way through, and leaves an mp3 of each. It also says how loud each one is, whether anything clips, and how far each bell stands out over the band at its own pitch. `-- --only journey,ending` is a minute that goes through everywhere, and how it ends. `-- --only within,effects` is the same for the inside of the box, and every noise there is in it. `-- --only punch --side back` stays on one side; without `--side` it turns over every few seconds. `npm run qa:scales -- --tunes punch` writes its tunes out, front and back.
 
 ## Somebody else's tune?
 

@@ -92,6 +92,8 @@ export interface Cast {
   time?: "hat" | "ride" | "shaker" | "brush";
   /** How much of the top is let through, in hertz. */
   bright: number;
+  /** All of them together, so that neither side of a page is louder than the other. As it is, if it doesn't say. */
+  loud?: number;
 }
 
 export interface Zone {

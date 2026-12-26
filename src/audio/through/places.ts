@@ -21,8 +21,8 @@ export const BOTTOM: Zone = place({
   climb: BRIGHT,
   alone: 4,
   sides: {
-    front: { lead: "tine", second: "harp", tap: "harp", chords: "roll", time: "brush", bright: 7000 },
-    back: { lead: "reed", second: "cello", tap: "harp", chords: "bows", bright: 4200 },
+    front: { lead: "tine", second: "harp", tap: "harp", chords: "roll", time: "brush", bright: 7000, loud: 0.78 },
+    back: { lead: "reed", second: "cello", tap: "harp", chords: "bows", bright: 4200, loud: 0.82 },
   },
   form: [
     page(
@@ -93,8 +93,8 @@ export const CORRUGATE: Zone = place({
   climb: BRIGHT,
   alone: 2,
   sides: {
-    front: { lead: "guitar", second: "harp", tap: "guitar", chords: "strum", time: "hat", bright: 9000 },
-    back: { lead: "tube", second: "reed", tap: "wood", chords: "choir", time: "shaker", bright: 5200 },
+    front: { lead: "guitar", second: "harp", tap: "guitar", chords: "strum", time: "hat", bright: 9000, loud: 0.95 },
+    back: { lead: "tube", second: "reed", tap: "wood", chords: "choir", time: "shaker", bright: 5200, loud: 0.84 },
   },
   form: [
     page(
@@ -167,6 +167,7 @@ export const CORRUGATE: Zone = place({
     // Farther in, where it is hollow.
     page(
       {
+        with: { front: { lead: "tine" } },
         bars: bars(Bb, [5, ionian], [1, ionian], [3, ionian], [0, ionian], [5, ionian], [1, ionian], [6, mixolydian], [4, ionian, "hung"]),
         tune: tune("9:18", "10:10 8:8", "12:18", "11:10 9:8", "9:10 11:8", "10:18", "8:10 10:8", "8:18"),
         tap: [0, _, 3, _, 5, _, 4, _, 1],
@@ -244,6 +245,7 @@ export const WORKBASKET: Zone = place({
     // The wheel stops, and there is only the needle.
     page(
       {
+        with: { front: { lead: "tine", tap: "harp" }, back: { tap: "fiddle" } },
         bars: bars(Eb, [3, ionian], [0, ionian], [3, ionian], [0, ionian], [1, ionian], [5, ionian], [1, ionian], [4, ionian, "hung"]),
         tune: tune("12:12 14:12", "11:18 9:6", "12:12 17:12", "16:18 14:6", "15:12 17:12", "14:18 12:6", "12:12 10:12", "11:18 -:6"),
         tap: [0, _, 1, 3, _, 4],
@@ -267,8 +269,8 @@ export const BOARD: Zone = place({
   climb: [0, 1, 2, 4, 7, 8, 9, 11],
   alone: 2,
   sides: {
-    front: { lead: "guitar", second: "tine", tap: "harp", chords: "strum", time: "hat", bright: 8000 },
-    back: { lead: "reed", second: "harp", tap: "tine", chords: "bows", time: "shaker", bright: 5600 },
+    front: { lead: "guitar", second: "tine", tap: "harp", chords: "strum", time: "hat", bright: 8000, loud: 1.2 },
+    back: { lead: "reed", second: "harp", tap: "tine", chords: "bows", time: "shaker", bright: 5600, loud: 0.82 },
   },
   form: [
     page(
@@ -416,7 +418,7 @@ export const POST: Zone = place({
   alone: 2,
   sides: {
     front: { lead: "wood", second: "harp", tap: "mute", chords: "strum", time: "hat", bright: 8500 },
-    back: { lead: "pipes", second: "reed", tap: "harp", chords: "bows", time: "shaker", bright: 4600 },
+    back: { lead: "pipes", second: "reed", tap: "harp", chords: "bows", time: "shaker", bright: 4600, loud: 1.18 },
   },
   form: [
     page(
@@ -487,7 +489,7 @@ export const LID: Zone = place({
   climb: BRIGHT,
   alone: 2,
   sides: {
-    front: { lead: "guitar", second: "harp", tap: "guitar", chords: "strum", time: "hat", bright: 9500 },
+    front: { lead: "guitar", second: "harp", tap: "guitar", chords: "strum", time: "hat", bright: 9500, loud: 1.1 },
     back: { lead: "fiddle", second: "reed", tap: "tine", chords: "choir", time: "shaker", bright: 7500 },
   },
   form: [
@@ -545,6 +547,7 @@ export const LID: Zone = place({
     // Quiet, and early in the morning.
     page(
       {
+        with: { front: { lead: "tine", tap: "harp" }, back: { lead: "choir" } },
         bars: bars(B, [3, ionian], [0, ionian], [5, ionian], [4, ionian], [3, ionian], [0, ionian], [1, lydian], [4, ionian, "hung"]),
         tune: tune("7:14 5:10", "4:24", "7:14 9:10", "8:24", "10:14 9:10", "7:14 9:10", "8:14 10:10", "11:24"),
         tap: [0, _, 1, _, 3, _, 5, _, 4, _, 3, _],

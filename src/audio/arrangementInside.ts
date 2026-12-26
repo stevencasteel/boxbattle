@@ -33,7 +33,7 @@ const LETTERS: Record<string, readonly [drum: Drum, level: number, rate: number,
   f: ["felt", 0.8, 1, 0],
   p: ["slap", 0.44, 1, 0],
   q: ["slap", 0.16, 1.3, -1],
-  w: ["brush", 0.34, 1, 0],
+  w: ["brush", 0.27, 1, 0],
   B: ["boom", 0.85, 1, 0],
 };
 /** The small ones. Nobody would know if they were left out of the side that is face down, so they are. */
@@ -43,14 +43,14 @@ const SMALL = "gdq";
 const LOUD: Record<Voice, number> = {
   guitar: 0.52,
   harp: 0.5,
-  tine: 0.34,
-  wood: 0.4,
-  fiddle: 0.13,
-  cello: 0.17,
-  reed: 0.15,
-  tube: 0.19,
-  pipes: 0.12,
-  choir: 0.2,
+  tine: 0.42,
+  wood: 0.68,
+  fiddle: 0.215,
+  cello: 0.24,
+  reed: 0.2,
+  tube: 0.23,
+  pipes: 0.185,
+  choir: 0.3,
 };
 /** And how far off its written octave it plays. */
 const OCTAVE: Partial<Record<Voice, number>> = { cello: -12 };
@@ -93,8 +93,8 @@ function low({ section, bar, next, n, s, six, stop, late }: Step, cue: Cue): voi
     midi = to + past - there;
   }
   const ring = Math.min(1.1, long * six * 0.92);
-  pluck(cue, { midi, level: 0.6, ring });
-  tone(cue, { freq: hz(midi), dur: Math.max(0.2, ring * 0.7), level: 0.32, attack: 0.005, decay: Math.max(0.18, ring * 0.66) });
+  pluck(cue, { midi, level: 0.54, ring });
+  tone(cue, { freq: hz(midi), dur: Math.max(0.2, ring * 0.7), level: 0.28, attack: 0.005, decay: Math.max(0.18, ring * 0.66) });
 }
 
 interface Say {
@@ -154,7 +154,8 @@ function shape(b: Step, part: Side, face: Face, cast: Cast, up: boolean): void {
   const cue: Cue = { mixer, now, out: face.layers.tap, strings: face.amps.tap, hall: face.hall };
   const strike = (k: number, level: number, ring: number, tilt = 0) => {
     const midi = chordPitch(bar, RHYTHM, k) + tilt;
-    if (cast.tap === "tine" || cast.tap === "wood") strikeBar(cue, { who: cast.tap, midi, level: level * 0.8, ring: ring * 1.5 });
+    if (cast.tap === "tine" || cast.tap === "wood")
+      strikeBar(cue, { who: cast.tap, midi, level: level * (cast.tap === "wood" ? 1.8 : 1.05), ring: ring * 1.5 });
     else if (cast.tap === "fiddle" || cast.tap === "cello")
       bow(cue, { who: cast.tap, midi, level: level * 0.24, dur: Math.min(ring, six * 1.7) });
     else pluck(cue, { midi, level, ring, touch: cast.tap === "harp" ? "harp" : cast.tap === "mute" ? "mute" : "pick" });
@@ -177,7 +178,9 @@ function lines(b: Step, part: Side, face: Face, cast: Cast): void {
   if (other) say(b, face, cast.second, { note: other, level: 0.78, dur: other.len * six, part: "second" });
   if (!note) return;
   const dur = note.len * six;
-  say(b, face, cast.lead, { note, level: s === 0 || note.len > 5 ? 1 : 0.84, dur, part: "tune" });
+  // Where there are no drums there is less to be heard over.
+  const hush = b.section.kit.length ? 1 : 0.78;
+  say(b, face, cast.lead, { note, level: (s === 0 || note.len > 5 ? 1 : 0.84) * hush, dur, part: "tune" });
   // Second time round it isn't alone: whichever note of the chord is a third or so under it.
   if (!again || part.second || note.len <= 3 || bar.kind === "dim" || bar.kind === "aug") return;
   const under = [2, 3, 4].map((d) => note.step - d).find((d) => [0, 2, 4].includes((((d - bar.on) % 7) + 7) % 7));
@@ -209,10 +212,10 @@ function chord({ mixer, t: now, bar, len, six, section, zone, stop }: Step, face
       [1, "cello"],
       [4, "fiddle"],
     ] as const)
-      bow(held, { who, midi: chordPitch(bar, CHORDS, k), level: k ? 0.05 : 0.07, dur: long - 0.08, soft: true });
+      bow(held, { who, midi: chordPitch(bar, CHORDS, k), level: k ? 0.09 : 0.1, dur: long - 0.08, soft: true });
   } else if (how === "choir" || quiet)
     for (const k of quiet ? [1, 4, 6] : [1, 3, 4])
-      sing(held, { midi: chordPitch(bar, CHORDS + 12, k), level: quiet ? 0.1 : 0.075, dur: long - 0.1, held: true });
+      sing(held, { midi: chordPitch(bar, CHORDS + 12, k), level: quiet ? 0.085 : 0.08, dur: long - 0.1, held: true });
 }
 
 /** The drums. */
@@ -236,6 +239,8 @@ function drums(b: Step, part: Side, face: Face, cast: Cast, up: boolean, press: 
   // Straight through the bar lines, whatever the bar is, and the accents of the bar over it.
   const foot = step % zone.foot === 0;
   if (foot || accent) hit(cue, { drum: cast.time, level: foot ? 0.36 : 0.26, side: 1, sides });
+  // The big cymbal is still ringing from the last time.
+  else if (cast.time === "ride") return;
   else if (up && step % 2 === 0) hit(cue, { drum: cast.time, level: 0.19, rate: 1.06, side: 1, sides });
   else if (up && press > 1 && letter === ".") hit(cue, { drum: cast.time, level: 0.08, rate: 1.1, side: 1, sides });
 }

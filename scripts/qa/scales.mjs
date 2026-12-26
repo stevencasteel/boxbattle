@@ -186,6 +186,34 @@ const EFFECTS = {
   },
   bowstrings: { release: [1, 300, 200, false] },
 };
+/** What is only ever heard inside the box. */
+const WITHIN = {
+  inside: {
+    through: [true],
+    knock: [500],
+    brad: [3, 500],
+    snip: [500],
+    thread: [500],
+    land: [500, 1],
+    print: [500],
+    press: [500],
+    bossHurt: [500],
+    stagger: [500],
+    breakSection: [500],
+    bossDown: [500],
+    punchChomp: [500],
+    bladeSweep: [500],
+    compassTurn: [500],
+    blotSplash: [500],
+    stampSlam: [500],
+    handSlap: [500],
+    handFlick: [500],
+    ink: [500],
+    belt: [500],
+    face: [6],
+    lid: [],
+  },
+};
 for (const mood of Object.keys(SCORE)) {
   const zone = SCORE[mood];
   const home = zone.form[0].bars[0].mode.root;
@@ -240,7 +268,8 @@ for (const mood of Object.keys(SCORE)) {
         // Every effect with a note in it, over every chord there is.
         if (ctx.currentTime > next) {
           next = ctx.currentTime + 0.21;
-          for (const group in EFFECTS) for (const name in EFFECTS[group]) audio[group][name](...EFFECTS[group][name]);
+          const all = zone.sides ? { ...EFFECTS, ...WITHIN } : EFFECTS;
+          for (const group in all) for (const name in all[group]) audio[group][name](...all[group][name]);
           audio.band.solo(open);
           audio.band.setChain(chain);
         }

@@ -176,6 +176,21 @@ export class Band {
     return next + Math.ceil((least - next) / long) * long;
   }
 
+  /**
+   * Seconds to the next hole in the bar that is at least `least` away, for whoever it was left for: THE STAMP comes down in his. Where there isn't
+   * one, or nobody is playing, it is the next steady beat.
+   */
+  untilGap(least: number): number {
+    const zone: Zone = SCORE[this.mood];
+    const t = this.mixer?.now ?? null;
+    if (!zone.gap || t === null || !this.playing) return this.untilBeat(least);
+    const len = barLength(zone);
+    const into = (((zone.gap[0] - (this.step - this.from)) % len) + len) % len;
+    const next = this.nextStep + into * this.sixteenth - t;
+    const long = len * this.sixteenth;
+    return next + Math.ceil((least - next) / long) * long;
+  }
+
   // --- what the effects ask and tell it ------------------------------------------------------------------
 
   /** The chord that is sounding at `t`. */
@@ -384,9 +399,11 @@ export class Band {
   /** The same for both sides of the page. Being hard pressed counts for as much as having stayed up a long time. */
   private setPage(set: (part: GainNode, level: number, secs: number) => void, up: number): void {
     if (!this.page) return;
-    const on = +!!SCORE[this.mood].sides;
+    const { sides } = SCORE[this.mood];
     const c = Math.max(0.4 + 0.3 * this.pressed, Math.min(8, this.chain) / 8);
-    for (const { layers } of [this.page.front, this.page.back]) {
+    for (const side of ["front", "back"] as const) {
+      const { layers } = this.page[side];
+      const on = sides ? (sides[side].loud ?? 1) : 0;
       set(layers.tap, on * (0.26 + 0.2 * c), up);
       set(layers.chords, on * (0.3 + 0.12 * c), 0.1);
       set(layers.held, on * 0.5, 0.2);

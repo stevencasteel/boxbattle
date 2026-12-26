@@ -44,9 +44,9 @@ export const inside = {
   through: single<[back: boolean]>((s, back) => {
     s.small();
     const air = s.about(1, 0.1);
-    const [from, to] = back ? [2100, 900] : [1000, 2200];
-    hiss(s, { freq: from * air, to: to * air, q: 0.9, level: s.about(0.62, 0.1), attack: 0.016, decay: 0.075 });
-    crackle(s, { at: 0.012, dur: 0.05, grains: 2, freq: 1700, level: 0.4 });
+    const [from, to] = back ? [1700, 800] : [900, 1800];
+    hiss(s, { freq: from * air, to: to * air, q: 0.9, level: s.about(0.46, 0.1), attack: 0.018, decay: 0.075 });
+    crackle(s, { at: 0.012, dur: 0.05, grains: 2, freq: 1500, level: 0.22 });
     // And flat.
     card(s, { at: 0.062, level: s.about(0.17, 0.12), freq: (back ? 215 : 265) * s.about(1, 0.04) });
     tone(s, { freq: s.chord(RHYTHM, back ? 0 : 1), at: 0.058, dur: 0.1, level: 0.075, attack: 0.008, decay: 0.09 });
@@ -71,7 +71,7 @@ export const inside = {
       s.from(x);
       const midi = pitch(s.mode, LEAD, band.theme(k));
       const who = band.reversed ? "wood" : "tine";
-      strikeBar(s, { who, midi, level: who === "tine" ? 0.27 : 0.33, ring: 0.34, send: 0.14 });
+      strikeBar(s, { who, midi, level: who === "tine" ? 0.38 : 0.46, ring: 0.34, send: 0.14 });
       // The head of the pin, going down flat; and under the first note of each four a little of the string that is behind it all.
       card(s, { level: 0.13, freq: 330 });
       if (k % 4 === 0) pluck(s, { midi: midi - 12, level: 0.16, ring: 0.3, touch: "harp" });
@@ -138,7 +138,7 @@ export const inside = {
     s.from(x);
     [9, 7, 4].forEach((d, i) => {
       const at = [0, 0.13, 0.3][i];
-      wood(s, { freq: s.degree(d) * [1, 0.985, 0.97][i], at, level: 0.42 - i * 0.05, decay: 0.16 });
+      wood(s, { freq: s.degree(d) * [1, 0.985, 0.97][i], at, level: 0.6 - i * 0.06, decay: 0.18 });
       drum(s, { freq: s.chord(BASS + 12), at, level: 0.24 + i * 0.05, decay: 0.12 });
     });
     hiss(s, { freq: 900, to: 380, q: 0.8, level: 0.3, at: 0.3, attack: 0.02, decay: 0.2 });
@@ -196,18 +196,18 @@ export const inside = {
         to: f * (1.13 + i * 0.17),
         at,
         dur: 0.075,
-        level: 0.3,
+        level: 0.44,
         attack: 0.012,
         decay: 0.06,
       });
-      card(s, { at, level: 0.13, freq: 230 + i * 26 });
+      card(s, { at, level: 0.24, freq: 230 + i * 26 });
     }
-    hiss(s, { freq: 420, to: 1150, q: 1.6, level: 0.5, at: secs * 0.25, attack: secs * 0.55, decay: secs * 0.16 });
+    hiss(s, { freq: 420, to: 1150, q: 1.6, level: 0.75, at: secs * 0.25, attack: secs * 0.55, decay: secs * 0.16 });
   }, 0.55),
 
   /** THE SHEARS, opening: one long whisper of steel that gets narrower, with two notes in it, a fifth apart, bowed. */
   bladeSweep: windUp((s, _, secs) => {
-    hiss(s, { freq: 1100, to: 2900, q: 3.4, level: 0.95, attack: secs * 0.8, decay: secs * 0.18 });
+    hiss(s, { freq: 1100, to: 2500, q: 3.4, level: 0.8, attack: secs * 0.8, decay: secs * 0.18 });
     [0, 1].forEach((k) =>
       bow(s, { who: "fiddle", midi: chordPitch(s.bar, RHYTHM + 12, k), at: secs * 0.42 * k, level: 0.07, dur: secs * (k ? 0.5 : 0.36) })
     );
@@ -218,7 +218,7 @@ export const inside = {
     const teeth = 8;
     for (let i = 0; i < teeth; i++) {
       const at = secs * 0.92 * (i / teeth) ** 0.72;
-      wood(s, { freq: s.chord(RHYTHM + 12, [0, 1, 2, 4][i % 4]), at, level: 0.15 + 0.014 * i, decay: 0.055 });
+      wood(s, { freq: s.chord(RHYTHM + 12, [0, 1, 2, 4][i % 4]), at, level: 0.19 + 0.016 * i, decay: 0.055 });
     }
     hiss(s, { freq: 1500, to: 2100, q: 2.6, level: 0.42, attack: secs * 0.7, decay: secs * 0.24 });
   }, 0.6),
@@ -227,9 +227,12 @@ export const inside = {
   blotSplash: windUp((s, _, secs) => {
     [0, 0.36, 0.7].forEach((u, i) => {
       const f = 330 - i * 80;
-      tone(s, { freq: f * 0.55, to: f * 1.25, glide: 0.09, at: u * secs, dur: 0.12, level: 0.34 + i * 0.05, attack: 0.012, decay: 0.1 });
+      const at = u * secs;
+      tone(s, { freq: f * 0.55, to: f * 1.25, glide: 0.09, at, dur: 0.12, level: 0.42 + i * 0.05, attack: 0.012, decay: 0.1 });
+      // The skin of it, giving. Without this a telephone has nothing to play.
+      tone(s, { wave: "triangle", freq: f * 1.6, to: f * 3.9, glide: 0.08, at, dur: 0.09, level: 0.17, attack: 0.014, decay: 0.07 });
     });
-    hiss(s, { filter: "lowpass", freq: 320, to: 760, q: 2.4, level: 0.4, attack: secs * 0.75, decay: secs * 0.2 });
+    hiss(s, { filter: "lowpass", freq: 320, to: 860, q: 2.4, level: 0.6, attack: secs * 0.75, decay: secs * 0.2 });
   }, 0.55),
 
   /** THE STAMP, clearing his throat. Left, right, and then there is nothing at all where he is going to be. */
@@ -237,7 +240,7 @@ export const inside = {
     [0, 0.3].forEach((u, i) => {
       const at = u * secs;
       wood(s, { freq: s.chord(CHORDS + 12, i), at, level: 0.44, decay: 0.13 });
-      card(s, { at, level: 0.3, freq: 200 - i * 24 });
+      card(s, { at, level: 0.46, freq: 200 - i * 24 });
     });
     hiss(s, { filter: "lowpass", freq: 700, to: 240, q: 1, level: 0.4, at: secs * 0.34, attack: secs * 0.1, decay: secs * 0.3 });
   }, 0.6),
@@ -252,7 +255,7 @@ export const inside = {
 
   /** And one finger of it bent back behind the thumb: a string pulled, and pulled, and held. */
   handFlick: windUp((s, _, secs) => {
-    [0, 0.2, 0.36].forEach((u, i) => pluck(s, { midi: chordPitch(s.bar, RHYTHM, i), at: u * secs, level: 0.3, ring: 0.05, touch: "mute" }));
+    [0, 0.2, 0.36].forEach((u, i) => pluck(s, { midi: chordPitch(s.bar, RHYTHM, i), at: u * secs, level: 0.3, ring: 0.07, touch: "harp" }));
     const f = s.chord(RHYTHM, 2);
     tone(s, {
       wave: "triangle",
@@ -261,7 +264,7 @@ export const inside = {
       glide: secs * 0.45,
       at: secs * 0.4,
       dur: secs * 0.5,
-      level: 0.13,
+      level: 0.2,
       attack: secs * 0.3,
       decay: secs * 0.2,
     });

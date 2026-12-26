@@ -29,7 +29,7 @@ export const PUNCH: Zone = place({
   alone: 1,
   sides: {
     front: { lead: "guitar", second: "wood", tap: "mute", chords: "strum", time: "hat", bright: 7500 },
-    back: { lead: "reed", second: "cello", tap: "wood", chords: "bows", time: "shaker", bright: 4600 },
+    back: { lead: "reed", second: "cello", tap: "wood", chords: "bows", time: "shaker", bright: 4600, loud: 0.86 },
   },
   form: [
     page(
@@ -296,7 +296,7 @@ export const SHEARS: Zone = place({
   climb: [0, 1, 3, 4, 8, 10, 11, 14],
   alone: 4,
   sides: {
-    front: { lead: "guitar", second: "harp", tap: "mute", chords: "roll", time: "hat", bright: 9500 },
+    front: { lead: "guitar", second: "harp", tap: "mute", chords: "roll", time: "hat", bright: 9500, loud: 0.88 },
     back: { lead: "fiddle", second: "reed", tap: "harp", chords: "bows", time: "shaker", bright: 6800 },
   },
   form: [
@@ -385,6 +385,7 @@ export const SHEARS: Zone = place({
     // One of them is down. The other walks round, slowly, and takes up both.
     page(
       {
+        with: { front: { lead: "harp" } },
         press: [1, 1],
         bars: bars(
           Eb,
@@ -471,8 +472,8 @@ export const COMPASS: Zone = place({
   climb: [0, 1, 3, 4, 7, 8, 11, 14],
   alone: 2,
   sides: {
-    front: { lead: "guitar", second: "harp", tap: "harp", chords: "strum", time: "hat", bright: 9000 },
-    back: { lead: "fiddle", second: "cello", tap: "tine", chords: "bows", time: "brush", bright: 6500 },
+    front: { lead: "guitar", second: "harp", tap: "harp", chords: "strum", time: "hat", bright: 9000, loud: 0.88 },
+    back: { lead: "fiddle", second: "cello", tap: "tine", chords: "bows", time: "brush", bright: 6500, loud: 0.84 },
   },
   form: [
     page(
@@ -787,8 +788,8 @@ export const BLOT: Zone = place({
   climb: LOW_MINOR,
   alone: 2,
   sides: {
-    front: { lead: "wood", second: "harp", tap: "harp", chords: "roll", time: "shaker", bright: 6500 },
-    back: { lead: "cello", second: "tube", tap: "tine", chords: "choir", time: "brush", bright: 4800 },
+    front: { lead: "wood", second: "harp", tap: "harp", chords: "roll", time: "shaker", bright: 6500, loud: 0.9 },
+    back: { lead: "cello", second: "tube", tap: "tine", chords: "choir", time: "brush", bright: 4800, loud: 0.88 },
   },
   form: [
     page(
@@ -829,6 +830,7 @@ export const BLOT: Zone = place({
     // It opens, and shuts.
     page(
       {
+        with: { front: { lead: "tine" }, back: { lead: "tube" } },
         press: [1, 1],
         bars: wings([0, dorian], [5, aeolian], [3, dorian], [6, harmonicMinor, "dim"]),
         tune: folded(tune("9:10 8:6 9:10", "9:10 7:6 9:10", "5:10 7:6 5:10", "6:10 8:6 6:10"), FOLD),
@@ -909,7 +911,7 @@ const DOTTED = tune(
 
 /**
  * THE STAMP. Left, right, nothing, right. An official march, with a hole in the middle of every bar exactly as wide as he is. Nobody
- * plays in it. When he is hard pressed something does.
+ * plays in it: `band.untilGap` says when the next one is, and what falls in it is him.
  */
 export const STAMP: Zone = place({
   bpm: 116,
@@ -921,7 +923,7 @@ export const STAMP: Zone = place({
   gap: HOLE,
   sides: {
     front: { lead: "guitar", second: "wood", tap: "mute", chords: "strum", time: "hat", bright: 8500 },
-    back: { lead: "pipes", second: "cello", tap: "wood", chords: "bows", bright: 4800 },
+    back: { lead: "pipes", second: "cello", tap: "wood", chords: "bows", bright: 4800, loud: 1.15 },
   },
   form: [
     page(
@@ -1086,8 +1088,8 @@ export const HAND: Zone = place({
   climb: [0, 1, 3, 4, 7, 8, 10, 11],
   alone: 2,
   sides: {
-    front: { lead: "harp", second: "guitar", tap: "harp", chords: "strum", time: "ride", bright: 7000 },
-    back: { lead: "cello", second: "fiddle", tap: "tine", chords: "choir", bright: 5000 },
+    front: { lead: "harp", second: "guitar", tap: "harp", chords: "strum", time: "ride", bright: 7000, loud: 1.25 },
+    back: { lead: "cello", second: "fiddle", tap: "tine", chords: "choir", bright: 5000, loud: 0.92 },
   },
   form: [
     page(
@@ -1116,6 +1118,7 @@ export const HAND: Zone = place({
     // One finger after another.
     page(
       {
+        with: { front: { lead: "guitar", second: "harp" } },
         press: [0, 1],
         bars: bars(
           B,
@@ -1244,10 +1247,11 @@ export const HAND: Zone = place({
         fill: ["B.f.ppp.fff.ppp.pppp"],
       }
     ),
-    // And it opens.
+    // And it opens. It is the two who were at the bottom of the box, when you first landed there.
     page(
       {
         press: [3, 3],
+        with: { front: { lead: "tine", chords: "roll" }, back: { lead: "reed", tap: "harp", chords: "bows" } },
         bars: bars(B, [0, ionian], [5, ionian], [3, ionian], [4, ionian], [0, ionian], [3, ionian], [4, ionian, "hung"], [0, ionian]),
         tune: tune("4:8 7:4 9:8", "9:8 7:4 5:8", "10:8 9:4 7:8", "8:20", "4:8 7:4 11:8", "12:8 10:4 7:8", "8:8 9:4 8:8", "7:20"),
         tap: [0, _, 1, _, 3, _, 4, _, 3, _],
