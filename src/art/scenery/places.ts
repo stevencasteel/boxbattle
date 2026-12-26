@@ -19,6 +19,7 @@ import { corrugate } from "./places/corrugate";
 import { drawingBoard } from "./places/drawingBoard";
 import { lid } from "./places/lid";
 import { postRoom } from "./places/postRoom";
+import { seam } from "./places/seam";
 import { spill } from "./places/spill";
 import { workbasket } from "./places/workbasket";
 import { INSIDE, THEMES, type Theme } from "@/game/palette";
@@ -49,4 +50,6 @@ export const PLACES = new Map<Theme, Place>([
   [INSIDE.spill, spill],
   [INSIDE.post, postRoom],
   [INSIDE.lid, lid],
+  [INSIDE.seam, seam],
+  [INSIDE.out, meadow],
 ]);

@@ -3,6 +3,7 @@ import { wait, type Script } from "@/engine/script";
 import type { Box } from "@/engine/shapes";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
+import { INSIDE } from "@/game/palette";
 import { PLAYER, SIZE } from "@/game/tuning";
 import { pace } from "@/game/world/clock";
 import { Bout } from "./bout";
@@ -44,6 +45,8 @@ export class Inside {
   home: Home = { x: 500, y: 500, side: "front" };
   /** How many brads have been given a note. */
   sung = 0;
+  /** Seconds since you got into the seam. */
+  seam = 0;
   /** Falls since you last got somewhere new. */
   slips = 0;
 
@@ -92,6 +95,8 @@ export class Inside {
     g.input.carryOver();
     g.cam.foot = this.home.y;
     g.cam.jump();
+    if (id === "seam-1" && from === "bottom") this.seam = 0;
+    if (id === "seam-top" && this.seam) progress.climbed(this.seam);
     if (!this.stack.on) progress.reach(id);
     progress.news = false;
     if ("who" in plan) {
@@ -225,6 +230,7 @@ export class Inside {
     if (scene === "inside" || scene === "bout") {
       progress.spend(DT);
       if (this.stack.on) this.stack.time += DT;
+      if (this.room!.plan.theme === INSIDE.seam) this.seam += DT;
       if (crushed) p.hurt(p.x, p.y - 40);
       this.contacts();
     }

@@ -15,9 +15,10 @@ const { page, errors, close } = await open();
 let failed = true;
 try {
   const p0 = await page();
-  const jobs = await p0.evaluate(() =>
-    window.__BOX__.faces.flatMap((f) => f.rooms.map((r, i) => ({ face: f.id, room: r.id, to: f.rooms[i + 1]?.id ?? f.den.id })))
-  );
+  const jobs = await p0.evaluate(() => [
+    ...window.__BOX__.faces.flatMap((f) => f.rooms.map((r, i) => ({ face: f.id, room: r.id, to: f.rooms[i + 1]?.id ?? f.den.id }))),
+    ...window.__BOX__.seam.slice(0, -1).map((r, i, all) => ({ face: "seam", room: r.id, to: all[i + 1]?.id ?? "seam-top" })),
+  ]);
   const [face, room, slow] = [arg("face", null), arg("room", null), process.argv.includes("--slow")];
   const queue = jobs.filter((j) => (!face || j.face === face) && (!room || j.room === room));
   const rows = [];

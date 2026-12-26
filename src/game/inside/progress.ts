@@ -54,6 +54,12 @@ export const progress = {
     this.write();
   },
 
+  /** All the way up the seam, in this long. */
+  climbed(time: number): void {
+    if (this.now.seam === null || time < this.now.seam) this.now.seam = time;
+    this.write();
+  },
+
   win(face: FaceId): void {
     this.news = !this.has(face);
     if (this.news) {

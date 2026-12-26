@@ -137,4 +137,16 @@ export const INSIDE = {
     tint: hex("#aa9c98"),
   },
   lid: dark("#0c1130", "#1d2657", "#31408a", "#6576c4", "#7a1c2e", "#a8b2ec", "#e6c6cf"),
+  /** Between two sheets, where the glue has gone. */
+  seam: dark("#0d0c14", "#221f30", "#37334a", "#5d5674", "#7a1c2e", "#d9d2ec", "#8d86a8"),
+  /** And out on the edge of the box, before anybody is up. */
+  out: {
+    ...LIGHT,
+    wall: hex("#cfd3dc"),
+    field: hex("#e3e2e4"),
+    pipe: hex("#d3d3da"),
+    slab: hex("#a99a86"),
+    haze: hex("#fff3e4"),
+    tint: hex("#a4b4cb"),
+  },
 } as const;

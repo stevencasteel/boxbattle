@@ -4,6 +4,7 @@ import type { Room, RoomPlan } from "./room";
 import { bottom } from "./rooms/bottom";
 import { corrugate } from "./rooms/corrugate";
 import { lid } from "./rooms/lid";
+import { SEAM } from "./rooms/seam";
 
 /** The six faces of the box, in the order they lie when it is opened out: which rooms each has, and who is at the end of it. */
 
@@ -24,7 +25,9 @@ export interface Face {
 
 export const FACES: readonly Face[] = [corrugate, lid];
 
-const ROOMS = new Map<string, RoomPlan>([bottom, ...FACES.flatMap((f) => [...f.rooms, f.den])].map((r) => [r.id, r]));
+const ROOMS = new Map<string, RoomPlan>([bottom, ...SEAM, ...FACES.flatMap((f) => [...f.rooms, f.den])].map((r) => [r.id, r]));
+
+export { SEAM };
 
 /** The one with that name. A name nobody knows is somewhere that isn't there any more, and you come in at the bottom. */
 export const roomPlan = (id: string): RoomPlan => ROOMS.get(id) ?? bottom;

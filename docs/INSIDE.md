@@ -77,7 +77,7 @@ You wear two of the faces you have won, one on each side of you. Each is somethi
 
 ### What there is to find
 
-There are two **offcuts** in every face, a corner of card each, a little off the way through and always in sight of it. One comes along behind you, and it is yours once you have stood somewhere with it. The small red square puts them up on his wall at the bottom of the box: six sides, two halves to a side. With all twelve he has a box of his own, and it hasn't got a bottom either. That is the way into the seam.
+There are two **offcuts** in every face, a corner of card each, a little off the way through and always in sight of it. One comes along behind you, and it is yours once you have stood somewhere with it. The small red square puts them up on his wall at the bottom of the box: six sides, two halves to a side. With all twelve he has a box of his own, and it hasn't got a bottom either. That is the way into **the seam**: three climbs between two sheets of the box, up towards the light, with everything in them that is hard. At the top there is somewhere to sit, and he is there already. `rooms/seam.ts`, and `qa:inside -- --face seam`.
 
 The **stack** is a pile of six cards beside him, once you have all six faces. Strike it, and it is dealt.
 
