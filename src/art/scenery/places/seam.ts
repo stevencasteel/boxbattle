@@ -101,8 +101,8 @@ export const seam: Place = {
   },
   deep: blank,
   far(q, c, r) {
+    strings(q, c, r, 4, 330, 670);
     ply(q, mix(c.th.field, c.th.haze, 0.28), mix(c.th.haze, BONE, 0.3), 392, 34, 3);
-    strings(q, c, r, 4, 340, 660);
   },
   mid(q, c) {
     ply(q, mix(c.th.field, c.th.haze, 0.1), mix(c.th.field, c.th.haze, 0.62), 290, 40, 11);
