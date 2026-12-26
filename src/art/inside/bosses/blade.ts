@@ -6,10 +6,9 @@
 
 import { gaze } from "./gaze";
 import { BOARD, CREAM, HOLE, JAPAN, STEEL } from "./materials";
-import { clockwise, through, type Knot } from "./outline";
+import { NOWHERE, clockwise, keptRim, rimOf, through, type Knot } from "./outline";
 import { card, crease, facet, lookFrom, loose, place, plainBack, puppet, puppetOutline, type Piece } from "./puppet";
 import { redEdge, rivet, splayed, streak } from "./trim";
-import { keptPath, tracePoints } from "@/art/king/cutting";
 import { inkOver } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU } from "@/engine/math";
@@ -152,25 +151,23 @@ export function bladePieces(p: BladePose, a: number, time: number, riveted?: Riv
   const at = place(0, 0, a);
   const [c, s] = [Math.cos(a), Math.sin(a)];
   const steelAt = loose(p, at, n, c * 90, s * 60 - 80);
-  const handleAt = loose(p, at, n + 1, -c * 90, -s * 60 - 150);
-  const tieAt = loose(p, at.translate(-33, 5 * up, 0).rotate(8 * up), n + 2, s * 60, -240);
+  const handleAt = loose(p, at, n + 1, -c * 90, -s * 60 - 150, 0.7);
+  const tieAt = loose(p, at.translate(-33, 5 * up, 0).rotate(8 * up), n + 2, s * 60, -240, 3);
   const key = `blade/${p.which}/${up}/`;
-  const steelRim = keptPath(`${key}steel${!!riveted}`, time, (q, seed) => {
-    tracePoints(q, through(k.steel, 0.9, seed + p.which * 5, 12));
-    // Nothing in it. You can see through.
-    if (!riveted) tracePoints(q, clockwise(round(1, -1, 7.5)).reverse());
+  const steelRim = keptRim(`${key}steel${!!riveted}`, time, (seed) => {
+    const steel = through(k.steel, 0.9, seed + p.which * 5, 12);
+    // Nothing in the hole. You can see through.
+    return riveted ? [steel] : [steel, round(1, -1, 7.5)];
   });
-  const shankRim = keptPath(`${key}shank`, time, (q, seed) => tracePoints(q, through(k.shank, 0.8, seed + 3)));
-  const ringRim = keptPath(`${key}ring`, time, (q, seed) => {
+  const shankRim = keptRim(`${key}shank`, time, (seed) => [through(k.shank, 0.8, seed + 3)]);
+  const ringRim = keptRim(`${key}ring`, time, (seed) => {
     const [x, y, w, h, thick, lean] = k.ring;
-    tracePoints(q, oval(x, y, w, h, lean, 1.1, seed));
-    tracePoints(q, oval(x, y, w - thick, h - thick, lean, 0.7, seed + 9).reverse());
+    return [oval(x, y, w, h, lean, 1.1, seed), oval(x, y, w - thick, h - thick, lean, 0.7, seed + 9).reverse()];
   });
   const parts = [shankRim, ringRim];
-  const handleRim = keptPath(`${key}handle`, time, (q) => parts.forEach((r) => q.addPath(r)));
-  const tieRim = keptPath(`${key}tie`, time, (q, seed) => tracePoints(q, through(TIE, 0.6, seed, 5)));
-  const eyeRim = new Path2D();
-  eyeRim.arc(k.eye[0], k.eye[1], k.eye[2] * 1.2, 0, TAU);
+  const handleRim = keptRim(`${key}handle`, time, () => parts.flatMap(({ rings }) => rings));
+  const tieRim = keptRim(`${key}tie`, time, (seed) => [through(TIE, 0.6, seed, 5)]);
+  const eyeRim = rimOf(clockwise(round(k.eye[0], k.eye[1], k.eye[2] * 1.2)));
 
   return {
     all: [
@@ -188,11 +185,11 @@ export function bladePieces(p: BladePose, a: number, time: number, riveted?: Riv
         paint: (ctx, light) => {
           if (back) plainBack(ctx, steelRim, light, [[62, -4 * up, 0.06, 62]], 5);
           else card(ctx, steelRim, STEEL, light, { deep: 5, wear: 0.34, on: () => ground(ctx, k, light, up) });
-          redEdge(ctx, k.edge[0], k.edge[1], { teeth: k.teeth, deep: 8.5, rough: 0.1 }, 4 + p.which, 7);
           if (!riveted) return;
           if (back) splayed(ctx, 0, 0, 10, light);
           else rivet(ctx, 0, 0, 11.5, STEEL, light);
         },
+        red: (ctx) => redEdge(ctx, k.edge[0], k.edge[1], { teeth: k.teeth, deep: 8.5, rough: 0.1 }, 4 + p.which, 7),
       },
       {
         rim: tieRim,
@@ -208,12 +205,12 @@ export function bladePieces(p: BladePose, a: number, time: number, riveted?: Riv
         at: handleAt,
         paint: (ctx) => {
           ctx.fillStyle = css(HOLE);
-          ctx.fill(eyeRim);
+          ctx.fill(eyeRim.path);
         },
       },
     ],
     eye: {
-      rim: new Path2D(),
+      rim: NOWHERE,
       at: handleAt,
       paint: (ctx) => {
         const [x, y, r] = k.eye;
@@ -226,6 +223,7 @@ export function bladePieces(p: BladePose, a: number, time: number, riveted?: Riv
   };
 }
 
+/** A hole: the other way round from everything else. */
 function round(x: number, y: number, r: number): Pt[] {
   return Array.from({ length: 14 }, (_, i): Pt => [x + Math.cos((-i / 14) * TAU) * r, y + Math.sin((-i / 14) * TAU) * r]);
 }
@@ -353,5 +351,5 @@ export function blade(ctx: Ctx, p: BladePose, time: number, th: Theme): void {
 
 /** Only where it would be cut out, for when it is on the other side of the page. */
 export function bladeOutline(ctx: Ctx, p: BladePose, th: Theme): void {
-  puppetOutline(ctx, p, th, bladePieces(p, pointed(p), 0).all, 190 + 500 * p.gone);
+  puppetOutline(ctx, p, th, bladePieces(p, pointed(p), 0).all);
 }

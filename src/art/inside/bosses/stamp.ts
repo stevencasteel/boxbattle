@@ -5,10 +5,10 @@
 
 import { gaze } from "./gaze";
 import { BOARD, BRASS, CREAM, HOLE, JAPAN, WOOD } from "./materials";
-import { clockwise, mirrored, through, type Knot } from "./outline";
+import { NOWHERE, clockwise, keptRim, mirrored, rimOf, through, type Knot, type Rim } from "./outline";
 import { card, crease, facet, lookFrom, loose, place, plainBack, puppet, puppetOutline, type Piece } from "./puppet";
 import { chipped, peephole, rivet, splayed, streak } from "./trim";
-import { keptPath, tracePoints } from "@/art/king/cutting";
+import { tracePoints } from "@/art/king/cutting";
 import { box, cut } from "@/art/paper/edges";
 import { ink, inkOver } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
@@ -110,17 +110,17 @@ function pieces(p: StampPose, time: number): { all: Piece[]; eye: Piece } {
   const back = p.side === "back";
   const down = p.pressed * PRESS - p.wind * 9;
   const kept = (key: string, half: Knot[], amp: number) =>
-    keptPath(`stamp/${key}`, time, (q, seed) => tracePoints(q, through(mirrored(half), amp, seed + key.length, 7)));
+    keptRim(`stamp/${key}`, time, (seed) => [through(mirrored(half), amp, seed + key.length, 7)]);
   const handleRim = kept("handle", HANDLE, 0.9);
   const capRim = kept("cap", CAP, 0.8);
   const tashRim = kept("tash", TASH, 0.5);
-  const handleAt = loose(p, place(0, down), 1, 40, -190);
-  const headAt = loose(p, place(0, down - p.wind * 3), 2, -60, -260);
-  const tashAt = loose(p, place(0, down + p.wind * 2), 3, 110, -170);
+  const handleAt = loose(p, place(0, down), 1, 40, -190, 0.3);
+  const headAt = loose(p, place(0, down - p.wind * 3 - 13 * p.hurt), 2, -60, -260, 0.75);
+  const tashAt = loose(p, place(0, down + p.wind * 2 + 5 * p.hurt), 3, 110, -170, 0.5);
   const blockPts = through(mirrored(BLOCK), 1.1, 5, 8);
   const redPts = rubber(0);
 
-  const block = (rim: Path2D, at: DOMMatrix): Piece => ({
+  const block = (rim: Rim, at: DOMMatrix): Piece => ({
     rim,
     at,
     paint: (ctx, light) => {
@@ -132,12 +132,13 @@ function pieces(p: StampPose, time: number): { all: Piece[]; eye: Piece } {
       card(ctx, rim, WOOD, light, { deep: 7, wear: 0.36, on: () => blockFace(ctx, light) });
     },
   });
-  const red = (rim: Path2D, at: DOMMatrix): Piece => ({ rim, at, paint: (ctx, light) => printer(ctx, rim, light, p.inked) });
-  const whole = (pts: Pt[], way?: number) => {
-    const q = new Path2D();
-    tracePoints(q, way ? split(pts, way) : pts);
-    return q;
-  };
+  const red = (rim: Rim, at: DOMMatrix): Piece => ({
+    rim,
+    at,
+    paint: () => {},
+    red: (ctx, light) => printer(ctx, rim.path, light, p.inked),
+  });
+  const whole = (pts: Pt[], way?: number) => rimOf(way ? split(pts, way) : clockwise([...pts]));
   const body: Piece[] =
     p.gone > 0
       ? [-1, 1].flatMap((way, i) => [
@@ -174,7 +175,7 @@ function pieces(p: StampPose, time: number): { all: Piece[]; eye: Piece } {
       },
     ],
     eye: {
-      rim: new Path2D(),
+      rim: NOWHERE,
       at: handleAt,
       paint: (ctx, light) => {
         // Under the cap and over the moustache.
@@ -522,5 +523,5 @@ export function stamp(ctx: Ctx, p: StampPose, time: number, th: Theme): void {
 
 /** Only where he would be cut out, for when he is on the other side of the page. */
 export function stampOutline(ctx: Ctx, p: StampPose, th: Theme): void {
-  puppetOutline(ctx, p, th, pieces(p, 0).all, 250 + 500 * p.gone);
+  puppetOutline(ctx, p, th, pieces(p, 0).all);
 }

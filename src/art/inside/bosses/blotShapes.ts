@@ -5,58 +5,90 @@
 
 import { mirrored, through, type Knot } from "./outline";
 import type { Pt } from "@/art/paper/pen";
+import { turnTo } from "@/engine/math";
 import type { BlotShape } from "@/game/inside/bosses/poses";
 
 /** Where the paper shows through: its middle, how far it goes each way, how it leans, and how square it is, 0 to 1. */
 export type Gap = readonly [x: number, y: number, w: number, h: number, lean: number, square: number];
-/** A red point: the middle of the foot of it, which way it goes, how long it is, and how wide. */
-export type Spine = readonly [x: number, y: number, a: number, long: number, wide: number];
+/** A red point, as it is drawn: the middle of the foot of it, which way it goes, how long it is, and how wide. */
+type Spine = readonly [x: number, y: number, a: number, long: number, wide: number];
+/**
+ * And as it is kept: how far round the outline it stands, how far it leans from straight out, how long it is, and how wide.
+ * That way it is always on the edge of the ink, whatever the ink is doing.
+ */
+export type Thorn = readonly [at: number, lean: number, long: number, wide: number];
 
 export interface Print {
   half: readonly Pt[];
   /** The first is the eye. */
   gaps: readonly Gap[];
-  spines: readonly Spine[];
+  thorns: readonly Thorn[];
+  /** Where along the edge the wet of it catches the light: from here to there. */
+  shine: readonly [number, number];
 }
 
 interface Drawing {
   knots: Knot[];
   gaps: Gap[];
   spines: Spine[];
+  shine: readonly [Pt, Pt];
 }
 
 const GAPS = 5;
-const SPINES = 6;
 /** How many points there are to a half. */
 export const ROUND = 168;
 
 const DRAWINGS: Record<BlotShape, Drawing> = {
   drop: {
     knots: [
-      [0, -122, 1],
-      [7, -98],
-      [24, -62],
-      [52, -20],
-      [78, 26],
-      [80, 64],
-      [56, 94],
-      [26, 106],
-      [0, 108],
+      [0, -132, 1],
+      [6, -104],
+      [15, -78],
+      [30, -54],
+      [52, -50],
+      [80, -64],
+      [100, -72],
+      [112, -62],
+      [104, -48],
+      [80, -36],
+      [64, -16],
+      [70, 2],
+      [98, 8],
+      [122, 18],
+      [124, 34],
+      [106, 40],
+      [82, 32],
+      [68, 44],
+      [70, 62],
+      [86, 80],
+      [90, 98],
+      [76, 104],
+      [62, 90],
+      [46, 74],
+      [34, 82],
+      [32, 104],
+      [24, 118],
+      [15, 106],
+      [10, 108],
+      [7, 126],
+      [0, 136],
     ],
     gaps: [
-      [28, 24, 13, 17, 0.1, 0],
-      [58, 50, 4, 17, -0.25, 0],
-      [12, 78, 3, 7, 0.9, 0],
-      [8, -52, 2, 12, 0.2, 0],
-      [0, 62, 0, 0, 0, 0],
+      [27, 2, 14, 18, 0.1, 0],
+      [50, 34, 3.4, 12, -0.5, 0],
+      [16, 46, 3, 8, 0.5, 0],
+      [9, -52, 1.8, 13, 0.16, 0],
+      [0, 74, 2.6, 10, 0, 0],
     ],
     spines: [
-      [80, 44, 0, 14, 16],
-      [70, 82, 0.75, 16, 16],
-      [44, 100, 1.2, 17, 16],
-      [14, 107, 1.5, 19, 15],
-      [70, 82, 0.75, 0, 0],
-      [80, 44, 0, 0, 0],
+      [110, -66, -0.35, 19, 15],
+      [124, 26, 0.1, 20, 16],
+      [86, 100, 0.95, 20, 15],
+      [24, 117, 1.5, 19, 13],
+    ],
+    shine: [
+      [9, -96],
+      [28, -56],
     ],
   },
   moth: {
@@ -99,12 +131,14 @@ const DRAWINGS: Record<BlotShape, Drawing> = {
       [0, 4, 4, 12, 0, 0],
     ],
     spines: [
-      [131, -92, -0.55, 24, 15],
-      [126, -62, 0.15, 19, 14],
-      [115, -36, 0.35, 17, 14],
-      [101, -10, 0.7, 15, 13],
-      [104, 52, 0.25, 16, 14],
-      [84, 100, 1.35, 23, 13],
+      [133, -96, -0.5, 25, 16],
+      [119, -44, 0.3, 21, 16],
+      [105, 50, 0.2, 21, 16],
+      [83, 104, 1.35, 25, 15],
+    ],
+    shine: [
+      [64, -77],
+      [116, -101],
     ],
   },
   stag: {
@@ -156,8 +190,10 @@ const DRAWINGS: Record<BlotShape, Drawing> = {
       [58, -107, -1.55, 24, 13],
       [100, -88, -1.45, 24, 13],
       [125, -50, -0.75, 24, 13],
-      [60, -40, 1.2, 0, 0],
-      [15, 100, 1.2, 0, 0],
+    ],
+    shine: [
+      [38, 16],
+      [21, 66],
     ],
   },
   skull: {
@@ -190,8 +226,10 @@ const DRAWINGS: Record<BlotShape, Drawing> = {
       [23, 95, 1.57, 25, 14],
       [38, 97, 1.5, 21, 13],
       [52, 95, 1.35, 16, 12],
-      [106, -56, -0.4, 0, 0],
-      [104, 0, 0.3, 0, 0],
+    ],
+    shine: [
+      [26, -111],
+      [100, -68],
     ],
   },
   dogs: {
@@ -241,40 +279,46 @@ const DRAWINGS: Record<BlotShape, Drawing> = {
       [0, 14, 4, 15, 0, 0],
     ],
     spines: [
-      [129, -53, 1.65, 17, 11],
+      [129, -53, 1.65, 19, 12],
       [115, -52, 1.8, 14, 10],
       [119, -23, -1.75, 14, 10],
       [105, -31, -1.6, 11, 9],
       [118, 104, 0.35, 14, 11],
       [55, 104, 0.35, 12, 10],
     ],
+    shine: [
+      [91, 8],
+      [101, 72],
+    ],
   },
+  // The square, and the two marks. There is only one person that could be.
   you: {
     knots: [
-      [0, -90],
-      [44, -91],
-      [90, -92, 1],
-      [92, -46],
-      [89, 0],
-      [92, 44],
-      [90, 90, 1],
-      [46, 92],
-      [0, 89],
+      [0, -92],
+      [44, -93],
+      [92, -92, 1],
+      [94, -46],
+      [91, 0],
+      [94, 46],
+      [92, 92, 1],
+      [46, 94],
+      [0, 91],
     ],
     gaps: [
-      [29, -12, 11, 27, 0, 1],
-      [70, -66, 2, 14, -0.78, 0],
-      [60, 60, 3, 22, 0.78, 0],
-      [74, 74, 2, 10, 0.78, 0],
+      [24, -8, 9, 25, 0, 1],
+      [72, -60, 0, 0, -0.78, 0],
+      [60, 60, 0, 0, 0.78, 0],
+      [74, 74, 0, 0, 0.78, 0],
       [0, 60, 0, 0, 0, 0],
     ],
     spines: [
-      [91, -72, 0, 17, 19],
-      [91, -44, 0, 17, 19],
-      [90, -14, 0, 17, 19],
-      [90, 15, 0, 17, 19],
-      [91, 44, 0, 17, 19],
-      [91, 72, 0, 17, 19],
+      [92, -56, 0, 23, 24],
+      [91, 0, 0, 23, 24],
+      [92, 56, 0, 23, 24],
+    ],
+    shine: [
+      [22, -92],
+      [78, -92],
     ],
   },
 };
@@ -305,11 +349,57 @@ function build(d: Drawing): Print {
     const [[x, y], [z, w]] = [right[at], right[at + 1]];
     return [x + (z - x) * u, y + (w - y) * u];
   });
-  if (d.gaps.length !== GAPS || d.spines.length !== SPINES) throw new Error("A blot has lost some ink.");
-  return { half, gaps: d.gaps, spines: d.spines };
+  if (d.gaps.length !== GAPS) throw new Error("A blot has lost some ink.");
+  const near = ([x, y]: Pt) => half.reduce((best, q, i) => (off(q, x, y) < off(half[best], x, y) ? i : best), 0);
+  return {
+    half,
+    gaps: d.gaps,
+    thorns: d.spines
+      .map(([x, y, a, l, wide]): Thorn => {
+        const i = near([x, y]);
+        const [nx, ny] = outwards(half, i);
+        return [i, Math.max(-LEAN, Math.min(LEAN, turnTo(Math.atan2(ny, nx), a))), l, wide];
+      })
+      .sort((p, q) => p[0] - q[0]),
+    shine: [near(d.shine[0]), near(d.shine[1])],
+  };
+}
+
+/** How far a point may lean from straight out of the ink. */
+const LEAN = 0.6;
+const off = ([u, v]: Pt, x: number, y: number) => Math.hypot(u - x, v - y);
+
+/** Straight out of the ink, at this place on the edge of it. */
+export function outwards(pts: readonly Pt[], i: number, over = 4): Pt {
+  const at = Math.round(i);
+  const [[ax, ay], [bx, by]] = [pts[Math.max(0, at - over)], pts[Math.min(pts.length - 1, at + over)]];
+  const d = Math.hypot(bx - ax, by - ay) || 1;
+  return [(by - ay) / d, (ax - bx) / d];
 }
 
 const between = <T extends readonly number[]>(a: T, b: T, t: number): T => a.map((v, i) => v + (b[i] - v) * t) as unknown as T;
+
+/** Which of these becomes which of those, in the order that they stand in, so that none ever has to pass another. */
+function pairs(a: readonly Thorn[], b: readonly Thorn[]): [Thorn, Thorn][] {
+  const none = ([at, lean]: Thorn): Thorn => [at, lean, 0, 0];
+  if (!a.length) return b.map((q) => [none(q), q]);
+  if (!b.length) return a.map((q) => [q, none(q)]);
+  const [[p, ...ps], [q, ...qs]] = [a, b];
+  // One that has nothing to turn into goes back in where it stands, and a new one comes out where it will stand.
+  const ways: [Thorn, Thorn][][] = [[[p, q], ...pairs(ps, qs)]];
+  if (a.length > b.length) ways.push([[p, none(p)], ...pairs(ps, b)]);
+  if (b.length > a.length) ways.push([[none(q), q], ...pairs(a, qs)]);
+  const far = (w: [Thorn, Thorn][]) => w.reduce((sum, [u, v]) => sum + Math.abs(u[0] - v[0]), 0);
+  return ways.reduce((best, w) => (far(w) < far(best) ? w : best));
+}
+
+const paired = new Map<string, [Thorn, Thorn][]>();
+function pairsOf(from: BlotShape, to: BlotShape): [Thorn, Thorn][] {
+  const key = `${from}/${to}`;
+  let p = paired.get(key);
+  if (!p) paired.set(key, (p = pairs(printOf(from).thorns, printOf(to).thorns)));
+  return p;
+}
 
 /** On the way from one to another. Ink runs: the top goes first, and the bottom has to catch up. */
 export function running(from: BlotShape, to: BlotShape, t: number): Print {
@@ -323,12 +413,7 @@ export function running(from: BlotShape, to: BlotShape, t: number): Print {
   return {
     half: a.half.map((p, i) => between(p, b.half[i], ease(i / (ROUND - 1)))),
     gaps: a.gaps.map((p, i) => between(p, b.gaps[i], ease(0.3 + i * 0.1))),
-    // Points draw in before they come out again somewhere else.
-    spines: a.spines.map((p, i) => {
-      const u = ease(i / SPINES);
-      const [x, y, q, long, wide] = between(p, b.spines[i], u);
-      const drawn = 1 - Math.sin(u * Math.PI) * 0.85;
-      return [x, y, q, long * drawn, wide * drawn] as const;
-    }),
+    thorns: pairsOf(from, to).map(([p, q]) => between(p, q, ease((p[0] + q[0]) / 2 / ROUND))),
+    shine: between(a.shine, b.shine, ease(0.3)),
   };
 }

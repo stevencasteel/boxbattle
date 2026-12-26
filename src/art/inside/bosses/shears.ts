@@ -17,7 +17,7 @@ function pair({ blades, joined }: ShearsPose, time: number) {
   const a = pointed(first);
   const half = joined! / 2;
   const under = bladePieces(
-    { ...second, face: first.face, tilt: first.tilt, gone: first.gone, side: first.side },
+    { ...second, face: first.face, tilt: first.tilt, gone: first.gone, hurt: first.hurt, side: first.side },
     a + half,
     time,
     { flip: true },
@@ -43,5 +43,5 @@ export function shearsOutline(ctx: Ctx, s: ShearsPose, th: Theme): void {
     return;
   }
   const { first, all } = pair(s, 0);
-  puppetOutline(ctx, first, th, all, 190 + 500 * first.gone);
+  puppetOutline(ctx, first, th, all);
 }

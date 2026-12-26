@@ -49,7 +49,7 @@ export class Hand extends Boss<HandsPose> {
       [this.two, 760],
     ] as const) {
       Object.assign(h, { x, y: 250, grip: "open", sharp: false, lift: 1, liftTo: 1, home: { x: 500, y: 250 }, here: true });
-      Object.assign(h.pose, { tilt: DOWN, side: "front", gone: 0, hurt: 0, wind: 0, palm: 0 });
+      Object.assign(h.pose, { tilt: DOWN, side: "front", gone: 0, hurt: 0, wind: 0, palm: 0, sharp: 0 });
     }
     this.two.here = false;
     this.pose.two = null;

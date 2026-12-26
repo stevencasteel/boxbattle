@@ -99,6 +99,8 @@ export interface HandPose extends Figure {
   spread: number;
   /** You are looking at the palm of it, not the back: 0 to 1. */
   palm: number;
+  /** How far the red is out, on the ends of the fingers and on the knuckles of a fist: 0 to 1, and 1 if you don't say. At 0 it is only a hand, and you can stand on it. */
+  sharp?: number;
   /** How far up off the page it is: 0 is flat on it. */
   lift: number;
 }

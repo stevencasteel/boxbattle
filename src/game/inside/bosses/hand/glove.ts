@@ -44,7 +44,7 @@ export class Glove {
     public x: number,
     public y: number
   ) {
-    this.pose = { ...FIGURE, which, fingers: [0, 0, 0, 0, 0], spread: 0.6, palm: 0, lift: 1, tilt: DOWN, x, y };
+    this.pose = { ...FIGURE, which, fingers: [0, 0, 0, 0, 0], spread: 0.6, palm: 0, lift: 1, sharp: 0, tilt: DOWN, x, y };
   }
 
   get side(): Where {
@@ -109,6 +109,7 @@ export class Glove {
     pose.sx += (1 - pose.sx) * k * 0.6;
     pose.sy += (1 - pose.sy) * k * 0.6;
     pose.lift = this.lift;
+    pose.sharp = (pose.sharp ?? 0) + ((this.sharp || pose.wind ? 1 : 0) - (pose.sharp ?? 0)) * k;
     [pose.x, pose.y] = [this.x, this.y];
   }
 

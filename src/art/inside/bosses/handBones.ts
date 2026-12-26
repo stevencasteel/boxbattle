@@ -14,8 +14,8 @@ export interface Joint {
   /** Half as thick as it is there. */
   r: number;
 }
-/** From the knuckle to the tip. */
-export type Finger = readonly [Joint, Joint, Joint, Joint];
+/** From the knuckle to the tip; and then the end of the red, which has no thickness. */
+export type Finger = readonly [Joint, Joint, Joint, Joint, Joint];
 
 /** Seen a little from above, so that a finger that points away from you is still a finger. */
 const PITCH = 0.42;
@@ -32,8 +32,10 @@ const FINGERS = [
 const THUMB = { at: [-78, 44], long: [66, 62, 46], thick: [40, 33, 28, 22] } as const;
 /** How far each joint goes in a fist. */
 const FOLD = [1.42, 1.78, 1.05];
-/** The wrist. */
-const WRIST = 112;
+/** How far the red stands out from the end of a finger. */
+export const NAIL = 34;
+/** Where each of the four knuckles is. */
+export const KNUCKLES = FINGERS.map(({ at }) => at);
 
 const along = ([x, y, z]: V3, [u, v, w]: V3, k: number): V3 => [x + u * k, y + v * k, z + w * k];
 export const minus = ([x, y, z]: V3, [u, v, w]: V3): V3 => [x - u, y - v, z - w];
@@ -80,7 +82,7 @@ export function pinching(p: HandPose): number {
   return inside(t, 0.22, 0.92) * inside(i, 0.25, 0.97);
 }
 
-function thumbOf(p: HandPose, tip: V3): V3[] {
+function thumbOf(p: HandPose, first: readonly V3[]): V3[] {
   const c = clamp(p.fingers[0]);
   const base: V3 = [THUMB.at[0], THUMB.at[1], -8 - 34 * c];
   // Out to the side, or in along the hand, or right across the front of the others.
@@ -95,18 +97,28 @@ function thumbOf(p: HandPose, tip: V3): V3[] {
   }
   const k = pinching(p);
   if (k <= 0) return free;
-  // Reaching for the end of the first finger: bent outwards, as far as it needs to be.
-  const goal = along(tip, [0, 0, -1], 20);
-  const to = minus(goal, base);
+  // Reaching for the first finger, until the point on the end of each of them is touching the other's.
+  const [bent, tip] = [first[2], first[3]];
+  // Wound right up to flick, it is only held behind the thumb.
+  const red = NAIL * (p.sharp ?? 1) * clamp((0.86 - p.fingers[1]) / 0.2);
+  const meet = along(tip, unit(minus(tip, bent)), FINGERS[0].thick[3] + red);
   const [a, b] = [THUMB.long[0], THUMB.long[1] + THUMB.long[2]];
-  const d = Math.min(size(to), (a + b) * 0.985);
-  const way = unit(to);
-  const side = unit([-1 - way[0] * -way[0], way[0] * way[1], way[0] * way[2]]);
-  const u = (d * d + a * a - b * b) / (2 * d);
-  const h = Math.sqrt(Math.max(0, a * a - u * u));
-  const knee = along(along(base, way, u), side, h);
-  const end = along(base, way, d);
-  const last = unit(minus(end, knee));
+  let last = unit(minus(meet, base));
+  let knee = base;
+  let end = base;
+  // Which way it is pointing depends on where it has got to, and the other way about.
+  for (let n = 0; n < 3; n++) {
+    const to = minus(along(meet, last, -(THUMB.thick[3] + red)), base);
+    const d = Math.min(size(to), (a + b) * 0.985);
+    const way = unit(to);
+    // Bent outwards, as far as it needs to be.
+    const side = unit([-1 + way[0] * way[0], way[0] * way[1], way[0] * way[2]]);
+    const u = (d * d + a * a - b * b) / (2 * d);
+    const h = Math.sqrt(Math.max(0, a * a - u * u));
+    knee = along(along(base, way, u), side, h);
+    end = along(base, way, d);
+    last = unit(minus(end, knee));
+  }
   const held = [base, knee, along(knee, last, THUMB.long[1]), end];
   return free.map((q, i): V3 => [lerp(q[0], held[i][0], k), lerp(q[1], held[i][1], k), lerp(q[2], held[i][2], k)]);
 }
@@ -114,15 +126,14 @@ function thumbOf(p: HandPose, tip: V3): V3[] {
 /** All five, thumb first, as they are seen. */
 export function bones(p: HandPose): Finger[] {
   const four = FINGERS.map((_, i) => fingerOf(p, i));
-  const all = [thumbOf(p, four[0][3]), ...four];
+  const all = [thumbOf(p, four[0]), ...four];
   return all.map((pts, i) => {
     const thick = i ? FINGERS[i - 1].thick : THUMB.thick;
-    return pts.map((q, j): Joint => {
+    const out = unit(minus(pts[3], pts[2]));
+    const sharp = clamp(p.sharp ?? 1);
+    return [...pts, along(pts[3], out, (thick[3] + NAIL) * sharp)].map((q, j): Joint => {
       const at = seen(p, q);
-      return { at, r: thick[j] * (1 + at[2] * NEAR) };
+      return { at, r: (thick[j] ?? 0) * (1 + at[2] * NEAR) };
     }) as unknown as Finger;
   });
 }
-
-/** Where the wrist is. */
-export const wrist = (p: HandPose): V3 => seen(p, [0, WRIST, 0]);

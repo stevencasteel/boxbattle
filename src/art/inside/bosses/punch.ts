@@ -1,17 +1,19 @@
 /**
- * PUNCH, from the side: a heavy foot with a window in it, a jaw on a hinge at the back, a lever on top of that, and a round
- * tooth. The jaw is his mouth, the lever is his brow, and what he has eaten shows in the window.
+ * PUNCH, from the side: a heavy foot with a window in it, a great jaw on a hinge at the back, a tooth in that as thick as an
+ * arm, and on top of them a short lever, with a pad for the heel of a hand. He is nearly all mouth. His eye is by the hinge,
+ * where he has to look along the whole of himself to see out, and what he has eaten shows in the window.
  */
 
 import { gaze } from "./gaze";
 import { BOARD, ENAMEL, HOLE, IRON, STEEL } from "./materials";
-import { through, type Knot } from "./outline";
+import { NOWHERE, clockwise, keptRim, rimOf, through, type Knot } from "./outline";
 import { card, crease, facet, lookFrom, loose, place, plainBack, puppet, puppetOutline, type Piece } from "./puppet";
 import { chipped, peephole, redEdge, rivet, splayed, streak } from "./trim";
-import { keptPath, tracePoints } from "@/art/king/cutting";
+import { fillPoints, tracePoints } from "@/art/king/cutting";
 import { box, cut } from "@/art/paper/edges";
 import { ink, inkOver } from "@/art/paper/ink";
 import { type Ctx, type Pt } from "@/art/paper/pen";
+import { lerp } from "@/engine/math";
 import { hash } from "@/engine/noise";
 import type { PunchPose } from "@/game/inside/bosses/poses";
 import { BLOOD, BONE, INK, css, mix, type Theme } from "@/game/palette";
@@ -19,10 +21,10 @@ import { BLOOD, BONE, INK, css, mix, type Theme } from "@/game/palette";
 /** Where he is hinged, and how far that opens; and how much farther the lever goes. */
 const HINGE: Pt = [-54, 6];
 const WIDE = 0.78;
-const LIFT = 0.2;
+const LIFT = 0.06;
 /** Where the tooth is, along the jaw, and half as wide as it is. */
-const TOOTH = 96;
-const BORE = 18;
+const TOOTH = 98;
+const BORE = 23;
 
 const FOOT: Knot[] = [
   [-84, 92, 1],
@@ -37,69 +39,78 @@ const FOOT: Knot[] = [
   [90, 92, 1],
 ];
 const JAW: Knot[] = [
-  [-24, 10],
-  [-26, -26],
-  [4, -52],
-  [52, -58],
-  [104, -46],
-  [138, -18],
-  [142, 10],
-  [132, 24, 1],
-  [96, 18],
-  [48, 24],
-  [12, 28],
+  [-26, 14],
+  [-30, -14],
+  [-10, -40],
+  [36, -50],
+  [96, -52],
+  [142, -42],
+  [160, -14],
+  [160, 12],
+  [150, 30, 1],
+  [122, 23],
+  [96, 20],
+  [48, 25],
+  [12, 31],
 ];
 const LEVER: Knot[] = [
-  [-30, -10],
-  [-36, -44],
-  [-20, -78],
-  [10, -102],
-  [36, -122],
-  [66, -122],
-  [88, -106],
-  [126, -101],
-  [152, -98],
-  [165, -82],
-  [156, -65],
-  [126, -62],
-  [92, -66],
-  [54, -72],
-  [16, -54],
-  [0, -14],
+  [-28, -4],
+  [-37, -34],
+  [-35, -68],
+  [-17, -90],
+  [10, -95],
+  [32, -93, 1],
+  [96, -94],
+  [118, -100],
+  [130, -88],
+  [124, -72],
+  [106, -66],
+  [84, -62],
+  [40, -57, 1],
+  [20, -44],
+  [2, -8],
 ];
-const EYE: Pt = [50, -95];
+const EYE: Pt = [-1, -62];
+/** Over it, a bar of iron, which he can only hold one way. */
+const BROW: Pt[] = [
+  [-31, -72],
+  [-27, -83],
+  [22, -106],
+  [29, -97],
+  [25, -88],
+  [-22, -68],
+];
 
 const kept = (key: string, time: number, knots: Knot[], amp: number) =>
-  keptPath(`punch/${key}`, time, (p, seed) => tracePoints(p, through(knots, amp, seed + key.length)));
+  keptRim(`punch/${key}`, time, (seed) => [through(knots, amp, seed + key.length)]);
 
 function pieces(p: PunchPose, time: number): { all: Piece[]; eye: Piece } {
   const back = p.side === "back";
-  const jaw = loose(p, place(...HINGE, -p.jaw * WIDE), 1, 60, -120);
-  const lever = loose(p, place(...HINGE, -p.jaw * (WIDE + LIFT) - p.wind * 0.07), 2, -90, -190);
+  const jaw = loose(p, place(...HINGE, -p.jaw * WIDE), 1, 60, -120, 0.4);
+  const lift = -p.jaw * WIDE - 0.05 - (p.jaw * LIFT + p.wind * 0.1);
+  const lever = loose(p, place(...HINGE, lift), 2, -90, -190, 0.9);
   const foot = loose(p, new DOMMatrix(), 0, -30, -40);
-  const tooth = loose(p, place(...HINGE, -p.jaw * WIDE), 3, 150, -60);
+  const tooth = loose(p, place(...HINGE, -p.jaw * WIDE), 3, 150, -60, 0.4);
   const spring = loose(p, place(...HINGE, -p.jaw * WIDE), 4, 30, -260);
 
   const footRim = kept("foot", time, FOOT, 1.4);
   const jawRim = kept("jaw", time, JAW, 1.5);
   const leverRim = kept("lever", time, LEVER, 1.4);
-  const toothRim = new Path2D();
-  tracePoints(toothRim, [
+  const toothRim = rimOf([
     [TOOTH - BORE, 0],
     [TOOTH + BORE, 0],
-    [TOOTH + BORE + 1, 46],
-    [TOOTH + BORE - 5, 62],
-    [TOOTH - BORE + 5, 62],
-    [TOOTH - BORE - 1, 46],
+    [TOOTH + BORE + 1, 50],
+    [TOOTH + BORE - 5, 72],
+    [TOOTH - BORE + 5, 72],
+    [TOOTH - BORE - 1, 50],
   ]);
-  const springRim = new Path2D();
-  const long = 26 + 26 * (p.jaw * LIFT + p.wind * 0.07) * 4;
-  springRim.rect(106, -44 - long, 22, long + 2);
+  const springRim = rimOf(clockwise(box(62, -76 - 60 * (p.jaw * LIFT + p.wind * 0.1), 22, 40)));
+  const browRim = rimOf(clockwise([...BROW]));
 
   return {
     all: [
-      { rim: springRim, at: spring, paint: (ctx) => coil(ctx, 117, -44, -46 - long) },
-      { rim: toothRim, at: tooth, paint: (ctx, light) => bite(ctx, light) },
+      { rim: springRim, at: spring, paint: (ctx) => coil(ctx, 73, -44, -68 - 60 * (p.jaw * LIFT + p.wind * 0.1)) },
+      { rim: toothRim, at: tooth, paint: tube, red: teeth },
       {
         rim: footRim,
         at: foot,
@@ -146,12 +157,17 @@ function pieces(p: PunchPose, time: number): { all: Piece[]; eye: Piece } {
       },
     ],
     eye: {
-      rim: new Path2D(),
+      rim: NOWHERE,
       at: lever,
       paint: (ctx, light) => {
-        const look = lookFrom(p, -p.jaw * (WIDE + LIFT));
-        if (back) peephole(ctx, ...EYE, 21, light, 4);
-        gaze(ctx, p, ...EYE, back ? 12 : 17, look, { skin: back ? BOARD : ENAMEL, lid: 0.24, slant: -0.42, pupil: 0.46 });
+        const look = lookFrom(p, lift);
+        if (back) peephole(ctx, ...EYE, 23, light, 4);
+        gaze(ctx, p, ...EYE, back ? 13 : 20, look, { skin: back ? BOARD : ENAMEL, lid: 0.14, slant: -0.4, pupil: 0.42 });
+        // Up in the middle, and it goes up farther the less he likes it.
+        const s = back ? BOARD : IRON;
+        ctx.translate(-2, -8 * p.wind - 9 * p.hurt);
+        ctx.rotate(-0.12 * (p.wind + p.hurt));
+        card(ctx, browRim, s, light, { deep: 4, wear: 0.3, glint: 0.9, bevel: 1.8 });
       },
     },
   };
@@ -174,36 +190,31 @@ function coil(ctx: Ctx, x: number, from: number, to: number): void {
   }
 }
 
-/** A steel tube, sharp all round the end of it. */
-function bite(ctx: Ctx, light: Pt): void {
-  const [l, r] = [TOOTH - BORE, TOOTH + BORE];
+/** A steel tube. */
+function tube(ctx: Ctx, light: Pt): void {
+  const l = TOOTH - BORE;
   ctx.beginPath();
-  cut(ctx, box(l, 0, BORE * 2, 48), 0.6, 3);
+  cut(ctx, box(l, 0, BORE * 2, 54), 0.6, 3);
   ink(ctx, STEEL.base, 0.3);
-  const strips = [0, 0.18, 0.4, 0.72, 1];
+  const strips = [0, 0.16, 0.38, 0.7, 1];
   strips.slice(1).forEach((b, i) => {
     const a = strips[i];
-    const lean = Math.PI - ((a + b) / 2) * Math.PI;
-    facet(
-      ctx,
-      [
-        [l + (r - l) * a, 0],
-        [l + (r - l) * b, 0],
-        [l + (r - l) * b, 48],
-        [l + (r - l) * a, 48],
-      ],
-      STEEL,
-      -lean,
-      light,
-      0.9
-    );
+    const at = (u: number, y: number): Pt => [lerp(l, l + BORE * 2, u), y];
+    facet(ctx, [at(a, 0), at(b, 0), at(b, 54), at(a, 54)], STEEL, -Math.PI + ((a + b) / 2) * Math.PI, light, 0.9);
   });
-  // You can see a little way up inside it.
+  // In the shade of the jaw it comes out of.
+  ctx.fillStyle = css(INK, 0.35);
+  ctx.fillRect(l, 18, BORE * 2, 9);
+}
+
+/** Sharp all round the end of it. You can see a little way up inside. */
+function teeth(ctx: Ctx): void {
+  const [l, r] = [TOOTH - BORE, TOOTH + BORE];
   ctx.beginPath();
-  ctx.ellipse(TOOTH, 48, BORE, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(TOOTH, 53, BORE, 7, 0, 0, Math.PI * 2);
   ctx.fillStyle = css(mix(BLOOD, HOLE, 0.45));
   ctx.fill();
-  redEdge(ctx, [r + 1.5, 46], [l - 1.5, 46], { teeth: 4, deep: 17, rough: 0.09 }, 5, 7);
+  redEdge(ctx, [r + 1.5, 51], [l - 1.5, 51], { teeth: 4, deep: 23, rough: 0.09 }, 5, 9);
 }
 
 function footFace(ctx: Ctx, light: Pt, fed: number): void {
@@ -291,48 +302,100 @@ function tray(ctx: Ctx, light: Pt, fed: number): void {
 }
 
 function jawFace(ctx: Ctx, light: Pt): void {
-  // His cheek, and the shade under it.
+  // The top of his snout, the side of it, and the shade under his cheek.
   facet(
     ctx,
     [
-      [-40, 8],
-      [20, -8],
-      [112, -14],
-      [150, 0],
-      [150, 40],
+      [-40, -70],
+      [150, -70],
+      [138, -30],
+      [30, -30],
+      [-8, -16],
+      [-40, -4],
+    ],
+    ENAMEL,
+    -Math.PI / 2,
+    light,
+    0.55
+  );
+  facet(
+    ctx,
+    [
+      [-40, 12],
+      [20, -2],
+      [132, -4],
+      [170, 6],
+      [170, 40],
       [-40, 40],
     ],
     ENAMEL,
     Math.PI / 2 - 0.2,
     light,
-    0.62,
+    0.66,
     0.3
   );
   facet(
     ctx,
     [
-      [112, -14],
-      [104, -60],
-      [160, -40],
-      [160, 0],
+      [138, -30],
+      [150, -70],
+      [180, -40],
+      [180, 40],
+      [140, 40],
+      [132, -4],
     ],
     ENAMEL,
-    -0.1,
+    0.1,
     light,
-    0.5
+    0.55,
+    0.25
   );
   // A bare steel lip.
+  fillLip(ctx, light);
+  streak(
+    ctx,
+    [
+      [0, -28],
+      [34, -39],
+      [70, -42],
+      [104, -42],
+    ],
+    7,
+    0.75
+  );
+  streak(
+    ctx,
+    [
+      [114, -41],
+      [124, -38],
+      [130, -35],
+    ],
+    6,
+    0.7
+  );
+  chipped(ctx, IRON, light, [
+    [148, -10, 7],
+    [22, 10, 5],
+    [84, -8, 3.6],
+    [-14, -20, 4],
+    [58, 4, 3],
+  ]);
+  // Two bolts, where the tooth is held.
+  for (const x of [TOOTH - 14, TOOTH + 14]) rivet(ctx, x, -16, 5, STEEL, light);
+}
+
+function fillLip(ctx: Ctx, light: Pt): void {
   ctx.beginPath();
   tracePoints(
     ctx,
     through(
       [
-        [150, 12],
-        [96, 8],
+        [170, 14],
+        [96, 9],
         [48, 14],
-        [6, 18],
-        [6, 40, 1],
-        [150, 40, 1],
+        [6, 20],
+        [6, 44, 1],
+        [170, 44, 1],
       ],
       0.6,
       2
@@ -343,57 +406,30 @@ function jawFace(ctx: Ctx, light: Pt): void {
   crease(
     ctx,
     [
-      [6, 18],
+      [6, 20],
       [48, 14],
-      [96, 8],
-      [150, 12],
+      [96, 9],
+      [170, 14],
     ],
     light,
     0.5
   );
-  streak(
-    ctx,
-    [
-      [2, -38],
-      [30, -47],
-      [62, -49],
-      [92, -44],
-    ],
-    7,
-    0.75
-  );
-  streak(
-    ctx,
-    [
-      [100, -41],
-      [110, -36],
-      [116, -31],
-    ],
-    6,
-    0.7
-  );
-  chipped(ctx, IRON, light, [
-    [136, -10, 7],
-    [22, 6, 5],
-    [84, -4, 3.6],
-    [-14, -34, 4],
-    [70, 9, 3],
-  ]);
 }
 
 function leverFace(ctx: Ctx, light: Pt): void {
+  // Down the side of his head and along under the pad, away from the light.
   facet(
     ctx,
     [
-      [-50, 0],
-      [-20, -46],
-      [24, -80],
-      [92, -80],
-      [140, -68],
-      [190, -76],
-      [190, -40],
-      [40, -40],
-      [10, 0],
+      [-50, 10],
+      [-12, -34],
+      [24, -46],
+      [36, -71],
+      [104, -73],
+      [140, -72],
+      [140, -40],
+      [20, -20],
+      [10, 10],
     ],
     ENAMEL,
     Math.PI / 2 - 0.3,
@@ -401,39 +437,45 @@ function leverFace(ctx: Ctx, light: Pt): void {
     0.62,
     0.3
   );
+  // Where a hand goes, and has gone for years: worn down to the iron, and rolled over at the end.
+  fillPoints(
+    ctx,
+    [
+      [38, -110],
+      [102, -110],
+      [98, -86],
+      [70, -84],
+      [42, -85],
+    ],
+    css(IRON.base)
+  );
+  inkOver(ctx, "gleam", 0.45);
+  crease(
+    ctx,
+    [
+      [100, -92],
+      [103, -78],
+      [116, -76],
+      [120, -87],
+      [111, -90],
+    ],
+    light,
+    0.6,
+    2
+  );
   streak(
     ctx,
     [
-      [-28, -46],
-      [-14, -72],
-      [10, -90],
+      [-30, -40],
+      [-30, -60],
+      [-20, -78],
     ],
-    7,
+    6,
     0.75
   );
-  // Where a thumb goes, and has gone for years.
-  ctx.beginPath();
-  tracePoints(
-    ctx,
-    through(
-      [
-        [106, -96],
-        [130, -96],
-        [152, -92],
-        [156, -84],
-        [138, -84],
-        [112, -88],
-      ],
-      0.8,
-      4
-    )
-  );
-  ink(ctx, IRON.base, 0.45);
   chipped(ctx, IRON, light, [
-    [92, -72, 4.5],
-    [158, -72, 5],
+    [52, -66, 4],
     [-28, -20, 4.5],
-    [28, -112, 4],
   ]);
 }
 
@@ -444,5 +486,5 @@ export function punch(ctx: Ctx, p: PunchPose, time: number, th: Theme): void {
 
 /** Only where he would be cut out, for when he is on the other side of the page. */
 export function punchOutline(ctx: Ctx, p: PunchPose, th: Theme): void {
-  puppetOutline(ctx, p, th, pieces(p, 0).all, 230 + 500 * p.gone);
+  puppetOutline(ctx, p, th, pieces(p, 0).all);
 }

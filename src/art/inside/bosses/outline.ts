@@ -1,5 +1,7 @@
 /** Outlines that bend: a few points to go through, and a knife that goes through them and never quite straight. */
 
+import { tracePoints } from "@/art/king/cutting";
+import { boil } from "@/art/paper/edges";
 import type { Pt } from "@/art/paper/pen";
 import { wander } from "@/engine/noise";
 
@@ -49,3 +51,27 @@ export const mirrored = (half: readonly Knot[]): Knot[] => [
     .filter(([x]) => Math.abs(x) > 0.01)
     .map(([x, y, hard]): Knot => [-x, y, hard]),
 ];
+
+/** The outside of a piece: a path to fill, and where it goes, for whoever has to walk round it. */
+export interface Rim {
+  path: Path2D;
+  rings: readonly (readonly Pt[])[];
+}
+
+export function rimOf(...rings: readonly (readonly Pt[])[]): Rim {
+  const path = new Path2D();
+  for (const r of rings) tracePoints(path, r);
+  return { path, rings };
+}
+/** For what is only drawn on, and has no outside. */
+export const NOWHERE = rimOf();
+
+const made = new Map<string, Rim>();
+/** Cut out four times over, a little differently, and kept; so that nothing is worked out twice. */
+export function keptRim(key: string, time: number, build: (seed: number) => readonly (readonly Pt[])[]): Rim {
+  const seed = boil(time);
+  const k = `${key}/${seed}`;
+  let r = made.get(k);
+  if (!r) made.set(k, (r = rimOf(...build(seed))));
+  return r;
+}

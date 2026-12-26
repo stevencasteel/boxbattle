@@ -1,106 +1,154 @@
 /**
  * BLOT. Somebody dropped ink on a page and folded it, and this is what was there when it was opened. What you see is cut
- * out of that page: the ink, darkest where it dried last, and a border of the paper all round it. Half of it is worked out,
- * and the other half is that half again.
+ * out of that page: the ink, black and still wet, with a line where each tide of it stopped; as much of the paper as whoever
+ * had the knife happened to leave; and red, which was dropped on last and has run out over the edge. Half of it is worked
+ * out, and the other half is that half again.
  */
 
-import { ROUND, running, type Print, type Spine } from "./blotShapes";
+import { ROUND, outwards, running, type Print } from "./blotShapes";
 import { CREAM } from "./materials";
-import { clockwise } from "./outline";
-import { card, loose, puppet, puppetOutline, type Piece } from "./puppet";
-import { tracePoints } from "@/art/king/cutting";
+import { NOWHERE, clockwise, rimOf, type Rim } from "./outline";
+import { card, loose, puppetOutline, type Piece } from "./puppet";
+import { stillPuppet } from "./still";
+import { streak } from "./trim";
+import { fillPoints, tracePoints } from "@/art/king/cutting";
 import { tape } from "@/art/king/fastenings";
 import { boil } from "@/art/paper/edges";
-import { ink, inkOver } from "@/art/paper/ink";
+import { inkOver } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
-import { TAU, clamp } from "@/engine/math";
-import { wander } from "@/engine/noise";
+import { TAU, clamp, lerp } from "@/engine/math";
+import { hash, wander } from "@/engine/noise";
 import type { BlotPose } from "@/game/inside/bosses/poses";
 import { AMBER, BLOOD, BONE, INK, RED, css, hex, mix, type RGB, type Theme } from "@/game/palette";
 
 /** The ink where it is thin, and where it stood. */
-const THIN = hex("#4d5676");
-const THICK = hex("#0d0e18");
-/** How much paper was left round it, and how far apart the snips are. */
-const BORDER = 10;
+const THIN = hex("#69749c");
+const THICK = hex("#0c0d17");
+/** And from behind, where it has only soaked through. */
+const SOAKED = hex("#8b91a8");
+/** How little of the paper was left round it, and how much; and how far apart the snips are. */
+const BORDER = [3.5, 14] as const;
 const SNIP = 4;
 /** How far each half goes when they are pulled apart. */
 const PULL = 74;
 /** Where it tears across, when it is done for. */
 const TEARS = [-400, -34, 32, 400];
+/** A red point, where it stands. */
+interface Stands {
+  /** How far round the edge. */
+  at: number;
+  x: number;
+  y: number;
+  a: number;
+  long: number;
+  wide: number;
+}
+/** Everything about one half of it, at this moment. */
+interface Half {
+  q: Print;
+  /** The edge of the ink. */
+  pts: readonly Pt[];
+  red: readonly Stands[];
+  paper: readonly Pt[];
+}
 
 /** The ink itself, never quite still. */
 function wet({ half }: Print, time: number, stirred: number): Pt[] {
   const seed = boil(time);
   return half.map(([x, y], i): Pt => {
     const end = Math.min(1, i / 6, (ROUND - 1 - i) / 6);
-    const o = (wander(i * 0.42 + seed) * 1.1 + wander(i * 0.11 + time * 1.9) * (1.2 + 7 * stirred)) * end;
-    const [p, q] = [half[Math.max(0, i - 1)], half[Math.min(ROUND - 1, i + 1)]];
-    const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-    return [Math.max(0, x + ((q[1] - p[1]) / d) * o), y - ((q[0] - p[0]) / d) * o];
+    const o = (wander(i * 0.42 + seed) * 1.2 + wander(i * 0.11 + time * 1.9) * 8 * stirred) * end;
+    const [nx, ny] = outwards(half, i, 1);
+    return [Math.max(0, x + nx * o), y + ny * o];
   });
 }
 
-/** Snipped out a little way off, in short straight cuts, and out round each of its points. */
-function snipped(pts: readonly Pt[], spines: Print["spines"], apart: number): Path2D {
-  const [top, foot] = [pts[0], pts[pts.length - 1]];
-  const points = spines.map((q) => ({ q, at: standsAt(pts, q) }));
-  const out: Pt[] = [[0, top[1] - BORDER]];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const here = points.find(({ at }) => at === i);
-    if (here) {
-      const [x, y, a, long, wide] = here.q;
-      const [c, s] = [Math.cos(a), Math.sin(a)];
-      const w = wide / 2;
-      for (const [u, v] of [
-        [2, -w - 7],
-        [long * 0.55, -w * 0.45 - 6],
-        [long + 10, 0],
-        [long * 0.55, w * 0.45 + 6],
-        [2, w + 7],
-      ])
-        out.push([Math.max(0, x + c * u - s * v), y + s * u + c * v]);
-      continue;
-    }
-    if (i % SNIP || points.some(({ q, at }) => at > 0 && Math.hypot(pts[i][0] - q[0], pts[i][1] - q[1]) < q[4] / 2 + 7)) continue;
-    const [p, q] = [pts[Math.max(0, i - SNIP)], pts[Math.min(pts.length - 1, i + SNIP)]];
-    const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-    const o = BORDER + wander(i * 1.7) * 1.8;
-    out.push([Math.max(0, pts[i][0] + ((q[1] - p[1]) / d) * o), pts[i][1] - ((q[0] - p[0]) / d) * o]);
+/** Between two of them. */
+function on(pts: readonly Pt[], at: number): Pt {
+  const i = Math.min(ROUND - 2, Math.floor(at));
+  const [[ax, ay], [bx, by]] = [pts[i], pts[i + 1]];
+  return [lerp(ax, bx, at - i), lerp(ay, by, at - i)];
+}
+
+function inked(pts: readonly Pt[], x: number, y: number): boolean {
+  if (x < 0) return true;
+  let odd = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [[ax, ay], [bx, by]] = [pts[i], pts[j]];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) odd = !odd;
   }
-  out.push([0, foot[1] + BORDER]);
-  // Folded and not cut, the two halves are one.
-  if (apart <= 0) out.push([-0.6, foot[1] + BORDER], [-0.6, top[1] - BORDER]);
-  const path = new Path2D();
-  tracePoints(path, clockwise(out));
-  return path;
+  return odd;
 }
 
-/** Which point of the outline one of its red ones stands on; or none, if there is ink on the other side of it as well. */
-function standsAt(pts: readonly Pt[], [x, y, a, long]: Spine): number {
-  if (long < 5) return -1;
-  const [tx, ty] = [x + Math.cos(a) * long, y + Math.sin(a) * long];
-  let best = 0;
-  let near = Infinity;
-  let tip = Infinity;
-  pts.forEach(([u, v], i) => {
-    const d = Math.hypot(u - x, v - y);
-    if (d < near) [near, best] = [d, i];
-    tip = Math.min(tip, Math.hypot(u - tx, v - ty));
+/** Straight out of the edge from wherever it is now, and no farther than there is room for. */
+function standing(pts: readonly Pt[], { thorns }: Print): Stands[] {
+  return thorns.flatMap(([at, lean, want, wide]): Stands[] => {
+    if (want < 3) return [];
+    const [x, y] = on(pts, at);
+    // Between the ways that two places on the edge face, so that it turns and never jumps.
+    const [p, q] = [outwards(pts, Math.floor(at), 6), outwards(pts, Math.floor(at) + 1, 6)];
+    const a = Math.atan2(lerp(p[1], q[1], at % 1), lerp(p[0], q[0], at % 1)) + lean;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const all = want + 11 * Math.min(1, want / 14);
+    let long = 5;
+    while (long < all + 6 && !inked(pts, x + c * long, y + s * long)) long += 1.5;
+    const room = Math.min(all, long - 6);
+    return room > 4 ? [{ at, x, y, a, long: room, wide: wide * Math.min(1, 0.35 + (0.65 * room) / all) }] : [];
   });
-  return tip < long * 0.75 ? -1 : best;
 }
 
-/** On the outline, as near as it can be to where it was. */
-function onEdge(pts: readonly Pt[], [x, y, a, long, wide]: Spine): Spine {
-  const far = ([u, v]: Pt) => Math.hypot(u - x, v - y);
-  const [u, v] = pts.reduce((best, q) => (far(q) < far(best) ? q : best));
-  return [u, v, a, long, wide];
+/**
+ * Snipped out a little way off, in short straight cuts: wide here, and there hardly anything. Where something red comes out
+ * there is next to none, and it ends long before the point does.
+ */
+function snipped(pts: readonly Pt[], red: readonly Stands[], apart: number): Pt[] {
+  const [top, foot] = [pts[0], pts[pts.length - 1]];
+  const [thin, wide] = BORDER;
+  const out: Pt[] = [[0, top[1] - thin - 4]];
+  for (let i = SNIP; i < pts.length - 2; i += SNIP) {
+    const [x, y] = pts[i];
+    const clear = red.reduce((k, q) => Math.min(k, clamp((Math.hypot(x - q.x, y - q.y) - q.wide * 0.4) / 16)), 1);
+    const o = lerp(1.5, lerp(thin, wide, 0.5 + 0.72 * wander(i * 0.19 + 3)), clear);
+    const [nx, ny] = outwards(pts, i);
+    const [u, v]: Pt = [Math.max(0, x + nx * o), y + ny * o];
+    // Not into the ink on the far side of a gap: that is cut straight across.
+    if (pts.some(([a, b]) => Math.hypot(a - u, b - v) < o * 0.72)) continue;
+    out.push([u, v]);
+  }
+  out.push([0, foot[1] + thin + 4]);
+  // Folded and not cut, the two halves are one.
+  if (apart <= 0) out.push([-0.6, foot[1] + thin + 4], [-0.6, top[1] - thin - 4]);
+  return clockwise(out);
+}
+
+const along = ({ x, y, a }: Stands, u: number, v: number): Pt => [
+  x + Math.cos(a) * u - Math.sin(a) * v,
+  y + Math.sin(a) * u + Math.cos(a) * v,
+];
+/** Out of the ink, narrower at once, and then a long way to a point. */
+const thorn = (q: Stands): Pt[] => {
+  const w = q.wide / 2;
+  return clockwise([
+    along(q, -5, -w * 0.7),
+    along(q, 1, -w),
+    along(q, q.long * 0.36, -w * 0.62),
+    along(q, q.long, 0),
+    along(q, q.long * 0.36, w * 0.62),
+    along(q, 1, w),
+    along(q, -5, w * 0.7),
+  ]);
+};
+
+function halfOf(p: BlotPose, time: number): Half {
+  const stirred = Math.sin(clamp(p.morph) * Math.PI) * (p.from === p.to ? 0 : 1) + p.hurt * 0.8;
+  const q = running(p.from, p.to, clamp(p.morph));
+  const pts = wet(q, time, stirred);
+  const red = standing(pts, q);
+  return { q, pts, red, paper: snipped(pts, red, p.apart) };
 }
 
 /** Only what is between two heights of it. */
-function strip(pts: readonly Pt[], from: number, to: number): Path2D {
-  const path = new Path2D();
+function strip(pts: readonly Pt[], from: number, to: number): Pt[] {
   const keep = (q: readonly Pt[], line: number, way: number): Pt[] =>
     q.flatMap((p, i): Pt[] => {
       const n = q[(i + 1) % q.length];
@@ -108,120 +156,140 @@ function strip(pts: readonly Pt[], from: number, to: number): Path2D {
       const across: Pt[] = a > 0 === b > 0 ? [] : [[p[0] + ((n[0] - p[0]) * a) / (a - b), line]];
       return a > 0 ? [p, ...across] : across;
     });
-  tracePoints(path, clockwise(keep(keep(pts, from, 1), to, -1)));
-  return path;
+  return keep(keep(pts, from, 1), to, -1);
 }
 
 function pieces(p: BlotPose, time: number): Piece[] {
-  const stirred = Math.sin(clamp(p.morph) * Math.PI) * (p.from === p.to ? 0 : 1) + p.hurt * 0.8;
-  const q = running(p.from, p.to, clamp(p.morph));
-  const pts = wet(q, time, stirred);
-  // While it runs, its points go where the ink goes.
-  const spines = p.morph > 0 && p.morph < 1 ? q.spines.map((s) => onEdge(pts, s)) : q.spines;
-  const paper = snipped(pts, spines, p.apart);
+  const h = halfOf(p, time);
   const gap = p.apart * PULL;
   const out: Piece[] = [];
-  if (p.apart > 0.01 && p.gone <= 0) out.push(strings(pts, gap, p.apart));
-  for (const way of [-1, 1]) {
-    const at = new DOMMatrix([way, 0, 0, 1, way * gap, 0]);
-    if (p.gone <= 0) {
-      out.push({ rim: paper, at, paint: (ctx, light) => half(ctx, p, { ...q, spines }, pts, paper, way, light) });
-      continue;
-    }
-    for (let i = 0; i < 3; i++) {
-      const rim = strip(outlined(pts), TEARS[i], TEARS[i + 1]);
+  const whole = p.gone <= 0;
+  if (p.apart > 0.01 && whole) out.push(strings(h.pts, gap, p.apart));
+  // Pressed, or torn across as well as down the fold.
+  const cuts = whole ? [[-400, 400]] : [0, 1, 2].map((i) => [TEARS[i], TEARS[i + 1]]);
+  cuts.forEach(([from, to], i) => {
+    const here = (y: number) => y >= from && y < to;
+    const part = { ...h, red: h.red.filter((q) => here(q.y)) };
+    const paper = whole ? h.paper : strip(h.paper, from, to);
+    const edge = rimOf(paper);
+    const rim = rimOf(paper, ...part.red.map(thorn));
+    for (const way of [-1, 1]) {
+      const at = new DOMMatrix([way, 0, 0, 1, way * gap, 0]);
       out.push({
         rim,
-        at: loose(p, at, i + (way > 0 ? 1 : 3), way * (120 + i * 26), -170 + i * 70),
-        paint: (ctx, light) => half(ctx, p, { ...q, spines }, pts, rim, way, light),
+        at: whole ? at : loose(p, at, i + (way > 0 ? 1 : 3), way * (120 + i * 26), -170 + i * 70),
+        paint: (ctx, light) => half(ctx, p, part, edge, light),
+        red: (ctx) => part.red.forEach((q) => spill(ctx, q)),
       });
     }
-  }
+  });
   return out;
 }
 
-/** The ink and its border, roughly: for when it is in pieces. */
-const outlined = (pts: readonly Pt[]): Pt[] =>
-  pts.map(([x, y], i): Pt => {
-    const [a, b] = [pts[Math.max(0, i - 3)], pts[Math.min(pts.length - 1, i + 3)]];
-    const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [Math.max(0, x + ((b[1] - a[1]) / d) * 8), y - ((b[0] - a[0]) / d) * 8];
-  });
-
 /** One half of the page. */
-function half(ctx: Ctx, p: BlotPose, q: Print, pts: readonly Pt[], rim: Path2D, way: number, light: Pt): void {
+function half(ctx: Ctx, p: BlotPose, h: Half, edge: Rim, light: Pt): void {
   const back = p.side === "back";
+  const { pts, q } = h;
   const shape = new Path2D();
   tracePoints(shape, [...pts, [-2, pts[pts.length - 1][1]], [-2, pts[0][1]]]);
-  card(ctx, rim, CREAM, light, {
-    color: mix(CREAM.base, BONE, 0.75),
+  card(ctx, edge, CREAM, light, {
+    color: mix(CREAM.base, BONE, back ? 0.35 : 0.8),
     deep: 5,
-    wear: 0.22,
-    bevel: 1.6,
+    wear: back ? 0.4 : 0.16,
+    bevel: 1.5,
     on: () => {
-      // It soaked into the paper a little farther than it looks.
-      ctx.strokeStyle = css(THIN, 0.32);
-      ctx.lineWidth = 7;
-      ctx.lineJoin = "round";
-      ctx.stroke(shape);
-      printed(ctx, shape, q, back);
-      for (const [x, y, a, long, wide] of q.spines) if (long > 5) spine(ctx, x, y, a, long, wide);
-      eye(ctx, p, q);
-      // One half of the page is turned a little from the light.
-      if (way > 0) {
-        ctx.beginPath();
-        ctx.rect(-10, -300, 400, 600);
-        ctx.fillStyle = css(INK, 0.12);
-        ctx.fill();
-      }
-      ctx.fillStyle = css(way > 0 ? INK : BONE, way > 0 ? 0.5 : 0.35);
-      ctx.fillRect(0, -200, 1.5, 400);
-      if (back) for (const y of [-52, 58]) tape(ctx, 0, y, 0.04, 56, 18, y);
+      if (!back) feathered(ctx, h);
+      printed(ctx, shape, h, back);
+      if (p.gone > 0) eye(ctx, p, q);
+      // Where it was folded.
+      ctx.fillStyle = css(back ? CREAM.lo : BONE, back ? 0.8 : 0.34);
+      ctx.fillRect(0, -200, 1.1, 400);
+      if (back) for (const y of [-46, 54]) tape(ctx, 0, y, 0.03, 62, 19, y);
     },
   });
 }
 
-/** Ink dries from the middle, and what was in it is left at the edge. */
-function printed(ctx: Ctx, shape: Path2D, { gaps }: Print, back: boolean): void {
+/** It ran a little way into the paper wherever the paper would have it, in lines as thin as hairs. */
+function feathered(ctx: Ctx, { pts }: Half): void {
+  ctx.beginPath();
+  for (let i = 5; i < ROUND - 5; i++) {
+    // More of them in some places than in others.
+    if (hash(i) < 0.62 - 0.3 * wander(i * 0.11)) continue;
+    const [x, y] = pts[i];
+    const [nx, ny] = outwards(pts, i, 2);
+    const long = 2 + hash(i + 300) ** 2 * 10;
+    const lean = (hash(i + 700) - 0.5) * 6;
+    ctx.moveTo(x - ny * 1.2 - nx, y + nx * 1.2 - ny);
+    ctx.lineTo(x + nx * long - ny * lean, y + ny * long + nx * lean);
+    ctx.lineTo(x + ny * 1.2 - nx, y - nx * 1.2 - ny);
+  }
+  ctx.fillStyle = css(THICK);
+  ctx.fill();
+}
+
+/** Black, and wet; and where each tide of it stopped, there is a line. */
+function printed(ctx: Ctx, shape: Path2D, { q, pts }: Half, back: boolean): void {
+  const { gaps, shine } = q;
+  ctx.fillStyle = css(back ? SOAKED : THICK);
+  ctx.fill(shape);
   ctx.save();
   ctx.clip(shape);
-  ctx.beginPath();
-  ctx.rect(-300, -300, 600, 600);
-  ink(ctx, back ? mix(THIN, BONE, 0.16) : THIN, 0);
-  inkOver(ctx, "worn", 0.5);
-  // Where it pooled: the same few places on both sides, because it is one print.
-  for (const [i, [x, y, w, h]] of gaps.entries()) {
-    ctx.beginPath();
-    pool(ctx, x * 0.7 + 14 + i * 6, y * 0.72 - 12 + i * 9, 24 + w + i * 5, 17 + h, i);
-    // And a line where each of them stopped.
-    ctx.fillStyle = i % 2 ? css(BONE, 0.11) : css(THICK, 0.4);
-    ctx.fill();
-    ctx.strokeStyle = css(THICK, 0.4);
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-  }
   ctx.lineJoin = "round";
-  for (const [w, a] of [
-    [30, 0.5],
-    [12, 0.6],
-    [4.5, 1],
-  ]) {
-    ctx.strokeStyle = css(THICK, back ? a * 0.6 : a);
-    ctx.lineWidth = w;
+  if (back) {
+    // It came through best where most of it stood, and in some places not at all.
+    ctx.strokeStyle = css(mix(SOAKED, INK, 0.42));
+    ctx.lineWidth = 5;
     ctx.stroke(shape);
+    ctx.fillStyle = css(mix(CREAM.base, BONE, 0.35), 0.6);
+    gaps.forEach(([x, y, w, h], i) => {
+      ctx.beginPath();
+      pool(ctx, 16 + x * 0.75 + i * 4, y * 0.8 - 26 + i * 15, 9 + w * 0.6 + i * 2, 7 + h * 0.3, i);
+      ctx.fill();
+    });
+    inkOverAll(ctx, "bare", 0.5);
+  } else {
+    tide(ctx, pts, 20, 2.6, css(mix(THICK, THIN, 0.5)));
+    tide(ctx, pts, 8, 1.4, css(THIN));
+    inkOverAll(ctx, "bare", 0.1);
   }
-  ctx.beginPath();
-  ctx.rect(-300, -300, 600, 600);
-  inkOver(ctx, "bare", 0.16);
-  // Down the fold, where most of it was.
-  ctx.fillStyle = css(THICK, 0.5);
-  ctx.beginPath();
-  for (let i = 0; i <= 20; i++) ctx.lineTo(7 + wander(i * 0.8) * 5, -200 + i * 20);
-  ctx.lineTo(-4, 200);
-  ctx.lineTo(-4, -200);
-  ctx.fill();
   ctx.restore();
-  for (const [i, g] of gaps.entries()) if (i) gapIn(ctx, g, BONE, i);
+  for (const [i, g] of gaps.entries()) if (i) gapIn(ctx, g, back ? mix(CREAM.base, BONE, 0.35) : BONE, i);
+  if (!back) wetLight(ctx, pts, shine);
+}
+/** A line as far in as this from the edge, wherever there is ink as deep as that. */
+function tide(ctx: Ctx, pts: readonly Pt[], deep: number, wide: number, color: string): void {
+  ctx.beginPath();
+  let down = false;
+  for (let i = 1; i < pts.length - 1; i += 2) {
+    const [nx, ny] = outwards(pts, i, 3);
+    const o = deep + wander(i * 0.17 + deep) * 1.6;
+    const [x, y] = [pts[i][0] - nx * o, pts[i][1] - ny * o];
+    const room = x > -0.5 && !pts.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < (o * 0.93) ** 2);
+    if (room && down) ctx.lineTo(x, y);
+    else if (room) ctx.moveTo(x, y);
+    down = room;
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = wide;
+  ctx.stroke();
+}
+function inkOverAll(ctx: Ctx, kind: "bare" | "worn", alpha: number): void {
+  ctx.beginPath();
+  ctx.rect(0, -160, 170, 320);
+  inkOver(ctx, kind, alpha);
+}
+
+/** One long hard light along the edge, where it is still standing up off the paper, and a short one after it. */
+function wetLight(ctx: Ctx, pts: readonly Pt[], [from, to]: Print["shine"]): void {
+  const n = 7;
+  const inside = Array.from({ length: n + 1 }, (_, i): Pt => {
+    const at = clamp(lerp(from, to, i / n), 0, ROUND - 1.01);
+    const [x, y] = on(pts, at);
+    const [nx, ny] = outwards(pts, at, 5);
+    return [x - nx * 13, y - ny * 13];
+  });
+  streak(ctx, inside.slice(0, 6), 5.2, 0.92);
+  streak(ctx, inside.slice(6), 5, 0.92);
 }
 
 function pool(ctx: Ctx, x: number, y: number, w: number, h: number, seed: number): void {
@@ -241,7 +309,7 @@ function gapPath(ctx: Ctx, [x, y, w, h, lean, square]: Print["gaps"][number], se
     const a = (i / 36) * TAU;
     const [u, v] = [Math.cos(a), Math.sin(a)];
     const box = 1 / Math.max(Math.abs(u), Math.abs(v));
-    const q = (1 + (box - 1) * square) * (1 + wander(seed * 5 + i * 0.7) * 0.09);
+    const q = (1 + (box - 1) * square) * (1 + wander(seed * 5 + i * 0.7) * 0.09 * (1 - square * 0.6));
     ctx.lineTo(x + u * w * q * c - v * h * q * s, y + u * w * q * s + v * h * q * c);
   }
   ctx.closePath();
@@ -250,9 +318,6 @@ function gapPath(ctx: Ctx, [x, y, w, h, lean, square]: Print["gaps"][number], se
 function gapIn(ctx: Ctx, g: Print["gaps"][number], color: RGB, seed: number): void {
   if (g[2] < 0.6 || g[3] < 0.6) return;
   gapPath(ctx, g, seed);
-  ctx.strokeStyle = css(THICK, 0.85);
-  ctx.lineWidth = 3.4;
-  ctx.stroke();
   ctx.fillStyle = css(color);
   ctx.fill();
 }
@@ -261,13 +326,20 @@ function gapIn(ctx: Ctx, g: Print["gaps"][number], color: RGB, seed: number): vo
 function eye(ctx: Ctx, p: BlotPose, { gaps: [g] }: Print): void {
   const [x, y, w, h, lean, square] = g;
   const open = p.hurt > 0.45 ? 0.1 : clamp(p.open, 0.08, 1.2);
-  const white: Print["gaps"][number] = [x, y, w * (1.12 - 0.12 * open), h * open, lean, square];
-  gapIn(ctx, white, mix(BONE, AMBER, clamp(p.wind * 1.4 - 0.2) * 0.85), 1);
-  if (open < 0.25) return;
-  ctx.save();
+  const lit = mix(BONE, AMBER, clamp(p.wind * 1.4 - 0.2) * 0.85);
+  // The more it is you, the more it is only a mark; and those look about by moving.
+  const [dx, dy] = [-Math.abs(p.lookX) * 6 * square, p.lookY * 7 * square];
+  const white: Print["gaps"][number] = [x + dx, y + dy, w * (1.12 - 0.12 * open), h * open, lean, square];
   gapPath(ctx, white, 1);
+  ctx.strokeStyle = css(THICK);
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = css(lit);
+  ctx.fill();
+  const r = Math.min(w, h) * (0.55 - 0.12 * p.wind) * clamp(1 - square * 1.6);
+  if (open < 0.25 || r < 0.5) return;
+  ctx.save();
   ctx.clip();
-  const r = Math.min(w, h) * (0.52 - 0.12 * p.wind);
   const [u, v] = [x - (0.12 + 0.34 * Math.abs(p.lookX)) * (w - r * 0.6), y + p.lookY * (h * open - r * 0.7) * 0.8];
   disc(ctx, u, v, r);
   ctx.fillStyle = css(THICK);
@@ -278,53 +350,49 @@ function eye(ctx: Ctx, p: BlotPose, { gaps: [g] }: Print): void {
   // Heavy over the top, as if the ink were still coming down.
   ctx.beginPath();
   ctx.rect(x - w * 2, y - h * 3, w * 4, h * (3 - 0.62 * open));
-  ctx.fillStyle = css(THICK, 0.25);
+  ctx.fillStyle = css(THICK, 0.3);
   ctx.fill();
   ctx.restore();
 }
 
-/** Red ink, that was dropped on the same page. */
-function spine(ctx: Ctx, x: number, y: number, a: number, long: number, wide: number): void {
-  const [c, s] = [Math.cos(a), Math.sin(a)];
-  const at = (u: number, v: number): [number, number] => [x + c * u - s * v, y + s * u + c * v];
-  const w = wide / 2;
-  for (const way of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(...at(-7, 0));
-    ctx.quadraticCurveTo(...at(-7, way * w), ...at(0, way * w));
-    ctx.quadraticCurveTo(...at(long * 0.4, way * w * 0.62), ...at(long + 4, 0));
-    ctx.closePath();
-    ctx.fillStyle = css(way > 0 ? mix(RED, BLOOD, 0.4) : RED);
-    ctx.fill();
-  }
+/** Red, that was dropped on last, and has run out over the ink and the paper and everything. */
+function spill(ctx: Ctx, q: Stands): void {
+  const w = q.wide / 2;
+  fillPoints(ctx, thorn(q), css(RED));
+  // Folded down the middle of it, and the under side in its own shade.
+  const under: Pt[] = [along(q, -4, 0), along(q, q.long, 0), along(q, q.long * 0.36, w * 0.62), along(q, 1, w), along(q, -5, w * 0.7)];
+  fillPoints(ctx, under, css(mix(RED, BLOOD, 0.5)));
 }
 
 /** Ink doesn't want to let go of itself. */
 function strings(pts: readonly Pt[], gap: number, apart: number): Piece {
   const [top, foot] = [pts[0][1], pts[pts.length - 1][1]];
-  const rim = new Path2D();
   const n = 4;
+  const rings: Pt[][] = [];
   for (let i = 0; i < n; i++) {
     const y = top + (foot - top) * ((i + 0.6) / n);
     const thin = Math.max(0, (1.05 - apart * (0.8 + (i % 3) * 0.16)) * (6 + (i % 2) * 4));
     if (thin < 0.6) continue;
-    const sag = 14 + apart * 20 + i * 4;
+    const sag = 7 + apart * 10 + i * 2;
     const end = gap + 4;
-    rim.moveTo(-end, y - thin * 1.5);
-    rim.quadraticCurveTo(0, y + sag - thin * 0.1, end, y - thin * 1.5);
-    rim.lineTo(end, y + thin * 1.5);
-    rim.quadraticCurveTo(0, y + sag + thin * 0.9, -end, y + thin * 1.5);
-    rim.closePath();
+    // Hanging, and thinnest in the middle.
+    const side = (way: number): Pt[] =>
+      Array.from({ length: 11 }, (_, j): Pt => {
+        const u = (j / 10) * 2 - 1;
+        return [u * end, y + sag * (1 - u * u) + way * thin * (0.45 + 1.05 * u * u)];
+      });
+    rings.push(clockwise([...side(-1), ...side(1).reverse()]));
   }
+  const rim = rimOf(...rings);
   return {
     rim,
     at: new DOMMatrix(),
     paint: (ctx) => {
       ctx.strokeStyle = css(mix(CREAM.base, BONE, 0.5));
-      ctx.lineWidth = 6;
-      ctx.stroke(rim);
-      ctx.fillStyle = css(mix(THICK, THIN, 0.3));
-      ctx.fill(rim);
+      ctx.lineWidth = 5;
+      ctx.stroke(rim.path);
+      ctx.fillStyle = css(THICK);
+      ctx.fill(rim.path);
     },
   };
 }
@@ -333,18 +401,23 @@ export function blot(ctx: Ctx, p: BlotPose, time: number, th: Theme): void {
   // Whichever way it is going, it is the same both ways round.
   const still = { ...p, face: 1 };
   const eyes: Piece[] =
-    p.hurt > 0.02 && p.gone <= 0
-      ? [-1, 1].map((way) => ({
-          rim: new Path2D(),
+    p.gone > 0
+      ? []
+      : [-1, 1].map((way) => ({
+          rim: NOWHERE,
           at: new DOMMatrix([way, 0, 0, 1, way * p.apart * PULL, 0]),
           paint: (c: Ctx) => eye(c, p, running(p.from, p.to, clamp(p.morph))),
-        }))
-      : [];
-  puppet(ctx, still, th, pieces(still, time), eyes);
+        }));
+  const resting = p.morph <= 0 ? p.from : p.morph >= 1 ? p.to : `${p.from}/${p.to}/${p.morph}`;
+  stillPuppet(ctx, still, th, {
+    key: ["blot", resting, boil(time), p.side === "back", p.apart.toFixed(3)].join("/"),
+    make: () => pieces(still, time),
+    over: eyes,
+  });
 }
 
 /** Only where it would be cut out, for when it is on the other side of the page. */
 export function blotOutline(ctx: Ctx, p: BlotPose, th: Theme): void {
   const still = { ...p, face: 1 };
-  puppetOutline(ctx, still, th, pieces(still, 0), 260 + 500 * p.gone);
+  puppetOutline(ctx, still, th, pieces(still, 0));
 }
