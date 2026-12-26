@@ -38,6 +38,8 @@ export interface ArmPlan extends Turn, Spot {
 
 /** Seconds it takes one that waits to get going, or to stop. */
 const HEAVE = 0.3;
+/** And how long it goes on by itself once you are off it. That is long enough to hop over something and come down on it again. */
+const COASTS = 0.9;
 
 export class Arm implements Thing {
   readonly kind = "arm";
@@ -53,6 +55,8 @@ export class Arm implements Thing {
   /** For one that waits: how many seconds of its way it has gone, and how fast it is going, as a part of what it can. */
   gone = 0;
   going = 0;
+  /** Seconds since anybody was on it. */
+  empty = COASTS;
 
   /** `brads` is where the room keeps its own, for an arm that has them. */
   constructor(
@@ -109,8 +113,8 @@ export class Arm implements Thing {
   update(dt: number, t: number): void {
     const { waits } = this.plan;
     if (waits) {
-      const on = this.leaves.some((s) => s.loaded);
-      this.going += clamp((on ? 1 : -0.35) - this.going, -dt / HEAVE, dt / HEAVE);
+      this.empty = this.leaves.some((s) => s.loaded) ? 0 : this.empty + dt;
+      this.going += clamp((this.empty < COASTS ? 1 : -0.35) - this.going, -dt / HEAVE, dt / HEAVE);
       const to = this.gone + this.going * dt;
       this.gone = clamp(to, 0, waits);
       if (this.gone !== to) this.going = 0;
@@ -120,6 +124,7 @@ export class Arm implements Thing {
 
   rewind(): void {
     this.gone = this.going = 0;
+    this.empty = COASTS;
   }
 
   bounds(): Box {

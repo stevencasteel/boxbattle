@@ -1,5 +1,5 @@
 import { cut } from "@/art/paper/edges";
-import { ink, inkOver } from "@/art/paper/ink";
+import { ink } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
@@ -43,8 +43,10 @@ export function drawn(ctx: Ctx, th: Theme, x: number, y: number, r: number, alph
 }
 
 /** How wide a ruler is, and how far it goes on past the pin. */
-const WIDE = 34;
+const WIDE = 30;
 const OVER = 24;
+/** How far apart the holes in it are. */
+const HOLES = 40;
 
 const ruler = (from: number, to: number, w: number): Pt[] => [
   [from, -w / 2],
@@ -53,27 +55,23 @@ const ruler = (from: number, to: number, w: number): Pt[] => [
   [from, w / 2],
 ];
 
-/** Its marks, the way they are on a real one: every so often a longer one. */
-function marks(ctx: Ctx, from: number, to: number, w: number, color: RGB): void {
-  ctx.fillStyle = css(color, 0.8);
-  for (let i = 1; from + i * 10 < to; i++) {
-    const tall = i % 10 ? (i % 5 ? 6 : 9) : 14;
-    ctx.fillRect(from + i * 10, -w / 2 + 2, 1.8, tall);
-  }
-}
-
-/** One arm of card from the pin to whatever is on the end of it. */
+/**
+ * One arm, from the pin to whatever is on the end of it. It is a dark strip with holes punched all the way along, and it hasn't
+ * got a pale edge anywhere: nobody should think that it would hold them.
+ */
 function arm(ctx: Ctx, th: Theme, body: RGB, from: number, to: number, w: number, seed: number): void {
   ctx.beginPath();
-  cut(ctx, ruler(from, to, w), 1.1, seed, 40);
-  ink(ctx, body, 0.4);
-  // Bevelled, down the edge that is measured with.
-  ctx.fillStyle = css(mix(body, BONE, 0.32), 0.8);
-  ctx.fillRect(from + 2, -w / 2 + 1, to - from - 4, w * 0.2);
-  ctx.beginPath();
-  ctx.rect(from, w * 0.24, to - from, w * 0.26);
-  inkOver(ctx, "shade", 0.5);
-  marks(ctx, from, to, w, mix(th.wall, INK, 0.25));
+  cut(ctx, ruler(from, to, w), 1.4, seed, 34);
+  const n = Math.floor((to - from - HOLES) / HOLES);
+  for (let i = 0; i <= n; i++) {
+    const x = from + HOLES * (i + 0.75) + wander(seed + i * 2.3) * 1.6;
+    ctx.moveTo(x + w * 0.24, 0);
+    ctx.arc(x, wander(seed * 3 + i) * 0.8, w * 0.24, 0, TAU, true);
+  }
+  ink(ctx, body, 0.5);
+  // Every so often it has been marked off, down one side.
+  ctx.fillStyle = css(mix(body, th.text, 0.5), 0.55);
+  for (let i = 1; from + i * 10 < to - 4; i++) ctx.fillRect(from + i * 10, -w / 2 + 2, 1.6, i % 4 ? 3.4 : 6);
 }
 
 /** The head of the pin that it turns on. */
@@ -90,27 +88,42 @@ function pin(ctx: Ctx, th: Theme, r: number, body: RGB): void {
   ctx.fill();
 }
 
-/** Where all of it is going to go. */
-function path(ctx: Ctx, th: Theme, m: Arm, alpha: number): void {
-  const { x, y, r, waits, from = 0, lap, on, round = waits ?? 0 } = m.plan;
+/** Where all of it is going to go: the only strong white line there is, and it is struck across wherever something will stop. */
+function path(ctx: Ctx, th: Theme, m: Arm, here: boolean): void {
+  const { x, y, r, waits, from = 0, lap, on, round = waits ?? 0, steps } = m.plan;
+  const [alpha, wide] = here ? [0.8, 3.6] : [0.42, 2.4];
+  const tick = (p: { x: number; y: number }, a: number) =>
+    pencil(ctx, th, alpha, wide, () => {
+      ctx.moveTo(p.x - Math.cos(a) * 11, p.y - Math.sin(a) * 11);
+      ctx.lineTo(p.x + Math.cos(a) * 11, p.y + Math.sin(a) * 11);
+    });
+  ctx.save();
+  if (!here) ctx.setLineDash([13, 12]);
   if (!on) {
     const a0 = from * TAU;
-    drawn(ctx, th, x, y, r, alpha, 2.2, a0, a0 + (waits ? waits / lap : 1) * TAU);
-    return;
-  }
-  pencil(ctx, th, alpha, 2.2, () => {
-    const n = 260;
-    for (let i = 0; i <= n; i++) {
-      const p = m.tip((round * i) / n);
-      ctx.lineTo(p.x, p.y);
+    drawn(ctx, th, x, y, r, alpha, wide, a0, a0 + (waits ? waits / lap : 1) * TAU);
+  } else
+    pencil(ctx, th, alpha, wide, () => {
+      for (let i = 0; i <= 260; i++) {
+        const p = m.tip((round * i) / 260);
+        ctx.lineTo(p.x, p.y);
+      }
+    });
+  ctx.restore();
+  if (waits) for (const t of [0, waits]) tick(m.tip(t), on ? 0 : Math.atan2(m.tip(t).y - y, m.tip(t).x - x));
+  else {
+    const n = steps ?? 4;
+    for (let i = 0; i < n; i++) {
+      const a = (from + i / n) * TAU;
+      tick({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r }, a);
     }
-  });
+  }
 }
 
 draws<Arm>("arm", (m, { ctx, th, here }) => {
   const { plan, cx, cy, ends } = m;
-  path(ctx, th, m, here ? 0.5 : 0.16);
-  const body = mix(sheetTone(th, m.side), th.text, 0.16);
+  path(ctx, th, m, here);
+  const body = mix(sheetTone(th, m.side), th.wall, 0.54);
   const wheel = ends > 2;
   const w = wheel ? 22 : WIDE;
   const { r } = plan;
@@ -135,50 +148,62 @@ draws<Arm>("arm", (m, { ctx, th, here }) => {
   }
   if (carrier !== undefined && plan.on) {
     const long = plan.on.r;
-    turned(plan.x, plan.y, carrier, () => arm(ctx, th, mix(body, th.wall, 0.35), -OVER, long + OVER, 26, 3));
+    turned(plan.x, plan.y, carrier, () => arm(ctx, th, mix(body, th.wall, 0.3), -OVER, long + OVER, 26, 3));
     turned(plan.x, plan.y, 0, () => pin(ctx, th, 13, body));
   }
-  ctx.fillStyle = "rgb(0 0 0 / 0.26)";
+  ctx.fillStyle = "rgb(0 0 0 / 0.2)";
   each((from, to) => ctx.fillRect(from, -w / 2, to - from, w), 8, 13);
-  if (wheel) rim(ctx, th, m, body);
+  if (wheel) hoop(ctx, th, m, body);
   each((from, to, i) => arm(ctx, th, body, from, to, w, 5 + i * 3));
   turned(cx, cy, m.a, () => pin(ctx, th, wheel ? 24 : 15, body));
 });
 
-/** A hoop of card that holds the arms of a wheel together, marked off all the way round. */
-function rim(ctx: Ctx, th: Theme, m: Arm, body: RGB): void {
+/** Half of how wide the hoop of a wheel is. */
+const HOOP = 12;
+
+/** A hoop of card that holds the arms of a wheel together: three lengths of it, bent round and pinned, and it has been knocked about. */
+function hoop(ctx: Ctx, th: Theme, m: Arm, body: RGB): void {
   const r = m.plan.r * 0.62;
-  const hoop = () => {
+  const lengths = 3;
+  const each = TAU / lengths;
+  const strip = (i: number) => {
+    const [a0, a1] = [i * each - 0.05, (i + 1) * each + 0.05];
+    const n = Math.round((each * r) / 24);
+    const out = (q: number, k: number, seed: number) => {
+      const a = a0 + ((a1 - a0) * k) / n;
+      // Here and there a bite has gone out of it.
+      const bit = Math.max(0, wander(k * 1.7 + seed + i * 11) - 0.74) * 26;
+      const d = q + wander(k * 0.8 + seed + i * 7) * 1.5 - (q > 0 ? bit : -bit);
+      ctx.lineTo(Math.cos(a) * (r + d), Math.sin(a) * (r + d));
+    };
     ctx.beginPath();
-    for (const [q, back] of [
-      [r + 13, false],
-      [r - 13, true],
-    ] as const)
-      for (let i = 0; i <= 60; i++) {
-        const a = (i / 60) * TAU * (back ? -1 : 1);
-        const k = q + wander(i * 0.9 + q) * 0.9;
-        if (i) ctx.lineTo(Math.cos(a) * k, Math.sin(a) * k);
-        else ctx.moveTo(Math.cos(a) * k, Math.sin(a) * k);
-      }
+    for (let k = 0; k <= n; k++) out(HOOP, k, 3);
+    for (let k = n; k >= 0; k--) out(-HOOP, k, 60);
+    ctx.closePath();
   };
   ctx.save();
   ctx.translate(m.cx + 8, m.cy + 13);
-  hoop();
-  ctx.fillStyle = "rgb(0 0 0 / 0.22)";
-  ctx.fill("evenodd");
-  ctx.translate(-8, -13);
   ctx.rotate(m.a);
-  hoop();
-  ctx.fillStyle = css(mix(body, th.wall, 0.22));
-  ctx.fill("evenodd");
-  ctx.fillStyle = css(mix(th.wall, INK, 0.25), 0.8);
-  const n = Math.round(r / 3);
-  for (let i = 0; i < n; i++) {
-    ctx.save();
-    ctx.rotate((i / n) * TAU);
-    ctx.fillRect(r + 11 - (i % 5 ? 6 : 12), -0.9, i % 5 ? 6 : 12, 1.8);
-    ctx.restore();
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.lineWidth = HOOP * 2;
+  ctx.strokeStyle = "rgb(0 0 0 / 0.18)";
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(m.cx, m.cy);
+  ctx.rotate(m.a);
+  for (let i = 0; i < lengths; i++) {
+    strip(i);
+    ink(ctx, mix(body, th.wall, 0.16 + i * 0.13), 0.5);
   }
+  for (let i = 0; i < lengths; i++)
+    for (const d of [-0.025, 0.03]) {
+      const a = i * each + d * (200 / r + 0.5);
+      disc(ctx, Math.cos(a) * r, Math.sin(a) * r, 3.4);
+      ctx.fillStyle = css(mix(body, th.text, 0.45));
+      ctx.fill();
+    }
   ctx.restore();
 }
 

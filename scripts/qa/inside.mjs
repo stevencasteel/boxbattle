@@ -5,10 +5,36 @@
  *   npm run build && npm run qa:inside
  *   npm run qa:inside -- --face corrugate      (or --room corrugate-2)
  *   npm run qa:inside -- --slow                (as somebody unhurried would, as well)
+ *   npm run qa:inside -- --room board-1 --without arm
+ *                                              (from each place you are put back to, is there still a way on with none of those
+ *                                               in the room? If a room is about something, there shouldn't be)
  */
 import path from "path";
 import { fileURLToPath } from "url";
 import { arg, open } from "./browser.mjs";
+
+/** The room without any of these in it: how far you get from each place in it. The last of them is by the way out. */
+const bare = ([{ room, to }, kind]) => {
+  const { game: g, step } = window.__BOX__;
+  const rows = [];
+  g.debugInside(room);
+  const places = g.inside.room.anchors.map((a) => ({ ...a }));
+  for (const a of places) {
+    g.debugInside(room);
+    const { page } = g.inside;
+    const out = page.things.filter((t) => t.kind === kind);
+    page.things = page.things.filter((t) => t.kind !== kind);
+    page.leaves = page.leaves.filter((s) => !out.some((t) => t.leaves?.includes(s)));
+    page.brads = page.brads.filter((b) => !out.some((t) => t.pins?.includes(b)));
+    page.refresh();
+    g.inside.home = { x: a.x, y: a.y, side: "front" };
+    g.player.renew(a.x, a.y);
+    step(20, [], false);
+    const [l] = window.through(to, { replay: false, limit: 100 }).legs;
+    rows.push({ room, from: `${Math.round(a.x)} ${Math.round(a.y)}`, "goes without": l.ok, seconds: l.seconds, "gets to": l.at });
+  }
+  return rows;
+};
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { page, errors, close } = await open();
@@ -19,6 +45,7 @@ try {
     window.__BOX__.faces.flatMap((f) => f.rooms.map((r, i) => ({ face: f.id, room: r.id, to: f.rooms[i + 1]?.id ?? f.den.id })))
   );
   const [face, room, slow] = [arg("face", null), arg("room", null), process.argv.includes("--slow")];
+  const without = arg("without", null);
   const queue = jobs.filter((j) => (!face || j.face === face) && (!room || j.room === room));
   const rows = [];
   await Promise.all(
@@ -26,6 +53,11 @@ try {
       for (let j; (j = queue.shift()); ) {
         const p = await page();
         await p.addScriptTag({ path: path.join(here, "through.js") });
+        if (without) {
+          rows.push(...(await p.evaluate(bare, [j, without])));
+          await p.close();
+          continue;
+        }
         const r = await p.evaluate(
           ([{ room, to }, slow]) => {
             const box = window.__BOX__;
@@ -51,7 +83,7 @@ try {
   );
   rows.sort((a, b) => jobs.findIndex((j) => j.room === a.room) - jobs.findIndex((j) => j.room === b.room));
   console.table(rows);
-  failed = rows.some((r) => !r.ok);
+  failed = !without && rows.some((r) => !r.ok);
 } finally {
   await close();
 }
