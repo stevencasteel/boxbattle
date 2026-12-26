@@ -39,7 +39,8 @@ export class Bout {
     const { g } = this;
     yield* wait(0.5);
     yield* coming;
-    g.speech.say(boss.name, 2, 118, 200, true);
+    // As large as will go across the window.
+    g.speech.say(boss.name, 2, boss.name.length > 7 ? 98 : 118, 200, true);
     yield* wait(1.1);
     this.engage();
   }
