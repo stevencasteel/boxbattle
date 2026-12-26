@@ -97,7 +97,7 @@ export const THEMES = {
   three: dark("#0d0816", "#20162f", "#33264a", "#4c3a60", "#7a1c2e", "#5d4a80", "#3f5f78", "#a3bfe0"),
   threeB: dark("#070b1a", "#15234a", "#223763", "#3a4f7c", "#7a1c2e", "#4a72ac", "#5c5a92", "#c9b4e6"),
   threeC: dark("#07060e", "#1b1738", "#2b2552", "#40386a", "#7a1c2e", "#655cb0", "#4a5a86", "#c3d0ff"),
-  down: dark("#1a1530", "#30284e", "#463c6a", "#645a8c", "#7a1c2e", "#8877b4", "#b98fae", "#f0bfc6"),
+  down: dark("#1a1530", "#352a58", "#4a3d74", "#645a8c", "#7a1c2e", "#a48ad0", "#b98fae", "#f0bfc6"),
   downB: dark("#3a3356", "#5b5080", "#73689a", "#968bbd", "#7a1c34", "#c0a6cf", "#e0a9b4", "#ffe2d6"),
   /** The first light, with thorns still in it. */
   morning: {

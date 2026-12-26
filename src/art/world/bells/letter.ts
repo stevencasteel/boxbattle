@@ -7,8 +7,9 @@ import { save } from "@/game/save";
 import { traceLetter } from "@/game/story/wordmark";
 import type { Bell } from "@/game/world/bells/bell";
 
-/** How many sheets thick a letter is. */
-const THICK = 5;
+/** How far the side of a letter goes back, across and down, and how many sheets there are in a big one and a small. */
+const [ACROSS, DOWN] = [0.055, 0.08];
+const thick = (w: number): number => (w > 100 ? 5 : 3);
 
 /** A letter of the title, which rings like a bell and stands on the ground. */
 export function letter(ctx: Ctx, g: Game, b: Bell): void {
@@ -32,8 +33,8 @@ export function letter(ctx: Ctx, g: Game, b: Bell): void {
   ctx.fill("evenodd");
   // Sawn out of a thick piece of wood: the sides of it, from the back forward.
   ctx.fillStyle = css(mix(mix(color, INK, 0.4), th.tint, 0.32));
-  for (let d = THICK; d > 0; d--) {
-    shape(b.w * 0.011 * d, b.w * 0.016 * d);
+  for (let n = thick(b.w), d = n; d > 0; d--) {
+    shape((b.w * ACROSS * d) / n, (b.w * DOWN * d) / n);
     ctx.fill("evenodd");
   }
   shape(0, 0);
