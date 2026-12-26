@@ -1,10 +1,11 @@
 import type { Ctx } from "@/art/paper/pen";
 import type { Boss, BossId } from "@/game/inside/bosses/boss";
 import type { Figure } from "@/game/inside/bosses/poses";
+import { on, type Side } from "@/game/inside/side";
 import type { Theme } from "@/game/palette";
 import { blot, blotOutline } from "./blot";
 import { compass, compassOutline } from "./compass";
-import { hand, handOutline } from "./hand";
+import { glove, gloveOutline, gloves } from "./hands";
 import { punch, punchOutline } from "./punch";
 import { shears, shearsOutline } from "./shears";
 import { stamp, stampOutline } from "./stamp";
@@ -13,6 +14,8 @@ import { stamp, stampOutline } from "./stamp";
 interface Drawn {
   it: (ctx: Ctx, pose: never, time: number, th: Theme) => void;
   outline: (ctx: Ctx, pose: never, th: Theme) => void;
+  /** There is more than one of them, and each is on a side of its own: which there are to draw. */
+  each?: (pose: never) => readonly Figure[];
 }
 
 const CAST: Record<BossId, Drawn> = {
@@ -21,12 +24,14 @@ const CAST: Record<BossId, Drawn> = {
   compass: { it: compass, outline: compassOutline },
   blot: { it: blot, outline: blotOutline },
   stamp: { it: stamp, outline: stampOutline },
-  hand: { it: hand, outline: handOutline },
+  hand: { it: glove, outline: gloveOutline, each: gloves },
 };
 
 /** `x, y` is where they are between ticks. */
-export function boss(ctx: Ctx, b: Boss, time: number, th: Theme, here: boolean, x: number, y: number): void {
-  const pose = { ...(b.pose as Figure), x, y } as never;
-  if (here) CAST[b.id].it(ctx, pose, time, th);
-  else CAST[b.id].outline(ctx, pose, th);
+export function boss(ctx: Ctx, b: Boss, time: number, th: Theme, side: Side, x: number, y: number): void {
+  const { it, outline, each } = CAST[b.id];
+  const pose = { ...(b.pose as Figure), x, y };
+  for (const p of each?.(pose as never) ?? [pose])
+    if (on(p.side, side)) it(ctx, p as never, time, th);
+    else outline(ctx, p as never, th);
 }

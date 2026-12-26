@@ -99,4 +99,11 @@ export interface HandPose extends Figure {
   spread: number;
   /** You are looking at the palm of it, not the back: 0 to 1. */
   palm: number;
+  /** How far up off the page it is: 0 is flat on it. */
+  lift: number;
+}
+
+/** The first of them, and the other one if there is one yet. */
+export interface HandsPose extends HandPose {
+  two: HandPose | null;
 }
