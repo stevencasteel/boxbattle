@@ -180,8 +180,237 @@ const source = async () => {
   is("a source viewer that never came", [await p.locator("canvas").count(), await p.locator(".links button").count()], [1, 3]);
 };
 
+/** Inside the box: put back where you had got to, whichever room that was; and he counts what you bring him, once. */
+const inside = async () => {
+  const p = await page();
+  const far = await p.evaluate(() => {
+    const { game: g, step, rooms, faces } = window.__BOX__;
+    const dens = faces.map((f) => f.den.id);
+    const wrong = [];
+    for (const { id } of rooms().filter((r) => !dens.includes(r.id) && r.id !== "bottom")) {
+      g.debugInside(id);
+      const places = g.inside.room.anchors.map((a) => ({ ...a }));
+      for (const a of places) {
+        g.debugInside(id);
+        g.player.renew(a.x, a.y);
+        step(12, [], false);
+        g.toTitle();
+        g.inside.door.go();
+        const at = g.inside.room.plan.id;
+        const d = Math.hypot(g.player.x - a.x, g.player.y - a.y);
+        if (at !== id || d > 60) wrong.push(`${id} ${Math.round(a.x)} ${Math.round(a.y)}: ${at}, ${Math.round(d)} away`);
+      }
+    }
+    return wrong;
+  });
+  is("places in the box to be put back to", far, []);
+  // And after the window has been shut on it.
+  const stood = await p.evaluate(() => {
+    const { game: g, step } = window.__BOX__;
+    g.debugInside("corrugate-3");
+    const a = g.inside.room.anchors.at(-1);
+    g.player.renew(a.x, a.y);
+    step(12, [], false);
+    return [Math.round(a.x), Math.round(a.y)];
+  });
+  await again(p);
+  is(
+    "the box, opened again",
+    await p.evaluate(() => {
+      const { game: g } = window.__BOX__;
+      g.inside.door.go();
+      return [g.inside.room.plan.id, Math.round(g.inside.home.x), Math.round(g.inside.home.y)];
+    }),
+    ["corrugate-3", ...stood]
+  );
+  // Each face has its own place in it, and one that you have met somebody in begins outside their door.
+  const doors = await p.evaluate(() => {
+    const { game: g, step, faces, progress } = window.__BOX__;
+    progress.now.places = {};
+    const [, two, three] = faces;
+    const go = (to) => {
+      const { exits } = g.inside.room;
+      const e = exits.find((q) => q.to === to);
+      g.player.renew((e.x0 + e.x1) / 2, (e.y0 + e.y1) / 2);
+      let n = 0;
+      for (; n < 900 && g.inside.room.plan.id === "bottom"; n++) step(1, [], false);
+      for (; n < 900 && g.scene !== "inside"; n++) step(1, [], false);
+      return [g.inside.room.plan.id, Math.round(g.player.x), n];
+    };
+    const won = [faces[0].id];
+    g.debugInside(three.rooms[1].id, won);
+    const a = g.inside.room.anchors.at(-1);
+    g.player.renew(a.x, a.y);
+    step(12, [], false);
+    g.inside.goBack();
+    step(120, [], false);
+    // Off to somebody else, as far as their den, and back down.
+    const last = two.rooms.at(-1).id;
+    g.debugInside(last, won);
+    const door = g.inside.room.exits.find((q) => q.to === two.den.id);
+    // From the nearest floor there is to it, and through.
+    const [x0, y0] = [(door.x0 + door.x1) / 2, (door.y0 + door.y1) / 2];
+    const { page } = g.inside;
+    const moving = new Set(page.things.flatMap((t) => t.leaves ?? []));
+    const spots = page.leaves
+      .filter((s) => s.side !== "back" && !moving.has(s))
+      .map((s) => ({ x: Math.max(s.x + 24, Math.min(s.x + s.w - 24, x0)), y: s.y - 20 }))
+      .filter((q) => !page.within(q.x, q.y, "front", 18) && !(Math.abs(q.x - x0) < 60 && Math.abs(q.y - y0) < 60))
+      .sort((q, r) => Math.hypot(q.x - x0, q.y - y0) - Math.hypot(r.x - x0, r.y - y0));
+    g.player.renew(spots[0].x, spots[0].y);
+    step(4, [], false);
+    g.player.renew(x0, y0);
+    step(1, [], false);
+    for (let i = 0; i < 900 && g.scene !== "bout"; i++) step(1, [], false);
+    g.inside.goBack();
+    step(120, [], false);
+    const wrong = [];
+    const [room, , n] = go(two.rooms[0].id);
+    if (room !== two.rooms.at(-1).id) wrong.push(`${two.id}: ${room}`);
+    if (n > 240) wrong.push(`${two.id}: ${n} ticks`);
+    const e = g.inside.room.exits.find((q) => q.to === two.den.id);
+    if (Math.hypot(g.player.x - (e.x0 + e.x1) / 2, g.player.y - (e.y0 + e.y1) / 2) > 320) wrong.push(`${two.id}: a long way from the door`);
+    g.inside.goBack();
+    step(120, [], false);
+    const [other, x] = go(three.rooms[0].id);
+    if (other !== three.rooms[1].id || Math.abs(x - a.x) > 60) wrong.push(`${three.id}: ${other} at ${x}`);
+    return wrong;
+  });
+  is("where each face begins again", doors, []);
+  const said = await p.evaluate(() => {
+    const { game: g, step, faces, progress } = window.__BOX__;
+    localStorage.removeItem("box-battle");
+    g.debugInside("bottom", [], [null, null]);
+    Object.assign(progress.now, { counted: 0, told: [], cuts: [], lost: {}, falls: 0, last: null, out: false });
+    const all = [];
+    const visit = () => {
+      const lines = new Set();
+      for (let i = 0; i < 900; i++) {
+        step(1, [], false);
+        if (g.speech.word && !g.speech.word.title) lines.add(g.speech.word.text);
+      }
+      all.push(...lines);
+    };
+    const bout = () => {
+      for (let i = 0; i < 900 && g.scene !== "bout"; i++) step(1, [], false);
+    };
+    // An offcut out of each of them, and six falls to whoever lives there before they are beaten.
+    for (const f of faces.slice(0, -1)) {
+      g.debugInside("bottom", [...progress.now.won], [progress.worn.front, progress.worn.back]);
+      progress.now.cuts.push(`${f.id}.0`);
+      g.inside.leave("bottom", "again");
+      visit();
+      g.debugInside(f.den.id, [...progress.now.won], [progress.worn.front, progress.worn.back]);
+      for (let k = 0; k < 6; k++) {
+        bout();
+        for (let i = 0; i < 600 && g.scene === "bout"; i++) {
+          g.player.invuln = g.player.grace = 0;
+          g.player.hurt(g.player.x + 10, g.player.y);
+          step(1, [], false);
+        }
+      }
+      bout();
+      const { boss } = g.inside;
+      for (let i = 0; i < 99 && boss?.hp > 0; i++) g.inside.bout.wound(50, 1, 0);
+      if (!boss) progress.win(f.id);
+      for (let i = 0; i < 1500 && g.inside.room.plan.id !== "bottom"; i++) step(1, [], false);
+      if (!boss) g.inside.leave("bottom", "again");
+      visit();
+    }
+    return { all, counted: progress.now.counted, won: progress.now.won.length };
+  });
+  is("what he says, more than once", said.all.length - new Set(said.all).size, 0);
+  is(
+    "numbers he says",
+    said.all.filter((t) => /^(One|Two|Three|Four|Five|Six)[.]$/.test(t)),
+    []
+  );
+  if (said.all.length < 4) wrong.push(`he only says ${said.all.join(" / ")}`);
+  is("what is on the wall over him", said.counted, said.won);
+  // Shut in the middle of the ride home, with the lid already won: he hasn't been out until he has been out.
+  await p.evaluate(() => {
+    const { game: g, step, faces, progress } = window.__BOX__;
+    const { den } = faces.at(-1);
+    g.debugInside(
+      den.id,
+      faces.slice(0, -1).map((f) => f.id),
+      [null, null]
+    );
+    for (let i = 0; i < 900 && g.scene !== "bout"; i++) step(1, [], false);
+    for (let i = 0; i < 99 && g.inside.boss?.hp > 0; i++) g.inside.bout.wound(50, 1, 0);
+    for (let i = 0; i < 3000 && !(progress.now.won.includes("lid") && g.inside.out.on); i++) step(1, [], false);
+    step(60, [], false);
+  });
+  const riding = () =>
+    p.evaluate(() => {
+      const { game: g, step, progress } = window.__BOX__;
+      const before = progress.now.out;
+      g.inside.door.go();
+      step(5, [], false);
+      const riding = g.inside.out.on;
+      const lines = new Set();
+      for (let i = 0; i < 9000 && !progress.now.out; i++) {
+        step(1, [], false);
+        if (g.speech.word && !g.speech.word.title) lines.add(g.speech.word.text);
+      }
+      return [before, riding, progress.now.out, lines.has("You came back.")];
+    });
+  await again(p);
+  is("out of the box, begun again", await riding(), [false, true, true, false]);
+  await again(p);
+  is("and only the once", (await riding()).slice(0, 2), [true, false]);
+  const falls = await p.evaluate(() => {
+    const { game: g, step, progress } = window.__BOX__;
+    g.debugInside("punch");
+    const was = progress.now.falls;
+    for (let i = 0; i < 900 && g.scene !== "bout"; i++) step(1, [], false);
+    for (let i = 0; i < 400 && g.scene === "bout"; i++) {
+      g.player.invuln = g.player.grace = 0;
+      g.player.hurt(g.player.x + 10, g.player.y);
+      step(1, [], false);
+    }
+    const one = progress.now.falls - was;
+    for (let i = 0; i < 900 && g.scene !== "bout"; i++) step(1, [], false);
+    // Asking for it doesn't count as one.
+    g.inside.restart();
+    step(200, [], false);
+    return [one, progress.now.falls - was];
+  });
+  is("falls in a fight, counted", falls, [1, 1]);
+};
+
+/** What there is to press, on the sheet, in the box: a way back, and a fight to begin again. */
+const ways = async () => {
+  const p = await page();
+  const names = async (room) => {
+    await p.evaluate((id) => {
+      const { game: g, step } = window.__BOX__;
+      g.debugInside(id);
+      for (let i = 0; i < 900 && !["bout", "inside"].includes(g.scene); i++) step(1, [], false);
+    }, room);
+    await p.keyboard.press("Escape");
+    return p.locator(".ways button").allInnerTexts();
+  };
+  const [again, down, quit] = ["Begin again", "Back to the bottom", "Quit to title"];
+  is("ways out of the bottom", await names("bottom"), [quit]);
+  await p.keyboard.press("Escape");
+  is("ways out of a room", await names("corrugate-2"), [down, quit]);
+  await p.keyboard.press("Escape");
+  is("ways out of a fight", await names("punch"), [again, down, quit]);
+  await p.getByRole("button", { name: down }).click();
+  is(
+    "and back at the bottom",
+    await p.evaluate(() => {
+      const { game: g, step } = window.__BOX__;
+      step(120, [], false);
+      return [g.scene, g.inside.room.plan.id, g.paused];
+    }),
+    ["inside", "bottom", false]
+  );
+};
+
 try {
-  await Promise.all([fights(), roads([0]), roads([1]), roads([2]), tabs(), over(), unbreakable(), source()]);
+  await Promise.all([inside(), ways(), fights(), roads([0]), roads([1]), roads([2]), tabs(), over(), unbreakable(), source()]);
 } catch (e) {
   wrong.push(e.message);
 } finally {

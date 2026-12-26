@@ -9,7 +9,7 @@ import type { Side } from "../side";
 import { wear } from "../worn";
 import type { Met, Thing } from "./thing";
 
-/** One of the faces you have won, up on the wall where it goes in the cross. Strike it and it is on you, on the side that struck it. */
+/** One of the faces you have won, up on the wall where it goes in the cross. Strike it and it is on you, on the side that struck it; and again, and it is back up here. */
 export class Pinned implements Thing {
   readonly kind = "pinned";
   readonly side = "both" as const;
@@ -18,13 +18,18 @@ export class Pinned implements Thing {
   /** Swinging, from having been struck. */
   a = 0;
   av = 0;
+  /** You have only just taken it off, to put something else on: how far it has got on its way back up here. */
+  back = 1;
 
   constructor(
-    private readonly g: Game,
+    readonly g: Game,
     readonly face: FaceId,
     at: Spot
   ) {
     [this.x, this.y] = [at.x, at.y];
+    if (g.inside.shed !== face) return;
+    g.inside.shed = null;
+    this.back = 0;
   }
 
   /** Which side of you it is on, if it is on you and not up here. */
@@ -34,6 +39,15 @@ export class Pinned implements Thing {
   }
 
   update(dt: number): void {
+    // Not until you are down here to see it go.
+    if (this.back < 1 && (this.back || (this.g.player.ground && !this.g.falls.shutter))) {
+      if (!this.back) audio.paper.turnPage(this.g.player.x);
+      this.back = Math.min(1, this.back + dt / 0.7);
+      if (this.back === 1) {
+        this.av = 9;
+        audio.paper.stitch(this.x);
+      }
+    }
     this.av += (-60 * this.a - 5 * this.av) * dt;
     this.a += this.av * dt;
   }
@@ -45,8 +59,10 @@ export class Pinned implements Thing {
   strike(b: Box, dir: Dir, side: Side): Met | null {
     if (!this.inReach(b)) return null;
     this.av += (this.g.player.face || 1) * (dir === "side" ? 7 : 4);
-    if (this.on !== side) {
-      wear(this.face, side);
+    const off = this.on === side;
+    wear(this.face, side);
+    if (off) audio.paper.turnPage(this.x);
+    else {
       this.g.fx.ring(this.x, this.y, 20, 90, this.g.backdrop.theme.player, 6, 0.3);
       audio.paper.stitch(this.x);
       this.g.player.pose.cheer();

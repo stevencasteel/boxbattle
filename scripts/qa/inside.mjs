@@ -99,6 +99,15 @@ try {
   rows.sort((a, b) => jobs.findIndex((j) => j.room === a.room) - jobs.findIndex((j) => j.room === b.room));
   console.table(rows);
   failed = !kind && rows.some((r) => r.ok === (without || flat));
+  // Two offcuts to a face, or what they are for is never made.
+  const cuts = await p0.evaluate(() =>
+    window.__BOX__.faces.map((f) => [f.id, f.rooms.reduce((n, r) => n + r.map.join("").split("c").length - 1, 0)])
+  );
+  const short = cuts.filter(([id, n]) => n !== 2 && !room && (!face || id === face));
+  if (short.length) {
+    console.error(`Offcuts: ${short.map(([id, n]) => `${n} in ${id}`).join(", ")}, and there ought to be 2`);
+    failed = true;
+  }
 } finally {
   await close();
 }

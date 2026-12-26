@@ -1,6 +1,7 @@
 import { player, slash } from "@/art/characters/player";
 import { scraps } from "@/art/overlay/scraps";
 import { blob } from "@/art/paper/edges";
+import { inkOver } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { row } from "@/art/world/thorns";
 import { effects, rings, streaks } from "@/art/world/effects";
@@ -9,13 +10,14 @@ import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import type { Spines } from "@/game/inside/room";
 import { on, other, type Side } from "@/game/inside/side";
-import { RED, css, mix, type Theme } from "@/game/palette";
+import { BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
 import { BRAD, SIZE, THROUGH } from "@/game/tuning";
 import { THORN } from "@/game/world/thorns";
 import { boss } from "./bosses/cast";
 import { brad, bradOutline } from "./brad";
 import { card } from "./card";
 import { cutline } from "./cutline";
+import { marks } from "./marks";
 import { omenEdges, omens } from "./omens";
 import { deepen } from "./depth";
 import { drawThing } from "./things/index";
@@ -40,14 +42,44 @@ export function stage(ctx: Ctx, g: Game, v: View, alpha: number): void {
     behindIt(ctx, g);
     side(ctx, g, v, alpha, page.side);
     ctx.restore();
-    // The edge of it, where the page is standing up.
-    ctx.beginPath();
-    blob(ctx, page.x, page.y, r + 6, 12, 5);
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = css(mix(g.backdrop.theme.text, g.backdrop.theme.slab, 0.25), 0.85 * (1 - r / far));
-    ctx.stroke();
+    lifted(ctx, g.backdrop.theme, page.x, page.y, r, r / far);
   }
   people(ctx, g, alpha);
+}
+
+/**
+ * The edge of it, where the page is standing up: a strip of what it is made of, turned towards you, with the light along the top of
+ * it, and its shadow on what it hasn't got to yet. It stands lower the farther out it is.
+ */
+function lifted(ctx: Ctx, th: Theme, x: number, y: number, r: number, u: number): void {
+  const high = Math.min(r * 0.6, 58 * (1 - u) ** 0.6);
+  const ring = (at: number, wide: number, color: string) => {
+    ctx.beginPath();
+    blob(ctx, x, y, at, 12, 5);
+    ctx.lineWidth = wide;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  // Soft, in three steps, since it is all cut out of something.
+  for (const [out, a] of [
+    [46, 0.1],
+    [30, 0.14],
+    [14, 0.18],
+  ] as const)
+    ring(r + 6 + (out * high) / 58, (out * high) / 29, css(INK, a));
+  const inner = Math.max(2, r + 6 - high / 2);
+  // What has been torn away of it isn't as even as what is standing up.
+  const strip = (from: number, rough: number, color: string) => {
+    ctx.beginPath();
+    blob(ctx, x, y, r + 6, 12, 5);
+    ctx.closePath();
+    blob(ctx, x, y, Math.max(1, from), rough, 11);
+    ctx.fillStyle = color;
+    ctx.fill("evenodd");
+  };
+  strip(inner - high * 0.42, 9 * (1 - u) + 5, css(mix(th.slab, INK, 0.36), 0.7));
+  strip(inner, 6, css(mix(th.slab, th.text, 0.2), 0.96));
+  ring(r + 5, 7, css(mix(th.text, BONE, 0.4)));
 }
 
 /** Whatever is behind the room has to be there on both sides of the edge as it goes by. Whoever draws the scenery puts it here. */
@@ -59,9 +91,12 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
   const { page, boss: b } = g.inside;
   const { theme: th } = g.backdrop;
   if (s === "back") {
-    // It is darker round the back.
-    ctx.fillStyle = css(mix(th.wall, th.tint, 0.16), 0.36);
-    ctx.fillRect(v.x0 - 40, v.y0 - 40, SIZE + 80, SIZE + 80);
+    // Round the back it is another sheet, in the other ink, and rougher.
+    ctx.fillStyle = css(mix(th.wall, th.tint, 0.36), 0.5);
+    ctx.beginPath();
+    ctx.rect(v.x0 - 40, v.y0 - 40, SIZE + 80, SIZE + 80);
+    ctx.fill();
+    inkOver(ctx, "drag", 0.16);
   }
   if (b) omens(ctx, th, b.omens, s);
   for (const t of page.spines) spines(ctx, th, t, s, v);
@@ -85,6 +120,7 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
   if (b) boss(ctx, b, g.time, th, s, lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
   if (b) omenEdges(ctx, b.omens, s);
   if (b) omens(ctx, th, b.omens, s, true);
+  if (s === page.side) marks(ctx, th, page.marks);
 }
 
 const TURN = { u: 0, r: Math.PI / 2, d: Math.PI, l: -Math.PI / 2 } as const;

@@ -5,7 +5,16 @@ import { ACTIONS, DEFAULT_BINDINGS, keyName, persist, playable, save, type Actio
 const LABEL: Record<Action, string> = { left: "Left", right: "Right", up: "Up", down: "Down", jump: "Jump", slash: "Strike", dash: "Dash" };
 
 /** Pause and options are the same screen: everything there is to change, in one place. */
-export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () => void; onQuit: () => void }) {
+interface Props {
+  inRun: boolean;
+  onClose: () => void;
+  onQuit: () => void;
+  /** Inside the box there may be a fight to begin again, and somewhere to go back to. Not given, if there isn't. */
+  onRestart?: () => void;
+  onLeave?: () => void;
+}
+
+export function Pause({ inRun, onClose, onQuit, onRestart, onLeave }: Props) {
   const panel = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const [, redraw] = useState(0);
@@ -90,9 +99,21 @@ export function Pause({ inRun, onClose, onQuit }: { inRun: boolean; onClose: () 
         <h2>{inRun ? "Paused" : "Options"}</h2>
         {/* Up here by itself, as far as it can be from what you press without looking. */}
         {inRun && (
-          <button className="line quit" onClick={onQuit}>
-            <span>Quit to title</span>
-          </button>
+          <div className="ways">
+            {onRestart && (
+              <button className="line quit" onClick={onRestart}>
+                <span>Begin again</span>
+              </button>
+            )}
+            {onLeave && (
+              <button className="line quit" onClick={onLeave}>
+                <span>Back to the bottom</span>
+              </button>
+            )}
+            <button className="line quit" onClick={onQuit}>
+              <span>Quit to title</span>
+            </button>
+          </div>
         )}
         {/* The only way to be rid of a run that is being kept. In the same place, for the same reason. */}
         {!inRun && save.kept && (

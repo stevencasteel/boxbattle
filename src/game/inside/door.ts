@@ -15,6 +15,8 @@ export class Door {
   light = 0;
   /** He has gone: the bottom went from under him while you were looking. */
   private gone = false;
+  /** You are on your way in, and nothing of the first game is any business of yours. */
+  going = false;
   private t = 0;
   private doing: Script | null = null;
 
@@ -22,7 +24,8 @@ export class Door {
 
   clear(): void {
     this.light = this.t = 0;
-    this.gone = false;
+    this.gone = this.going = false;
+    this.g.companions.carton.yours = false;
     this.doing = null;
   }
 
@@ -34,8 +37,9 @@ export class Door {
     this.gone = !progress.fresh;
     carton.deep = this.gone ? 1 : 0;
     this.light = 0.25;
-    if (progress.has("lid")) {
-      // He lives there.
+    if (progress.now.out) {
+      // It is the one that you were, and he lives there.
+      carton.yours = true;
       Object.assign(carton.him, { in: true, x: 0, to: 0, up: 0.85, want: 0.85 });
       this.doing = this.home();
       return;
@@ -140,7 +144,7 @@ export class Door {
     const { g } = this;
     const { player: p, companions, falls } = g;
     const { carton } = companions;
-    this.gone = true;
+    this.gone = this.going = true;
     this.doing = null;
     // Whoever is in it goes first.
     Object.assign(carton.him, { want: -3, v: -14 });
@@ -155,11 +159,14 @@ export class Door {
     }
     carton.him.in = false;
     carton.receive(carton.you);
-    Object.assign(carton.you, { x: 0, to: 0, up: 0.8, want: 0.8, lookY: 1 });
-    p.dead = true;
+    Object.assign(carton.you, { x: 0, to: 0, up: 0.2, want: 0.55, lookY: 0 });
+    p.away = true;
     audio.story.thud();
     g.dust(x, FLOOR, 6);
-    yield* wait(0.5);
+    // Two eyes over the rim, and a look down.
+    yield* wait(0.3);
+    carton.you.lookY = 1;
+    yield* wait(0.35);
     carton.you.want = -3;
     carton.you.v = -12;
     audio.inside.through(true);
@@ -179,9 +186,14 @@ export class Door {
   /** Straight to wherever you had got to. */
   go(): void {
     const { g } = this;
-    const { room } = progress.now;
+    const { room, at, out } = progress.now;
+    // The end of it is still to come.
+    if (progress.has("lid") && !out) {
+      g.inside.out.again();
+      return;
+    }
     g.reset();
-    g.inside.arrive(room ?? "bottom", room ? "again" : undefined);
+    g.inside.arrive(room ?? "bottom", room === "bottom" ? "again" : undefined, room === "bottom" ? null : at);
     g.falls.shutter = 0;
     g.player.vy = PLAYER.maxFall * 0.6;
   }

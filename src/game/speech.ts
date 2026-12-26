@@ -122,7 +122,7 @@ export class Speech {
   /** Is anything behind it that somebody would want to see? */
   private crowding(w: Strip): boolean {
     const { cam, player: p, king, scene, shots } = this.g;
-    if (scene !== "fight" && scene !== "road") return false;
+    if (scene !== "fight" && scene !== "road" && scene !== "inside") return false;
     const over = (x: number, y: number, r: number) => Math.abs(x - cam.x - w.x) < w.hw + r && Math.abs(y - cam.y - w.y) < w.hh + r;
     if (over(p.x, p.y, 34)) return true;
     return scene === "fight" && ((!king.drifting && over(king.x, king.y, king.r)) || shots.some((s) => over(s.x, s.y, 24)));

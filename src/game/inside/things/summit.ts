@@ -1,7 +1,10 @@
 import { wait, type Script } from "@/engine/script";
 import type { Box } from "@/engine/shapes";
-import { FLOOR } from "@/game/tuning";
+import { clock } from "@/engine/time";
+import { SIZE } from "@/game/tuning";
+import { slab } from "@/game/world/ground";
 import type { Game } from "@/game/game";
+import type { Leaf } from "../room";
 import type { Rider } from "./rider";
 import type { Thing } from "./thing";
 
@@ -9,12 +12,18 @@ import type { Thing } from "./thing";
 export class Summit implements Thing {
   readonly kind = "summit";
   readonly side = "both" as const;
+  /** It is what you are looking at, and not anything that is in the way of it. */
+  readonly behind = true;
+  /** The torn top edge of the box, which is all there is to sit on. */
+  readonly leaves: Leaf[];
   private readonly doing: Script;
 
   constructor(
     private readonly g: Game,
-    private readonly him: Rider
+    private readonly him: Rider,
+    rim: number
   ) {
+    this.leaves = [{ ...slab("rim", "here", true, 70, rim, 860, 34), side: "both", bare: true }];
     this.doing = this.sit();
   }
 
@@ -32,12 +41,14 @@ export class Summit implements Thing {
     // He looks where you look, and it is a while before anybody says anything.
     yield* wait(7);
     while (!near()) yield;
-    const { seam } = g.inside;
-    g.speech.say(`${Math.floor(seam / 60)}:${String(Math.floor(seam % 60)).padStart(2, "0")}. I counted.`, 2.8, 44, 300);
+    const { climbed } = g.inside;
+    // Not if you began in the middle of it.
+    if (!climbed) return;
+    g.speech.say(`${clock(climbed)}. I counted.`, 2.8, 44, 300);
     him.sqV = 3;
   }
 
   bounds(): Box {
-    return { x0: 0, x1: 1, y0: FLOOR, y1: FLOOR + 1 };
+    return { x0: 0, x1: SIZE, y0: 0, y1: SIZE };
   }
 }

@@ -98,7 +98,7 @@ export class Feeling {
     if (fight && shield.exposed) return "set";
     const talking = speech.word && !speech.word.title && speech.word.t > 0.3;
     if (idle > 0.15 && king.here && (talking || king.face.gloat > 0)) return "judging";
-    if (fight && p.edgeCount === 1) return "worried";
+    if ((fight || scene === "bout") && p.edgeCount === 1) return "worried";
     if (idle > 0.1 && wants && Math.hypot(wants.x - p.x, wants.y - p.y) < 190) return "curious";
     return idle > 22 && !fight ? "drowsy" : "calm";
   }

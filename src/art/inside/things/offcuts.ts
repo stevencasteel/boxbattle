@@ -2,10 +2,11 @@ import { ink } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import { carton } from "@/art/characters/carton";
 import { clamp, easeOut, lerp } from "@/engine/math";
-import type { Net } from "@/game/inside/things/net";
+import { CELL, LAID, type Net } from "@/game/inside/things/net";
 import type { Offcut } from "@/game/inside/things/offcut";
 import { BONE, INK, css, mix } from "@/game/palette";
 import { cutline } from "../cutline";
+import { pencilled } from "./common";
 import { draws } from "./draws";
 
 /** Half of a square, corner to corner: `h` is half of how wide the square was. */
@@ -53,26 +54,16 @@ draws<Offcut>("offcut", (o, { ctx, th, alpha }) => {
   ctx.restore();
 });
 
-/** Where each side goes, in the cross, and how large they are on the wall. */
-const CROSS = [
-  [0, 0],
-  [-1, 0],
-  [1, 0],
-  [0, -1],
-  [0, 1],
-  [0, -2],
-] as const;
-const CELL = 46;
-
 draws<Net>("net", (n, { ctx, th }) => {
   const { x, y } = n.at;
   if (n.made) {
     carton(ctx, n.g, n.box, y);
+    if (n.time) pencilled(ctx, th, n.time, x, y - 170);
     return;
   }
   ctx.save();
   ctx.translate(x, y - 116);
-  for (const [i, [cx, cy]] of CROSS.entries()) {
+  for (const [i, [cx, cy]] of LAID.entries()) {
     ctx.save();
     ctx.translate(cx * CELL, cy * CELL);
     ctx.rotate(Math.sin(i * 2.1) * 0.025);

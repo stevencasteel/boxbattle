@@ -1,4 +1,5 @@
 import type { Game } from "@/game/game";
+import type { RGB } from "@/game/palette";
 import { audio } from "@/audio/audio";
 import { FLOOR, PLAYER } from "@/game/tuning";
 
@@ -52,6 +53,8 @@ export class Carton {
   /** Made of you, and not of paper; and how wide awake it is. */
   yours = false;
   awake = 0;
+  /** Or of something else, if it isn't the usual. */
+  card: RGB | null = null;
   /** Squashed by whoever has just landed in it, or on the floor beside it. */
   sq = 0;
   sqV = 0;

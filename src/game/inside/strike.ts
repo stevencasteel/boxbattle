@@ -8,7 +8,7 @@ import type { Thorns } from "@/game/world/thorns";
 import { knockBrad, type Brad } from "./brads";
 import { on, other, type Side } from "./side";
 import type { Met } from "./things/thing";
-import { WORN, wearing } from "./worn";
+import { STUFF, WORN, has } from "./worn";
 
 /** What a swing of the blade does, inside the box. Only what is on your side of the page is there to be hit. */
 
@@ -18,7 +18,7 @@ const bradsIn = (g: Game, b: Box): Brad[] =>
 /** Which sides of the page the blade is on: this one, unless you have BLOT's face on. */
 const sides = (g: Game): Side[] => {
   const { side } = g.inside.page;
-  return wearing(g) === "spill" ? [side, other(side)] : [side];
+  return has(g, "spill") ? [side, other(side)] : [side];
 };
 
 /** Is there anything here to strike? */
@@ -71,40 +71,118 @@ export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
     fx.shake(2, ox, oy);
     g.run.notes++;
   }
-  const heavy = dir === "down" && wearing(g) === "post";
+  const heavy = dir === "down" && has(g, "post") && p.fallen >= WORN.drop;
+  const tip =
+    !!struck && dir === "side" && has(g, "workbasket") && !both.some((s) => boss!.inReach(nearer(box, has(g, "board") ? 0 : p.face), s));
+  // They are on both sides of the page, and so is the blade.
+  const twice = !!struck && both.length > 1 && both.every((s) => boss!.inReach(box, s));
+  // And if they are only round the other side, it has come to them through a sheet of card.
+  const thick = !!struck && !boss!.inReach(box, page.side);
+  const bitten = !!struck && inside.carried.face === "corrugate" && !inside.carried.chew;
   p.recoilFrom(dir, !!struck, heavy ? give * WORN.spring : give);
   if (heavy) {
     fx.shake(6, 0, 1);
     fx.ring(cx, cy, 12, 120, theme.text, 9, 0.24);
+    inside.page.mark("stamp", cx, cy);
+  }
+  if (tip) {
+    // Twice, one blade after the other.
+    inside.page.mark("snip", cx, cy);
+    audio.inside.snip(x);
+  }
+  if (bitten) {
+    bitOut(g, cx, cy, out);
+    inside.carried.chew = WORN.chew;
   }
   cam.foot = at.y - 60;
   clock.freeze(struck ? 0.07 : things.length ? 0.045 : 0.03);
   inside.stir();
-  if (struck) inside.bout.wound(heavy ? WORN.heavy : flying ? FIGHT.air : FIGHT.ground, ox, oy);
+  // That is what it was for. It comes off the blade.
+  const { brought } = p.blade.swing ?? {};
+  if (brought && inside.carried.face) for (let i = 0; i < 5; i++) fx.scrap(cx, cy, out + Math.PI + (i - 2) * 0.5, 460, 14, STUFF[brought]);
+  inside.carried.take(null);
+  if (struck) {
+    const n = heavy ? WORN.heavy : thick ? WORN.thick : flying ? FIGHT.air : FIGHT.ground;
+    if (tip && !inside.carried.blunt && boss!.cutShort(WORN.short)) {
+      inside.carried.blunt = WORN.blunt;
+      audio.inside.stagger(x);
+      fx.shake(7, ox, oy);
+    }
+    inside.bout.wound(n + (tip ? 1 : 0) + (twice ? 1 : 0) + (bitten ? WORN.nibble : 0), ox, oy);
+  }
   return true;
 }
 
-/** With PUNCH's face on, a dash bites whatever it goes past. Once, and it doesn't stop you. Returns whether it has. */
+/** All of a long blade but the tip of it. It has one at each end, if it goes all the way round. */
+function nearer(b: Box, face: number): Box {
+  const less = (b.x1 - b.x0) * (1 - WORN.tip / WORN.long) * (face ? 1 : 0.5);
+  return { ...b, x0: face > 0 ? b.x0 : b.x0 + less, x1: face < 0 ? b.x1 : b.x1 - less };
+}
+
+/** Somebody has had a round piece taken out of them, and here it is. */
+function bitOut(g: Game, x: number, y: number, out: number): void {
+  g.inside.page.mark("bite", x, y, out + Math.PI);
+  for (let i = 0; i < 3; i++) g.fx.scrap(x, y, out + Math.PI + (Math.random() - 0.5), 420, 15, g.backdrop.theme.player);
+}
+
+/**
+ * With PUNCH's face on, a dash bites the brads it goes past, on the side that you are leaving. Once, and it doesn't stop you. It
+ * gives you your dash back. Returns whether it has.
+ */
 export function biteInside(g: Game): boolean {
   const { player: p, fx, clock, inside, cam } = g;
   const box = { x0: p.x - 40, x1: p.x + 40, y0: p.y - 34, y1: p.y + 34 };
-  const { boss, page } = inside;
   const out = p.vx > 0 ? 0 : Math.PI;
-  // It is on both sides at once while it goes through.
-  const struck = boss?.strike(box, page.side) ?? boss?.strike(box, other(page.side));
-  const brads = struck ? [] : page.brads.filter((q) => inBox(q.x, q.y, q.r + 4, box));
-  if (!struck && !brads.length) return false;
-  const at = struck ?? brads[0];
+  const brads = inside.page.brads.filter((q) => on(q.side, inside.left) && inBox(q.x, q.y, q.r + 4, box));
+  if (!brads.length) return false;
+  const [at] = brads;
   fx.burst(at.x, at.y, 10, g.backdrop.theme.text, 560, out + Math.PI, 0.8);
-  for (let i = 0; i < 3; i++) fx.scrap(at.x, at.y, out + Math.PI + (Math.random() - 0.5), 500, 16, g.backdrop.theme.player);
+  bitOut(g, at.x, at.y, out);
   audio.inside.land(at.x - cam.x, 0.5);
   clock.freeze(0.05);
   p.dash.ready = true;
   for (const b of brads) knockBrad(b, Math.cos(out), 0);
-  if (struck) {
-    audio.inside.bossHurt(at.x - cam.x);
-    inside.bout.wound(WORN.bite, Math.cos(out), 0);
-  }
+  return true;
+}
+
+/** And whoever has just struck the place where you were, a moment ago, is bitten by what you left there. */
+export function biteBack(g: Game, x: number, y: number): void {
+  const { fx, inside, cam } = g;
+  const { boss, left, bout } = inside;
+  if (!boss?.live) return;
+  const at = boss.seenAt?.(left) ?? boss;
+  const out = Math.atan2(at.y - y, at.x - x);
+  fx.burst(at.x, at.y, 14, g.backdrop.theme.text, 620, out, 0.9);
+  bitOut(g, at.x, at.y, out + Math.PI);
+  audio.inside.bossHurt(at.x - cam.x);
+  audio.inside.land(at.x - cam.x, 0.7);
+  bout.wound(WORN.bite, Math.cos(out), Math.sin(out));
+}
+
+/**
+ * With COMPASS's face on, a blade that has been still comes right round and turns aside whatever was about to have you. Returns
+ * whether it has. A stroke does it once.
+ */
+export function turnAside(g: Game, from: { x: number; y: number }): boolean {
+  const { player: p, fx, clock, inside } = g;
+  const { swing } = p.blade;
+  if (!swing?.fresh || !has(g, "board") || !inside.boss?.live) return false;
+  swing.fresh = false;
+  const out = Math.atan2(from.y - p.y, from.x - p.x);
+  const [ox, oy] = [Math.cos(out), Math.sin(out)];
+  p.invuln = Math.max(p.invuln, 0.6);
+  p.refresh();
+  p.vx = -ox * 300;
+  p.pose.squash(0.8, 1.24);
+  inside.page.mark("aside", p.x, p.y, out);
+  fx.ring(p.x, p.y, 50, WORN.round + 60, g.backdrop.theme.player, 9, 0.3);
+  fx.burst(p.x + ox * WORN.round, p.y + oy * WORN.round, 12, g.backdrop.theme.text, 640, out, 0.7);
+  fx.shake(9, ox, oy);
+  clock.freeze(0.09);
+  audio.player.strike("steel", p.x - g.cam.x);
+  audio.inside.bossHurt(from.x - g.cam.x);
+  inside.carried.take(null);
+  inside.bout.wound(WORN.aside, ox, oy);
   return true;
 }
 

@@ -8,6 +8,22 @@ import type { Leaf, Room, Spines } from "./room";
 import { on, other, type Side } from "./side";
 import type { Thing } from "./things/thing";
 
+/** What going through it, or striking somebody with a face on, leaves on it for a moment. Only to look at. */
+export interface Mark {
+  /**
+   * The shape of you, where you slipped through something, or cut in two by what came down where you had been; a round hole; a
+   * square print; two cuts; and a blow turned aside.
+   */
+  kind: "you" | "halves" | "bite" | "stamp" | "snip" | "aside";
+  x: number;
+  y: number;
+  a: number;
+  /** Seconds since. */
+  t: number;
+}
+/** How long one of those lasts. */
+export const MARKED = 0.7;
+
 /**
  * The page a room is cut out of, and which side of it you are on. What is on your side is put into the arena, where
  * everything that stands on things and runs into them already looks; what is on the other isn't, and that is all there is to it.
@@ -18,6 +34,7 @@ export class Page {
   spines: Spines[] = [];
   brads: Brad[] = [];
   things: Thing[] = [];
+  marks: Mark[] = [];
   /** Seconds since the room began. Everything that goes round goes by this. */
   t = 0;
   /** Seconds since somebody last went through, and where. The picture turns over from there, outwards. */
@@ -33,6 +50,7 @@ export class Page {
     this.spines = room.spines;
     this.brads = room.brads;
     this.things = room.things;
+    this.marks = [];
     this.was = [];
     this.t = 0;
     this.since = 99;
@@ -44,6 +62,7 @@ export class Page {
     this.spines = [];
     this.brads = [];
     this.things = [];
+    this.marks = [];
     this.was = [];
     this.side = "front";
     this.since = 99;
@@ -111,6 +130,8 @@ export class Page {
   update(dt: number, pace: number): void {
     this.t += dt * pace;
     this.since += dt;
+    for (const m of this.marks) m.t += dt;
+    this.marks = this.marks.filter((m) => m.t < MARKED);
     for (const s of this.leaves) {
       s.dx = 0;
       s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
@@ -173,6 +194,19 @@ export class Page {
   }
   /** Where everything that moves was, a tick ago. */
   private was: (readonly [Leaf, number, number])[] = [];
+
+  /** Leave one of these here. */
+  mark(kind: Mark["kind"], x: number, y: number, a = 0): void {
+    if (this.marks.length > 12) this.marks.shift();
+    this.marks.push({ kind, x, y, a, t: 0 });
+  }
+
+  /** Is this inside anything solid there? */
+  within(x: number, y: number, side: Side, h: number): boolean {
+    return this.leaves.some(
+      (s) => s.solid && !s.bare && on(s.side, side) && x + h > s.x && x - h < s.x + s.w && y + h > s.y && y - h < s.y + s.h
+    );
+  }
 
   /** As it was when you set out. */
   rewind(): void {

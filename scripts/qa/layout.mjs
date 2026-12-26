@@ -22,7 +22,7 @@ const SIZES = {
   square: [1000, 940, false],
   big: [1920, 1080, false],
 };
-const SCREENS = ["title", "options", "paused", "credits", "source", "fight", "results"];
+const SCREENS = ["title", "options", "paused", "boxed", "credits", "source", "fight", "results", "out"];
 const TAP = 48;
 const CLICK = 32;
 const APART = 8;
@@ -118,11 +118,25 @@ const one = async ({ size, screen }) => {
       window.__BOX__.game.debugFight(2);
       window.__BOX__.step(240);
     });
-  if (screen === "paused") await p.keyboard.press("Escape");
+  // In a fight in the box there are more ways out of it.
+  if (screen === "boxed")
+    await p.evaluate(() => {
+      const { game, step } = window.__BOX__;
+      game.debugInside("punch");
+      for (let i = 0; i < 900 && game.scene !== "bout"; i++) step(1, [], false);
+      step(1);
+    });
+  if (["paused", "boxed"].includes(screen)) await p.keyboard.press("Escape");
   if (screen === "results")
     await p.evaluate(() => {
       const { game } = window.__BOX__;
       game.result = { ...game.run.finish(), time: 291.4, notes: 164, deaths: 3, first: false, record: false, best: 254.2 };
+      game.go("done");
+    });
+  if (screen === "out")
+    await p.evaluate(() => {
+      const { game } = window.__BOX__;
+      game.result = { time: 11045, notes: 0, deaths: 214, first: true, record: false, best: null, inside: true };
       game.go("done");
     });
   await p.waitForTimeout(900);
