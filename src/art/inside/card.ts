@@ -15,7 +15,7 @@ import { cutline } from "./cutline";
 
 /** What is only on one side is printed a little towards one of the two inks, so that you know which without counting. */
 export const sheetTone = (th: Theme, side: Leaf["side"]): RGB =>
-  side === "both" ? th.slab : side === "front" ? mix(th.slab, BONE, 0.16) : mix(th.slab, th.tint, 0.42);
+  side === "both" ? th.slab : side === "front" ? mix(th.slab, BONE, 0.24) : mix(th.slab, th.tint, 0.42);
 
 /** Round it with a rule and a knife. */
 function ruled(ctx: Ctx, x: number, y: number, w: number, h: number): void {
@@ -109,6 +109,12 @@ export function card(ctx: Ctx, th: Theme, leaves: readonly Leaf[], side: Side, v
       continue;
     }
     if (facing && facing !== "tin") front(ctx, th, facing, s, y);
+    // What is only on one side has its cut edge showing all the way down.
+    if (s.side !== "both") {
+      ctx.fillStyle = css(mix(sheetTone(th, s.side), BONE, 0.5), 0.8);
+      ctx.fillRect(s.x, y, 3, s.h);
+      ctx.fillRect(s.x + s.w - 3, y, 3, s.h);
+    }
     for (const [a, b] of openTops(s, here)) {
       ctx.fillStyle = css(mix(sheetTone(th, s.side), INK, 0.4), 0.35);
       ctx.fillRect(a, y + 5, b - a, 5);

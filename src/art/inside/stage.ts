@@ -16,6 +16,7 @@ import { brad, bradOutline } from "./brad";
 import { card } from "./card";
 import { cutline } from "./cutline";
 import { omens } from "./omens";
+import { deepen } from "./depth";
 import { drawThing } from "./things/index";
 
 /**
@@ -64,6 +65,7 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
   if (b) omens(ctx, th, b.omens, s);
   for (const t of page.spines) spines(ctx, th, t, s, v);
   card(ctx, th, page.leaves, s, v);
+  if (g.inside.room) deepen(ctx, th, g.inside.room, v);
   for (const t of page.things) {
     const { x0, y0, x1, y1 } = t.bounds();
     if (!seen(v, x0, y0, x1 - x0, y1 - y0)) continue;
