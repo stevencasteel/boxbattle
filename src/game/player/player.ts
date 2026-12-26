@@ -1,6 +1,6 @@
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
-import { WORN, wearing } from "@/game/inside/worn";
+import { WORN, has } from "@/game/inside/worn";
 import { save } from "@/game/save";
 import { climbOut } from "@/game/story/carton";
 import { BOUNCE, FLOAT, PLAYER as P, SPIKE_Y } from "@/game/tuning";
@@ -36,7 +36,11 @@ export class Player extends Body {
   /** The same, but nobody has hurt you: you have been blown somewhere, and it would be unkind. */
   private grace = 0;
   dead = false;
+  /** Not here to be seen, nor asked anything. It isn't the same as having come apart. */
+  away = false;
 
+  /** How far you have come down since you were last on your way up. */
+  fallen = 0;
   /** Seconds since your feet were on something. */
   airT = 0;
   /** Seconds left in which you may still jump as if you were on the ground, or on the wall you have just left. */
@@ -87,7 +91,8 @@ export class Player extends Body {
     this.dash.reset();
     this.blade.reset();
     this.pose.reset();
-    this.dead = this.tucked = false;
+    this.dead = this.tucked = this.away = false;
+    this.fallen = 0;
     this.led = null;
     this.refresh();
   }
@@ -114,9 +119,14 @@ export class Player extends Body {
     return this.edges.filter(Boolean).length;
   }
 
+  /** Coming down as slowly as paper does. */
+  get drifting(): boolean {
+    return this.g.input.held.jump && has(this.g, "lid") && !this.ground && this.vy >= 0;
+  }
+
   /** How fast you can fall here. On the way down there is time to look around. */
   get maxFall(): number {
-    if (this.g.input.held.jump && wearing(this.g) === "lid") return WORN.drift;
+    if (this.drifting) return WORN.drift;
     return this.g.road?.side === 2 ? 520 : P.maxFall;
   }
 
@@ -131,7 +141,7 @@ export class Player extends Body {
     this.px = this.x;
     this.py = this.y;
     for (let i = 0; i < 4; i++) this.mend[i] += dt;
-    if (this.dead) return;
+    if (this.dead || this.away) return;
     if (this.tucked) {
       const { jump, slash, dash, left, right } = this.g.input.held;
       if (!(jump || slash || dash || left || right)) return;
@@ -239,6 +249,7 @@ export class Player extends Body {
   private travel(dt: number): void {
     const flying = !this.ground;
     const speed = this.vy;
+    this.fallen = this.vy > 0 && flying ? this.fallen + this.vy * dt : 0;
     this.move(dt, this.dropT > 0);
     if (this.bumped && this.dash.rising) this.dash.stop();
     if (this.onWall) this.flung = false;

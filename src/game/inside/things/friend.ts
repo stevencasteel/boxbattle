@@ -1,13 +1,22 @@
 import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
-import type { Box } from "@/engine/shapes";
+import { inBox, type Box } from "@/engine/shapes";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
-import { NUMBER } from "@/game/world/wards";
-import { leap } from "../bosses/moves";
+import type { Dir } from "@/game/player/blade";
+import { leap, over, smooth } from "../bosses/moves";
 import { progress } from "../progress";
 import type { Spot } from "../room";
-import type { Thing } from "./thing";
+import type { Side } from "../side";
+import type { Net } from "./net";
+import { remark, said } from "./remarks";
+import type { Met, Thing } from "./thing";
+
+/** Half of a side of something, in his hands, if he had any. */
+export interface Piece extends Spot {
+  a: number;
+  size: number;
+}
 
 /**
  * The small red square. He came in first, and this is as far as he goes: he only ever went round things. He is pleased to
@@ -25,6 +34,12 @@ export class Friend implements Thing {
   open = 1;
   lookX = 0;
   lookY = 0;
+  /** What he is putting up. */
+  piece: Piece | null = null;
+  /** How much of him has gone into the wall. */
+  in = 0;
+  /** Which way he was struck, until he has done something about it. */
+  private struck = 0;
   private blink = 2;
   private doing: Script;
   /** Something other than you to look at. */
@@ -33,7 +48,8 @@ export class Friend implements Thing {
   constructor(
     private readonly g: Game,
     private readonly home: Spot,
-    private readonly wall: Spot,
+    readonly wall: Spot,
+    private readonly net: Net,
     first: boolean
   ) {
     [this.x, this.y] = [this.px, this.py] = [home.x, home.y];
@@ -92,43 +108,166 @@ export class Friend implements Thing {
     for (let i = 0; i < 3; i++) yield* this.hop(this.x - 84, 26);
   }
 
-  /** You have been somewhere, and he would like to know how many that is. */
+  /** You have been somewhere. He waits until you have got down here before he makes anything of it. */
   private *greet(): Script {
-    const n = progress.now.won.length;
-    yield* wait(0.7);
+    const { g } = this;
+    yield* wait(0.5);
+    while (!this.together()) {
+      if (Math.random() < DT * 0.4) yield* this.hop(this.x, 20);
+      yield;
+    }
     yield* this.hop(this.x, 52);
     yield* this.hop(this.x, 34);
-    const { news } = this.g.inside.stack;
-    if (news) {
-      // He timed it.
-      this.g.inside.stack.news = null;
-      yield* wait(0.4);
-      this.g.speech.say(
-        `All of them, in ${Math.floor(news.time / 60)}:${String(Math.floor(news.time % 60)).padStart(2, "0")}.`,
-        2.8,
-        48,
-        260
-      );
-      if (news.best) for (let i = 0; i < 3; i++) yield* this.hop(this.x, 60);
+    yield* this.putUp();
+    const it = remark(g.inside.stack.news, this.net.of);
+    progress.now.seen = progress.now.time;
+    if (it) {
+      g.inside.stack.news = null;
+      yield* wait(0.3);
+      while (g.speech.word) yield;
+      g.speech.say(it.text, it.life ?? 1.9, it.text.length > 12 ? 44 : 56, 260);
+      said(it);
+      for (let i = 0; i < (it.glad ?? 0); i++) yield* this.hop(this.x, 58);
     }
-    if (progress.news) {
-      yield* wait(0.5);
-      this.g.speech.say(`${NUMBER[n]}.`, 1.6, 56, 260);
-    }
+    if (!it && (progress.worn.front || progress.worn.back) && progress.tell("worn")) yield* this.goRound();
     yield* this.about();
+  }
+
+  /** Down here with him, and standing still enough to be told something. */
+  private together(): boolean {
+    const { player: p } = this.g;
+    return !!p.ground && Math.abs(p.y - this.y) < 150 && Math.abs(p.x - this.x) < 500;
+  }
+
+  /** What you have brought him goes up on the wall, where he has drawn where it goes. */
+  private *putUp(): Script {
+    const { g, net } = this;
+    while (net.n < net.owed) {
+      // He makes a fuss of the first few of them, and after that he would like to get on.
+      const quick = net.owed - net.n > 2 ? 0.55 : 1;
+      while (Math.abs(this.x - net.at.x - 70) > 40) yield* this.hop(this.x + Math.max(-110, Math.min(110, net.at.x + 70 - this.x)), 30);
+      const { player: p } = g;
+      const it: Piece = (this.piece = { x: p.x, y: p.y - 30, a: 0, size: 17 });
+      this.gaze = it;
+      audio.paper.turnPage(p.x);
+      // Out of the air,
+      yield* leap(it, this.x, this.y - 62, 0.5 * quick, 90);
+      this.sqV = 3;
+      // and over, and over again,
+      yield* over(0.7 * quick, (u) => (it.a = smooth(u) * Math.PI * 2));
+      const [x, y] = net.spot(net.n);
+      // and up.
+      const [x0, y0] = [it.x, it.y];
+      yield* over(0.34 * quick, (u) => {
+        it.x = x0 + (x - x0) * smooth(u);
+        it.y = y0 + (y - y0) * smooth(u);
+        it.size = 17 + 5 * u;
+      });
+      this.piece = this.gaze = null;
+      net.put();
+      this.sqV = 4;
+      yield* wait(0.25 * quick);
+    }
+  }
+
+  /** There is something on your back. He goes round to have a look at it, and comes back again. */
+  private *goRound(): Script {
+    const { player: p } = this.g;
+    const way = Math.sign(p.x - this.x) || 1;
+    yield* this.hop(p.x - way * 60, 26);
+    yield* this.hop(p.x + way * 66, 92);
+    yield* wait(0.8);
+    this.sqV = 3;
+    yield* wait(0.5);
+    yield* this.hop(p.x - way * 80, 92);
+    yield* this.hop(this.x, 46);
   }
 
   /** Nothing to do but be here. He keeps near, and out from underfoot. */
   private *about(): Script {
-    for (;;) {
-      yield* wait(1.4 + Math.random() * 1.8);
-      const { x, y } = this.g.player;
+    for (let tried = false; ; ) {
+      const still = 1.4 + Math.random() * 1.8;
+      for (let t = 0; t < still && !this.struck; t += DT) yield;
+      if (this.struck) {
+        yield* this.back();
+        continue;
+      }
+      const { x, y, face } = this.g.player;
       const far = x - this.x;
       const near = Math.abs(y - this.y) < 60;
-      if (near && Math.abs(far) > 170) for (let i = 0; i < 2; i++) yield* this.hop(this.x + Math.sign(far) * 62, 24);
+      // Nobody is looking.
+      if (!tried && (!near || (far < -200 && face < 0))) {
+        tried = true;
+        yield* this.tryIt();
+      } else if (near && Math.abs(far) > 170) for (let i = 0; i < 2; i++) yield* this.hop(this.x + Math.sign(far) * 62, 24);
       else if (near && Math.abs(far) < 46) yield* this.hop(this.x - (Math.sign(far) || 1) * 60, 24);
       else yield* this.hop(this.x, 18);
     }
+  }
+
+  /** The wall again, as you do it. Late on there is a corner of him that gets there. */
+  private *tryIt(): Script {
+    const { wall } = this;
+    this.gaze = { x: wall.x + 200, y: wall.y };
+    while (this.x < wall.x - 60) yield* this.hop(Math.min(wall.x - 54, this.x + 96), 26);
+    yield* wait(0.4);
+    this.sq = 0.8;
+    yield* leap(this, wall.x - 20, this.home.y, 0.12, 6);
+    if (progress.now.won.length > 4) {
+      audio.inside.through(false);
+      yield* over(0.18, (u) => (this.in = 15 * smooth(u)));
+      yield* wait(0.5);
+      this.sqV = 3;
+      yield* wait(0.6);
+      yield* over(0.25, (u) => (this.in = 15 * (1 - smooth(u))));
+      this.in = 0;
+    } else audio.inside.knock(this.x);
+    yield* leap(this, wall.x - 56, this.home.y, 0.2, 14);
+    this.land();
+    // Nobody saw that.
+    this.gaze = null;
+    yield* wait(0.5);
+    for (let i = 0; i < 3; i++) yield* this.hop(this.x - 80, 24);
+  }
+
+  // --- being struck ---------------------------------------------------------------------------------------------------
+
+  inReach(b: Box): boolean {
+    return !this.struck && inBox(this.x, this.y, 24, b);
+  }
+
+  strike(b: Box, dir: Dir, _: Side): Met | null {
+    if (!this.inReach(b)) return null;
+    this.sq = dir === "down" ? 0.55 : 0.8;
+    this.sqV = 0;
+    this.blink = 0.05;
+    if (dir === "side") this.struck = this.g.player.face || 1;
+    return { x: this.x, y: this.y, give: 1, sound: "mote" };
+  }
+
+  /** Along the floor, a look at you; and then he does it back. */
+  private *back(): Script {
+    const { g } = this;
+    const { player: p } = g;
+    const from = this.x;
+    const to = Math.max(this.wall.x - 760, Math.min(this.wall.x - 24, from + this.struck * 110));
+    yield* over(0.4, (u) => (this.x = from + (to - from) * (1 - (1 - u) ** 3)));
+    yield* wait(0.55);
+    if (Math.abs(p.x - this.x) < 300 && this.together()) {
+      const way = Math.sign(p.x - this.x) || 1;
+      this.sq = 0.6;
+      yield* wait(0.14);
+      yield* leap(this, p.x - way * 38, this.home.y, 0.2, 26);
+      if (Math.abs(p.x - this.x) < 60 && Math.abs(p.y - this.y) < 50) {
+        p.vx = way * 420;
+        p.pose.squash(0.78, 1.2);
+        audio.inside.knock(this.x);
+        g.fx.shake(1.5);
+      }
+      this.land();
+      yield* this.hop(this.x - way * 60, 26);
+    }
+    this.struck = 0;
   }
 
   private *hop(x: number, up: number): Script {

@@ -9,7 +9,7 @@ import type { Side } from "../side";
 import { wear } from "../worn";
 import type { Met, Thing } from "./thing";
 
-/** One of the faces you have won, up on the wall where it goes in the cross. Strike it and it is on you, on the side that struck it. */
+/** One of the faces you have won, up on the wall where it goes in the cross. Strike it and it is on you, on the side that struck it; and again, and it is back up here. */
 export class Pinned implements Thing {
   readonly kind = "pinned";
   readonly side = "both" as const;
@@ -45,8 +45,10 @@ export class Pinned implements Thing {
   strike(b: Box, dir: Dir, side: Side): Met | null {
     if (!this.inReach(b)) return null;
     this.av += (this.g.player.face || 1) * (dir === "side" ? 7 : 4);
-    if (this.on !== side) {
-      wear(this.face, side);
+    const off = this.on === side;
+    wear(this.face, side);
+    if (off) audio.paper.turnPage(this.x);
+    else {
       this.g.fx.ring(this.x, this.y, 20, 90, this.g.backdrop.theme.player, 6, 0.3);
       audio.paper.stitch(this.x);
       this.g.player.pose.cheer();

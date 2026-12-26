@@ -31,13 +31,25 @@ export interface Boxed {
   worn: { front: string | null; back: string | null };
   /** Every offcut they have brought back, by the room it was in. */
   cuts: string[];
-  /** The room they were last in, or null if they have never been. */
+  /** The room they were last in, or null if they have never been; and where in it they would be put back to. */
   room: string | null;
+  at: [number, number, "front" | "back"] | null;
   time: number;
   falls: number;
-  /** The quickest they have been through the stack, and the seam. */
+  /** The quickest they have been through the stack; the same on one edge, with nothing on; and the seam. */
   stack: number | null;
+  bare: number | null;
   seam: number | null;
+  /** Seconds into a climb of the seam that was begun at the bottom of it, or null if there isn't one. */
+  climb: number | null;
+  /** How many times each of the bosses has beaten them. */
+  lost: Record<string, number>;
+  /** What the small red square has said to them, so that he only says it once; and how many faces he has counted. */
+  told: string[];
+  counted: number;
+  /** How many of the offcuts he has put up on his wall, and how long they had been in there when they last came by. */
+  hung: number;
+  seen: number;
 }
 
 export interface Save {
@@ -135,6 +147,7 @@ function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
   if (!k || typeof k !== "object") return null;
   const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
   const best = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+  const { at } = k;
   const won = Array.isArray(k.won) ? k.won.filter((f): f is string => typeof f === "string") : [];
   const on = (f: unknown) => (typeof f === "string" && won.includes(f) ? f : null);
   return {
@@ -142,10 +155,19 @@ function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
     worn: { front: on(k.worn?.front), back: on(k.worn?.back) },
     cuts: Array.isArray(k.cuts) ? [...new Set(k.cuts.filter((c): c is string => typeof c === "string"))] : [],
     room: typeof k.room === "string" ? k.room : null,
+    at: Array.isArray(at) && Number.isFinite(at[0]) && Number.isFinite(at[1]) ? [at[0], at[1], at[2] === "back" ? "back" : "front"] : null,
     time: amount(k.time),
     falls: Math.round(amount(k.falls)),
     stack: best(k.stack),
+    bare: best(k.bare),
     seam: best(k.seam),
+    climb: best(k.climb),
+    lost: Object.fromEntries(Object.entries(k.lost && typeof k.lost === "object" ? k.lost : {}).map(([who, n]) => [who, amount(n)])),
+    told: Array.isArray(k.told) ? k.told.filter((t): t is string => typeof t === "string") : [],
+    // From before he counted, he has nothing to say about it.
+    counted: typeof k.counted === "number" ? amount(k.counted) : won.length,
+    hung: amount(k.hung),
+    seen: amount(k.seen),
   };
 }
 

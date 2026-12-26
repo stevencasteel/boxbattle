@@ -1,15 +1,27 @@
 import { audio } from "@/audio/audio";
 import type { Box } from "@/engine/shapes";
+import { clock } from "@/engine/time";
 import type { Game } from "@/game/game";
 import type { Dir } from "@/game/player/blade";
 import { Carton } from "@/game/story/carton";
+import { everyRoom } from "../faces";
 import { progress } from "../progress";
 import type { Spot } from "../room";
 import type { Side } from "../side";
 import type { Met, Thing } from "./thing";
 
-/** Two to a face. */
-export const CUTS = 12;
+/** Two halves to a side, and two to a face: there are never more than this. */
+const CUTS = 12;
+/** Where each side goes, in the cross, and how large they are on the wall. */
+export const LAID = [
+  [0, 0],
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+  [0, -2],
+] as const;
+export const CELL = 46;
 /** How large each side of it is once it is up. */
 const SIZE = 84;
 
@@ -20,10 +32,14 @@ const SIZE = 84;
 export class Net implements Thing {
   readonly kind = "net";
   readonly side = "both" as const;
-  /** How many halves he has. */
-  readonly n: number;
+  /** How many halves there are to be had, how many you have, and how many of those he has put up. */
+  readonly of: number;
+  readonly owed: number;
+  n: number;
   /** And then it is one of these. */
   readonly box: Carton;
+  /** The quickest you have been up through it, for him to write on the wall. */
+  readonly time = progress.now.seam === null ? "" : clock(progress.now.seam);
   private going = false;
 
   constructor(
@@ -31,7 +47,10 @@ export class Net implements Thing {
     /** In the middle of it on the floor, when it is made. */
     readonly at: Spot
   ) {
-    this.n = Math.min(CUTS, progress.now.cuts.length);
+    const there = everyRoom().reduce((n, { map }) => n + map.join("").split("c").length - 1, 0);
+    this.of = Math.min(CUTS, there);
+    this.owed = Math.min(CUTS, progress.now.cuts.length);
+    this.n = Math.min(this.owed, progress.now.hung);
     this.box = new Carton(g);
     this.box.stand(at.x, SIZE, false);
     this.box.deep = 1;
@@ -39,7 +58,26 @@ export class Net implements Thing {
   }
 
   get made(): boolean {
-    return this.n >= CUTS;
+    return this.of > 0 && this.n >= this.of;
+  }
+
+  /** The middle of one of the halves, up on the wall. */
+  spot(i: number): [number, number] {
+    const [cx, cy] = LAID[i >> 1];
+    return [this.at.x + cx * CELL, this.at.y - 116 + cy * CELL];
+  }
+
+  /** One more of them is up. And if that is all of them, he folds it. */
+  put(): void {
+    const { g, at } = this;
+    progress.now.hung = ++this.n;
+    progress.write();
+    audio.paper.stitch(at.x);
+    if (!this.made) return;
+    this.box.jog(6);
+    audio.story.raiseSide(5);
+    g.fx.shake(4, 0, 1);
+    g.dust(at.x, at.y, 8);
   }
 
   update(dt: number): void {

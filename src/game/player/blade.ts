@@ -2,7 +2,7 @@ import { audio } from "@/audio/audio";
 import type { Box } from "@/engine/shapes";
 import { anythingIn, strike } from "@/game/bells/strike";
 import type { Game } from "@/game/game";
-import { WORN, wearing } from "@/game/inside/worn";
+import { WORN, has } from "@/game/inside/worn";
 import { PLAYER } from "@/game/tuning";
 import { shudder } from "@/game/world/breaking";
 import type { Player } from "./player";
@@ -88,9 +88,11 @@ export class Blade {
 
   private reach(dir: Dir, face: number): Box {
     const { x, y } = this.p;
-    const worn = wearing(this.g);
-    if (worn === "board") return { x0: x - WORN.round, x1: x + WORN.round, y0: y - WORN.round, y1: y + WORN.round };
-    const k = worn === "workbasket" ? WORN.long : 1;
+    const k = has(this.g, "workbasket") ? WORN.long : 1;
+    if (has(this.g, "board")) {
+      const r = WORN.round * k;
+      return { x0: x - r, x1: x + r, y0: y - r, y1: y + r };
+    }
     if (dir === "up") return { x0: x - 50, x1: x + 50, y0: y - 108 * k, y1: y - 6 };
     // Wider than it looks. You needn't be over the middle of a thing to bounce off it.
     if (dir === "down") return { x0: x - 54, x1: x + 54, y0: y + 6, y1: y + 94 * k };

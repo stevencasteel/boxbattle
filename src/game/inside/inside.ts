@@ -12,12 +12,14 @@ import { FACES, roomPlan, type DenPlan } from "./faces";
 import { Door } from "./door";
 import { Out } from "./out";
 import { Page } from "./page";
+import type { Boxed } from "@/game/save";
 import { progress } from "./progress";
 import { Room, type Exit } from "./room";
 import type { Side } from "./side";
 import { Stack } from "./stack";
+import { Prize } from "./things/prize";
 import { biteInside } from "./strike";
-import { wearing } from "./worn";
+import { Carried, wearing } from "./worn";
 
 /** Where somebody is put back to. */
 interface Home {
@@ -44,8 +46,8 @@ export class Inside {
   home: Home = { x: 500, y: 500, side: "front" };
   /** How many brads have been given a note. */
   sung = 0;
-  /** Seconds since you got into the seam. */
-  seam = 0;
+  /** What you have brought through with you. */
+  readonly carried = new Carried();
   /** Falls since you last got somewhere new. */
   slips = 0;
 
@@ -65,6 +67,8 @@ export class Inside {
     this.on = false;
     this.room = null;
     this.sung = this.slips = 0;
+    this.carried.take(null);
+    this.crossing = false;
     this.page.clear();
     this.bout.clear();
     this.door.clear();
@@ -74,8 +78,11 @@ export class Inside {
 
   // --- getting about ----------------------------------------------------------------------------------------------
 
-  /** Be in this room, having come from that one. At once: whoever calls this has the shutters down. */
-  arrive(id: string, from?: string): void {
+  /**
+   * Be in this room, having come from that one; or put back `at` a place in it where you have stood before. At once: whoever calls
+   * this has the shutters down.
+   */
+  arrive(id: string, from?: string, at: Boxed["at"] = null): void {
     const { g } = this;
     const plan = roomPlan(id);
     this.on = true;
@@ -89,14 +96,17 @@ export class Inside {
     g.fx.clear();
     g.lights.clear();
     g.backdrop.set(plan.theme);
-    this.home = { ...room.start(from), side: "front" };
+    // Rooms may have changed since that was written down.
+    const stood = at && room.anchors.find((a) => Math.hypot(a.x - at[0], a.y - at[1]) < 6);
+    this.home = stood ? { x: stood.x, y: stood.y, side: at[2] } : { ...room.start(from), side: "front" };
+    if (this.home.side === "back") this.page.show("back");
     g.player.renew(this.home.x, this.home.y);
     g.input.carryOver();
+    this.carried.take(null);
     g.cam.foot = this.home.y;
     g.cam.jump();
-    if (id === "seam-1" && from === "bottom") this.seam = 0;
-    if (id === "seam-top" && this.seam) progress.climbed(this.seam);
-    if (!this.stack.on) progress.reach(id);
+    this.timeSeam(id, from);
+    if (!this.stack.on) progress.reach(id, this.home);
     progress.news = false;
     if ("who" in plan) {
       const boss = (plan as DenPlan).who(g, room);
@@ -112,10 +122,50 @@ export class Inside {
     g.go("inside");
   }
 
+  /** The seam is timed from the bottom of it, whether or not all of it is climbed at one sitting. */
+  private timeSeam(id: string, from?: string): void {
+    const { now } = progress;
+    if (id === "seam-1" && from === "bottom") now.climb = 0;
+    this.climbed = null;
+    if (id === "seam-top" && now.climb) progress.climbed((this.climbed = now.climb));
+    if (roomPlan(id).theme !== INSIDE.seam) now.climb = null;
+  }
+  /** How long that has just taken you, all the way up. */
+  climbed: number | null = null;
+
+  // --- and of going when you like ---------------------------------------------------------------------------------------
+
+  /** Once somebody is beaten there is something to come that nobody ought to walk out on. */
+  private get settled(): boolean {
+    return this.on && !this.out.on && !(this.boss && this.boss.hp <= 0) && !this.stack.table;
+  }
+
+  /** Can you go back to the bottom of the box from here? */
+  get canLeave(): boolean {
+    return this.settled && this.room?.plan.id !== "bottom";
+  }
+
+  /** And is there a fight here to be begun again? */
+  get canRestart(): boolean {
+    return this.settled && this.g.scene === "bout" && !this.stack.on;
+  }
+
+  /** Back to the bottom, from anywhere. What you have done is done, but nobody goes on with the stack from the middle. */
+  goBack(): void {
+    if (!this.canLeave) return;
+    this.boss?.quiet();
+    this.stack.clear();
+    audio.band.still();
+    this.g.play("turn", this.changeRooms("bottom", "again"));
+  }
+
+  restart(): void {
+    if (this.canRestart) this.bout.restart();
+  }
+
   /** Off to another room, behind the shutters. */
-  leave(to: string): void {
+  leave(to: string, from = this.room?.plan.id): void {
     const { g } = this;
-    const from = this.room?.plan.id;
     g.play("turn", this.changeRooms(to, from));
   }
 
@@ -132,19 +182,48 @@ export class Inside {
 
   /** This dash bites, and hasn't yet. */
   private bites = false;
+  /** This one has gone through, and nothing has come of it yet; and which side that was from. */
+  private crossing = false;
+  left: Side = "front";
 
   /** Through the page, because you have dashed. */
   through(): void {
     const { g, page } = this;
-    this.bites = wearing(g) === "corrugate";
+    const had = wearing(g);
+    this.left = page.side;
+    this.bites = had === "corrugate";
+    this.crossing = false;
     if (!page.turn()) {
       audio.inside.knock(g.player.x - g.cam.x);
       g.fx.shake(3);
       g.player.pose.wince = 0.1;
       return;
     }
+    this.crossing = true;
+    this.carried.take(had);
+    g.player.pose.turnOver();
     audio.inside.through(page.side === "back");
     audio.band.turn(page.side === "back");
+  }
+
+  /**
+   * Going through is one thing over empty floor, and another when there is a wall there, or a blow that would have had you: past it
+   * by the thickness of the page. That is worth holding still for.
+   */
+  private slip(): void {
+    const { g, page, boss, left } = this;
+    const { player: p, fx } = g;
+    const h = PLAYER.hurtHalf;
+    const b: Box = { x0: p.x - h, x1: p.x + h, y0: p.y - h, y1: p.y + h };
+    const wall = page.within(p.x, p.y, left, h);
+    if (!wall && !boss?.touch(b, left)) return;
+    this.crossing = false;
+    page.mark("you", p.x, p.y, p.pose.lean);
+    g.clock.freeze(0.05);
+    fx.shake(2.4, Math.sign(p.vx), 0);
+    const { theme } = g.backdrop;
+    for (let i = 0; i < 4; i++) fx.scrap(p.x, p.y, (i / 4) * 6.3 + 0.8, 300, 11, wall ? theme.slab : theme.text);
+    audio.inside.slip(p.x - g.cam.x, left === "front");
   }
 
   /** How much of the band is playing. */
@@ -201,13 +280,18 @@ export class Inside {
     this.page.things = [];
   }
 
-  /** One of the faces is yours. */
-  *gain(id: BossId): Script {
+  /** One of the faces is yours. It comes down off whoever had it, and on to you. */
+  *gain(id: BossId, x: number, y: number): Script {
     const face = FACES.find((f) => f.boss === id)!;
-    progress.win(face.id);
+    const prize = new Prize(this.g, face.id, x, y);
+    this.page.things = [prize];
+    yield* prize.come();
+    progress.putOn(face.id);
     audio.inside.face(progress.now.won.length);
-    yield* wait(1.4);
-    yield* this.changeRooms("bottom", face.id);
+    yield* wait(1.5);
+    // The lid has only just come loose, and that is a long way up: somebody ought to see it.
+    const up = progress.opens(FACES[FACES.length - 1].rooms[0].id) && !progress.has("lid");
+    yield* this.changeRooms("bottom", up ? undefined : "again");
   }
 
   // --- a tick at a time ---------------------------------------------------------------------------------------------
@@ -215,6 +299,14 @@ export class Inside {
   tick(): void {
     const { g, page } = this;
     const { player: p, scene } = g;
+    // Everything else is folded up while the cards are being dealt.
+    if (this.stack.table) {
+      this.stack.table.update();
+      g.fx.update(DT);
+      g.backdrop.update();
+      return;
+    }
+    this.carried.update();
     if (this.opening > 0) {
       this.opening = Math.max(0, this.opening - DT);
       g.falls.shutter = this.opening / 0.24;
@@ -225,12 +317,13 @@ export class Inside {
     const crushed = page.squeeze();
     p.update(DT);
     if (p.dashing && !p.dead) g.fx.ghosts.push({ x: p.x, y: p.y, sx: p.pose.sx, sy: p.pose.sy, life: 1 });
+    if (!p.dashing) this.crossing = false;
+    else if (this.crossing && scene !== "dead") this.slip();
     if (!p.dashing) this.bites = false;
     else if (this.bites && scene !== "dead" && biteInside(g)) this.bites = false;
     if (scene === "inside" || scene === "bout") {
       progress.spend(DT);
       if (this.stack.on) this.stack.time += DT;
-      if (this.room!.plan.theme === INSIDE.seam) this.seam += DT;
       if (crushed) this.flatten();
       this.contacts();
     }
@@ -297,10 +390,14 @@ export class Inside {
       if (a && (a.x !== this.home.x || a.y !== this.home.y)) {
         this.home = { x: a.x, y: a.y, side: this.page.side };
         this.slips = 0;
+        progress.reach(room.plan.id, this.home);
       }
     }
     const out = room.exits.find((e) => p.x > e.x0 && p.x < e.x1 && p.y > e.y0 && p.y < e.y1);
-    if (out && this.lets(out)) this.leave(out.to);
+    if (!out || !this.lets(out)) return;
+    // Out of the door with it is as good as anywhere.
+    for (const t of this.page.things) t.keep?.();
+    this.leave(out.to);
   }
 
   /** Is that way open yet? */

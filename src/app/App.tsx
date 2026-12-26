@@ -111,13 +111,26 @@ export function App() {
     };
   }, [open]);
 
+  const { inside } = game;
+  /** Put this away, and then do that. */
+  const then = (what: () => void) => () => {
+    open("none");
+    what();
+  };
+
   return (
     <main className={`${coarse ? "touch" : ""} scene-${scene}`}>
       <div className="stage">
         <canvas ref={canvas} role="img" aria-label="Box Battle. Press Enter to begin." />
         {scene === "title" && panel === "none" && <Title />}
         {scene === "done" && game.result && (
-          <Results result={game.result} under={panel !== "none"} onAgain={() => game.begin()} onTitle={() => game.toTitle()} />
+          <Results
+            result={game.result}
+            under={panel !== "none"}
+            onAgain={() => game.begin()}
+            onTitle={() => game.toTitle()}
+            onBackIn={() => inside.door.go()}
+          />
         )}
         {panel === "pause" && (
           <Pause
@@ -127,6 +140,8 @@ export function App() {
               open("none");
               game.toTitle();
             }}
+            onRestart={inside.canRestart ? then(() => inside.restart()) : undefined}
+            onLeave={inside.canLeave ? then(() => inside.goBack()) : undefined}
           />
         )}
         {panel === "credits" && <Credits onClose={() => open("none")} />}

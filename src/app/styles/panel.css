@@ -292,6 +292,13 @@ a.line span {
   justify-self: end;
   grid-template-columns: auto;
 }
+/* Whatever ways out there are, one under another, up in the corner. */
+.ways {
+  grid-area: quit;
+  justify-self: end;
+  display: grid;
+  justify-items: end;
+}
 
 /* The way back into the game: the only thing here made of card. */
 .ticket {
@@ -402,6 +409,11 @@ a.line span {
   .sheet {
     grid-template: "head quit" auto "settings binds" auto ". back" auto / 1fr 1fr;
     column-gap: var(--s7);
+  }
+  .ways {
+    display: flex;
+    gap: var(--s5);
+    white-space: nowrap;
   }
   /* Without the keys there is a side for what slides and a side for what is on or off. */
   .touch .panel {

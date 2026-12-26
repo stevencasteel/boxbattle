@@ -35,11 +35,12 @@ export const bottom: RoomPlan = {
       return new Pinned(g, f as FaceId, { x: 500 + i * 96, y: 2600 + j * 88 });
     });
     const pile = progress.has("lid") ? [new Pile(g, { x: 560, y: friend.y + 20 })] : [];
+    const net = new Net(g, { x: 180, y: friend.y + 20 });
     return [
-      new Net(g, { x: 180, y: friend.y + 20 }),
+      net,
       ...pins,
       ...pile,
-      new Friend(g, { x: friend.x, y: down }, { x: wall.x + 20, y: down }, !progress.now.won.length && progress.fresh),
+      new Friend(g, { x: friend.x, y: down }, { x: wall.x + 20, y: down }, net, !progress.now.won.length && progress.fresh),
     ];
   },
   map: [

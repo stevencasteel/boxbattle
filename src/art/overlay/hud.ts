@@ -13,6 +13,7 @@ import { square } from "@/art/characters/player";
  * which keeps them on the board and off whatever comes down the outer lanes. No words.
  */
 export function hud(ctx: Ctx, g: Game): void {
+  if (g.inside.door.going) return;
   if (g.scene === "ending" || g.scene === "home" || g.scene === "done" || (g.scene === "intro" && g.backdrop.wipe)) return;
   yours(ctx, g);
   world(ctx, g);

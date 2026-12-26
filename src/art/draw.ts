@@ -11,6 +11,7 @@ import { solidLanes, solids } from "@/art/characters/solids/solids";
 import { doorLight } from "@/art/inside/door";
 import { insideHud } from "@/art/inside/hud";
 import { backWith, stage } from "@/art/inside/stage";
+import { table } from "@/art/inside/table";
 import { core } from "@/art/king/core";
 import { king } from "@/art/king/king";
 import { shield } from "@/art/king/shield";
@@ -143,10 +144,12 @@ function within(ctx: Ctx, g: Game, scale: number, alpha: number, cx: number, cy:
   ctx.restore();
   inFront(ctx, g, g.backdrop.theme, from);
   motes(ctx, g, from, true);
-  if (g.speech.word) word(ctx, g);
+  const { table: dealing } = g.inside.stack;
+  if (dealing) table(ctx, g, dealing, scale);
+  else if (g.speech.word) word(ctx, g);
   if (g.falls.shutter > 0) shutters(ctx, g);
   windowFrame(ctx, g, scale);
-  insideHud(ctx, g);
+  if (!dealing) insideHud(ctx, g);
 }
 
 /**

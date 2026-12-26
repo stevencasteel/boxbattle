@@ -74,13 +74,17 @@ export class Pose {
 
   reset(): void {
     this.squash(1, 1);
-    this.lean = this.roll = this.bob = 0;
+    this.lean = this.roll = this.bob = this.turned = 0;
     this.shut = this.idle = this.wide = this.wince = this.glad = 0;
     this.twist = this.twistV = this.drop = this.heavy = 0;
     this.feeling.clear();
     this.idling.clear();
     this.curlX = this.curlY = this.ear = this.earV = this.curlVx = this.curlVy = 0;
   }
+
+  /** Turning over like a card, because you are: 1 is edge on, and 0 is flat again. `turnA` is the way it is going. */
+  turned = 0;
+  turnA = 0;
 
   // --- things that happen to it ---------------------------------------------------------------------------
 
@@ -89,6 +93,12 @@ export class Pose {
     this.sx = sx;
     this.sy = sy;
     this.svx = this.svy = 0;
+  }
+
+  /** Through the page. For as long as the world holds still for it you are only the edge of yourself. */
+  turnOver(): void {
+    this.turned = 1;
+    this.turnA = Math.atan2(this.p.vy, this.p.vx);
   }
 
   /** Over and over, this way. */
@@ -156,6 +166,7 @@ export class Pose {
     this.feeling.update(dt, this.idle, this.idling.mood);
     this.bump(this.idling.thud);
     this.stretch(dt);
+    this.turned = Math.max(0, this.turned - dt / 0.1);
     this.sway(dt, pace);
     this.balance(dt, this.step(dt, pace));
     if (this.roll) {

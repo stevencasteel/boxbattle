@@ -1,10 +1,13 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKey } from "react";
+import { clock as whole } from "@/engine/time";
 import type { Result } from "@/game/run";
 import { save } from "@/game/save";
 
 export const clock = (s: number): string => {
   // To the tenth first, or there would be a 0:60.0.
   const tenths = Math.round(s * 10);
+  // Nobody who has been in there for hours wants to know about the tenths.
+  if (tenths >= 36000) return whole(tenths / 10);
   return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, "0")}`;
 };
 
@@ -14,9 +17,11 @@ interface Props {
   under: boolean;
   onAgain: () => void;
   onTitle: () => void;
+  /** Down again, for somebody who has only just come out. */
+  onBackIn: () => void;
 }
 
-export function Results({ result: r, under, onAgain, onTitle }: Props) {
+export function Results({ result: r, under, onAgain, onTitle, onBackIn }: Props) {
   const first = useRef<HTMLButtonElement>(null);
   const quiet = useRef(Infinity);
   useEffect(() => {
@@ -46,14 +51,10 @@ export function Results({ result: r, under, onAgain, onTitle }: Props) {
         </p>
       </header>
       <div className="row">
-        {!r.inside && (
-          <button ref={first} onClick={onAgain}>
-            Again
-          </button>
-        )}
-        <button ref={r.inside ? first : undefined} onClick={onTitle}>
-          Title
+        <button ref={first} onClick={r.inside ? onBackIn : onAgain}>
+          {r.inside ? "Back in" : "Again"}
         </button>
+        <button onClick={onTitle}>Title</button>
       </div>
     </section>
   );

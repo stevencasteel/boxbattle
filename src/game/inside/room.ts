@@ -171,7 +171,11 @@ export class Room {
 
   /** Where you come in: where it says, or by the way out that goes back to where you have come from. */
   start(from?: string): Spot {
-    if (from === "again" && this.at("a").length) return this.anchors.find((a) => a.y > this.mark("a").y - 1) ?? this.anchors[0];
+    // At the bottom of the box, and not all the way down to it again: beside whoever is there.
+    if (from === "again") {
+      const him = this.at("r")[0];
+      if (him) return [...this.anchors].sort((a, b) => Math.hypot(a.x - him.x, a.y - him.y) - Math.hypot(b.x - him.x, b.y - him.y))[0];
+    }
     const door = this.exits.find((e) => e.to === from);
     const near = (p: Spot) => (door ? Math.hypot(p.x - (door.x0 + door.x1) / 2, p.y - (door.y0 + door.y1) / 2) : 0);
     const [s] = door

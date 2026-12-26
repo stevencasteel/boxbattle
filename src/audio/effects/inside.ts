@@ -52,6 +52,20 @@ export const inside = {
     tone(s, { freq: s.chord(RHYTHM, back ? 0 : 1), at: 0.058, dur: 0.1, level: 0.075, attack: 0.008, decay: 0.09 });
   }, 0.06),
 
+  /**
+   * The same, past the edge of something that was there: a wall, or a blow. A low octave under it, the string behind everything
+   * plucked once, and the scrape of the card going by. It is heard a few times a minute, so it can be larger.
+   */
+  slip: single<[x: number, back: boolean]>((s, x, back) => {
+    s.from(x);
+    const f = s.chord(RHYTHM, back ? 0 : 1);
+    tone(s, { freq: f * 0.5, dur: 0.2, level: 0.26, attack: 0.006, decay: 0.2 });
+    drum(s, { freq: s.chord(BASS + 12), level: 0.3, decay: 0.14 });
+    pluck(s, { midi: chordPitch(s.bar, RHYTHM, back ? 0 : 1), level: 0.24, ring: 0.3, touch: "harp", send: 0.2 });
+    hiss(s, { freq: back ? 1700 : 1100, to: back ? 600 : 2300, q: 1.4, level: 0.7, attack: 0.012, decay: 0.09 });
+    card(s, { at: 0.03, level: 0.3, freq: 210 });
+  }, 0.1),
+
   /** There is something in the way on the other side. A knuckle on thick card, and it doesn't give. */
   knock: single<[x?: number]>((s, x = 500) => {
     s.small();

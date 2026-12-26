@@ -4,7 +4,9 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { MERCY_FLOOR, MERCY_STEP, BOUT } from "@/game/tuning";
 import type { Boss } from "./bosses/boss";
+import { FACES } from "./faces";
 import type { Inside } from "./inside";
+import { progress } from "./progress";
 
 /** A fight inside the box: how it begins, what a blow does, how it is begun again, and how it ends. */
 export class Bout {
@@ -79,13 +81,15 @@ export class Bout {
     audio.band.press(boss.stage);
     boss.stagger();
     // One of theirs is worth one of yours.
-    p.heal();
+    if (!this.inside.stack.bare) p.heal();
     g.wind.push(x - cam.x, y, 0, 600, 400);
   }
 
   private *won(boss: Boss): Script {
     audio.band.still();
     this.inside.tidy();
+    // From this moment, whatever happens to the page. Whoever has something more to come sees to it themselves.
+    if (!this.inside.stack.on && !boss.after) progress.win(FACES.find((f) => f.boss === boss.id)!.id);
     yield* boss.fall();
     yield* wait(0.5);
     if (!this.inside.stack.on) while (this.g.player.heal()) yield* wait(0.16);
@@ -96,7 +100,7 @@ export class Bout {
     }
     this.boss = null;
     if (then) then();
-    else yield* this.inside.gain(boss.id);
+    else yield* this.inside.gain(boss.id, boss.x, boss.y);
   }
 
   /** You have no edges left. The shutters fall, and it begins again. */
@@ -104,14 +108,23 @@ export class Bout {
     const { g, inside, boss } = this;
     boss?.quiet();
     this.falls++;
+    progress.fell(boss?.id);
     g.falls.shatter(false);
     audio.band.still();
-    g.play("dead", inside.stack.on ? inside.stack.over() : this.again());
+    g.play("dead", inside.stack.on ? inside.stack.over() : this.again(this.falls > 1 ? 0.35 : 0.7));
   }
 
-  private *again(): Script {
+  /** From the beginning, because you have asked. Nobody counts it. */
+  restart(): void {
+    const { g, boss } = this;
+    boss?.quiet();
+    audio.band.still();
+    g.play("turn", this.again(0));
+  }
+
+  private *again(after: number): Script {
     const { g, inside, boss } = this;
-    yield* wait(this.falls > 1 ? 0.35 : 0.7);
+    yield* wait(after);
     yield* g.falls.shut(true, 0.28);
     g.fx.clear();
     inside.renew();

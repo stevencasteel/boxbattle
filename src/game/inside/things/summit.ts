@@ -1,5 +1,6 @@
 import { wait, type Script } from "@/engine/script";
 import type { Box } from "@/engine/shapes";
+import { clock } from "@/engine/time";
 import { FLOOR } from "@/game/tuning";
 import type { Game } from "@/game/game";
 import type { Rider } from "./rider";
@@ -32,8 +33,10 @@ export class Summit implements Thing {
     // He looks where you look, and it is a while before anybody says anything.
     yield* wait(7);
     while (!near()) yield;
-    const { seam } = g.inside;
-    g.speech.say(`${Math.floor(seam / 60)}:${String(Math.floor(seam % 60)).padStart(2, "0")}. I counted.`, 2.8, 44, 300);
+    const { climbed } = g.inside;
+    // Not if you began in the middle of it.
+    if (!climbed) return;
+    g.speech.say(`${clock(climbed)}. I counted.`, 2.8, 44, 300);
     him.sqV = 3;
   }
 
