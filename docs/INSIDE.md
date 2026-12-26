@@ -62,12 +62,47 @@ Each one you beat becomes one of your faces. With all six you are a box.
 
 Afterwards, in the bottom of the box, there is **the stack**: all of them, one after another, on four edges. And behind a wall that nobody mentions there is **the seam**, a climb for people who like that kind of thing.
 
+### What you wear
+
+You wear two of the faces you have won, one on each side of you. Each is something you can do while that side of you is showing, so going through is changing hands as well. They hang on the back wall at the bottom of the box, in the cross, and you strike one to put it on the side that struck it. Nobody says any of this.
+
+| Face      | What it does                                                    |
+| --------- | --------------------------------------------------------------- |
+| PUNCH     | A dash that sets off from that side bites whatever it goes past |
+| SHEARS    | A longer blade                                                  |
+| COMPASS   | The blade goes all the way round you                            |
+| BLOT      | What you strike on one side you strike on the other as well     |
+| THE STAMP | Down is heavier: it hurts more, and you come off it higher      |
+| THE HAND  | Hold the jump, and you come down as slowly as paper does        |
+
+## How to make a face
+
+Everything about a face is in files of its own, and nothing else has to change except the list in `src/game/inside/faces.ts`.
+
+**Rooms** are pictures in letters, in `src/game/inside/rooms/<face>.ts`. A letter is 40 units each way, which is one body, and the window is 25 letters square. What the letters are is at the top of `room.ts`. A room is at least one window each way. Some sizes: a jump clears 3 letters and the second 3 more; a bounce off a brad goes up nearly 4, and gives back the jump and the dash; a running jump goes 7 across; a dash 4, and it only goes sideways. Turning over happens at the start of a dash and not at the end of it. A front wall and a back wall need at least one empty letter between them.
+
+- The first screen of a room teaches one thing, with nothing that can hurt. Then the same thing over thorns, then two things together, then something nobody expected.
+- An `a` every one or two windows, always on flat ground that is there on both sides. Nobody should ever do more than about ten seconds again.
+- Nothing off the window ever hurts anybody. The next thing to stand on or to strike is always in sight from the last.
+- What is on the other side is always drawn, so a dash is never a guess.
+
+**Things** are whatever does something: `src/game/inside/things/`, one class to a file, each an implementation of `Thing` in `thing.ts`. They go by the time they are given, never by chance, so that the bots can look ahead. What can be stood on is a `Leaf` in `leaves`, moved with `carry`. A solid one pushes you, and if there is nowhere to go it breaks an edge: `Page.squeeze` does that. Setting `dx` on a leaf without moving it carries whoever is on it, which is a belt. How each is drawn is registered by its `kind`, in `src/art/inside/things/<face>.ts`.
+
+**Bosses** are `src/game/inside/bosses/<who>.ts`, and a class that extends `Boss`. `punch.ts` is the one to copy.
+
+- `mind` is a script: warn, do it, and a moment when they can be got at. `this.warn` puts up amber, of exactly the shape and on exactly the side that the blow will be, and fills it. `edges` is what hurts and `body` is what can be struck, both by side.
+- Three or four attacks. Each has to be got out of by something different. Each section they lose changes something about all of it, and not only the speed.
+- They can always be bounced on. The window doesn't move, and there is always somewhere to stand on one side or the other.
+- About a minute for somebody good, and two for somebody who isn't.
+
+**The bots** say whether it can be done: `npm run qa:inside -- --face <face> --slow` finds a way through each room, and `node scripts/qa/bouts.mjs --who <who>` fights. `node scripts/qa/inside-look.mjs --room <room>` and `node scripts/qa/inside-bout.mjs --who <who>` take pictures, into `shots/inside/`. They all look at `dist`, so `npx vite build` first, and take `--port`.
+
 ## Where it is
 
-| What                                      | Where                         |
-| ----------------------------------------- | ----------------------------- |
-| The rules of it, its rooms and its bosses | `src/game/inside/`            |
-| How it looks                              | `src/art/inside/`             |
-| The scenery of each face                  | `src/art/scenery/places/`     |
-| Its music and sounds                      | `src/audio/`, as for the rest |
-| Its bots                                  | `scripts/qa/inside.mjs`       |
+| What                                      | Where                                                                      |
+| ----------------------------------------- | -------------------------------------------------------------------------- |
+| The rules of it, its rooms and its bosses | `src/game/inside/`                                                         |
+| How it looks                              | `src/art/inside/`                                                          |
+| The scenery of each face                  | `src/art/scenery/places/`                                                  |
+| Its music and sounds                      | `src/audio/`, as for the rest                                              |
+| Its bots                                  | `scripts/qa/inside.mjs`, `bouts.mjs`, `inside-look.mjs`, `inside-bout.mjs` |
