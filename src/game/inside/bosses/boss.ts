@@ -103,6 +103,9 @@ export abstract class Boss<P extends Figure = Figure> {
   /** Where they are to somebody on this side of the page, if that isn't where they are. */
   seenAt?(side: Side): { x: number; y: number };
 
+  /** You have fallen on the thorns about there: see that there is something to come down on. */
+  under?(x: number): void;
+
   /** What comes of having beaten them, if it isn't only their face. */
   after?(): Script;
 

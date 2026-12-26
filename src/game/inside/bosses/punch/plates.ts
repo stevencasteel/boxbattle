@@ -87,8 +87,13 @@ export class Plates {
   draw(side: Side, way: number, x: number, by: number): void {
     let went = false;
     for (const t of this.tiles) {
-      if (t.side !== side || t.gone || this.kept(t.lane, way)) continue;
+      if (t.side !== side || t.gone) continue;
       const { leaf } = t;
+      if (this.kept(t.lane, way)) {
+        // It stays where it is, and what is on it doesn't: all of that goes over the top of it, and in.
+        leaf.dx = way * by;
+        continue;
+      }
       const from = leaf.x;
       carry(leaf, leaf.x + way * by, leaf.y);
       const over = way > 0 ? leaf.x + LANE_W - x : x - leaf.x;
@@ -123,8 +128,15 @@ export class Plates {
     this.eaten.push(...near.map((brad) => ({ brad, gone: MENDS })));
   }
 
-  /** He has given all of it back. */
-  mend(): void {
-    for (const t of this.tiles) t.gone = Math.min(t.gone, 0.3);
+  /** He has given it back: all of it; or, at once, only this piece. */
+  mend(lane?: number, side?: Side): void {
+    for (const t of this.tiles) {
+      if (lane === undefined) t.gone = Math.min(t.gone, 0.3);
+      else if (t.lane === lane && t.side === side && t.gone) {
+        t.gone = 0;
+        t.leaf.dipV = -160;
+        this.lay();
+      }
+    }
   }
 }

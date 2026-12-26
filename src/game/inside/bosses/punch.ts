@@ -4,7 +4,7 @@ import type { Box } from "@/engine/shapes";
 import { DT } from "@/engine/time";
 import type { Dir } from "@/game/player/blade";
 import { BONE } from "@/game/palette";
-import { L, R, laneMid } from "@/game/tuning";
+import { L, PLAYER, R, laneMid } from "@/game/tuning";
 import { on, other, type Side } from "../side";
 import type { Met } from "../things/thing";
 import { Boss, FIGURE } from "./boss";
@@ -30,6 +30,8 @@ import {
   PULLING,
   ROUND,
   SEAT,
+  SPOILS,
+  STILL,
   SIDES,
   SNAP,
   STANDS,
@@ -75,6 +77,10 @@ export class Punch extends Boss<PunchPose> {
   /** Seconds that you have been off the floor; and times that you have been down on his head since you were on it. */
   private aloft = 0;
   private seat = 0;
+  /** Where that was. Somebody who is getting about up there is only getting about. */
+  private perch = 500;
+  /** He has done something about it already, since the last thing that he thought of himself. */
+  private bucked = false;
   /** How many sections he had lost when somebody last surprised him by it. */
   private startled = -1;
   private bucking = false;
@@ -127,23 +133,27 @@ export class Punch extends Boss<PunchPose> {
   /** From in front he is a jaw, made of steel. */
   strike(b: Box, side: Side, dir?: Dir): Met | null {
     const met = super.strike(b, side);
-    if (!met || this.reeling) return met;
+    if (!met) return met;
+    const steel: Met = { ...met, sound: "steel", dull: true };
+    // On his knees he is soft all over, as far as it goes. The next section has to be won from him, and not picked up off the floor.
+    if (this.reeling) return this.took < SPOILS ? met : steel;
     const { player: p } = this.g;
     if (dir === "down") {
       // It is only a lever, unless his teeth are in something. He can be taken by surprise by it, once to a section.
       const pays = this.caught || this.startled < this.stage;
-      if (++this.seat > SEAT || this.took >= ENOUGH || !pays) return { ...met, sound: "steel", dull: true };
+      if (++this.seat > SEAT || this.took >= ENOUGH || !pays) return steel;
       if (!this.caught) this.startled = this.stage;
       return met;
     }
     // From behind there is a good deal of him that isn't; but he has had enough of it before you have.
     if ((this.full || (p.x - this.x) * this.pose.face < -6) && this.took < ENOUGH) return met;
     this.squash(0.94, 1.05);
-    return { ...met, sound: "steel", dull: true };
+    return steel;
   }
 
   wound(n: number, ox: number, oy: number): boolean {
     this.took += n;
+    this.aloft = 0;
     return super.wound(n, ox, oy);
   }
 
@@ -152,7 +162,7 @@ export class Punch extends Boss<PunchPose> {
     [this.x, this.y] = [740, STANDS];
     Object.assign(this.pose, { side: "front", jaw: 0, foot: 0, drill: 0, buck: 0, fed: 0, face: -1, open: 1 });
     this.stop();
-    Object.assign(this, { menu: [], course: -1, last: "", aloft: 0, seat: 0, since: 99, startled: -1, took: ENOUGH - 1 });
+    Object.assign(this, { menu: [], course: -1, last: "", aloft: 0, seat: 0, since: 99, startled: -1, took: ENOUGH - 1, bucked: false });
   }
 
   /** Whatever that was, it is over. */
@@ -205,6 +215,7 @@ export class Punch extends Boss<PunchPose> {
       }
       if (this.side !== this.g.inside.page.side || this.pose.side === "both") yield* this.follow();
       const next = this.choose();
+      this.bucked = false;
       if (next === "bite") yield* this.bites(1);
       else if (next === "bites") yield* this.bites(this.stage > 1 ? 3 : 2);
       else if (next === "plough") yield* this.ploughs();
@@ -226,7 +237,7 @@ export class Punch extends Boss<PunchPose> {
     const all = [
       ["bite", "feast", "plough"],
       ["cloth", "bites", "feast", "plough"],
-      ["right", "cloth", "bites", "feast", "plough"],
+      ["right", "bites", "cloth", "feast", "plough"],
     ][s];
     if (this.course !== s) this.menu = [...all];
     this.course = s;
@@ -452,6 +463,8 @@ export class Punch extends Boss<PunchPose> {
     let step = 0;
     yield* over(1.5 / this.tempo, (u) => {
       this.x = from + (end - from) * u;
+      // He has got what he came for. The rest of it can stay where it is.
+      if (this.g.player.edgeCount < edgeCount) lane = last + way;
       const k = u * 7;
       this.y = STANDS - Math.abs(Math.sin(k * Math.PI)) * 20;
       this.shape.jaw = FEASTING.jaw - 0.5 * Math.max(0, Math.sin(k * Math.PI * 2));
@@ -474,12 +487,14 @@ export class Punch extends Boss<PunchPose> {
     audio.inside.land(this.x, 0.9);
     this.shape.jaw = 1.5;
     if (this.g.player.edgeCount < edgeCount) yield* this.gulp();
-    else yield* this.stuck(2.3);
+    else yield* this.stuck(2.3, true);
   }
 
   /** There was somebody in that. It went down very nicely, and nothing is stuck in anything. */
   private *gulp(): Script {
     this.pull({ ...UPRIGHT, jaw: 0.45, lean: -0.3 }, 12);
+    // Nobody else is having to pay for it twice.
+    this.plates.mend();
     yield* this.rest(0.25);
     for (let i = 0; i < 2; i++) {
       this.snapShut();
@@ -489,6 +504,12 @@ export class Punch extends Boss<PunchPose> {
     }
     this.snapShut();
     this.eat(0.1);
+    yield* this.off(this.middle());
+  }
+
+  /** Out of the corner, to wherever there is room for both of you. */
+  private middle(): number {
+    return this.g.player.x < 500 ? 600 : 400;
   }
 
   /** Over there in one hop. */
@@ -531,6 +552,8 @@ export class Punch extends Boss<PunchPose> {
     this.g.fx.shake(7, way, 0);
     let bite = 0;
     yield* over(1.15 / this.tempo, (u) => {
+      // There is somebody in it. He lets go of the rest.
+      if (this.g.player.edgeCount < edgeCount) return void (this.red = "none");
       this.plates.draw(side, way, mouth, (260 + 900 * u) * DT * this.tempo);
       this.x = end + way * 8 * Math.sin(u * 60);
       if (u < bite) return;
@@ -548,7 +571,7 @@ export class Punch extends Boss<PunchPose> {
     }
     this.full = true;
     this.pull(FULL, 10);
-    yield* this.stuck(2.3);
+    yield* this.stuck(2.3, true);
     this.full = false;
   }
 
@@ -598,8 +621,8 @@ export class Punch extends Boss<PunchPose> {
   private *buck(): Script {
     this.stop();
     // The lever has been pressed. He knows what that means.
-    this.again("feast");
-    this.bucking = true;
+    if (this.last !== "feast") this.again("feast");
+    this.bucking = this.bucked = true;
     this.pull({ ...UPRIGHT, jaw: 0.15 }, 20);
     const y0 = this.y;
     const { x } = this;
@@ -625,7 +648,7 @@ export class Punch extends Boss<PunchPose> {
   }
 
   /** His teeth are in something. It is a moment before he has them out again, and all that is behind his jaw is yours until then. */
-  private *stuck(s: number): Script {
+  private *stuck(s: number, corner = false): Script {
     this.took = 0;
     this.caught = true;
     const { foot } = this.shape;
@@ -651,12 +674,23 @@ export class Punch extends Boss<PunchPose> {
     this.squash(0.76, 1.3);
     this.pull({ ...UPRIGHT, jaw: 0.4 }, 12);
     if (this.pose.side === "both") this.pose.side = this.g.inside.page.side;
-    const x = within(this.x - this.pose.face * (tail ? 10 : 40));
+    let x = within(this.x - this.pose.face * (tail ? 10 : 40));
+    if (corner) {
+      // There is nothing left of that side but the end that he is on. The middle of it comes back, and he goes there.
+      this.plates.mend();
+      this.full = false;
+      x = this.middle();
+    }
     if (heard) this.pose.face *= -1;
-    yield* leap(this, x, STANDS, 0.3, 54);
+    yield* leap(this, x, STANDS, corner ? 0.42 : 0.3, corner ? 110 : 54);
     this.thud(0.4);
     // And that was very nice.
     this.snapShut();
+  }
+
+  /** You are in the thorns, and he would sooner you weren't: he hasn't finished with you. There is one piece of floor, about there. */
+  under(x: number): void {
+    this.plates.mend(laneOf(x), this.g.inside.page.side);
   }
 
   // --- the rest of him --------------------------------------------------------------------------------------------------------
@@ -667,7 +701,7 @@ export class Punch extends Boss<PunchPose> {
     pose.open = 0.25;
     pose.side = "both";
     pose.buck = 0;
-    this.seat = 0;
+    this.seat = this.took = 0;
     this.pull({ ...UPRIGHT, jaw: 0.9, lean: -0.18 });
     // Everything he has eaten.
     for (let i = 0; i < 16; i++) this.g.fx.scrap(this.x, this.y - 20, -Math.PI / 2 + (Math.random() - 0.5) * 1.9, 760, 20, BONE);
@@ -675,7 +709,8 @@ export class Punch extends Boss<PunchPose> {
     this.plates.mend();
     yield* leap(this, Math.max(200, Math.min(800, this.x)), STANDS, 0.3, 80);
     this.thud(0.6);
-    yield* wait(s);
+    for (let t = 0; t < s && this.took < SPOILS; t += DT) yield;
+    this.took = ENOUGH - 1;
     this.pull(UPRIGHT);
     pose.open = 1;
     pose.side = this.g.inside.page.side;
@@ -696,11 +731,28 @@ export class Punch extends Boss<PunchPose> {
     const { side } = this.g.inside.page;
     this.since = side === this.seen ? this.since + dt : 0;
     this.seen = side;
+    if (Math.abs(p.x - this.perch) > STILL) [this.perch, this.aloft] = [p.x, Math.min(this.aloft, 1)];
     this.aloft = p.ground ? Math.max(0, this.aloft - 6 * dt) : this.aloft + dt;
     if (p.ground) this.seat = 0;
     if (!this.live || this.reeling) return;
-    if (this.seat >= SEAT && !this.bucking && !this.pose.wind && this.red === "none" && this.y > STANDS - 60) this.instead(this.buck());
+    this.shove(dt);
+    if (this.seat >= SEAT && !this.bucked && !this.bucking && !this.pose.wind && this.red === "none" && this.y > STANDS - 60) this.instead(this.buck());
     else if (!this.caught && !pose.wind && this.red === "none" && pose.foot < 0.2 && !shape.foot) this.turn();
+  }
+
+  /** There isn't room for two where he is: you are put gently out at whichever end of him you are nearer. */
+  private shove(dt: number): void {
+    const { player: p, inside } = this.g;
+    if (!on(this.pose.side, inside.page.side) || p.dashing || p.dead) return;
+    const off = p.x - this.x;
+    const wide = 78;
+    if (Math.abs(off) > wide || Math.abs(p.y - this.y) > 96) return;
+    // Not into the wall.
+    const way = p.x < L + 70 ? 1 : p.x > R - 70 ? -1 : Math.sign(off) || -this.pose.face;
+    const by = way * Math.min(260 * dt, Math.abs(way * wide - off));
+    const { half } = PLAYER;
+    if (p.x + by < L + half || p.x + by > R - half) return;
+    p.x += by;
   }
 
   /** Round to face you, if he has nothing better to do. */

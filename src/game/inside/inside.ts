@@ -257,6 +257,11 @@ export class Inside {
     const thorn = arena.pricks(p.x - 17, p.y - 17, p.x + 17, Math.min(p.y + 17, page.wet(p.x)), 10);
     if (thorn) {
       const [x, y] = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }[thorn.way];
+      // Knocked into them, in a fight: that has been paid for already.
+      if (g.scene === "bout" && thorn.way === "u" && p.ground && p.invuln > 0 && p.blown <= 0 && !p.dashing) {
+        this.tossOut();
+        return;
+      }
       // Only what is coming at them. Brushing past on the way out is free.
       if (p.vx * x + p.vy * y <= 0 && p.hurt(p.x - x * 40, p.y - y * 60)) {
         if (g.scene === "bout" && thorn.way === "u") this.tossOut();
@@ -271,10 +276,15 @@ export class Inside {
     }
   }
 
-  /** Up off the thorns, in a fight, and down on whatever floor there is nearest to there. Once is enough. */
+  /** Up off the thorns, in a fight, and down on the middle of whatever floor there is nearest to there. Once is enough. */
   private tossOut(): void {
     const { player: p, arena } = this.g;
-    const near = (s: { x: number; w: number }) => Math.max(s.x + 34, Math.min(s.x + s.w - 34, p.x));
+    this.boss?.under?.(p.x);
+    // Something long is as good at any part of it that isn't the edge.
+    const near = (s: { x: number; w: number }) => {
+      const edge = Math.min(s.w / 2, 60);
+      return Math.max(s.x + edge, Math.min(s.x + s.w - edge, p.x));
+    };
     const [s] = arena.slabs
       .filter((q) => q.w > 70 && q.y < p.y && q.y > p.y - 400)
       .sort((a, b) => Math.abs(near(a) - p.x) - Math.abs(near(b) - p.x));
