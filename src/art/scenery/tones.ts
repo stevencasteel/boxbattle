@@ -16,8 +16,8 @@ export const sunOf = (th: Theme): RGB => th.sun ?? mix(th.haze, BONE, isDay(th) 
 /** How far each sheet has gone from one colour towards another. */
 type Share = Record<Depth, number>;
 /** By day: from the sky towards the ground, and then the second ink over that. */
-const EARTH: Share = { deep: 0.12, far: 0.24, mid: 0.42, near: 0.62, front: 0.95, close: 1 };
-const HAZE: Share = { deep: 0.34, far: 0.24, mid: 0.1, near: 0, front: 0, close: 0 };
+const EARTH: Share = { deep: 0.12, far: 0.3, mid: 0.56, near: 0.82, front: 1, close: 1 };
+const HAZE: Share = { deep: 0.56, far: 0.46, mid: 0.2, near: 0, front: 0, close: 0 };
 /** By night: the farther away, the less there is to choose between its light side and its dark. */
 const LIT: Share = { deep: 0.2, far: 0.3, mid: 0.3, near: 0.2, front: 0.1, close: 0 };
 const DIM: Share = { deep: 0.1, far: 0.22, mid: 0.36, near: 0.4, front: 0.4, close: 0 };
@@ -50,11 +50,12 @@ export function tones(th: Theme, depth: Depth): Tones {
 
 function work(th: Theme, depth: Depth): Tones {
   const { tint } = th;
+  const sun = sunOf(th);
   if (isDay(th)) {
     const body = mix(mix(th.field, th.slab, EARTH[depth]), tint, HAZE[depth]);
-    return { th, day: true, body, lit: mix(body, th.haze, 0.55), dim: mix(body, mix(th.slab, INK, 0.3), 0.26), glow: th.haze, tint };
+    return { th, day: true, body, lit: mix(body, th.haze, 0.55), dim: mix(body, mix(th.slab, INK, 0.3), 0.26), glow: th.haze, tint, sun };
   }
   const body = night(th, depth);
   const lit = mix(body, mix(th.haze, tint, 0.3), LIT[depth]);
-  return { th, day: false, body, lit, dim: mix(body, BLACK, DIM[depth]), glow: mix(th.haze, BONE, 0.3), tint };
+  return { th, day: false, body, lit, dim: mix(body, BLACK, DIM[depth]), glow: mix(th.haze, sun, 0.8), tint, sun };
 }

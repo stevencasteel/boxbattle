@@ -8,7 +8,7 @@ import { layDial } from "./dial/engraving";
 import { PLACES } from "./places";
 import { printOf } from "./prints";
 import { airOf, isDay, sunOf } from "./tones";
-import { BONE, mix, type RGB, type Theme } from "@/game/palette";
+import { mix, type RGB, type Theme } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
 
 /** What he has been getting farther away from. */

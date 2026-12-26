@@ -66,7 +66,7 @@ function shadow(ctx: Ctx, trace: () => void, alpha: number): void {
 /** A piece of card, and its shadow. */
 export function part(k: Kit, trace: () => void, color: RGB, wear = 0.42): void {
   const { ctx } = k;
-  shadow(ctx, trace, isDay(k.th) ? 0.09 : 0.26);
+  shadow(ctx, trace, isDay(k.th) ? 0.17 : 0.3);
   ctx.beginPath();
   trace();
   ink(ctx, color, isDay(k.th) ? wear * 0.5 : wear);

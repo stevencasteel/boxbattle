@@ -7,8 +7,10 @@ import { save } from "@/game/save";
 import { traceLetter } from "@/game/story/wordmark";
 import type { Bell } from "@/game/world/bells/bell";
 
-/** A letter of the title, which rings like a bell and stands on the ground. */
+/** How many sheets thick a letter is. */
+const THICK = 5;
 
+/** A letter of the title, which rings like a bell and stands on the ground. */
 export function letter(ctx: Ctx, g: Game, b: Bell): void {
   const { theme: th } = g.backdrop;
   ctx.save();
@@ -22,13 +24,20 @@ export function letter(ctx: Ctx, g: Game, b: Bell): void {
     ctx.beginPath();
     traceLetter(ctx, b.letter!, -b.w / 2 + dx, -b.h / 2 + dy, b.w);
   };
-  shape(b.w * 0.045, b.w * 0.07);
-  ctx.fillStyle = css(mix(th.slab, INK, 0.2), 0.36);
-  ctx.fill("evenodd");
-  shape(0, 0);
   // Yours for as long as its pipe is.
   const mine = b.marks.length ? g.instruments.now.glow[b.marks[0]] : 0;
-  ctx.fillStyle = css(mix(INK, th.lit, b.falling ? 0 : Math.max(b.ring, mine)));
+  const color = mix(INK, th.lit, b.falling ? 0 : Math.max(b.ring, mine));
+  shape(b.w * 0.09, b.w * 0.13);
+  ctx.fillStyle = css(mix(th.slab, INK, 0.45), 0.34);
+  ctx.fill("evenodd");
+  // Sawn out of a thick piece of wood: the sides of it, from the back forward.
+  ctx.fillStyle = css(mix(mix(color, INK, 0.4), th.tint, 0.32));
+  for (let d = THICK; d > 0; d--) {
+    shape(b.w * 0.011 * d, b.w * 0.016 * d);
+    ctx.fill("evenodd");
+  }
+  shape(0, 0);
+  ctx.fillStyle = css(color);
   ctx.fill("evenodd");
   // Pulled off a wooden block that has seen a lot of use.
   ctx.save();

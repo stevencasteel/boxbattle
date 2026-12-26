@@ -19,10 +19,12 @@ interface Marks {
   dark: Path2D;
   light: Path2D;
   odd: Path2D;
+  /** And the odd one that is paler. */
+  pale: Path2D;
 }
 
 /** Laid in courses, with the corners knocked off. */
-function stone({ dark, light, odd }: Marks, w: number): void {
+function stone({ dark, light, odd, pale }: Marks, w: number): void {
   let y = 6;
   for (let j = 0; y < DEEP; j++) {
     const h = 40 + j * 7;
@@ -34,7 +36,10 @@ function stone({ dark, light, odd }: Marks, w: number): void {
         gouge(dark, x0 + 3, y + h, 0, x1 - x0 - 5, 3.4, 1.4);
         if (x1 < w) gouge(dark, x1, y + 3, Math.PI / 2, h - 2, 3.2, 1.2);
         gouge(light, x0 + 6, y + 3.5, 0, (x1 - x0) * (0.4 + 0.4 * hash(i + j * 7)), 1.8, -1);
-        if (hash(i * 9.1 + j * 2.3) > 0.62) odd.rect(x0 + 3, y + 2, x1 - x0 - 5, h - 3);
+        gouge(light, x0 + 3.5, y + 5, Math.PI / 2, h - 12, 1.8, 0.6);
+        const which = hash(i * 9.1 + j * 2.3);
+        if (which > 0.62) odd.rect(x0 + 3, y + 2, x1 - x0 - 5, h - 3);
+        else if (which < 0.3) pale.rect(x0 + 3, y + 2, x1 - x0 - 5, h - 3);
       }
       x += long;
     }
@@ -85,7 +90,7 @@ function marksOf(kind: keyof typeof LAID, w: number): Marks {
   let m = known.get(key);
   if (!m) {
     if (known.size > 12) known.clear();
-    known.set(key, (m = { dark: new Path2D(), light: new Path2D(), odd: new Path2D() }));
+    known.set(key, (m = { dark: new Path2D(), light: new Path2D(), odd: new Path2D(), pale: new Path2D() }));
     LAID[kind](m, w);
   }
   return m;
@@ -93,11 +98,19 @@ function marksOf(kind: keyof typeof LAID, w: number): Marks {
 
 /** The front of solid ground whose top is at `y`. */
 export function front(ctx: Ctx, th: Theme, kind: keyof typeof LAID, s: Slab, y: number): void {
-  const { dark, light, odd } = marksOf(kind, s.w);
+  const { dark, light, odd, pale } = marksOf(kind, s.w);
   ctx.save();
   ctx.translate(s.x, y);
-  ctx.fillStyle = css(INK, 0.13);
+  ctx.fillStyle = css(INK, 0.2);
   ctx.fill(odd);
+  ctx.fillStyle = css(th.haze, 0.3);
+  ctx.fill(pale);
+  // The light is above it, and gives out on the way down.
+  const deep = ctx.createLinearGradient(0, 0, 0, DEEP);
+  deep.addColorStop(0, css(th.wall, 0));
+  deep.addColorStop(1, css(th.wall, 0.75));
+  ctx.fillStyle = deep;
+  ctx.fillRect(2, 6, s.w - 4, Math.min(s.h, DEEP) - 6);
   ctx.fillStyle = css(mix(th.slab, INK, 0.62), 0.75);
   ctx.fill(dark);
   ctx.fillStyle = css(mix(th.slab, BONE, 0.42), kind === "stone" ? 0.4 : 0.55);

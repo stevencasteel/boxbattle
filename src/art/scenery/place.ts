@@ -18,6 +18,8 @@ export interface Tones {
   tint: RGB;
   /** A window with somebody in. */
   glow: RGB;
+  /** What the light is that falls on it. */
+  sun: RGB;
 }
 
 /** Dice, from 0 to 1, that fall the same way every time a sheet is printed. */

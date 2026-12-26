@@ -10,7 +10,7 @@ import { hung, nailed } from "@/art/scenery/hanging/onStrings";
 import { framed, tassel } from "@/art/scenery/hanging/shapes";
 import { type Place } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
-import { css } from "@/game/palette";
+import { css, mix } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
 
 export const hall: Place = {
@@ -85,6 +85,9 @@ export const hall: Place = {
       cut(q, box(-30, 806, 1060, 240), 2.4, 8);
       for (let x = 116; x < 890; x += 97) lancet(q, x, 836, 58, 60);
     };
+    // Somebody has left the lamps on in there.
+    q.fillStyle = css(mix(c.body, c.sun, 0.34));
+    q.fillRect(110, 830, 790, 72);
     card(q, base, c.body, 16);
     inside(q, base, () => gougeMarks(q, r, [0, 808, 1000, 10], 60, c.lit, 0.6, ALONG, 50, 2));
   },

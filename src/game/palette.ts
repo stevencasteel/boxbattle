@@ -50,8 +50,8 @@ export interface Theme {
 const LIGHT: Theme = {
   wall: hex("#e9dfc9"),
   field: hex("#f6eedd"),
-  pipe: hex("#efe5d0"),
-  slab: hex("#cfc3aa"),
+  pipe: hex("#ead9bb"),
+  slab: hex("#c8b18d"),
   edge: INK,
   spike: hex("#e9dfc9"),
   spikeTip: hex("#e9dfc9"),
@@ -60,7 +60,7 @@ const LIGHT: Theme = {
   playerEdge: hex("#0b5a35"),
   lit: hex("#1fae62"),
   haze: hex("#fffaf0"),
-  tint: hex("#b9cbd8"),
+  tint: hex("#8eb2cb"),
 };
 
 const dark = (wall: string, field: string, pipe: string, slab: string, spike: string, haze: string, tint: string, sun?: string): Theme => ({
@@ -94,9 +94,9 @@ export const THEMES = {
   twoB: dark("#200f27", "#3b1c44", "#562e60", "#72477f", "#66203b", "#8a4f8f", "#6b7fb0", "#f3bccb"),
   right: dark("#1b1825", "#352f43", "#4c455d", "#6c647d", "#642638", "#827798", "#6f8ba6", "#ecd6cc"),
   rightB: dark("#171526", "#2c2846", "#423d64", "#605b88", "#642638", "#746ca6", "#6f93b4", "#c5cdf2"),
-  three: dark("#0b0712", "#1a1224", "#2b2038", "#44324f", "#7a1c2e", "#4d3966", "#3f5f78", "#a3bfe0"),
+  three: dark("#0d0816", "#20162f", "#33264a", "#4c3a60", "#7a1c2e", "#5d4a80", "#3f5f78", "#a3bfe0"),
   threeB: dark("#060913", "#0f1729", "#1c2942", "#354566", "#7a1c2e", "#33507a", "#5c5a92", "#c9b4e6"),
-  threeC: dark("#050407", "#0d0a13", "#1c1724", "#352e42", "#7a1c2e", "#2c2440", "#4a5a86", "#c3d0ff"),
+  threeC: dark("#07060e", "#1b1738", "#2b2552", "#40386a", "#7a1c2e", "#655cb0", "#4a5a86", "#c3d0ff"),
   down: dark("#1a1530", "#30284e", "#463c6a", "#645a8c", "#7a1c2e", "#8877b4", "#b98fae", "#f0bfc6"),
   downB: dark("#3a3356", "#5b5080", "#73689a", "#968bbd", "#7a1c34", "#c0a6cf", "#e0a9b4", "#ffe2d6"),
   /** The first light, with thorns still in it. */

@@ -29,7 +29,7 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
   q.scale(scale, scale);
   const r = rng(41);
   const day = isDay(th);
-  const deep = day ? mix(th.field, th.tint, 0.3) : mix(th.field, th.haze, 0.62 * airOf(th));
+  const deep = day ? mix(th.field, th.tint, 0.72) : mix(th.field, th.haze, 0.62 * airOf(th));
   q.fillStyle = css(deep);
   q.fillRect(0, 0, SIZE, SIZE);
   const rings = 8;
@@ -38,7 +38,7 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
     const R = 1120 * (1 - u) ** 1.25 + 214;
     const tone = mix(deep, day ? th.haze : mix(th.haze, sunOf(th), 0.62 * Math.min(1, airOf(th))), u ** 1.5);
     q.save();
-    q.shadowColor = `rgb(0 0 0 / ${day ? 0.1 : 0.24})`;
+    q.shadowColor = `rgb(0 0 0 / ${day ? 0.13 : 0.26})`;
     q.shadowBlur = 22 * scale;
     q.beginPath();
     blob(q, SUN.x, SUN.y, R, 13, i * 3 + 1);
@@ -73,7 +73,7 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
   }
   q.beginPath();
   q.rect(0, 0, SIZE, SIZE);
-  inkOver(q, "worn", day ? 0.1 : 0.32);
+  inkOver(q, "worn", day ? 0.08 : 0.26);
   inkOver(q, "bare", day ? 0.4 : 0.05);
   return c;
 }
@@ -101,6 +101,20 @@ function catchLight(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: nu
   q.globalAlpha = DEPTHS[depth].rim * (isDay(th) ? 1 : 0.4 + Math.min(1, airOf(th)) * 0.6);
   q.drawImage(edge, 0, 0, c.width, c.height);
   q.globalAlpha = 1;
+}
+
+/** What is near the sun is in its light. Not on a road, where a sheet goes by and the sun doesn't. */
+function bathe(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number): void {
+  const much = DEPTHS[depth].bathed * Math.min(1, airOf(th));
+  if (!much) return;
+  const g = q.createRadialGradient(SUN.x * k, SUN.y * k, 120 * k, SUN.x * k, SUN.y * k, 760 * k);
+  g.addColorStop(0, css(sunOf(th), much));
+  g.addColorStop(0.45, css(sunOf(th), much * 0.42));
+  g.addColorStop(1, css(sunOf(th), 0));
+  q.globalCompositeOperation = "source-atop";
+  q.fillStyle = g;
+  q.fillRect(0, 0, c.width, c.height);
+  q.globalCompositeOperation = "source-over";
 }
 
 /** Does it come round again, and which way? */
@@ -143,6 +157,7 @@ function finish(
   mist: number,
   tiles: readonly (readonly [number, number])[] = [[0, 0]]
 ): void {
+  if (!PLACES.get(th)!.wrap) bathe(c, q, th, depth, k);
   if (DEPTHS[depth].rim) catchLight(c, q, th, depth, k, tiles);
   if (!mist) return;
   const g = q.createLinearGradient(0, 380 * k, 0, 960 * k);

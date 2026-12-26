@@ -15,7 +15,7 @@ import { rose } from "./rose";
 import { square } from "./square";
 import { stars } from "./stars";
 import { windows } from "./windows";
-import { isDay } from "@/art/scenery/tones";
+import { isDay, sunOf } from "@/art/scenery/tones";
 import { clamp, overshoot } from "@/engine/math";
 import type { Instrument } from "@/game/bells/instruments";
 import { BONE, INK, mix, type Theme } from "@/game/palette";
@@ -58,10 +58,10 @@ export function drawInstrument(
     hue: day ? mix(w.hue, th.lit, w.shape === "pipes" ? 0.55 : 0.16) : w.hue,
     time,
     body: day ? mix(th.pipe, th.slab, 0.26) : th.pipe,
-    lit: day ? mix(th.slab, BONE, 0.3) : mix(th.pipe, th.haze, 0.5),
-    dim: day ? mix(th.slab, INK, 0.16) : mix(th.pipe, th.wall, 0.72),
+    lit: day ? mix(th.slab, BONE, 0.3) : mix(th.pipe, mix(th.haze, sunOf(th), 0.45), 0.5),
+    dim: day ? mix(th.slab, INK, 0.4) : mix(th.pipe, th.wall, 0.72),
     glow: day ? 0.5 : 1,
-    hatch: day ? 0.34 : 0.8,
+    hatch: day ? 0.24 : 0.7,
   };
   const pieces = o.spots.map(([x, y], i): Piece => {
     const t = clamp(o.in * 1.75 - (i / w.n) * 0.7);

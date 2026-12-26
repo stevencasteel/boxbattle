@@ -21,15 +21,17 @@ interface Sheet {
   readonly mist: number;
   /** How strongly the edges that face the sun catch it. */
   readonly rim: number;
+  /** How much of the light round the sun gets as far as the front of it. */
+  readonly bathed: number;
 }
 
 export type Depth = "deep" | "far" | "mid" | "near" | "front" | "close";
 /** The farthest first. `near` is the last one behind the fight. */
 export const DEPTHS: Record<Depth, Sheet> = {
-  deep: { speed: 0.12, sway: 0, lean: 1, rises: 0.06, grain: 0.6, mist: 0.55, rim: 0.22 },
-  far: { speed: FAR, sway: 2, lean: 3, rises: 0.13, grain: 1, mist: 0.5, rim: 0.4 },
-  mid: { speed: 0.5, sway: 4, lean: 6, rises: 0.23, grain: 1, mist: 0.34, rim: 0.6 },
-  near: { speed: 0.75, sway: 6, lean: 10, rises: 0.33, grain: 1, mist: 0, rim: 0.55 },
-  front: { speed: 1.25, sway: 11, lean: 15, rises: 0.4, grain: 1, mist: 0, rim: 0.4 },
-  close: { speed: 1.6, sway: 14, lean: 21, rises: 0.42, grain: 0.17, mist: 0, rim: 0 },
+  deep: { speed: 0.12, sway: 0, lean: 1, rises: 0.06, grain: 0.6, mist: 0.55, rim: 0.22, bathed: 0.34 },
+  far: { speed: FAR, sway: 2, lean: 3, rises: 0.13, grain: 1, mist: 0.5, rim: 0.4, bathed: 0.3 },
+  mid: { speed: 0.5, sway: 4, lean: 6, rises: 0.23, grain: 1, mist: 0.34, rim: 0.6, bathed: 0.2 },
+  near: { speed: 0.75, sway: 6, lean: 10, rises: 0.33, grain: 1, mist: 0, rim: 0.55, bathed: 0.08 },
+  front: { speed: 1.25, sway: 11, lean: 15, rises: 0.4, grain: 1, mist: 0, rim: 0.4, bathed: 0 },
+  close: { speed: 1.6, sway: 14, lean: 21, rises: 0.42, grain: 0.17, mist: 0, rim: 0, bathed: 0 },
 };
