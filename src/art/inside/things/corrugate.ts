@@ -3,7 +3,8 @@ import { blob, box, cut } from "@/art/paper/edges";
 import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
-import { TAU, lerp } from "@/engine/math";
+import { TAU, clamp, lerp } from "@/engine/math";
+import { wander } from "@/engine/noise";
 import type { PunchPose } from "@/game/inside/bosses/poses";
 import type { Leaf } from "@/game/inside/room";
 import { on, other } from "@/game/inside/side";
@@ -254,26 +255,35 @@ draws<Torn>("torn", ({ at: { x, y, w } }, { ctx, th, here }) => {
   const rag = (out: number) => {
     ctx.beginPath();
     ctx.moveTo(x + w + 1, y - 1);
-    ctx.lineTo(x + 12 - out, y - 1);
-    const n = 9;
+    ctx.lineTo(x + 24 - out, y - 1);
+    const n = 13;
     for (let i = 0; i <= n; i++) {
       const u = i / n;
-      const bite = (i % 2 ? 7 : -4) + Math.sin(i * 2.7) * 5;
-      ctx.lineTo(x + 12 - out + u * (w - 12 + out) + bite * 0.6, y + (u ** 0.8 * 148 + bite) * (1 + out / 90));
+      // Card tears in steps: down a rib, and across to the next.
+      const step = (Math.floor(u * 4) + clamp((u * 4) % 1, 0.55, 1)) / 4;
+      const bite = (wander(i * 1.9 + 4) + (i % 2 ? 0.4 : -0.4)) * 9;
+      ctx.lineTo(x + 24 - out + u * (w - 24 + out) + bite * 0.5, y + 14 + step * 150 + bite + out * (0.8 + wander(i * 0.9) * 0.6));
     }
     ctx.closePath();
   };
   // The top sheet of it came away farther than the rest did.
-  rag(13);
-  ctx.fillStyle = css(mix(th.slab, BONE, 0.62));
+  rag(20);
+  ctx.fillStyle = css(mix(th.slab, BONE, 0.3));
   ctx.fill();
   rag(0);
-  ctx.fillStyle = css(mix(th.haze, BONE, 0.45));
+  ctx.fillStyle = css(mix(th.haze, BONE, 0.62));
   ctx.fill();
   ctx.save();
   ctx.clip();
   halo(ctx, x + w, y + 40, 130, BONE, 0.9);
   cutline(ctx, (c) => c.rect(x + 3, y - 9, w - 6, 400), th, mix(th.slab, [0, 0, 0], 0.4), 0.7);
+  ctx.restore();
+  // What it is lit by, on the far side, down as far as the floor.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + w, y, 400, 300);
+  ctx.clip();
+  for (const down of [30, 150, 270]) halo(ctx, x + w + 50, y + down, 210, mix(th.haze, BONE, 0.75), 0.62);
   ctx.restore();
   halo(ctx, x + w * 0.6, y + 50, 150, mix(th.haze, BONE, 0.7), 0.4);
 });

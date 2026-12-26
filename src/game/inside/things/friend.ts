@@ -105,13 +105,13 @@ export class Friend implements Thing {
       if (t > 1 && Math.abs(g.player.x - this.x) < 60) yield* this.hop(this.x - (Math.sign(g.player.x - this.x) || 1) * 90, 24);
       yield;
     }
-    // Only if there is room for him to.
-    if (g.player.x > this.x - 70 || g.inside.page.side !== "front") return;
+    // Not if you are standing where he would have to.
+    if (g.player.x > wall.x - 180 || g.inside.page.side !== "front") return;
     const at = wall.x - 22;
     this.gaze = { x: wall.x + 200, y: wall.y - 140 };
     yield* wait(0.4);
     const how = this.goes++ % 3;
-    if (how < 2) while (this.x < at - 2 && !through()) yield* this.hop(Math.min(at, this.x + 80), 30);
+    if (how < 2) while (this.x < at - 2 && !through()) yield* this.hop(Math.min(at, this.x + 96), 46);
     if (how === 0) {
       // Up it as far as he can get, which isn't very.
       for (const up of [96, 150]) {
