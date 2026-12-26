@@ -108,6 +108,10 @@ export interface Place extends Record<Depth, Paint> {
   marks?: readonly Mark[];
   /** None, where he has never been. */
   dial: DialPlan | null;
+  /** Where it is lighter, along a road that goes up or down: that is the way you are going. */
+  brighter?: "above" | "below";
+  /** How far over everything that was built here is leaning, in radians. What hangs still hangs straight. */
+  leans?: number;
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */
   air?: number;
   /** What you stand on here is made of this, and not of card. */

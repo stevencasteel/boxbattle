@@ -12,11 +12,11 @@ import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { setPrintScale } from "@/art/scenery/cutouts/card";
 import { DEPTHS, type Depth } from "./depths";
 import { layDial } from "./dial/engraving";
-import { wayOf, type Mark, type Place } from "./place";
+import { MIDDLE, wayOf, type Mark, type Place } from "./place";
 import { PLACES } from "./places";
 import { BLACK, airOf, isDay, sunOf, tones } from "./tones";
 import { TAU } from "@/engine/math";
-import { rng } from "@/engine/noise";
+import { rng, wander } from "@/engine/noise";
 import { BONE, css, mix, type Theme } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
 
@@ -66,6 +66,8 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
       q.fill();
     }
   }
+  const { brighter } = PLACES.get(th)!;
+  if (brighter) lightFrom(q, th, brighter === "above" ? 1 : -1, scale);
   // Down the middle, where the two pages meet.
   for (const [x, w, color] of [
     [486, 14, BLACK],
@@ -82,6 +84,29 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
   inkOver(q, "worn", day ? 0.08 : 0.26);
   inkOver(q, "bare", day ? 0.4 : 0.05);
   return c;
+}
+
+/** How many sheets of tissue there are between you and wherever the light is, and how far the last of them reaches. */
+const TISSUE = 5;
+const REACHES = 560;
+/** Torn tissue, one sheet over another, getting lighter towards the top of the window or the foot of it. */
+function lightFrom(q: Ctx, th: Theme, way: 1 | -1, scale: number): void {
+  const pale = mix(sunOf(th), BONE, 0.25);
+  for (let i = 0; i < TISSUE; i++) {
+    const far = REACHES * (1 - i / TISSUE) ** 1.2;
+    const y = (x: number) => (way > 0 ? 0 : SIZE) + way * (far + wander(x / 170 + i * 9) * 30 + wander(x / 31 + i * 5) * 5);
+    q.save();
+    q.shadowColor = `rgb(0 0 0 / ${isDay(th) ? 0.1 : 0.2})`;
+    q.shadowBlur = 16 * scale;
+    q.beginPath();
+    q.moveTo(-40, way > 0 ? -60 : SIZE + 60);
+    for (let x = -40; x <= SIZE + 40; x += 16) q.lineTo(x, y(x));
+    q.lineTo(SIZE + 40, way > 0 ? -60 : SIZE + 60);
+    q.closePath();
+    q.fillStyle = css(pale, 0.13 + i * 0.045);
+    q.fill();
+    q.restore();
+  }
 }
 
 /** A thin line of light along every edge on the side the sun is. Worked out at half the size: it is soft anyway. */
@@ -137,12 +162,19 @@ export function printSheet(th: Theme, place: Place, depth: Depth, scale: number)
   const k = scale * DEPTHS[depth].grain;
   const tall = down ? SIZE : SIZE + BLEED;
   const [c, q] = newCanvas(SIZE * k, tall * k);
+  // The weather isn't, nor what you are looking through.
+  const leaning = depth === "far" || depth === "mid" ? place.leans : 0;
   setPrintScale(k);
   q.scale(k, k);
   for (const ox of across ? [-SIZE, 0, SIZE] : [0]) {
     for (const oy of down ? [-SIZE, 0, SIZE] : [0]) {
       q.save();
       q.translate(ox, oy);
+      if (leaning) {
+        q.translate(MIDDLE.x, MIDDLE.y);
+        q.rotate(leaning);
+        q.translate(-MIDDLE.x, -MIDDLE.y);
+      }
       paint(q, tones(th, depth), rng(depth.length * 31 + 7));
       q.restore();
     }

@@ -15,11 +15,14 @@ export const roofs: Place = {
   dial: { corners: 7, on: "sky" },
   facing: "tiles",
   air: 0.7,
+  leans: 0.14,
   wrap: null,
   drift: { deep: 4 },
   deep: HIGH_CLOUDS,
   far(q, c, r) {
     for (const [x, y, w] of [
+      [-250, 520, 140],
+      [-130, 470, 100],
       [-20, 600, 130],
       [96, 520, 104],
       [330, 610, 120],
@@ -27,6 +30,7 @@ export const roofs: Place = {
       [580, 480, 110],
       [712, 560, 120],
       [850, 420, 170],
+      [1030, 560, 120],
     ] as const) {
       const block = () =>
         cut(
@@ -35,16 +39,16 @@ export const roofs: Place = {
             [x, y],
             [x + w / 2, y - w * 0.7],
             [x + w, y],
-            [x + w, 1060],
-            [x, 1060],
+            [x + w, 1260],
+            [x, 1260],
           ],
           2,
           x
         );
       card(q, block, c.body, 12);
       inside(q, block, () => {
-        shadedRound(q, r, c, x, y - w, w, 700);
-        for (let j = 0; j < 7; j++)
+        shadedRound(q, r, c, x, y - w, w, 900);
+        for (let j = 0; j < 9; j++)
           for (let i = 0; i < 3; i++)
             if (r() < 0.5) {
               q.fillStyle = css(r() < 0.6 ? c.glow : c.dim, 0.25 + r() * 0.3);
@@ -59,11 +63,11 @@ export const roofs: Place = {
       card(q, trace, c.body, 20);
       inside(q, trace, () => {
         // Tiles.
-        for (let y = 560; y < 1040; y += 30) {
+        for (let y = 560; y < 1250; y += 30) {
           q.strokeStyle = css(y % 90 ? c.dim : c.lit, 0.3);
           q.lineWidth = 2.6;
           q.beginPath();
-          for (let x = ((y / 30) % 2) * 20 - 40; x < 1040; x += 40) {
+          for (let x = ((y / 30) % 2) * 20 - 280; x < 1200; x += 40) {
             q.moveTo(x, y);
             q.quadraticCurveTo(x + 20, y + 17 + r() * 3, x + 40, y);
           }
@@ -82,19 +86,19 @@ export const roofs: Place = {
     }
     roof(
       [
-        [-60, 800],
+        [-260, 850],
         [220, 720],
-        [520, 1060],
-        [-60, 1060],
+        [560, 1260],
+        [-260, 1260],
       ],
       3
     );
     roof(
       [
-        [360, 1060],
-        [680, 800],
-        [1060, 660],
-        [1060, 1060],
+        [300, 1260],
+        [680, 830],
+        [1200, 610],
+        [1200, 1260],
       ],
       9
     );

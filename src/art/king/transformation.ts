@@ -10,11 +10,15 @@ import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 import { wander } from "@/engine/noise";
+import { hush } from "@/art/characters/torn";
 import { rays } from "@/art/world/rays";
+import { spot } from "./spot";
 
 /** The lights, lowered. Behind everybody. */
 export function dimmed(ctx: Ctx, g: Game): void {
+  spot(ctx, g);
   rays(ctx, g);
+  hush(ctx, g);
   const { dim } = g.transformation;
   if (dim < 0.01) return;
   ctx.fillStyle = `rgb(3 3 9 / ${dim.toFixed(3)})`;

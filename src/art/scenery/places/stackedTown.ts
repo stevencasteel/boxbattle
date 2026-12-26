@@ -4,7 +4,7 @@ import { box, cut } from "@/art/paper/edges";
 import { balcony, tower } from "@/art/scenery/cutouts/buildings";
 import { card, inside, shadedRound } from "@/art/scenery/cutouts/card";
 import { crown, squareHole } from "@/art/scenery/cutouts/signs";
-import { HIGH_CLOUDS, CLOSE_PUFFS, CORNER_WISPS, cloudBanks } from "@/art/scenery/cutouts/weather";
+import { HIGH_CLOUDS, CLOSE_PUFFS, CORNER_WISPS, cloudBanks, paler } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
 import { hung, strung } from "@/art/scenery/hanging/onStrings";
 import { lamp } from "@/art/scenery/hanging/shapes";
@@ -16,26 +16,30 @@ export const stackedTown: Place = {
   dial: { corners: 5, on: "sky" },
   air: 0.74,
   wrap: "y",
+  brighter: "above",
   drift: { deep: 5, mid: -7 },
   deep: HIGH_CLOUDS,
   far(q, c, r) {
-    for (const [x, w, k] of [
-      [110, 100, 0],
-      [560, 74, 1],
-      [790, 120, 2],
+    // Two rows of it: the far ones hardly darker than the sky, and the near ones out at the sides, so that there is a way up between.
+    const [pale, dark] = [paler(c, 0.46), { ...c, body: mix(c.body, c.th.wall, 0.42), glow: mix(c.glow, c.sun, 0.7) }];
+    for (const [t, x, w, k] of [
+      [pale, 300, 64, 3],
+      [pale, 542, 84, 1],
+      [dark, 78, 116, 0],
+      [dark, 806, 130, 2],
     ] as const) {
-      tower(q, c, r, x, w, k, true);
-      for (const y of [240 + k * 90, 720 + k * 60]) balcony(q, c, x, w, y);
+      tower(q, t, r, x, w, k % 3, true);
+      for (const y of [240 + (k % 3) * 90, 720 + (k % 3) * 60]) balcony(q, t, x, w, y);
     }
     // One bridge between them, and one that didn't make it.
     const bridge = () => {
-      q.moveTo(210, 420);
-      q.lineTo(564, 420);
-      q.lineTo(564, 446);
+      q.moveTo(194, 420);
+      q.lineTo(544, 420);
+      q.lineTo(544, 446);
       q.quadraticCurveTo(388, 446, 214, 520);
       q.closePath();
     };
-    card(q, bridge, c.body, 14);
+    card(q, bridge, paler(c, 0.22).body, 14);
     card(
       q,
       () =>
@@ -43,9 +47,9 @@ export const stackedTown: Place = {
           q,
           [
             [632, 890],
-            [752, 890],
-            [730, 912],
-            [700, 906],
+            [700, 890],
+            [684, 912],
+            [662, 906],
             [634, 930],
           ],
           2,
@@ -160,8 +164,8 @@ export const stackedTown: Place = {
     },
   ],
   hanging: () => [
-    strung("far", [212, 640], [558, 610], 1.03, ["shirt", "square", "square", "shirt"], 38),
-    strung("far", [636, 212], [788, 236], 1.05, ["square", "shirt"], 34),
+    strung("far", [194, 640], [544, 610], 1.03, ["shirt", "square", "square", "shirt"], 38),
+    strung("far", [626, 212], [806, 236], 1.05, ["square", "shirt"], 34),
     birds("near", [sit(104, 158), sit(900, 438), sit(890, 438)], 12),
     hung("near", 110, 534, 44, lamp(16)),
     hung("near", 890, 794, 60, lamp(16)),

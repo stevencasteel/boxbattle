@@ -11,7 +11,7 @@ import { framed, tassel } from "@/art/scenery/hanging/shapes";
 import { type Place } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { css, mix } from "@/game/palette";
-import { SIZE, SUN } from "@/game/tuning";
+import { FLOOR, SIZE, SUN } from "@/game/tuning";
 
 export const hall: Place = {
   dial: { corners: 5, on: "sky" },
@@ -92,6 +92,13 @@ export const hall: Place = {
     inside(q, base, () => gougeMarks(q, r, [0, 808, 1000, 10], 60, c.lit, 0.6, ALONG, 50, 2));
   },
   near(q, c, r) {
+    // The air at the foot of it all, so that whoever is on the floor has something pale to stand in front of.
+    const air = mix(c.th.haze, c.sun, 0.25);
+    const mist = q.createLinearGradient(0, 480, 0, FLOOR);
+    mist.addColorStop(0, css(air, 0));
+    mist.addColorStop(1, css(air, 0.5));
+    q.fillStyle = mist;
+    q.fillRect(-40, 480, 1080, FLOOR - 480 + 30);
     drape(q, r, c, 0, 0, 128, 1040, 1);
     drape(q, r, c, 1000, 0, 128, 1040, -1);
   },

@@ -36,6 +36,8 @@ export interface Kit {
   dim: RGB;
   /** How far the light carries: half as far by day. */
   glow: number;
+  /** How far over anything with its feet on the ground is leaning here. */
+  leans: number;
   /** How hard the hatching is cut. */
   hatch: number;
 }

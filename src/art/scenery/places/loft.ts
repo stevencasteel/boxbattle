@@ -2,6 +2,7 @@
 
 import { silhouette } from "@/art/king/silhouette";
 import { box, cut } from "@/art/paper/edges";
+import { inkOver } from "@/art/paper/ink";
 import { beam } from "@/art/scenery/cutouts/buildings";
 import { DOWN, ALONG, card, inside, gougeMarks } from "@/art/scenery/cutouts/card";
 import { heightMarks, star, shears, loosePoint } from "@/art/scenery/cutouts/signs";
@@ -15,12 +16,29 @@ import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";
 
-/** Where they used to swing the sacks in. It is the only light there is to work by. */
+/** Where they used to swing the sacks in. */
 const HATCH = { x: 60, y: 56, w: 352, h: 352 } as const;
 
 /** Four timbers round it, a bar across, and the hook. */
 function hatch(q: Ctx, c: Tones, r: Rand): void {
   const { x, y, w, h } = HATCH;
+  // Glazed since, and never cleaned: his moons hang in front of it, and they have to be the brightest things up here.
+  const pane = () => cut(q, box(x, y, w, h), 1, 5);
+  q.save();
+  q.beginPath();
+  pane();
+  q.fillStyle = css(mix(c.th.wall, c.th.tint, 0.06), 0.92);
+  q.fill();
+  q.clip();
+  q.lineWidth = 26;
+  q.strokeStyle = css(c.dim, 0.5);
+  q.strokeRect(x, y, w, h);
+  inkOver(q, "bare", 0.1);
+  q.restore();
+  // What does get in catches the insides of the frame that face it.
+  q.fillStyle = css(mix(c.body, c.sun, 0.66));
+  q.fillRect(x + w - 17, y + 14, 6, h - 26);
+  q.fillRect(x + 12, y + h - 17, w - 24, 6);
   const lit = { ...c, body: mix(c.body, c.dim, 0.35) };
   beam(q, r, lit, x + w * 0.5, y, x + w * 0.5, y + h, 12);
   beam(q, r, lit, x, y + h * 0.5, x + w, y + h * 0.5, 12);
@@ -61,6 +79,29 @@ export const loft: Place = {
       });
     }
     hatch(q, c, r);
+    // And lies on the boards across the room, below everything that hangs: four panes of it, leaning.
+    for (const [i, j] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ] as const) {
+      const [px, py] = [470 + i * 118 + j * 62, 556 + j * 104 + i * 18];
+      q.beginPath();
+      cut(
+        q,
+        [
+          [px, py],
+          [px + 104, py + 16],
+          [px + 158, py + 106],
+          [px + 54, py + 90],
+        ],
+        2,
+        i * 5 + j * 3
+      );
+      q.fillStyle = css(c.sun, 0.27);
+      q.fill();
+    }
     // What he has in mind, pinned up in order.
     for (const i of [0, 1, 2, 3]) {
       const [x, y] = [206 + i * 196, 440 + wander(i * 4) * 16];

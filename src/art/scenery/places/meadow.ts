@@ -1,7 +1,7 @@
 /** Where it starts and where it ends. Hills, and houses with four sides, and trees that match. */
 
 import { box, cut } from "@/art/paper/edges";
-import type { Ctx, Pt } from "@/art/paper/pen";
+import type { Ctx } from "@/art/paper/pen";
 import { house } from "@/art/scenery/cutouts/buildings";
 import { ALONG, card, gougeMarks, inside } from "@/art/scenery/cutouts/card";
 import { reeds, ridge, tree } from "@/art/scenery/cutouts/land";
@@ -10,7 +10,7 @@ import { cloud } from "@/art/scenery/cutouts/weather";
 import { creeper } from "@/art/scenery/hanging/onStrings";
 import { wheel } from "@/art/scenery/hanging/turning";
 import { type Place, type Rand, type Tones, blank } from "@/art/scenery/place";
-import { hash } from "@/engine/noise";
+import { hash, wander } from "@/engine/noise";
 import { INK, css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
@@ -64,22 +64,6 @@ function fields(q: Ctx, r: Rand, c: Tones, f: Line, deep: number, wide: number):
   });
 }
 
-/** A path, wider as it comes, and never in much of a hurry. */
-function path(q: Ctx, c: Tones, x: number, y0: number, y1: number): void {
-  const at = (t: number, side: number): Pt => [x + Math.sin(t * 4.4) * 60 * t + side * (3 + t * t * 26), y0 + (y1 - y0) * t];
-  card(
-    q,
-    () => {
-      for (let i = 0; i <= 14; i++) q.lineTo(...at(i / 14, -1));
-      for (let i = 14; i >= 0; i--) q.lineTo(...at(i / 14, 1));
-      q.closePath();
-    },
-    mix(c.body, c.sun, 0.62),
-    2,
-    0.2
-  );
-}
-
 /** Weather, let down on two threads: it is a theatre. */
 function hungCloud(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number): void {
   q.strokeStyle = css(c.dim, 0.5);
@@ -93,34 +77,25 @@ function hungCloud(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h
   cloud(q, r, { ...c, body: mix(c.body, c.sun, 0.8) }, x, y, w, h);
 }
 
-/** What you are looking out from under: two boughs of something, with square leaves like everything else that grows here. */
-function boughs(q: Ctx, r: Rand, c: Tones): void {
-  const shade = mix(c.tint, INK, 0.5);
-  for (const [from, way] of [
-    [-30, 1],
-    [1030, -1],
-  ] as const) {
-    const at = (t: number): Pt => [from + way * t * 330, 56 + Math.sin(t * 2.2) * 44 - t * t * 62];
-    q.strokeStyle = css(mix(shade, INK, 0.4));
-    q.lineWidth = 9;
-    q.beginPath();
-    for (let i = 0; i <= 10; i++) q.lineTo(...at(i / 10));
-    q.stroke();
-    // From the tip back, on both sides of it, no two hanging quite the same way.
-    for (let i = 30; i >= 0; i--) {
-      const t = i / 30;
-      const [x, y] = at(t);
-      const s = 36 - t * 14 + r() * 10;
-      const side = i % 3 ? 1 : -1;
-      const turn = way * side * 0.3 + (r() - 0.5) * 0.9;
-      const leaf = () => cut(q, box(-s / 2, -s / 2, s, s), 1.1, i + from);
+/**
+ * What you are looking out from under: leaves, square like everything else that grows here, all the way along the top the way
+ * a theatre has them, and lower at the corners. It goes by with you, so there is nowhere it can stop.
+ */
+function canopy(q: Ctx, r: Rand, c: Tones): void {
+  const shade = mix(c.tint, INK, 0.44);
+  const low = (x: number) => 18 + 112 * (Math.abs(x - SIZE / 2) / (SIZE / 2)) ** 3 + wander(x / 90) * 9;
+  for (const row of [1, 0.72, 0.44, 0.16]) {
+    for (let x = 0; x < SIZE; x += 21) {
+      const s = 28 + r() * 13;
+      const leaf = () => cut(q, box(-s / 2, -s / 2, s, s), 1.1, x + row * 9);
       q.save();
-      q.translate(x + (r() - 0.5) * 14, y + side * s * (0.36 + r() * 0.5));
-      q.rotate(turn);
-      card(q, leaf, mix(shade, i % 3 ? INK : c.tint, i % 3 ? r() * 0.3 : 0.3), 9, 0.2);
+      q.translate(x + r() * 16, 14 + low(x) * row - r() * 10);
+      q.rotate(0.5 + (r() - 0.5) * 1.2);
+      // The lowest are the farthest in, and have the most air in front of them.
+      card(q, leaf, mix(mix(shade, INK, r() * 0.24), c.tint, row * 0.3), 8, 0.2);
       // Folded down the middle: one half of it has the light.
       inside(q, leaf, () => {
-        q.fillStyle = css(mix(c.tint, c.sun, 0.35), 0.3);
+        q.fillStyle = css(mix(c.tint, c.sun, 0.45), 0.34);
         q.beginPath();
         q.moveTo(-s, -s);
         q.lineTo(s, s);
@@ -136,9 +111,9 @@ export const meadow: Place = {
   dial: { corners: 4, on: "sky" },
   wrap: "x",
   deep(q, c, r) {
-    hungCloud(q, r, c, 560, 200, 230, 70);
-    hungCloud(q, r, c, 850, 380, 170, 54);
-    hungCloud(q, r, c, 430, 420, 130, 40);
+    // The sun has the sky to itself when you set out, and again when it is all over: it has gone by that far in between.
+    hungCloud(q, r, c, 426, 210, 178, 66);
+    hungCloud(q, r, c, 452, 366, 104, 34);
     ridge(q, r, c, 560, 44, 3.3, 8);
   },
   far(q, c, r) {
@@ -159,7 +134,6 @@ export const meadow: Place = {
   mid(q, c, r) {
     const f = ridge(q, r, c, 735, 46, 4.2, 14);
     fields(q, r, c, f, 46, 125);
-    path(q, c, 520, f(520) + 2, 1000);
     for (const x of [60, 118, 330, 900, 948]) tree(q, r, c, x, f(x) + 8, 88 + r() * 46);
   },
   near(q, c, r) {
@@ -169,7 +143,7 @@ export const meadow: Place = {
       reeds(q, r, c, x, x + 26, f(x) + 8, 34);
     }
   },
-  front: (q, c, r) => boughs(q, r, c),
+  front: (q, c, r) => canopy(q, r, c),
   close: blank,
   marks: [
     {

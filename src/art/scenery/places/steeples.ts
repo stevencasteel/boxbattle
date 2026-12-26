@@ -15,15 +15,22 @@ export const steeples: Place = {
   dial: { corners: 5, on: "sky" },
   air: 0.66,
   wrap: "y",
+  brighter: "above",
   drift: { deep: 6, mid: 8 },
   deep: HIGH_CLOUDS,
   far(q, c, r) {
+    for (const [x, w] of [
+      [476, 70],
+      [604, 38],
+    ] as const)
+      tower(q, paler(c, 0.46), r, x, w, x % 3, false);
+    const near = { ...c, body: mix(c.body, c.th.wall, 0.4), glow: mix(c.glow, c.sun, 0.7) };
     for (const [x, w, y] of [
       [96, 150, 330],
       [690, 170, 760],
     ] as const) {
       // A belfry, open on both sides, on a stalk.
-      tower(q, c, r, x + w * 0.2, w * 0.6, x % 3, false);
+      tower(q, near, r, x + w * 0.2, w * 0.6, x % 3, false);
       const room = () => {
         cut(
           q,
@@ -39,12 +46,11 @@ export const steeples: Place = {
         );
         lancet(q, x + w * 0.18, y + w * 0.12, w * 0.64, w * 0.82);
       };
-      card(q, room, mix(c.body, c.lit, 0.16), 14);
+      card(q, room, mix(near.body, c.lit, 0.16), 14);
       inside(q, room, () => shadedRound(q, r, c, x, y - w, w, w * 2.2));
       greatBell(q, r, paler(c, 0.12), x + w / 2, y + w * 0.26, w * 0.4, 0);
-      balcony(q, c, x, w, y + w * 1.08);
+      balcony(q, near, x, w, y + w * 1.08);
     }
-    tower(q, paler(c, 0.12), r, 470, 56, 1, false);
   },
   mid: cloudBanks([560, 260, 280, 80], [120, 700, 260, 80]),
   near(q, c, r) {

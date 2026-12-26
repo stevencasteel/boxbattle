@@ -1,81 +1,153 @@
 /**
- * The two moments that everything else leads up to, as they would be on a poster: strips of card flying out from behind him when
- * his shield goes, and the splash you make when you come apart.
+ * His shield going, as it would be on a poster: strips of card, torn off all at once, flying out from behind him. Each is cut
+ * and printed once in the colour of the shield it was, and then only turned and copied.
  */
 
-import type { Ctx } from "@/art/paper/pen";
-import { TAU, clamp, easeOut } from "@/engine/math";
+import { cut } from "@/art/paper/edges";
+import { inkOver } from "@/art/paper/ink";
+import { newCanvas, type Ctx, type Pt } from "@/art/paper/pen";
+import { watch } from "@/art/moment";
+import { sunOf } from "@/art/scenery/tones";
+import { TAU, clamp, easeOut, overshoot } from "@/engine/math";
 import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
-import { BONE, INK, css, mix } from "@/game/palette";
-import { SIZE } from "@/game/tuning";
+import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 
-/** How many strips there are, and how far they get. */
-const STRIPS = 22;
-const REACH = 1300;
-/** The only ring as wide as this is the one that his shield gives off: see `breach` in game/duel.ts. */
-const WIDEST = 16;
-/** What an edge of you is as long as, once it is off: see `shatter` in game/falls.ts. */
-const EDGE = 38;
+/** How long a strip is printed, how much room there is across it, and how many different ones there are. */
+const [LONG, ROOM] = [560, 150];
+const CUTS = 6;
+/** How many of them go, and seconds until the last is out of the window. */
+const STRIPS = 13;
+const GONE = 0.85;
+/** Nothing comes past you: this much either side of the way to where you are is left alone. */
+const CLEAR = 0.3;
+
+const since = watch();
+let printed: { hue: RGB; sun: RGB; strips: HTMLCanvasElement[] } | null = null;
+
+/** One strip, from the end that was nearest him. Even ones are torn off at the far end, and odd ones folded over. */
+function print(i: number, color: RGB, under: RGB): HTMLCanvasElement {
+  const [c, q] = newCanvas(LONG + 40, ROOM);
+  q.translate(12, ROOM / 2);
+  const [near, far] = [9 + hash(i) * 12, 26 + hash(i * 3 + 1) * 34];
+  const end: Pt[] = i % 2 ? foldedEnd(far) : tornEnd(i, far);
+  const trace = () => cut(q, [[0, -near], ...end, [0, near]], 1.8, i * 5 + 2, 34);
+  q.save();
+  q.shadowColor = "rgb(0 0 0 / 0.5)";
+  q.shadowBlur = 12;
+  q.shadowOffsetY = 7;
+  q.beginPath();
+  trace();
+  q.fillStyle = css(mix(color, BONE, 0.72));
+  q.fill();
+  q.restore();
+  // What shows round the torn end is the inside of the card. The colour is only on the face of it.
+  q.beginPath();
+  trace();
+  q.save();
+  q.clip();
+  q.beginPath();
+  cut(
+    q,
+    [
+      [-20, -near + 3],
+      [end[0][0] - 13, end[0][1] + 3],
+      ...end.slice(1, -1).map(([x, y]): Pt => [x - 14, y * 0.94]),
+      [end[end.length - 1][0] - 13, 90],
+      [-20, 90],
+    ],
+    2,
+    i + 40,
+    20
+  );
+  q.fillStyle = css(color);
+  q.fill();
+  inkOver(q, "worn", 0.5);
+  inkOver(q, "bare", 0.22);
+  // Bent along the middle: the lower half of it is turned from the light.
+  q.beginPath();
+  cut(
+    q,
+    [
+      [-20, near * 0.1],
+      [LONG + 40, far * 0.24],
+      [LONG + 40, 90],
+      [-20, 90],
+    ],
+    1.4,
+    i + 9,
+    60
+  );
+  q.fillStyle = css(mix(color, INK, 0.6), 0.42);
+  q.fill();
+  inkOver(q, "shade", 0.4);
+  q.restore();
+  if (i % 2) {
+    const flap: Pt[] = [
+      [LONG - far * 1.5, -far * 0.98],
+      [LONG, far * 0.5],
+      [LONG - far * 1.9, far * 0.42],
+    ];
+    q.save();
+    q.shadowColor = "rgb(0 0 0 / 0.45)";
+    q.shadowBlur = 9;
+    q.shadowOffsetY = 5;
+    q.beginPath();
+    cut(q, flap, 1.2, i, 24);
+    q.fillStyle = css(under);
+    q.fill();
+    q.restore();
+    q.beginPath();
+    cut(q, flap, 1.2, i, 24);
+    inkOver(q, "worn", 0.4);
+  }
+  return c;
+}
+/** Across it anyhow, and blunt: it is card, and not glass. */
+const tornEnd = (i: number, far: number): Pt[] =>
+  Array.from({ length: 8 }, (_, k): Pt => [LONG - 10 - hash(i * 9 + k) * 46 - k * 4 * (hash(i) - 0.5), far * ((k / 7) * 2 - 1)]);
+/** One corner of it is turned down. */
+const foldedEnd = (far: number): Pt[] => [
+  [LONG - far * 1.5, -far * 0.98],
+  [LONG, far * 0.5],
+  [LONG - 6, far],
+];
+
+function stripsOf(hue: RGB, sun: RGB): HTMLCanvasElement[] {
+  if (printed?.hue !== hue || printed.sun !== sun) {
+    const faces = [mix(hue, INK, 0.12), mix(hue, BONE, 0.62), mix(hue, INK, 0.5)];
+    printed = { hue, sun, strips: Array.from({ length: CUTS }, (_, i) => print(i, faces[i % 3], mix(sun, BONE, 0.3))) };
+  }
+  return printed.strips;
+}
 
 /** Behind everybody. */
 export function rays(ctx: Ctx, g: Game): void {
-  const { cam, fx, player: p } = g;
+  const { king: k, player: p, cam } = g;
+  const t = since(g.scene === "fight" && g.shield.exposed, g.time);
+  if (t === null || t > GONE) return;
+  const prints = stripsOf(g.melody.ward.hue, sunOf(g.backdrop.theme));
+  // Never the same twice in one fight.
+  const seed = g.fight * 17 + g.shield.nth * 5;
+  const you = Math.atan2(p.y - k.y, p.x - k.x);
   ctx.save();
-  ctx.translate(-cam.x, -cam.y);
-  const last = g.scene === "fight" && fx.rings.find((r) => r.width === WIDEST);
-  if (last) strips(ctx, last.x, last.y, g.king.r, 1 - last.life / last.max, last.color);
-  const mine = p.dead && fx.shards.find((s) => s.len === EDGE);
-  if (mine) splash(ctx, g, p.x, p.y, 1 - mine.life / mine.max);
+  ctx.translate(k.x - cam.x, k.y - cam.y);
+  for (let i = 0; i < STRIPS; i++) {
+    const h = hash(seed + i * 7);
+    const a = ((i + h * 0.8) / STRIPS) * TAU + seed;
+    if (Math.abs(Math.atan2(Math.sin(a - you), Math.cos(a - you))) < CLEAR) continue;
+    // They are all let go within a moment of one another; stand there, long enough to be seen; and are off.
+    const u = clamp((t - h * 0.05) / (GONE - 0.05));
+    if (u <= 0) continue;
+    const size = (0.62 + hash(seed + i * 3) * 0.95) * easeOut(Math.min(1, u * 5));
+    const out = k.r * (0.7 + h * 0.5) + 60 * easeOut(Math.min(1, u * 3)) + 1250 * clamp((u - 0.26) / 0.74) ** 1.8;
+    // Turning over as it goes.
+    const turn = u < 0.3 ? 1 : Math.cos((u - 0.3) * (3 + h * 5));
+    ctx.save();
+    ctx.rotate(a + (h - 0.5) * u * 0.7);
+    ctx.scale(size, (0.8 + hash(seed + i * 11) * 0.9) * overshoot(Math.min(1, u * 6)) * turn);
+    ctx.drawImage(prints[(i + seed) % CUTS], out / Math.max(0.3, size), -ROOM / 2);
+    ctx.restore();
+  }
   ctx.restore();
-}
-
-/** Out at once; and then each is drawn in after itself, from the middle. */
-function strips(ctx: Ctx, x: number, y: number, r: number, t: number, hue: Parameters<typeof mix>[0]): void {
-  const out = easeOut(Math.min(1, t * 2.6)) * REACH;
-  const gone = clamp((t - 0.45) / 0.55);
-  ctx.translate(x, y);
-  ctx.rotate(t * 0.12);
-  for (const pale of [false, true]) {
-    ctx.fillStyle = css(pale ? mix(hue, BONE, 0.6) : hue, (pale ? 0.42 : 0.3) * (1 - gone * gone));
-    ctx.beginPath();
-    for (let i = pale ? 1 : 0; i < STRIPS; i += 2) {
-      const a = ((i + (hash(i * 3) - 0.5) * 0.5) / STRIPS) * TAU;
-      const half = (0.05 + hash(i * 5 + 1) * 0.06) * (1 - gone * 0.7);
-      const near = r * (1 + hash(i) * 0.4) + gone * gone * REACH * 0.5;
-      const far = out * (0.62 + hash(i * 7) * 0.38);
-      if (far <= near) continue;
-      const at = (b: number, d: number): [number, number] => [Math.cos(b) * d, Math.sin(b) * d];
-      ctx.moveTo(...at(a - half * 0.6, near));
-      ctx.lineTo(...at(a - half, far));
-      ctx.lineTo(...at(a + half * 0.9, far * (0.94 + hash(i * 11) * 0.12)));
-      ctx.lineTo(...at(a + half * 0.6, near));
-      ctx.closePath();
-    }
-    ctx.fill();
-  }
-}
-
-/** The room goes dark, and there is a torn star of your colour where you were. */
-function splash(ctx: Ctx, g: Game, x: number, y: number, t: number): void {
-  const { theme: th } = g.backdrop;
-  ctx.fillStyle = css(mix(th.wall, INK, 0.4), 0.5 * clamp(t * 12) * clamp((1 - t) * 3));
-  ctx.fillRect(g.cam.x - 30, g.cam.y - 30, SIZE + 60, SIZE + 60);
-  const size = easeOut(Math.min(1, t * 5)) * (1 - clamp((t - 0.3) / 0.7) ** 2);
-  for (const [far, color, alpha] of [
-    [150, mix(th.player, th.wall, 0.45), 0.9],
-    [104, th.player, 0.9],
-    [62, th.playerEdge, 1],
-  ] as const) {
-    const n = 26;
-    ctx.fillStyle = css(color, alpha);
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + hash(i + far) * 0.12 + 0.1;
-      const d = far * size * (i % 2 ? 0.42 + hash(i * 3 + far) * 0.12 : 0.7 + hash(i * 5 + far) * 0.5);
-      ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
-    }
-    ctx.closePath();
-    ctx.fill();
-  }
 }

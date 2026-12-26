@@ -89,7 +89,8 @@ export function tower(q: Ctx, c: Tones, r: Rand, x: number, w: number, k: number
       q.fillRect(x, y, w, 7);
       q.fillStyle = css(c.lit, 0.6);
       q.fillRect(x, y - 4, w, 4);
-      q.fillStyle = css(r() < 0.6 ? c.glow : c.dim, 0.5);
+      const home = r() < 0.6;
+      q.fillStyle = css(home ? c.glow : c.dim, home ? 0.72 : 0.5);
       q.beginPath();
       if (square) q.rect(x + w / 2 - 11, y + 60, 22, 26);
       else lancet(q, x + w / 2 - 10, y + 56, 20, 52);

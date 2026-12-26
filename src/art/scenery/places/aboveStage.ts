@@ -13,6 +13,7 @@ export const aboveStage: Place = {
   dial: { corners: 5, on: "sky" },
   air: 0.58,
   wrap: "y",
+  brighter: "above",
   deep: HIGH_CLOUDS,
   drift: { deep: 4 },
   far(q, c, r) {
@@ -29,7 +30,7 @@ export const aboveStage: Place = {
         q.lineTo(x + w * u, y - 1000);
       }
       q.stroke();
-      cloud(q, r, c, x, y, w, h);
+      cloud(q, r, paler(c, 0.4), x, y, w, h);
     }
     // The back of a flat: a square, with a brace across it.
     frame(q, r, c, 730, 330, 250, 0);

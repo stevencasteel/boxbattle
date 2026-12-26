@@ -6,12 +6,14 @@ import type { Ctx } from "@/art/paper/pen";
 import { ALONG, gougeMarks, scale } from "./card";
 import type { Paint, Rand, Tones } from "@/art/scenery/place";
 import { wander } from "@/engine/noise";
-import { css, mix, type RGB } from "@/game/palette";
+import { INK, css, mix, type RGB } from "@/game/palette";
 
 /** One row of puffs, joined along the bottom and flat underneath, as if stood on a shelf. */
 function scallops(q: Ctx, puffs: readonly Puff[], x: number, y: number, w: number, h: number): void {
   puffs.forEach(([px, py, pr], i) => blob(q, px, py, pr, 2.6, i * 7 + x));
   cut(q, box(x + w * 0.05, y - h * 0.12, w * 0.9, h * 0.36), 4, x + y, 30);
+  // And a second shelf under that, not as long.
+  cut(q, box(x + w * 0.2, y + h * 0.1, w * 0.52, h * 0.3), 3, x + y + 4, 30);
 }
 type Puff = readonly [x: number, y: number, r: number];
 
@@ -39,20 +41,39 @@ export function cloud(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number
     q.shadowOffsetY = 9 * scale;
     q.beginPath();
     trace();
-    q.fillStyle = css(body);
+    // Seen from where the light isn't; then the face of it, a little nearer the sun, so that the edge of the card shows all the way round.
+    q.fillStyle = css(mix(body, c.day ? mix(c.tint, INK, 0.2) : c.dim, c.day ? 0.7 : 0.4));
     q.fill("nonzero");
     q.restore();
     q.save();
     q.beginPath();
     trace();
     q.clip("nonzero");
+    q.fillStyle = css(mix(body, c.sun, c.day ? 1 : 0.62));
+    q.beginPath();
+    q.save();
+    q.translate(-h * 0.05, -h * 0.09);
+    trace();
+    q.fill("nonzero");
+    q.restore();
+    q.fillStyle = css(body);
+    q.beginPath();
+    q.save();
+    q.translate(-h * 0.012, -h * 0.045);
+    trace();
+    q.clip("nonzero");
+    q.translate(h * 0.045, h * 0.075);
+    q.beginPath();
+    trace();
+    q.fill("nonzero");
+    q.restore();
     q.beginPath();
     q.rect(x - 60, y - h * 2, w + 120, h * 4);
     inkOver(q, "worn", c.day ? 0.12 : 0.2);
     // A few curls inside each puff, on the side the light is.
     for (const [px, py, pr] of puffs) {
       for (let k = 0; k < curls; k++) {
-        q.strokeStyle = css(mix(body, c.sun, 0.5), 0.3 - k * 0.1);
+        q.strokeStyle = css(c.day ? mix(c.tint, INK, 0.14) : mix(body, c.sun, 0.5), 0.3 - k * 0.1);
         q.lineWidth = 3 - k * 0.7;
         q.beginPath();
         const s = pr * (0.84 - k * 0.24);
@@ -113,7 +134,7 @@ export const CLOSE_PUFFS: Paint = (q, c) => {
 export const cloudBanks =
   (...at: readonly (readonly [number, number, number, number])[]): Paint =>
   (q, c, r) => {
-    const pale = paler(c, 0.34);
+    const pale = paler(c, 0.52);
     for (const [x, y, w, h] of at) {
       q.strokeStyle = css(pale.lit, 0.5);
       q.lineWidth = 1.6;

@@ -15,6 +15,7 @@ import { rose } from "./rose";
 import { square } from "./square";
 import { stars } from "./stars";
 import { windows } from "./windows";
+import { PLACES } from "@/art/scenery/places";
 import { isDay, sunOf } from "@/art/scenery/tones";
 import { clamp, overshoot } from "@/engine/math";
 import type { Instrument } from "@/game/bells/instruments";
@@ -61,6 +62,7 @@ export function drawInstrument(
     lit: day ? mix(th.slab, BONE, 0.3) : mix(th.pipe, mix(th.haze, sunOf(th), 0.45), 0.5),
     dim: day ? mix(th.slab, INK, 0.4) : mix(th.pipe, th.wall, 0.72),
     glow: day ? 0.5 : 1,
+    leans: PLACES.get(th)?.leans ?? 0,
     hatch: day ? 0.24 : 0.7,
   };
   const pieces = o.spots.map(([x, y], i): Piece => {

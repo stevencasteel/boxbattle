@@ -57,6 +57,8 @@ export function effects(ctx: Ctx, g: Game): void {
   const { fx } = g;
   rings(ctx, g, false);
   for (const s of fx.shards) {
+    // The splinters of you, when you come apart, are drawn as what they are: see characters/torn.ts.
+    if (g.player.dead && s.color === g.backdrop.theme.player) continue;
     const t = Math.min(1, (s.life / s.max) * 1.8);
     const c = Math.cos(s.a);
     const n = Math.sin(s.a);

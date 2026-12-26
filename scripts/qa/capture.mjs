@@ -54,7 +54,8 @@ const SCENES = {
   "06-the-shield-goes": () => {
     window.qa.holding(0, 30);
     window.qa.finish();
-    window.__BOX__.step(26);
+    // A frame at a time: what flies out of it is drawn from when it was seen to go.
+    for (let i = 0; i < 26; i++) window.__BOX__.step(1);
   },
   "06b-now-hit-him": () => {
     window.qa.holding(3, 30);
@@ -134,7 +135,7 @@ const SCENES = {
     g.player.edges = [false, false, true, false];
     g.player.invuln = 0;
     g.player.hurt(g.player.x + 50, g.player.y);
-    step(24);
+    for (let i = 0; i < 34; i++) step(1);
   },
   "17-down": () => window.qa.along(2, 0, 9),
   "17b-the-punch": () => window.qa.along(2, 1, 8),

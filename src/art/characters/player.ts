@@ -4,6 +4,7 @@ import { mendedYou } from "@/art/inside/mendedYou";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
+import { torn } from "./torn";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
@@ -229,6 +230,7 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
     ctx.fillStyle = css(th.player, 0.34 * s.life);
     ctx.fillRect(s.x - w / 2, s.y - h / 2, w, h);
   }
+  if (p.dead) torn(ctx, g);
   if (p.dead || p.tucked) return;
   const { pose } = p;
   const [x, y] = [lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha)];

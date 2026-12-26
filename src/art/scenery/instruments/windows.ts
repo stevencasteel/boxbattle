@@ -14,6 +14,13 @@ export function windows(k: Kit, ps: readonly Piece[]): void {
     const y = p.y + p.jolt * 0.5 + (1 - p.t) * (SIZE - p.y + 160);
     const top = y - w * 0.62;
     const wall = mix(k.body, k.dim, 0.35);
+    ctx.save();
+    if (k.leans) {
+      // About the window, which stays where it is; and not all of them have gone quite as far.
+      ctx.translate(p.x, y);
+      ctx.rotate(k.leans * (0.7 + ((p.i * 3) % 4) * 0.2));
+      ctx.translate(-p.x, -y);
+    }
     part(
       k,
       () =>
@@ -23,8 +30,8 @@ export function windows(k: Kit, ps: readonly Piece[]): void {
             [p.x - w / 2, top],
             [p.x, top - w * 0.72],
             [p.x + w / 2, top],
-            [p.x + w / 2, SIZE + 40],
-            [p.x - w / 2, SIZE + 40],
+            [p.x + w / 2, SIZE + 90],
+            [p.x - w / 2, SIZE + 90],
           ],
           2,
           p.i * 3 + 1
@@ -83,5 +90,6 @@ export function windows(k: Kit, ps: readonly Piece[]): void {
     ctx.fillStyle = css(k.dim, 0.85);
     ctx.fillRect(p.x - 2, y - h, 4, h * 2);
     ctx.fillRect(p.x - a, y - 4, a * 2, 4);
+    ctx.restore();
   }
 }

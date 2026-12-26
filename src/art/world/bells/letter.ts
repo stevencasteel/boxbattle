@@ -27,12 +27,13 @@ export function letter(ctx: Ctx, g: Game, b: Bell): void {
   };
   // Yours for as long as its pipe is.
   const mine = b.marks.length ? g.instruments.now.glow[b.marks[0]] : 0;
-  const color = mix(INK, th.lit, b.falling ? 0 : Math.max(b.ring, mine));
+  const lit = b.falling ? 0 : Math.max(b.ring, mine);
+  const color = mix(INK, th.lit, lit);
   shape(b.w * 0.09, b.w * 0.13);
   ctx.fillStyle = css(mix(th.slab, INK, 0.45), 0.34);
   ctx.fill("evenodd");
   // Sawn out of a thick piece of wood: the sides of it, from the back forward.
-  ctx.fillStyle = css(mix(mix(color, INK, 0.4), th.tint, 0.32));
+  ctx.fillStyle = css(mix(mix(color, INK, 0.4 + 0.36 * lit), th.tint, 0.32 * (1 - lit)));
   for (let n = thick(b.w), d = n; d > 0; d--) {
     shape((b.w * ACROSS * d) / n, (b.w * DOWN * d) / n);
     ctx.fill("evenodd");
@@ -58,10 +59,23 @@ function inmate(ctx: Ctx, g: Game, b: Bell): void {
   const c = b.w * 0.34;
   ctx.beginPath();
   ctx.rect(-c / 2, -c / 2, c, c);
-  ink(ctx, mix(th.field, th.slab, 0.14), 0.12);
-  ctx.fillStyle = css(INK, 0.16);
-  ctx.fillRect(-c / 2, -c / 2, c, c * 0.09);
-  ctx.fillRect(-c / 2, -c / 2, c * 0.07, c);
+  // A light on in there, and the thickness of the wood on the two sides of the hole that you can see.
+  ink(ctx, th.haze, 0.08);
+  const [sx, sy] = [b.w * ACROSS, b.w * DOWN];
+  ctx.fillStyle = css(mix(INK, th.tint, 0.46));
+  ctx.beginPath();
+  ctx.moveTo(-c / 2, -c / 2);
+  ctx.lineTo(c / 2, -c / 2);
+  ctx.lineTo(c / 2, sy - c / 2);
+  ctx.lineTo(sx - c / 2, sy - c / 2);
+  ctx.fill();
+  ctx.fillStyle = css(mix(INK, th.tint, 0.26));
+  ctx.beginPath();
+  ctx.moveTo(-c / 2, -c / 2);
+  ctx.lineTo(sx - c / 2, sy - c / 2);
+  ctx.lineTo(sx - c / 2, c / 2);
+  ctx.lineTo(-c / 2, c / 2);
+  ctx.fill();
   // The more it is awake the more it fills the place, and the redder that gets.
   const throb = g.sleeper.stir * Math.max(0, 1 - (g.time - g.sleeper.throbbed) / 0.5);
   if (g.sleeper.stir) {
