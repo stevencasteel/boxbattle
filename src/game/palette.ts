@@ -106,3 +106,29 @@ export const THEMES = {
     tint: hex("#d9a9b8"),
   },
 } as const;
+
+/**
+ * And inside the box: the bottom of it, and its six faces, which are in docs/INSIDE.md. The same grammar holds. Brown is as
+ * near as any of them may go to amber, and blue to green.
+ */
+export const INSIDE = {
+  /** Where you land, and come back to. Bare card, with the light falling in from a long way up. */
+  bottom: dark("#17120f", "#2b221c", "#40332a", "#6d5847", "#5b2136", "#8b715a", "#6f7f9c"),
+  corrugate: dark("#1d1512", "#3a2b23", "#54402f", "#8a6c50", "#66203b", "#9c7c5e", "#5f7a96"),
+  workbasket: dark("#0e1d27", "#1a3442", "#284c5e", "#4a7488", "#5b2136", "#6d99aa", "#b79c86"),
+  board: dark("#0a1a47", "#13307e", "#1e46a4", "#4a73d2", "#5b2140", "#5f8cea", "#cdd8f2"),
+  spill: dark("#07080c", "#14161d", "#242833", "#474e60", "#7a1c2e", "#4a5368", "#8a93a8"),
+  /** The post room is in daylight. */
+  post: {
+    ...LIGHT,
+    wall: hex("#c4b08e"),
+    field: hex("#e0d0b0"),
+    pipe: hex("#d2c09c"),
+    slab: hex("#9c8866"),
+    spike: hex("#a01d30"),
+    spikeTip: RED,
+    haze: hex("#fff4dc"),
+    tint: hex("#7f93b0"),
+  },
+  lid: dark("#0c1130", "#1d2657", "#31408a", "#6576c4", "#7a1c2e", "#a8b2ec", "#e6c6cf"),
+} as const;

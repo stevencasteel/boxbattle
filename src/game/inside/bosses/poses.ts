@@ -1,0 +1,99 @@
+/**
+ * What there is to see of everybody who lives inside the box. The game moves these numbers about, and the art draws whatever
+ * they say; neither needs to know anything else about the other.
+ */
+
+/** What everybody has. */
+export interface Figure {
+  /** The middle of the body. */
+  x: number;
+  y: number;
+  /** Which way it is turned: 1 for right, -1 for left. */
+  face: number;
+  /** Leaning, in radians. */
+  tilt: number;
+  /** Squashed and stretched: 1 and 1 at rest. */
+  sx: number;
+  sy: number;
+  /** Where the eye is looking, from -1 to 1 each way, and how far open it is. */
+  lookX: number;
+  lookY: number;
+  open: number;
+  /** Just struck: 1, and then less. */
+  hurt: number;
+  /** About to do it: 0 to 1. */
+  wind: number;
+  /** Beaten and coming to pieces: 0 to 1. */
+  gone: number;
+  /** On the front of the page, on the back, or on both. */
+  side: Side | "both";
+}
+
+export type Side = "front" | "back";
+
+/** About 170 across, and 190 high when he is shut. */
+export interface PunchPose extends Figure {
+  /** How far open the jaw is: 0 is shut, 1 as wide as it goes. */
+  jaw: number;
+  /** How full he is of what he has bitten out, 0 to 1. */
+  fed: number;
+}
+
+/** One blade: about 250 from the ring you would put a finger through to the point. `x, y` is where the rivet was. */
+export interface BladePose extends Figure {
+  /** Which way the point is. */
+  a: number;
+  /** Which of the two it is. They are a pair and not twins. */
+  which: 0 | 1;
+}
+
+/** When there is only one left it carries both. */
+export interface ShearsPose {
+  blades: readonly BladePose[];
+  /** Riveted together again, this far open in radians; or null while they are apart. */
+  joined: number | null;
+}
+
+/** `x, y` is the hinge at the top, where the head is. The legs are about 230 long. */
+export interface CompassPose extends Figure {
+  /** Which way each leg goes from the hinge, in radians; straight down is PI / 2. The first ends in the needle, and the second in the pencil. */
+  needle: number;
+  pencil: number;
+  /** How much each has bent at the knee, -1 to 1. */
+  kneeNeedle: number;
+  kneePencil: number;
+  /** The needle is in the page. */
+  planted: boolean;
+}
+
+export type BlotShape = "drop" | "moth" | "stag" | "skull" | "dogs" | "you";
+
+/** About 260 across, and the same on both sides of its middle. */
+export interface BlotPose extends Figure {
+  /** What it was, what it is turning into, and how far it has got. */
+  from: BlotShape;
+  to: BlotShape;
+  morph: number;
+  /** How far the two halves are pulled apart, 0 to 1. */
+  apart: number;
+}
+
+/** About 200 across the block and 260 high. `x, y` is the middle of the block. */
+export interface StampPose extends Figure {
+  /** How far the handle has been pushed down into the block, 0 to 1. */
+  pressed: number;
+  /** How wet the face of him is, 0 to 1. */
+  inked: number;
+}
+
+/** A glove. The palm is about 230 across. `x, y` is the middle of the palm. */
+export interface HandPose extends Figure {
+  /** Which hand: 1 is the one with its thumb on the left when you see the back of it. */
+  which: 1 | -1;
+  /** How curled each finger is, from the thumb: 0 is straight, 1 is in a fist. */
+  fingers: readonly [number, number, number, number, number];
+  /** How far apart they are, 0 to 1. */
+  spread: number;
+  /** You are looking at the palm of it, not the back: 0 to 1. */
+  palm: number;
+}
