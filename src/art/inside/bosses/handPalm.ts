@@ -13,10 +13,11 @@ import { splayed } from "./trim";
 import { fillPoints, tracePoints } from "@/art/king/cutting";
 import { tape } from "@/art/king/fastenings";
 import { inkOver } from "@/art/paper/ink";
-import type { Ctx, Pt } from "@/art/paper/pen";
+import { cutline } from "../cutline";
+import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { clamp, lerp } from "@/engine/math";
 import type { HandPose } from "@/game/inside/bosses/poses";
-import { BLOOD, BONE, INK, RED, css, mix } from "@/game/palette";
+import { BLOOD, BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
 
 /** How thick it is, from the middle; how much of that is straight up and down, before it is bevelled; and what is left flat. */
 const DEEP = 40;
@@ -436,6 +437,17 @@ function almond(open: number, k: number, dy = 0): Pt[] {
     2,
     6
   );
+}
+/** Only the line of it, for when the rest of the hand is only a line. */
+export function slitLine(ctx: Ctx, p: HandPose, th: Theme): void {
+  const { at, wide, open } = eyeAt(p);
+  if (wide < 0.2) return;
+  ctx.save();
+  ctx.translate(...(at as [number, number]));
+  ctx.scale(wide, 1);
+  cutline(ctx, (q) => tracePoints(q, almond(open, 1.2)), th, undefined, 0.8);
+  cutline(ctx, (q) => disc(q, 0, 0, 17), th, undefined, 0.8);
+  ctx.restore();
 }
 /** Cut in the paper, back and front, and held a little open. */
 export function slit(ctx: Ctx, p: HandPose, s: Paper, back: boolean): void {

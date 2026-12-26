@@ -1,6 +1,6 @@
 /**
  * Photographs every scene of the production build. 01 to 21 are the first act, and 22 on is inside the box: a room of each
- * face, on both sides of the page (the one from behind is a b), and everybody in the middle of the best thing they do. 28 and
+ * face, on both sides of the page (the other side is a b), and everybody in the middle of the best thing they do. 28 and
  * 35 are kept for the post room, and who lives in it.
  *
  * Nothing here is by the clock. A scene waits for what it is a picture of, by name, so that somebody who has been made quicker
@@ -247,26 +247,35 @@ const SCENES = {
     window.qa.room("lid-1", 420, 560);
     window.__BOX__.step(2, ["up", "jump"]);
   },
-  "29b-lid-behind": () => window.qa.room("lid-1", 560, 300, "back"),
+  // There is only the one room to it, so this is both sides of that at once.
+  "29b-lid-turning": () => {
+    window.qa.room("lid-1", 420, 560, "back");
+    window.qa.turning(0.1);
+  },
   "30-seam": () => window.qa.room("seam-2", 430, 1330, "front", 50),
   "30b-seam-behind": () => window.qa.room("seam-1", 500, 1560, "back"),
 
   // Up over his column, with his mouth open, on the way to being upside down.
   "31-punch": () => window.qa.bout("punch", "chomp", [560, 850], (b) => b.omens[0]?.t > 0.8),
+  // One down each wall, as tall as you can jump, and a gap left between them that is where you will want to be.
+  "32-shears": () => window.qa.bout("shears", "close", [500, 852], (b) => b.omens[0]?.t > 0.9, { hurt: 1 }),
   // With the page between them: half of what they are about to cut is on your side of it, and half isn't.
-  "32-shears": () => window.qa.bout("shears", "bite", [540, 800], (b) => b.omens[0]?.t > 0.86, { hurt: 2, args: [0.8] }),
   "32b-shears-behind": () => {
     window.qa.bout("shears", "bite", [540, 800], (b) => b.omens[0]?.t > 0.86, { hurt: 2, args: [0.8] });
     window.qa.behind();
   },
   "33-compass": () => window.qa.bout("compass", "whirl", [860, 700], (b) => b.pose.skirt >= 1 && b.x > 440 && b.x < 560),
-  "34-blot": () => window.qa.bout("blot", "stag", [840, 640], (b) => b.red === "charge" && b.x > 430),
-  "34b-blot-behind": () => {
-    window.qa.bout("blot", "skull", [500, 560], (b) => b.omens.length && b.omens[0].t > 0.8);
+  // Head down, and that is how much of the floor is his. Going up is the way out of it.
+  "34-blot": () => window.qa.bout("blot", "stag", [600, 560], (b) => b.omens[0]?.t > 0.9),
+  "34b-blot-running": () => window.qa.bout("blot", "stag", [700, 520], (b) => b.red === "charge" && (b.x < 500 ? b.x > 400 : b.x < 560)),
+  "34c-blot-skull": () => window.qa.bout("blot", "skull", [500, 700], (b) => b.omens.length && b.omens[0].t > 0.8),
+  "34d-blot-skull-behind": () => {
+    window.qa.bout("blot", "skull", [500, 700], (b) => b.omens.length && b.omens[0].t > 0.8);
     window.qa.behind();
   },
   "36-hand": () => window.qa.bout("hand", "slap", [620, 850], (b) => b.omens[0]?.t > 0.75),
-  "36b-both-hands": () => window.qa.bout("hand", "clap", [500, 500], (b) => b.omens[0]?.t > 0.86 && b.one.x > -400, { hurt: 2 }),
+  // On the way in, all of each of them in the window, and one of them on your side.
+  "36b-both-hands": () => window.qa.bout("hand", "clap", [500, 420], (b) => b.one.sharp && b.one.x > 150, { hurt: 2 }),
 
   "37-top-of-the-seam": () => {
     window.qa.room("seam-top", 480, 860, "front", 1);
@@ -274,11 +283,26 @@ const SCENES = {
     for (let i = 0; i < 1200 && !g.speech.word?.text.startsWith("I came"); i++) step(1, [], false);
     step(30);
   },
+  // Struck, and all of them in the air.
   "38-the-stack": () => {
-    const { step } = window.__BOX__;
+    const { step, game: g } = window.__BOX__;
     window.qa.room("bottom", 500, 2850, "front", 30, [null, null]);
     step(2, ["right", "slash"]);
-    step(5);
+    for (let i = 0; i < 20 && !g.inside.stack.on; i++) step(1);
+    // Any longer than this and the window has begun to shut.
+    step(3);
+  },
+  // And what that is: the next of them is already bowing to you, and what the last of them broke is still broken.
+  "38b-and-the-next": () => {
+    const { step, game: g } = window.__BOX__;
+    window.qa.room("bottom", 500, 2850, "front", 30, [null, null]);
+    g.inside.stack.begin();
+    step(120, [], false);
+    [1, 2].forEach((i) => (g.player.edges[i] = false));
+    g.inside.stack.next();
+    for (let i = 0; i < 600 && !(g.inside.boss?.id === "shears" && Math.abs(g.inside.boss.pose.blades[0].tilt) > 0.5); i++)
+      step(1, [], false);
+    step(1);
   },
 };
 
@@ -381,6 +405,13 @@ const helpers = () => {
         if (i === 899) throw new Error(`${id} never got round to it`);
       }
       g.player.invuln = 0;
+      g.redraw();
+    },
+    /** It is being turned over from where you are, and has been for so many seconds. */
+    turning(s) {
+      const { page } = g.inside;
+      page.show(page.side === "back" ? "front" : "back");
+      Object.assign(page, { since: s, x: g.player.x, y: g.player.y });
       g.redraw();
     },
     /** The same moment, from the other side of the page. */

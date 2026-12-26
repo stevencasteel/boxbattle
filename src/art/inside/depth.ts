@@ -1,4 +1,5 @@
 import type { Ctx } from "@/art/paper/pen";
+import { inkPattern } from "@/art/paper/ink";
 import { PLACES } from "@/art/scenery/places";
 import { isDay } from "@/art/scenery/tones";
 import { seen, type View } from "@/art/world/view";
@@ -19,6 +20,9 @@ const LAYERS = [4, 6, 9] as const;
 /** How much darker each is than the one over it. Never as far as black: that belongs to the edges of the window. */
 const STEPS = [0.27, 0.24, 0.16] as const;
 
+/** The same, for the ground under everything. */
+const UNDER = [0.42, 0.36, 0] as const;
+
 /** One edge, all the way round, with the box that it is in; and what is marked along it, a little farther in. */
 interface Edge {
   x: number;
@@ -31,10 +35,18 @@ interface Edge {
 /** One layer: all of it, for filling in, and every edge that it has. */
 interface Layer {
   all: Path2D;
+  /** And what of that is the ground under everything, which gets darker sooner. */
+  low: Path2D;
   edges: Edge[];
 }
+/** Everything there is to darken in a room. */
+interface Depths {
+  layers: Layer[];
+  /** Corrugated card only shows its waves where it was cut. All the rest of it, from this far in, is the flat of a sheet. */
+  flat: Path2D | null;
+}
 /** Worked out once for each room. */
-const made = new WeakMap<Room, Layer[]>();
+const made = new WeakMap<Room, Depths>();
 /** Any less of one than this, in bodies, and it would only look like a door. */
 const LEAST = 5;
 
@@ -50,6 +62,22 @@ function depths(map: readonly string[], folded = false): number[][] {
         if (near) row[i] = pass;
       }
   return far;
+}
+
+/**
+ * And whatever runs out of the bottom of the picture is deep, however little of it there is to see: how far down from the open each
+ * body of it is, for as long as it is too thin for any of the layers.
+ */
+function floors(map: readonly string[]): number[][] {
+  const high = map.length;
+  const out = map.map((row) => [...row].map(() => 0));
+  for (let i = 0; i < map[0].length; i++) {
+    let top = high;
+    while (top > 0 && map[top - 1][i] === "#") top--;
+    if (high - top > LAYERS[0]) continue;
+    for (let j = top; j < high; j++) out[j][i] = j - top;
+  }
+  return out;
 }
 
 /** How the edge of a layer has come away, for each thing it can be: how far out from where it would be, this far along the room. */
@@ -98,11 +126,13 @@ function edges(far: readonly number[][], from: number, kind: Faced): Edge[] {
   return all;
 }
 
-function layer(far: readonly number[][], from: number, kind: Faced): Layer {
+function layer(far: readonly number[][], from: number, kind: Faced, low: readonly number[][] | null): Layer {
   const kept = edges(far, from, kind).filter((e) => Math.min(e.w, e.h) >= LEAST * CELL);
-  const all = new Path2D();
+  const under = low ? edges(low, LAYERS.indexOf(from as (typeof LAYERS)[number]) + 1, kind).filter((e) => e.w >= LEAST * CELL) : [];
+  const [all, ground] = [new Path2D(), new Path2D()];
   for (const e of kept) all.addPath(e.line);
-  return { all, edges: kept };
+  for (const e of under) ground.addPath(e.line);
+  return { all, low: ground, edges: [...kept, ...under] };
 }
 
 function edge(round: readonly (readonly [number, number, number, number])[], kind: Faced): Edge {
@@ -144,17 +174,34 @@ export function deepen(ctx: Ctx, th: Theme, room: Room, v: View): void {
   let it = made.get(room);
   if (!it) {
     const far = depths(room.plan.map, room.plan.folded);
-    made.set(room, (it = LAYERS.map((from) => layer(far, from, (facing as Faced | undefined) ?? "card"))));
+    const low = floors(room.plan.map);
+    const kind = (facing as Faced | undefined) ?? "card";
+    let flat: Path2D | null = null;
+    if (kind === "flutes") for (const e of edges(far, 2, kind)) (flat ??= new Path2D()).addPath(e.line);
+    made.set(room, (it = { layers: LAYERS.map((from, i) => layer(far, from, kind, i < 2 ? low : null)), flat }));
   }
   const day = isDay(th);
   const pale = mix(th.slab, day ? BONE : th.haze, 0.42);
   ctx.save();
   ctx.lineJoin = "round";
-  for (const [i, { all, edges }] of it.entries()) {
+  if (it.flat) {
+    ctx.fillStyle = css(mix(th.slab, th.wall, 0.5));
+    ctx.fill(it.flat, "evenodd");
+    ctx.fillStyle = inkPattern(ctx, "worn");
+    ctx.globalAlpha = 0.4;
+    ctx.fill(it.flat, "evenodd");
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = css(pale, 0.3);
+    ctx.lineWidth = 2.4;
+    ctx.stroke(it.flat);
+  }
+  for (const [i, { all, low, edges }] of it.layers.entries()) {
     const shown = edges.filter((e) => seen(v, e.x - 20, e.y - 20, e.w + 40, e.h + 40));
     if (!shown.length) continue;
     ctx.fillStyle = `rgb(0 0 0 / ${STEPS[i] * (day ? 0.5 : 1)})`;
     ctx.fill(all, "evenodd");
+    ctx.fillStyle = `rgb(0 0 0 / ${UNDER[i] * (day ? 0.5 : 1)})`;
+    ctx.fill(low, "evenodd");
     for (const e of shown) {
       // The one over it is as thick as this.
       ctx.strokeStyle = `rgb(0 0 0 / ${day ? 0.12 : 0.3})`;

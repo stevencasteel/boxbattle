@@ -1,11 +1,11 @@
 import type { Ctx } from "@/art/paper/pen";
 import { TAU, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { BLOOD, BONE, css, mix } from "@/game/palette";
+import { BLOOD, BONE, css, mix, type RGB } from "@/game/palette";
 import { wander } from "@/engine/noise";
 
-/** Torn paper: a ring of it going outwards when he comes apart, and what flutters down afterwards. */
-export function scraps(ctx: Ctx, g: Game): void {
+/** Torn paper: a ring of it going outwards when he comes apart, and what flutters down afterwards. The other side of that is red, if it is his. */
+export function scraps(ctx: Ctx, g: Game, under: RGB = BLOOD): void {
   for (const s of g.fx.shocks) {
     const r = lerp(s.from, s.to, easeOut(s.t));
     const thick = 58 * (1 - s.t) ** 1.3;
@@ -45,7 +45,7 @@ export function scraps(ctx: Ctx, g: Game): void {
     ctx.translate(s.x, s.y);
     ctx.rotate(s.a);
     ctx.scale(1, Math.abs(face) * 0.85 + 0.15);
-    ctx.fillStyle = css(face > 0 ? s.color : mix(s.color, BLOOD, 0.45));
+    ctx.fillStyle = css(face > 0 ? s.color : mix(s.color, under, 0.45));
     ctx.beginPath();
     ctx.moveTo(-q * 0.5, -q * 0.4);
     ctx.lineTo(q * 0.45, -q * 0.5);

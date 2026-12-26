@@ -1,4 +1,5 @@
 import { player, slash } from "@/art/characters/player";
+import { scraps } from "@/art/overlay/scraps";
 import { blob } from "@/art/paper/edges";
 import type { Ctx } from "@/art/paper/pen";
 import { row } from "@/art/world/thorns";
@@ -122,6 +123,7 @@ function spines(ctx: Ctx, th: Theme, t: Spines, s: Side, v: View): void {
 function people(ctx: Ctx, g: Game, alpha: number): void {
   rings(ctx, g, true);
   streaks(ctx, g);
+  scraps(ctx, g, g.backdrop.theme.wall);
   player(ctx, g, alpha);
   slash(ctx, g, alpha);
   effects(ctx, g);

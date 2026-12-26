@@ -7,7 +7,7 @@
 
 import { ROUND, outwards, running, type Print } from "./blotShapes";
 import { CREAM } from "./materials";
-import { NOWHERE, clockwise, rimOf, type Rim } from "./outline";
+import { NOWHERE, clockwise, rimOf, through, type Knot, type Rim } from "./outline";
 import { card, loose, puppetOutline, stand, together, type Piece } from "./puppet";
 import { stillPuppet } from "./still";
 import { streak } from "./trim";
@@ -19,14 +19,15 @@ import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU, clamp, lerp } from "@/engine/math";
 import { hash, wander } from "@/engine/noise";
 import type { BlotPose, BlotsPose } from "@/game/inside/bosses/poses";
-import { AMBER, BLOOD, BONE, INK, RED, css, hex, mix, type RGB, type Theme } from "@/game/palette";
+import { AMBER, BLOOD, BONE, RED, css, hex, mix, type RGB, type Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
 /** The ink where it is thin, and where it stood. */
 const THIN = hex("#69749c");
 const THICK = hex("#0c0d17");
 /** And from behind, where it has only soaked through. */
-const SOAKED = hex("#8b91a8");
+const SOAKED = hex("#7d849d");
+const DEEP = hex("#343a50");
 /** How little of the paper was left round it, and how much; and how far apart the snips are. */
 const BORDER = [3.5, 14] as const;
 const SNIP = 4;
@@ -231,31 +232,49 @@ function feathered(ctx: Ctx, { pts }: Half): void {
 /** Black, and wet; and where each tide of it stopped, there is a line. */
 function printed(ctx: Ctx, shape: Path2D, { q, pts }: Half, back: boolean): void {
   const { gaps, shine } = q;
-  ctx.fillStyle = css(back ? SOAKED : THICK);
+  if (back) {
+    soaked(ctx, shape);
+    for (const [i, g] of gaps.entries()) if (i) gapIn(ctx, g, mix(CREAM.base, BONE, 0.35), i);
+    return;
+  }
+  ctx.fillStyle = css(THICK);
   ctx.fill(shape);
   ctx.save();
   ctx.clip(shape);
   ctx.lineJoin = "round";
-  if (back) {
-    // It came through best where most of it stood, and in some places not at all.
-    ctx.strokeStyle = css(mix(SOAKED, INK, 0.42));
-    ctx.lineWidth = 5;
-    ctx.stroke(shape);
-    ctx.fillStyle = css(mix(CREAM.base, BONE, 0.35), 0.6);
-    gaps.forEach(([x, y, w, h], i) => {
-      ctx.beginPath();
-      pool(ctx, 16 + x * 0.75 + i * 4, y * 0.8 - 26 + i * 15, 9 + w * 0.6 + i * 2, 7 + h * 0.3, i);
-      ctx.fill();
-    });
-    inkOverAll(ctx, "bare", 0.5);
-  } else {
-    tide(ctx, pts, 20, 2.6, css(mix(THICK, THIN, 0.5)));
-    tide(ctx, pts, 8, 1.4, css(THIN));
-    inkOverAll(ctx, "bare", 0.1);
-  }
+  tide(ctx, pts, 20, 2.6, css(mix(THICK, THIN, 0.5)));
+  tide(ctx, pts, 8, 1.4, css(THIN));
+  inkOverAll(ctx, "bare", 0.1);
   ctx.restore();
-  for (const [i, g] of gaps.entries()) if (i) gapIn(ctx, g, back ? mix(CREAM.base, BONE, 0.35) : BONE, i);
-  if (!back) wetLight(ctx, pts, shine);
+  for (const [i, g] of gaps.entries()) if (i) gapIn(ctx, g, BONE, i);
+  wetLight(ctx, pts, shine);
+}
+/** From behind it has come through, and gone on spreading: darkest where most of it stood, and paler by a step each time that it stopped. */
+function soaked(ctx: Ctx, shape: Path2D): void {
+  ctx.save();
+  ctx.lineJoin = "round";
+  const paper = mix(CREAM.base, BONE, 0.35);
+  for (const [wide, k] of [
+    [20, 0.34],
+    [9, 0.72],
+  ]) {
+    ctx.strokeStyle = css(mix(paper, SOAKED, k));
+    ctx.lineWidth = wide;
+    ctx.stroke(shape);
+  }
+  ctx.fillStyle = css(DEEP);
+  ctx.fill(shape);
+  ctx.clip(shape);
+  for (const [wide, k] of [
+    [38, 0.36],
+    [15, 0.8],
+  ]) {
+    ctx.strokeStyle = css(mix(DEEP, SOAKED, k));
+    ctx.lineWidth = wide;
+    ctx.stroke(shape);
+  }
+  inkOverAll(ctx, "bare", 0.2);
+  ctx.restore();
 }
 /** A line as far in as this from the edge, wherever there is ink as deep as that. */
 function tide(ctx: Ctx, pts: readonly Pt[], deep: number, wide: number, color: string): void {
@@ -291,15 +310,6 @@ function wetLight(ctx: Ctx, pts: readonly Pt[], [from, to]: Print["shine"]): voi
   });
   streak(ctx, inside.slice(0, 6), 5.2, 0.92);
   streak(ctx, inside.slice(6), 5, 0.92);
-}
-
-function pool(ctx: Ctx, x: number, y: number, w: number, h: number, seed: number): void {
-  for (let i = 0; i <= 22; i++) {
-    const a = (i / 22) * TAU;
-    const q = 1 + wander(seed * 7 + Math.cos(a) * 2 + 20) * 0.34 + wander(seed * 3 + Math.sin(a) * 2 + 50) * 0.3;
-    ctx.lineTo(x + Math.cos(a) * w * q, y + Math.sin(a) * h * q);
-  }
-  ctx.closePath();
 }
 
 /** Paper that it never reached. */
@@ -398,7 +408,103 @@ function strings(pts: readonly Pt[], gap: number, apart: number): Piece {
   };
 }
 
+/** Where it has been, when it has its head down: a neck, and shoulders, and the rest of it still coming. Head first, and as it goes to the right. */
+const BEHIND: readonly Knot[] = [
+  [-10, -30],
+  [-46, -50],
+  [-86, -92],
+  [-134, -112],
+  [-186, -100],
+  [-232, -72],
+  [-300, -62],
+  [-392, -66, 1],
+  [-318, -46],
+  [-286, -30],
+  [-342, -20],
+  [-478, -14, 1],
+  [-350, -4],
+  [-272, 6],
+  [-262, 24],
+  [-316, 36],
+  [-404, 44, 1],
+  [-310, 50],
+  [-238, 48],
+  [-222, 62],
+  [-212, 80, 1],
+  [-196, 60],
+  [-150, 48],
+  [-112, 60],
+  [-84, 80, 1],
+  [-74, 50],
+  [-14, 34],
+];
+/** How far it has to have come for there to be all of that. */
+const COMING = 330;
+
+/** Which it is, or is on the way out of being. */
+const shapeOf = (p: BlotPose): BlotPose["to"] => (p.morph >= 1 ? p.to : p.from);
+
+/** None of it is what hurts, and there is never any of it before there has been time to leave it. */
+function trailing(ctx: Ctx, p: BlotPose, time: number): void {
+  if (shapeOf(p) !== "stag" || p.wind > 0 || p.gone > 0) return;
+  const way = Math.sign(p.tilt);
+  const much =
+    clamp((Math.abs(p.tilt) - 1.1) / 0.3) * (p.morph < 1 ? clamp(1 - p.morph * 4) : 1) * clamp((way > 0 ? p.x - 110 : 890 - p.x) / COMING);
+  if (much < 0.08) return;
+  const back = p.side === "back";
+  const ink = back ? DEEP : THICK;
+  const pts = through(
+    BEHIND.map(([x, y, hard], i): Knot => [x * much, y * (0.5 + 0.5 * much) + wander(i * 3.1 + time * 9) * 5 * clamp(-x / 200), hard]),
+    1.6,
+    boil(time)
+  );
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(way, 1);
+  ctx.lineJoin = "round";
+  const all = new Path2D();
+  tracePoints(all, pts);
+  // And some of it that didn't keep up.
+  for (const [x, y, r] of [
+    [-424, -64, 5],
+    [-432, 14, 9],
+    [-368, 22, 5],
+  ]) {
+    all.moveTo(x * much + r, y);
+    all.ellipse(x * much, y, r * 1.5, r * 0.8, 0, 0, TAU);
+  }
+  ctx.strokeStyle = css(mix(CREAM.base, BONE, back ? 0.35 : 0.8));
+  ctx.lineWidth = 9;
+  ctx.stroke(all);
+  ctx.fillStyle = css(ink);
+  ctx.fill(all);
+  ctx.clip(all);
+  // The tides of it, and the light along its back.
+  for (const [dx, dy, k] of [
+    [-10, 15, 0.9],
+    [-24, 34, 0.5],
+  ]) {
+    ctx.strokeStyle = css(mix(ink, THIN, k));
+    ctx.lineWidth = 2;
+    ctx.translate(dx, dy);
+    ctx.stroke(all);
+    ctx.translate(-dx, -dy);
+  }
+  if (!back) {
+    const top: Pt[] = [
+      [-66, -58],
+      [-94, -82],
+      [-134, -96],
+      [-176, -89],
+      [-208, -72],
+    ].map(([x, y]) => [x * much, y * (0.5 + 0.5 * much)]);
+    streak(ctx, top, 5.2, 0.92);
+  }
+  ctx.restore();
+}
+
 export function blot(ctx: Ctx, p: BlotPose, time: number, th: Theme): void {
+  trailing(ctx, p, time);
   // Whichever way it is going, it is the same both ways round.
   const still = { ...p, face: 1 };
   const eyes: Piece[] =
@@ -430,6 +536,9 @@ export function blots(p: BlotsPose): BlotPose[] {
 export function blotOutline(ctx: Ctx, p: BlotPose, th: Theme): void {
   const still = { ...p, face: 1 };
   const all = pieces(still, 0);
+  ctx.save();
+  // As the two of them pass one another at the fold, it is the one on your side that has to be seen.
+  if (shapeOf(p) === "stag") ctx.globalAlpha *= 0.12 + 0.88 * clamp((Math.abs(p.x - SIZE / 2) - 40) / 150);
   // It is ink, so a little of it has come through; and it matters more than anything else where this one is.
   if (p.gone < 0.5) {
     ctx.save();
@@ -439,4 +548,5 @@ export function blotOutline(ctx: Ctx, p: BlotPose, th: Theme): void {
     ctx.restore();
   }
   puppetOutline(ctx, still, th, all);
+  ctx.restore();
 }
