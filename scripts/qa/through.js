@@ -146,6 +146,8 @@
     let hurt = false;
     let out = false;
     const safe = wary ?? 0;
+    // Something that takes you there has to be waited for, and waiting for it is getting nearer.
+    const left = () => page.things.reduce((n, t) => n + (t.left ?? 0), 0);
     p.hurt = function () {
       if (this.invuln > 0 || this.dashing) return false;
       return (hurt = true);
@@ -177,7 +179,13 @@
             }
             if (d < farthest) [farthest, at] = [d, [Math.round(p.x), Math.round(p.y), page.side]];
             if (d >= 1e8) continue;
-            const score = -d * CELL + (p.hasDouble ? 40 : 0) + (p.dash.ready ? 34 : 0) - (p.ground ? 0 : Math.max(0, p.vy) * 0.05) - safe;
+            const score =
+              -d * CELL +
+              (p.hasDouble ? 40 : 0) +
+              (p.dash.ready ? 34 : 0) -
+              (p.ground ? 0 : Math.max(0, p.vy) * 0.05) -
+              safe -
+              0.7 * left();
             const key = [
               Math.round(p.x / 30),
               Math.round(p.y / 30),
@@ -189,14 +197,19 @@
               page.things.map((t) => t.stage ?? "").join(""),
             ].join();
             const seen = next.get(key);
-            if (!seen || seen.score < score) next.set(key, { back: save(), keys, score });
+            if (!seen || seen.score < score) next.set(key, { back: save(), keys, score, side: page.side });
           }
           if (answer) break;
         }
         // Some of the nearest, and some of everywhere else, or the only way on being back a bit would never be found.
+        // And of the nearest, some on the other side of the page from most of them: going through is a step to one side.
         const all = [...next.values()].sort((a, b) => b.score - a.score);
-        const head = all.slice(0, Math.round(beam * 0.75));
-        const rest = all.slice(head.length);
+        const top = all.slice(0, Math.round(beam * 0.5));
+        const most = top.filter((s) => s.side === "front").length * 2 > top.length ? "front" : "back";
+        const rare = all.slice(top.length).filter((s) => s.side !== most);
+        const head = [...top, ...rare.slice(0, Math.round(beam * 0.25))];
+        const kept = new Set(head);
+        const rest = all.filter((s) => !kept.has(s));
         const every = Math.max(1, Math.floor(rest.length / (beam - head.length + 1)));
         states = [...head, ...rest.filter((_, i) => i % every === 0).slice(0, beam - head.length)];
       }

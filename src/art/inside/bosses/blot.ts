@@ -8,7 +8,7 @@
 import { ROUND, outwards, running, type Print } from "./blotShapes";
 import { CREAM } from "./materials";
 import { NOWHERE, clockwise, rimOf, type Rim } from "./outline";
-import { card, loose, puppetOutline, type Piece } from "./puppet";
+import { card, loose, puppetOutline, stand, together, type Piece } from "./puppet";
 import { stillPuppet } from "./still";
 import { streak } from "./trim";
 import { fillPoints, tracePoints } from "@/art/king/cutting";
@@ -18,8 +18,9 @@ import { inkOver } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
 import { TAU, clamp, lerp } from "@/engine/math";
 import { hash, wander } from "@/engine/noise";
-import type { BlotPose } from "@/game/inside/bosses/poses";
+import type { BlotPose, BlotsPose } from "@/game/inside/bosses/poses";
 import { AMBER, BLOOD, BONE, INK, RED, css, hex, mix, type RGB, type Theme } from "@/game/palette";
+import { SIZE } from "@/game/tuning";
 
 /** The ink where it is thin, and where it stood. */
 const THIN = hex("#69749c");
@@ -173,7 +174,7 @@ function pieces(p: BlotPose, time: number): Piece[] {
     const paper = whole ? h.paper : strip(h.paper, from, to);
     const edge = rimOf(paper);
     const rim = rimOf(paper, ...part.red.map(thorn));
-    for (const way of [-1, 1]) {
+    for (const way of p.half ? [p.half] : [-1, 1]) {
       const at = new DOMMatrix([way, 0, 0, 1, way * gap, 0]);
       out.push({
         rim,
@@ -403,21 +404,39 @@ export function blot(ctx: Ctx, p: BlotPose, time: number, th: Theme): void {
   const eyes: Piece[] =
     p.gone > 0
       ? []
-      : [-1, 1].map((way) => ({
+      : (p.half ? [p.half] : [-1, 1]).map((way) => ({
           rim: NOWHERE,
           at: new DOMMatrix([way, 0, 0, 1, way * p.apart * PULL, 0]),
           paint: (c: Ctx) => eye(c, p, running(p.from, p.to, clamp(p.morph))),
         }));
   const resting = p.morph <= 0 ? p.from : p.morph >= 1 ? p.to : `${p.from}/${p.to}/${p.morph}`;
   stillPuppet(ctx, still, th, {
-    key: ["blot", resting, boil(time), p.side === "back", p.apart.toFixed(3)].join("/"),
+    key: ["blot", resting, boil(time), p.side === "back", p.apart.toFixed(3), p.half ?? 0].join("/"),
     make: () => pieces(still, time),
     over: eyes,
+  });
+}
+
+/** Both of them: the one in front, and the same thing behind, the other way about. */
+export function blots(p: BlotsPose): BlotPose[] {
+  const k = p.size ?? 1;
+  return (p.pack ?? [{ x: p.x, y: p.y, half: undefined }]).flatMap((q): BlotPose[] => {
+    const one = { ...p, x: q.x, y: q.y, half: q.half, sx: p.sx * k, sy: p.sy * k, side: "front" as const };
+    return [one, { ...one, x: SIZE - q.x, half: q.half && (q.half > 0 ? -1 : 1), tilt: -p.tilt, side: "back" }];
   });
 }
 
 /** Only where it would be cut out, for when it is on the other side of the page. */
 export function blotOutline(ctx: Ctx, p: BlotPose, th: Theme): void {
   const still = { ...p, face: 1 };
-  puppetOutline(ctx, still, th, pieces(still, 0));
+  const all = pieces(still, 0);
+  // It is ink, so a little of it has come through; and it matters more than anything else where this one is.
+  if (p.gone < 0.5) {
+    ctx.save();
+    stand(ctx, still);
+    ctx.fillStyle = css(THICK, 0.3);
+    ctx.fill(together(all));
+    ctx.restore();
+  }
+  puppetOutline(ctx, still, th, all);
 }

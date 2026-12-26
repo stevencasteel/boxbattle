@@ -3,5 +3,6 @@ import "./common";
 import "./offcuts";
 import "./lid";
 import "./workbasket";
+import "./spill";
 
 export { drawThing } from "./draws";

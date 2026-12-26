@@ -180,13 +180,19 @@ export class Player extends Body {
       this.coyote -= dt;
       this.airT += dt;
     }
-    if (this.onWall) {
+    if (this.onWall && !this.prickly) {
       this.wallT = P.wallCoyote;
       this.wallAway = -this.onWall;
       this.refresh();
     } else {
       this.wallT -= dt;
     }
+  }
+
+  /** In the box, a wall with thorns on it is not a wall that you can kick off, however quickly you go into it. */
+  private get prickly(): boolean {
+    const { inside, arena } = this.g;
+    return inside.on && !!arena.pricks(this.x - 21, this.y - 12, this.x + 21, Math.min(this.y + 12, inside.page.wet(this.x)), 2);
   }
 
   private reel(dt: number): void {
@@ -332,6 +338,16 @@ export class Player extends Body {
       this.vx = -this.face * (heavy ? 230 : 150);
       this.recoil = 0.1;
     }
+  }
+
+  /** You are in something that floats you: up, faster and faster, as far as this. It gives you everything back. */
+  buoy(push: number, most: number, dt: number): void {
+    this.refresh();
+    this.vy = Math.min(this.vy, Math.max(-most, this.vy - (P.gravity + push) * dt));
+    this.bounced = this.hang = true;
+    this.flung = false;
+    this.floats = 0;
+    this.ground = null;
   }
 
   /** Down on a string. */

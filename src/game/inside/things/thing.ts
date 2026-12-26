@@ -25,6 +25,8 @@ export interface Thing {
   readonly kind: string;
   /** Which side of the page it can be touched on. */
   side: Where;
+  /** It is behind the card, and not in front of it. */
+  readonly behind?: true;
   /** What of it can be stood on. It moves these itself, with `carry`. */
   readonly leaves?: Leaf[];
   /** A tick of it, `t` seconds after the room began. */
@@ -34,6 +36,8 @@ export interface Thing {
   /** Is there anything here to strike? Asked before the blade goes that way. */
   inReach?(b: Box, side: Side): boolean;
   strike?(b: Box, dir: Dir, side: Side): Met | null;
+  /** How high it stands here, if it is something you can be under. What is under it can't prick anybody. */
+  skin?(x: number, side: Side): number;
   /** Somebody has gone through the page. */
   turned?(side: Side): void;
   /** Somebody has got to somewhere new to be put back to: what has been done for good by now stays done. */

@@ -5,7 +5,7 @@ import { CELL, LANE_W, PLAYER } from "@/game/tuning";
 import { LEDGE_H, slab, type Slab } from "@/game/world/ground";
 import { THORN, type Thorns, type Way } from "@/game/world/thorns";
 import { makeBrad, type Brad } from "./brads";
-import type { Sided, Where } from "./side";
+import type { Side, Sided, Where } from "./side";
 import { FACES, type FaceId } from "./faces";
 import { progress } from "./progress";
 import { Gate } from "./things/gate";
@@ -32,6 +32,11 @@ export interface RoomPlan {
   theme: Theme;
   mood: Mood;
   map: readonly string[];
+  /**
+   * The page was folded down its middle while it was wet. Then the picture is only of the front, and what there is on the left
+   * in front is on the right behind.
+   */
+  folded?: true;
   /** Which room each number goes to. `boss` is who lives at the end, and `bottom` is home. */
   exits: Readonly<Record<string, string>>;
   /** Whatever moves in it. */
@@ -48,8 +53,8 @@ const FACE_AT: Readonly<Record<string, FaceId>> = {
   "6": "lid",
 };
 
-/** One rectangle of card. */
-export type Leaf = Sided<Slab>;
+/** One rectangle of card. If it is `bare`, what it belongs to draws it, and it isn't card. */
+export type Leaf = Sided<Slab> & { bare?: true };
 export type Spines = Sided<Thorns>;
 
 export interface Spot {
@@ -85,6 +90,9 @@ export class Room {
   readonly exits: Exit[] = [];
   readonly things: Thing[];
   private readonly cells: string[][];
+  /** The picture being read, and which side of the page it is of, if that is only one of them. */
+  private look: string[][];
+  private of: Side | null = null;
 
   constructor(
     readonly plan: RoomPlan,
@@ -95,9 +103,14 @@ export class Room {
     const n = Math.max(...plan.map.map((r) => r.length));
     this.cells = plan.map.map((r) => [...r.padEnd(n, " ")]);
     [this.wide, this.high] = [n * CELL, this.cells.length * CELL];
-    this.readSolids();
-    this.readLedges();
-    this.readThorns();
+    this.look = this.cells;
+    for (const of of plan.folded ? ([null, "front", "back"] as const) : [null]) {
+      this.of = of;
+      if (of) this.look = of === "front" ? this.cells : this.cells.map((r) => [...r].reverse());
+      this.readSolids();
+      this.readLedges();
+      this.readThorns();
+    }
     this.each((c, x, y) => {
       if (BRAD[c]) this.brads.push(makeBrad(x, y, BRAD[c]));
       if (c === "a" || c === "S") this.anchors.push({ x, y: y + CELL / 2 - PLAYER.half, n: this.anchors.length });
@@ -121,8 +134,20 @@ export class Room {
     });
   }
 
+  /**
+   * What is here. On a folded page, what is the same on both sides is read first, once; and then each side, for what is only on
+   * that one.
+   */
   private cell(i: number, j: number): string {
-    return this.cells[j]?.[i] ?? " ";
+    const c = this.look[j]?.[i] ?? " ";
+    if (!this.plan.folded) return c;
+    const twice = c === this.look[j]?.[this.look[j].length - 1 - i];
+    return twice === !this.of ? c : " ";
+  }
+
+  /** The side of the page that something is on, going by its letter. */
+  private sided(w: Where): Where {
+    return this.of ?? w;
   }
 
   /** Every letter in it, and the middle of where that is. */
@@ -158,9 +183,10 @@ export class Room {
   /** As few rectangles as will do it: along as far as it goes, and then down for as long as all of that does. */
   private readSolids(): void {
     const taken = new Set<string>();
-    this.cells.forEach((row, j) =>
-      row.forEach((c, i) => {
-        const side = SOLID[c];
+    this.look.forEach((row, j) =>
+      row.forEach((_, i) => {
+        const c = this.cell(i, j);
+        const side = SOLID[c] && this.sided(SOLID[c]);
         if (!side || taken.has(`${i},${j}`)) return;
         const free = (x: number, y: number) => this.cell(x, y) === c && !taken.has(`${x},${y}`);
         let w = 1;
@@ -176,13 +202,15 @@ export class Room {
   private readLedges(): void {
     this.runs(
       (c) => c in LEDGE,
-      (c, i, j, n) => this.leaves.push({ ...slab(`l${i}.${j}`, "here", false, i * CELL, j * CELL, n * CELL, LEDGE_H), side: LEDGE[c] })
+      (c, i, j, n) =>
+        this.leaves.push({ ...slab(`l${i}.${j}`, "here", false, i * CELL, j * CELL, n * CELL, LEDGE_H), side: this.sided(LEDGE[c]) })
     );
   }
 
   /** Everything the same in a row, all at once. */
   private runs(of: (c: string, i: number, j: number) => unknown, see: (c: string, i: number, j: number, n: number) => void): void {
-    this.cells.forEach((row, j) => {
+    this.look.forEach((all, j) => {
+      const row = all.map((_, i) => this.cell(i, j));
       for (let i = 0; i < row.length; i++) {
         const kind = of(row[i], i, j);
         if (!kind) continue;
@@ -201,18 +229,19 @@ export class Room {
       ["l", 1, 0],
     ] as const;
     /** Which way they point here, and what they grow on. */
+    const under = (i: number, j: number): Where | undefined => SOLID[this.look[j]?.[i]];
     const root = (i: number, j: number) => {
-      const on = (r: (typeof roots)[number]) => SOLID[this.cell(i + r[1], j + r[2])];
+      const on = (r: (typeof roots)[number]) => under(i + r[1], j + r[2]);
       // On whatever is there on both sides, before anything that is only on one.
       return roots.find((r) => on(r) === "both") ?? roots.find(on);
     };
     const what = (c: string, i: number, j: number) => {
       const r = c === "x" && root(i, j);
-      return r ? r[0] + SOLID[this.cell(i + r[1], j + r[2])] : null;
+      return r ? r[0] + under(i + r[1], j + r[2]) : null;
     };
     this.runs(what, (_, i, j, n) => {
       const [way, dx, dy] = root(i, j)!;
-      const side = SOLID[this.cell(i + dx, j + dy)];
+      const side = this.sided(under(i + dx, j + dy)!);
       const add = (x: number, y: number, w: number, h: number) => this.spines.push({ x, y, w, h, way: way as Way, side });
       if (way === "u") add(i * CELL, (j + 1) * CELL - THORN, n * CELL, THORN);
       else if (way === "d") add(i * CELL, j * CELL, n * CELL, THORN);

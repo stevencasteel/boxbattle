@@ -113,3 +113,16 @@ window.makeHand = (skill = 1) => {
     return held;
   };
 };
+
+/** And somebody who has put the thing down on the button: stands there, and swings. Nobody should be beaten by that. */
+window.makeIdler = (x) => {
+  const { game: g } = window.__BOX__;
+  let n = 0;
+  return () => {
+    n++;
+    const off = x - g.player.x;
+    // Only as far as that place, once.
+    if (n < 90 && Math.abs(off) > 14) return [off > 0 ? "right" : "left"];
+    return n % 16 < 3 ? ["slash"] : [];
+  };
+};
