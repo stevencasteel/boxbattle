@@ -14,7 +14,7 @@ const common = { theme: INSIDE.board, mood: "board" } as const;
 /** A bar of the music in here: seven beats, at 132 to the minute. */
 const BAR = (7 * 60) / 132;
 
-/** One ruler, that stops; one that doesn't; two that meet; and one that was waiting for you. */
+/** A clock, that stops for you on every beat; and then half of a far larger one, that only goes while you are on it. */
 const first: RoomPlan = {
   ...common,
   id: "board-1",
@@ -65,7 +65,7 @@ const first: RoomPlan = {
 /** A rung of the ladder: half a turn to a bar, and on the first beat of it all of them are still, end to end. */
 const rung = { r: 180, lap: 2 * BAR, steps: 2, still: 0.3, from: 0.25 } as const;
 
-/** The same, on one side of the page or the other: they hand you over at the moment that they meet. */
+/** A ladder of them, that hand you over at the moment that they meet; and then a paddle wheel, with a way past only through the page. */
 const second: RoomPlan = {
   ...common,
   id: "board-2",
@@ -241,7 +241,7 @@ const third: RoomPlan = {
 /** How long the arm that carries the flower would take to go right round. It is only ever let go half of the way. */
 const PETALS = 3.5 * BAR;
 
-/** The whole works. */
+/** The whole works: down one side of it and up the other, and then the one thing in here that was only drawn to be looked at. */
 const fourth: RoomPlan = {
   ...common,
   id: "board-4",
@@ -280,8 +280,8 @@ const fourth: RoomPlan = {
     "#                                                                         #",
     "#                                                                         #",
     "#                                                                         #",
-    "#                                             G                           #",
     "#                                                                         #",
+    "#                                             G                           #",
     "#                                                                         #",
     "#                                                                         #",
     "#                                    a                                    #",
