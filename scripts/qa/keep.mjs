@@ -180,8 +180,122 @@ const source = async () => {
   is("a source viewer that never came", [await p.locator("canvas").count(), await p.locator(".links button").count()], [1, 3]);
 };
 
+/** Inside the box: put back where you had got to, whichever room that was; and he counts what you bring him, once. */
+const inside = async () => {
+  const p = await page();
+  const far = await p.evaluate(() => {
+    const { game: g, step, rooms, faces } = window.__BOX__;
+    const dens = faces.map((f) => f.den.id);
+    const wrong = [];
+    for (const { id } of rooms().filter((r) => !dens.includes(r.id) && r.id !== "bottom")) {
+      g.debugInside(id);
+      const places = g.inside.room.anchors.map((a) => ({ ...a }));
+      for (const a of places) {
+        g.debugInside(id);
+        g.player.renew(a.x, a.y);
+        step(12, [], false);
+        g.toTitle();
+        g.inside.door.go();
+        const at = g.inside.room.plan.id;
+        const d = Math.hypot(g.player.x - a.x, g.player.y - a.y);
+        if (at !== id || d > 60) wrong.push(`${id} ${Math.round(a.x)} ${Math.round(a.y)}: ${at}, ${Math.round(d)} away`);
+      }
+    }
+    return wrong;
+  });
+  is("places in the box to be put back to", far, []);
+  // And after the window has been shut on it.
+  const stood = await p.evaluate(() => {
+    const { game: g, step } = window.__BOX__;
+    g.debugInside("corrugate-3");
+    const a = g.inside.room.anchors.at(-1);
+    g.player.renew(a.x, a.y);
+    step(12, [], false);
+    return [Math.round(a.x), Math.round(a.y)];
+  });
+  await again(p);
+  is(
+    "the box, opened again",
+    await p.evaluate(() => {
+      const { game: g } = window.__BOX__;
+      g.inside.door.go();
+      return [g.inside.room.plan.id, Math.round(g.inside.home.x), Math.round(g.inside.home.y)];
+    }),
+    ["corrugate-3", ...stood]
+  );
+  const said = await p.evaluate(() => {
+    const { game: g, step, faces, progress } = window.__BOX__;
+    localStorage.removeItem("box-battle");
+    const out = [];
+    g.debugInside("bottom", [], [null, null]);
+    Object.assign(progress.now, { counted: 0, told: ["both", "back", "worn", "kept"] });
+    for (const f of faces) {
+      g.debugInside(f.den.id);
+      for (let i = 0; i < 900 && g.scene !== "bout"; i++) step(1, [], false);
+      progress.win(f.id);
+      g.inside.leave("bottom", "again");
+      const lines = new Set();
+      for (let i = 0; i < 700; i++) {
+        step(1, [], false);
+        if (g.speech.word && !g.speech.word.title) lines.add(g.speech.word.text);
+      }
+      out.push([...lines].join(" / "));
+    }
+    return out;
+  });
+  is("what he says to each of them", said, ["One.", "Two.", "Three.", "Four.", "Five.", "Six."].slice(0, said.length));
+  const falls = await p.evaluate(() => {
+    const { game: g, step, progress } = window.__BOX__;
+    g.debugInside("punch");
+    const was = progress.now.falls;
+    for (let i = 0; i < 900 && g.scene !== "bout"; i++) step(1, [], false);
+    for (let i = 0; i < 400 && g.scene === "bout"; i++) {
+      g.player.invuln = g.player.grace = 0;
+      g.player.hurt(g.player.x + 10, g.player.y);
+      step(1, [], false);
+    }
+    const one = progress.now.falls - was;
+    for (let i = 0; i < 900 && g.scene !== "bout"; i++) step(1, [], false);
+    // Asking for it doesn't count as one.
+    g.inside.restart();
+    step(200, [], false);
+    return [one, progress.now.falls - was];
+  });
+  is("falls in a fight, counted", falls, [1, 1]);
+};
+
+/** What there is to press, on the sheet, in the box: a way back, and a fight to begin again. */
+const ways = async () => {
+  const p = await page();
+  const names = async (room) => {
+    await p.evaluate((id) => {
+      const { game: g, step } = window.__BOX__;
+      g.debugInside(id);
+      for (let i = 0; i < 900 && !["bout", "inside"].includes(g.scene); i++) step(1, [], false);
+    }, room);
+    await p.keyboard.press("Escape");
+    return p.locator(".ways button").allInnerTexts();
+  };
+  const [again, down, quit] = ["Begin again", "Back to the bottom", "Quit to title"];
+  is("ways out of the bottom", await names("bottom"), [quit]);
+  await p.keyboard.press("Escape");
+  is("ways out of a room", await names("corrugate-2"), [down, quit]);
+  await p.keyboard.press("Escape");
+  is("ways out of a fight", await names("punch"), [again, down, quit]);
+  await p.getByRole("button", { name: down }).click();
+  is(
+    "and back at the bottom",
+    await p.evaluate(() => {
+      const { game: g, step } = window.__BOX__;
+      step(120, [], false);
+      return [g.scene, g.inside.room.plan.id, g.paused];
+    }),
+    ["inside", "bottom", false]
+  );
+};
+
 try {
-  await Promise.all([fights(), roads([0]), roads([1]), roads([2]), tabs(), over(), unbreakable(), source()]);
+  await Promise.all([inside(), ways(), fights(), roads([0]), roads([1]), roads([2]), tabs(), over(), unbreakable(), source()]);
 } catch (e) {
   wrong.push(e.message);
 } finally {

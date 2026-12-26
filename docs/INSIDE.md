@@ -14,7 +14,8 @@ Everything inside the box is cut out of a page, so everything belongs to a side:
 
 - What is on your side is solid card. You can stand on it, strike it, and be hurt by it.
 - What is on the other side is only a dashed line where it would be cut. It can't touch you and you can't touch it, but you can always see where it is, so a dash is never a guess.
-- When you go through, everything turns over like a card, quickest near you and later farther off, so that it goes across the picture as a ripple. What counts is the instant you go; the ripple is only how it looks.
+- When you go through, everything turns over like a card, and you with it: edge on for a moment, and then the other side of you. The edge of the page stands up and goes across the picture as a ripple. What counts is the instant you go; the ripple is only how it looks.
+- Going through is worth more when there was something to go through. Past a wall, or a blow that would have had you, the world holds still for three ticks, there is an octave under the sound, and the shape of you is left behind in the green dashes of whoever isn't there any more. Over an empty floor none of that happens.
 - You are green on both sides. Your back is plainer and has a strip of tape across it, corner to corner.
 - If you would come out inside something, you don't: the dash still goes, on the side you were on, and the page gives a dull knock.
 
@@ -56,30 +57,34 @@ They are what boxes are made with, and none of them is wicked. Each is a tool th
 
 ### Falling, and getting on
 
-In the climbs a mistake puts you back at the last solid ground, a second later. In a fight you have your four edges; lose them and the fight begins again. Breaking one of their sections mends one edge.
+In the climbs a mistake puts you back at the last solid ground, a second later. That place is written down, so it is where you are put when you come back tomorrow, too. The pause sheet has a way back to the bottom from anywhere, and in a fight a way to begin it again, which nobody counts as a fall. In a fight you have your four edges; lose them and the fight begins again. Breaking one of their sections mends one edge.
 
-Each one you beat becomes one of your faces. With all six you are a box.
+Each one you beat becomes one of your faces: it comes off them, and on to you. With all six you are a box.
 
 Afterwards, in the bottom of the box, there is **the stack**: all of them, one after another, on four edges. And there is **the seam**, a climb for people who like that kind of thing.
 
 ### What you wear
 
-You wear two of the faces you have won, one on each side of you. Each is something you can do while that side of you is showing, so going through is changing hands as well. They hang on the back wall at the bottom of the box, in the cross, and you strike one to put it on the side that struck it. Nobody says any of this.
+You wear two of the faces you have won, one on each side of you. Each is something you can do while that side of you is showing, so going through is changing hands as well. They hang on the back wall at the bottom of the box, in the cross, and you strike one to put it on the side that struck it, and again to put it back. You can see it on you, made of what they were made of, and the corner of the other one turned up on the square in the corner of the window. Nobody says any of this.
 
-| Face      | What it does                                                    |
-| --------- | --------------------------------------------------------------- |
-| PUNCH     | A dash that sets off from that side bites whatever it goes past |
-| SHEARS    | A longer blade                                                  |
-| COMPASS   | The blade goes all the way round you                            |
-| BLOT      | What you strike on one side you strike on the other as well     |
-| THE STAMP | Down is heavier: it hurts more, and you come off it higher      |
-| THE HAND  | Hold the jump, and you come down as slowly as paper does        |
+**What you had on comes through with you, for one stroke.** That is the only rule there is for the two of them together, and it makes fifteen pairs. SHEARS and then COMPASS is a very large circle. THE STAMP and then BLOT comes down on both sides of the page.
+
+| Face      | What it does                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| PUNCH     | A dash that sets off from that side bites whatever it goes past, on that side of the page. It takes three seconds to chew |
+| SHEARS    | A longer blade, and the very tip of it cuts twice                                                                         |
+| COMPASS   | The blade goes all the way round you, and not so far in front                                                             |
+| BLOT      | What you strike on one side you strike on the other as well                                                               |
+| THE STAMP | Down, from high up, is heavier: it hurts more, and you come off it higher                                                 |
+| THE HAND  | Hold the jump, and you come down as slowly as paper does                                                                  |
 
 ### What there is to find
 
 There are two **offcuts** in every face, a corner of card each, a little off the way through and always in sight of it. One comes along behind you, and it is yours once you have stood somewhere with it. The small red square puts them up on his wall at the bottom of the box: six sides, two halves to a side. With all twelve he has a box of his own, and it hasn't got a bottom either. That is the way into **the seam**: three climbs between two sheets of the box, up towards the light, with everything in them that is hard. At the top there is somewhere to sit, and he is there already. `rooms/seam.ts`, and `qa:inside -- --face seam`.
 
-The **stack** is a pile of six cards beside him, once you have all six faces. Strike it, and it is dealt.
+The **stack** is a pile of six cards beside him, once you have all six faces. Strike it, and the top one stands up; strike it again, and they are dealt. Between one of them and the next the room is folded up and put with the ones you have done, and there is nothing to look at but that and how many edges you have left. He tells you how long it took, and writes the best of them on the wall. Come to it with nothing on, once you have done it, and the cards are the dark way up: one edge, and nobody mends it.
+
+**What he says** is in `things/remarks.ts`. It is about something you have done, it is never more than one line in a visit, and hardly any of it is ever said twice. It waits until you are standing there. Most of what he has to say he does instead: he puts up your offcuts, goes round to see what you have on your back, tries the wall when nobody is looking, and if you strike him he does it back.
 
 ## How to make a face
 
@@ -104,14 +109,14 @@ Everything about a face is in files of its own, and nothing else has to change e
 - They can always be bounced on. The window doesn't move, and there is always somewhere to stand on one side or the other.
 - About a minute for somebody good, and two for somebody who isn't. Nobody should be beaten by standing still and swinging: `bouts.mjs --idle` is somebody who does.
 
-**The bots** say whether it can be done: `npm run qa:inside -- --face <face> --slow` finds a way through each room, and `node scripts/qa/bouts.mjs --who <who>` fights. `node scripts/qa/inside-look.mjs --room <room>` and `node scripts/qa/inside-bout.mjs --who <who>` take pictures, into `shots/inside/`. They all look at `dist`, so `npx vite build` first, and take `--port`.
+**The bots** say whether it can be done: `npm run qa:inside -- --face <face> --slow` finds a way through each room, and `node scripts/qa/bouts.mjs --who <who>` fights. `node scripts/qa/inside-look.mjs --room <room>` and `node scripts/qa/inside-bout.mjs --who <who>` take pictures, into `shots/inside/`. They all look at `dist`, so `npx vite build` first, and take `--port`. `node scripts/qa/worn.mjs --who <who>` fights with every face and every pair of them on, and `--mash` is somebody who only presses one thing.
 
 ## Where it is
 
-| What                                      | Where                                                                      |
-| ----------------------------------------- | -------------------------------------------------------------------------- |
-| The rules of it, its rooms and its bosses | `src/game/inside/`                                                         |
-| How it looks                              | `src/art/inside/`                                                          |
-| The scenery of each face                  | `src/art/scenery/places/`                                                  |
-| Its music and sounds                      | `src/audio/`, as for the rest                                              |
-| Its bots                                  | `scripts/qa/inside.mjs`, `bouts.mjs`, `inside-look.mjs`, `inside-bout.mjs` |
+| What                                      | Where                                                                                  |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| The rules of it, its rooms and its bosses | `src/game/inside/`                                                                     |
+| How it looks                              | `src/art/inside/`                                                                      |
+| The scenery of each face                  | `src/art/scenery/places/`                                                              |
+| Its music and sounds                      | `src/audio/`, as for the rest                                                          |
+| Its bots                                  | `scripts/qa/inside.mjs`, `bouts.mjs`, `worn.mjs`, `inside-look.mjs`, `inside-bout.mjs` |

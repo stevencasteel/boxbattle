@@ -364,7 +364,7 @@ export class Idling {
   private get left(): boolean {
     const { g, p } = this;
     const { scene, input, gaze } = g;
-    if (scene !== "title" && scene !== "fight" && scene !== "road") return false;
+    if (scene !== "title" && scene !== "fight" && scene !== "road" && scene !== "inside") return false;
     if (!p.ground || p.led !== null || p.tucked || gaze || p.stunned || p.dashing || p.blade.swing || p.string) return false;
     return Math.abs(p.vx) < 20 && !Object.values(input.held).some(Boolean);
   }
