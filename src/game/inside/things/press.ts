@@ -6,8 +6,8 @@ import type { Leaf } from "../room";
 import { carry, type Thing } from "./thing";
 
 /**
- * A lump of the ceiling that comes down behind you, on both sides of the page, and then comes after you as far as it can. Then it
- * goes home, and it can do that again.
+ * A lump of the ceiling that comes down behind you, on both sides of the page, and then comes after you as far as it can. And there
+ * it is, and it is something to stand on. It goes home once you have gone a good way back.
  */
 export interface PressPlan {
   x: number;
@@ -56,7 +56,6 @@ export class Press implements Thing {
     const { t } = this;
     const slide = plan.far / (plan.pace ?? 250);
     const lands = LOOSE + FALLS;
-    const back = lands + RESTS + slide + 1.6;
     this.shake = t < LOOSE ? 2.5 : t > lands + RESTS && t < lands + RESTS + slide ? 1.2 : 0;
     const [s] = this.leaves;
     if (was < lands && t >= lands) {
@@ -68,14 +67,12 @@ export class Press implements Thing {
     let along = Math.min(1, Math.max(0, (t - lands - RESTS) / slide));
     // Setting off is the hard part.
     along = along < 0.1 ? along * along * 5 + along * 0.5 : along;
-    if (t < back) {
-      carry(s, plan.x + plan.far * along, plan.y + plan.drop * down);
-      return;
+    carry(s, plan.x + plan.far * along, plan.y + plan.drop * down);
+    if (was < lands + RESTS + slide && t >= lands + RESTS + slide) {
+      g.fx.shake(8, 1, 0);
+      audio.inside.land(s.x - g.cam.x, 0.7);
     }
-    // Up where it is, and home, and it is as if it had never been anywhere.
-    const up = Math.min(1, (t - back) / 1.2);
-    carry(s, plan.x + plan.far * (1 - up), plan.y + plan.drop * (1 - up));
-    if (up >= 1) this.t = -1;
+    if (along >= 1 && p.x < plan.x - 300) this.rewind();
   }
 
   get stage(): string {

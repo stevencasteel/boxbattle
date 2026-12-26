@@ -79,7 +79,7 @@ export class Friend implements Thing {
     if (g.inside.page.side === "front" && g.player.x < wall.x) g.speech.say("I only ever went round.", 2.6, 44, 300);
     yield* this.away();
     // Through it, with nothing to show for it but a ripple.
-    while (g.player.x < wall.x + 24) yield;
+    while (g.player.x < wall.x + 24) yield* this.tries();
     yield* wait(0.25);
     yield* this.hop(this.x, 40);
     g.speech.say("Oh.", 1.4, 52, 300);
@@ -90,6 +90,70 @@ export class Friend implements Thing {
   private *away(): Script {
     yield* wait(0.4);
     for (let i = 0; i < 3; i++) yield* this.hop(this.x - 84, 26);
+  }
+
+  /** How many times he has had another go at it. */
+  private goes = 0;
+
+  /** You haven't yet; so, after a while, he does. Over it, under it, and as hard as he can. */
+  private *tries(): Script {
+    const { g, wall, home } = this;
+    const through = () => g.player.x >= wall.x + 24;
+    for (let t = 0; t < 8; t += DT) {
+      if (through()) return;
+      // Not from underfoot.
+      if (t > 1 && Math.abs(g.player.x - this.x) < 60) yield* this.hop(this.x - (Math.sign(g.player.x - this.x) || 1) * 90, 24);
+      yield;
+    }
+    // Only if there is room for him to.
+    if (g.player.x > this.x - 70 || g.inside.page.side !== "front") return;
+    const at = wall.x - 22;
+    this.gaze = { x: wall.x + 200, y: wall.y - 140 };
+    yield* wait(0.4);
+    const how = this.goes++ % 3;
+    if (how < 2) while (this.x < at - 2 && !through()) yield* this.hop(Math.min(at, this.x + 80), 30);
+    if (how === 0) {
+      // Up it as far as he can get, which isn't very.
+      for (const up of [96, 150]) {
+        this.sq = 0.55;
+        yield* wait(0.24);
+        this.sqV = 5;
+        yield* leap(this, at, home.y, 0.62, up);
+        this.land();
+        yield* wait(0.3);
+      }
+    } else if (how === 1) {
+      // Flat, with his nose in the crack. There isn't one.
+      this.gaze = { x: wall.x + 200, y: home.y + 40 };
+      for (let t = 0; t < 1.5; t += DT) {
+        this.sq += (0.5 - this.sq) * 0.2;
+        this.sqV = 0;
+        this.x = at + Math.sin(t * 34) * 2.4;
+        yield;
+      }
+      audio.inside.knock();
+      yield* wait(0.3);
+    } else {
+      // Back, and back, and then all the way.
+      while (this.x > at - 300) yield* this.hop(this.x - 92, 20);
+      yield* wait(0.45);
+      this.sq = 0.7;
+      const from = this.x;
+      for (let u = 0; u < 1; u += DT / 0.42) {
+        this.x = from + (at + 16 - from) * u * u;
+        yield;
+      }
+      audio.inside.knock();
+      g.fx.shake(4, 1, 0);
+      this.sq = 1.35;
+      // For a moment it very nearly looks as if it might.
+      yield* wait(0.5);
+      yield* leap(this, at - 70, home.y, 0.34, 40);
+      this.land();
+      yield* wait(0.5);
+    }
+    this.gaze = null;
+    yield* this.away();
   }
 
   /** You have been somewhere, and he would like to know how many that is. */

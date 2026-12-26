@@ -1,5 +1,6 @@
 import { punch, punchOutline } from "@/art/inside/bosses/punch";
 import { blob, box, cut } from "@/art/paper/edges";
+import { halo } from "@/art/paper/halo";
 import { ink } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, lerp } from "@/engine/math";
@@ -9,9 +10,11 @@ import { on, other } from "@/game/inside/side";
 import type { Bitten } from "@/game/inside/things/bitten";
 import type { Chase } from "@/game/inside/things/chase";
 import { STEP, type Faraway } from "@/game/inside/things/faraway";
+import type { Daylight } from "@/game/inside/things/daylight";
 import { OVER, type Flap } from "@/game/inside/things/flap";
 import type { Parade } from "@/game/inside/things/parade";
 import type { Ripsaw } from "@/game/inside/things/ripsaw";
+import type { Torn } from "@/game/inside/things/torn";
 import { BLOOD, BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
 import { card } from "../card";
 import { cutline } from "../cutline";
@@ -95,11 +98,17 @@ draws<Faraway>("faraway", (f, { ctx, th, time }) => {
   for (let i = -1; i < hops + 2; i++) {
     const { x, y } = f.at(i);
     const gone = i >= 0 && i < f.had;
+    const strip = () => cut(ctx, box(x - wide / 2, y, wide + 1, 46 * size + 18), 1.2, i + 9);
+    ctx.save();
     ctx.beginPath();
-    cut(ctx, box(x - wide / 2, y, wide + 1, 46 * size + 18), 1.2, i + 9);
+    strip();
+    ctx.clip();
+    ctx.beginPath();
+    strip();
     if (gone) blob(ctx, x, y + 4, wide * 0.36, 1.5, i + 3);
     ctx.fillStyle = css(body);
     ctx.fill("evenodd");
+    ctx.restore();
     ctx.fillStyle = css(mix(th.edge, th.haze, 0.35));
     const half = wide * 0.36;
     if (gone) {
@@ -157,11 +166,16 @@ draws<Ripsaw>("ripsaw", (r, { ctx, th, alpha, here, side }) => {
     ctx.beginPath();
     for (const x of [s.x + 12, s.x + w - 12]) {
       ctx.moveTo(x, hung - 90);
-      ctx.lineTo(x, s.y + 2);
+      ctx.lineTo(x, r.at[i] + 2);
     }
     ctx.stroke();
   });
-  sheets(ctx, th, r.leaves, side);
+  sheets(
+    ctx,
+    th,
+    r.leaves.map((s, i) => ({ ...s, y: r.at[i] })),
+    side
+  );
   // The slot that it runs in.
   ctx.strokeStyle = css(mix(th.wall, [0, 0, 0], 0.35), 0.42);
   ctx.lineWidth = 8;
@@ -213,4 +227,53 @@ draws<Ripsaw>("ripsaw", (r, { ctx, th, alpha, here, side }) => {
     ink(ctx, BONE, 0.2);
   }
   ctx.restore();
+});
+
+/** Through a doorway, and along the floor from it, wider as it comes. */
+draws<Daylight>("daylight", ({ x, y, way, high }, { ctx, th, side }) => {
+  const dim = side === "back" ? 0.6 : 1;
+  const [a, b] = [y - high / 2, y + high / 2];
+  const g = ctx.createLinearGradient(x, 0, x + way * 380, 0);
+  const lit = mix(th.haze, BONE, 0.5);
+  g.addColorStop(0, css(lit, 0.62 * dim));
+  g.addColorStop(0.35, css(lit, 0.24 * dim));
+  g.addColorStop(1, css(lit, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x, a);
+  ctx.lineTo(x + way * 380, a + high * 0.42);
+  ctx.lineTo(x + way * 380, b + 30);
+  ctx.lineTo(x, b);
+  ctx.fill();
+  halo(ctx, x, y, high * 0.9 + 60, mix(th.haze, BONE, 0.7), 0.7 * dim);
+});
+
+/** Nobody could get through it. But there is something to get through to. */
+draws<Torn>("torn", ({ at: { x, y, w } }, { ctx, th, here }) => {
+  if (!here) return;
+  const rag = (out: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + w + 1, y - 1);
+    ctx.lineTo(x + 12 - out, y - 1);
+    const n = 9;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      const bite = (i % 2 ? 7 : -4) + Math.sin(i * 2.7) * 5;
+      ctx.lineTo(x + 12 - out + u * (w - 12 + out) + bite * 0.6, y + (u ** 0.8 * 148 + bite) * (1 + out / 90));
+    }
+    ctx.closePath();
+  };
+  // The top sheet of it came away farther than the rest did.
+  rag(13);
+  ctx.fillStyle = css(mix(th.slab, BONE, 0.62));
+  ctx.fill();
+  rag(0);
+  ctx.fillStyle = css(mix(th.haze, BONE, 0.45));
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  halo(ctx, x + w, y + 40, 130, BONE, 0.9);
+  cutline(ctx, (c) => c.rect(x + 3, y - 9, w - 6, 400), th, mix(th.slab, [0, 0, 0], 0.4), 0.7);
+  ctx.restore();
+  halo(ctx, x + w * 0.6, y + 50, 150, mix(th.haze, BONE, 0.7), 0.4);
 });

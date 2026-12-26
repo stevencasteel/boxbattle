@@ -56,6 +56,8 @@ export class Ripsaw implements Thing {
   kick = 0;
   /** For each plank, seconds since its string was cut. */
   cut: number[];
+  /** And how far down each of them is. */
+  at: number[];
 
   constructor(
     private readonly g: Game,
@@ -65,6 +67,7 @@ export class Ripsaw implements Thing {
     this.lap = 2 * (this.goes + 2 * RISES + AWAY);
     this.side = plan.side;
     this.cut = plan.planks.map(() => 99);
+    this.at = plan.planks.map(() => plan.hung);
     [this.x, this.y] = [this.px, this.py] = [plan.x0, plan.y + plan.under];
     this.leaves = plan.planks.map((x) => ({ ...slab("plank", "here", false, x, plan.hung, plan.w, LEDGE_H), side: "both", bare: true }));
     this.update(0, 0);
@@ -105,9 +108,14 @@ export class Ripsaw implements Thing {
       const next = Math.min(1, Math.max(0, c - plan.stays - SINKS) / HOIST);
       const down = Math.min(1, c / FALLS) ** 2;
       const y = sunk < 1 ? plan.hung + (plan.lies - plan.hung) * down + 130 * sunk * sunk : plan.hung - 70 * (1 - next) ** 2;
+      // The one that comes next isn't the one that you were standing on.
+      if (sunk >= 1 && g.player.ground === s) g.player.ground = null;
       if (dt && c >= FALLS && c - dt < FALLS && this.near(s.x)) audio.inside.land(s.x - g.cam.x, 0.22);
       s.dipV += dt && c >= FALLS && c - dt < FALLS ? 120 : 0;
-      carry(s, plan.planks[i], y);
+      this.at[i] = y;
+      // While it is only hanging there it is no use to anybody, and nobody can get up on it.
+      const there = c >= FALLS * 0.7 && sunk < 1;
+      carry(s, plan.planks[i], there ? y : y - 9000);
     });
   }
 

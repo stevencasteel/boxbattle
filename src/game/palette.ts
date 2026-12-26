@@ -121,6 +121,11 @@ export const INSIDE = {
   /** Where you land, and come back to. Bare card, with the light falling in from a long way up. */
   bottom: dark("#17120f", "#2b221c", "#40332a", "#6d5847", "#5b2136", "#8b715a", "#6f7f9c"),
   corrugate: dark("#1d1512", "#3a2b23", "#54402f", "#8a6c50", "#66203b", "#a88460", "#7c6a62"),
+  /** Four caves on the way to him, out of the same card, in better light and worse. */
+  slats: dark("#1c1614", "#392d25", "#534334", "#8c7156", "#66203b", "#b08f68", "#786c68"),
+  crushed: dark("#1f1512", "#402c22", "#5c4230", "#8f6c4e", "#66203b", "#b28658", "#7f6860"),
+  flats: dark("#1b1513", "#382c26", "#504136", "#8b7259", "#66203b", "#b69a78", "#746c70"),
+  drift: dark("#181110", "#2f221e", "#46342a", "#7f6048", "#66203b", "#966f52", "#6f5e5c"),
   workbasket: dark("#0e1d27", "#1a3442", "#284c5e", "#4a7488", "#5b2136", "#6d99aa", "#b79c86"),
   board: dark("#0a1640", "#13307e", "#1e46a4", "#587ace", "#5b2140", "#5f8cea", "#cdd8f2"),
   spill: dark("#090a10", "#4c5365", "#363c4b", "#2a2e3c", "#7a1c2e", "#a3acbf", "#7d879d"),
