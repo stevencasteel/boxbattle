@@ -40,9 +40,11 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 
 The second half is being built on a branch, and none of it is published. [INSIDE.md](INSIDE.md) says what it is.
 
-- [ ] The six faces: rooms, and somebody at the end of each. Corrugate and PUNCH are done, and THE HAND and the way out. The rest are being made.
+- [ ] The six faces: rooms, and somebody at the end of each. The Workbasket, the Board and the Spill are done, with THE SHEARS, COMPASS and BLOT. Corrugate and PUNCH are being made again, better. The Post Room is being made.
 - [ ] The rooms of the Lid, with everything from the other five in them.
 - [ ] Two offcuts in every face.
+- [ ] Somebody who only mashes still beats COMPASS, though not quickly. One room of the Board can be done by bouncing on what is red.
+- [ ] The music inside has been measured and never heard.
 - [ ] A person has to play it. How hard it is has only been measured by bots.
 
 ## Steam, later
