@@ -15,6 +15,8 @@ export interface FarawayPlan {
   hops: number;
   /** How large he is, that far away. */
   size: number;
+  /** Half of him is behind the edge of whatever this is a hole in. */
+  within?: Box;
 }
 
 /** Seconds for a hop, and for having a look at what is next. */

@@ -39,7 +39,7 @@ export const bottom: RoomPlan = {
     const pile = progress.has("lid") ? [new Pile(g, { x: 560, y: friend.y + 20 })] : [];
     return [
       new Daylight(exits, "1", -30),
-      new Torn({ x: wall.x + 20, y: wall.y - 7.5 * CELL, w: 2 * CELL }),
+      new Torn({ x: wall.x + 20, y: wall.y - 7.5 * CELL, w: 2 * CELL, h: 8 * CELL }),
       new Net(g, { x: 180, y: friend.y + 20 }),
       ...pins,
       ...pile,

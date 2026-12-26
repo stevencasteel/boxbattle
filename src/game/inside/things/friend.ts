@@ -76,8 +76,8 @@ export class Friend implements Thing {
       yield* wait(0.45);
     }
     this.gaze = null;
-    if (g.inside.page.side === "front" && g.player.x < wall.x) g.speech.say("I only ever went round.", 2.6, 44, 300);
     yield* this.away();
+    if (g.inside.page.side === "front" && g.player.x < wall.x) g.speech.say("I only ever went round.", 2.6, 44, 300);
     // Through it, with nothing to show for it but a ripple.
     while (g.player.x < wall.x + 24) yield* this.tries();
     yield* wait(0.25);
@@ -90,6 +90,13 @@ export class Friend implements Thing {
   private *away(): Script {
     yield* wait(0.4);
     for (let i = 0; i < 3; i++) yield* this.hop(this.x - 84, 26);
+    // Whichever side of you that is, it should be plain that there are two of you.
+    for (let i = 0; i < 3; i++) {
+      const off = this.x - this.g.player.x;
+      if (Math.abs(off) >= 74 || Math.abs(this.g.player.y - this.y) > 90) break;
+      // Past you, if he would only be standing in the way of the wall.
+      yield* this.hop(this.g.player.x - 92, 30);
+    }
   }
 
   /** How many times he has had another go at it. */

@@ -54,21 +54,22 @@ export class Press implements Thing {
     const was = this.t;
     this.t += dt;
     const { t } = this;
-    const slide = plan.far / (plan.pace ?? 250);
-    const lands = LOOSE + FALLS;
-    this.shake = t < LOOSE ? 2.5 : t > lands + RESTS && t < lands + RESTS + slide ? 1.2 : 0;
+    const slide = Math.max(0.01, plan.far / (plan.pace ?? 250));
+    const falls = FALLS * Math.max(1, Math.sqrt(plan.drop / 240));
+    const lands = LOOSE + falls;
+    this.shake = t < LOOSE ? 2.5 : plan.far && t > lands + RESTS && t < lands + RESTS + slide ? 1.2 : 0;
     const [s] = this.leaves;
     if (was < lands && t >= lands) {
       g.fx.shake(12, 0, 1);
       audio.inside.land(plan.x - g.cam.x, 1);
       for (const k of [0, 1]) g.dust(plan.x + plan.w * k, plan.y + plan.h + plan.drop, 7);
     }
-    const down = Math.min(1, Math.max(0, (t - LOOSE) / FALLS)) ** 2;
+    const down = Math.min(1, Math.max(0, (t - LOOSE) / falls)) ** 2;
     let along = Math.min(1, Math.max(0, (t - lands - RESTS) / slide));
     // Setting off is the hard part.
     along = along < 0.1 ? along * along * 5 + along * 0.5 : along;
     carry(s, plan.x + plan.far * along, plan.y + plan.drop * down);
-    if (was < lands + RESTS + slide && t >= lands + RESTS + slide) {
+    if (plan.far && was < lands + RESTS + slide && t >= lands + RESTS + slide) {
       g.fx.shake(8, 1, 0);
       audio.inside.land(s.x - g.cam.x, 0.7);
     }

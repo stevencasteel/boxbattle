@@ -13,11 +13,14 @@ import type { Chase } from "@/game/inside/things/chase";
 import { STEP, type Faraway } from "@/game/inside/things/faraway";
 import type { Daylight } from "@/game/inside/things/daylight";
 import { OVER, type Flap } from "@/game/inside/things/flap";
+import type { Hollow } from "@/game/inside/things/hollow";
 import type { Parade } from "@/game/inside/things/parade";
 import type { Ripsaw } from "@/game/inside/things/ripsaw";
 import type { Torn } from "@/game/inside/things/torn";
 import { BLOOD, BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
-import { card } from "../card";
+import { front } from "@/art/world/facing";
+import { slab } from "@/game/world/ground";
+import { card, sheetTone } from "../card";
 import { cutline } from "../cutline";
 import { draws, type Look } from "./draws";
 
@@ -94,6 +97,12 @@ draws<Faraway>("faraway", (f, { ctx, th, time }) => {
   const { size, hops } = f.plan;
   const wide = STEP * size;
   ctx.save();
+  if (f.plan.within) {
+    const { x0, x1, y0, y1 } = f.plan.within;
+    ctx.beginPath();
+    ctx.rect(x0 + 20, y0, x1 - x0 - 40, y1 - y0);
+    ctx.clip();
+  }
   ctx.globalAlpha = 0.74;
   const body = mix(th.slab, th.haze, 0.45);
   for (let i = -1; i < hops + 2; i++) {
@@ -250,40 +259,120 @@ draws<Daylight>("daylight", ({ x, y, way, high }, { ctx, th, side }) => {
 });
 
 /** Nobody could get through it. But there is something to get through to. */
-draws<Torn>("torn", ({ at: { x, y, w } }, { ctx, th, here }) => {
+draws<Torn>("torn", ({ at: { x, y, w, h } }, { ctx, th, here }) => {
   if (!here) return;
+  // The same as every other wall that is only on one side, everywhere after this.
+  const own = sheetTone(th, "front");
+  ctx.beginPath();
+  cut(ctx, box(x, y, w, h), 1.4, 3);
+  ink(ctx, own, 0.46);
+  front(ctx, th, "flutes", { ...slab("wall", "here", true, x, y, w, h) }, y);
+  ctx.fillStyle = css(mix(own, BONE, 0.5), 0.8);
+  ctx.fillRect(x, y, 3, h);
+  ctx.fillRect(x + w - 3, y, 3, h);
   const rag = (out: number) => {
     ctx.beginPath();
     ctx.moveTo(x + w + 1, y - 1);
-    ctx.lineTo(x + 24 - out, y - 1);
-    const n = 13;
+    ctx.lineTo(x + 34 - out, y - 1);
+    const n = 9;
     for (let i = 0; i <= n; i++) {
       const u = i / n;
       // Card tears in steps: down a rib, and across to the next.
-      const step = (Math.floor(u * 4) + clamp((u * 4) % 1, 0.55, 1)) / 4;
-      const bite = (wander(i * 1.9 + 4) + (i % 2 ? 0.4 : -0.4)) * 9;
-      ctx.lineTo(x + 24 - out + u * (w - 24 + out) + bite * 0.5, y + 14 + step * 150 + bite + out * (0.8 + wander(i * 0.9) * 0.6));
+      const step = (Math.floor(u * 3) + clamp((u * 3) % 1, 0.55, 1)) / 3;
+      const bite = (wander(i * 1.9 + 4) + (i % 2 ? 0.4 : -0.4)) * 7;
+      ctx.lineTo(x + 34 - out + u * (w - 34 + out) + bite * 0.5, y + 8 + step * 66 + bite + out * (0.8 + wander(i * 0.9) * 0.6));
     }
     ctx.closePath();
   };
   // The top sheet of it came away farther than the rest did.
-  rag(20);
+  rag(13);
   ctx.fillStyle = css(mix(th.slab, BONE, 0.3));
   ctx.fill();
   rag(0);
-  ctx.fillStyle = css(mix(th.haze, BONE, 0.62));
+  ctx.fillStyle = css(mix(th.haze, BONE, 0.3));
   ctx.fill();
-  ctx.save();
-  ctx.clip();
-  halo(ctx, x + w, y + 40, 130, BONE, 0.9);
-  cutline(ctx, (c) => c.rect(x + 3, y - 9, w - 6, 400), th, mix(th.slab, [0, 0, 0], 0.4), 0.7);
-  ctx.restore();
-  // What it is lit by, on the far side, down as far as the floor.
+  // What it is lit by is on the far side of it, and you only see that round the edge.
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x + w, y, 400, 300);
+  ctx.rect(x + w, y, 400, h);
   ctx.clip();
-  for (const down of [30, 150, 270]) halo(ctx, x + w + 50, y + down, 210, mix(th.haze, BONE, 0.75), 0.62);
+  for (const down of [0.1, 0.5, 0.9]) halo(ctx, x + w, y + h * down, 120, mix(th.haze, BONE, 0.75), 0.7);
   ctx.restore();
-  halo(ctx, x + w * 0.6, y + 50, 150, mix(th.haze, BONE, 0.7), 0.4);
+  ctx.fillStyle = css(mix(th.haze, BONE, 0.7), 0.8);
+  ctx.fillRect(x + 6, y + h - 3, w - 6, 3);
+});
+
+/** All the way round, as something tears: in long slow bites, and none of the corners. `out` is how far beyond the hole. */
+function tear({ x, y, w, h }: Hollow, out: number, rag: number, seed: number): Path2D {
+  const it = new Path2D();
+  const n = Math.round((w + h) / 9);
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * TAU;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    // Squarer than a circle, and rounder than a square.
+    const [u, v] = [Math.sign(c) * Math.abs(c) ** 0.42, Math.sign(s) * Math.abs(s) ** 0.42];
+    const big = wander(seed + c * 3.1 + 40) * 24 + wander(seed * 2 + s * 5.3 + c * 2 + 90) * 18 - 32;
+    const o = big + out + (i % n ? wander(seed * 7 + i * 0.9) * rag : 0);
+    const [px, py] = [x + w / 2 + u * (w / 2 + o), y + h / 2 + v * (h / 2 + o)];
+    if (i) it.lineTo(px, py);
+    else it.moveTo(px, py);
+  }
+  it.closePath();
+  return it;
+}
+
+const torn = new WeakMap<Hollow, { hole: Path2D; bare: Path2D; edge: Path2D; all: Path2D }>();
+
+/** What you see of a hole is the edge of it: ribs, where the top sheet came away, and then the pale torn edge of that. */
+draws<Hollow>("hollow", (it, { ctx, th, side }) => {
+  let cuts = torn.get(it);
+  if (!cuts) {
+    const seed = (it.x * 0.013 + it.y * 0.007) % 50;
+    const all = new Path2D();
+    // As much of the card as there is a space for. Outside of that it is the room's own.
+    all.rect(it.x - 1, it.y - 1, it.w + 2, it.h + 13);
+    cuts = { hole: tear(it, 0, 5, seed), bare: tear(it, 17, 9, seed + 1), edge: tear(it, 24, 12, seed + 1), all };
+    torn.set(it, cuts);
+  }
+  const { x, y, w, h } = it;
+  const { back } = it.plan;
+  const slab = mix(th.slab, [0, 0, 0], back ? 0.42 : 0.2);
+  const rim = (inner: Path2D, outer: Path2D, fill: string) => {
+    const ring = new Path2D(outer);
+    ring.addPath(inner);
+    ctx.fillStyle = fill;
+    ctx.fill(ring, "evenodd");
+  };
+  ctx.save();
+  if (back) {
+    // It is a long way in, and lighter there.
+    ctx.fillStyle = css(mix(th.field, th.haze, side === "back" ? 0.28 : 0.5));
+    ctx.fill(cuts.hole);
+    ctx.save();
+    ctx.clip(cuts.hole);
+    halo(ctx, x + w * 0.6, y + h * 0.35, h * 0.9, mix(th.haze, BONE, 0.4), 0.55);
+    ctx.restore();
+  } else {
+    ctx.clip(cuts.all);
+    rim(cuts.edge, cuts.all, css(slab));
+  }
+  rim(cuts.bare, cuts.edge, css(mix(th.slab, th.haze, back ? 0.35 : 0.75)));
+  ctx.save();
+  const ring = new Path2D(cuts.bare);
+  ring.addPath(cuts.hole);
+  ctx.clip(ring, "evenodd");
+  ctx.fillStyle = css(mix(slab, INK, 0.45));
+  ctx.fillRect(x - 40, y - 40, w + 80, h + 80);
+  ctx.fillStyle = css(mix(slab, th.haze, 0.4));
+  for (let q = Math.floor(x / 15) * 15 - 45; q < x + w + 45; q += 15) ctx.fillRect(q, y - 40, 5, h + 80);
+  ctx.restore();
+  // Its shadow, on whatever is in there.
+  ctx.save();
+  ctx.clip(cuts.hole);
+  ctx.lineWidth = 13;
+  ctx.strokeStyle = "rgb(0 0 0 / 0.3)";
+  ctx.translate(4, 6);
+  ctx.stroke(cuts.hole);
+  ctx.restore();
+  ctx.restore();
 });
