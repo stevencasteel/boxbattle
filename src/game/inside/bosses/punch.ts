@@ -42,6 +42,9 @@ import { Plates, laneOf } from "./punch/plates";
 const [WEST, EAST] = [L + 94, R - 94];
 const within = (x: number): number => Math.max(WEST, Math.min(EAST, x));
 
+/** Seconds after you go through the page before he has any idea where you are. */
+const PUZZLED = 7;
+
 /**
  * PUNCH. He is hungry, and he eats the page: whatever you are standing on, on the side you are standing on, and he would like you to
  * stay where you are for it. All of the front of him is steel, and he doesn't notice anything that happens to it. Then for a moment
@@ -73,6 +76,9 @@ export class Punch extends Boss<PunchPose> {
   private aloft = 0;
   private seat = 0;
   private bucking = false;
+  /** Which side of the page he last saw you on, and seconds since you went through it. He is not clever: he takes a while to work that out. */
+  private seen: Side = "front";
+  private since = 99;
 
   /** Where he is, if it is only on one side. */
   private get side(): Side {
@@ -139,7 +145,7 @@ export class Punch extends Boss<PunchPose> {
     [this.x, this.y] = [740, STANDS];
     Object.assign(this.pose, { side: "front", jaw: 0, foot: 0, drill: 0, buck: 0, fed: 0, face: -1, open: 1 });
     this.stop();
-    Object.assign(this, { menu: [], course: -1, last: "", aloft: 0, seat: 0, took: ENOUGH - 1 });
+    Object.assign(this, { menu: [], course: -1, last: "", aloft: 0, seat: 0, since: 99, took: ENOUGH - 1 });
   }
 
   /** Whatever that was, it is over. */
@@ -617,7 +623,12 @@ export class Punch extends Boss<PunchPose> {
     this.caught = true;
     const { foot } = this.shape;
     const tail = foot > 1;
+    let heard = 0;
     for (let t = 0; t < s && this.took < ENOUGH; t += DT * this.tempo) {
+      // He has lost sight of anybody who went through. Somebody who only walks up behind him he can hear.
+      const behind = (this.x - this.g.player.x) * this.pose.face;
+      heard = this.since > PUZZLED && behind > 0 && behind < 190 ? heard + DT : 0;
+      if (heard > 0.22) break;
       // Pulling; and having a rest; and pulling.
       const heave = Math.max(0, Math.sin(t * 6.5));
       this.pose.open = 0.55 + 0.45 * heave;
@@ -634,6 +645,7 @@ export class Punch extends Boss<PunchPose> {
     this.pull({ ...UPRIGHT, jaw: 0.4 }, 12);
     if (this.pose.side === "both") this.pose.side = this.g.inside.page.side;
     const x = within(this.x - this.pose.face * (tail ? 10 : 40));
+    if (heard) this.pose.face *= -1;
     yield* leap(this, x, STANDS, 0.3, 54);
     this.thud(0.4);
     // And that was very nice.
@@ -674,6 +686,9 @@ export class Punch extends Boss<PunchPose> {
     if (!this.bucking) pose.buck = Math.max(0, pose.buck - dt * 5);
     this.plates.update(dt);
     const { player: p } = g;
+    const { side } = this.g.inside.page;
+    this.since = side === this.seen ? this.since + dt : 0;
+    this.seen = side;
     this.aloft = p.ground ? Math.max(0, this.aloft - 6 * dt) : this.aloft + dt;
     if (p.ground) this.seat = 0;
     if (!this.live || this.reeling) return;
