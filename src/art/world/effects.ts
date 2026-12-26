@@ -3,7 +3,7 @@ import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, lerp } from "@/engine/math";
 import { hash } from "@/engine/noise";
 import type { Game } from "@/game/game";
-import { BONE, css, mix } from "@/game/palette";
+import { BONE, css, mix, type RGB } from "@/game/palette";
 
 /** What flies about when something is hit: rings, shards, streaks, and the notes on their way to where they go. */
 
@@ -56,6 +56,8 @@ export function rings(ctx: Ctx, g: Game, wide: boolean): void {
 export function effects(ctx: Ctx, g: Game): void {
   const { fx } = g;
   rings(ctx, g, false);
+  // There may be hundreds, but they come out of things in handfuls, and a handful is all one colour.
+  let last: RGB | null = null;
   for (const s of fx.shards) {
     // The splinters of you, when you come apart, are drawn as what they are: see characters/torn.ts.
     if (g.player.dead && s.color === g.backdrop.theme.player) continue;
@@ -64,7 +66,7 @@ export function effects(ctx: Ctx, g: Game): void {
     const n = Math.sin(s.a);
     const l = (s.len / 2) * t;
     const w = (s.wide / 2) * t;
-    ctx.fillStyle = css(s.color);
+    if (s.color !== last) ctx.fillStyle = css((last = s.color));
     ctx.beginPath();
     ctx.moveTo(s.x + c * l, s.y + n * l);
     ctx.lineTo(s.x - c * l - n * w, s.y - n * l + c * w);

@@ -13,6 +13,7 @@ import { insideHud } from "@/art/inside/hud";
 import { backWith, stage } from "@/art/inside/stage";
 import { table } from "@/art/inside/table";
 import { core } from "@/art/king/core";
+import { partsAhead } from "@/art/king/ahead";
 import { king } from "@/art/king/king";
 import { shield } from "@/art/king/shield";
 import { changes, dimmed } from "@/art/king/transformation";
@@ -26,26 +27,33 @@ import type { Ctx } from "@/art/paper/pen";
 import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
 import type { Viewpoint } from "@/art/scenery/parallax";
-import { fitPrints, printAhead } from "@/art/scenery/prints";
+import { fitPrints, printAhead, printed } from "@/art/scenery/prints";
 import { bells } from "@/art/world/bells/bells";
 import { effects, lights, rings, streaks } from "@/art/world/effects";
 import { hazards } from "@/art/world/hazards/hazards";
 import { slabs, trail } from "@/art/world/ledges";
 import { saws } from "@/art/world/saws";
 import { spikes, thorns } from "@/art/world/thorns";
+import { stillsFrom } from "@/art/world/still";
 import type { View } from "@/art/world/view";
 import { pipesOfWar, thread, warnings, whirl, wound } from "@/art/world/warnings";
 import { lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { INK, RED, css, mix, type Theme } from "@/game/palette";
-import { SIZE } from "@/game/tuning";
+import { L, R, SIZE, T } from "@/game/tuning";
+
+/** How far under the edge of the board anything is painted: more than the knife wanders. */
+const UNDER = 6;
 
 export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx } = g;
   const { theme } = g.backdrop;
   fitPrints(scale, theme);
   lookAhead(g);
+  const before = printed;
   printAhead(g);
+  // Never two things printed in one frame.
+  if (printed === before) partsAhead(g);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = 1;
   const [sx, sy] = [fx.shakeX, fx.shakeY].map((v) => Math.round(v * scale) / scale);
@@ -54,7 +62,15 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const cx = lerp(g.cam.px, g.cam.x, alpha);
   const cy = lerp(g.cam.py, g.cam.y, alpha);
   const from = viewpoint(g, cx, cy, sx, sy);
-  // Nothing is clipped to the window. The wall goes on last, over whatever sticks out.
+  stillsFrom(scale, sx - cx, sy - cy);
+  // The board goes on last, over whatever sticks out. There is no use in painting what will be under it, and a square of
+  // whole pixels costs nothing to keep to.
+  ctx.save();
+  ctx.beginPath();
+  const [left, top, right] = [L - UNDER, T - UNDER, R + UNDER].map((v) => Math.round(v * scale) / scale);
+  ctx.rect(left, top, right - left, SIZE * 2);
+  // A room that is about to be folded up is copied off here, all of it.
+  if (!g.inside.stack.table) ctx.clip();
   through(ctx, g, (th) => behind(ctx, g, th, from));
   // The flash is behind everyone: the world whites out and the figures stay sharp against it.
   if (fx.flash > 0) {
@@ -126,6 +142,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   motes(ctx, g, from, true);
   if (g.speech.word && !under) word(ctx, g);
   if (g.falls.shutter > 0) shutters(ctx, g);
+  ctx.restore();
   windowFrame(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
@@ -148,6 +165,7 @@ function within(ctx: Ctx, g: Game, scale: number, alpha: number, cx: number, cy:
   if (dealing) table(ctx, g, dealing, scale);
   else if (g.speech.word) word(ctx, g);
   if (g.falls.shutter > 0) shutters(ctx, g);
+  ctx.restore();
   windowFrame(ctx, g, scale);
   if (!dealing) insideHud(ctx, g);
 }

@@ -63,6 +63,13 @@ function print(th: Theme): NonNullable<typeof printed> {
   return { th, round, beam };
 }
 
+/** Print it before it is wanted. False if it has been. */
+export function lampAhead(th: Theme): boolean {
+  if (printed?.th === th || isDay(th)) return false;
+  printed = print(th);
+  return true;
+}
+
 /** The lamp, found on (x, y) in the window: the beam it is at the end of, and the two rounds of it. */
 export function lampOn(ctx: Ctx, th: Theme, x: number, y: number, size: number, alpha: number): void {
   if (printed?.th !== th) printed = print(th);

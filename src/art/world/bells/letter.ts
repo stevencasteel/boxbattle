@@ -1,5 +1,5 @@
 import { sleeper } from "@/art/king/core";
-import { ink, inkOver } from "@/art/paper/ink";
+import { ink, inkPattern } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
 import type { Game } from "@/game/game";
 import { INK, RED, css, mix } from "@/game/palette";
@@ -42,13 +42,15 @@ export function letter(ctx: Ctx, g: Game, b: Bell): void {
   ctx.fillStyle = css(color);
   ctx.fill("evenodd");
   // Pulled off a wooden block that has seen a lot of use.
-  ctx.save();
-  ctx.clip("evenodd");
-  ctx.beginPath();
-  ctx.rect(-b.w, -b.h, b.w * 2, b.h * 2);
-  inkOver(ctx, "bare", 0.3);
-  inkOver(ctx, "gleam", 0.12);
-  ctx.restore();
+  for (const [kind, much] of [
+    ["bare", 0.3],
+    ["gleam", 0.12],
+  ] as const) {
+    ctx.globalAlpha = much;
+    ctx.fillStyle = inkPattern(ctx, kind);
+    ctx.fill("evenodd");
+  }
+  ctx.globalAlpha = 1;
   if (b.letter === "O" && b.w > 100 && !b.falling) inmate(ctx, g, b);
   ctx.restore();
 }

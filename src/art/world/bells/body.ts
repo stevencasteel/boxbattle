@@ -1,9 +1,11 @@
 import { emblem } from "@/art/paper/emblem";
 import { ink } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
+import { disc, newCanvas, type Ctx } from "@/art/paper/pen";
 import { isDay } from "@/art/scenery/tones";
 import type { Game } from "@/game/game";
-import { BONE, INK, css, mix, type RGB } from "@/game/palette";
+import { asNumber, pixelsToAUnit } from "@/art/world/still";
+import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
+import type { Shape } from "@/game/world/wards";
 import type { Bell } from "@/game/world/bells/bell";
 
 /** The bell itself: card, clapper, lip and crown. */
@@ -30,7 +32,44 @@ export interface Coat {
   ebb: number;
 }
 
-export function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, full, ebb }: Coat): void {
+/** A bell that is only hanging there, printed: all of it but its shadow and its clapper. */
+interface Print {
+  th: Theme;
+  shape: Shape;
+  scale: number;
+  k: number;
+  color: number;
+  mark: number;
+  rim: number;
+  img: HTMLCanvasElement;
+}
+/** One for each way a bell can be waiting. The one that was made first goes when there are too many. */
+const prints: Print[] = [];
+const MANY = 14;
+/** How far it goes from its middle each way, and how many times finer than it is seen, because it is never hanging quite straight. */
+const [ACROSS, UP, DOWN] = [28, 36, 26];
+const FINER = 2;
+
+/** The same as last time, unless something is happening to it. */
+function printed(g: Game, k: number, coat: Coat, scale: number): HTMLCanvasElement {
+  const { theme: th } = g.backdrop;
+  const { shape } = g.melody.ward;
+  const [color, mark, rim] = [asNumber(coat.color), coat.mark ? asNumber(coat.mark) : -1, coat.rim ? asNumber(coat.rim) : -1];
+  for (const p of prints)
+    if (p.color === color && p.mark === mark && p.rim === rim && p.k === k && p.shape === shape && p.th === th && p.scale === scale)
+      return p.img;
+  const fine = scale * FINER;
+  const [img, q] = newCanvas(ACROSS * 2 * k * fine, (UP + DOWN) * k * fine);
+  q.scale(fine, fine);
+  q.translate(ACROSS * k, UP * k);
+  front(q, g, k, coat);
+  prints.push({ th, shape, scale, k, color, mark, rim, img });
+  if (prints.length > MANY) prints.shift();
+  return img;
+}
+
+export function body(ctx: Ctx, g: Game, b: Bell, k: number, coat: Coat): void {
+  const { color, full, ebb } = coat;
   const { theme: th } = g.backdrop;
   const day = isDay(th);
   const low = day ? BONE : INK;
@@ -53,6 +92,16 @@ export function body(ctx: Ctx, g: Game, b: Bell, k: number, { color, mark, rim, 
   disc(ctx, 0, 37 * k, 6.4 * k);
   ink(ctx, mix(color, low, 0.24), 0.3);
   ctx.restore();
+  // While it is ringing or filling it is different every frame.
+  if (full < 1 || ebb > 0 || b.ring > 0) front(ctx, g, k, coat);
+  else ctx.drawImage(printed(g, k, coat, pixelsToAUnit()), -ACROSS * k, -UP * k, ACROSS * 2 * k, (UP + DOWN) * k);
+}
+
+/** The card of it, whatever is cut into that, and what it hangs by. */
+function front(ctx: Ctx, g: Game, k: number, { color, mark, rim, full, ebb }: Coat): void {
+  const { theme: th } = g.backdrop;
+  const day = isDay(th);
+  const low = day ? BONE : INK;
   dome(ctx, k);
   if (full < 1) {
     // Spent. It fills again from the bottom.

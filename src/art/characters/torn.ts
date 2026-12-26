@@ -129,6 +129,13 @@ function print(th: Theme): NonNullable<typeof printed> {
   return { th, hole, halves, edge };
 }
 
+/** Print you in pieces before you are. False if you have been. */
+export function tornAhead(th: Theme): boolean {
+  if (printed?.th === th) return false;
+  printed = print(th);
+  return true;
+}
+
 /** The room goes darker, and in a fight the lamp that finds him when he is open has found where you were. Behind everybody. */
 export function hush(ctx: Ctx, g: Game): void {
   const t = apart(g);

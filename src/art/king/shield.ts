@@ -2,13 +2,14 @@
 
 import { LIGHT } from "@/art/paper/fold";
 import { halo } from "@/art/paper/halo";
-import { plate, type PlateState } from "./plate";
+import { plate, type PlateShape, type PlateState } from "./plate";
 import type { Ctx } from "@/art/paper/pen";
 import { TAU, clamp, easeOut, lerp } from "@/engine/math";
 import type { Game } from "@/game/game";
-import { BONE, INK, RED, css, mix } from "@/game/palette";
+import { BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
 import type { Plate } from "@/game/king/plate";
 import { RIM } from "@/game/king/shield";
+import type { Ward } from "@/game/world/wards";
 
 /** How much of a circle the biggest plate covers, either side of its middle. */
 const WIDEST = 0.82;
@@ -25,9 +26,20 @@ interface Ring {
   x: number;
   y: number;
   far: number;
-  /** Half of what each plate covers, and the size of the shape on it. */
-  half: number;
-  size: number;
+  /** What the plates of it are like, all but which of them it is. */
+  shape: Omit<PlateShape, "i">;
+}
+
+/** One shield, for somebody `r` from his middle to his edge. The same numbers every time, because that is how the plates are found again. */
+export function shapeOf(ward: Ward, r: number, th: Theme): Ring["shape"] {
+  const step = TAU / ward.n;
+  return {
+    ward,
+    far: Math.round(r * RIM),
+    half: Math.min(step * 0.41, WIDEST),
+    size: Math.min(ward.n === 1 ? 52 : 40, r * RIM * step * 0.62),
+    dark: mix(th.field, th.wall, 0.6),
+  };
 }
 
 /**
@@ -40,15 +52,13 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
   const n = plates.length;
   if (!n) return;
   const [x, y] = [lerp(k.px, k.x, alpha), lerp(k.py, k.y, alpha)];
-  const step = TAU / n;
   const far = k.r * (g.shield.exposed ? RIM : lerp(3.4, RIM, easeOut(s)) * (1 + Math.sin(g.time * 2.2) * 0.012));
   const ring: Ring = {
     g,
     x,
     y,
     far,
-    half: Math.min(step * 0.41, WIDEST),
-    size: Math.min(n === 1 ? 52 : 40, far * step * 0.62),
+    shape: shapeOf(g.melody.ward, k.r, g.backdrop.theme),
   };
   ctx.save();
   ctx.lineCap = "butt";
@@ -68,7 +78,7 @@ export function shield(ctx: Ctx, g: Game, alpha: number): void {
 }
 
 /** Where one was. */
-function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
+function gap(ctx: Ctx, { g, x, y, far, shape: { half } }: Ring, i: number): void {
   const a = g.shield.angle(i);
   ctx.strokeStyle = css(g.melody.ward.hue, g.shield.exposed ? 0.42 : 0.24);
   ctx.lineWidth = 2;
@@ -80,17 +90,11 @@ function gap(ctx: Ctx, { g, x, y, far, half }: Ring, i: number): void {
 }
 
 /** Plate `i`, its middle at (0, 0) and its outside upwards. `dim` is how dark it is, and `k` its size. */
-function piece(ctx: Ctx, { g, half, size }: Ring, i: number, look: Partial<PlateState>, dim: number, k = 1): void {
-  const { theme: th } = g.backdrop;
-  const { ward } = g.melody;
+function piece(ctx: Ctx, { g, shape }: Ring, i: number, look: Partial<PlateState>, dim: number, k = 1): void {
   ctx.save();
   ctx.scale(k, k);
   if (dim) ctx.globalAlpha *= 1 - dim;
-  plate(
-    ctx,
-    { ward, i, far: Math.round(g.king.r * RIM), half, size, dark: mix(th.field, th.wall, 0.6) },
-    { pale: 0, leap: 0, broken: 0, time: g.time, ...look }
-  );
+  plate(ctx, { ...shape, i }, { pale: 0, leap: 0, broken: 0, time: g.time, ...look });
   ctx.restore();
 }
 
@@ -145,7 +149,7 @@ function lying(ctx: Ctx, ring: Ring, p: Plate, i: number): void {
   ctx.save();
   // Lying on its back it rests on its middle, and on its face, on its ends.
   const up = Math.cos(p.a);
-  const sag = (1 - p.creep) * (up > 0 ? ring.far * (1 - Math.cos(ring.half)) * up : -0.45 * ring.size * up);
+  const sag = (1 - p.creep) * (up > 0 ? ring.far * (1 - Math.cos(ring.shape.half)) * up : -0.45 * ring.shape.size * up);
   ctx.translate(x + shiver * 1.6, y - sag - Math.abs(shiver) * 3);
   ctx.rotate(p.a + turn * p.creep ** 2 + shiver * 0.06);
   if (p.rattle) halo(ctx, 0, 0, 90, g.melody.ward.hue, 0.3);

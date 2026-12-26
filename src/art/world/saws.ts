@@ -75,21 +75,16 @@ function saw(ctx: Ctx, th: Theme, w: Saw, x: number, y: number): void {
   ink(ctx, mix(RED, BONE, clamp(w.kick * 3 - 2.2)), 0.42);
   ctx.restore();
   // The light stays where it is while it turns.
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(0, 0, r - 11, 0, TAU);
-  ctx.clip();
   ctx.fillStyle = css(mix(RED, BONE, 0.4), 0.42);
   ctx.beginPath();
-  ctx.arc(0, 0, r, -2.9, -1.7);
+  ctx.arc(0, 0, r - 11, -2.9, -1.7);
   ctx.lineTo(0, 0);
   ctx.fill();
   ctx.fillStyle = css(BLOOD, 0.45);
   ctx.beginPath();
-  ctx.arc(0, 0, r, 0.1, 1.5);
+  ctx.arc(0, 0, r - 11, 0.1, 1.5);
   ctx.lineTo(0, 0);
   ctx.fill();
-  ctx.restore();
   disc(ctx, 0, 0, w.r * 0.54);
   ink(ctx, BLOOD, 0.4);
   ctx.rotate(w.a);
