@@ -17,6 +17,9 @@ export interface FloodPlan extends Hollow {
   spout: number;
 }
 
+/** Units a second, when it is you that is waiting for it. */
+const HURRY = 620;
+
 /** So much ink that it is on both sides at once. It waits for you, and once you are on it, it is going up. */
 export class Flood extends Ink {
   private y: number;
@@ -56,14 +59,16 @@ export class Flood extends Ink {
     if (!riding && p.ground) this.off = true;
     const rise = plan.rises[this.n];
     if (!rise) return;
+    // If you have got there without it, it hurries.
+    const late = this.where() > this.n;
     if (!this.going) {
-      if (!riding || !this.off) return;
+      if (!late && (!riding || !this.off)) return;
       this.going = true;
     }
     const [from, { to, slow, fast }] = [this.foot(this.n), rise];
     const u = (from - this.y) / (from - to);
     // It takes a moment to get hold of you.
-    const v = (slow + (fast - slow) * u) * Math.min(1, 0.3 + (from - this.y) / 40);
+    const v = late && !riding ? HURRY : (slow + (fast - slow) * u) * Math.min(1, 0.3 + (from - this.y) / 40);
     this.y = Math.max(to, this.y - v * dt);
     this.stand(this.y, this.y);
     this.heard -= dt;
@@ -73,7 +78,8 @@ export class Flood extends Ink {
     }
     if (this.y > to) return;
     this.n++;
-    this.going = this.off = false;
+    this.going = false;
+    this.off = !riding;
     if (this.n < plan.rises.length || !riding) return;
     this.splash(p.x, this.y, 1);
     audio.inside.land(p.x - g.cam.x, 0.6);
@@ -81,11 +87,17 @@ export class Flood extends Ink {
     p.fling(0, -plan.spout);
   }
 
+  /** Which stretch of it you would have to do, from where you were last put back to. */
+  private where(): number {
+    const { y } = this.g.inside.home;
+    let n = 0;
+    while (n < this.plan.rises.length && this.foot(n + 1) > y) n++;
+    return n;
+  }
+
   /** Back to the foot of whichever stretch it is that you have to do again. */
   rewind(): void {
-    const { y } = this.g.inside.home;
-    this.n = 0;
-    while (this.n < this.plan.rises.length && this.foot(this.n + 1) > y) this.n++;
+    this.n = this.where();
     this.going = false;
     this.off = true;
     this.y = this.foot(this.n);

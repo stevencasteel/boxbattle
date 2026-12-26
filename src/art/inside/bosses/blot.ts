@@ -8,7 +8,7 @@
 import { ROUND, outwards, running, type Print } from "./blotShapes";
 import { CREAM } from "./materials";
 import { NOWHERE, clockwise, rimOf, type Rim } from "./outline";
-import { card, loose, puppetOutline, type Piece } from "./puppet";
+import { card, loose, puppetOutline, stand, together, type Piece } from "./puppet";
 import { stillPuppet } from "./still";
 import { streak } from "./trim";
 import { fillPoints, tracePoints } from "@/art/king/cutting";
@@ -429,5 +429,14 @@ export function blots(p: BlotsPose): BlotPose[] {
 /** Only where it would be cut out, for when it is on the other side of the page. */
 export function blotOutline(ctx: Ctx, p: BlotPose, th: Theme): void {
   const still = { ...p, face: 1 };
-  puppetOutline(ctx, still, th, pieces(still, 0));
+  const all = pieces(still, 0);
+  // It is ink, so a little of it has come through; and it matters more than anything else where this one is.
+  if (p.gone < 0.5) {
+    ctx.save();
+    stand(ctx, still);
+    ctx.fillStyle = css(THICK, 0.3);
+    ctx.fill(together(all));
+    ctx.restore();
+  }
+  puppetOutline(ctx, still, th, all);
 }

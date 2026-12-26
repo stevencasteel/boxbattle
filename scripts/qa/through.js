@@ -179,7 +179,13 @@
             }
             if (d < farthest) [farthest, at] = [d, [Math.round(p.x), Math.round(p.y), page.side]];
             if (d >= 1e8) continue;
-            const score = -d * CELL + (p.hasDouble ? 40 : 0) + (p.dash.ready ? 34 : 0) - (p.ground ? 0 : Math.max(0, p.vy) * 0.05) - safe - 0.7 * left();
+            const score =
+              -d * CELL +
+              (p.hasDouble ? 40 : 0) +
+              (p.dash.ready ? 34 : 0) -
+              (p.ground ? 0 : Math.max(0, p.vy) * 0.05) -
+              safe -
+              0.7 * left();
             const key = [
               Math.round(p.x / 30),
               Math.round(p.y / 30),
