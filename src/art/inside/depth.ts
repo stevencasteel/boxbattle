@@ -1,5 +1,5 @@
 import type { Ctx } from "@/art/paper/pen";
-import { inkPattern } from "@/art/paper/ink";
+import { ink } from "@/art/paper/ink";
 import { PLACES } from "@/art/scenery/places";
 import { isDay } from "@/art/scenery/tones";
 import { seen, type View } from "@/art/world/view";
@@ -23,15 +23,24 @@ const STEPS = [0.27, 0.24, 0.16] as const;
 /** The same, for the ground under everything. */
 const UNDER = [0.42, 0.36, 0] as const;
 
-/** One edge, all the way round, with the box that it is in; and what is marked along it, a little farther in. */
-interface Edge {
+interface Box {
   x: number;
   y: number;
   w: number;
   h: number;
+}
+/** A length of an edge, and what is marked along it, a little farther in. */
+interface Run extends Box {
   line: Path2D;
   marks: Path2D;
 }
+/** One edge, all the way round, with the box that it is in; and the same in lengths, because it can be as tall as the room. */
+interface Edge extends Box {
+  line: Path2D;
+  runs: Run[];
+}
+/** How many bodies there are to a length. */
+const RUN = 8;
 /** One layer: all of it, for filling in, and every edge that it has. */
 interface Layer {
   all: Path2D;
@@ -83,7 +92,7 @@ function floors(map: readonly string[]): number[][] {
 /** How the edge of a layer has come away, for each thing it can be: how far out from where it would be, this far along the room. */
 const TORN: Record<Faced, (q: number) => number> = {
   card: (q) => wander(q / 34) * 5 + wander(q / 9) * 2,
-  flutes: (q) => wander(q / 60) * 7 + Math.sin((q / 20) * TAU) * 2.6,
+  flutes: (q) => wander(q / 60) * 7 + wander(q / 17) * 2,
   cloth: (q) => wander(q / 90) * 6,
   graph: (q) => wander(q / 200) * 1.6,
   wet: (q) => Math.sin((q / 240) * TAU) * 7 + wander(q / 26) * 6,
@@ -136,11 +145,13 @@ function layer(far: readonly number[][], from: number, kind: Faced, low: readonl
 }
 
 function edge(round: readonly (readonly [number, number, number, number])[], kind: Faced): Edge {
-  const [line, marks] = [new Path2D(), new Path2D()];
+  const line = new Path2D();
+  const runs: Run[] = [];
   const torn = TORN[kind];
-  const [xs, ys] = [round.map((s) => s[0] * CELL), round.map((s) => s[1] * CELL)];
-  const fine = kind === "flutes" ? 8 : 4;
-  for (const [i0, j0, i1, j1] of round) {
+  const fine = 4;
+  for (const [n, [i0, j0, i1, j1]] of round.entries()) {
+    if (n % RUN === 0) runs.push({ ...boxOf(round.slice(n, n + RUN)), line: new Path2D(), marks: new Path2D() });
+    const { line: length, marks } = runs[runs.length - 1];
     const [dx, dy] = [i1 - i0, j1 - j0];
     /** Along it, and in from it. Which is the same for both of the pieces that meet at a corner. */
     const at = (u: number, inward: number): [number, number] => {
@@ -149,24 +160,44 @@ function edge(round: readonly (readonly [number, number, number, number])[], kin
       return [x + ex - dy * inward, y + ey + dx * inward];
     };
     for (let k = 0; k < fine; k++) line.lineTo(...at(k / fine, 0));
+    for (let k = n % RUN ? 1 : 0; k <= fine; k++) length.lineTo(...at(k / fine, 0));
     const run = (u0: number, u1: number, inward: number) => {
       marks.moveTo(...at(u0, inward));
       marks.lineTo(...at(u1, inward));
     };
     if (kind === "cloth") for (const u of [0.05, 0.55]) run(u, u + 0.3, 10);
     else if (kind === "graph") for (let k = 0; k < 5; k++) line2(marks, at(k / 5, 0), at(k / 5, k ? 6 : 12));
-    else if (kind === "flutes") for (let k = 0; k < 4; k++) line2(marks, at((k + 0.5) / 4, 2), at((k + 0.5) / 4, 13));
     else if (kind === "wet") for (let k = 0; k < fine; k++) run(k / fine, (k + 1) / fine, 9);
     else if (kind === "manila") for (const inward of [6, 12]) run(0, 1, inward);
   }
   line.closePath();
+  return { ...boxOf(round), line, runs };
+}
+
+function boxOf(round: readonly (readonly [number, number, number, number])[]): Box {
+  const [xs, ys] = [round.flatMap((s) => [s[0] * CELL, s[2] * CELL]), round.flatMap((s) => [s[1] * CELL, s[3] * CELL])];
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, line, marks };
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
 function line2(p: Path2D, a: readonly [number, number], b: readonly [number, number]): void {
   p.moveTo(...a);
   p.lineTo(...b);
+}
+
+/** The flat of a sheet of it, printed once and then used all over: it is most of the window, and that is a lot to print twice. */
+const sheets = new WeakMap<Theme, CanvasPattern>();
+function sheet(ctx: Ctx, th: Theme): CanvasPattern {
+  let it = sheets.get(th);
+  if (!it) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const q = c.getContext("2d")!;
+    q.rect(0, 0, 512, 512);
+    ink(q, mix(th.slab, th.wall, 0.5), 0.4);
+    sheets.set(th, (it = ctx.createPattern(c, "repeat")!));
+  }
+  return it;
 }
 
 export function deepen(ctx: Ctx, th: Theme, room: Room, v: View): void {
@@ -185,19 +216,12 @@ export function deepen(ctx: Ctx, th: Theme, room: Room, v: View): void {
   ctx.save();
   ctx.lineJoin = "round";
   if (it.flat) {
-    ctx.fillStyle = css(mix(th.slab, th.wall, 0.5));
+    ctx.fillStyle = sheet(ctx, th);
     ctx.fill(it.flat, "evenodd");
-    ctx.fillStyle = inkPattern(ctx, "worn");
-    ctx.globalAlpha = 0.4;
-    ctx.fill(it.flat, "evenodd");
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = css(pale, 0.3);
-    ctx.lineWidth = 2.4;
-    ctx.stroke(it.flat);
   }
   for (const [i, { all, low, edges }] of it.layers.entries()) {
-    const shown = edges.filter((e) => seen(v, e.x - 20, e.y - 20, e.w + 40, e.h + 40));
-    if (!shown.length) continue;
+    const near = (e: Box) => seen(v, e.x - 20, e.y - 20, e.w + 40, e.h + 40);
+    const shown = edges.filter(near).flatMap((e) => e.runs.filter(near));
     ctx.fillStyle = `rgb(0 0 0 / ${STEPS[i] * (day ? 0.5 : 1)})`;
     ctx.fill(all, "evenodd");
     ctx.fillStyle = `rgb(0 0 0 / ${UNDER[i] * (day ? 0.5 : 1)})`;
