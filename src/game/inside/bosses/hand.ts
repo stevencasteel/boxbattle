@@ -26,7 +26,7 @@ export class Hand extends Boss<HandsPose> {
   readonly id = "hand";
   readonly name = "THE HAND";
   readonly bars = 4;
-  readonly each = 18;
+  readonly each = 15;
   private one = new Glove(1, 500, -400);
   private two = new Glove(-1, 500, -400);
   private fold = new Fold();
@@ -100,7 +100,7 @@ export class Hand extends Boss<HandsPose> {
   // --- what it does -------------------------------------------------------------------------------------------------
 
   /** Flat down on you, on your side. */
-  private *slap(h = this.one, dwell = 1.15): Script {
+  private *slap(h = this.one, dwell = 1.4): Script {
     const { player: p, inside } = this.g;
     const x = () => Math.max(150, Math.min(850, p.x));
     h.on(inside.page.side);
@@ -189,8 +189,11 @@ export class Hand extends Boss<HandsPose> {
     // Tired, for somebody with no arms.
     h.liftTo = 0;
     h.grip = "limp";
-    yield* h.to(500 + end * 60, 470, DOWN, 0.35);
-    yield* this.rest(1);
+    yield* h.to(500 + end * 60, LOW, DOWN, 0.4);
+    yield* this.rest(1.9);
+    h.grip = "open";
+    h.liftTo = 0.5;
+    yield* h.to(h.home.x, h.home.y, DOWN, 0.4 / this.tempo);
   }
 
   private *sweep(h: Glove, way: number, side: Side, s: number): Script {
@@ -323,7 +326,7 @@ export class Hand extends Boss<HandsPose> {
     this.g.fx.shake(14, way, 0);
     this.g.wind.push(500, 560, way * 1100, -200, 400);
     audio.inside.land(500, 1);
-    yield* this.rest(1.35);
+    yield* this.rest(1.6);
     yield* over(0.5 / this.tempo, (u) => held(1 - smooth(u)));
     fold.u = 0;
     h.grip = "open";
@@ -382,7 +385,7 @@ export class Hand extends Boss<HandsPose> {
       audio.inside.land(500, 1);
       yield* wait(0.05);
       one.sharp = two.sharp = false;
-      yield* this.rest(i ? 1.25 : 0.4);
+      yield* this.rest(i ? 1.6 : 0.4);
       if (!i) {
         one.liftTo = two.liftTo = 1;
         yield* together(one.to(-120, y, QUARTER, 0.35), two.to(1120, y, -QUARTER, 0.35));
@@ -395,7 +398,7 @@ export class Hand extends Boss<HandsPose> {
   private *both(): Script {
     yield* this.slap(this.two, 0.1);
     yield* this.slap(this.one, 0.1);
-    yield* this.slap(this.two, 1);
+    yield* this.slap(this.two, 1.5);
   }
 
   private *apart(): Script {
