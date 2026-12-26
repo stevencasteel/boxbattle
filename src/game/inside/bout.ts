@@ -1,0 +1,118 @@
+import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import type { Game } from "@/game/game";
+import { MERCY_FLOOR, MERCY_STEP, BOUT } from "@/game/tuning";
+import type { Boss } from "./bosses/boss";
+import type { Inside } from "./inside";
+
+/** A fight inside the box: how it begins, what a blow does, how it is begun again, and how it ends. */
+export class Bout {
+  boss: Boss | null = null;
+  /** How many times you have fallen in this one. */
+  falls = 0;
+  /** What there is to do once it is won, if it isn't one of the ordinary ones. */
+  then: (() => void) | null = null;
+
+  constructor(
+    private readonly g: Game,
+    private readonly inside: Inside
+  ) {}
+
+  clear(): void {
+    this.boss = this.then = null;
+    this.falls = 0;
+  }
+
+  /** They come in, and are announced. Not the second time. */
+  begin(boss: Boss): Script {
+    this.boss = boss;
+    this.falls = 0;
+    boss.begin(1);
+    const coming = boss.enter();
+    // As far as being out of sight.
+    coming.next();
+    return this.opening(boss, coming);
+  }
+
+  private *opening(boss: Boss, coming: Script): Script {
+    const { g } = this;
+    yield* wait(0.5);
+    yield* coming;
+    g.speech.say(boss.name, 2, 118, 200, true);
+    yield* wait(1.1);
+    this.engage();
+  }
+
+  private engage(): void {
+    const { g, boss } = this;
+    g.player.invuln = Math.max(g.player.invuln, BOUT.grace);
+    boss!.wake();
+    audio.band.enter(this.inside.room!.plan.mood);
+    g.go("bout");
+  }
+
+  /** Hit them this hard, from that way. */
+  wound(n: number, ox: number, oy: number): void {
+    const { g, boss } = this;
+    if (!boss || !boss.live || !boss.wound(n, ox, oy)) return;
+    const { fx, clock, player: p, cam } = g;
+    const { x, y } = boss.pose;
+    fx.flash = 0.35;
+    fx.shake(14, ox, oy);
+    fx.ring(x, y, 40, 420, g.backdrop.theme.text, 12, 0.55);
+    fx.burst(x, y, 22, g.backdrop.theme.text, 720, Math.atan2(oy, ox), 1.2);
+    p.invuln = Math.max(p.invuln, BOUT.grace);
+    clock.freeze(0.1);
+    clock.slow(0.45, 0.22);
+    if (boss.hp <= 0) {
+      boss.quiet();
+      boss.snapped = 0;
+      boss.live = false;
+      audio.inside.bossDown();
+      g.play("turn", this.won(boss));
+      return;
+    }
+    audio.inside.breakSection();
+    boss.stagger();
+    // One of theirs is worth one of yours.
+    if (p.heal()) audio.inside.stagger();
+    g.wind.push(x - cam.x, y, 0, 600, 400);
+  }
+
+  private *won(boss: Boss): Script {
+    audio.band.still();
+    this.inside.tidy();
+    yield* boss.fall();
+    yield* wait(0.5);
+    while (this.g.player.heal()) yield* wait(0.16);
+    this.boss = null;
+    const { then } = this;
+    if (then) then();
+    else yield* this.inside.gain(boss.id);
+  }
+
+  /** You have no edges left. The shutters fall, and it begins again. */
+  fallen(): void {
+    const { g, boss } = this;
+    boss?.quiet();
+    this.falls++;
+    g.falls.shatter(false);
+    audio.band.still();
+    g.play("dead", this.again());
+  }
+
+  private *again(): Script {
+    const { g, inside, boss } = this;
+    yield* wait(this.falls > 1 ? 0.35 : 0.7);
+    yield* g.falls.shut(true, 0.28);
+    g.fx.clear();
+    inside.renew();
+    // A little slower every time. Nobody says so.
+    boss!.begin(Math.max(MERCY_FLOOR, 1 - this.falls * MERCY_STEP));
+    yield* wait(0.08);
+    yield* g.falls.shut(false, 0.28);
+    for (let t = 0; t < 0.35; t += DT) yield;
+    this.engage();
+  }
+}

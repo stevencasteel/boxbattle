@@ -2,7 +2,7 @@
 │              BOX BATTLE ENGINE WEB               │
 │               Vite + React Context               │
 └──────────────────────────────────────────────────┘
- [SYSTEM] Generated: 12/24/2026, 7:25:25 PM
+ [SYSTEM] Generated: 12/26/2026, 8:06:59 AM
  [BASELINE]: Pure HTML5 Canvas, responsive, procedurally synthesized Web Audio.
 
 ─── ABRIDGED DIRECTORY STRUCTURE ───────────────────
@@ -105,6 +105,7 @@
 │   ├── boxbattle_source_code.txt
 │   ├── DESIGN_EXCLUSIONS.txt
 │   ├── DESIGN.md
+│   ├── INSIDE.md
 │   ├── Limited Chromatic Hierarchy.txt
 │   ├── MUSIC.md
 │   └── TODO.md
@@ -264,6 +265,16 @@
 │   │   │   ├── freed.ts
 │   │   │   ├── player.ts
 │   │   │   └── shots.ts
+│   │   ├── inside/
+│   │   │   ├── bosses/
+│   │   │   │   └── cast.ts
+│   │   │   ├── brad.ts
+│   │   │   ├── card.ts
+│   │   │   ├── cutline.ts
+│   │   │   ├── hud.ts
+│   │   │   ├── omens.ts
+│   │   │   ├── stage.ts
+│   │   │   └── things.ts
 │   │   ├── king/
 │   │   │   ├── blades.ts
 │   │   │   ├── core.ts
@@ -389,6 +400,7 @@
 │   │   │   ├── bells.ts
 │   │   │   ├── bowstrings.ts
 │   │   │   ├── companions.ts
+│   │   │   ├── inside.ts
 │   │   │   ├── king.ts
 │   │   │   ├── minions.ts
 │   │   │   ├── orbit.ts
@@ -455,6 +467,30 @@
 │   │   │   │   └── tetrahedron.ts
 │   │   │   ├── court.ts
 │   │   │   └── shots.ts
+│   │   ├── inside/
+│   │   │   ├── bosses/
+│   │   │   │   ├── boss.ts
+│   │   │   │   ├── moves.ts
+│   │   │   │   ├── omen.ts
+│   │   │   │   ├── parts.ts
+│   │   │   │   ├── poses.ts
+│   │   │   │   └── punch.ts
+│   │   │   ├── rooms/
+│   │   │   │   ├── bottom.ts
+│   │   │   │   └── corrugate.ts
+│   │   │   ├── things/
+│   │   │   │   ├── shuttle.ts
+│   │   │   │   ├── thing.ts
+│   │   │   │   └── wheel.ts
+│   │   │   ├── bout.ts
+│   │   │   ├── brads.ts
+│   │   │   ├── faces.ts
+│   │   │   ├── inside.ts
+│   │   │   ├── page.ts
+│   │   │   ├── progress.ts
+│   │   │   ├── room.ts
+│   │   │   ├── side.ts
+│   │   │   └── strike.ts
 │   │   ├── king/
 │   │   │   ├── attacks/
 │   │   │   │   ├── attack.ts
@@ -1535,6 +1571,84 @@ Any future layout adjustments must honor these exclusions. The screen area
 will remain fully visible at all times, with visual movement limited strictly 
 to screenshakes (cam-tremors) during high-impact events (such as damage, 
 dashes, or boss phase changes) and the scrolling described in 2.1.
+
+
+
+● ./docs/INSIDE.md
+────────────────────────────────────────────────────
+# The inside of the box
+
+The first game is the way round a square: up, right, down and home. It ends with six squares folded into a carton, with the two of you in it. That was the introduction. This is what is in the carton.
+
+**There were four ways to go. There is a fifth: through.** You were a square. By the end of this you are a box.
+
+It opens after the first full playthrough. The carton stands on the title, with its lid up and a light in it. The O is still the way into the first game. The carton is the way into this one.
+
+## The one new idea
+
+**Every dash takes you through the page.** You come out on its other side, in the same place. There is no new button and nobody explains it: the first wall that can't be got round is one you dash through.
+
+Everything inside the box is cut out of a page, so everything belongs to a side: the **front**, the **back**, or **both**.
+
+- What is on your side is solid card. You can stand on it, strike it, and be hurt by it.
+- What is on the other side is only a dashed line where it would be cut. It can't touch you and you can't touch it, but you can always see where it is, so a dash is never a guess.
+- When you go through, everything turns over like a card, quickest near you and later farther off, so that it goes across the picture as a ripple. What counts is the instant you go; the ripple is only how it looks.
+- You are green on both sides. Your back is plainer and has a strip of tape across it, corner to corner.
+- If you would come out inside something, you don't: the dash still goes, on the side you were on, and the page gives a dull knock.
+
+Everything else you know still works: strikes hold you up, a downward strike bounces, and every bounce, wall and floor gives the dash back. So in the air it is always _strike, through, strike, through_.
+
+## What carries over, and what doesn't
+
+Kept, because it is what the game is: green is you, bone is safe, amber is about to hurt, red and pointed hurts. Cut paper, printed by hand. No instructions in words or signs. Every attack is one big move that you can bounce on, never a spray. The window never zooms, and in a fight it never moves. Health is four edges.
+
+Left behind: the king is not fought again, and there are no bells and no shields. **Brads** (round-headed split pins, bone, the kind that hold a paper puppet together) are what you strike to stay up. The bosses can be hurt whenever you can reach them. What makes each one hard is its own idea.
+
+It is meant to be harder than the first game. It is never unfair: every fall costs seconds, and everything that hurts is shown first.
+
+## The box
+
+A box opened out flat is six squares in a cross. That is the map. Each face is a place, with something of its own to climb about on, and somebody at the end of it.
+
+| Face | Place          | Made of                                       | What is new to climb on                                                 | Who is there |
+| ---- | -------------- | --------------------------------------------- | ----------------------------------------------------------------------- | ------------ |
+| 1    | Corrugate      | Kraft card, flutes, caves of cardboard        | Walls to go through                                                     | PUNCH        |
+| 2    | The Workbasket | Denim blue, thread, buttons, pins             | Cut a thread and what it held up falls; its counterweight goes up       | THE SHEARS   |
+| 3    | The Board      | Blueprint blue, white pencil, set squares     | Things that go round: arms, wheels, arcs                                | COMPASS      |
+| 4    | The Spill      | Black ink on wet white paper                  | Ink that rises on one side and drains on the other; everything mirrored | BLOT         |
+| 5    | The Post Room  | Manila by day, pigeonholes, string and labels | Presses that stamp in time, belts that carry you                        | THE STAMP    |
+| 6    | The Lid        | The light coming in round the edges           | All of it                                                               | THE HAND     |
+
+The middle of the cross is the **bottom of the box**, where you land and where you come back to. The small red square lives there now. He is a friend. He counts things, and he has never been this way: he only ever added sides, he never went through one.
+
+### Who they are
+
+They are what boxes are made with, and none of them is wicked. Each is a tool that is very good at one thing.
+
+- **PUNCH.** A hole punch: a heavy sprung jaw on a hinge, with a round tooth, and one small worried eye on the lever. Cheerful, hungry and not clever. Hops, and bites round holes out of whatever you are standing on, on the side you are standing on. The floor on the other side is still whole, until he follows you there. The discs he has bitten out drop as confetti.
+- **THE SHEARS.** Two blades that were one pair, with the rivet gone. One lives on the front and one on the back. You can only touch the one that is on your side; the other goes on working. They are formal and quick and take turns with great courtesy. Between them, whatever they cut across is gone from both sides. When one is beaten, the other takes it up and fights with both.
+- **COMPASS.** A pair of dividers: two long legs, one pointed, one with a pencil, a small round head. A dancer and a duellist, proud, exact. Plants the point and swings the other leg right round; the arc is drawn in amber first, and is a red edge when it comes. The circles stay drawn, and can be stood on from outside.
+- **BLOT.** Ink on a folded page. Symmetrical, whatever shape it takes: a moth, a stag, a skull, a pair of dogs, you. It is always on both sides, mirrored: what it does on the left in front it does on the right behind.
+- **THE STAMP.** A turned wooden handle on a brass-bound block; a pompous official. Comes down on you, and what he prints stays, wet and red, and dries to bone, when it can be stood on. Then he prints that again on the other side.
+- **THE HAND.** What made all of it. A white paper glove as large as the room, and later two. It isn't angry: it is putting things away. It pinches, flicks, smooths the page flat, folds the corner of the whole room over. At the end it opens, and you can stand on it.
+
+### Falling, and getting on
+
+In the climbs a mistake puts you back at the last solid ground, a second later. In a fight you have your four edges; lose them and the fight begins again. Breaking one of their sections mends one edge.
+
+Each one you beat becomes one of your faces. With all six you are a box.
+
+Afterwards, in the bottom of the box, there is **the stack**: all of them, one after another, on four edges. And behind a wall that nobody mentions there is **the seam**, a climb for people who like that kind of thing.
+
+## Where it is
+
+| What                                      | Where                         |
+| ----------------------------------------- | ----------------------------- |
+| The rules of it, its rooms and its bosses | `src/game/inside/`            |
+| How it looks                              | `src/art/inside/`             |
+| The scenery of each face                  | `src/art/scenery/places/`     |
+| Its music and sounds                      | `src/audio/`, as for the rest |
+| Its bots                                  | `scripts/qa/inside.mjs`       |
 
 
 
@@ -3533,9 +3647,16 @@ export function Touch({ input }: { input: Input }) {
 
 ● ./src/app/debug.ts
 ────────────────────────────────────────────────────
+import type { Game } from "@/game/game";
 import { enterFight, enterRoad } from "@/game/kept";
 
 /** Ways to begin in the middle, for testing. qa.ts hangs them on the game. */
+
+/** Into a room of the box, by its name. */
+export function debugInside(g: Game, room: string): void {
+  g.reset();
+  g.inside.arrive(room);
+}
 
 export { enterFight as debugFight, enterRoad as debugRoad };
 
@@ -3871,7 +3992,7 @@ export function pictureSize(): PictureSize {
 ────────────────────────────────────────────────────
 import type { Game } from "@/game/game";
 import { ACTIONS, type Action } from "@/game/save";
-import { debugFight, debugRoad } from "./debug";
+import { debugFight, debugInside, debugRoad } from "./debug";
 
 /**
  * With `?qa=1` (or in development) the game is reachable as `window.__BOX__`: stop the clock, press
@@ -3882,6 +4003,7 @@ export function exposeForTests(game: Game): void {
   const box = {
     game: Object.assign(game, {
       debugFight: (i: number) => debugFight(game, i),
+      debugInside: (room: string) => debugInside(game, room),
       debugRoad: (side: number, leg?: number) => debugRoad(game, side, leg),
     }),
     /** Run `ticks` steps with exactly these buttons held, honouring hit-stop, then draw. */
@@ -8270,6 +8392,8 @@ import { player, slash } from "@/art/characters/player";
 import { points, shots } from "@/art/characters/shots";
 import { hypercube } from "@/art/characters/solids/hypercube";
 import { solidLanes, solids } from "@/art/characters/solids/solids";
+import { insideHud } from "@/art/inside/hud";
+import { backWith, stage } from "@/art/inside/stage";
 import { core } from "@/art/king/core";
 import { king } from "@/art/king/king";
 import { shield } from "@/art/king/shield";
@@ -8283,6 +8407,7 @@ import { halo } from "@/art/paper/halo";
 import type { Ctx } from "@/art/paper/pen";
 import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
+import type { Viewpoint } from "@/art/scenery/parallax";
 import { fitPrints, printAhead } from "@/art/scenery/prints";
 import { bells } from "@/art/world/bells/bells";
 import { effects, lights, rings, streaks } from "@/art/world/effects";
@@ -8316,6 +8441,10 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   if (fx.flash > 0) {
     ctx.fillStyle = css(theme.text, Math.min(1, fx.flash * 1.4));
     ctx.fillRect(0, 0, SIZE, SIZE);
+  }
+  if (g.inside.on) {
+    within(ctx, g, scale, alpha, cx, cy, from);
+    return;
   }
   // With his shield off he is the only thing there is to look at.
   if (g.backdrop.dusk > 0.01) {
@@ -8382,6 +8511,25 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   if (g.scene !== "title") hud(ctx, g);
 }
 
+/** The same from here on, inside the box, where there is no king to draw. */
+function within(ctx: Ctx, g: Game, scale: number, alpha: number, cx: number, cy: number, from: Viewpoint): void {
+  backWith(() => {
+    ctx.translate(cx, cy);
+    behind(ctx, g, g.backdrop.theme, from);
+    ctx.translate(-cx, -cy);
+  });
+  ctx.save();
+  ctx.translate(-cx, -cy);
+  stage(ctx, g, { x0: cx, y0: cy, x1: cx + SIZE, y1: cy + SIZE }, alpha);
+  ctx.restore();
+  inFront(ctx, g, g.backdrop.theme, from);
+  motes(ctx, g, from, true);
+  if (g.speech.word) word(ctx, g);
+  if (g.falls.shutter > 0) shutters(ctx, g);
+  windowFrame(ctx, g, scale);
+  insideHud(ctx, g);
+}
+
 /**
  * The dark he stands out against, wherever he goes. It is only on the scenery, and there is more of it while he is
  * open. Once he is black glass he is darker than anything behind him, and has his own glow for this.
@@ -8407,6 +8555,618 @@ function through(ctx: Ctx, g: Game, paint: (th: Theme) => void): void {
   paint(g.backdrop.theme);
   ctx.restore();
 }
+
+
+
+● ./src/art/inside/bosses/cast.ts
+────────────────────────────────────────────────────
+import { ink } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import type { Boss } from "@/game/inside/bosses/boss";
+import type { Figure } from "@/game/inside/bosses/poses";
+import { BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
+import { cutline } from "../cutline";
+
+/** Who draws whom. */
+type Drawn = (ctx: Ctx, pose: Figure, time: number, th: Theme) => void;
+
+/** Somebody nobody has drawn yet. */
+const standIn: Drawn = (ctx, p) => {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.tilt);
+  ctx.scale(p.sx, p.sy);
+  ctx.globalAlpha = 1 - p.gone;
+  disc(ctx, 0, 0, 78);
+  ink(ctx, mix([130, 140, 150], BONE, p.hurt), 0.4);
+  ctx.fillStyle = css(RED);
+  ctx.fillRect(-20, 60, 40, 40);
+  disc(ctx, p.lookX * 20, -20 + p.lookY * 16, 20);
+  ink(ctx, BONE, 0.1);
+  disc(ctx, p.lookX * 28, -20 + p.lookY * 22, 9);
+  ctx.fillStyle = css(INK);
+  ctx.fill();
+  ctx.restore();
+};
+
+export function boss(ctx: Ctx, b: Boss, time: number, th: Theme, here: boolean, x: number, y: number): void {
+  const pose = { ...b.pose, x, y };
+  if (here) standIn(ctx, pose, time, th);
+  else cutline(ctx, () => disc(ctx, x, y, 78), th, th.text, 0.6);
+}
+
+
+
+● ./src/art/inside/brad.ts
+────────────────────────────────────────────────────
+import { ink } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import type { Brad } from "@/game/inside/brads";
+import { BONE, INK, css, mix, type Theme } from "@/game/palette";
+
+/** A split pin with a round head. */
+export function brad(ctx: Ctx, th: Theme, b: Brad): void {
+  ctx.save();
+  ctx.translate(b.x + b.dx, b.y + b.dy);
+  disc(ctx, 5, 8, b.r);
+  ctx.fillStyle = "rgb(0 0 0 / 0.3)";
+  ctx.fill();
+  ctx.rotate(b.a);
+  disc(ctx, 0, 0, b.r + 3);
+  ctx.fillStyle = css(mix(th.wall, INK, 0.5));
+  ctx.fill();
+  disc(ctx, 0, 0, b.r);
+  ink(ctx, mix(BONE, th.slab, b.rest > 0 ? 0.4 : 0), 0.3);
+  ctx.fillStyle = css(mix(th.slab, INK, 0.5));
+  ctx.fillRect(-b.r * 0.62, -2, b.r * 1.24, 4);
+  ctx.restore();
+}
+
+
+
+● ./src/art/inside/card.ts
+────────────────────────────────────────────────────
+import { ink, inkOver } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
+import { PLACES } from "@/art/scenery/places";
+import { isDay } from "@/art/scenery/tones";
+import { front } from "@/art/world/facing";
+import { seen, type View } from "@/art/world/view";
+import { wander } from "@/engine/noise";
+import type { Leaf } from "@/game/inside/room";
+import type { Side } from "@/game/inside/side";
+import { on } from "@/game/inside/side";
+import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
+import { cutline, ruled } from "./cutline";
+
+/** What a room is made of: card, cut right through, or only out of one side of the page. */
+
+/** What is only on one side is printed a little towards one of the two inks, so that you know which without counting. */
+export const sheetTone = (th: Theme, side: Leaf["side"]): RGB =>
+  side === "both" ? th.slab : side === "front" ? mix(th.slab, BONE, 0.16) : mix(th.slab, th.tint, 0.42);
+
+/** Along the edge with a knife. It wavers with the place and not with the piece. */
+function edged(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, amp: number): void {
+  const s = 26;
+  const e = (q: number, k: number) => wander(q / s + k * 0.37) * amp;
+  ctx.moveTo(x0, y0);
+  for (let q = Math.ceil(x0 / s) * s; q < x1; q += s) ctx.lineTo(q, y0 + e(q, y0) * 0.35);
+  ctx.lineTo(x1, y0);
+  for (let q = Math.ceil(y0 / s) * s; q < y1; q += s) ctx.lineTo(x1 + e(q, x1), q);
+  ctx.lineTo(x1, y1);
+  for (let q = Math.floor(x1 / s) * s; q > x0; q -= s) ctx.lineTo(q, y1 + e(q, y1));
+  ctx.lineTo(x0, y1);
+  for (let q = Math.floor(y1 / s) * s; q > y0; q -= s) ctx.lineTo(x0 + e(q, x0), q);
+  ctx.closePath();
+}
+
+/** The bright line that means you can stand on it. */
+function lip(ctx: Ctx, color: RGB, x: number, y: number, w: number): void {
+  ctx.fillStyle = css(color);
+  ctx.beginPath();
+  ctx.moveTo(x - 1, y);
+  ctx.lineTo(x + w + 1, y);
+  const n = Math.max(2, Math.round(w / 34));
+  for (let i = n; i >= 0; i--) ctx.lineTo(x + (i * w) / n, y + 4.6 + wander(x * 0.031 + i * 1.7) * 1.5);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Is there card of the same kind over this stretch of its top? Then it isn't an edge. */
+function openTops(s: Leaf, all: readonly Leaf[]): [number, number][] {
+  let runs: [number, number][] = [[s.x, s.x + s.w]];
+  for (const o of all) {
+    if (o === s || !o.solid || o.y >= s.y || o.y + o.h < s.y - 1) continue;
+    runs = runs.flatMap(([a, b]): [number, number][] => {
+      if (o.x >= b || o.x + o.w <= a) return [[a, b]];
+      return (
+        [
+          [a, o.x],
+          [o.x + o.w, b],
+        ] as [number, number][]
+      ).filter(([p, q]) => q - p > 2);
+    });
+  }
+  return runs;
+}
+
+/** Everything on this side of the page, as card; and everything on the other, as the line where it would be cut. */
+export function card(ctx: Ctx, th: Theme, leaves: readonly Leaf[], side: Side, v: View): void {
+  const { facing } = PLACES.get(th)!;
+  const here = leaves.filter((s) => on(s.side, side));
+  const near = (s: Leaf) => seen(v, s.x - 20, s.y - 20, s.w + 40, s.h + 60);
+  for (const s of leaves) {
+    if (on(s.side, side) || !near(s)) continue;
+    const tone = sheetTone(th, s.side);
+    ctx.fillStyle = css(tone, 0.13);
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    cutline(ctx, () => ruled(ctx, s.x + 1.5, s.y + 1.5, s.w - 3, s.h - 3), th, mix(tone, th.text, 0.55), 0.62);
+  }
+  const shown = here.filter(near);
+  // All of the shadows, and then all of the card: it is one sheet.
+  ctx.fillStyle = `rgb(0 0 0 / ${isDay(th) ? 0.14 : 0.34})`;
+  for (const s of shown) ctx.fillRect(s.x + 9, s.y + s.dip + 14, s.w, s.h);
+  for (const s of shown) {
+    const y = s.y + s.dip;
+    const [x0, x1] = [Math.max(s.x, v.x0 - 60), Math.min(s.x + s.w, v.x1 + 60)];
+    const [y0, y1] = [Math.max(y, v.y0 - 60), Math.min(y + s.h, v.y1 + 60)];
+    if (x1 <= x0 || y1 <= y0) continue;
+    ctx.beginPath();
+    edged(ctx, x0, y0, x1, y1, s.solid ? 1.6 : 1);
+    ink(ctx, sheetTone(th, s.side), isDay(th) ? 0.26 : 0.46);
+    if (!s.solid) {
+      ctx.beginPath();
+      ctx.rect(s.x, y + s.h * 0.62, s.w, s.h * 0.4);
+      inkOver(ctx, "shade", 0.7);
+    }
+  }
+  for (const s of shown) {
+    const y = s.y + s.dip;
+    if (!s.solid) {
+      lip(ctx, th.edge, s.x, y, s.w);
+      continue;
+    }
+    for (const [a, b] of openTops(s, here)) {
+      if (b - a > 60 && s.h >= 30 && facing && facing !== "tin") front(ctx, th, facing, { ...s, x: a, w: b - a }, y);
+      ctx.fillStyle = css(mix(sheetTone(th, s.side), INK, 0.4), 0.35);
+      ctx.fillRect(a, y + 5, b - a, 5);
+      lip(ctx, th.edge, a, y, b - a);
+    }
+  }
+}
+
+
+
+● ./src/art/inside/cutline.ts
+────────────────────────────────────────────────────
+import { wander } from "@/engine/noise";
+import type { Ctx } from "@/art/paper/pen";
+import { css, mix, type RGB, type Theme } from "@/game/palette";
+
+/** Where something would be cut out: a line of dashes, done with a knife and a rule, for whatever is on the other side of the page. */
+export function cutline(ctx: Ctx, trace: () => void, th: Theme, color: RGB = th.text, alpha = 0.5): void {
+  ctx.beginPath();
+  trace();
+  ctx.save();
+  ctx.setLineDash([11, 7, 8, 9, 13, 8]);
+  ctx.lineCap = "butt";
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = css(mix(color, th.field, 0.1), alpha);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A rectangle that somebody has drawn round, for `cutline`. */
+export function ruled(ctx: Ctx, x: number, y: number, w: number, h: number): void {
+  const e = (k: number) => wander(x * 0.013 + y * 0.017 + k * 9.1) * 1.6;
+  ctx.moveTo(x + e(1), y + e(2));
+  ctx.lineTo(x + w + e(3), y + e(4));
+  ctx.lineTo(x + w + e(5), y + h + e(6));
+  ctx.lineTo(x + e(7), y + h + e(8));
+  ctx.closePath();
+}
+
+
+
+● ./src/art/inside/hud.ts
+────────────────────────────────────────────────────
+import { square } from "@/art/characters/player";
+import { ink } from "@/art/paper/ink";
+import type { Ctx } from "@/art/paper/pen";
+import { clamp } from "@/engine/math";
+import type { Game } from "@/game/game";
+import { FACES } from "@/game/inside/faces";
+import { progress } from "@/game/inside/progress";
+import { BONE, RED, css, mix } from "@/game/palette";
+import { LANE_W, SIZE, laneX } from "@/game/tuning";
+
+/** Hung from the top of the frame, in the same places as outside: your four edges, what they have left, and the box laid open. */
+export function insideHud(ctx: Ctx, g: Game): void {
+  yours(ctx, g);
+  net(ctx, g);
+  if (g.scene === "bout" || (g.inside.boss && g.scene === "dead")) theirs(ctx, g);
+}
+
+const thread = (g: Game) => css(mix(g.backdrop.wall, g.backdrop.theme.text, 0.5));
+
+function hang(ctx: Ctx, g: Game, x: number, size: number): void {
+  const { glass } = g.speech;
+  const wide = glass.atLeast(1.5, 0.8);
+  ctx.translate(x, glass.margin + size / 2);
+  ctx.fillStyle = thread(g);
+  ctx.fillRect(-wide / 2, -glass.margin - size / 2 - 30, wide, glass.margin + 32);
+}
+
+function yours(ctx: Ctx, g: Game): void {
+  const { player: p } = g;
+  const { theme: th } = g.backdrop;
+  const { health: size, margin } = g.speech.glass;
+  ctx.save();
+  hang(ctx, g, margin + size / 2, size);
+  ctx.rotate(p.invuln > 0.6 && p.invuln < 9 ? Math.sin(g.time * 22) * 0.16 : Math.sin(g.time * 1.1) * 0.02);
+  square(ctx, p.edges, p.mend, th.player, th.playerEdge, size);
+  ctx.restore();
+}
+
+/** Where each face is in the cross that a box makes when it is opened out, the middle being the bottom of it. */
+const CROSS: Readonly<Record<string, readonly [number, number]>> = {
+  corrugate: [1, 0],
+  workbasket: [0, -1],
+  board: [-1, 0],
+  spill: [0, 1],
+  post: [0, 2],
+  lid: [2, 0],
+};
+
+/** The map: one square for each face, and the ones you have are filled in. */
+function net(ctx: Ctx, g: Game): void {
+  const { glass } = g.speech;
+  const { theme: th } = g.backdrop;
+  const c = glass.atLeast(8, 5.5);
+  const here = g.inside.room?.plan.id ?? "";
+  ctx.save();
+  hang(ctx, g, SIZE - glass.margin - c * 2.5, c * 3);
+  const cell = (x: number, y: number, on: boolean, me: boolean) => {
+    ctx.beginPath();
+    ctx.rect((x - 0.5) * c - c / 2 + 0.6, y * c - c / 2 + 0.6, c - 1.2, c - 1.2);
+    ctx.fillStyle = css(me ? th.player : mix(g.backdrop.wall, th.text, on ? 0.8 : 0.24));
+    ctx.fill();
+  };
+  cell(0, 0, true, here === "bottom");
+  for (const f of FACES)
+    cell(
+      ...CROSS[f.id],
+      progress.has(f.id),
+      [...f.rooms, f.den].some((r) => r.id === here)
+    );
+  ctx.restore();
+}
+
+const FROM = laneX(2);
+const WIDE = LANE_W * 4;
+/** Seconds a section of it takes to come down. */
+const DROP = 1;
+
+function theirs(ctx: Ctx, g: Game): void {
+  const b = g.inside.boss!;
+  const { theme: th } = g.backdrop;
+  const { glass } = g.speech;
+  const gap = glass.atLeast(12, 8);
+  const w = (WIDE - gap * (b.bars - 1)) / b.bars;
+  const h = glass.bar;
+  const y = glass.margin + h / 2;
+  const wide = glass.atLeast(1.5, 0.8);
+  const shape = (a: number, z: number) => {
+    ctx.beginPath();
+    ctx.moveTo(a * w + 3, -h / 2);
+    ctx.lineTo(z * w + 3, -h / 2);
+    ctx.lineTo(z * w - 3, h / 2);
+    ctx.lineTo(a * w - 3, h / 2);
+    ctx.closePath();
+  };
+  for (let i = 0; i < b.bars; i++) {
+    const [now, was] = [b.hp, b.hpWas].map((v) => clamp(v / b.each - i));
+    const x = FROM + i * (w + gap);
+    const lost = b.snapped < DROP && now <= 0 && i === Math.ceil(b.hp / b.each - 1e-6);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = thread(g);
+    for (const u of [0.12, 0.88]) ctx.fillRect(u * w - wide / 2, -y - 10, wide, now > 0 ? y + 10 : 14);
+    if (lost) {
+      ctx.translate(0, 700 * b.snapped * b.snapped);
+      ctx.rotate(0.5 * b.snapped);
+      shape(0, 1);
+      ink(ctx, mix(RED, BONE, clamp(1 - b.snapped / 0.2)), 0.45);
+    } else if (now > 0) {
+      shape(0, 1);
+      ink(ctx, mix(g.backdrop.wall, th.text, 0.16), 0.3);
+      if (was > now + 0.002) {
+        shape(now, was);
+        ctx.fillStyle = css(BONE);
+        ctx.fill();
+      }
+      shape(0, now);
+      ink(ctx, RED, 0.45);
+      shape(0, 1);
+      ctx.strokeStyle = css(mix(g.backdrop.wall, th.text, 0.4), 0.6);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+
+
+● ./src/art/inside/omens.ts
+────────────────────────────────────────────────────
+import { inkOver } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import { easeOut } from "@/engine/math";
+import type { Omen } from "@/game/inside/bosses/omen";
+import type { Side } from "@/game/inside/side";
+import { on } from "@/game/inside/side";
+import { AMBER, css, type Theme } from "@/game/palette";
+import { cutline } from "./cutline";
+
+/** What is about to hurt: amber, exactly as large as it will be, filling up. On the other side of the page it is only the line round it. */
+export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side): void {
+  for (const o of all) {
+    if (!on(o.side, side)) {
+      cutline(ctx, () => trace(ctx, o.shape, 1), th, AMBER, 0.55);
+      continue;
+    }
+    ctx.beginPath();
+    trace(ctx, o.shape, 1);
+    ctx.fillStyle = css(AMBER, 0.16);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = css(AMBER, 0.9);
+    ctx.stroke();
+    ctx.beginPath();
+    trace(ctx, o.shape, easeOut(Math.min(1, o.t)));
+    ctx.fillStyle = css(AMBER, 0.34);
+    ctx.fill();
+    inkOver(ctx, "shade", 0.25);
+  }
+}
+
+/** The outline of one, this much of the way full. */
+function trace(ctx: Ctx, s: Omen["shape"], u: number): void {
+  if (s.kind === "disc") disc(ctx, s.x, s.y, s.r * u);
+  else if (s.kind === "box") ctx.rect(s.x, s.y, s.w, s.h * u);
+  else if (s.kind === "arc") {
+    const to = s.a0 + (s.a1 - s.a0) * u;
+    const back = s.a1 < s.a0;
+    ctx.arc(s.x, s.y, s.r1, s.a0, to, back);
+    ctx.arc(s.x, s.y, s.r0, to, s.a0, !back);
+    ctx.closePath();
+  } else {
+    // Down one side of it, and back up the other.
+    const { pts, w } = s;
+    const long = pts.slice(1).reduce((n, [x, y], i) => n + Math.hypot(x - pts[i][0], y - pts[i][1]), 0) * u;
+    const [left, right]: [number, number][][] = [[], []];
+    let gone = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [[ax, ay], [bx, by]] = [pts[i], pts[i + 1]];
+      const d = Math.hypot(bx - ax, by - ay) || 1;
+      if (gone >= long && i) break;
+      const k = Math.min(1, (long - gone) / d);
+      const [nx, ny] = [((ay - by) / d) * (w / 2), ((bx - ax) / d) * (w / 2)];
+      for (const t of [0, k]) {
+        left.push([ax + (bx - ax) * t + nx, ay + (by - ay) * t + ny]);
+        right.unshift([ax + (bx - ax) * t - nx, ay + (by - ay) * t - ny]);
+      }
+      gone += d;
+    }
+    for (const [i, [x, y]] of [...left, ...right].entries())
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    ctx.closePath();
+  }
+}
+
+
+
+● ./src/art/inside/stage.ts
+────────────────────────────────────────────────────
+import { player, slash } from "@/art/characters/player";
+import { blob } from "@/art/paper/edges";
+import type { Ctx } from "@/art/paper/pen";
+import { row } from "@/art/world/thorns";
+import { effects, rings, streaks } from "@/art/world/effects";
+import { seen, type View } from "@/art/world/view";
+import { lerp } from "@/engine/math";
+import type { Game } from "@/game/game";
+import type { Spines } from "@/game/inside/room";
+import { on, other, type Side } from "@/game/inside/side";
+import { RED, css, mix, type Theme } from "@/game/palette";
+import { SIZE, THROUGH } from "@/game/tuning";
+import { THORN } from "@/game/world/thorns";
+import { boss } from "./bosses/cast";
+import { brad } from "./brad";
+import { card } from "./card";
+import { cutline } from "./cutline";
+import { omens } from "./omens";
+import { drawThing } from "./things";
+
+/**
+ * Everything in a room, inside the box, from the page forward. Going through turns the picture over from where you are,
+ * outwards: inside the circle it is already the other side, and outside it is still the one you have left.
+ */
+export function stage(ctx: Ctx, g: Game, v: View, alpha: number): void {
+  const { page } = g.inside;
+  const r = page.since * THROUGH.ripple;
+  const far = Math.max(page.x - v.x0, v.x1 - page.x) + Math.max(page.y - v.y0, v.y1 - page.y);
+  if (r >= far) side(ctx, g, v, alpha, page.side);
+  else {
+    side(ctx, g, v, alpha, other(page.side));
+    ctx.save();
+    ctx.beginPath();
+    blob(ctx, page.x, page.y, r + 6, 12, 5);
+    ctx.clip();
+    ctx.fillStyle = css(g.backdrop.theme.field);
+    ctx.fillRect(v.x0 - 40, v.y0 - 40, SIZE + 80, SIZE + 80);
+    behindIt(ctx, g);
+    side(ctx, g, v, alpha, page.side);
+    ctx.restore();
+    // The edge of it, where the page is standing up.
+    ctx.beginPath();
+    blob(ctx, page.x, page.y, r + 6, 12, 5);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = css(mix(g.backdrop.theme.text, g.backdrop.theme.slab, 0.25), 0.85 * (1 - r / far));
+    ctx.stroke();
+  }
+  people(ctx, g, alpha);
+}
+
+/** Whatever is behind the room has to be there on both sides of the edge as it goes by. Whoever draws the scenery puts it here. */
+let behindIt: (ctx: Ctx, g: Game) => void = () => {};
+export const backWith = (paint: typeof behindIt): void => void (behindIt = paint);
+
+/** The room, as it is on one side of the page. */
+function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
+  const { page, boss: b } = g.inside;
+  const { theme: th } = g.backdrop;
+  if (s === "back") {
+    // It is darker round the back.
+    ctx.fillStyle = css(mix(th.wall, th.tint, 0.16), 0.36);
+    ctx.fillRect(v.x0 - 40, v.y0 - 40, SIZE + 80, SIZE + 80);
+  }
+  if (b) omens(ctx, th, b.omens, s);
+  for (const t of page.spines) spines(ctx, th, t, s, v);
+  card(ctx, th, page.leaves, s, v);
+  for (const t of page.things) {
+    const { x0, y0, x1, y1 } = t.bounds();
+    if (!seen(v, x0, y0, x1 - x0, y1 - y0)) continue;
+    drawThing(t, { ctx, th, time: g.time, alpha, here: on(t.side, s) });
+  }
+  for (const q of page.brads) {
+    if (!seen(v, q.x - 40, q.y - 40, 80, 80)) continue;
+    if (on(q.side, s)) brad(ctx, th, q);
+    else cutline(ctx, () => ctx.arc(q.x, q.y, q.r, 0, 7), th, th.text, 0.55);
+  }
+  if (b) boss(ctx, b, g.time, th, on(b.pose.side, s), lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
+}
+
+const TURN = { u: 0, r: Math.PI / 2, d: Math.PI, l: -Math.PI / 2 } as const;
+
+function spines(ctx: Ctx, th: Theme, t: Spines, s: Side, v: View): void {
+  if (!seen(v, t.x - 10, t.y - 10, t.w + 20, t.h + 20)) return;
+  const long = t.way === "u" || t.way === "d" ? t.w : t.h;
+  ctx.save();
+  // Rooted in the face behind them.
+  if (t.way === "u") ctx.translate(t.x, t.y + t.h);
+  else if (t.way === "d") ctx.translate(t.x + t.w, t.y);
+  else if (t.way === "r") ctx.translate(t.x, t.y);
+  else ctx.translate(t.x + t.w, t.y + t.h);
+  ctx.rotate(TURN[t.way]);
+  if (on(t.side, s)) row(ctx, th, long, THORN + 4, t.w + t.h);
+  else {
+    const n = Math.max(2, Math.round(long / 23));
+    cutline(
+      ctx,
+      () => {
+        ctx.moveTo(0, 0);
+        for (let i = 0; i < n; i++) {
+          ctx.lineTo(((i + 0.5) * long) / n, -THORN);
+          ctx.lineTo(((i + 1) * long) / n, 0);
+        }
+      },
+      th,
+      RED,
+      0.6
+    );
+  }
+  ctx.restore();
+}
+
+/** You, and everything that flies about. */
+function people(ctx: Ctx, g: Game, alpha: number): void {
+  rings(ctx, g, true);
+  streaks(ctx, g);
+  player(ctx, g, alpha);
+  slash(ctx, g, alpha);
+  effects(ctx, g);
+}
+
+
+
+● ./src/art/inside/things.ts
+────────────────────────────────────────────────────
+import { ink } from "@/art/paper/ink";
+import { disc, type Ctx } from "@/art/paper/pen";
+import { TAU, lerp } from "@/engine/math";
+import type { Thing } from "@/game/inside/things/thing";
+import type { Wheel } from "@/game/inside/things/wheel";
+import { BLOOD, BONE, RED, css, mix, type Theme } from "@/game/palette";
+import { cutline } from "./cutline";
+
+/**
+ * How each kind of thing in a room is drawn. `here` is whether it is on your side of the page: if it isn't, only the line round
+ * it is wanted. Whatever can be stood on is drawn with the rest of the card, so a thing that is only that needs nothing here.
+ */
+export interface Look {
+  ctx: Ctx;
+  th: Theme;
+  time: number;
+  /** How far between ticks this is. */
+  alpha: number;
+  here: boolean;
+}
+export type Draw<T extends Thing = Thing> = (thing: T, look: Look) => void;
+
+const DRAWN: Record<string, Draw> = {};
+/** Say how one is drawn. */
+export const draws = <T extends Thing>(kind: string, how: Draw<T>): void => void (DRAWN[kind] = how as unknown as Draw);
+export const drawThing = (t: Thing, look: Look): void => DRAWN[t.kind]?.(t, look);
+
+const TEETH = 13;
+
+draws<Wheel>("wheel", (w, { ctx, th, alpha, here }) => {
+  const { plan } = w;
+  const slot = () => {
+    if (plan.round) ctx.arc(plan.x, plan.y, plan.round, 0, TAU);
+    else {
+      ctx.moveTo(plan.x - (plan.ax ?? 0), plan.y - (plan.ay ?? 0));
+      ctx.lineTo(plan.x + (plan.ax ?? 0), plan.y + (plan.ay ?? 0));
+    }
+  };
+  ctx.lineCap = "round";
+  for (const [c, wide] of [
+    [css(mix(th.wall, [0, 0, 0], 0.3), here ? 0.5 : 0.2), 9],
+    [css(th.text, here ? 0.2 : 0.1), 2],
+  ] as const) {
+    ctx.beginPath();
+    slot();
+    ctx.strokeStyle = c;
+    ctx.lineWidth = wide;
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(lerp(w.px, w.x, alpha), lerp(w.py, w.y, alpha));
+  ctx.rotate(w.a);
+  const r = w.r * (1.16 + w.kick * 0.12);
+  const teeth = () => {
+    for (let i = 0; i < TEETH; i++) {
+      const a = (i / TEETH) * TAU;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.lineTo(Math.cos(a + 0.2) * (r - 9), Math.sin(a + 0.2) * (r - 9));
+    }
+    ctx.closePath();
+  };
+  if (!here) cutline(ctx, teeth, th, RED, 0.7);
+  else {
+    ctx.beginPath();
+    teeth();
+    ink(ctx, mix(RED, BONE, Math.max(0, w.kick * 3 - 2.2)), 0.4);
+    disc(ctx, 0, 0, w.r * 0.56);
+    ink(ctx, BLOOD, 0.4);
+    disc(ctx, 0, 0, w.r * 0.2);
+    ink(ctx, BONE, 0.2);
+  }
+  ctx.restore();
+});
 
 
 
@@ -17626,7 +18386,7 @@ import { steeples } from "./places/steeples";
 import { street } from "./places/street";
 import { thicket } from "./places/thicket";
 import { fallingPaper } from "./places/fallingPaper";
-import { THEMES, type Theme } from "@/game/palette";
+import { INSIDE, THEMES, type Theme } from "@/game/palette";
 
 /** Looked up by theme, because a theme is what a fight or a stretch of road says it is in. */
 export const PLACES = new Map<Theme, Place>([
@@ -17645,6 +18405,7 @@ export const PLACES = new Map<Theme, Place>([
   [THEMES.down, { ...fallingPaper, air: 0.46 }],
   [THEMES.downB, { ...fallingPaper, air: 0.4 }],
   [THEMES.morning, fallingPaper],
+  ...Object.values(INSIDE).map((th): [Theme, Place] => [th, loft]),
 ]);
 
 
@@ -20974,6 +21735,7 @@ import { band } from "./band";
 import { bells } from "./effects/bells";
 import { bowstrings } from "./effects/bowstrings";
 import { companions } from "./effects/companions";
+import { inside } from "./effects/inside";
 import { king } from "./effects/king";
 import { minions } from "./effects/minions";
 import { paper } from "./effects/paper";
@@ -21055,6 +21817,7 @@ export const audio = {
   bells: { ...bells, ring: leading(bells.ring) },
   bowstrings,
   companions,
+  inside,
   king,
   minions,
   paper,
@@ -21701,6 +22464,29 @@ export const companions = {
     s.from(x);
     tone(s, { freq: 760, to: 430, dur: 0.13, level: 0.12, attack: 0.008, decay: 0.11 });
   }),
+};
+
+
+
+● ./src/audio/effects/inside.ts
+────────────────────────────────────────────────────
+/** Stand-ins, until the real ones are written. */
+import { player } from "./player";
+
+const nothing = (..._: unknown[]): void => {};
+
+export const inside = {
+  through: nothing as (back: boolean) => void,
+  knock: (): void => player.land(0.5),
+  brad: (_k: number, x: number): void => player.strike("mote", x),
+  thread: nothing as (x: number) => void,
+  heavy: nothing as (x: number, hard: number) => void,
+  bossHurt: (x: number): void => player.strike("king", x),
+  stagger: nothing as () => void,
+  breakSection: nothing as () => void,
+  bossDown: nothing as () => void,
+  face: nothing as () => void,
+  lid: nothing as () => void,
 };
 
 
@@ -25710,6 +26496,7 @@ import type { Minion } from "@/game/court/minions/minion";
 import { BIRTH, bodies, springIn, struck } from "@/game/court/minions/minions";
 import type { Shot } from "@/game/court/shots";
 import type { Game } from "@/game/game";
+import { reachInside, strikeInside } from "@/game/inside/strike";
 import { RIM } from "@/game/king/shield";
 import { BLOOD, RED } from "@/game/palette";
 import type { Dir } from "@/game/player/blade";
@@ -25741,6 +26528,7 @@ const outOf = (dir: Dir, face: number): number => (dir === "down" ? Math.PI / 2 
 
 /** Is there anything here to strike? A floor that breaks only counts from above. */
 export function anythingIn(g: Game, b: Box, below = false): boolean {
+  if (g.inside.on) return reachInside(g, b);
   const { king, shots, hazards, solids, arena } = g;
   const { minions } = g.court;
   return (
@@ -25786,6 +26574,7 @@ function offThorns(g: Game, box: Box, dir: Dir): boolean {
 
 /** The blade's box this tick, and which way it is going. Whether it met anything. */
 export function strike(g: Game, box: Box, dir: Dir): boolean {
+  if (g.inside.on) return strikeInside(g, box, dir);
   const met = meet(g, box, dir);
   if (!met) return offThorns(g, box, dir);
   const { king, player: p, fx, melody, lights, cam, clock, scene } = g;
@@ -26068,14 +26857,18 @@ export class Camera {
     this.px = this.x;
     this.py = this.y;
     let to = { x: 0, y: 0 };
-    if (road) {
+    const { inside } = this.g;
+    if (inside.on) {
+      if (p.ground) this.foot = p.y;
+      to = inside.aim();
+    } else if (road) {
       // Hold on the last thing they stood on or bounced off, not on them: a window that bobs is a window you
       // can't aim through. It only follows the body itself when that is about to leave.
       if (p.ground) this.foot = p.y;
       else if (p.string) this.foot = p.string.mid.y;
       to = this.aim(p, this.foot);
     }
-    const k = 1 - Math.exp(-(road ? 7 : 4.5) * DT);
+    const k = 1 - Math.exp(-(road || inside.on ? 7 : 4.5) * DT);
     this.x += (to.x - this.x) * k;
     this.y += (to.y - this.y) * k;
   }
@@ -29119,6 +29912,10 @@ export class Falls {
 
   /** An edge has gone. In a fight you go on without it; on the road you go back to the last ledge. */
   hurt(): void {
+    if (this.g.inside.on) {
+      this.g.inside.hurt();
+      return;
+    }
     const { scene, road, player } = this.g;
     if (scene === "road") this.slip(road!);
     else if (scene === "fight" && !player.edgeCount) this.fall();
@@ -29142,7 +29939,7 @@ export class Falls {
   }
 
   /** The square comes apart into its four edges. */
-  private shatter(quick: boolean): void {
+  shatter(quick: boolean): void {
     const { player: p, fx, clock, run, melody, backdrop } = this.g;
     const color = backdrop.theme.player;
     p.dead = true;
@@ -29174,7 +29971,7 @@ export class Falls {
     fx.burst(p.x, p.y, 16, color, 420);
   }
 
-  private *shut(closing: boolean, seconds: number): Script {
+  *shut(closing: boolean, seconds: number): Script {
     for (let t = 0; t < seconds; t += DT) {
       this.shutter = closing ? t / seconds : 1 - t / seconds;
       yield;
@@ -29492,6 +30289,7 @@ import { King } from "@/game/king/king";
 import { Shield } from "@/game/king/shield";
 import { Transformation } from "@/game/king/transformation";
 import { Workshop } from "@/game/king/workshop";
+import { Inside } from "@/game/inside/inside";
 import { Input } from "@/game/player/input";
 import { Player } from "@/game/player/player";
 import { climbOut } from "@/game/story/carton";
@@ -29529,7 +30327,9 @@ import { Speech } from "./speech";
 import { SUN } from "./tuning";
 
 /** `turn` is everything between a phrase and whatever comes after it: he is talking, you can't be hurt. */
-export type Scene = "title" | "intro" | "fight" | "turn" | "road" | "dead" | "ending" | "home" | "done";
+export type Scene = "title" | "intro" | "fight" | "turn" | "road" | "dead" | "ending" | "home" | "done" | InTheBox;
+/** Getting about in there, and fighting somebody. `turn` and `dead` are the same as they are outside. */
+type InTheBox = "inside" | "bout";
 
 /**
  * The whole of it: every part, the order they go in, and which scene it is. Each part keeps its own state and does its
@@ -29576,6 +30376,8 @@ export class Game {
   readonly freed = new Freed(this);
   readonly companions = new Companions(this);
   readonly sleeper = new Sleeper(this);
+  /** Everything after the first game. While it is on, it has the tick to itself. */
+  readonly inside = new Inside(this);
   /** The king with everything taken off him. */
   core: Core | null = null;
 
@@ -29692,6 +30494,10 @@ export class Game {
     if (this.scene === "fight" || this.scene === "road") this.run.time += DT;
     this.input.tick();
     this.show?.next();
+    if (this.inside.on) {
+      this.inside.tick();
+      return;
+    }
     this.arena.update(DT);
     for (const b of this.arena.landed) {
       this.fx.shake(b.w > 100 ? 5 : 3, 0, 1);
@@ -29817,6 +30623,7 @@ export class Game {
       this.falls,
       this.sleeper,
       this.clock,
+      this.inside,
     ])
       o.clear();
     this.run = new Run();
@@ -29942,6 +30749,2069 @@ export class Glass {
   /** Is a strip that goes this far to either side of the middle, with its top that far down, clear of your square? */
   clears(half: number, top: number): boolean {
     return half <= this.beside || top >= this.margin * 2 + this.health;
+  }
+}
+
+
+
+● ./src/game/inside/bosses/boss.ts
+────────────────────────────────────────────────────
+import type { Dice } from "@/engine/dice";
+import type { Script } from "@/engine/script";
+import { wait } from "@/engine/script";
+import type { Box } from "@/engine/shapes";
+import { DT } from "@/engine/time";
+import type { Game } from "@/game/game";
+import { BOUT } from "@/game/tuning";
+import type { Room } from "../room";
+import { on, type Side } from "../side";
+import type { Bite, Met } from "../things/thing";
+import type { Omen } from "./omen";
+import { nearest, partIn, type Part } from "./parts";
+import type { Figure } from "./poses";
+
+export type BossId = "punch" | "shears" | "compass" | "blot" | "stamp" | "hand";
+
+/** What everybody looks like standing still. The rest of a pose is their own. */
+export const FIGURE: Figure = {
+  x: 500,
+  y: 300,
+  face: -1,
+  tilt: 0,
+  sx: 1,
+  sy: 1,
+  lookX: 0,
+  lookY: 0,
+  open: 1,
+  hurt: 0,
+  wind: 0,
+  gone: 0,
+  side: "front",
+};
+
+/**
+ * Somebody to fight. Each is a file of their own that says how they move and what they do, one thing after another, as a
+ * script; what they have left, and what losing it does to them, is here. They are drawn from their pose and nothing else.
+ *
+ * Their rules: one big thing at a time. All of it shown in amber first, on its side of the page. Afterwards a moment when they
+ * can be got at. Whatever they do can be got out of the way of by moving, or by going through, and never only by one of them.
+ */
+export abstract class Boss<P extends Figure = Figure> {
+  abstract readonly id: BossId;
+  /** As it is put up when they arrive. */
+  abstract readonly name: string;
+  /** How many sections of it they have, and how much there is in each: a blow from the ground is 1, and from the air 2. */
+  abstract readonly bars: number;
+  abstract readonly each: number;
+  abstract readonly pose: P;
+
+  /** The middle of them, now and a tick ago. */
+  x = 500;
+  y = 300;
+  px = 500;
+  py = 300;
+  vx = 0;
+  vy = 0;
+
+  hp = 1;
+  hpMax = 1;
+  /** What the bar showed a moment ago. */
+  hpWas = 1;
+  /** Seconds since they lost a section. */
+  snapped = 99;
+  /** They can hurt and be hurt. */
+  live = false;
+  /** On their knees. They hurt nobody. */
+  reeling = false;
+  omens: Omen[] = [];
+  /** How quickly they go about it. Less, for somebody who keeps falling. */
+  tempo = 1;
+
+  private doing: Script | null = null;
+  private svx = 0;
+  private svy = 0;
+
+  constructor(
+    protected readonly g: Game,
+    protected readonly room: Room
+  ) {}
+
+  /** What of them can be struck, on the side you are on. */
+  abstract body(side: Side): Part[];
+  /** What of them hurts at this moment: the red of them. */
+  abstract edges(side: Side): Part[];
+  /** Coming in, before the fight. Whatever it leaves behind is how the fight begins. */
+  abstract enter(): Script;
+  /** What they do, over and over, for as long as they are let. */
+  protected abstract mind(): Script;
+  /** Put back to how the fight begins, at once. */
+  protected abstract settle(): void;
+  /** Every tick, after they have moved: their pose, from where they are. */
+  protected abstract hold(dt: number): void;
+  /** Beaten. Coming to pieces, or whatever it is they do; `pose.gone` is there for that. */
+  *fall(): Script {
+    for (let t = 0; t < 1; t += DT / 1.6) {
+      this.pose.gone = t;
+      yield;
+    }
+    this.pose.gone = 1;
+  }
+
+  protected get dice(): Dice {
+    return this.g.dice;
+  }
+
+  /** How many sections are gone. */
+  get stage(): number {
+    return Math.min(this.bars - 1, this.bars - Math.ceil(this.hp / this.each - 1e-6));
+  }
+
+  /** From the beginning, with everything they have. `tempo` is how quickly they will go about it. */
+  begin(tempo: number): void {
+    this.hp = this.hpMax = this.hpWas = this.bars * this.each;
+    this.snapped = 99;
+    this.tempo = tempo;
+    this.omens = [];
+    this.reeling = false;
+    Object.assign(this.pose, { gone: 0, hurt: 0, wind: 0, sx: 1, sy: 1, tilt: 0 });
+    this.settle();
+    [this.px, this.py] = [this.x, this.y];
+    this.hold(0);
+  }
+
+  wake(): void {
+    this.live = true;
+    this.doing = this.mind();
+  }
+
+  /** Stop, whatever it was. */
+  quiet(): void {
+    this.doing = null;
+    this.omens = [];
+    this.pose.wind = 0;
+    this.live = false;
+  }
+
+  /** Seconds, at the speed they are going. */
+  protected *rest(s: number): Script {
+    yield* wait(s / this.tempo);
+  }
+
+  /** Show this for `s` seconds, filling up; `each` tick of it, from 0 to 1. It is gone again when it is full. */
+  protected *warn(shapes: Omen["shape"][], s: number, side: Omen["side"], each: (u: number) => void = () => {}): Script {
+    const mine = shapes.map((shape): Omen => ({ side, t: 0, shape }));
+    this.omens.push(...mine);
+    for (let t = 0; t < 1; t += (DT * this.tempo) / s) {
+      for (const o of mine) o.t = t;
+      this.pose.wind = t;
+      each(t);
+      yield;
+    }
+    this.pose.wind = 0;
+    each(1);
+    this.omens = this.omens.filter((o) => !mine.includes(o));
+  }
+
+  /** Pulled out of shape, to spring back. */
+  squash(sx: number, sy: number): void {
+    [this.pose.sx, this.pose.sy] = [sx, sy];
+    this.svx = this.svy = 0;
+  }
+
+  update(dt: number): void {
+    [this.px, this.py] = [this.x, this.y];
+    this.snapped += dt;
+    this.hpWas += (this.hp - this.hpWas) * (1 - Math.exp(-3.2 * dt));
+    this.doing?.next();
+    const { pose } = this;
+    pose.hurt = Math.max(0, pose.hurt - dt / 0.14);
+    this.svx += ((1 - pose.sx) * 260 - this.svx * 15) * dt;
+    this.svy += ((1 - pose.sy) * 260 - this.svy * 15) * dt;
+    pose.sx += this.svx * dt;
+    pose.sy += this.svy * dt;
+    // They watch you, unless they have something better to do.
+    const { player: p } = this.g;
+    const d = Math.hypot(p.x - this.x, p.y - this.y) || 1;
+    const k = 1 - Math.exp(-9 * dt);
+    pose.lookX += ((p.x - this.x) / d - pose.lookX) * k;
+    pose.lookY += ((p.y - this.y) / d - pose.lookY) * k;
+    this.hold(dt);
+    [pose.x, pose.y] = [this.x, this.y];
+  }
+
+  touch(b: Box, side: Side): Bite | null {
+    if (!this.live || this.reeling) return null;
+    const it = this.edges(side).find((p) => partIn(p, b));
+    return it ? nearest(it, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2) : null;
+  }
+
+  inReach(b: Box, side: Side): boolean {
+    return this.live && on(this.pose.side, side) && this.body(side).some((p) => partIn(p, b));
+  }
+
+  strike(b: Box, side: Side): Met | null {
+    if (!this.live || !on(this.pose.side, side)) return null;
+    const it = this.body(side).find((p) => partIn(p, b));
+    return it ? { ...nearest(it, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2), give: 1, sound: "king" } : null;
+  }
+
+  /** Hit this hard, from that way. Returns whether that was the end of a section of them. */
+  wound(n: number, ox: number, oy: number): boolean {
+    const was = this.stage;
+    this.hp = Math.max(0, this.hp - n);
+    this.pose.hurt = 1;
+    this.svx += Math.abs(ox) * -1.6 + Math.abs(oy) * 1.1;
+    this.svy += Math.abs(oy) * -1.6 + Math.abs(ox) * 1.1;
+    this.flinch(ox, oy);
+    return this.hp <= 0 || this.stage > was;
+  }
+
+  /** Moved by it, if they are somebody who would be. */
+  protected flinch(_ox: number, _oy: number): void {}
+
+  /** A section of them has gone. They drop whatever they were doing, and for a moment they are only somebody who is hurt. */
+  stagger(): void {
+    this.snapped = 0;
+    this.omens = [];
+    this.pose.wind = 0;
+    this.doing = this.reel();
+  }
+
+  private *reel(): Script {
+    this.reeling = true;
+    yield* this.sag(BOUT.reel);
+    this.reeling = false;
+    this.doing = this.mind();
+  }
+
+  /** How they take it. They have to be able to be got at for as long as it lasts, on both sides of the page. */
+  protected *sag(s: number): Script {
+    yield* wait(s);
+  }
+}
+
+
+
+● ./src/game/inside/bosses/moves.ts
+────────────────────────────────────────────────────
+import type { Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+
+/** Ways of getting from here to there, for anybody who is written down as a script. */
+
+/** Anything with a place. */
+interface Moved {
+  x: number;
+  y: number;
+}
+
+/** For `s` seconds, `each` tick of it, from 0 to 1. The last is always 1. */
+export function* over(s: number, each: (u: number) => void): Script {
+  for (let t = DT / s; t < 1; t += DT / s) {
+    each(t);
+    yield;
+  }
+  each(1);
+}
+
+export const smooth = (u: number): number => u * u * (3 - 2 * u);
+
+/** Over there, by way of a curve that goes this far up. */
+export function* leap(it: Moved, x: number, y: number, s: number, up: number): Script {
+  const [x0, y0] = [it.x, it.y];
+  yield* over(s, (u) => {
+    it.x = x0 + (x - x0) * u;
+    it.y = y0 + (y - y0) * u - Math.sin(u * Math.PI) * up;
+  });
+}
+
+/** Over there, setting off gently and stopping gently. */
+export function* glide(it: Moved, x: number, y: number, s: number): Script {
+  const [x0, y0] = [it.x, it.y];
+  yield* over(s, (u) => {
+    it.x = x0 + (x - x0) * smooth(u);
+    it.y = y0 + (y - y0) * smooth(u);
+  });
+}
+
+/** Down there, faster and faster. */
+export function* drop(it: Moved, y: number, s: number): Script {
+  const y0 = it.y;
+  yield* over(s, (u) => {
+    it.y = y0 + (y - y0) * u * u;
+  });
+}
+
+
+
+● ./src/game/inside/bosses/omen.ts
+────────────────────────────────────────────────────
+import type { Where } from "../side";
+
+/**
+ * Everything amber. Whatever is coming, all of it is shown first, exactly as large as it will be and on the side of the page
+ * it will be on. It fills up, and when it is full it happens.
+ */
+export interface Omen {
+  side: Where;
+  /** How full it is, 0 to 1. */
+  t: number;
+  shape: OmenShape;
+}
+
+export type OmenShape =
+  /** Along here, this wide. */
+  | { kind: "way"; pts: readonly (readonly [number, number])[]; w: number }
+  | { kind: "disc"; x: number; y: number; r: number }
+  | { kind: "box"; x: number; y: number; w: number; h: number }
+  /** Round a middle, from one angle to another, and from this far out to that. */
+  | { kind: "arc"; x: number; y: number; r0: number; r1: number; a0: number; a1: number };
+
+
+
+● ./src/game/inside/bosses/parts.ts
+────────────────────────────────────────────────────
+import { inBox, type Box } from "@/engine/shapes";
+
+/** A piece of somebody: a circle, or everything within `r` of the line from one place to another. */
+export interface Part {
+  x: number;
+  y: number;
+  r: number;
+  x2?: number;
+  y2?: number;
+}
+
+/** The nearest place on it to this one. */
+export function nearest(p: Part, x: number, y: number): { x: number; y: number } {
+  const { x2 = p.x, y2 = p.y } = p;
+  const [dx, dy] = [x2 - p.x, y2 - p.y];
+  const long = dx * dx + dy * dy;
+  const u = long ? Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy) / long)) : 0;
+  return { x: p.x + dx * u, y: p.y + dy * u };
+}
+
+/** Is any of it in the box? */
+export function partIn(p: Part, b: Box): boolean {
+  if (p.x2 === undefined) return inBox(p.x, p.y, p.r, b);
+  // From the middle of the box is near enough: the box is a small one, or the piece is.
+  const n = nearest(p, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
+  return inBox(n.x, n.y, p.r, b);
+}
+
+
+
+● ./src/game/inside/bosses/poses.ts
+────────────────────────────────────────────────────
+/**
+ * What there is to see of everybody who lives inside the box. The game moves these numbers about, and the art draws whatever
+ * they say; neither needs to know anything else about the other.
+ */
+
+/** What everybody has. */
+export interface Figure {
+  /** The middle of the body. */
+  x: number;
+  y: number;
+  /** Which way it is turned: 1 for right, -1 for left. */
+  face: number;
+  /** Leaning, in radians. */
+  tilt: number;
+  /** Squashed and stretched: 1 and 1 at rest. */
+  sx: number;
+  sy: number;
+  /** Where the eye is looking, from -1 to 1 each way, and how far open it is. */
+  lookX: number;
+  lookY: number;
+  open: number;
+  /** Just struck: 1, and then less. */
+  hurt: number;
+  /** About to do it: 0 to 1. */
+  wind: number;
+  /** Beaten and coming to pieces: 0 to 1. */
+  gone: number;
+  /** On the front of the page, on the back, or on both. */
+  side: Side | "both";
+}
+
+export type Side = "front" | "back";
+
+/** About 170 across, and 190 high when he is shut. */
+export interface PunchPose extends Figure {
+  /** How far open the jaw is: 0 is shut, 1 as wide as it goes. */
+  jaw: number;
+  /** How full he is of what he has bitten out, 0 to 1. */
+  fed: number;
+}
+
+/** One blade: about 250 from the ring you would put a finger through to the point. `x, y` is where the rivet was. */
+export interface BladePose extends Figure {
+  /** Which way the point is. */
+  a: number;
+  /** Which of the two it is. They are a pair and not twins. */
+  which: 0 | 1;
+}
+
+/** When there is only one left it carries both. */
+export interface ShearsPose {
+  blades: readonly BladePose[];
+  /** Riveted together again, this far open in radians; or null while they are apart. */
+  joined: number | null;
+}
+
+/** `x, y` is the hinge at the top, where the head is. The legs are about 230 long. */
+export interface CompassPose extends Figure {
+  /** Which way each leg goes from the hinge, in radians; straight down is PI / 2. The first ends in the needle, and the second in the pencil. */
+  needle: number;
+  pencil: number;
+  /** How much each has bent at the knee, -1 to 1. */
+  kneeNeedle: number;
+  kneePencil: number;
+  /** The needle is in the page. */
+  planted: boolean;
+}
+
+export type BlotShape = "drop" | "moth" | "stag" | "skull" | "dogs" | "you";
+
+/** About 260 across, and the same on both sides of its middle. */
+export interface BlotPose extends Figure {
+  /** What it was, what it is turning into, and how far it has got. */
+  from: BlotShape;
+  to: BlotShape;
+  morph: number;
+  /** How far the two halves are pulled apart, 0 to 1. */
+  apart: number;
+}
+
+/** About 200 across the block and 260 high. `x, y` is the middle of the block. */
+export interface StampPose extends Figure {
+  /** How far the handle has been pushed down into the block, 0 to 1. */
+  pressed: number;
+  /** How wet the face of him is, 0 to 1. */
+  inked: number;
+}
+
+/** A glove. The palm is about 230 across. `x, y` is the middle of the palm. */
+export interface HandPose extends Figure {
+  /** Which hand: 1 is the one with its thumb on the left when you see the back of it. */
+  which: 1 | -1;
+  /** How curled each finger is, from the thumb: 0 is straight, 1 is in a fist. */
+  fingers: readonly [number, number, number, number, number];
+  /** How far apart they are, 0 to 1. */
+  spread: number;
+  /** You are looking at the palm of it, not the back: 0 to 1. */
+  palm: number;
+}
+
+
+
+● ./src/game/inside/bosses/punch.ts
+────────────────────────────────────────────────────
+import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import { BONE } from "@/game/palette";
+import { L, LANE_W, LANES, R, laneMid, laneX } from "@/game/tuning";
+import { slab } from "@/game/world/ground";
+import type { Leaf } from "../room";
+import { other, type Side } from "../side";
+import { Boss, FIGURE } from "./boss";
+import { drop, glide, leap, over } from "./moves";
+import type { Part } from "./parts";
+import type { PunchPose } from "./poses";
+
+/** Where the floor is, how thick, and how high the middle of him is when he stands on it. */
+const FLOOR_Y = 880;
+const THICK = 46;
+const STANDS = FLOOR_Y - 92;
+/** Seconds a hole stays a hole. */
+const MENDS = 7;
+const SIDES = ["front", "back"] as const;
+
+const laneOf = (x: number): number => Math.max(0, Math.min(LANES - 1, Math.floor((x - L) / LANE_W)));
+
+/** One piece of the floor. There is one of these in front and one behind, all the way along. */
+interface Tile {
+  leaf: Leaf;
+  lane: number;
+  side: Side;
+  /** Seconds until it is mended, or 0. */
+  gone: number;
+}
+
+/**
+ * PUNCH. He bites holes in whatever you are standing on, on the side you are standing on, and he would like you to stay where you
+ * are for it. Go through and the floor is still whole; and then he comes after you.
+ */
+export class Punch extends Boss<PunchPose> {
+  readonly id = "punch";
+  readonly name = "PUNCH";
+  readonly bars = 3;
+  readonly each = 15;
+  readonly pose: PunchPose = { ...FIGURE, jaw: 0, fed: 0 };
+  private tiles: Tile[] = [];
+  /** The tooth is out, and coming at you. */
+  private biting = false;
+  private jawTo = 0;
+  /** What he did last, so that he doesn't do it again. */
+  private last = "";
+
+  private get side(): Side {
+    return this.pose.side as Side;
+  }
+
+  body(): Part[] {
+    const { x, y } = this;
+    return [{ x, y, r: 78 }];
+  }
+
+  edges(side: Side): Part[] {
+    if (!this.biting || side !== this.side) return [];
+    const { x, y, pose } = this;
+    // Below him if he is coming down, and in front of him if he is coming along.
+    return Math.abs(pose.tilt) > 0.8 ? [{ x: x + pose.face * 60, y: y + 6, r: 44 }] : [{ x, y: y + 52, r: 46 }];
+  }
+
+  protected settle(): void {
+    const { page } = this.g.inside;
+    page.leaves = page.leaves.filter((s) => s.id !== "tile");
+    this.tiles = SIDES.flatMap((side) =>
+      Array.from({ length: LANES }, (_, lane) => ({
+        lane,
+        side,
+        gone: 0,
+        leaf: { ...slab("tile", "here", true, laneX(lane), FLOOR_Y, LANE_W, THICK), side },
+      }))
+    );
+    page.leaves.push(...this.tiles.map((t) => t.leaf));
+    page.refresh();
+    [this.x, this.y] = [740, STANDS];
+    Object.assign(this.pose, { side: "front", jaw: 0, fed: 0, face: -1 });
+    this.biting = false;
+    this.jawTo = 0;
+    this.last = "";
+  }
+
+  *enter(): Script {
+    this.y = -160;
+    this.jawTo = 1;
+    yield* drop(this, STANDS, 0.6);
+    this.thud(1);
+    this.jawTo = 0;
+    yield* wait(0.6);
+    // Is that for him?
+    this.squash(1.12, 0.86);
+    this.jawTo = 0.5;
+    yield* wait(0.3);
+    this.jawTo = 0;
+    this.clack();
+  }
+
+  protected *mind(): Script {
+    yield* this.rest(0.5);
+    for (;;) {
+      if (this.side !== this.g.inside.page.side) yield* this.follow();
+      const ways = [this.chomp, this.charge, ...(this.stage ? [this.three] : []), ...(this.stage > 1 ? [this.right] : [])];
+      const open = ways.filter((w) => w.name !== this.last);
+      const next = open[Math.floor(this.dice.roll() * open.length)];
+      this.last = next.name;
+      yield* next.call(this);
+      yield* this.rest(0.55);
+    }
+  }
+
+  /** After you, by jumping up and coming down through the page. */
+  private *follow(): Script {
+    this.squash(1.2, 0.76);
+    yield* this.rest(0.42);
+    this.squash(0.84, 1.2);
+    const x = this.x;
+    yield* leap(this, x + (500 - x) * 0.2, STANDS, 0.5, 150);
+    this.pose.side = other(this.side);
+    audio.inside.through(this.side === "back");
+    this.thud(0.5);
+    yield* this.rest(0.25);
+  }
+
+  /** Up over where you are, and down on it. */
+  private *chomp(): Script {
+    yield* this.bite(laneOf(this.g.player.x), 0.62, false);
+    yield* this.stuck(1.15);
+  }
+
+  /** The same again, and again, each time where you have got to. */
+  private *three(): Script {
+    for (let i = 0; i < 3; i++) yield* this.bite(laneOf(this.g.player.x), 0.5, false);
+    yield* this.stuck(1.5);
+  }
+
+  /** Right through, both sides at once. There is nowhere on the other side to go this time, so be somewhere else. */
+  private *right(): Script {
+    const lane = laneOf(this.g.player.x);
+    yield* this.bite(lane, 0.85, true);
+    yield* this.stuck(1.7);
+  }
+
+  private *bite(lane: number, s: number, through: boolean): Script {
+    const x = laneMid(lane);
+    this.pose.face = Math.sign(x - this.x) || this.pose.face;
+    this.squash(1.24, 0.72);
+    this.jawTo = 0.25;
+    yield* this.rest(0.22);
+    this.squash(0.8, 1.26);
+    this.jawTo = 1;
+    audio.player.jump(true);
+    yield* leap(this, x, 470, 0.4 / this.tempo, 90);
+    const where = { kind: "box", x: laneX(lane) - 6, y: 540, w: LANE_W + 12, h: FLOOR_Y - 540 } as const;
+    yield* this.warn([where], s, through ? "both" : this.side, () => (this.y += 0.25));
+    this.biting = true;
+    yield* drop(this, STANDS + 22, 0.17);
+    this.biting = false;
+    this.thud(1);
+    this.jawTo = 0;
+    this.clack();
+    this.pose.fed = Math.min(1, this.pose.fed + 0.12);
+    for (const side of through ? SIDES : [this.side]) this.hole(lane, side);
+  }
+
+  /** Along the floor with his mouth open. Over him, or round behind the page. */
+  private *charge(): Script {
+    const { player: p } = this.g;
+    const way = p.x > this.x ? 1 : -1;
+    this.pose.face = way;
+    this.jawTo = 1;
+    const end = way > 0 ? R - 86 : L + 86;
+    const from = this.x;
+    yield* over(0.25 / this.tempo, (u) => (this.pose.tilt = way * 1.1 * u));
+    yield* this.warn(
+      [
+        {
+          kind: "way",
+          pts: [
+            [from + way * 60, STANDS + 20],
+            [end + way * 60, STANDS + 20],
+          ],
+          w: 130,
+        },
+      ],
+      0.6,
+      this.side,
+      (u) => (this.x = from - way * 34 * Math.sin((u * Math.PI) / 2))
+    );
+    this.biting = true;
+    const far = Math.abs(end - this.x);
+    const x0 = this.x;
+    yield* over(Math.max(0.12, far / 980), (u) => (this.x = x0 + (end - x0) * u));
+    this.biting = false;
+    this.jawTo = 0;
+    this.squash(0.7, 1.24);
+    this.g.fx.shake(10, way, 0);
+    this.clack();
+    yield* this.stuck(1.3);
+    this.pose.tilt = 0;
+    yield* glide(this, this.x - way * 60, STANDS, 0.3);
+  }
+
+  /** His teeth are in something. It is a moment before he has them out again, and that moment is yours. */
+  private *stuck(s: number): Script {
+    this.pose.open = 0.5;
+    for (let i = 0; i < 3; i++) {
+      yield* this.rest(s / 3);
+      this.squash(1.08, 0.9);
+    }
+    this.pose.open = 1;
+    if (this.y !== STANDS) yield* leap(this, this.x, STANDS, 0.18, 26);
+  }
+
+  protected *sag(s: number): Script {
+    this.biting = false;
+    this.jawTo = 0.7;
+    this.pose.open = 0.25;
+    this.pose.side = "both" as Side;
+    // Everything he has eaten.
+    for (let i = 0; i < 16; i++) this.g.fx.scrap(this.x, this.y - 20, -Math.PI / 2 + (Math.random() - 0.5) * 1.9, 760, 20, BONE);
+    this.pose.fed = 0;
+    for (const t of this.tiles) t.gone = Math.min(t.gone, 0.3);
+    yield* leap(this, Math.max(200, Math.min(800, this.x)), STANDS, 0.3, 80);
+    this.pose.tilt = -0.18 * this.pose.face;
+    yield* wait(s);
+    this.pose.tilt = 0;
+    this.pose.open = 1;
+    this.jawTo = 0;
+    this.pose.side = this.g.inside.page.side;
+  }
+
+  protected hold(dt: number): void {
+    const { pose, g } = this;
+    pose.jaw += (this.jawTo - pose.jaw) * (1 - Math.exp(-(this.jawTo ? 14 : 40) * dt));
+    let mended = false;
+    for (const t of this.tiles) {
+      if (!t.gone) continue;
+      t.gone = Math.max(0, t.gone - dt);
+      if (t.gone) continue;
+      mended = true;
+      t.leaf.dipV = -160;
+    }
+    if (mended) this.lay();
+    if (!this.biting && Math.abs(pose.tilt) < 0.5 && !this.reeling) pose.face = Math.sign(g.player.x - this.x) || pose.face;
+  }
+
+  /** Whatever of the floor is there. */
+  private lay(): void {
+    const { page } = this.g.inside;
+    page.leaves = [...page.leaves.filter((s) => s.id !== "tile"), ...this.tiles.filter((t) => !t.gone).map((t) => t.leaf)];
+    page.refresh();
+  }
+
+  private hole(lane: number, side: Side): void {
+    const t = this.tiles.find((q) => q.lane === lane && q.side === side)!;
+    if (!t.gone && side === this.g.inside.page.side)
+      for (let i = 0; i < 5; i++)
+        this.g.fx.scrap(laneMid(lane), FLOOR_Y + 10, -Math.PI / 2 + (Math.random() - 0.5) * 1.4, 620, 26, this.g.backdrop.theme.slab);
+    t.gone = MENDS;
+    this.lay();
+  }
+
+  private thud(hard: number): void {
+    const { g } = this;
+    this.squash(1 + 0.4 * hard, 1 - 0.34 * hard);
+    g.fx.shake(12 * hard, 0, 1);
+    for (const d of [-1, 1]) g.dust(this.x + d * 60, FLOOR_Y, Math.round(6 * hard));
+    g.wind.push(this.x, FLOOR_Y - 20, 0, -400 * hard, 260);
+    audio.inside.heavy(this.x, hard);
+  }
+
+  private clack(): void {
+    audio.player.strike("steel", this.x);
+  }
+}
+
+
+
+● ./src/game/inside/bout.ts
+────────────────────────────────────────────────────
+import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import { DT } from "@/engine/time";
+import type { Game } from "@/game/game";
+import { MERCY_FLOOR, MERCY_STEP, BOUT } from "@/game/tuning";
+import type { Boss } from "./bosses/boss";
+import type { Inside } from "./inside";
+
+/** A fight inside the box: how it begins, what a blow does, how it is begun again, and how it ends. */
+export class Bout {
+  boss: Boss | null = null;
+  /** How many times you have fallen in this one. */
+  falls = 0;
+  /** What there is to do once it is won, if it isn't one of the ordinary ones. */
+  then: (() => void) | null = null;
+
+  constructor(
+    private readonly g: Game,
+    private readonly inside: Inside
+  ) {}
+
+  clear(): void {
+    this.boss = this.then = null;
+    this.falls = 0;
+  }
+
+  /** They come in, and are announced. Not the second time. */
+  *begin(boss: Boss): Script {
+    const { g } = this;
+    this.boss = boss;
+    this.falls = 0;
+    boss.begin(1);
+    yield* wait(0.5);
+    yield* boss.enter();
+    g.speech.say(boss.name, 2, 118, 200, true);
+    yield* wait(1.1);
+    this.engage();
+  }
+
+  private engage(): void {
+    const { g, boss } = this;
+    g.player.invuln = Math.max(g.player.invuln, BOUT.grace);
+    boss!.wake();
+    audio.band.enter(this.inside.room!.plan.mood);
+    g.go("bout");
+  }
+
+  /** Hit them this hard, from that way. */
+  wound(n: number, ox: number, oy: number): void {
+    const { g, boss } = this;
+    if (!boss || !boss.live || !boss.wound(n, ox, oy)) return;
+    const { fx, clock, player: p, cam } = g;
+    const { x, y } = boss.pose;
+    fx.flash = 0.35;
+    fx.shake(14, ox, oy);
+    fx.ring(x, y, 40, 420, g.backdrop.theme.text, 12, 0.55);
+    fx.burst(x, y, 22, g.backdrop.theme.text, 720, Math.atan2(oy, ox), 1.2);
+    p.invuln = Math.max(p.invuln, BOUT.grace);
+    clock.freeze(0.1);
+    clock.slow(0.45, 0.22);
+    if (boss.hp <= 0) {
+      boss.quiet();
+      boss.snapped = 0;
+      boss.live = false;
+      audio.inside.bossDown();
+      g.play("turn", this.won(boss));
+      return;
+    }
+    audio.inside.breakSection();
+    boss.stagger();
+    // One of theirs is worth one of yours.
+    if (p.heal()) audio.inside.stagger();
+    g.wind.push(x - cam.x, y, 0, 600, 400);
+  }
+
+  private *won(boss: Boss): Script {
+    audio.band.still();
+    this.inside.tidy();
+    yield* boss.fall();
+    yield* wait(0.5);
+    while (this.g.player.heal()) yield* wait(0.16);
+    this.boss = null;
+    const { then } = this;
+    if (then) then();
+    else yield* this.inside.gain(boss.id);
+  }
+
+  /** You have no edges left. The shutters fall, and it begins again. */
+  fallen(): void {
+    const { g, boss } = this;
+    boss?.quiet();
+    this.falls++;
+    g.falls.shatter(false);
+    audio.band.still();
+    g.play("dead", this.again());
+  }
+
+  private *again(): Script {
+    const { g, inside, boss } = this;
+    yield* wait(this.falls > 1 ? 0.35 : 0.7);
+    yield* g.falls.shut(true, 0.28);
+    g.fx.clear();
+    inside.renew();
+    // A little slower every time. Nobody says so.
+    boss!.begin(Math.max(MERCY_FLOOR, 1 - this.falls * MERCY_STEP));
+    yield* wait(0.08);
+    yield* g.falls.shut(false, 0.28);
+    for (let t = 0; t < 0.35; t += DT) yield;
+    this.engage();
+  }
+}
+
+
+
+● ./src/game/inside/brads.ts
+────────────────────────────────────────────────────
+import { DT } from "@/engine/time";
+import { BRAD } from "@/game/tuning";
+import type { Where } from "./side";
+
+/**
+ * Brads: the round-headed pins that hold a paper puppet together at its joints. They are what you strike in here to stay up.
+ * They are only pins. None of them opens anything, and there is always another strike in them a moment later.
+ */
+export interface Brad {
+  x: number;
+  y: number;
+  side: Where;
+  r: number;
+  /** How far round it has been knocked, and how fast it is going. */
+  a: number;
+  av: number;
+  /** Pushed this far, and springing back. */
+  dx: number;
+  dy: number;
+  vx: number;
+  vy: number;
+  /** Seconds before it has any spring in it again. */
+  rest: number;
+  /** Which note of the way up it was last given. */
+  tone: number;
+}
+
+export const makeBrad = (x: number, y: number, side: Where): Brad => ({
+  x,
+  y,
+  side,
+  r: BRAD.radius,
+  a: (x * 0.7 + y * 1.3) % 6,
+  av: 0,
+  dx: 0,
+  dy: 0,
+  vx: 0,
+  vy: 0,
+  rest: 0,
+  tone: -1,
+});
+
+export function moveBrad(b: Brad): void {
+  b.rest = Math.max(0, b.rest - DT);
+  b.a += b.av * DT;
+  b.av *= Math.exp(-2.4 * DT);
+  for (const [d, v] of [
+    ["dx", "vx"],
+    ["dy", "vy"],
+  ] as const) {
+    b[v] += (-520 * b[d] - 15 * b[v]) * DT;
+    b[d] += b[v] * DT;
+  }
+}
+
+/** Struck, from this way. How much spring there was in it. */
+export function knockBrad(b: Brad, ox: number, oy: number): number {
+  const give = b.rest > 0 ? BRAD.tired : 1;
+  b.rest = BRAD.rest;
+  b.av = (ox || 0.6) * 26;
+  b.vx += ox * 330;
+  b.vy += oy * 330;
+  return give;
+}
+
+
+
+● ./src/game/inside/faces.ts
+────────────────────────────────────────────────────
+import type { Game } from "@/game/game";
+import type { Boss, BossId } from "./bosses/boss";
+import type { Room, RoomPlan } from "./room";
+import { bottom } from "./rooms/bottom";
+import { corrugate } from "./rooms/corrugate";
+
+/** The six faces of the box, in the order they lie when it is opened out: which rooms each has, and who is at the end of it. */
+
+export type FaceId = "corrugate" | "workbasket" | "board" | "spill" | "post" | "lid";
+
+/** A room with somebody in it. One window's worth, and it never moves. */
+export interface DenPlan extends RoomPlan {
+  who: (g: Game, room: Room) => Boss;
+}
+
+export interface Face {
+  id: FaceId;
+  boss: BossId;
+  /** In order. The way out of the last of them is the way in to the den. */
+  rooms: readonly RoomPlan[];
+  den: DenPlan;
+}
+
+export const FACES: readonly Face[] = [corrugate];
+
+const ROOMS = new Map<string, RoomPlan>([bottom, ...FACES.flatMap((f) => [...f.rooms, f.den])].map((r) => [r.id, r]));
+
+/** The one with that name. A name nobody knows is somewhere that isn't there any more, and you come in at the bottom. */
+export const roomPlan = (id: string): RoomPlan => ROOMS.get(id) ?? bottom;
+export const everyRoom = (): RoomPlan[] => [...ROOMS.values()];
+
+
+
+● ./src/game/inside/inside.ts
+────────────────────────────────────────────────────
+import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import type { Box } from "@/engine/shapes";
+import { DT } from "@/engine/time";
+import type { Game } from "@/game/game";
+import { PLAYER, SIZE } from "@/game/tuning";
+import { pace } from "@/game/world/clock";
+import { Bout } from "./bout";
+import type { Boss, BossId } from "./bosses/boss";
+import { FACES, roomPlan, type DenPlan } from "./faces";
+import { Page } from "./page";
+import { progress } from "./progress";
+import { Room, type Exit } from "./room";
+import type { Side } from "./side";
+
+/** Where somebody is put back to. */
+interface Home {
+  x: number;
+  y: number;
+  side: Side;
+}
+
+/**
+ * The inside of the box: which room you are in, and everything about being in it that isn't the same as it is outside.
+ * While it is `on`, the king, his bells and his roads are all put away, and this has the tick to itself.
+ */
+export class Inside {
+  on = false;
+  room: Room | null = null;
+  readonly page: Page;
+  readonly bout: Bout;
+  home: Home = { x: 500, y: 500, side: "front" };
+  /** How many brads have been given a note. */
+  sung = 0;
+  /** Falls since you last got somewhere new. */
+  slips = 0;
+
+  constructor(private readonly g: Game) {
+    this.page = new Page(g);
+    this.bout = new Bout(g, this);
+  }
+
+  get boss(): Boss | null {
+    return this.bout.boss;
+  }
+
+  clear(): void {
+    this.on = false;
+    this.room = null;
+    this.sung = this.slips = 0;
+    this.page.clear();
+    this.bout.clear();
+  }
+
+  // --- getting about ----------------------------------------------------------------------------------------------
+
+  /** Be in this room, having come from that one. At once: whoever calls this has the shutters down. */
+  arrive(id: string, from?: string): void {
+    const { g } = this;
+    const plan = roomPlan(id);
+    this.on = true;
+    this.bout.clear();
+    this.sung = this.slips = 0;
+    const room = (this.room = new Room(plan, g));
+    this.page.open(room);
+    g.arena.bells = [];
+    g.arena.saws = [];
+    Object.assign(g.bounds, { l: 0, r: room.wide, t: 0, bed: Infinity, thorny: 9999, rise: 0 });
+    g.fx.clear();
+    g.lights.clear();
+    g.backdrop.set(plan.theme);
+    this.home = { ...room.start(from), side: "front" };
+    g.player.renew(this.home.x, this.home.y);
+    g.input.carryOver();
+    g.cam.foot = this.home.y;
+    g.cam.jump();
+    progress.reach(id);
+    if ("who" in plan) {
+      const boss = (plan as DenPlan).who(g, room);
+      audio.band.still();
+      g.play("turn", this.bout.begin(boss));
+      return;
+    }
+    audio.band.enter(plan.mood);
+    g.go("inside");
+  }
+
+  /** Off to another room, behind the shutters. */
+  leave(to: string): void {
+    const { g } = this;
+    const from = this.room?.plan.id;
+    g.play("turn", this.changeRooms(to, from));
+  }
+
+  private *changeRooms(to: string, from?: string): Script {
+    const { falls } = this.g;
+    yield* falls.shut(true, 0.22);
+    this.arrive(to, from);
+    // `arrive` may have begun something of its own, and that goes on instead of this.
+    this.opening = 0.24;
+  }
+
+  /** Seconds left of the shutters going up, while something else is already happening. */
+  private opening = 0;
+
+  /** Through the page, because you have dashed. */
+  through(): void {
+    const { g, page } = this;
+    if (!page.turn()) {
+      audio.inside.knock();
+      g.fx.shake(3);
+      g.player.pose.wince = 0.1;
+      return;
+    }
+    audio.inside.through(page.side === "back");
+  }
+
+  /** How much of the band is playing. */
+  stir(): void {
+    audio.band.setChain(Math.min(8, this.g.melody.chain));
+  }
+
+  // --- being hurt -------------------------------------------------------------------------------------------------
+
+  /** An edge has gone, in a fight; or on a climb, the last few seconds. */
+  hurt(): void {
+    const { g } = this;
+    if (g.scene === "bout") {
+      if (!g.player.edgeCount) this.bout.fallen();
+      return;
+    }
+    if (g.scene !== "inside") return;
+    this.slips++;
+    progress.fell();
+    g.falls.shatter(true);
+    g.play("dead", this.putBack());
+  }
+
+  private *putBack(): Script {
+    const { g, home, page } = this;
+    yield* wait(0.22);
+    yield* g.falls.shut(true, 0.13);
+    page.rewind();
+    page.show(home.side);
+    page.since = 99;
+    g.fx.clear();
+    g.player.renew(home.x, home.y);
+    g.input.carryOver();
+    g.player.invuln = 0.4;
+    g.cam.foot = home.y;
+    g.cam.jump();
+    g.go("inside");
+    yield* g.falls.shut(false, 0.13);
+  }
+
+  /** The room as it was when the fight began. */
+  renew(): void {
+    const { g } = this;
+    const room = (this.room = new Room(this.room!.plan, g));
+    this.page.open(room);
+    this.home = { ...room.start(), side: "front" };
+    g.player.renew(this.home.x, this.home.y);
+    g.input.carryOver();
+  }
+
+  /** The fight is over: nothing in the room moves any more. */
+  tidy(): void {
+    this.page.things = [];
+  }
+
+  /** One of the faces is yours. */
+  *gain(id: BossId): Script {
+    const face = FACES.find((f) => f.boss === id)!;
+    progress.win(face.id);
+    audio.inside.face();
+    yield* wait(1.4);
+    yield* this.changeRooms("bottom", face.id);
+  }
+
+  // --- a tick at a time ---------------------------------------------------------------------------------------------
+
+  tick(): void {
+    const { g, page } = this;
+    const { player: p, scene } = g;
+    if (this.opening > 0) {
+      this.opening = Math.max(0, this.opening - DT);
+      g.falls.shutter = this.opening / 0.24;
+    }
+    page.update(DT, pace(page.t));
+    this.boss?.update(DT);
+    p.update(DT);
+    if (p.dashing && !p.dead) g.fx.ghosts.push({ x: p.x, y: p.y, sx: p.pose.sx, sy: p.pose.sy, life: 1 });
+    if (scene === "inside" || scene === "bout") {
+      progress.spend(DT);
+      this.contacts();
+    }
+    if (g.scene === "inside") this.look();
+    g.cam.update();
+    g.fx.update(DT);
+    g.backdrop.update();
+    g.speech.update();
+    if (p.dashing) for (const s of g.fx.streaks) Object.assign(s, { x1: p.x, y1: p.y, life: 1 });
+  }
+
+  /** Everything that hurts, on your side of the page. The first that does is the only one that does. */
+  private contacts(): void {
+    const { g, page, boss } = this;
+    const { player: p, arena } = g;
+    if (p.dead) return;
+    const h = PLAYER.hurtHalf;
+    const b: Box = { x0: p.x - h, x1: p.x + h, y0: p.y - h, y1: p.y + h };
+    if (p.y > this.room!.high + 80) {
+      this.fallOut();
+      return;
+    }
+    const thorn = arena.pricks(p.x - 17, p.y - 17, p.x + 17, p.y + 17, 10);
+    if (thorn) {
+      const [x, y] = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }[thorn.way];
+      // Only what is coming at them. Brushing past on the way out is free.
+      if (p.vx * x + p.vy * y <= 0 && p.hurt(p.x - x * 40, p.y - y * 60)) return;
+    }
+    const bite = boss?.touch(b, page.side);
+    if (bite && p.hurt(bite.x, bite.y)) return;
+    for (const t of page.things) {
+      const it = t.touch?.(b, page.side);
+      if (it && p.hurt(it.x, it.y)) return;
+    }
+  }
+
+  /** Out of the bottom of the room. In a fight you are put back on your feet, with an edge less. */
+  private fallOut(): void {
+    const { g } = this;
+    const { player: p } = g;
+    p.invuln = 0;
+    p.dash.stop();
+    if (!p.hurt(p.x, p.y + 60) || g.scene !== "bout") return;
+    p.place(this.home.x, this.home.y - 200);
+    p.invuln = PLAYER.invulnerable;
+  }
+
+  /** Where you have got to: somewhere to be put back to, or a way out. */
+  private look(): void {
+    const { player: p } = this.g;
+    const room = this.room!;
+    if (p.ground) {
+      const a = room.anchors.find((q) => Math.abs(q.x - p.x) < 60 && Math.abs(q.y - p.y) < 24);
+      if (a && (a.x !== this.home.x || a.y !== this.home.y)) {
+        this.home = { x: a.x, y: a.y, side: this.page.side };
+        this.slips = 0;
+      }
+    }
+    const out = room.exits.find((e) => p.x > e.x0 && p.x < e.x1 && p.y > e.y0 && p.y < e.y1);
+    if (out && this.lets(out)) this.leave(out.to);
+  }
+
+  /** Is that way open yet? */
+  lets(e: Exit): boolean {
+    return progress.opens(e.to);
+  }
+
+  /** Where the window goes. It holds on whatever you last stood on or bounced off, and never on anything outside the room. */
+  aim(): { x: number; y: number } {
+    const { player: p, cam } = this.g;
+    const room = this.room!;
+    if (this.boss) return { x: 0, y: 0 };
+    const lead = Math.max(-90, Math.min(90, p.vx * 0.22));
+    const x = p.x - SIZE / 2 + lead;
+    const y = Math.max(p.y - 720, Math.min(p.y - 300, cam.foot - 620));
+    return { x: Math.max(0, Math.min(room.wide - SIZE, x)), y: Math.max(0, Math.min(room.high - SIZE, y)) };
+  }
+}
+
+
+
+● ./src/game/inside/page.ts
+────────────────────────────────────────────────────
+import type { Box } from "@/engine/shapes";
+import { overlap } from "@/engine/shapes";
+import type { Game } from "@/game/game";
+import { PLAYER, THROUGH } from "@/game/tuning";
+import { moveBrad, type Brad } from "./brads";
+import type { Leaf, Room, Spines } from "./room";
+import { on, other, type Side } from "./side";
+import type { Thing } from "./things/thing";
+
+/**
+ * The page a room is cut out of, and which side of it you are on. What is on your side is put into the arena, where
+ * everything that stands on things and runs into them already looks; what is on the other isn't, and that is all there is to it.
+ */
+export class Page {
+  side: Side = "front";
+  leaves: Leaf[] = [];
+  spines: Spines[] = [];
+  brads: Brad[] = [];
+  things: Thing[] = [];
+  /** Seconds since the room began. Everything that goes round goes by this. */
+  t = 0;
+  /** Seconds since somebody last went through, and where. The picture turns over from there, outwards. */
+  since = 99;
+  x = 500;
+  y = 500;
+
+  constructor(private readonly g: Game) {}
+
+  /** Another room. */
+  open(room: Room): void {
+    this.leaves = room.leaves;
+    this.spines = room.spines;
+    this.brads = room.brads;
+    this.things = room.things;
+    this.t = 0;
+    this.since = 99;
+    this.show("front");
+  }
+
+  clear(): void {
+    this.leaves = [];
+    this.spines = [];
+    this.brads = [];
+    this.things = [];
+    this.side = "front";
+    this.since = 99;
+  }
+
+  /** Put this side of it where it can be touched. */
+  show(side: Side): void {
+    this.side = side;
+    const { arena } = this.g;
+    arena.slabs = this.leaves.filter((s) => on(s.side, side));
+    arena.thorns = this.spines.filter((s) => on(s.side, side));
+  }
+
+  /** Something has been added to it, or taken away. */
+  refresh(): void {
+    this.show(this.side);
+  }
+
+  /** Through to the other side, from where you are; or, if you would come out inside something, not. */
+  turn(): boolean {
+    const { player: p } = this.g;
+    const to = other(this.side);
+    const by = this.wayOut(p.x, p.y, to);
+    if (!by) return false;
+    p.x += by.x;
+    p.y += by.y;
+    this.show(to);
+    if (p.ground && !this.g.arena.slabs.includes(p.ground)) p.ground = null;
+    [this.x, this.y, this.since] = [p.x, p.y, 0];
+    for (const t of this.things) t.turned?.(to);
+    return true;
+  }
+
+  /** How far you would have to be nudged to fit there: nothing, a little, or null if that wouldn't do it. */
+  private wayOut(x: number, y: number, side: Side): { x: number; y: number } | null {
+    const h = PLAYER.half - 1;
+    const solid = this.leaves.filter((s) => s.solid && on(s.side, side));
+    const inside = (dx: number, dy: number) => {
+      const b: Box = { x0: x + dx - h, x1: x + dx + h, y0: y + dy - h, y1: y + dy + h };
+      return solid.some((s) => overlap(b, { x0: s.x, x1: s.x + s.w, y0: s.y, y1: s.y + s.h }));
+    };
+    if (!inside(0, 0)) return { x: 0, y: 0 };
+    for (let d = 3; d <= THROUGH.nudge; d += 3)
+      for (const [dx, dy] of [
+        [0, -d],
+        [-d, 0],
+        [d, 0],
+        [0, d],
+      ])
+        if (!inside(dx, dy)) return { x: dx, y: dy };
+    return null;
+  }
+
+  update(dt: number, pace: number): void {
+    this.t += dt * pace;
+    this.since += dt;
+    for (const s of this.leaves) {
+      s.dx = 0;
+      s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
+      s.dip += s.dipV * dt;
+    }
+    for (const t of this.things) t.update(dt * pace, this.t);
+    for (const s of this.leaves) s.loaded = false;
+    this.brads.forEach(moveBrad);
+  }
+
+  /** As it was when you set out. */
+  rewind(): void {
+    for (const t of this.things) t.rewind?.();
+    for (const b of this.brads) b.rest = 0;
+    this.refresh();
+  }
+}
+
+
+
+● ./src/game/inside/progress.ts
+────────────────────────────────────────────────────
+import { persist, save, type Boxed } from "@/game/save";
+import { FACES, type FaceId } from "./faces";
+
+/** How far you have got inside the box, and which of its ways are open to you because of it. It is written down as it happens. */
+
+const fresh = (): Boxed => ({ won: [], room: null, time: 0, falls: 0, stack: null, seam: null });
+
+/** Seconds and falls that haven't been written down yet. */
+let owed = 0;
+
+export const progress = {
+  get now(): Boxed {
+    return (save.inside ??= fresh());
+  },
+
+  has(face: FaceId): boolean {
+    return this.now.won.includes(face);
+  },
+
+  /** The first face teaches going through, so it comes first; the lid is only for somebody who has the other five. */
+  opens(to: string): boolean {
+    const face = FACES.find((f) => f.id === to || f.rooms[0]?.id === to);
+    if (!face) return true;
+    if (face === FACES[0]) return true;
+    if (face.id === "lid") return FACES.every((f) => f === face || this.has(f.id));
+    return this.has(FACES[0].id);
+  },
+
+  /** You are in this room now, and that is where you will begin next time. */
+  reach(room: string): void {
+    this.now.room = room;
+    this.write();
+  },
+
+  win(face: FaceId): void {
+    if (!this.has(face)) this.now.won.push(face);
+    this.now.room = "bottom";
+    this.write();
+  },
+
+  fell(): void {
+    this.now.falls++;
+  },
+
+  spend(s: number): void {
+    owed += s;
+  },
+
+  write(): void {
+    this.now.time += owed;
+    owed = 0;
+    persist();
+  },
+};
+
+
+
+● ./src/game/inside/room.ts
+────────────────────────────────────────────────────
+import type { Mood } from "@/audio/score";
+import type { Game } from "@/game/game";
+import type { Theme } from "@/game/palette";
+import { CELL, LANE_W, PLAYER } from "@/game/tuning";
+import { LEDGE_H, slab, type Slab } from "@/game/world/ground";
+import { THORN, type Thorns, type Way } from "@/game/world/thorns";
+import { makeBrad, type Brad } from "./brads";
+import type { Sided, Where } from "./side";
+import type { Thing } from "./things/thing";
+
+/**
+ * How a room is written down: a picture of it in letters, a letter to a body's width.
+ *
+ *   #  card, right through      F  only on the front      B  only on the back
+ *   =  a ledge you can jump up through, both sides        f  front      b  back
+ *   x  thorns, growing out of whatever solid is next to them, and on the side of the page that is on
+ *   o  a brad, both sides       p  front      q  back
+ *   a  somewhere to be put back to, on the ground under it
+ *   S  where you come in, which is one of those as well
+ *   1-9  the way out to somewhere else, by the number it has in `exits`
+ *
+ * Any other letter is a mark, for the things in the room to be hung from. The outside column at each side and the top row are
+ * under the frame of the window. Nothing in the picture of a room is ever a surprise: what is on the other side is always drawn.
+ */
+export interface RoomPlan {
+  id: string;
+  theme: Theme;
+  mood: Mood;
+  map: readonly string[];
+  /** Which room each number goes to. `boss` is who lives at the end, and `bottom` is home. */
+  exits: Readonly<Record<string, string>>;
+  /** Whatever moves in it. */
+  things?: (r: Room) => Thing[];
+}
+
+/** One rectangle of card. */
+export type Leaf = Sided<Slab>;
+export type Spines = Sided<Thorns>;
+
+export interface Spot {
+  x: number;
+  y: number;
+}
+/** Where you are put back to: standing here. */
+export interface Anchor extends Spot {
+  n: number;
+}
+export interface Exit {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  to: string;
+  key: string;
+}
+
+const SOLID: Readonly<Record<string, Where>> = { "#": "both", F: "front", B: "back" };
+const LEDGE: Readonly<Record<string, Where>> = { "=": "both", f: "front", b: "back" };
+const BRAD: Readonly<Record<string, Where>> = { o: "both", p: "front", q: "back" };
+const KNOWN = new Set([..." .xaS123456789", ...Object.keys(SOLID), ...Object.keys(LEDGE), ...Object.keys(BRAD)]);
+
+/** A room that has been read, and everything in it as it is when you come in. */
+export class Room {
+  readonly wide: number;
+  readonly high: number;
+  readonly leaves: Leaf[] = [];
+  readonly spines: Spines[] = [];
+  readonly brads: Brad[] = [];
+  readonly anchors: Anchor[] = [];
+  readonly exits: Exit[] = [];
+  readonly things: Thing[];
+  private readonly cells: string[][];
+
+  constructor(
+    readonly plan: RoomPlan,
+    readonly g: Game
+  ) {
+    const n = Math.max(...plan.map.map((r) => r.length));
+    this.cells = plan.map.map((r) => [...r.padEnd(n, " ")]);
+    [this.wide, this.high] = [n * CELL, this.cells.length * CELL];
+    this.readSolids();
+    this.readLedges();
+    this.readThorns();
+    this.each((c, x, y) => {
+      if (BRAD[c]) this.brads.push(makeBrad(x, y, BRAD[c]));
+      if (c === "a" || c === "S") this.anchors.push({ x, y: y + CELL / 2 - PLAYER.half, n: this.anchors.length });
+    });
+    this.readExits();
+    this.things = plan.things?.(this) ?? [];
+    for (const t of this.things) this.leaves.push(...(t.leaves ?? []));
+  }
+
+  private cell(i: number, j: number): string {
+    return this.cells[j]?.[i] ?? " ";
+  }
+
+  /** Every letter in it, and the middle of where that is. */
+  private each(see: (c: string, x: number, y: number) => void): void {
+    this.cells.forEach((row, j) => row.forEach((c, i) => see(c, (i + 0.5) * CELL, (j + 0.5) * CELL)));
+  }
+
+  /** The middle of everywhere this letter is, from the top, left to right. */
+  at(mark: string): Spot[] {
+    const all: Spot[] = [];
+    this.each((c, x, y) => c === mark && all.push({ x, y }));
+    return all;
+  }
+
+  /** The first of those. */
+  mark(m: string): Spot {
+    const [it] = this.at(m);
+    if (!it) throw new Error(`There is no ${m} in ${this.plan.id}.`);
+    return it;
+  }
+
+  /** Where you come in: where it says, or by the way out that goes back to where you have come from. */
+  start(from?: string): Spot {
+    const door = this.exits.find((e) => e.to === from);
+    const near = (p: Spot) => (door ? Math.hypot(p.x - (door.x0 + door.x1) / 2, p.y - (door.y0 + door.y1) / 2) : 0);
+    const [s] = door
+      ? [...this.anchors].sort((a, b) => near(a) - near(b))
+      : this.at("S").map((p) => ({ ...p, y: p.y + CELL / 2 - PLAYER.half }));
+    return s ?? this.anchors[0] ?? { x: this.wide / 2, y: 200 };
+  }
+
+  /** As few rectangles as will do it: along as far as it goes, and then down for as long as all of that does. */
+  private readSolids(): void {
+    const taken = new Set<string>();
+    this.cells.forEach((row, j) =>
+      row.forEach((c, i) => {
+        const side = SOLID[c];
+        if (!side || taken.has(`${i},${j}`)) return;
+        const free = (x: number, y: number) => this.cell(x, y) === c && !taken.has(`${x},${y}`);
+        let w = 1;
+        while (free(i + w, j)) w++;
+        let h = 1;
+        while (Array.from({ length: w }, (_, k) => k).every((k) => free(i + k, j + h))) h++;
+        for (let y = j; y < j + h; y++) for (let x = i; x < i + w; x++) taken.add(`${x},${y}`);
+        this.leaves.push({ ...slab(`c${i}.${j}`, "here", true, i * CELL, j * CELL, w * CELL, h * CELL), side });
+      })
+    );
+  }
+
+  private readLedges(): void {
+    this.runs(
+      (c) => c in LEDGE,
+      (c, i, j, n) => this.leaves.push({ ...slab(`l${i}.${j}`, "here", false, i * CELL, j * CELL, n * CELL, LEDGE_H), side: LEDGE[c] })
+    );
+  }
+
+  /** Everything the same in a row, all at once. */
+  private runs(of: (c: string, i: number, j: number) => unknown, see: (c: string, i: number, j: number, n: number) => void): void {
+    this.cells.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++) {
+        const kind = of(row[i], i, j);
+        if (!kind) continue;
+        const from = i;
+        while (i + 1 < row.length && row[i + 1] === row[from] && of(row[i + 1], i + 1, j) === kind) i++;
+        see(row[from], from, j, i - from + 1);
+      }
+    });
+  }
+
+  private readThorns(): void {
+    const roots = [
+      ["u", 0, 1],
+      ["d", 0, -1],
+      ["r", -1, 0],
+      ["l", 1, 0],
+    ] as const;
+    /** Which way they point here, and what they grow on. */
+    const root = (i: number, j: number) => roots.find(([, dx, dy]) => SOLID[this.cell(i + dx, j + dy)]);
+    const what = (c: string, i: number, j: number) => {
+      const r = c === "x" && root(i, j);
+      return r ? r[0] + SOLID[this.cell(i + r[1], j + r[2])] : null;
+    };
+    this.runs(what, (_, i, j, n) => {
+      const [way, dx, dy] = root(i, j)!;
+      const side = SOLID[this.cell(i + dx, j + dy)];
+      const add = (x: number, y: number, w: number, h: number) => this.spines.push({ x, y, w, h, way: way as Way, side });
+      if (way === "u") add(i * CELL, (j + 1) * CELL - THORN, n * CELL, THORN);
+      else if (way === "d") add(i * CELL, j * CELL, n * CELL, THORN);
+      else for (let k = i; k < i + n; k++) add(way === "r" ? k * CELL : (k + 1) * CELL - THORN, j * CELL, THORN, CELL);
+    });
+    // Up the side of something they are one long row, and not a row to each letter.
+    const up = this.spines.filter((s) => s.way === "l" || s.way === "r").sort((a, b) => a.x - b.x || a.y - b.y);
+    for (let k = 1; k < up.length; k++) {
+      const [a, b] = [up[k - 1], up[k]];
+      if (a.x !== b.x || a.way !== b.way || a.side !== b.side || a.y + a.h !== b.y) continue;
+      [b.y, b.h, a.h] = [a.y, a.h + b.h, 0];
+    }
+    const whole = this.spines.filter((s) => s.h > 0);
+    this.spines.length = 0;
+    this.spines.push(...whole);
+  }
+
+  /** A way out is as large as its numbers are, taken together. */
+  private readExits(): void {
+    for (const [key, to] of Object.entries(this.plan.exits)) {
+      const all = this.at(key);
+      if (!all.length) continue;
+      const [xs, ys] = [all.map((p) => p.x), all.map((p) => p.y)];
+      const h = CELL / 2;
+      this.exits.push({ x0: Math.min(...xs) - h, x1: Math.max(...xs) + h, y0: Math.min(...ys) - h, y1: Math.max(...ys) + h, to, key });
+    }
+  }
+
+  /** Letters that nothing in the room asked for are mistakes. For the bots. */
+  strays(used: string): string[] {
+    const odd = new Set<string>();
+    this.each((c) => !KNOWN.has(c) && !used.includes(c) && odd.add(c));
+    return [...odd];
+  }
+}
+
+/** How many letters go in a lane of the window, for anybody who thinks in those. */
+export const PER_LANE = LANE_W / CELL;
+
+
+
+● ./src/game/inside/rooms/bottom.ts
+────────────────────────────────────────────────────
+import { INSIDE } from "@/game/palette";
+import type { RoomPlan } from "../room";
+
+/** The bottom of the box. Where you land, and where you come back to. */
+export const bottom: RoomPlan = {
+  id: "bottom",
+  theme: INSIDE.bottom,
+  mood: "title",
+  exits: { "1": "corrugate-1" },
+  map: [
+    "#########################",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                       #",
+    "#                    ####",
+    "#                    F  1",
+    "#                    F  1",
+    "#   S                F  1",
+    "#########################",
+    "#########################",
+    "#########################",
+  ],
+};
+
+
+
+● ./src/game/inside/rooms/corrugate.ts
+────────────────────────────────────────────────────
+import { INSIDE } from "@/game/palette";
+import type { Face } from "../faces";
+import { Punch } from "../bosses/punch";
+import type { RoomPlan } from "../room";
+import { Wheel } from "../things/wheel";
+
+/** Corrugate: caves of card. Walls that are only there on one side, and that is all there is to know. */
+
+const common = { theme: INSIDE.corrugate, mood: "up" } as const;
+
+/** A wall you can't get round. Then one after another, each the other way about. Then a pit, with a wall in the middle of it. */
+const first: RoomPlan = {
+  ...common,
+  id: "corrugate-1",
+  exits: { "1": "bottom", "2": "corrugate-2" },
+  map: [
+    "##############################################################",
+    "##############################################################",
+    "##############################################################",
+    "##############################################################",
+    "####################      F      ###############  ############",
+    "####################      F      ##                          #",
+    "#########                 F      ##                          #",
+    "######                    F      ##                          #",
+    "####                      F      BB                          #",
+    "###                       F      BB                          #",
+    "##         o              F      BB        o                 #",
+    "##                     a  F  a   BB  a                       2",
+    "##       ####################################     ###        2",
+    "##       ####################################     ###        2",
+    "##   ==  ####################################     ############",
+    "##       ####################################     ############",
+    "##                             ##############     ############",
+    "##                             ##############     ############",
+    "###          ===      F        ##############     ############",
+    "###                   F        ##############     ############",
+    "1                     F        ##############xxxxx############",
+    "1  S         a        F        ###############################",
+    "##############################################################",
+    "##############################################################",
+    "##############################################################",
+  ],
+};
+
+const second: RoomPlan = {
+  ...common,
+  id: "corrugate-2",
+  exits: { "1": "corrugate-1", "2": "punch" },
+  map: [
+    "##############################################################################",
+    "##############################################################################",
+    "##############################################################################",
+    "##############################################################################",
+    "##                                                                           #",
+    "##                                                                           #",
+    "##                            #                                              #",
+    "##                            #                                              #",
+    "##                            #              F                               #",
+    "##                            #              F                               #",
+    "##                     p      F       q      F      o     o     p            #",
+    "##                            F              F                               #",
+    "##         o                  F              F                               #",
+    "##                            F              F                              ##",
+    "##                            F              F                              ##",
+    "##                           ###            ###                              2",
+    "1                            ###            ###                              2",
+    "1 S     a             a      ###     a      ###                        a     2",
+    "##########  FFF  BBB  ###############################                 ########",
+    "##########            ###############################                 ########",
+    "##########            ###############################                 ########",
+    "##########            ###############################                 ########",
+    "##########            ###############################                 ########",
+    "##########xxxxxxxxxxxx###############################xxxxxxxxxxxxxxxxx########",
+    "##############################################################################",
+  ],
+  things: () => [new Wheel({ x: 2420, y: 560, ay: 110, lap: 2.6 })],
+};
+
+export const corrugate: Face = {
+  id: "corrugate",
+  boss: "punch",
+  rooms: [first, second],
+  den: {
+    ...common,
+    id: "punch",
+    mood: "one",
+    exits: {},
+    who: (g, room) => new Punch(g, room),
+    map: [
+      ...Array.from({ length: 1 }, () => "#########################"),
+      ...Array.from({ length: 11 }, () => "#                       #"),
+      "#    o             o    #",
+      ...Array.from({ length: 8 }, () => "#                       #"),
+      "#     S                 #",
+      "#                       #",
+      "#xxxxxxxxxxxxxxxxxxxxxxx#",
+      "#########################",
+    ],
+  },
+};
+
+
+
+● ./src/game/inside/side.ts
+────────────────────────────────────────────────────
+import type { Side } from "./bosses/poses";
+
+/** Which side of the page. Everything in the box is cut out of one, so everything has one, or is right through it. */
+export type { Side };
+export type Where = Side | "both";
+
+export const other = (s: Side): Side => (s === "front" ? "back" : "front");
+/** Can somebody on this side touch what is there? */
+export const on = (w: Where, s: Side): boolean => w === "both" || w === s;
+
+/** Anything, and the side of the page it is cut out of. */
+export type Sided<T> = T & { side: Where };
+
+
+
+● ./src/game/inside/strike.ts
+────────────────────────────────────────────────────
+import { audio } from "@/audio/audio";
+import { inBox, type Box } from "@/engine/shapes";
+import type { Game } from "@/game/game";
+import { BLOOD } from "@/game/palette";
+import type { Dir } from "@/game/player/blade";
+import { FIGHT, PHRASE } from "@/game/tuning";
+import { knockBrad, type Brad } from "./brads";
+import { on } from "./side";
+import type { Met } from "./things/thing";
+
+/** What a swing of the blade does, inside the box. Only what is on your side of the page is there to be hit. */
+
+const bradsIn = (g: Game, b: Box): Brad[] => {
+  const { brads, side } = g.inside.page;
+  return brads.filter((q) => on(q.side, side) && inBox(q.x, q.y, q.r + 4, b));
+};
+
+/** Is there anything here to strike? */
+export function reachInside(g: Game, b: Box): boolean {
+  const { page, boss } = g.inside;
+  return bradsIn(g, b).length > 0 || !!boss?.inReach(b, page.side) || page.things.some((t) => t.inReach?.(b, page.side));
+}
+
+const outOf = (dir: Dir, face: number): number => (dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : face > 0 ? 0 : Math.PI);
+
+/** Whether it met anything. */
+export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
+  const { player: p, fx, clock, cam, melody, inside } = g;
+  const { page, boss } = inside;
+  const { theme } = g.backdrop;
+  const out = outOf(dir, p.face);
+  const [ox, oy] = [Math.cos(out), Math.sin(out)];
+  const flying = p.airborne;
+  const brads = bradsIn(g, box);
+  const struck = boss?.strike(box, page.side) ?? null;
+  const things = page.things.map((t) => t.strike?.(box, dir, page.side)).filter((m): m is Met => !!m);
+  if (!brads.length && !struck && !things.length) return offThorns(g, box, dir);
+
+  if (flying) melody.chain++;
+  const n = Math.max(0, melody.chain - 1) % PHRASE;
+  // You bounce as well as the best of them will let you.
+  const give = Math.max(...brads.map((b) => knockBrad(b, ox, oy)), ...things.map((t) => t.give), struck ? 1 : 0);
+  const at = struck ?? things[0] ?? brads[0];
+  const x = at.x - cam.x;
+  const [cx, cy] = [Math.max(box.x0, Math.min(box.x1, at.x)), Math.max(box.y0, Math.min(box.y1, at.y))];
+  fx.burst(cx, cy, struck ? 9 : 5, theme.text, struck ? 520 : 420, out + Math.PI, 0.9);
+  fx.ring(cx, cy, 6, 30 + n * 3, theme.text, 4, 0.16);
+  if (struck) {
+    audio.inside.bossHurt(x);
+    fx.shake(8, ox, oy);
+  } else if (things.length) {
+    if (things[0].sound) audio.player.strike(things[0].sound, x);
+    fx.shake(5, ox, oy);
+  } else {
+    // Each one keeps the note it was given.
+    const [b] = brads;
+    if (b.tone < 0) b.tone = inside.sung++ % PHRASE;
+    audio.inside.brad(b.tone, x);
+    fx.shake(2, ox, oy);
+    g.run.notes++;
+  }
+  p.recoilFrom(dir, !!struck, give);
+  cam.foot = at.y - 60;
+  clock.freeze(struck ? 0.07 : things.length ? 0.045 : 0.03);
+  inside.stir();
+  if (struck) inside.bout.wound(flying ? FIGHT.air : FIGHT.ground, ox, oy);
+  return true;
+}
+
+/** Thorns will hold you up, but they don't sing. */
+function offThorns(g: Game, box: Box, dir: Dir): boolean {
+  if (dir !== "down" || !g.arena.pricks(box.x0 + 14, box.y0, box.x1 - 14, box.y1, 0)) return false;
+  const { player: p, fx } = g;
+  p.recoilFrom("down", false);
+  fx.burst(p.x, p.y + 70, 5, BLOOD, 220, -Math.PI / 2, 0.9);
+  audio.player.land(1);
+  return true;
+}
+
+
+
+● ./src/game/inside/things/shuttle.ts
+────────────────────────────────────────────────────
+import { TAU, clamp } from "@/engine/math";
+import type { Box } from "@/engine/shapes";
+import { LEDGE_H, slab } from "@/game/world/ground";
+import type { Leaf } from "../room";
+import type { Where } from "../side";
+import { carry, type Thing } from "./thing";
+
+/** A ledge that goes to and fro by itself, and waits a moment at each end. */
+export interface ShuttlePlan {
+  x: number;
+  y: number;
+  /** How wide it is, */
+  w: number;
+  /** and where its other end is, from there. */
+  dx?: number;
+  dy?: number;
+  side?: Where;
+  /** Seconds there and back, and how far through that it begins. */
+  lap?: number;
+  from?: number;
+}
+
+export class Shuttle implements Thing {
+  readonly kind = "shuttle";
+  readonly side: Where;
+  readonly leaves: Leaf[];
+
+  constructor(readonly plan: ShuttlePlan) {
+    this.side = plan.side ?? "both";
+    this.leaves = [{ ...slab("shuttle", "here", false, plan.x - plan.w / 2, plan.y, plan.w, LEDGE_H), side: this.side }];
+    this.update(0, 0);
+    this.leaves[0].dx = 0;
+  }
+
+  update(_: number, t: number): void {
+    const { x, y, w, dx = 0, dy = 0, lap = 4, from = 0 } = this.plan;
+    // Flattened at both ends, which is where it waits for you.
+    const u = clamp(0.5 - Math.cos(TAU * (from + t / lap)) * 0.6);
+    const k = u * u * (3 - 2 * u);
+    carry(this.leaves[0], x - w / 2 + dx * k, y + dy * k);
+  }
+
+  bounds(): Box {
+    const { x, y, w, dx = 0, dy = 0 } = this.plan;
+    return { x0: x - w / 2 + Math.min(0, dx), x1: x + w / 2 + Math.max(0, dx), y0: y + Math.min(0, dy) - 20, y1: y + Math.max(0, dy) + 40 };
+  }
+}
+
+
+
+● ./src/game/inside/things/thing.ts
+────────────────────────────────────────────────────
+import type { Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/blade";
+import type { Leaf } from "../room";
+import type { Side, Where } from "../side";
+
+/** Where it hurt. */
+export interface Bite {
+  x: number;
+  y: number;
+}
+
+/** What a stroke of the blade met: where, and how much spring there was in it. */
+export interface Met extends Bite {
+  give: number;
+  /** What it sounds like. Something that makes its own noise says nothing. */
+  sound?: "steel" | "mote" | "shot" | "king";
+}
+
+/**
+ * Anything in a room that does something: what moves, what turns, what bites. The room makes them, the page moves them, and
+ * the art looks up how to draw each by its `kind`. All of it goes by the time it is given, so that the same moment is
+ * always the same.
+ */
+export interface Thing {
+  readonly kind: string;
+  /** Which side of the page it can be touched on. */
+  side: Where;
+  /** What of it can be stood on. It moves these itself, with `carry`. */
+  readonly leaves?: Leaf[];
+  /** A tick of it, `t` seconds after the room began. */
+  update(dt: number, t: number): void;
+  /** Does it hurt anybody in this box, on that side? */
+  touch?(b: Box, side: Side): Bite | null;
+  /** Is there anything here to strike? Asked before the blade goes that way. */
+  inReach?(b: Box, side: Side): boolean;
+  strike?(b: Box, dir: Dir, side: Side): Met | null;
+  /** Somebody has gone through the page. */
+  turned?(side: Side): void;
+  /** Somebody has been put back: be as you were when they set out. */
+  rewind?(): void;
+  /** All of it, for leaving it out when it is off the window. */
+  bounds(): Box;
+}
+
+/** Take a piece of card somewhere, with whoever is standing on it. */
+export function carry(s: Leaf, x: number, y: number): void {
+  s.dx = x - s.x;
+  s.x = s.tx = x;
+  s.y = s.ty = y;
+}
+
+
+
+● ./src/game/inside/things/wheel.ts
+────────────────────────────────────────────────────
+import { TAU } from "@/engine/math";
+import { inBox, type Box } from "@/engine/shapes";
+import type { Dir } from "@/game/player/blade";
+import { on, type Side, type Where } from "../side";
+import type { Bite, Met, Thing } from "./thing";
+
+/** A cutting wheel, running to and fro along a slot, or round and round. You can bounce on it, but you can't touch it. */
+export interface WheelPlan {
+  x: number;
+  y: number;
+  r?: number;
+  side?: Where;
+  /** Half of how far it goes, along and down. */
+  ax?: number;
+  ay?: number;
+  /** Or it goes round this far from there. */
+  round?: number;
+  /** Seconds there and back, and how far through that it begins. */
+  lap?: number;
+  from?: number;
+}
+
+export class Wheel implements Thing {
+  readonly kind = "wheel";
+  readonly side: Where;
+  readonly r: number;
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  a = 0;
+  kick = 0;
+
+  constructor(readonly plan: WheelPlan) {
+    this.side = plan.side ?? "both";
+    this.r = plan.r ?? 26;
+    [this.x, this.y] = [this.px, this.py] = this.at(0);
+  }
+
+  private at(t: number): [number, number] {
+    const { x, y, ax = 0, ay = 0, round = 0, lap = 3, from = 0 } = this.plan;
+    const u = TAU * (from + t / lap);
+    if (round) return [x + Math.cos(u) * round, y + Math.sin(u) * round];
+    return [x + Math.sin(u) * ax, y + Math.sin(u) * ay];
+  }
+
+  update(dt: number, t: number): void {
+    [this.px, this.py] = [this.x, this.y];
+    [this.x, this.y] = this.at(t);
+    this.kick *= Math.exp(-3 * dt);
+    this.a += (7 + this.kick * 22) * dt;
+  }
+
+  touch(b: Box, side: Side): Bite | null {
+    return on(this.side, side) && inBox(this.x, this.y, this.r * 0.84, b) ? this : null;
+  }
+
+  inReach(b: Box, side: Side): boolean {
+    return on(this.side, side) && inBox(this.x, this.y, this.r + 4, b);
+  }
+
+  strike(b: Box, _: Dir, side: Side): Met | null {
+    if (!this.inReach(b, side)) return null;
+    this.kick = 1;
+    return { x: this.x, y: this.y, give: 1, sound: "steel" };
+  }
+
+  bounds(): Box {
+    const { x, y, ax = 0, ay = 0, round = 0 } = this.plan;
+    const [w, h] = [Math.max(ax, round) + this.r + 20, Math.max(ay, round) + this.r + 20];
+    return { x0: x - w, x1: x + w, y0: y - h, y1: y + h };
   }
 }
 
@@ -35763,6 +38633,32 @@ export const THEMES = {
   },
 } as const;
 
+/**
+ * And inside the box: the bottom of it, and its six faces, which are in docs/INSIDE.md. The same grammar holds. Brown is as
+ * near as any of them may go to amber, and blue to green.
+ */
+export const INSIDE = {
+  /** Where you land, and come back to. Bare card, with the light falling in from a long way up. */
+  bottom: dark("#17120f", "#2b221c", "#40332a", "#6d5847", "#5b2136", "#8b715a", "#6f7f9c"),
+  corrugate: dark("#1d1512", "#3a2b23", "#54402f", "#8a6c50", "#66203b", "#9c7c5e", "#5f7a96"),
+  workbasket: dark("#0e1d27", "#1a3442", "#284c5e", "#4a7488", "#5b2136", "#6d99aa", "#b79c86"),
+  board: dark("#0a1a47", "#13307e", "#1e46a4", "#4a73d2", "#5b2140", "#5f8cea", "#cdd8f2"),
+  spill: dark("#07080c", "#14161d", "#242833", "#474e60", "#7a1c2e", "#4a5368", "#8a93a8"),
+  /** The post room is in daylight. */
+  post: {
+    ...LIGHT,
+    wall: hex("#c4b08e"),
+    field: hex("#e0d0b0"),
+    pipe: hex("#d2c09c"),
+    slab: hex("#9c8866"),
+    spike: hex("#a01d30"),
+    spikeTip: RED,
+    haze: hex("#fff4dc"),
+    tint: hex("#7f93b0"),
+  },
+  lid: dark("#0c1130", "#1d2657", "#31408a", "#6576c4", "#7a1c2e", "#a8b2ec", "#e6c6cf"),
+} as const;
+
 
 
 ● ./src/game/player/blade.ts
@@ -37175,6 +40071,7 @@ export class Player extends Body {
 
   private startDash(ax: number): void {
     if (!this.dash.start(ax)) return;
+    if (this.g.inside.on) this.g.inside.through();
     this.flung = false;
     this.blown = 0;
     if (this.dash.falling) this.dropT = P.dashTime;
@@ -37307,7 +40204,7 @@ export class Player extends Body {
     const dx = fromX - this.x;
     g.melody.land();
     g.melody.stumble();
-    if (!g.road) {
+    if (!g.road && g.scene !== "inside") {
       const i = facing(dx, fromY - this.y).find((e) => this.edges[e]);
       if (save.unbreakable) g.run.spared = true;
       else if (i !== undefined) this.edges[i] = false;
@@ -37992,6 +40889,19 @@ export interface Kept {
   spared: boolean;
 }
 
+/** How far somebody has got inside the box. */
+export interface Boxed {
+  /** The faces that are theirs. */
+  won: string[];
+  /** The room they were last in, or null if they have never been. */
+  room: string | null;
+  time: number;
+  falls: number;
+  /** The quickest they have been through the stack, and the seam. */
+  stack: number | null;
+  seam: number | null;
+}
+
 export interface Save {
   sound: number;
   music: number;
@@ -38006,6 +40916,8 @@ export interface Save {
   /** How far down each of his lists he had got, so that he goes on from there and not from the top. */
   said: Record<string, number>;
   kept: Kept | null;
+  /** Null until they have been in the box. */
+  inside: Boxed | null;
 }
 
 export const DEFAULT_BINDINGS: Bindings = {
@@ -38059,6 +40971,7 @@ const fresh = (): Save => ({
   bestTime: null,
   said: {},
   kept: null,
+  inside: null,
 });
 
 /** Whether the shake was ever chosen. Until it is, it isn't written down, so it can go on following the device. */
@@ -38077,6 +40990,22 @@ function sound(k: Partial<Kept> | null | undefined): Kept | null {
   if (!kind || !Object.keys(last).includes(kind) || !count(i) || i! > last[kind]) return null;
   if (![falls, notes, saved, here, leg].every(count) || !amount(time) || !amount(hp)) return null;
   return { kind, i, leg, time, falls, notes, saved, here, hp, spared: !!spared } as Kept;
+}
+
+/** The same for this: what can't be read is left out, and the rest of it kept, because it took somebody a good deal longer. */
+function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
+  if (!k || typeof k !== "object") return null;
+  const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  const best = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+  const won = Array.isArray(k.won) ? k.won.filter((f): f is string => typeof f === "string") : [];
+  return {
+    won: [...new Set(won)],
+    room: typeof k.room === "string" ? k.room : null,
+    time: amount(k.time),
+    falls: Math.round(amount(k.falls)),
+    stack: best(k.stack),
+    seam: best(k.seam),
+  };
 }
 
 function load(): Save {
@@ -38098,6 +41027,7 @@ function load(): Save {
       bestTime: same && typeof raw.bestTime === "number" ? raw.bestTime : null,
       said: raw.said && typeof raw.said === "object" ? raw.said : {},
       kept: same ? sound(raw.kept) : null,
+      inside: same ? boxed(raw.inside) : null,
     };
   } catch {
     return base;
@@ -40593,6 +43523,33 @@ export const MERCY_NOTES = 4;
 export const MERCY_HUSH = 2;
 /** And after this many, breaking a shield mends all of you, and a bar he has lost stays lost. */
 export const MERCY_WHOLE = 2;
+
+/** Inside the box. How a room is written down is in inside/room.ts: a letter of it is this wide and this high, which is one body. */
+export const CELL = 40;
+
+/** Going through the page, which every dash does in there. */
+export const THROUGH = {
+  /** You are moved over by this much, at the most, rather than told you can't. */
+  nudge: 14,
+  /** Units a second that the picture turns over at, outwards from you. Only to look at: what counts is at once. */
+  ripple: 3400,
+} as const;
+
+/** What you strike in there to stay up. */
+export const BRAD = {
+  radius: 17,
+  /** Seconds before it has all of its spring back, and how much there is until then. */
+  rest: 0.3,
+  tired: 0.62,
+} as const;
+
+/** A fight in there, against anybody. */
+export const BOUT = {
+  /** Seconds they are on their knees after losing a section of what they have. */
+  reel: 1.7,
+  /** Seconds you can't be hurt after that, and when it begins. */
+  grace: 1,
+} as const;
 
 
 

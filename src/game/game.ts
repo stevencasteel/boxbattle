@@ -9,6 +9,7 @@ import { King } from "@/game/king/king";
 import { Shield } from "@/game/king/shield";
 import { Transformation } from "@/game/king/transformation";
 import { Workshop } from "@/game/king/workshop";
+import { Inside } from "@/game/inside/inside";
 import { Input } from "@/game/player/input";
 import { Player } from "@/game/player/player";
 import { climbOut } from "@/game/story/carton";
@@ -46,7 +47,9 @@ import { Speech } from "./speech";
 import { SUN } from "./tuning";
 
 /** `turn` is everything between a phrase and whatever comes after it: he is talking, you can't be hurt. */
-export type Scene = "title" | "intro" | "fight" | "turn" | "road" | "dead" | "ending" | "home" | "done";
+export type Scene = "title" | "intro" | "fight" | "turn" | "road" | "dead" | "ending" | "home" | "done" | InTheBox;
+/** Getting about in there, and fighting somebody. `turn` and `dead` are the same as they are outside. */
+type InTheBox = "inside" | "bout";
 
 /**
  * The whole of it: every part, the order they go in, and which scene it is. Each part keeps its own state and does its
@@ -93,6 +96,8 @@ export class Game {
   readonly freed = new Freed(this);
   readonly companions = new Companions(this);
   readonly sleeper = new Sleeper(this);
+  /** Everything after the first game. While it is on, it has the tick to itself. */
+  readonly inside = new Inside(this);
   /** The king with everything taken off him. */
   core: Core | null = null;
 
@@ -209,6 +214,10 @@ export class Game {
     if (this.scene === "fight" || this.scene === "road") this.run.time += DT;
     this.input.tick();
     this.show?.next();
+    if (this.inside.on) {
+      this.inside.tick();
+      return;
+    }
     this.arena.update(DT);
     for (const b of this.arena.landed) {
       this.fx.shake(b.w > 100 ? 5 : 3, 0, 1);
@@ -334,6 +343,7 @@ export class Game {
       this.falls,
       this.sleeper,
       this.clock,
+      this.inside,
     ])
       o.clear();
     this.run = new Run();

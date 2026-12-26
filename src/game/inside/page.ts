@@ -1,0 +1,116 @@
+import type { Box } from "@/engine/shapes";
+import { overlap } from "@/engine/shapes";
+import type { Game } from "@/game/game";
+import { PLAYER, THROUGH } from "@/game/tuning";
+import { moveBrad, type Brad } from "./brads";
+import type { Leaf, Room, Spines } from "./room";
+import { on, other, type Side } from "./side";
+import type { Thing } from "./things/thing";
+
+/**
+ * The page a room is cut out of, and which side of it you are on. What is on your side is put into the arena, where
+ * everything that stands on things and runs into them already looks; what is on the other isn't, and that is all there is to it.
+ */
+export class Page {
+  side: Side = "front";
+  leaves: Leaf[] = [];
+  spines: Spines[] = [];
+  brads: Brad[] = [];
+  things: Thing[] = [];
+  /** Seconds since the room began. Everything that goes round goes by this. */
+  t = 0;
+  /** Seconds since somebody last went through, and where. The picture turns over from there, outwards. */
+  since = 99;
+  x = 500;
+  y = 500;
+
+  constructor(private readonly g: Game) {}
+
+  /** Another room. */
+  open(room: Room): void {
+    this.leaves = room.leaves;
+    this.spines = room.spines;
+    this.brads = room.brads;
+    this.things = room.things;
+    this.t = 0;
+    this.since = 99;
+    this.show("front");
+  }
+
+  clear(): void {
+    this.leaves = [];
+    this.spines = [];
+    this.brads = [];
+    this.things = [];
+    this.side = "front";
+    this.since = 99;
+  }
+
+  /** Put this side of it where it can be touched. */
+  show(side: Side): void {
+    this.side = side;
+    const { arena } = this.g;
+    arena.slabs = this.leaves.filter((s) => on(s.side, side));
+    arena.thorns = this.spines.filter((s) => on(s.side, side));
+  }
+
+  /** Something has been added to it, or taken away. */
+  refresh(): void {
+    this.show(this.side);
+  }
+
+  /** Through to the other side, from where you are; or, if you would come out inside something, not. */
+  turn(): boolean {
+    const { player: p } = this.g;
+    const to = other(this.side);
+    const by = this.wayOut(p.x, p.y, to);
+    if (!by) return false;
+    p.x += by.x;
+    p.y += by.y;
+    this.show(to);
+    if (p.ground && !this.g.arena.slabs.includes(p.ground)) p.ground = null;
+    [this.x, this.y, this.since] = [p.x, p.y, 0];
+    for (const t of this.things) t.turned?.(to);
+    return true;
+  }
+
+  /** How far you would have to be nudged to fit there: nothing, a little, or null if that wouldn't do it. */
+  private wayOut(x: number, y: number, side: Side): { x: number; y: number } | null {
+    const h = PLAYER.half - 1;
+    const solid = this.leaves.filter((s) => s.solid && on(s.side, side));
+    const inside = (dx: number, dy: number) => {
+      const b: Box = { x0: x + dx - h, x1: x + dx + h, y0: y + dy - h, y1: y + dy + h };
+      return solid.some((s) => overlap(b, { x0: s.x, x1: s.x + s.w, y0: s.y, y1: s.y + s.h }));
+    };
+    if (!inside(0, 0)) return { x: 0, y: 0 };
+    for (let d = 3; d <= THROUGH.nudge; d += 3)
+      for (const [dx, dy] of [
+        [0, -d],
+        [-d, 0],
+        [d, 0],
+        [0, d],
+      ])
+        if (!inside(dx, dy)) return { x: dx, y: dy };
+    return null;
+  }
+
+  update(dt: number, pace: number): void {
+    this.t += dt * pace;
+    this.since += dt;
+    for (const s of this.leaves) {
+      s.dx = 0;
+      s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
+      s.dip += s.dipV * dt;
+    }
+    for (const t of this.things) t.update(dt * pace, this.t);
+    for (const s of this.leaves) s.loaded = false;
+    this.brads.forEach(moveBrad);
+  }
+
+  /** As it was when you set out. */
+  rewind(): void {
+    for (const t of this.things) t.rewind?.();
+    for (const b of this.brads) b.rest = 0;
+    this.refresh();
+  }
+}

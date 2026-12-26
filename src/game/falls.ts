@@ -27,6 +27,10 @@ export class Falls {
 
   /** An edge has gone. In a fight you go on without it; on the road you go back to the last ledge. */
   hurt(): void {
+    if (this.g.inside.on) {
+      this.g.inside.hurt();
+      return;
+    }
     const { scene, road, player } = this.g;
     if (scene === "road") this.slip(road!);
     else if (scene === "fight" && !player.edgeCount) this.fall();
@@ -50,7 +54,7 @@ export class Falls {
   }
 
   /** The square comes apart into its four edges. */
-  private shatter(quick: boolean): void {
+  shatter(quick: boolean): void {
     const { player: p, fx, clock, run, melody, backdrop } = this.g;
     const color = backdrop.theme.player;
     p.dead = true;
@@ -82,7 +86,7 @@ export class Falls {
     fx.burst(p.x, p.y, 16, color, 420);
   }
 
-  private *shut(closing: boolean, seconds: number): Script {
+  *shut(closing: boolean, seconds: number): Script {
     for (let t = 0; t < seconds; t += DT) {
       this.shutter = closing ? t / seconds : 1 - t / seconds;
       yield;

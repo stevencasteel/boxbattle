@@ -1,6 +1,7 @@
 import type { Game } from "@/game/game";
+import { FACES, everyRoom } from "@/game/inside/faces";
 import { ACTIONS, type Action } from "@/game/save";
-import { debugFight, debugRoad } from "./debug";
+import { debugFight, debugInside, debugRoad } from "./debug";
 
 /**
  * With `?qa=1` (or in development) the game is reachable as `window.__BOX__`: stop the clock, press
@@ -11,8 +12,12 @@ export function exposeForTests(game: Game): void {
   const box = {
     game: Object.assign(game, {
       debugFight: (i: number) => debugFight(game, i),
+      debugInside: (room: string) => debugInside(game, room),
       debugRoad: (side: number, leg?: number) => debugRoad(game, side, leg),
     }),
+    /** Everything there is in the box. */
+    faces: FACES,
+    rooms: everyRoom,
     /** Run `ticks` steps with exactly these buttons held, honouring hit-stop, then draw. */
     step(ticks: number, held: readonly Action[] = [], paint = true): void {
       game.manual = true;

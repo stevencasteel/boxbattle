@@ -4,6 +4,7 @@ import type { Minion } from "@/game/court/minions/minion";
 import { BIRTH, bodies, springIn, struck } from "@/game/court/minions/minions";
 import type { Shot } from "@/game/court/shots";
 import type { Game } from "@/game/game";
+import { reachInside, strikeInside } from "@/game/inside/strike";
 import { RIM } from "@/game/king/shield";
 import { BLOOD, RED } from "@/game/palette";
 import type { Dir } from "@/game/player/blade";
@@ -35,6 +36,7 @@ const outOf = (dir: Dir, face: number): number => (dir === "down" ? Math.PI / 2 
 
 /** Is there anything here to strike? A floor that breaks only counts from above. */
 export function anythingIn(g: Game, b: Box, below = false): boolean {
+  if (g.inside.on) return reachInside(g, b);
   const { king, shots, hazards, solids, arena } = g;
   const { minions } = g.court;
   return (
@@ -80,6 +82,7 @@ function offThorns(g: Game, box: Box, dir: Dir): boolean {
 
 /** The blade's box this tick, and which way it is going. Whether it met anything. */
 export function strike(g: Game, box: Box, dir: Dir): boolean {
+  if (g.inside.on) return strikeInside(g, box, dir);
   const met = meet(g, box, dir);
   if (!met) return offThorns(g, box, dir);
   const { king, player: p, fx, melody, lights, cam, clock, scene } = g;

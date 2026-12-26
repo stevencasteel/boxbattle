@@ -7,6 +7,8 @@ import { player, slash } from "@/art/characters/player";
 import { points, shots } from "@/art/characters/shots";
 import { hypercube } from "@/art/characters/solids/hypercube";
 import { solidLanes, solids } from "@/art/characters/solids/solids";
+import { insideHud } from "@/art/inside/hud";
+import { backWith, stage } from "@/art/inside/stage";
 import { core } from "@/art/king/core";
 import { king } from "@/art/king/king";
 import { shield } from "@/art/king/shield";
@@ -20,6 +22,7 @@ import { halo } from "@/art/paper/halo";
 import type { Ctx } from "@/art/paper/pen";
 import { behind, inFront, viewpoint } from "@/art/scenery/backdrop";
 import { motes } from "@/art/scenery/light";
+import type { Viewpoint } from "@/art/scenery/parallax";
 import { fitPrints, printAhead } from "@/art/scenery/prints";
 import { bells } from "@/art/world/bells/bells";
 import { effects, lights, rings, streaks } from "@/art/world/effects";
@@ -53,6 +56,10 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   if (fx.flash > 0) {
     ctx.fillStyle = css(theme.text, Math.min(1, fx.flash * 1.4));
     ctx.fillRect(0, 0, SIZE, SIZE);
+  }
+  if (g.inside.on) {
+    within(ctx, g, scale, alpha, cx, cy, from);
+    return;
   }
   // With his shield off he is the only thing there is to look at.
   if (g.backdrop.dusk > 0.01) {
@@ -117,6 +124,25 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   windowFrame(ctx, g, scale);
 
   if (g.scene !== "title") hud(ctx, g);
+}
+
+/** The same from here on, inside the box, where there is no king to draw. */
+function within(ctx: Ctx, g: Game, scale: number, alpha: number, cx: number, cy: number, from: Viewpoint): void {
+  backWith(() => {
+    ctx.translate(cx, cy);
+    behind(ctx, g, g.backdrop.theme, from);
+    ctx.translate(-cx, -cy);
+  });
+  ctx.save();
+  ctx.translate(-cx, -cy);
+  stage(ctx, g, { x0: cx, y0: cy, x1: cx + SIZE, y1: cy + SIZE }, alpha);
+  ctx.restore();
+  inFront(ctx, g, g.backdrop.theme, from);
+  motes(ctx, g, from, true);
+  if (g.speech.word) word(ctx, g);
+  if (g.falls.shutter > 0) shutters(ctx, g);
+  windowFrame(ctx, g, scale);
+  insideHud(ctx, g);
 }
 
 /**

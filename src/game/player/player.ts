@@ -252,6 +252,7 @@ export class Player extends Body {
 
   private startDash(ax: number): void {
     if (!this.dash.start(ax)) return;
+    if (this.g.inside.on) this.g.inside.through();
     this.flung = false;
     this.blown = 0;
     if (this.dash.falling) this.dropT = P.dashTime;
@@ -384,7 +385,7 @@ export class Player extends Body {
     const dx = fromX - this.x;
     g.melody.land();
     g.melody.stumble();
-    if (!g.road) {
+    if (!g.road && g.scene !== "inside") {
       const i = facing(dx, fromY - this.y).find((e) => this.edges[e]);
       if (save.unbreakable) g.run.spared = true;
       else if (i !== undefined) this.edges[i] = false;

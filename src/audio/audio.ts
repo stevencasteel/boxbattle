@@ -10,6 +10,7 @@ import { band } from "./band";
 import { bells } from "./effects/bells";
 import { bowstrings } from "./effects/bowstrings";
 import { companions } from "./effects/companions";
+import { inside } from "./effects/inside";
 import { king } from "./effects/king";
 import { minions } from "./effects/minions";
 import { paper } from "./effects/paper";
@@ -91,6 +92,7 @@ export const audio = {
   bells: { ...bells, ring: leading(bells.ring) },
   bowstrings,
   companions,
+  inside,
   king,
   minions,
   paper,

@@ -23,6 +23,19 @@ export interface Kept {
   spared: boolean;
 }
 
+/** How far somebody has got inside the box. */
+export interface Boxed {
+  /** The faces that are theirs. */
+  won: string[];
+  /** The room they were last in, or null if they have never been. */
+  room: string | null;
+  time: number;
+  falls: number;
+  /** The quickest they have been through the stack, and the seam. */
+  stack: number | null;
+  seam: number | null;
+}
+
 export interface Save {
   sound: number;
   music: number;
@@ -37,6 +50,8 @@ export interface Save {
   /** How far down each of his lists he had got, so that he goes on from there and not from the top. */
   said: Record<string, number>;
   kept: Kept | null;
+  /** Null until they have been in the box. */
+  inside: Boxed | null;
 }
 
 export const DEFAULT_BINDINGS: Bindings = {
@@ -90,6 +105,7 @@ const fresh = (): Save => ({
   bestTime: null,
   said: {},
   kept: null,
+  inside: null,
 });
 
 /** Whether the shake was ever chosen. Until it is, it isn't written down, so it can go on following the device. */
@@ -108,6 +124,22 @@ function sound(k: Partial<Kept> | null | undefined): Kept | null {
   if (!kind || !Object.keys(last).includes(kind) || !count(i) || i! > last[kind]) return null;
   if (![falls, notes, saved, here, leg].every(count) || !amount(time) || !amount(hp)) return null;
   return { kind, i, leg, time, falls, notes, saved, here, hp, spared: !!spared } as Kept;
+}
+
+/** The same for this: what can't be read is left out, and the rest of it kept, because it took somebody a good deal longer. */
+function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
+  if (!k || typeof k !== "object") return null;
+  const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  const best = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+  const won = Array.isArray(k.won) ? k.won.filter((f): f is string => typeof f === "string") : [];
+  return {
+    won: [...new Set(won)],
+    room: typeof k.room === "string" ? k.room : null,
+    time: amount(k.time),
+    falls: Math.round(amount(k.falls)),
+    stack: best(k.stack),
+    seam: best(k.seam),
+  };
 }
 
 function load(): Save {
@@ -129,6 +161,7 @@ function load(): Save {
       bestTime: same && typeof raw.bestTime === "number" ? raw.bestTime : null,
       said: raw.said && typeof raw.said === "object" ? raw.said : {},
       kept: same ? sound(raw.kept) : null,
+      inside: same ? boxed(raw.inside) : null,
     };
   } catch {
     return base;

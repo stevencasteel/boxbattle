@@ -152,3 +152,30 @@ export const MERCY_NOTES = 4;
 export const MERCY_HUSH = 2;
 /** And after this many, breaking a shield mends all of you, and a bar he has lost stays lost. */
 export const MERCY_WHOLE = 2;
+
+/** Inside the box. How a room is written down is in inside/room.ts: a letter of it is this wide and this high, which is one body. */
+export const CELL = 40;
+
+/** Going through the page, which every dash does in there. */
+export const THROUGH = {
+  /** You are moved over by this much, at the most, rather than told you can't. */
+  nudge: 14,
+  /** Units a second that the picture turns over at, outwards from you. Only to look at: what counts is at once. */
+  ripple: 3400,
+} as const;
+
+/** What you strike in there to stay up. */
+export const BRAD = {
+  radius: 17,
+  /** Seconds before it has all of its spring back, and how much there is until then. */
+  rest: 0.3,
+  tired: 0.62,
+} as const;
+
+/** A fight in there, against anybody. */
+export const BOUT = {
+  /** Seconds they are on their knees after losing a section of what they have. */
+  reel: 1.7,
+  /** Seconds you can't be hurt after that, and when it begins. */
+  grace: 1,
+} as const;

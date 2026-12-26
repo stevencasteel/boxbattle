@@ -45,14 +45,18 @@ export class Camera {
     this.px = this.x;
     this.py = this.y;
     let to = { x: 0, y: 0 };
-    if (road) {
+    const { inside } = this.g;
+    if (inside.on) {
+      if (p.ground) this.foot = p.y;
+      to = inside.aim();
+    } else if (road) {
       // Hold on the last thing they stood on or bounced off, not on them: a window that bobs is a window you
       // can't aim through. It only follows the body itself when that is about to leave.
       if (p.ground) this.foot = p.y;
       else if (p.string) this.foot = p.string.mid.y;
       to = this.aim(p, this.foot);
     }
-    const k = 1 - Math.exp(-(road ? 7 : 4.5) * DT);
+    const k = 1 - Math.exp(-(road || inside.on ? 7 : 4.5) * DT);
     this.x += (to.x - this.x) * k;
     this.y += (to.y - this.y) * k;
   }
