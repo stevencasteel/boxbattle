@@ -40,7 +40,14 @@ export const bottom: RoomPlan = {
       net,
       ...pins,
       ...pile,
-      new Friend(g, { x: friend.x, y: down }, { x: wall.x + 20, y: down }, net, pile[0] ?? null, !progress.now.won.length && progress.fresh),
+      new Friend(
+        g,
+        { x: friend.x, y: down },
+        { x: wall.x + 20, y: down },
+        net,
+        pile[0] ?? null,
+        !progress.now.won.length && progress.fresh
+      ),
     ];
   },
   map: [

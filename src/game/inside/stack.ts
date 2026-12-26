@@ -38,8 +38,7 @@ export class Stack {
 
   /** Whatever it is, a little quicker than usual; and a good deal quicker, for somebody who is holding something down. */
   *hurried(s: Script, rate: number): Script {
-    for (let owed = 0; ; yield)
-      for (owed += this.eager ? rate * 2.2 : rate; owed >= 1; owed--) if (s.next().done) return;
+    for (let owed = 0; ; yield) for (owed += this.eager ? rate * 2.2 : rate; owed >= 1; owed--) if (s.next().done) return;
   }
 
   /** They would like to get on. */

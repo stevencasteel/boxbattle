@@ -216,6 +216,15 @@ export class Inside {
     audio.band.turn(page.side === "back");
   }
 
+  /** Or because the page has been turned over under you. That is nothing to do with your blade, or with what you have on. */
+  turnedOver(): void {
+    const { g, page } = this;
+    if (!page.turn()) return;
+    g.player.pose.turnOver();
+    audio.inside.through(page.side === "back");
+    audio.band.turn(page.side === "back");
+  }
+
   /**
    * Going through is one thing over empty floor, and another when there is a wall there, or a blow that would have had you: past it
    * by the thickness of the page. That is worth holding still for.

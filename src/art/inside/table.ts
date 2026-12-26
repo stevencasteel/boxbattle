@@ -111,7 +111,8 @@ function surface(ctx: Ctx): void {
       [2.4, BONE, 0.09],
     ] as const) {
       ctx.beginPath();
-      for (let i = 0; i <= 30; i++) ctx.lineTo(lerp(x0, x1, i / 30) + wander(i * 0.7 + x0) * 1.5 + d, lerp(y0, y1, i / 30) + wander(i * 0.9 + y0) * 1.5 + d);
+      for (let i = 0; i <= 30; i++)
+        ctx.lineTo(lerp(x0, x1, i / 30) + wander(i * 0.7 + x0) * 1.5 + d, lerp(y0, y1, i / 30) + wander(i * 0.9 + y0) * 1.5 + d);
       ctx.strokeStyle = css(c, a);
       ctx.lineWidth = 2.2;
       ctx.stroke();
@@ -162,7 +163,10 @@ function tape(ctx: Ctx, x: number, y: number, long: number, a: number, seed: num
   ctx.rotate(a);
   const w = 27;
   const end = (way: number): Pt[] =>
-    Array.from({ length: 6 }, (_, i): Pt => [way * (long / 2 + (i % 2 ? 7 : 0) + wander(seed + i * 2.1) * 6), way * w * ((i / 5) * 2 - 1) * -1]);
+    Array.from(
+      { length: 6 },
+      (_, i): Pt => [way * (long / 2 + (i % 2 ? 7 : 0) + wander(seed + i * 2.1) * 6), way * w * ((i / 5) * 2 - 1) * -1]
+    );
   const rim = [...end(-1), ...end(1)];
   fillPoints(
     ctx,
