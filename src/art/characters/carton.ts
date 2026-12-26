@@ -174,6 +174,8 @@ function opening(
 
 /** Whoever is in there, as far down as the front of it lets you see. */
 function head(ctx: Ctx, g: Game, c: Carton, q: Guest, mine: boolean): void {
+  // Farther down than there is any box to see it in front of.
+  if (q.up < -0.8) return;
   const { player: p } = g;
   const { theme: th } = g.backdrop;
   ctx.save();

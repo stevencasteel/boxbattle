@@ -51,7 +51,7 @@ export function stage(ctx: Ctx, g: Game, v: View, alpha: number): void {
  * it, and its shadow on what it hasn't got to yet. It stands lower the farther out it is.
  */
 function lifted(ctx: Ctx, th: Theme, x: number, y: number, r: number, u: number): void {
-  const high = 58 * (1 - u) ** 0.6;
+  const high = Math.min(r * 0.6, 58 * (1 - u) ** 0.6);
   const ring = (at: number, wide: number, color: string) => {
     ctx.beginPath();
     blob(ctx, x, y, at, 12, 5);
@@ -67,8 +67,17 @@ function lifted(ctx: Ctx, th: Theme, x: number, y: number, r: number, u: number)
   ] as const)
     ring(r + 6 + (out * high) / 58, (out * high) / 29, css(INK, a));
   const inner = Math.max(2, r + 6 - high / 2);
-  ring(inner, high, css(mix(th.slab, th.text, 0.2), 0.94));
-  ring(Math.max(1, inner - high * 0.32), high * 0.36, css(mix(th.slab, INK, 0.45), 0.55));
+  // What has been torn away of it isn't as even as what is standing up.
+  const strip = (from: number, rough: number, color: string) => {
+    ctx.beginPath();
+    blob(ctx, x, y, r + 6, 12, 5);
+    ctx.closePath();
+    blob(ctx, x, y, Math.max(1, from), rough, 11);
+    ctx.fillStyle = color;
+    ctx.fill("evenodd");
+  };
+  strip(inner - high * 0.42, 9 * (1 - u) + 5, css(mix(th.slab, INK, 0.36), 0.7));
+  strip(inner, 6, css(mix(th.slab, th.text, 0.2), 0.96));
   ring(r + 5, 7, css(mix(th.text, BONE, 0.4)));
 }
 

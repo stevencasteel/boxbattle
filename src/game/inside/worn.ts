@@ -29,6 +29,8 @@ export class Carried {
   face: FaceId | null = null;
   /** Seconds left of it. */
   left = 0;
+  /** Seconds before PUNCH's can bite anybody again. */
+  chew = 0;
 
   take(face: FaceId | null): void {
     this.face = face;
@@ -36,6 +38,7 @@ export class Carried {
   }
 
   update(): void {
+    this.chew = Math.max(0, this.chew - DT);
     if (this.face && (this.left -= DT) <= 0) this.face = null;
   }
 }
@@ -68,6 +71,8 @@ export const WORN = {
   /** What a bite does, and what there is of it in the next stroke. */
   bite: 2,
   nibble: 1,
+  /** Seconds it takes to get through one before there can be another. A brad is no mouthful. */
+  chew: 3,
   /** Units a second, coming down. */
   drift: 190,
 } as const;

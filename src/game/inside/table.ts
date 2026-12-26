@@ -70,8 +70,11 @@ export class Table {
       audio.paper.unfold(this.at, 500);
       this.made = true;
       this.arrive();
-      // Whoever is in there waits for it to be flat.
+      // You are out here until it is flat.
+      g.player.away = true;
     }
-    if (this.made && this.t >= DEAL.open) g.inside.stack.table = null;
+    if (!this.made || this.t < DEAL.open) return;
+    g.player.away = false;
+    g.inside.stack.table = null;
   }
 }

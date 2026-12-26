@@ -2,7 +2,7 @@ import { ink } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { clamp } from "@/engine/math";
 import { MARKED, type Mark } from "@/game/inside/page";
-import { BONE, css, type Theme } from "@/game/palette";
+import { BONE, INK, css, type Theme } from "@/game/palette";
 import { cutline } from "./cutline";
 
 /** What you leave behind you on the page, for a moment: see `Mark`. */
@@ -17,8 +17,10 @@ const DRAWS: Readonly<Record<Mark["kind"], (ctx: Ctx, th: Theme, t: number) => v
   },
   /** The round piece that has come out of them. */
   bite: (ctx, th, t) => {
-    ctx.translate(-t * 26, 70 * t * t);
-    ctx.rotate(t * 1.4);
+    ctx.translate(40 + 130 * (1 - (1 - t) ** 2), 0);
+    disc(ctx, 0, 0, 20);
+    ctx.fillStyle = css(INK, 0.75);
+    ctx.fill();
     disc(ctx, 0, 0, 17);
     ink(ctx, th.player, 0.4);
     disc(ctx, -3, -4, 9);

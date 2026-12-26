@@ -71,7 +71,7 @@ export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
   const heavy = dir === "down" && has(g, "post") && p.fallen >= WORN.drop;
   const tip =
     !!struck && dir === "side" && has(g, "workbasket") && !both.some((s) => boss!.inReach(nearer(box, has(g, "board") ? 0 : p.face), s));
-  const bitten = !!struck && inside.carried.face === "corrugate";
+  const bitten = !!struck && inside.carried.face === "corrugate" && !inside.carried.chew;
   p.recoilFrom(dir, !!struck, heavy ? give * WORN.spring : give);
   if (heavy) {
     fx.shake(6, 0, 1);
@@ -83,7 +83,10 @@ export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
     inside.page.mark("snip", cx, cy);
     audio.inside.snip(x);
   }
-  if (bitten) bitOut(g, cx, cy, out);
+  if (bitten) {
+    bitOut(g, cx, cy, out);
+    inside.carried.chew = WORN.chew;
+  }
   cam.foot = at.y - 60;
   clock.freeze(struck ? 0.07 : things.length ? 0.045 : 0.03);
   inside.stir();
@@ -103,7 +106,7 @@ function nearer(b: Box, face: number): Box {
 
 /** Somebody has had a round piece taken out of them, and here it is. */
 function bitOut(g: Game, x: number, y: number, out: number): void {
-  g.inside.page.mark("bite", x, y);
+  g.inside.page.mark("bite", x, y, out + Math.PI);
   for (let i = 0; i < 3; i++) g.fx.scrap(x, y, out + Math.PI + (Math.random() - 0.5), 420, 15, g.backdrop.theme.player);
 }
 
@@ -117,7 +120,7 @@ export function biteInside(g: Game): boolean {
   const { boss, page } = inside;
   const out = p.vx > 0 ? 0 : Math.PI;
   const side = inside.left;
-  const struck = boss?.strike(box, side) ?? null;
+  const struck = (!inside.carried.chew && boss?.strike(box, side)) || null;
   const brads = struck ? [] : page.brads.filter((q) => on(q.side, side) && inBox(q.x, q.y, q.r + 4, box));
   if (!struck && !brads.length) return false;
   const at = struck ?? brads[0];
@@ -129,6 +132,7 @@ export function biteInside(g: Game): boolean {
   for (const b of brads) knockBrad(b, Math.cos(out), 0);
   if (struck) {
     audio.inside.bossHurt(at.x - cam.x);
+    inside.carried.chew = WORN.chew;
     inside.bout.wound(WORN.bite, Math.cos(out), 0);
   }
   return true;

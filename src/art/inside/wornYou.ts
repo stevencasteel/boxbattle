@@ -18,17 +18,23 @@ interface Look {
   behind: RGB;
   /** How much of what it does it is doing. */
   lift: number;
+  /** How much of the last mouthful is still in it. */
+  full?: number;
 }
 
 const HERE: Readonly<Record<FaceId, (ctx: Ctx, look: Look) => void>> = {
   /** Two holes, right through you. */
-  corrugate: (ctx, { you, behind }) => {
+  corrugate: (ctx, { you, behind, full = 0 }) => {
     for (const x of [-9.6, 9.6]) {
       disc(ctx, x, 10.4, 4.7);
       ctx.fillStyle = css(mix(you, INK, 0.62));
       ctx.fill();
       disc(ctx, x + 0.7, 11, 3.9);
       ctx.fillStyle = css(behind);
+      ctx.fill();
+      if (!full) continue;
+      disc(ctx, x + 0.7, 11, 3.9 * Math.min(1, full * 1.5));
+      ctx.fillStyle = css(mix(you, INK, 0.34));
       ctx.fill();
     }
   },

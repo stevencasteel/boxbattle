@@ -273,7 +273,7 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   const { carried } = g.inside;
   const worn = wearing(g);
   const look = { you: th.player, behind: mix(th.field, th.wall, 0.4), lift: clamp(p.vy / WORN.drift) * (p.drifting ? 1 : 0.35) };
-  if (worn) wornYou(ctx, worn, 40, look, bend);
+  if (worn) wornYou(ctx, worn, 40, { ...look, full: carried.chew / WORN.chew }, bend);
   // And what you have brought through with you, for as long as you have it.
   if (carried.face && carried.face !== worn) wornYou(ctx, carried.face, 40, look, bend, clamp(carried.left / WORN.carry + 0.25));
   const [ex, ey] = [-pose.curlX * 0.35, -pose.curlY * 0.35];

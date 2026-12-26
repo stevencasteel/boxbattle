@@ -299,6 +299,9 @@ a.line span {
   display: grid;
   justify-items: end;
 }
+.ways .quit {
+  grid-area: auto;
+}
 
 /* The way back into the game: the only thing here made of card. */
 .ticket {
