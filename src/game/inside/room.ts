@@ -88,7 +88,9 @@ export class Room {
 
   constructor(
     readonly plan: RoomPlan,
-    readonly g: Game
+    readonly g: Game,
+    /** Which room you have come in from, for whatever has to have been done already if you are on your way back. */
+    readonly from?: string
   ) {
     const n = Math.max(...plan.map.map((r) => r.length));
     this.cells = plan.map.map((r) => [...r.padEnd(n, " ")]);

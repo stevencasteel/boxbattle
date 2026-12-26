@@ -5,7 +5,7 @@ import { on, other, type Side } from "../side";
 import { Fold } from "../things/fold";
 import { Boss } from "./boss";
 import { DOWN, Glove, REACH } from "./hand/glove";
-import { over, smooth } from "./moves";
+import { over, smooth, together } from "./moves";
 import type { Part } from "./parts";
 import type { HandPose, HandsPose } from "./poses";
 
@@ -484,14 +484,5 @@ export class Hand extends Boss<HandsPose> {
   /** Everything else about a boss goes by where the first of them is. */
   private follow(): void {
     [this.x, this.y] = [this.one.x, this.one.y];
-  }
-}
-
-/** Several things at once, for as long as the longest of them takes. */
-function* together(...all: Script[]): Script {
-  let left = all;
-  while (left.length) {
-    left = left.filter((s) => !s.next().done);
-    if (left.length) yield;
   }
 }

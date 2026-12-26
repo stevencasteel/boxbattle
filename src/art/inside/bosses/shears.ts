@@ -3,7 +3,7 @@
 import { blade, bladeOutline, bladePieces, pointed } from "./blade";
 import { puppet, puppetOutline } from "./puppet";
 import type { Ctx } from "@/art/paper/pen";
-import type { BladePose, ShearsPose } from "@/game/inside/bosses/poses";
+import type { BladePose, Figure, ShearsPose } from "@/game/inside/bosses/poses";
 import type { Theme } from "@/game/palette";
 
 /**
@@ -26,6 +26,10 @@ function pair({ blades, joined }: ShearsPose, time: number) {
   const over = bladePieces(first, a - half, time, { flip: false });
   return { first, all: [...under.all, ...over.all], eyes: [under.eye, over.eye] };
 }
+
+/** Apart, each is on a side of his own. Together they are one. */
+export const couple = ({ blades, joined }: ShearsPose): (Figure & ShearsPose)[] =>
+  joined === null ? blades.map((b) => ({ ...b, blades: [b], joined })) : [{ ...blades[0], blades, joined }];
 
 export function shears(ctx: Ctx, s: ShearsPose, time: number, th: Theme): void {
   if (s.joined === null) {

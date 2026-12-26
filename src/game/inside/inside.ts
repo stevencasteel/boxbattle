@@ -82,7 +82,7 @@ export class Inside {
     this.on = true;
     this.bout.clear();
     this.sung = this.slips = 0;
-    const room = (this.room = new Room(plan, g));
+    const room = (this.room = new Room(plan, g, from));
     this.page.open(room);
     g.arena.bells = [];
     g.arena.saws = [];
@@ -288,6 +288,7 @@ export class Inside {
       if (a && (a.x !== this.home.x || a.y !== this.home.y)) {
         this.home = { x: a.x, y: a.y, side: this.page.side };
         this.slips = 0;
+        for (const t of this.page.things) t.keep?.();
       }
     }
     const out = room.exits.find((e) => p.x > e.x0 && p.x < e.x1 && p.y > e.y0 && p.y < e.y1);

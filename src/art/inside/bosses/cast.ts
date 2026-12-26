@@ -7,7 +7,7 @@ import { blot, blotOutline } from "./blot";
 import { compass, compassOutline } from "./compass";
 import { glove, gloveOutline, gloves } from "./hands";
 import { punch, punchOutline } from "./punch";
-import { shears, shearsOutline } from "./shears";
+import { couple, shears, shearsOutline } from "./shears";
 import { stamp, stampOutline } from "./stamp";
 
 /** Who draws whom: on your side of the page, and on the other. Each only knows its own pose, and the boss is who knows which that is. */
@@ -20,7 +20,7 @@ interface Drawn {
 
 const CAST: Record<BossId, Drawn> = {
   punch: { it: punch, outline: punchOutline },
-  shears: { it: shears, outline: shearsOutline },
+  shears: { it: shears, outline: shearsOutline, each: couple },
   compass: { it: compass, outline: compassOutline },
   blot: { it: blot, outline: blotOutline },
   stamp: { it: stamp, outline: stampOutline },

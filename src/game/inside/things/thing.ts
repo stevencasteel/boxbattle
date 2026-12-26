@@ -36,6 +36,8 @@ export interface Thing {
   strike?(b: Box, dir: Dir, side: Side): Met | null;
   /** Somebody has gone through the page. */
   turned?(side: Side): void;
+  /** Somebody has got to somewhere new to be put back to: what has been done for good by now stays done. */
+  keep?(): void;
   /** Somebody has been put back: be as you were when they set out. */
   rewind?(): void;
   /** All of it, for leaving it out when it is off the window. */

@@ -45,3 +45,12 @@ export function* drop(it: Moved, y: number, s: number): Script {
     it.y = y0 + (y - y0) * u * u;
   });
 }
+
+/** Several things at once, for as long as the longest of them takes. */
+export function* together(...all: Script[]): Script {
+  let left = all;
+  while (left.length) {
+    left = left.filter((s) => !s.next().done);
+    if (left.length) yield;
+  }
+}
