@@ -1,6 +1,7 @@
 import type { Game } from "@/game/game";
 import type { Boss, BossId } from "./bosses/boss";
 import type { Room, RoomPlan } from "./room";
+import { board } from "./rooms/board";
 import { bottom } from "./rooms/bottom";
 import { corrugate } from "./rooms/corrugate";
 import { lid } from "./rooms/lid";
@@ -22,7 +23,7 @@ export interface Face {
   den: DenPlan;
 }
 
-export const FACES: readonly Face[] = [corrugate, lid];
+export const FACES: readonly Face[] = [corrugate, board, lid];
 
 const ROOMS = new Map<string, RoomPlan>([bottom, ...FACES.flatMap((f) => [...f.rooms, f.den])].map((r) => [r.id, r]));
 

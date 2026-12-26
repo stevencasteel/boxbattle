@@ -67,6 +67,8 @@ export interface CompassPose extends Figure {
   kneePencil: number;
   /** The needle is in the page. */
   planted: boolean;
+  /** How far the red is out on both of her points, 0 to 1. At 0 they are only steel and lead. */
+  sharp: number;
 }
 
 export type BlotShape = "drop" | "moth" | "stag" | "skull" | "dogs" | "you";

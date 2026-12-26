@@ -25,6 +25,8 @@ export interface Thing {
   readonly kind: string;
   /** Which side of the page it can be touched on. */
   side: Where;
+  /** Drawn behind the card, and not over it: what holds something up and not the thing itself. */
+  readonly under?: boolean;
   /** What of it can be stood on. It moves these itself, with `carry`. */
   readonly leaves?: Leaf[];
   /** A tick of it, `t` seconds after the room began. */

@@ -119,7 +119,7 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
       rim: footRim,
       at: loose(p, lower, 4 + n, way * 210, -10),
       paint: (ctx, light) => (n ? pencil : needle)(ctx, light, back),
-      red: n ? lead : point,
+      red: (ctx, light) => (n ? lead : point)(ctx, light, p.sharp),
     },
     {
       rim: lowerRim,
@@ -238,6 +238,8 @@ const NEEDLE: Pt[] = [
   [HELD - 10, 7.5],
 ];
 const FAT = 13;
+/** What a pencil writes in when it doesn't mean any harm. */
+const LEADEN = mix(JAPAN.base, STEEL.base, 0.35);
 const PENCIL: Pt[] = [
   [16, -FAT],
   [74, -FAT],
@@ -268,10 +270,12 @@ function needle(ctx: Ctx, light: Pt, back: boolean): void {
 }
 
 /** The end of it, that he means. Cut with teeth down both sides, so that it takes hold. */
-function point(ctx: Ctx, light: Pt): void {
+function point(ctx: Ctx, light: Pt, sharp: number): void {
   const [tip, w]: [Pt, number] = [[SHIN + 3, 0], 6];
-  fillPoints(ctx, [[STUNG, -w], tip, [STUNG, w]], css(RED));
-  fillPoints(ctx, [[STUNG, 0], tip, [STUNG, light[1] > 0 ? -w : w]], css(mix(RED, BLOOD, 0.55)));
+  fillPoints(ctx, [[STUNG, -w], tip, [STUNG, w]], css(mix(STEEL.lo, RED, sharp)));
+  fillPoints(ctx, [[STUNG, 0], tip, [STUNG, light[1] > 0 ? -w : w]], css(mix(mix(STEEL.lo, INK, 0.4), mix(RED, BLOOD, 0.55), sharp)));
+  // The teeth only come out when she means it.
+  if (sharp < 0.5) return;
   const edge = { teeth: 5, deep: 3.6, rough: 0.08 };
   redEdge(ctx, [STUNG, -w], [SHIN - 6, -1.4], edge, 3, 2);
   redEdge(ctx, [SHIN - 6, 1.4], [STUNG, w], edge, 8, 2);
@@ -315,7 +319,7 @@ function pencil(ctx: Ctx, light: Pt, back: boolean): void {
 }
 
 /** And red lead in it, thick, and freshly sharpened. */
-function lead(ctx: Ctx, light: Pt): void {
+function lead(ctx: Ctx, light: Pt, sharp: number): void {
   const w = 7.8;
   fillPoints(
     ctx,
@@ -325,7 +329,7 @@ function lead(ctx: Ctx, light: Pt): void {
       [LEAD, w],
       [LEAD + 4, 0],
     ],
-    css(RED)
+    css(mix(LEADEN, RED, sharp))
   );
   const side = light[1] > 0 ? -1 : 1;
   fillPoints(
@@ -335,7 +339,7 @@ function lead(ctx: Ctx, light: Pt): void {
       [SHIN + 2, 0],
       [LEAD, side * w],
     ],
-    css(mix(RED, BLOOD, 0.55))
+    css(mix(mix(LEADEN, INK, 0.5), mix(RED, BLOOD, 0.55), sharp))
   );
 }
 

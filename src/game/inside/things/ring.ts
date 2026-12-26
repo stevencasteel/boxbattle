@@ -1,0 +1,123 @@
+import { TAU } from "@/engine/math";
+import type { Box } from "@/engine/shapes";
+import type { Game } from "@/game/game";
+import { LEDGE_H, slab } from "@/game/world/ground";
+import type { Part } from "../bosses/parts";
+import type { Leaf } from "../room";
+import type { Where } from "../side";
+import type { Thing } from "./thing";
+
+/** How far behind the pencil the line is still red, as so much of the way along it. */
+const TAIL = 120;
+/** Seconds it takes to be rubbed out, at the end. */
+const FADES = 1.2;
+
+export interface RingPlan {
+  x: number;
+  y: number;
+  /** From this far out to that. */
+  r0: number;
+  r1: number;
+  /** Where the pencil goes down, and how far round it goes: more than nothing is clockwise. */
+  from: number;
+  turn: number;
+  side: Where;
+  /** Seconds that it stays. */
+  stays: number;
+}
+
+/** What COMPASS has drawn. While it is being drawn the end of it is red; and then it is only a line, with a place or two on it to stand. */
+export class Ring implements Thing {
+  readonly kind = "ring";
+  readonly side: Where;
+  readonly under = true;
+  readonly leaves: Leaf[] = [];
+  /** How much of it has been drawn, 0 to 1. */
+  drawn = 0;
+  /** The pencil is on it. */
+  hot = true;
+  left: number;
+
+  constructor(
+    private readonly g: Game,
+    readonly plan: RingPlan
+  ) {
+    this.side = plan.side;
+    this.left = plan.stays;
+  }
+
+  get faint(): number {
+    return Math.min(1, this.left / FADES);
+  }
+  /** The middle of the line. */
+  get r(): number {
+    return (this.plan.r0 + this.plan.r1) / 2;
+  }
+  /** Where the pencil is, and where the red begins. */
+  get head(): number {
+    return this.plan.from + this.plan.turn * this.drawn;
+  }
+  get tail(): number {
+    const { from, turn } = this.plan;
+    const back = Math.min(Math.abs(turn) * this.drawn, TAIL / this.r);
+    return Math.max(0, back) ? this.head - Math.sign(turn) * back : from;
+  }
+
+  /** The red of it: strokes across the line, one behind another. */
+  edges(): Part[] {
+    if (!this.hot || !this.drawn) return [];
+    const { x, y, r0, r1 } = this.plan;
+    const thick = Math.min(16, (r1 - r0) / 2);
+    return [0, 0.33, 0.66, 1].map((u) => {
+      const a = this.tail + (this.head - this.tail) * u;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const [q0, q1] = [r0 + thick, r1 - thick];
+      return { x: x + c * q0, y: y + s * q0, x2: x + c * q1, y2: y + s * q1, r: thick };
+    });
+  }
+
+  /** Done. These are the heights at which there is somewhere to stand on it, on both sides of its middle. */
+  finish(heights: readonly number[], wide: number): void {
+    this.hot = false;
+    this.drawn = 1;
+    const { page } = this.g.inside;
+    const { x } = this.plan;
+    for (const h of heights) {
+      const far = this.r ** 2 - (h - this.plan.y) ** 2;
+      if (far <= 0) continue;
+      for (const d of [-1, 1]) {
+        const at = x + d * Math.sqrt(far);
+        // Not in the wall, and not where there is one.
+        if (at < 90 || at > 910 || page.leaves.some((s) => s.y === h && s.side === this.side && Math.abs(s.x + s.w / 2 - at) < wide)) continue;
+        this.leaves.push({ ...slab("ring", "here", false, at - wide / 2, h, wide, LEDGE_H), side: this.side, dipV: -200 });
+      }
+    }
+    page.leaves = [...page.leaves, ...this.leaves];
+    page.refresh();
+  }
+
+  update(dt: number): void {
+    if (this.hot) return;
+    this.left -= dt;
+    // It gives a little before it goes.
+    if (this.left < FADES) for (const s of this.leaves) s.dipV += Math.sin(this.left * 40) * 26;
+    if (this.left <= 0) this.rubOut();
+  }
+
+  rubOut(): void {
+    const { page } = this.g.inside;
+    page.leaves = page.leaves.filter((s) => !this.leaves.includes(s));
+    page.things = page.things.filter((t) => t !== this);
+    const { player: p } = this.g;
+    if (p.ground && (this.leaves as unknown[]).includes(p.ground)) p.ground = null;
+    page.refresh();
+  }
+
+  bounds(): Box {
+    const { x, y, r1 } = this.plan;
+    return { x0: x - r1 - 20, x1: x + r1 + 20, y0: y - r1 - 20, y1: y + r1 + 20 };
+  }
+}
+
+/** All the way round. */
+export const WHOLE = TAU;
