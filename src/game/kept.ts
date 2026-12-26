@@ -16,6 +16,8 @@ import { FLOOR, MERCY_FLOOR, MERCY_NOTES, MERCY_STEP, PHASES } from "./tuning";
 
 /** Called at every change of scene. Each fight and each road is written down as it starts, or as soon as it is earned. */
 export function keep(g: Game): void {
+  // The box keeps its own.
+  if (g.inside.on) return;
   const { scene, fight, stop, road, run } = g;
   // The first fight is where you learn what bells are for. Nobody is dropped into it without that, so it begins at the beginning.
   if (scene === "fight" && !fight) return;

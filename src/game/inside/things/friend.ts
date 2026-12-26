@@ -1,0 +1,140 @@
+import { audio } from "@/audio/audio";
+import { wait, type Script } from "@/engine/script";
+import type { Box } from "@/engine/shapes";
+import { DT } from "@/engine/time";
+import type { Game } from "@/game/game";
+import { NUMBER } from "@/game/world/wards";
+import { leap } from "../bosses/moves";
+import { progress } from "../progress";
+import type { Spot } from "../room";
+import type { Thing } from "./thing";
+
+/**
+ * The small red square. He came in first, and this is as far as he goes: he only ever went round things. He is pleased to
+ * see you, he keeps count, and he watches wherever you have gone until you come back out of it.
+ */
+export class Friend implements Thing {
+  readonly kind = "friend";
+  readonly side = "both" as const;
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  sq = 1;
+  sqV = 0;
+  open = 1;
+  lookX = 0;
+  lookY = 0;
+  private blink = 2;
+  private doing: Script;
+  /** Something other than you to look at. */
+  private gaze: Spot | null = null;
+
+  constructor(
+    private readonly g: Game,
+    private readonly home: Spot,
+    private readonly wall: Spot,
+    first: boolean
+  ) {
+    [this.x, this.y] = [this.px, this.py] = [home.x, home.y];
+    this.doing = first ? this.meet() : this.greet();
+  }
+
+  update(dt: number): void {
+    [this.px, this.py] = [this.x, this.y];
+    this.doing.next();
+    this.sqV += ((1 - this.sq) * 300 - this.sqV * 13) * dt;
+    this.sq = Math.max(0.4, this.sq + this.sqV * dt);
+    this.blink -= dt;
+    if (this.blink < -0.11) this.blink = 1.8 + Math.random() * 3;
+    this.open += ((this.blink < 0 ? 0.1 : 1) - this.open) * Math.min(1, 26 * dt);
+    const at = this.gaze ?? this.g.player;
+    const d = Math.hypot(at.x - this.x, at.y - this.y) || 1;
+    this.lookX += ((at.x - this.x) / d - this.lookX) * 10 * dt;
+    this.lookY += ((at.y - this.y) / d - this.lookY) * 10 * dt;
+  }
+
+  /** The first time: you have both fallen in, and there is a wall in the way. */
+  private *meet(): Script {
+    const { g, wall } = this;
+    while (!g.player.ground) yield;
+    yield* wait(0.5);
+    yield* this.hop(this.x, 46);
+    yield* this.hop(this.x, 30);
+    yield* wait(0.5);
+    this.gaze = { x: wall.x + 200, y: wall.y };
+    yield* wait(0.5);
+    while (this.x < wall.x - 30) yield* this.hop(Math.min(wall.x - 24, this.x + 88), 34);
+    // It doesn't go round.
+    for (let i = 0; i < 2; i++) {
+      this.sq = 0.8;
+      yield* leap(this, wall.x - 20, this.home.y, 0.13, 8);
+      audio.inside.knock();
+      g.fx.shake(2);
+      yield* leap(this, wall.x - 52, this.home.y, 0.2, 14);
+      this.land();
+      yield* wait(0.45);
+    }
+    this.gaze = null;
+    if (g.inside.page.side === "front" && g.player.x < wall.x) g.speech.say("I only ever went round.", 2.6, 44, 300);
+    yield* this.away();
+    // Through it, with nothing to show for it but a ripple.
+    while (g.player.x < wall.x + 24) yield;
+    yield* wait(0.25);
+    yield* this.hop(this.x, 40);
+    g.speech.say("Oh.", 1.4, 52, 300);
+    yield* this.about();
+  }
+
+  /** Out of the way of anybody who would like to try. */
+  private *away(): Script {
+    yield* wait(0.4);
+    for (let i = 0; i < 3; i++) yield* this.hop(this.x - 84, 26);
+  }
+
+  /** You have been somewhere, and he would like to know how many that is. */
+  private *greet(): Script {
+    const n = progress.now.won.length;
+    yield* wait(0.7);
+    yield* this.hop(this.x, 52);
+    yield* this.hop(this.x, 34);
+    if (progress.news) {
+      yield* wait(0.5);
+      this.g.speech.say(`${NUMBER[n]}.`, 1.6, 56, 260);
+    }
+    yield* this.about();
+  }
+
+  /** Nothing to do but be here. He keeps near, and out from underfoot. */
+  private *about(): Script {
+    for (;;) {
+      yield* wait(1.4 + Math.random() * 1.8);
+      const { x, y } = this.g.player;
+      const far = x - this.x;
+      const near = Math.abs(y - this.y) < 60;
+      if (near && Math.abs(far) > 170) for (let i = 0; i < 2; i++) yield* this.hop(this.x + Math.sign(far) * 62, 24);
+      else if (near && Math.abs(far) < 46) yield* this.hop(this.x - (Math.sign(far) || 1) * 60, 24);
+      else yield* this.hop(this.x, 18);
+    }
+  }
+
+  private *hop(x: number, up: number): Script {
+    this.sq = 0.72;
+    for (let t = 0; t < 0.08; t += DT) yield;
+    this.sqV = 3;
+    const to = Math.max(this.wall.x - 760, Math.min(this.wall.x - 24, x));
+    yield* leap(this, to, this.home.y, 0.2 + up * 0.004, up);
+    this.land();
+    yield* wait(0.06);
+  }
+
+  private land(): void {
+    this.sq = 0.7;
+    this.sqV = 0;
+    this.g.dust(this.x, this.y + 20, 2);
+  }
+
+  bounds(): Box {
+    return { x0: this.x - 40, x1: this.x + 40, y0: this.y - 60, y1: this.y + 40 };
+  }
+}

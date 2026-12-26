@@ -27,4 +27,5 @@ const ROOMS = new Map<string, RoomPlan>([bottom, ...FACES.flatMap((f) => [...f.r
 
 /** The one with that name. A name nobody knows is somewhere that isn't there any more, and you come in at the bottom. */
 export const roomPlan = (id: string): RoomPlan => ROOMS.get(id) ?? bottom;
+export const isRoom = (id: string): boolean => ROOMS.has(id);
 export const everyRoom = (): RoomPlan[] => [...ROOMS.values()];

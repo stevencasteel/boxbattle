@@ -1,6 +1,9 @@
+import { square } from "@/art/king/core";
 import { ink } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, lerp } from "@/engine/math";
+import type { Friend } from "@/game/inside/things/friend";
+import type { Gate } from "@/game/inside/things/gate";
 import type { Thing } from "@/game/inside/things/thing";
 import type { Wheel } from "@/game/inside/things/wheel";
 import { BLOOD, BONE, RED, css, mix, type Theme } from "@/game/palette";
@@ -68,6 +71,32 @@ draws<Wheel>("wheel", (w, { ctx, th, alpha, here }) => {
     ink(ctx, BLOOD, 0.4);
     disc(ctx, 0, 0, w.r * 0.2);
     ink(ctx, BONE, 0.2);
+  }
+  ctx.restore();
+});
+
+draws<Friend>("friend", (f, { ctx, th, alpha }) => square(ctx, { ...f, x: f.x, y: f.y, size: 40, calm: 0 }, th.field, alpha));
+
+/** A flap, hinged along whichever edge of it is farthest from you. */
+draws<Gate>("gate", (gate, { ctx, th }) => {
+  const { x0, y0, x1, y1 } = gate.exit;
+  const [w, h] = [x1 - x0, y1 - y0];
+  const flat = w > h;
+  const u = 1 - gate.open;
+  ctx.save();
+  ctx.translate((x0 + x1) / 2, (y0 + y1) / 2);
+  if (gate.open > 0) {
+    // Folded back against the wall, it is only its own edge.
+    ctx.translate(flat ? 0 : (x0 < 500 ? 1 : -1) * (w / 2) * gate.open, flat ? (h / 2) * gate.open : 0);
+    ctx.scale(flat ? 1 : Math.max(0.12, u), flat ? Math.max(0.12, u) : 1);
+  }
+  if (u > 0) {
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    ink(ctx, mix(th.slab, BONE, 0.14), 0.4);
+    ctx.strokeStyle = css(mix(th.slab, [0, 0, 0], 0.5), 0.8);
+    ctx.lineWidth = 2;
+    ctx.stroke();
   }
   ctx.restore();
 });

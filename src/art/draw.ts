@@ -7,6 +7,7 @@ import { player, slash } from "@/art/characters/player";
 import { points, shots } from "@/art/characters/shots";
 import { hypercube } from "@/art/characters/solids/hypercube";
 import { solidLanes, solids } from "@/art/characters/solids/solids";
+import { doorLight } from "@/art/inside/door";
 import { insideHud } from "@/art/inside/hud";
 import { backWith, stage } from "@/art/inside/stage";
 import { core } from "@/art/king/core";
@@ -106,6 +107,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   }
   if (!away) changes(ctx, g, alpha);
   freed(ctx, g, alpha);
+  doorLight(ctx, g);
   companions(ctx, g);
   if (g.core) core(ctx, g, alpha);
   points(ctx, g, alpha);

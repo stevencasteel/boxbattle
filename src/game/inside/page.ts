@@ -59,6 +59,12 @@ export class Page {
     this.show(this.side);
   }
 
+  /** Take this away. */
+  drop(leaf: Leaf): void {
+    this.leaves = this.leaves.filter((s) => s !== leaf);
+    this.refresh();
+  }
+
   /** Through to the other side, from where you are; or, if you would come out inside something, not. */
   turn(): boolean {
     const { player: p } = this.g;

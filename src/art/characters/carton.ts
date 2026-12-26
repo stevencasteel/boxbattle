@@ -76,7 +76,9 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
     const side = all[i];
     const t = s ? s.t - FLIGHT : OPENING;
     if (t < 0) return;
-    const color = shade(side, inside(side));
+    const lit = shade(side, inside(side));
+    // With no bottom to it there is only the dark, and what light there is on the lid.
+    const color = inside(side) && i !== 5 ? mix(lit, i ? [44, 34, 40] : [20, 15, 20], c.deep) : lit;
     opening(ctx, (a, b, h) => to(on(side, a, b, h)), clamp(t / OPENING), color, i);
   };
   const order = [0, 3, 1, 2, 4, 5];

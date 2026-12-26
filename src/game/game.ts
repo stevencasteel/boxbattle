@@ -10,6 +10,7 @@ import { Shield } from "@/game/king/shield";
 import { Transformation } from "@/game/king/transformation";
 import { Workshop } from "@/game/king/workshop";
 import { Inside } from "@/game/inside/inside";
+import { progress } from "@/game/inside/progress";
 import { Input } from "@/game/player/input";
 import { Player } from "@/game/player/player";
 import { climbOut } from "@/game/story/carton";
@@ -256,7 +257,10 @@ export class Game {
     this.bounds.update(this.scene);
     this.backdrop.update();
     this.speech.update();
-    if (this.scene === "title") this.sleeper.update();
+    if (this.scene === "title") {
+      this.sleeper.update();
+      this.inside.door.update();
+    }
     // A dash draws its line behind you for as long as it lasts.
     const { x, y, dashing } = this.player;
     if (dashing) for (const s of this.fx.streaks) Object.assign(s, { x1: x, y1: y, life: 1 });
@@ -302,6 +306,9 @@ export class Game {
     this.hazards.set(FIGHTS[this.fight]?.hazards ?? []);
   }
 
+  /** Woken by hand, to do the first of it over again. */
+  private again = false;
+
   /** The word, with an eye in it. */
   toTitle(): void {
     tally(this);
@@ -312,7 +319,7 @@ export class Game {
     this.arena.spell(WORDMARK.letters);
     this.backdrop.sun = SUN.near;
     this.player.renew(OPEN_FLOOR.start.x, OPEN_FLOOR.start.y);
-    if (save.wins) this.companions.carton.stand(884, 58, false);
+    if (save.wins) this.inside.door.ready();
     audio.band.enter("title");
     this.go("title");
   }
@@ -371,6 +378,12 @@ export class Game {
       resume(this, save.kept);
       return;
     }
+    // Once you have been all the way round, there is only one way left to go. The O still goes round again.
+    if (this.scene === "title" && save.wins && !this.again) {
+      this.inside.door.enter();
+      return;
+    }
+    this.again = false;
     const { companions } = this;
     // The first time, asleep in the O. After that, wherever he has got to.
     let bed: [number, number] = [500, WORDMARK.eyeY];
@@ -396,7 +409,10 @@ export class Game {
     const { scene, sleeper } = this;
     if (scene === "title") sleeper.nudge();
     const awake = scene === "done" || (scene === "title" && sleeper.stir > 0.6);
-    if (awake && letters.some((b) => b.letter === "O")) this.begin();
+    if (!awake || !letters.some((b) => b.letter === "O")) return;
+    this.again = true;
+    this.begin();
+    this.again = false;
   }
 
   /** The last word has been said. */
@@ -410,6 +426,7 @@ export class Game {
   /** The page may be going. Count what has happened since the start of this fight or road. */
   tally(): void {
     tally(this);
+    if (this.inside.on) progress.write();
   }
 
   destroy(): void {

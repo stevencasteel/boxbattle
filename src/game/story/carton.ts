@@ -47,6 +47,8 @@ export class Carton {
   private readonly v = [0, 0, 0, 0, 0, 0];
   /** How shut the lid would be, with nobody in the way of it. */
   cover = 1;
+  /** How far down it goes: 0 is as far as it looks, and 1 is a good deal farther than that. */
+  deep = 0;
   /** Squashed by whoever has just landed in it, or on the floor beside it. */
   sq = 0;
   sqV = 0;
@@ -83,6 +85,7 @@ export class Carton {
     this.you = guest(21);
     if (guests) for (const q of [this.him, this.you]) Object.assign(q, { in: true, up: 1, want: 1 });
     this.cover = 1;
+    this.deep = 0;
   }
 
   /** Every sheet flat on the ground. */

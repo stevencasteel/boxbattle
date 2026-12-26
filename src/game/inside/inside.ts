@@ -8,6 +8,7 @@ import { pace } from "@/game/world/clock";
 import { Bout } from "./bout";
 import type { Boss, BossId } from "./bosses/boss";
 import { FACES, roomPlan, type DenPlan } from "./faces";
+import { Door } from "./door";
 import { Page } from "./page";
 import { progress } from "./progress";
 import { Room, type Exit } from "./room";
@@ -29,6 +30,8 @@ export class Inside {
   room: Room | null = null;
   readonly page: Page;
   readonly bout: Bout;
+  /** The way in. */
+  readonly door: Door;
   home: Home = { x: 500, y: 500, side: "front" };
   /** How many brads have been given a note. */
   sung = 0;
@@ -38,6 +41,7 @@ export class Inside {
   constructor(private readonly g: Game) {
     this.page = new Page(g);
     this.bout = new Bout(g, this);
+    this.door = new Door(g);
   }
 
   get boss(): Boss | null {
@@ -50,6 +54,7 @@ export class Inside {
     this.sung = this.slips = 0;
     this.page.clear();
     this.bout.clear();
+    this.door.clear();
   }
 
   // --- getting about ----------------------------------------------------------------------------------------------
@@ -75,6 +80,7 @@ export class Inside {
     g.cam.foot = this.home.y;
     g.cam.jump();
     progress.reach(id);
+    progress.news = false;
     if ("who" in plan) {
       const boss = (plan as DenPlan).who(g, room);
       audio.band.still();

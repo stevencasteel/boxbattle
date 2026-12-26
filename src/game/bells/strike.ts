@@ -83,6 +83,7 @@ function offThorns(g: Game, box: Box, dir: Dir): boolean {
 /** The blade's box this tick, and which way it is going. Whether it met anything. */
 export function strike(g: Game, box: Box, dir: Dir): boolean {
   if (g.inside.on) return strikeInside(g, box, dir);
+  if (g.inside.door.knock(box.x0, box.x1, box.y1)) return true;
   const met = meet(g, box, dir);
   if (!met) return offThorns(g, box, dir);
   const { king, player: p, fx, melody, lights, cam, clock, scene } = g;

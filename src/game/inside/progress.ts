@@ -1,5 +1,5 @@
 import { persist, save, type Boxed } from "@/game/save";
-import { FACES, type FaceId } from "./faces";
+import { FACES, isRoom, type FaceId } from "./faces";
 
 /** How far you have got inside the box, and which of its ways are open to you because of it. It is written down as it happens. */
 
@@ -13,14 +13,22 @@ export const progress = {
     return (save.inside ??= fresh());
   },
 
+  /** They have never been in. */
+  get fresh(): boolean {
+    return !save.inside?.room;
+  },
+
+  /** The last one was won a moment ago, and nobody has said anything about it yet. */
+  news: false,
+
   has(face: FaceId): boolean {
     return this.now.won.includes(face);
   },
 
   /** The first face teaches going through, so it comes first; the lid is only for somebody who has the other five. */
   opens(to: string): boolean {
-    const face = FACES.find((f) => f.id === to || f.rooms[0]?.id === to);
-    if (!face) return true;
+    const face = FACES.find((f) => f.rooms[0].id === to);
+    if (!face) return isRoom(to);
     if (face === FACES[0]) return true;
     if (face.id === "lid") return FACES.every((f) => f === face || this.has(f.id));
     return this.has(FACES[0].id);
@@ -33,7 +41,8 @@ export const progress = {
   },
 
   win(face: FaceId): void {
-    if (!this.has(face)) this.now.won.push(face);
+    this.news = !this.has(face);
+    if (this.news) this.now.won.push(face);
     this.now.room = "bottom";
     this.write();
   },

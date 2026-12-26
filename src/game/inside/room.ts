@@ -6,6 +6,9 @@ import { LEDGE_H, slab, type Slab } from "@/game/world/ground";
 import { THORN, type Thorns, type Way } from "@/game/world/thorns";
 import { makeBrad, type Brad } from "./brads";
 import type { Sided, Where } from "./side";
+import { FACES, type FaceId } from "./faces";
+import { progress } from "./progress";
+import { Gate } from "./things/gate";
 import type { Thing } from "./things/thing";
 
 /**
@@ -32,6 +35,16 @@ export interface RoomPlan {
   /** Whatever moves in it. */
   things?: (r: Room) => Thing[];
 }
+
+/** Which face each way out of the bottom goes to. */
+const FACE_AT: Readonly<Record<string, FaceId>> = {
+  "1": "corrugate",
+  "2": "workbasket",
+  "3": "board",
+  "4": "spill",
+  "5": "post",
+  "6": "lid",
+};
 
 /** One rectangle of card. */
 export type Leaf = Sided<Slab>;
@@ -86,8 +99,21 @@ export class Room {
       if (c === "a" || c === "S") this.anchors.push({ x, y: y + CELL / 2 - PLAYER.half, n: this.anchors.length });
     });
     this.readExits();
-    this.things = plan.things?.(this) ?? [];
+    this.things = [...this.gates(), ...(plan.things?.(this) ?? [])];
     for (const t of this.things) this.leaves.push(...(t.leaves ?? []));
+  }
+
+  /** A flap over every way out that goes to one of the faces, whether or not it is open. */
+  private gates(): Gate[] {
+    if (this.plan.id !== "bottom") return [];
+    const won = progress.now.won.length;
+    return this.exits.map((e) => {
+      const lets = progress.opens(e.to);
+      const face = FACES.find((f) => f.rooms[0].id === e.to);
+      // The first is always open. The next four open together, and the last by itself.
+      const news = progress.news && face !== FACES[0] && won === (face?.id === "lid" ? 5 : 1);
+      return new Gate(this.g, e, FACE_AT[e.key], lets, news);
+    });
   }
 
   private cell(i: number, j: number): string {
@@ -100,21 +126,22 @@ export class Room {
   }
 
   /** The middle of everywhere this letter is, from the top, left to right. */
-  at(mark: string): Spot[] {
+  at = (mark: string): Spot[] => {
     const all: Spot[] = [];
     this.each((c, x, y) => c === mark && all.push({ x, y }));
     return all;
-  }
+  };
 
   /** The first of those. */
-  mark(m: string): Spot {
+  mark = (m: string): Spot => {
     const [it] = this.at(m);
     if (!it) throw new Error(`There is no ${m} in ${this.plan.id}.`);
     return it;
-  }
+  };
 
   /** Where you come in: where it says, or by the way out that goes back to where you have come from. */
   start(from?: string): Spot {
+    if (from === "again" && this.at("a").length) return this.anchors.find((a) => a.y > this.mark("a").y - 1) ?? this.anchors[0];
     const door = this.exits.find((e) => e.to === from);
     const near = (p: Spot) => (door ? Math.hypot(p.x - (door.x0 + door.x1) / 2, p.y - (door.y0 + door.y1) / 2) : 0);
     const [s] = door
