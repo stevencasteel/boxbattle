@@ -27,10 +27,10 @@ export const MADE = {
   /** the sides go up, */
   up: 2.15,
   /** the lid comes over, */
-  shut: 2.95,
+  shut: 2.8,
   /** and that is how long it took. */
-  stamped: 3.4,
-  done: 4.9,
+  stamped: 3.25,
+  done: 4.1,
 } as const;
 /** Where it is made, and how large. */
 export const BOX = { x: 500, floor: 640, size: 210 } as const;

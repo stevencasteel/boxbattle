@@ -374,7 +374,7 @@ function made(ctx: Ctx, g: Game, t: Table): void {
   if (t.t >= MADE.laid) carton(ctx, g, box, BOX.floor);
   // On your way to the middle of it, until there is something in front of you.
   const go = t.part(DEAL.put, MADE.laid + 0.35);
-  if (!box.you.in) {
+  if (!box.you.in && t.t < MADE.shut) {
     const k = go * go * (3 - 2 * go);
     const size = lerp(40, 150, easeOut(t.part(0.1, DEAL.folded))) * lerp(1, 0.6, k);
     ctx.save();
@@ -398,7 +398,7 @@ function made(ctx: Ctx, g: Game, t: Table): void {
   // Along the front of it, which isn't quite facing you.
   const S = BOX.size;
   ctx.save();
-  ctx.translate(BOX.x, BOX.floor - S * 0.528);
+  ctx.translate(BOX.x - S * 0.19, BOX.floor - S * 0.56);
   ctx.transform(0.936, 0.144, 0, 0.913, 0, 0);
   ctx.rotate(-0.09);
   ctx.scale(lerp(2.6, 1, down), lerp(2.6, 1, down));
