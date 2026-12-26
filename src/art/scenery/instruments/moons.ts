@@ -27,10 +27,8 @@ export function moons(k: Kit, ps: readonly Piece[]): void {
     ctx.translate(p.x, 0);
     ctx.scale(spin, 1);
     ctx.translate(-p.x, 0);
-    // Until it is rung it is hardly there: thin card, with the sky showing through it, and a line round the outside.
-    ctx.globalAlpha *= 0.42 + 0.58 * p.on;
-    part(k, () => blob(ctx, p.x, y, r, 2, p.i + 4), k.body);
-    ctx.globalAlpha = clamp(p.t * 1.4);
+    // Until it is rung it is only a round piece of card, hardly darker than the sky.
+    part(k, () => blob(ctx, p.x, y, r, 2, p.i + 4), mix(mix(k.body, k.th.haze, 0.3), k.body, p.on));
     if (p.on < 1) {
       ctx.strokeStyle = css(k.lit, 0.8 * (1 - p.on));
       ctx.lineWidth = 2.4;

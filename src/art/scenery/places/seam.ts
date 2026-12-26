@@ -14,6 +14,8 @@ import { SIZE } from "@/game/tuning";
 
 /** It has torn wider on one side than on the other. */
 const WIDER = 1.17;
+/** How far in the farthest of the plies comes. */
+const FAR = 376;
 
 /**
  * One ply down each side: the torn edge of it first, and then the face of it, which has torn a little farther back. Neither is ever
@@ -43,8 +45,9 @@ function ply(q: Ctx, body: RGB, torn: RGB, inward: number, rough: number, seed: 
   });
 }
 
-/** Glue that was drawn out when they came apart, and set. */
-function strings(q: Ctx, c: Tones, r: () => number, n: number, x0: number, x1: number): void {
+/** Glue that was drawn out when they came apart, and set. It goes in behind a ply on either side that is torn as far in as `inward`. */
+function strings(q: Ctx, c: Tones, r: () => number, n: number, inward: number): void {
+  const [x0, x1] = [inward * WIDER - 90, SIZE - inward * (2 - WIDER) + 90];
   thisSheet(q, () => {
     for (let i = 0; i < n; i++) {
       const y = 200 + ((i + r() * 0.6) / n) * (SIZE - 420);
@@ -108,8 +111,8 @@ export const seam: Place = {
   },
   deep: blank,
   far(q, c, r) {
-    strings(q, c, r, 4, 330, 670);
-    ply(q, mix(c.th.field, c.th.haze, 0.36), mix(c.th.field, c.th.haze, 0.58), 376, 34, 3);
+    strings(q, c, r, 4, FAR);
+    ply(q, mix(c.th.field, c.th.haze, 0.36), mix(c.th.field, c.th.haze, 0.58), FAR, 34, 3);
   },
   mid(q, c) {
     ply(q, mix(c.th.field, c.th.haze, 0.09), mix(c.th.field, c.th.haze, 0.27), 278, 40, 11);

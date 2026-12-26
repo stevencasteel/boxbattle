@@ -8,6 +8,9 @@ import { falling } from "@/art/scenery/hanging/flying";
 import { type Place, MIDDLE, blank, type Paint } from "@/art/scenery/place";
 import { css, mix } from "@/game/palette";
 
+/** How far round he is turned, so that as little as can be of the edge of him is level. */
+const TURNED = 0.13;
+
 /** How big he is in each of them, from the way out to where you are, and how much of the dark there is by then. */
 const HOLES = [
   [112, 0.06],
@@ -21,6 +24,9 @@ const HOLES = [
 /**
  * Sheets with a hole in them the shape of him: `from` to `to` of those above, the farthest first. Each is the next step from the
  * light to the dark, with the edge of the card showing where the knife went, and he is always the same way up.
+ *
+ * There is next to nothing to stand on in here, so none of it may look as though you could: the thickness only shows at the
+ * sides, and not along anything that is level, and the nearer it is to you the less light there is on it.
  */
 const holed =
   (from: number, to: number): Paint =>
@@ -36,11 +42,15 @@ const holed =
       const body = mix(light, mix(c.th.wall, c.th.field, 0.7), dark);
       const trace = (d: number) => () => {
         cut(q, box(-60, -60, 1120, 1160), 0, 1);
-        silhouette(q, x + d * 0.6, y + d, R + d * 0.4, 5, 0, undefined, 0.7 + R * 0.0014);
+        const m = q.getTransform();
+        q.translate(x, y);
+        q.scale(1 + d / R, 1);
+        silhouette(q, 0, 0, R, 5, TURNED, undefined, 0.7 + R * 0.0014);
+        q.setTransform(m);
       };
       // The thickness of it first, which has the light on it, and more of it on the one side than the other.
-      const face = trace(3 + i * 0.8);
-      card(q, trace(0), mix(body, c.sun, 0.5), 22, 0.1);
+      const face = trace(7 + i * 2.4);
+      card(q, trace(0), mix(body, c.sun, i < 3 ? 0.5 : 0.2), 22, 0.1);
       card(q, face, body, 0, 0.5);
       inside(q, face, () =>
         gougeMarks(q, r, [0, 0, 1000, 1030], 50, mix(body, light, 0.3), 0.3, (px, py) => Math.atan2(py - y, px - x), 50, 2.4)

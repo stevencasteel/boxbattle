@@ -9,18 +9,40 @@ import { HOT, PALE_TAPE, card, lines, oddment, type Wood } from "./oddments";
 import { blob, box, cut } from "@/art/paper/edges";
 import { ink } from "@/art/paper/ink";
 import { disc, type Ctx, type Pt } from "@/art/paper/pen";
-import { easeOut, lerp } from "@/engine/math";
+import { clamp, easeOut, lerp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import type { Game } from "@/game/game";
 import { DECK, picture, plank, type Bench, type Oddment } from "@/game/king/benches";
 import { css, mix } from "@/game/palette";
 
-/** Two ropes for the plank, that come together on a hook. It hangs from something a long way up. */
-function cradle(ctx: Ctx, w: Wood, b: Bench, time: number): void {
+/** Two ropes for the plank, that come together on a hook, or just go on up. It hangs from something a long way off. */
+function cradle(ctx: Ctx, w: Wood, b: Bench, time: number, hooked: boolean): void {
   const { x: x0, w: long } = plank(b);
   const x1 = x0 + long;
   const mid = (x0 + x1) / 2;
   const sway = Math.sin(time * 0.7 + b.x) * 2;
+  if (!hooked) {
+    // Two ropes that were never going to be the same length, and what was left over of the one.
+    lines(
+      ctx,
+      w.dark,
+      3,
+      [
+        [x0 + 8, DECK],
+        [x0 + 30 + sway, -1000],
+      ],
+      [
+        [x1 - 8, DECK],
+        [x1 - 34 + sway, -1000],
+      ],
+      [
+        [x0 + 10, DECK - 26],
+        [x0 + 1, DECK - 12],
+        [x0 + 4 + sway, DECK + 34],
+      ]
+    );
+    return;
+  }
   lines(
     ctx,
     w.dark,
@@ -141,8 +163,56 @@ const STONE = 40;
 /** Where the middle of the stone is from the middle of him. */
 const hub = (b: Bench): Pt => [b.way * 116, 20];
 
-/** A round stone on a frame, and a board to work with your foot. */
-function treadle(ctx: Ctx, w: Wood, b: Bench, turn: number, hot: number): void {
+/** What it turns on: two legs each side, a crate, or whatever there was. */
+type Stand = "legs" | "crate" | "post";
+function stood(ctx: Ctx, w: Wood, x: number, y: number, on: Stand): void {
+  if (on === "legs") {
+    for (const s of [-1, 1])
+      card(
+        ctx,
+        () =>
+          cut(
+            ctx,
+            [
+              [x - 5, y],
+              [x + 5, y],
+              [x + s * 30 + 6, DECK],
+              [x + s * 30 - 6, DECK],
+            ],
+            1,
+            s + 4,
+            24
+          ),
+        w.body,
+        w.gap
+      );
+    return;
+  }
+  const wide = on === "crate" ? 34 : 8;
+  if (on === "post") card(ctx, () => cut(ctx, box(x - 32, DECK - 11, 64, 11), 1, 3, 20), w.body, w.gap);
+  card(ctx, () => cut(ctx, box(x - wide, y, wide * 2, DECK - y), 1.2, 6, 24), w.body, w.gap);
+  if (on !== "crate") return;
+  lines(
+    ctx,
+    w.dark,
+    2.2,
+    [
+      [x - 32, DECK - 16],
+      [x + 32, DECK - 17],
+    ],
+    [
+      [x - 22, y + 30],
+      [x - 21, DECK - 2],
+    ],
+    [
+      [x + 21, y + 28],
+      [x + 22, DECK - 2],
+    ]
+  );
+}
+
+/** A round stone, on something, and a board to work with your foot. */
+function treadle(ctx: Ctx, w: Wood, b: Bench, turn: number, hot: number, on: Stand): void {
   const [x, y] = hub(b);
   const kick = Math.sin(turn);
   lines(ctx, w.dark, 4, [
@@ -153,25 +223,7 @@ function treadle(ctx: Ctx, w: Wood, b: Bench, turn: number, hot: number): void {
     [x - b.way * 62, DECK - 9 + kick * 8],
     [x - b.way * 8, DECK - 5],
   ]);
-  for (const s of [-1, 1])
-    card(
-      ctx,
-      () =>
-        cut(
-          ctx,
-          [
-            [x - 5, y],
-            [x + 5, y],
-            [x + s * 30 + 6, DECK],
-            [x + s * 30 - 6, DECK],
-          ],
-          1,
-          s + 4,
-          24
-        ),
-      w.body,
-      w.gap
-    );
+  stood(ctx, w, x, y, on);
   card(ctx, () => blob(ctx, x, y, STONE, 1.6, 6), mix(w.body, w.lit, 0.35), w.gap, 0.6);
   ctx.save();
   ctx.translate(x, y);
@@ -269,6 +321,82 @@ function bucket(ctx: Ctx, w: Wood, x: number, tin: number): void {
   ]);
 }
 
+/** On its side, and most of what was in it on the plank. */
+function tipped(ctx: Ctx, w: Wood, x: number): void {
+  ctx.save();
+  ctx.translate(x - 4, DECK - 16);
+  ctx.rotate(1.62);
+  ctx.translate(0, -DECK + 18);
+  bucket(ctx, w, 0, 1);
+  ctx.restore();
+  filings(ctx, w, x + 34, 58, 13);
+}
+
+/** What comes off a stone, swept up as far as anybody was going to. */
+function filings(ctx: Ctx, w: Wood, x: number, wide: number, high: number): void {
+  const n = 9;
+  const top = Array.from({ length: n + 1 }, (_, i): Pt => {
+    const u = i / n;
+    return [x + (u - 0.5) * wide, DECK - Math.sin(u * Math.PI) ** 1.4 * high * (1 + wander(i * 2.7 + x) * 0.3)];
+  });
+  card(ctx, () => cut(ctx, [...top, [x + wide / 2, DECK], [x - wide / 2, DECK]], 1.4, 3, 9), mix(w.body, w.dark, 0.35), w.gap, 0.7);
+  lines(
+    ctx,
+    w.lit,
+    1.5,
+    ...[0.24, 0.42, 0.6, 0.76].map((u, i): Pt[] => [
+      [x + (u - 0.5) * wide, DECK - high * (0.3 + (i % 2) * 0.28)],
+      [x + (u - 0.5) * wide + 5, DECK - high * (0.42 + (i % 2) * 0.28)],
+    ])
+  );
+}
+
+/** Stones that he has got to the end of, one on another, each of them flat. */
+function wornOut(ctx: Ctx, w: Wood, x: number): void {
+  for (const [i, [dx, half]] of [
+    [0, 32],
+    [-5, 27],
+    [6, 20],
+  ].entries())
+    card(
+      ctx,
+      () => cut(ctx, box(x + dx - half, DECK - 11 - i * 11, half * 2, 11), 1.4, i * 4 + 2, 12),
+      mix(w.body, w.lit, 0.2 + i * 0.1),
+      w.gap,
+      0.6
+    );
+}
+
+/** Something soft, over the end of the plank, that was a good deal cleaner once. */
+function rag(ctx: Ctx, w: Wood, x: number): void {
+  card(
+    ctx,
+    () =>
+      cut(
+        ctx,
+        [
+          [x - 24, DECK - 9],
+          [x + 6, DECK - 12],
+          [x + 28, DECK - 4],
+          [x + 31, DECK + 40],
+          [x + 20, DECK + 34],
+          [x + 8, DECK + 46],
+          [x + 4, DECK + 2],
+          [x - 22, DECK],
+        ],
+        1.6,
+        4,
+        14
+      ),
+    mix(w.lit, w.body, 0.5),
+    w.gap
+  );
+  lines(ctx, w.dark, 1.6, [
+    [x + 16, DECK + 2],
+    [x + 18, DECK + 28],
+  ]);
+}
+
 /** Himself, at five, in a frame. In one piece, or in two. */
 function portrait(ctx: Ctx, g: Game, w: Wood, b: Bench, parted: number): void {
   const p = picture(b);
@@ -349,19 +477,38 @@ function chute(ctx: Ctx, w: Wood): void {
   ]);
 }
 
-/** Everything in the `i`th of them, from the back. */
-export function furnish(ctx: Ctx, g: Game, b: Bench, i: number, w: Wood): void {
-  const { workshop: s } = g;
+/** Along the way across, what each of his stones is on, whether the plank has a hook, and what has become of the rest of it. No two in sight are the same. */
+const KIT: readonly (readonly [on: Stand, hooked: boolean, left: (ctx: Ctx, w: Wood, x: number) => void])[] = [
+  ["legs", true, (ctx, w, x) => bucket(ctx, w, x, 1)],
+  ["crate", false, (ctx, w, x) => bucket(ctx, w, x, 3)],
+  ["post", true, (ctx, w, x) => filings(ctx, w, x - 4, 92, 30)],
+  ["legs", false, (ctx, w, x) => wornOut(ctx, w, x)],
+  ["crate", true, tipped],
+  ["post", false, (ctx, w, x) => filings(ctx, w, x + 16, 46, 12)],
+  ["legs", true, (ctx, w, x) => rag(ctx, w, x + 20)],
+  ["legs", true, () => {}],
+  ["crate", false, (ctx, w, x) => bucket(ctx, w, x, 3)],
+];
+
+/** Everything in the `i`th of them, from the back. The farther he is from it, the less there is to see in it. */
+export function furnish(ctx: Ctx, g: Game, b: Bench, i: number, wood: Wood): void {
+  const { workshop: s, king } = g;
   const here = i === s.at;
+  const across = g.road?.side === 1;
+  const w = across ? duller(wood, 0.42 * clamp((Math.hypot(king.x - b.x, king.y - b.y) - 120) / 260)) : wood;
+  const [on, hooked, left] = KIT[across ? i % KIT.length : 0];
   if (b.job === "fling") chute(ctx, w);
-  cradle(ctx, w, b, g.time);
+  cradle(ctx, w, b, g.time, hooked);
   if (b.job === "try" || b.job === "keep") {
     if (b.ladder) ladder(ctx, w, -b.way * 70, b.ladder);
     pile(ctx, w, b.way * 106, b.way, RUNGS.slice(i % 3, (i % 3) + (i >= s.at ? 3 : 2)));
     pot(ctx, w, b.way * 66);
   } else if (b.job === "test") portrait(ctx, g, w, b, s.far > i ? 1 : s.parted);
   else {
-    treadle(ctx, w, b, here ? s.turn : i, here ? s.heat : 0);
-    bucket(ctx, w, -b.way * 68, i < 2 ? i + 1 : 3);
+    treadle(ctx, w, b, here ? s.turn : i, here ? s.heat : 0, on);
+    left(ctx, w, -b.way * 68);
   }
 }
+
+/** The same wood, and less light on it. */
+const duller = (w: Wood, k: number): Wood => ({ ...w, body: mix(w.body, w.dark, k), lit: mix(w.lit, w.dark, k) });

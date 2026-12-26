@@ -15,7 +15,7 @@ import { boss } from "./bosses/cast";
 import { brad, bradOutline } from "./brad";
 import { card } from "./card";
 import { cutline } from "./cutline";
-import { omens } from "./omens";
+import { omenEdges, omens } from "./omens";
 import { deepen } from "./depth";
 import { drawThing } from "./things/index";
 
@@ -82,6 +82,7 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
     else bradOutline(ctx, q.x, q.y, th);
   }
   if (b) boss(ctx, b, g.time, th, s, lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
+  if (b) omenEdges(ctx, b.omens, s);
   if (b) omens(ctx, th, b.omens, s, true);
 }
 

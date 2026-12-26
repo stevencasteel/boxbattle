@@ -127,7 +127,7 @@ export const ruins: Place = {
   },
   near(q, c, r) {
     const f = ridge(q, r, c, 884, 20, 5.1, 18);
-    brokenPipe(q, r, c, 560, f(560) - 10, 50, 220, 1.4);
+    brokenPipe(q, r, c, 500, f(500) - 10, 50, 220, 1.4);
     for (let i = 0; i < 7; i++) {
       const x = r() * SIZE;
       shard(q, c, x, f(x) - 4, 18 + r() * 18, r() * 3);
@@ -195,10 +195,10 @@ export const ruins: Place = {
       },
     },
     {
-      // Notices. He has improved since the last one.
+      // Notices. He has improved since the last one. The best of them has gone by when he gets to the last of his stones.
       depth: "mid",
       at: 0.86,
-      x: 60,
+      x: -14,
       y: 330,
       w: 760,
       h: 600,
