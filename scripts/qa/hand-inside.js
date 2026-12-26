@@ -118,12 +118,18 @@ window.makeHand = (skill = 1) => {
         else if (above) {
           held.push("down");
           seat++;
-        }
-        else if (Math.abs(dx) > 8 && !held.includes("left") && !held.includes("right")) held.push(dx > 0 ? "right" : "left");
+        } else if (Math.abs(dx) > 8 && !held.includes("left") && !held.includes("right")) held.push(dx > 0 ? "right" : "left");
         held.push("slash");
         swing = Math.round(16 + 10 / skill);
       }
-    } else if (now.side !== page.side && now.side !== "both" && p.dash.ready && dash <= 0 && there <= 0 && Math.random() < 0.04 * Math.sqrt(skill)) {
+    } else if (
+      now.side !== page.side &&
+      now.side !== "both" &&
+      p.dash.ready &&
+      dash <= 0 &&
+      there <= 0 &&
+      Math.random() < 0.04 * Math.sqrt(skill)
+    ) {
       const lands = (d) => danger(p.x + d * 168, p.y, mine ? "front" : "back") <= 0;
       const way = p.x < 500 ? 1 : -1;
       const to = [way, -way].find(lands);

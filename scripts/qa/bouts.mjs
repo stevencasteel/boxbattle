@@ -36,14 +36,22 @@ try {
             for (let seed = 1; seed <= 4; seed++) {
               g.reseed(seed);
               g.debugInside(den);
-              const hand = idle ? window.makeIdler(skill) : perch ? window.makePercher(skill) : flat ? window.makeStayer(skill) : window.makeHand(skill);
-              
+              const hand = idle
+                ? window.makeIdler(skill)
+                : perch
+                  ? window.makePercher(skill)
+                  : flat
+                    ? window.makeStayer(skill)
+                    : window.makeHand(skill);
+
               let ticks = 0;
               let lost = 0;
               let was = 4;
               for (
                 let i = 0;
-                i < 60 * (idle || perch ? 150 : flat ? 200 : 420) && g.inside.boss && (g.scene === "bout" || g.scene === "turn" || g.scene === "dead");
+                i < 60 * (idle || perch ? 150 : flat ? 200 : 420) &&
+                g.inside.boss &&
+                (g.scene === "bout" || g.scene === "turn" || g.scene === "dead");
                 i++
               ) {
                 const fighting = g.scene === "bout";
@@ -72,7 +80,11 @@ try {
       }
     })
   );
-  rows.sort((a, b) => dens.indexOf(a.den) - dens.indexOf(b.den) || hands.indexOf(a.skill ?? a.perch ?? a["stands at"]) - hands.indexOf(b.skill ?? b.perch ?? b["stands at"]));
+  rows.sort(
+    (a, b) =>
+      dens.indexOf(a.den) - dens.indexOf(b.den) ||
+      hands.indexOf(a.skill ?? a.perch ?? a["stands at"]) - hands.indexOf(b.skill ?? b.perch ?? b["stands at"])
+  );
   console.table(rows);
   failed = rows.some((r) => (idle || flat || perch ? r.won !== "0/4" : r.skill >= 1 && r.won !== "4/4"));
 } finally {

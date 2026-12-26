@@ -226,11 +226,11 @@
   };
 
   /** All the way through, from where the player is, to `to`. A list of legs, with the buttons for each. */
-  window.through = (to, { beam = 90, hold = 7, limit = 200, replay = true } = {}) => {
+  window.through = (to, { beam = 90, hold = 7, limit = 200, replay = true, most = 40 } = {}) => {
     const { game: g } = window.__BOX__;
     g.manual = true;
     const legs = [];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < most; i++) {
       const r = leg(to, { beam, hold, limit });
       if (!r.answer) {
         legs.push({ ok: false, farthest: r.farthest, at: r.at.join(" ") });

@@ -210,7 +210,11 @@ export class Punch extends Boss<PunchPose> {
   /** Everything once, what is new first, and never the same thing twice running. */
   private choose(): string {
     const s = this.stage;
-    const all = [["bite", "feast", "plough"], ["cloth", "bites", "feast", "plough"], ["right", "cloth", "bites", "feast", "plough"]][s];
+    const all = [
+      ["bite", "feast", "plough"],
+      ["cloth", "bites", "feast", "plough"],
+      ["right", "cloth", "bites", "feast", "plough"],
+    ][s];
     if (this.course !== s) this.menu = [...all];
     this.course = s;
     if (!this.menu.length) {

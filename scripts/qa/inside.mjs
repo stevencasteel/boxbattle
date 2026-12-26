@@ -6,6 +6,7 @@
  *   npm run qa:inside -- --face corrugate      (or --room corrugate-2)
  *   npm run qa:inside -- --slow                (as somebody unhurried would, as well)
  *   npm run qa:inside -- --without             (with everything that moves taken out. A room that can still be done never needed it)
+ *   npm run qa:inside -- --flat                (as somebody who can't go through the page. Every room of corrugate ought to stop them)
  *   npm run qa:inside -- --room board-1 --without arm
  *                                              (from each place you are put back to, is there still a way on with none of those
  *                                               in the room? If a room is about something, there shouldn't be)
@@ -51,6 +52,7 @@ try {
   const at = process.argv.indexOf("--without");
   const kind = at < 0 || (process.argv[at + 1] ?? "--").startsWith("--") ? null : process.argv[at + 1];
   const without = at >= 0 && !kind;
+  const flat = process.argv.includes("--flat");
   const queue = jobs.filter((j) => (!face || j.face === face) && (!room || j.room === room));
   const rows = [];
   await Promise.all(
@@ -64,7 +66,7 @@ try {
           continue;
         }
         const r = await p.evaluate(
-          ([{ room, to }, slow, without]) => {
+          ([{ room, to }, slow, without, flat]) => {
             const box = window.__BOX__;
             const go = (how) => {
               box.game.debugInside(room);
@@ -75,6 +77,7 @@ try {
                 page.leaves = page.leaves.filter((s) => !gone.has(s));
                 page.refresh();
               }
+              if (flat) box.game.inside.page.turn = () => false;
               box.step(20, [], false);
               return window.through(to, how);
             };
@@ -86,7 +89,7 @@ try {
             const unhurried = slow ? go({ hold: 11, beam: 140, limit: 160 }) : null;
             return { ok: fast.ok && (!unhurried || unhurried.ok), fast: tell(fast), ...(unhurried && { unhurried: tell(unhurried) }) };
           },
-          [j, slow, without]
+          [j, slow, without, flat]
         );
         rows.push({ room: j.room, ...r });
         await p.close();
@@ -95,7 +98,7 @@ try {
   );
   rows.sort((a, b) => jobs.findIndex((j) => j.room === a.room) - jobs.findIndex((j) => j.room === b.room));
   console.table(rows);
-  failed = !kind && rows.some((r) => r.ok === without);
+  failed = !kind && rows.some((r) => r.ok === (without || flat));
 } finally {
   await close();
 }
