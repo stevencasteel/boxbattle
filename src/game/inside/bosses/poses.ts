@@ -57,6 +57,8 @@ export interface ShearsPose {
    * the rivet is and which way they both point, and is struck and beaten for the two of them.
    */
   joined: number | null;
+  /** They have the page between them: each half of them is on the side that its own blade is on. */
+  parted?: boolean;
 }
 
 /** `x, y` is the hinge at the top, where the head is. The legs are about 230 long. */

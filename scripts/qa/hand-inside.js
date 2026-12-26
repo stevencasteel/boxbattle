@@ -23,6 +23,14 @@ window.makeHand = (skill = 1) => {
       const off = Math.abs(((Math.atan2(y - s.y, x - s.x) - mid + Math.PI * 9) % (Math.PI * 2)) - Math.PI);
       return Math.min(deep, (Math.abs(s.a1 - s.a0) / 2 - off) * d + pad);
     }
+    if (s.kind === "cut") {
+      const inside = s.pts.reduce((odd, [ax, ay], i) => {
+        const [bx, by] = s.pts[(i + 1) % s.pts.length];
+        return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
+      }, false);
+      const d = Math.min(...s.pts.map((q, i) => from(q, s.pts[(i + 1) % s.pts.length], x, y)));
+      return inside ? pad + d : pad - d;
+    }
     let best = -1e9;
     for (let i = 1; i < s.pts.length; i++) best = Math.max(best, s.w / 2 + pad - from(s.pts[i - 1], s.pts[i], x, y));
     return best;

@@ -8,8 +8,9 @@ import { AMBER, css, type Theme } from "@/game/palette";
 import { cutline } from "./cutline";
 
 /** What is about to hurt: amber, exactly as large as it will be, filling up. On the other side of the page it is only the line round it. */
-export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side): void {
+export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side, over = false): void {
   for (const o of all) {
+    if (!!o.over !== over) continue;
     if (!on(o.side, side)) {
       cutline(ctx, () => trace(ctx, o.shape, 1), th, AMBER, 0.55);
       continue;
@@ -38,6 +39,15 @@ function trace(ctx: Ctx, s: Omen["shape"], u: number): void {
     const back = s.a1 < s.a0;
     ctx.arc(s.x, s.y, s.r1, s.a0, to, back);
     ctx.arc(s.x, s.y, s.r0, to, s.a0, !back);
+    ctx.closePath();
+  } else if (s.kind === "cut") {
+    const n = s.pts.length;
+    const [mx, my] = [s.pts.reduce((a, q) => a + q[0], 0) / n, s.pts.reduce((a, q) => a + q[1], 0) / n];
+    for (const [i, [x, y]] of s.pts.entries()) {
+      const at = [mx + (x - mx) * u, my + (y - my) * u] as const;
+      if (i) ctx.lineTo(...at);
+      else ctx.moveTo(...at);
+    }
     ctx.closePath();
   } else {
     // Down one side of it, and back up the other.

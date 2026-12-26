@@ -8,6 +8,8 @@ export interface Omen {
   side: Where;
   /** How full it is, 0 to 1. */
   t: number;
+  /** In front of whoever is standing there. As a rule it is behind them. */
+  over?: boolean;
   shape: OmenShape;
 }
 
@@ -17,4 +19,6 @@ export type OmenShape =
   | { kind: "disc"; x: number; y: number; r: number }
   | { kind: "box"; x: number; y: number; w: number; h: number }
   /** Round a middle, from one angle to another, and from this far out to that. */
-  | { kind: "arc"; x: number; y: number; r0: number; r1: number; a0: number; a1: number };
+  | { kind: "arc"; x: number; y: number; r0: number; r1: number; a0: number; a1: number }
+  /** Somebody, all the way round. */
+  | { kind: "cut"; pts: readonly (readonly [number, number])[] };

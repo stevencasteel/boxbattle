@@ -78,6 +78,7 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
     else bradOutline(ctx, q.x, q.y, th);
   }
   if (b) boss(ctx, b, g.time, th, s, lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
+  if (b) omens(ctx, th, b.omens, s, true);
 }
 
 const TURN = { u: 0, r: Math.PI / 2, d: Math.PI, l: -Math.PI / 2 } as const;

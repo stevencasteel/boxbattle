@@ -143,8 +143,8 @@ export abstract class Boss<P extends Figure = Figure> {
   }
 
   /** Show this for `s` seconds, filling up; `each` tick of it, from 0 to 1. It is gone again when it is full. */
-  protected *warn(shapes: Omen["shape"][], s: number, side: Omen["side"], each: (u: number) => void = () => {}): Script {
-    const mine = shapes.map((shape): Omen => ({ side, t: 0, shape }));
+  protected *warn(shapes: Omen["shape"][], s: number, side: Omen["side"], each: (u: number) => void = () => {}, front = false): Script {
+    const mine = shapes.map((shape): Omen => ({ side, t: 0, shape, over: front }));
     this.omens.push(...mine);
     for (let t = 0; t < 1; t += (DT * this.tempo) / s) {
       for (const o of mine) o.t = t;
@@ -220,6 +220,20 @@ export abstract class Boss<P extends Figure = Figure> {
     this.omens = [];
     this.pose.wind = 0;
     this.doing = this.reel();
+  }
+
+  /** Never mind whatever they were doing: this, and then go on. */
+  protected instead(s: Script): void {
+    this.omens = [];
+    this.pose.wind = 0;
+    const { doing } = this;
+    const then = function* (this: Boss<P>): Script {
+      yield* s;
+      this.doing = this.mind();
+    };
+    this.doing = then.call(this);
+    // It may have been holding something up.
+    doing?.return?.();
   }
 
   private *reel(): Script {

@@ -15,14 +15,20 @@ import { Blade, DOWN, FLOOR_Y, POINT, RING, STANDS, turnBy } from "./shears/blad
 import { Slit } from "./shears/slit";
 
 /** One of them going right round: where the ring of him is while he does, how far out he cuts, and how far past level he goes. */
-const ROUND = { y: 662, r: 226, past: 0.3 } as const;
-/** Half as wide as what they leave uncut between them when they close, and how high it is cut. */
+const ROUND = { y: 662, r: 234, past: 0.3 } as const;
+/** Half as wide as what they leave uncut between them when they close; how large they are for it; and how high it is cut. */
 const GAP = 88;
+const JAWS = { size: 1.6, top: 644, stop: 40 } as const;
+/** How large he is, on his way through the page. */
+const NEAR = 1.16;
+/** How high a foot of them is sharp. */
 const KNEE = 712;
 /** How wide a strip they cut when they run: along the floor, and higher up. */
-const RUN = { w: 118, low: 818, high: 596 } as const;
-/** How far apart their points are when they walk on them, and so how far over each leg is. */
-const STRIDE = 176;
+const RUN = { w: 124, low: 818, high: 596 } as const;
+/** How far apart their points are when they walk on them: as a rule, at least, and at most. */
+const STRIDE = { usual: 170, short: 96, long: 232 } as const;
+/** How many times running they will be bounced on. */
+const PATIENCE = 3;
 /** How far they open to snip, each way. */
 const WIDE = 0.8;
 /** The two strips to stand on: the middle of each, how high, how wide; and the wall that the thread comes down. */
@@ -43,7 +49,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
   readonly id = "shears";
   readonly name = "THE SHEARS";
   readonly bars = 4;
-  readonly each = 20;
+  readonly each = 22;
   private one = new Blade(0, 330, STANDS);
   private two = new Blade(1, 670, STANDS);
   readonly pose: Figure & ShearsPose = { ...FIGURE, side: "both", blades: [this.one.pose, this.two.pose], joined: null };
@@ -61,6 +67,13 @@ export class Shears extends Boss<Figure & ShearsPose> {
   private walking = false;
   private strips: Hung[] = [];
   private last = "";
+  /** What is still to come before any of it comes again, and the last section that they had something new for. */
+  private bag: (() => Script)[] = [];
+  private met = 0;
+  /** It missed, and he can't believe it. This is the time to hit him. */
+  private aghast = false;
+  /** Bounces on their heads, since you were last on the ground. */
+  private heads = 0;
 
   private get pair(): boolean {
     return this.pose.joined !== null;
@@ -80,6 +93,11 @@ export class Shears extends Boss<Figure & ShearsPose> {
     const { x, y, a } = this.lead;
     const half = this.pose.joined! / 2;
     const [[ax, ay], [bx, by]] = [this.handle(a - half, 1), this.handle(a + half, -1)];
+    if (this.pose.parted) {
+      const one = on(this.lead.side, side);
+      const [hx, hy] = one ? [ax, ay] : [bx, by];
+      return [{ x: hx, y: hy, r: 46 }, { x, y, r: 34 }, ...this.legs(one ? -half : half).map((p) => ({ ...p, r: 22 }))];
+    }
     return [{ x: ax, y: ay, x2: bx, y2: by, r: 50 }, { x, y, r: 34 }, ...this.legs(-half, half).map((p) => ({ ...p, r: 22 }))];
   }
 
@@ -103,7 +121,10 @@ export class Shears extends Boss<Figure & ShearsPose> {
     if (this.foot !== null) return [{ x: this.foot, y: KNEE + 30, x2: this.foot, y2: FLOOR_Y - 6, r: 20 }];
     if (!this.lead.sharp) return [];
     const half = this.pose.joined! / 2;
-    return this.closing ? this.legs(-WIDE, -WIDE / 2, 0, WIDE / 2, WIDE).map((p) => ({ ...p, r: 30 })) : this.legs(-half, half);
+    if (!this.closing) return this.legs(-half, half);
+    const cut = [0.85, 0.5, 0.16].map((u) => u * WIDE);
+    const [one, two] = this.pose.parted ? [on(this.lead.side, side), on(this.not(this.lead).side, side)] : [true, true];
+    return this.legs(...(one ? cut.map((d) => -d) : []), ...(two ? cut : [])).map((p) => ({ ...p, r: 22 }));
   }
 
   strike(b: Box, side: Side): Met | null {
@@ -114,7 +135,22 @@ export class Shears extends Boss<Figure & ShearsPose> {
     return it;
   }
 
+  /** More, just after it has missed; and less for only bouncing about on their heads. */
+  wound(n: number, ox: number, oy: number): boolean {
+    const { fx, backdrop } = this.g;
+    if (this.aghast) {
+      fx.ring(this.x, this.y, 20, 190, backdrop.theme.text, 9, 0.28);
+      fx.burst(this.x, this.y, 9, backdrop.theme.text, 620, Math.atan2(oy, ox), 1);
+      n++;
+    } else if (this.pair && oy > 0.5) n = Math.max(1, n - 1);
+    return super.wound(n, ox, oy);
+  }
+
   protected flinch(ox: number, oy: number): void {
+    if (this.pair && oy > 0.5 && !this.reeling && !this.closing && ++this.heads >= PATIENCE) {
+      this.heads = -1;
+      this.instead(this.upward());
+    }
     const q = this.pair ? this.lead : this.struck;
     q.pose.hurt = 1;
     if (this.pair) this.not(q).pose.hurt = 1;
@@ -155,16 +191,30 @@ export class Shears extends Boss<Figure & ShearsPose> {
       [this.one, 640],
       [this.two, 400],
     ] as const) {
-      Object.assign(b, { x, y: STANDS, a: DOWN, sharp: false, quiver: 0, out: false });
+      Object.assign(b, { x, y: STANDS, a: DOWN, sharp: false, quiver: 0, out: false, size: 1, grow: 1, whole: false });
       Object.assign(b.pose, { gone: 0, hurt: 0, wind: 0, face: x > 500 ? 1 : -1, open: 1, sx: 1, sy: 1 });
     }
     this.one.side = "front";
     this.two.side = "back";
     this.lead = this.struck = this.one;
-    this.pose.joined = this.foot = null;
-    this.closing = this.walking = false;
+    this.pose.joined = null;
     this.openTo = 0;
     this.last = "";
+    this.bag = [];
+    this.met = this.heads = 0;
+    this.calm();
+  }
+
+  /** Nothing out, and nothing half done. */
+  private calm(): void {
+    this.closing = this.walking = this.aghast = this.pose.parted = false;
+    this.foot = null;
+    for (const b of [this.one, this.two]) {
+      b.sharp = b.whole = false;
+      b.grow = 1;
+      b.pose.wind = 0;
+    }
+    for (const t of this.g.inside.page.things) if (t instanceof Slit) t.done = true;
   }
 
   /** One, and then the other, straight down into the floor. They bow to each other, and then to you. */
@@ -203,24 +253,47 @@ export class Shears extends Boss<Figure & ShearsPose> {
 
   protected *mind(): Script {
     yield* this.rest(0.35);
+    if (this.stage > 1 && !this.pair) yield* this.rivet();
     for (;;) {
-      const s = this.stage;
-      if (s > 1 && !this.pair) yield* this.rivet();
-      const ways = this.pair
-        ? [this.snip, this.along, this.stroll, ...(s > 2 ? [this.parted] : [])]
-        : [this.round, this.thrown, ...(s ? [this.afterYou, this.close] : [])];
-      const open = ways.filter((w) => w.name !== this.last);
-      const next = open[Math.floor(this.dice.roll() * open.length)];
+      const next = this.choose();
       this.last = next.name;
       yield* next.call(this);
       yield* this.rest(this.pair ? 0.35 : 0.45);
     }
   }
 
+  /** Whatever is new to this section of them, first of all; and after that all of it, in any order, before any of it again. */
+  private choose(): () => Script {
+    const s = this.stage;
+    const ways = this.pair
+      ? [this.snip, this.along, this.stroll, ...(s > 2 ? [this.parted] : [])]
+      : [this.round, this.thrown, ...(s ? [this.afterYou, this.close] : [])];
+    if (this.met < s) {
+      this.met = s;
+      const debut = [this.round, this.afterYou, this.snip, this.parted][s];
+      this.bag = ways.filter((w) => w !== debut);
+      return debut;
+    }
+    if (!this.bag.length) this.bag = ways;
+    const open = this.bag.filter((w) => w.name !== this.last);
+    const from = open.length ? open : this.bag;
+    const next = from[Math.floor(this.dice.roll() * from.length)];
+    this.bag = this.bag.filter((w) => w !== next);
+    return next;
+  }
+
+  /** It has missed. He stays exactly as he is, for this long. */
+  private *missed(s: number): Script {
+    this.aghast = true;
+    yield* this.rest(s);
+    this.aghast = false;
+  }
+
   /** Back up on to his point, somewhere about here. */
   private *stands(b: Blade, x = b.x, s = 0.34): Script {
     b.sharp = false;
     b.pose.wind = 0;
+    b.grow = 1;
     yield* b.hop(within(x, 130, 870), 46, s / this.tempo);
   }
 
@@ -253,11 +326,12 @@ export class Shears extends Boss<Figure & ShearsPose> {
       b.about(cx, ROUND.y - 10 * smooth(u));
     });
     b.pose.wind = 0;
-    b.sharp = true;
     const wound = a0 - way * 0.42;
     yield* over(0.24, (u) => {
       b.a = wound + (a1 - wound) * (u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2);
       b.about(cx, ROUND.y);
+      // Not before he has got as far as where it says he begins.
+      b.sharp = (b.a - a0) * way >= 0;
     });
     b.sharp = false;
     this.g.fx.shake(6, way, 0);
@@ -269,7 +343,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
     });
     yield* this.stands(b, cx, 0.3);
     b.quiver = 0.8;
-    yield* this.rest(late ? 0.5 : 1.15);
+    yield* late ? this.rest(0.5) : this.missed(1.15);
   }
 
   /** Point first, from one wall into the other. The spine of him is somewhere to stand until he has got himself out. */
@@ -327,7 +401,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
       page.refresh();
     }
     try {
-      yield* this.rest(late ? 0.9 : 1.5);
+      yield* this.missed(late ? 0.9 : 1.5);
       // He would like his point back.
       for (let i = 0; i < 2; i++) {
         b.quiver = 0.7;
@@ -348,9 +422,14 @@ export class Shears extends Boss<Figure & ShearsPose> {
     const way = p.x > 500 ? -1 : 1;
     const a = way > 0 ? 0.74 : Math.PI - 0.74;
     rude.pose.face = way;
-    /** So that you are under the middle of the edge of him. */
-    const over_ = () => [p.x - Math.cos(a) * 92, Math.min(p.y, FLOOR_Y - 24) - Math.sin(a) * 92] as const;
-    const manners = polite.bow(Math.sign(p.x - polite.x) || 1, 1.7 / this.tempo, 1);
+    /** So that you are under the middle of him. */
+    const over_ = () => [p.x - Math.cos(a) * 60, Math.min(p.y, FLOOR_Y - 24) - Math.sin(a) * 60] as const;
+    const manners = function* (this: Shears): Script {
+      // From just next to it, so that his bow is towards where it is going to be.
+      const at = within(p.x - way * 215, 150, 850);
+      yield* polite.hop(at, 40, 0.34 / this.tempo);
+      yield* polite.bow(Math.sign(p.x - at) || 1, 1.75 / this.tempo, 1);
+    };
     const comes = function* (this: Shears): Script {
       yield* rude.to(...over_(), a, 0.4 / this.tempo);
       yield* over(0.24 / this.tempo, () => {
@@ -358,25 +437,32 @@ export class Shears extends Boss<Figure & ShearsPose> {
         rude.x += (x - rude.x) * 0.24;
         rude.y += (y - rude.y) * 0.24;
       });
-      audio.inside.bladeSweep(rude.x, 0.64 / this.tempo);
-      yield* this.warn([{ kind: "way", pts: [rude.at(16, 5), rude.at(POINT + 4, 5)], w: 52 }], 0.64, here, (u) => {
-        rude.pose.wind = u;
-        rude.pose.sx = rude.pose.sy = 1 - 0.1 * smooth(u);
-      });
+      audio.inside.bladeSweep(rude.x, 0.68 / this.tempo);
+      yield* this.warn(
+        [{ kind: "cut", pts: rude.outline(NEAR) }],
+        0.68,
+        here,
+        (u) => {
+          rude.pose.wind = u;
+          rude.grow = 0.9;
+        },
+        true
+      );
       rude.pose.wind = 0;
       rude.side = here;
-      rude.sharp = true;
-      Object.assign(rude.pose, { sx: 1.16, sy: 1.16 });
+      rude.sharp = rude.whole = true;
+      rude.size = rude.grow = NEAR;
+      Object.assign(rude.pose, { sx: NEAR, sy: NEAR });
       audio.inside.through(here === "back");
       this.stuckIn(rude, ...rude.at(POINT), 0.9);
       yield* wait(0.13);
-      rude.sharp = false;
-      yield* this.rest(1.3);
+      rude.sharp = rude.whole = false;
+      yield* this.missed(1.35);
       rude.side = there;
       audio.inside.through(there === "back");
       yield* this.stands(rude, rude.x);
     };
-    yield* together(manners, comes.call(this));
+    yield* together(manners.call(this), comes.call(this));
   }
 
   /** One down each wall, and in towards each other, right through the page. There is a gap between them, and they stop there. */
@@ -391,11 +477,14 @@ export class Shears extends Boss<Figure & ShearsPose> {
     left.pose.face = -1;
     right.pose.face = 1;
     left.side = right.side = "both";
+    // Right up to you, and as tall as you can jump.
+    left.grow = right.grow = JAWS.size;
+    const tall = (b: Blade) => (b.y = FLOOR_Y + 6 - POINT * b.size * Math.sin(b.a));
     audio.inside.bladeSweep(gap, 1 / this.tempo);
     yield* this.warn(
       [
-        { kind: "box", x: L, y: KNEE, w: gap - GAP - L, h: FLOOR_Y - KNEE },
-        { kind: "box", x: gap + GAP, y: KNEE, w: R - gap - GAP, h: FLOOR_Y - KNEE },
+        { kind: "box", x: L, y: JAWS.top, w: gap - GAP - L, h: FLOOR_Y - JAWS.top },
+        { kind: "box", x: gap + GAP, y: JAWS.top, w: R - gap - GAP, h: FLOOR_Y - JAWS.top },
       ],
       1,
       "both",
@@ -403,29 +492,33 @@ export class Shears extends Boss<Figure & ShearsPose> {
         left.pose.wind = right.pose.wind = u;
         left.a = DOWN + 0.2 * smooth(u);
         right.a = DOWN - 0.2 * smooth(u);
+        tall(left);
+        tall(right);
       }
     );
     left.pose.wind = right.pose.wind = 0;
     left.sharp = right.sharp = true;
     this.strips.forEach((s, i) => s.cut(STRIPS[i].wall, FLOOR_Y - 90));
-    const [a, b] = [gap - GAP - 14, gap + GAP + 14];
+    const [a, b] = [gap - GAP - JAWS.stop, gap + GAP + JAWS.stop];
     yield* over(0.36, (u) => {
       const k = u * u * (1.6 - 0.6 * u);
       left.x = L + 34 + (a - L - 34) * k;
       right.x = R - 34 + (b - R + 34) * k;
       left.a = DOWN + 0.34 * (1 - u);
       right.a = DOWN - 0.34 * (1 - u);
+      tall(left);
+      tall(right);
     });
     left.sharp = right.sharp = false;
     audio.inside.snip(gap);
-    this.stuckIn(left, left.x, FLOOR_Y, 0.7);
-    this.stuckIn(right, right.x, FLOOR_Y, 0.7);
+    this.stuckIn(left, left.x, FLOOR_Y, 1);
+    this.stuckIn(right, right.x, FLOOR_Y, 1);
     // Leaning over, to see whether they have got you.
     yield* over(0.18, (u) => {
       left.a = DOWN - 0.14 * Math.sin(u * Math.PI);
       right.a = DOWN + 0.14 * Math.sin(u * Math.PI);
     });
-    yield* this.rest(1.25);
+    yield* this.missed(1.25);
     [mine.side, theirs.side] = sides;
     yield* together(this.stands(left, left.x - 90), this.stands(right, right.x + 90));
   }
@@ -472,21 +565,48 @@ export class Shears extends Boss<Figure & ShearsPose> {
     const { lead } = this;
     // Shut, with nothing in it. It is a moment before either of them can believe it.
     yield* over(0.22, (u) => (lead.y += (Math.min(lead.y, 800) + 12 - lead.y) * u * 0.2));
-    yield* this.rest(n > 1 ? 1.5 : 1.15);
+    yield* this.missed(n > 1 ? 1.5 : 1.25);
   }
 
+  /** With the page between them. One blade is on your side and the other isn't, so that half of what they cut is only on the other. */
   private *bite(s: number): Script {
     const { lead } = this;
+    const him = this.not(lead);
     const { player: p } = this.g;
+    const here = this.g.inside.page.side;
     const way = Math.sign(p.x - lead.x) || 1;
-    const spot = () => [within(p.x - way * 112, 90, 910), within(p.y - 34, 200, 800)] as const;
-    const aim = (x: number, y: number) => Math.atan2(p.y - y, p.x - x);
+    // The lower one is on your side, and you are in the middle of what it will cut.
+    const spot = () => [within(p.x - way * 112, 90, 910), within(p.y - 34, 200, 798)] as const;
+    const aim = (x: number, y: number) => {
+      const low = Math.asin(Math.min(1, (FLOOR_Y - 8 - y) / POINT));
+      const down = Math.min(Math.atan2(p.y - y, Math.abs(p.x - x)) - WIDE / 2, low - WIDE);
+      return way > 0 ? down : Math.PI - down;
+    };
     this.openTo = 0.3;
     const [x, y] = spot();
     yield* lead.to(x, y, aim(x, y), (s * 0.55) / this.tempo);
-    const a = lead.a;
+    const [near, far] = way > 0 ? [him, lead] : [lead, him];
+    near.side = here;
+    far.side = other(here);
+    this.pose.parted = true;
+    audio.inside.through(false);
+    const { a } = lead;
+    const wedge = (d: number) => ({ kind: "arc", x, y, r0: 0, r1: POINT + 20, a0: a, a1: a + d }) as const;
+    const theirs = this.warn([wedge(-way * WIDE)], s, far.side as Side);
+    yield* together(
+      theirs,
+      this.shut(a, s, (gen) => this.warn([wedge(way * WIDE)], s, here, gen))
+    );
+    this.pose.parted = false;
+    lead.side = him.side = "both";
+  }
+
+  /** Open, wider and wider; and then not. `shows` is where it is said to be. */
+  private *shut(a: number, s: number, shows: (each: (u: number) => void) => Script): Script {
+    const { lead } = this;
+    const { x, y } = lead;
     audio.inside.bladeSweep(x, s / this.tempo);
-    yield* this.warn([{ kind: "arc", x, y, r0: 0, r1: POINT + 14, a0: a - WIDE, a1: a + WIDE }], s, "both", (u) => {
+    yield* shows((u) => {
       this.windUp(u);
       this.openTo = this.pose.joined = 0.3 + (WIDE * 2 - 0.3) * Math.sin(Math.min(1, u * 1.5) * DOWN);
       lead.x = x - Math.cos(a) * 16 * smooth(u) + Math.sin(u * 60) * 1.4 * u;
@@ -506,6 +626,21 @@ export class Shears extends Boss<Figure & ShearsPose> {
     lead.quiver = 0.5;
   }
 
+  /** You have been jumping up and down on their heads, and there is a limit. Over they go, and it is the other end of them that is up. */
+  private *upward(): Script {
+    const { lead } = this;
+    this.calm();
+    lead.side = this.not(lead).side = "both";
+    this.openTo = 0.3;
+    yield* lead.to(within(lead.x, 130, 870), Math.min(lead.y + 40, 740), -DOWN, 0.3 / this.tempo);
+    const a = -DOWN;
+    const wedge = { kind: "arc", x: lead.x, y: lead.y, r0: 0, r1: POINT + 20, a0: a - WIDE, a1: a + WIDE } as const;
+    yield* this.shut(a, 0.6, (each) => this.warn([wedge], 0.6, "both", each));
+    this.openTo = 0.06;
+    yield* this.missed(1.4);
+    this.heads = 0;
+  }
+
   private windUp(u: number): void {
     for (const b of [this.one, this.two]) b.pose.wind = u;
   }
@@ -518,17 +653,19 @@ export class Shears extends Boss<Figure & ShearsPose> {
     yield* this.cutAlong(way, high ? RUN.high : RUN.low, 0.8);
     if (this.stage > 2) yield* this.cutAlong(-way, high ? RUN.low : RUN.high, 0.62);
     this.openTo = 0.12;
-    yield* this.rest(1.25);
+    yield* this.missed(1.35);
   }
 
   private *cutAlong(way: number, y: number, s: number): Script {
     const { lead, g } = this;
     const { page } = g.inside;
-    const [x0, x1] = way > 0 ? [L + 6, R - POINT + 10] : [R - 6, L + POINT - 10];
+    const [x0, x1] = way > 0 ? [L + 122, R - POINT + 10] : [R - 122, L + POINT - 10];
     this.openTo = 0.2;
     yield* lead.to(x0, y, way > 0 ? 0 : Math.PI, 0.46 / this.tempo);
     audio.inside.bladeSweep(x0, s / this.tempo);
-    const box = { kind: "box", x: L, y: y - RUN.w / 2, w: R - L, h: RUN.w } as const;
+    // From where he is, and there is nothing to be afraid of behind him.
+    const x = way > 0 ? x0 - 26 : L;
+    const box = { kind: "box", x, y: y - RUN.w / 2, w: way > 0 ? R - x : x0 + 26 - L, h: RUN.w } as const;
     yield* this.warn([box], s, "both", (u) => {
       this.windUp(u);
       this.openTo = 0.2 + 0.34 * Math.abs(Math.sin(u * u * 13));
@@ -536,7 +673,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
     });
     this.windUp(0);
     lead.sharp = true;
-    const slit = new Slit(y, way > 0 ? L : R, x0);
+    const slit = new Slit(y, x0 + way * 60, x0 + way * 60);
     page.things = [...page.things.filter((t) => t.kind !== "slit"), slit];
     let snips = 0;
     const from = lead.x;
@@ -563,34 +700,56 @@ export class Shears extends Boss<Figure & ShearsPose> {
     yield* this.rest(0.18);
   }
 
-  /** Out for a walk, on their points. Each foot comes down where it says it will. There is plenty of room underneath. */
+  /**
+   * Out for a walk, on their points, and it is you they are walking to: each foot comes down where you will be, if it can reach.
+   * There is plenty of room underneath.
+   */
   private *stroll(): Script {
     const { lead, g } = this;
-    const way = g.player.x > lead.x ? 1 : -1;
-    const half = STRIDE / 2;
-    // Two steps' worth of run-up, if there is room for it.
-    let planted = within(lead.x, 150 + (way < 0 ? half : -half) + half, 850 - half);
-    let second = way > 0;
-    const spread = 2 * Math.asin(half / POINT);
+    const { player: p } = g;
+    const way = p.x > lead.x ? 1 : -1;
+    const { usual, short, long } = STRIDE;
+    const x = within(lead.x, 60 + usual / 2, 940 - usual / 2);
+    // Where the points of the two of them are.
+    let [front, rear] = [x + (way * usual) / 2, x - (way * usual) / 2];
+    /** 1 if the one in front is the one with the other in hand. */
+    let plus = way;
+    /** On their points, there and there: which says where the rivet is, and how far open they are. */
+    const stand = (free: number, still: number) => {
+      const half = Math.asin((free - still) / 2 / POINT);
+      lead.x = (free + still) / 2;
+      lead.y = FLOOR_Y - Math.cos(half) * POINT;
+      return half * 2;
+    };
+    const spread = 2 * Math.asin(usual / 2 / POINT);
     this.openTo = spread;
-    const tall = Math.sqrt(POINT ** 2 - half ** 2);
-    yield* lead.to(planted - way * half, FLOOR_Y - tall, DOWN, 0.5 / this.tempo);
+    yield* lead.to(x, FLOOR_Y - Math.cos(spread / 2) * POINT, DOWN, 0.5 / this.tempo);
     this.pose.joined = spread;
     this.step(lead.x);
     this.walking = true;
-    let turned = false;
-    let heading = way;
-    for (let i = 0; i < (this.stage > 2 ? 7 : 5); i++) {
-      let next = planted + heading * STRIDE;
-      if (next < 80 || next > 920) {
-        if (turned) break;
-        turned = true;
-        heading = -heading;
-        next = planted + heading * STRIDE;
-        // Round on the other foot.
-        planted = lead.x + heading * half;
-        next = planted + heading * STRIDE;
-        second = !second;
+    for (let i = 0; i < (this.stage > 2 ? 5 : 4); i++) {
+      const to = within(p.x + p.vx * 0.3, 84, 916);
+      // With this one going and that one staying: how near to you it can come down.
+      const reach = (from: number, still: number) => {
+        const heading = Math.sign(to - still) || way;
+        const near = within(still + heading * within(Math.abs(to - still), short, long), 84, 916);
+        const at = Math.abs(near - still) < short - 1 ? still - heading * short : near;
+        return { at, off: Math.abs(at - to) + (Math.abs(at - from) < 50 ? 300 : 0) };
+      };
+      // The one behind goes, past the other, unless the other would do it better.
+      if (reach(front, rear).off < reach(rear, front).off) {
+        [front, rear] = [rear, front];
+        plus = -plus;
+      }
+      let next = reach(rear, front).at;
+      // You are too near to his toes for that. So he takes that foot away, past the other; and the next one is for you.
+      if (reach(rear, front).off > 80 && Math.abs(to - front) < long) {
+        if (Math.abs(front - to) < Math.abs(rear - to)) {
+          [front, rear] = [rear, front];
+          plus = -plus;
+        }
+        next = front + (Math.sign(front - rear) || way) * usual;
+        if (next < 84 || next > 916) next = 2 * front - next;
       }
       const foot = {
         kind: "way",
@@ -600,15 +759,12 @@ export class Shears extends Boss<Figure & ShearsPose> {
         ],
         w: 56,
       } as const;
-      const [p0, h0, plus] = [planted, heading, second ? 1 : -1];
-      yield* this.warn([foot], this.stage > 2 ? 0.5 : 0.58, "both", (u) => {
+      const [from, still, turn] = [rear, front, -plus];
+      yield* this.warn([foot], this.stage > 2 ? 0.5 : 0.56, "both", (u) => {
         this.windUp(u * 0.7);
         // Slowly up and over, and then down with a stamp.
         const k = u < 0.7 ? 0.62 * smooth(u / 0.7) : 0.62 + 0.38 * ((u - 0.7) / 0.3) ** 2;
-        const dx = h0 * half * (2 * k - 1);
-        lead.x = p0 + dx;
-        lead.y = FLOOR_Y - Math.sqrt(POINT ** 2 - dx ** 2);
-        this.openTo = this.pose.joined = plus * 2 * Math.asin(dx / POINT);
+        this.openTo = this.pose.joined = turn * stand(from + (next - from) * k, still);
         lead.a = DOWN;
         if (u > 0.9) this.foot = next;
       });
@@ -617,14 +773,12 @@ export class Shears extends Boss<Figure & ShearsPose> {
       this.step(next);
       yield* wait(0.05);
       this.foot = null;
-      planted = next;
-      second = !second;
+      [rear, front] = [front, next];
+      plus = -plus;
     }
     // Which is as far as he goes before lunch.
     this.walking = false;
-    yield* this.rest(0.2);
-    yield* over(0.24, (u) => (this.pose.joined = this.openTo = (this.pose.joined ?? 0) * (1 - u * 0.2)));
-    yield* this.rest(1);
+    yield* this.missed(1.2);
     this.openTo = 0;
   }
 
@@ -658,13 +812,10 @@ export class Shears extends Boss<Figure & ShearsPose> {
 
   protected *sag(s: number): Script {
     const { one, two } = this;
-    this.closing = this.walking = false;
-    this.foot = null;
+    this.calm();
     this.g.inside.page.leaves = this.g.inside.page.leaves.filter((q) => q.id !== "spine");
     this.g.inside.page.refresh();
     for (const b of [one, two]) {
-      b.sharp = false;
-      b.pose.wind = 0;
       b.side = "both";
       b.pose.open = 0.3;
     }
@@ -711,9 +862,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
   *fall(): Script {
     const { lead } = this;
     const him = this.not(lead);
-    this.closing = this.walking = lead.sharp = him.sharp = false;
-    this.foot = null;
-    this.windUp(0);
+    this.calm();
     const x = within(lead.x, 330, 670);
     Object.assign(him, { x: lead.x, y: lead.y, a: lead.a + (this.pose.joined ?? 0) });
     this.pose.joined = null;
@@ -733,6 +882,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
   protected hold(dt: number): void {
     const { one, two, pose, lead } = this;
     const { player: p } = this.g;
+    if (p.ground && this.heads > 0) this.heads = 0;
     // On a walk, the red is only out for as long as a foot is coming down.
     lead.blunt = this.walking && this.foot === null;
     for (const b of [one, two]) b.hold(dt, [p.x, p.y]);
