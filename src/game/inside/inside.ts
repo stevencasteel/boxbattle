@@ -279,6 +279,7 @@ export class Inside {
   /** Up off the thorns, in a fight, and down on the middle of whatever floor there is nearest to there. Once is enough. */
   private tossOut(): void {
     const { player: p, arena } = this.g;
+    const at = p.y;
     this.boss?.under?.(p.x);
     // Something long is as good at any part of it that isn't the edge.
     const near = (s: { x: number; w: number }) => {
@@ -286,7 +287,7 @@ export class Inside {
       return Math.max(s.x + edge, Math.min(s.x + s.w - edge, p.x));
     };
     const [s] = arena.slabs
-      .filter((q) => q.w > 70 && q.y < p.y && q.y > p.y - 400)
+      .filter((q) => q.w > 70 && q.y < at && q.y > at - 400)
       .sort((a, b) => Math.abs(near(a) - p.x) - Math.abs(near(b) - p.x));
     if (s) p.blow(near(s), s.y, 940);
   }

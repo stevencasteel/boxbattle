@@ -78,6 +78,7 @@ export class Plates {
     if (p.dead || p.y - h > FLOOR_Y + THICK || !this.tiles.some(under)) return;
     p.y = FLOOR_Y - h;
     p.vy = Math.min(p.vy, 0);
+    p.ground = null;
   }
 
   /** One piece of it, gone; and the disc of it that he missed, going up in the air. */
