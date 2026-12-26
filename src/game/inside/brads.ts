@@ -21,6 +21,8 @@ export interface Brad {
   vy: number;
   /** Seconds before it has any spring in it again. */
   rest: number;
+  /** Just struck: 1, and then less. */
+  struck: number;
   /** Which note of the way up it was last given. */
   tone: number;
 }
@@ -37,11 +39,13 @@ export const makeBrad = (x: number, y: number, side: Where): Brad => ({
   vx: 0,
   vy: 0,
   rest: 0,
+  struck: 0,
   tone: -1,
 });
 
 export function moveBrad(b: Brad): void {
   b.rest = Math.max(0, b.rest - DT);
+  b.struck = Math.max(0, b.struck - DT / 0.12);
   b.a += b.av * DT;
   b.av *= Math.exp(-2.4 * DT);
   for (const [d, v] of [
@@ -57,6 +61,7 @@ export function moveBrad(b: Brad): void {
 export function knockBrad(b: Brad, ox: number, oy: number): number {
   const give = b.rest > 0 ? BRAD.tired : 1;
   b.rest = BRAD.rest;
+  b.struck = 1;
   b.av = (ox || 0.6) * 26;
   b.vx += ox * 330;
   b.vy += oy * 330;

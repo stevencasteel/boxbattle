@@ -147,13 +147,31 @@ function after(th: Theme): Theme[] {
   return i < 0 ? [] : [...new Set(ORDER.slice(i + 1, i + 3))].filter((t) => t !== th);
 }
 
+/** What somebody who isn't on that list has said comes next. */
+let asked: readonly Theme[] = [];
 let queuedFor: Theme | null = null;
 let frames = 0;
+
+/**
+ * For anywhere the list above doesn't go, like the inside of the box: these are the places to come, the nearest first.
+ * They are printed one sheet at a time in the quiet moments, after the one you are in, and until something else is asked
+ * for. More than two would only push each other out again. None at all goes back to the list.
+ */
+export function printNext(themes: readonly Theme[]): void {
+  if (themes.length === asked.length && themes.every((t, i) => t === asked[i])) return;
+  asked = themes.slice(0, 2);
+  queuedFor = null;
+}
+
+/** When there is something else to look at, or nothing going on. Anywhere else a sheet waits until the world holds its breath. */
+const QUIET: readonly string[] = ["title", "intro", "turn", "dead", "ending", "home", "done"];
+
 /** Called every frame: at most one sheet is printed, and in the middle of anything, only while the world holds its breath. */
 export function printAhead(g: Game): void {
   if (g.backdrop.theme !== queuedFor) {
     queuedFor = g.backdrop.theme;
-    queue = [g.backdrop.theme, ...after(g.backdrop.theme)].flatMap((th) =>
+    const next = asked.length ? asked.filter((th) => th !== queuedFor) : after(queuedFor);
+    queue = [queuedFor, ...next].flatMap((th) =>
       keysOf(th)
         .filter((k) => !prints.get(th)?.[k])
         .map((k): Job => [th, k])
@@ -167,8 +185,7 @@ export function printAhead(g: Game): void {
     queuedFor = null;
     return;
   }
-  const busy = g.scene === "fight" || g.scene === "road";
-  if (busy ? !g.clock.held : frames % 4) return;
+  if (QUIET.includes(g.scene) ? frames % 4 : !g.clock.held) return;
   const job = queue.shift();
   if (job) printOf(...job);
 }

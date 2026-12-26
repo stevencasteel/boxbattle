@@ -11,7 +11,7 @@ import { Friend } from "../things/friend";
 export const bottom: RoomPlan = {
   id: "bottom",
   theme: INSIDE.bottom,
-  mood: "title",
+  mood: "bottom",
   exits: { "1": "corrugate-1", "2": "workbasket-1", "3": "board-1", "4": "spill-1", "5": "post-1", "6": "lid-1" },
   things: ({ g, mark }) => {
     const [friend, wall] = [mark("r"), mark("w")];

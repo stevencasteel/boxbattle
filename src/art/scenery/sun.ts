@@ -33,6 +33,11 @@ const skies: { of: HTMLCanvasElement; r: number; img: HTMLCanvasElement; q: Ctx 
 /** All of it, edge to edge: there is nothing to paint behind this. `r` is how big the sun still is. */
 export function drawSky(ctx: Ctx, th: Theme, r: number): void {
   const of = printOf(th, "sky").img;
+  const { dial, sky } = PLACES.get(th)!;
+  if (sky) {
+    ctx.drawImage(of, 0, 0, SIZE, SIZE);
+    return;
+  }
   let s = skies.find((k) => k.of === of);
   if (!s) {
     const [img, q] = newCanvas(of.width, of.height);
@@ -46,8 +51,7 @@ export function drawSky(ctx: Ctx, th: Theme, r: number): void {
     s.q.scale(of.width / SIZE, of.width / SIZE);
     sun(s.q, th, r);
     // The sun gets smaller, and what is drawn round it doesn't.
-    const { dial } = PLACES.get(th)!;
-    if (dial.on === "sky") layDial(s.q, th, dial, of.width / SIZE);
+    if (dial?.on === "sky") layDial(s.q, th, dial, of.width / SIZE);
   }
   ctx.drawImage(s.img, 0, 0, SIZE, SIZE);
 }

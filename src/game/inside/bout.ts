@@ -48,6 +48,7 @@ export class Bout {
     const { g, boss } = this;
     g.player.invuln = Math.max(g.player.invuln, BOUT.grace);
     boss!.wake();
+    audio.band.press(0);
     audio.band.enter(this.inside.room!.plan.mood);
     g.go("bout");
   }
@@ -69,14 +70,15 @@ export class Bout {
       boss.quiet();
       boss.snapped = 0;
       boss.live = false;
-      audio.inside.bossDown();
+      audio.inside.bossDown(x - cam.x);
       g.play("turn", this.won(boss));
       return;
     }
-    audio.inside.breakSection();
+    audio.inside.breakSection(x - cam.x);
+    audio.band.press(boss.stage);
     boss.stagger();
     // One of theirs is worth one of yours.
-    if (p.heal()) audio.inside.stagger();
+    p.heal();
     g.wind.push(x - cam.x, y, 0, 600, 400);
   }
 

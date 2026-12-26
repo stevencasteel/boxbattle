@@ -12,7 +12,7 @@ import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { setPrintScale } from "@/art/scenery/cutouts/card";
 import { DEPTHS, type Depth } from "./depths";
 import { layDial } from "./dial/engraving";
-import { type Mark, type Place } from "./place";
+import { wayOf, type Mark, type Place } from "./place";
 import { PLACES } from "./places";
 import { BLACK, airOf, isDay, sunOf, tones } from "./tones";
 import { TAU } from "@/engine/math";
@@ -28,6 +28,12 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
   const [c, q] = newCanvas(SIZE * scale, SIZE * scale);
   q.scale(scale, scale);
   const r = rng(41);
+  const { sky } = PLACES.get(th)!;
+  if (sky) {
+    setPrintScale(scale);
+    sky(q, tones(th, "deep"), r);
+    return c;
+  }
   const day = isDay(th);
   const deep = day ? mix(th.field, th.tint, 0.72) : mix(th.field, th.haze, 0.62 * airOf(th));
   q.fillStyle = css(deep);
@@ -91,11 +97,12 @@ function catchLight(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: nu
   e.globalCompositeOperation = "destination-out";
   for (const [x, y] of tiles) e.drawImage(solid, 1.2 * k + x * w, 1.5 * k + y * h);
   e.globalCompositeOperation = "source-in";
-  const [sx, sy] = [(SUN.x * k) / 2, (SUN.y * k) / 2];
+  const place = PLACES.get(th)!;
+  const [sx, sy] = (place.light?.at ?? [SUN.x, SUN.y]).map((v) => (v * k) / 2);
   const g = e.createRadialGradient(sx, sy, 0, sx, sy, 550 * k);
   const color = isDay(th) ? BONE : mix(th.haze, sunOf(th), 0.75);
   g.addColorStop(0, css(color));
-  g.addColorStop(1, css(color, PLACES.get(th)!.wrap ? 0.7 : 0.25));
+  g.addColorStop(1, css(color, place.wrap ? 0.7 : 0.25));
   e.fillStyle = g;
   e.fillRect(0, 0, w, h);
   q.globalAlpha = DEPTHS[depth].rim * (isDay(th) ? 1 : 0.4 + Math.min(1, airOf(th)) * 0.6);
@@ -118,7 +125,10 @@ function bathe(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: number)
 }
 
 /** Does it come round again, and which way? */
-export const wraps = (place: Place, depth: Depth): [boolean, boolean] => [place.wrap === "x" || !!place.drift?.[depth], place.wrap === "y"];
+export const wraps = (place: Place, depth: Depth): [boolean, boolean] => {
+  const way = wayOf(place, depth);
+  return [!!way?.includes("x") || !!place.drift?.[depth], !!way?.includes("y")];
+};
 
 /** One sheet, with everything on it that sticks out over an edge coming back in at the other. */
 export function printSheet(th: Theme, place: Place, depth: Depth, scale: number): HTMLCanvasElement {
@@ -140,7 +150,7 @@ export function printSheet(th: Theme, place: Place, depth: Depth, scale: number)
   q.setTransform(1, 0, 0, 1, 0, 0);
   const tiles = [0, -1].flatMap((x) => [0, -1].map((y) => [x, y] as const)).filter(([x, y]) => (across || !x) && (down || !y));
   finish(c, q, th, depth, k, down ? 0 : DEPTHS[depth].mist, tiles);
-  if (place.dial.on === depth) {
+  if (place.dial?.on === depth) {
     q.scale(k, k);
     layDial(q, th, place.dial, k);
   }

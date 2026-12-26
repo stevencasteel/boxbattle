@@ -14,6 +14,13 @@ import { steeples } from "./places/steeples";
 import { street } from "./places/street";
 import { thicket } from "./places/thicket";
 import { fallingPaper } from "./places/fallingPaper";
+import { boxBottom } from "./places/boxBottom";
+import { corrugate } from "./places/corrugate";
+import { drawingBoard } from "./places/drawingBoard";
+import { lid } from "./places/lid";
+import { postRoom } from "./places/postRoom";
+import { spill } from "./places/spill";
+import { workbasket } from "./places/workbasket";
 import { INSIDE, THEMES, type Theme } from "@/game/palette";
 
 /** Looked up by theme, because a theme is what a fight or a stretch of road says it is in. */
@@ -33,5 +40,13 @@ export const PLACES = new Map<Theme, Place>([
   [THEMES.down, { ...fallingPaper, air: 0.72 }],
   [THEMES.downB, { ...fallingPaper, air: 0.7 }],
   [THEMES.morning, fallingPaper],
-  ...Object.values(INSIDE).map((th): [Theme, Place] => [th, loft]),
+
+  // And inside the box.
+  [INSIDE.bottom, boxBottom],
+  [INSIDE.corrugate, corrugate],
+  [INSIDE.workbasket, workbasket],
+  [INSIDE.board, drawingBoard],
+  [INSIDE.spill, spill],
+  [INSIDE.post, postRoom],
+  [INSIDE.lid, lid],
 ]);

@@ -1,6 +1,6 @@
 /** What a place is made of. Each one is a file in places/, and places.ts lists them. */
 
-import type { Ctx } from "@/art/paper/pen";
+import type { Ctx, Pt } from "@/art/paper/pen";
 import type { Depth } from "./depths";
 import type { Corners } from "./dial/shape";
 import type { Breeze } from "@/engine/rope";
@@ -65,6 +65,19 @@ export interface Hanging {
   loose?: boolean;
 }
 
+/** Which way a sheet goes by, and comes round again: across, up and down, both, or not at all. */
+export type Wrap = "x" | "y" | "xy" | null;
+
+/** Where the light comes from in a place that has no sun in its sky. */
+export interface Light {
+  /** It may be a long way outside the window: then it falls nearly straight. */
+  at: Pt;
+  /** Every shaft of it: which way, in radians, and half of how wide. */
+  shafts: readonly (readonly [way: number, half: number])[];
+  /** How plain they are, next to the sun's. */
+  strength: number;
+}
+
 /** The dial round the sun in a place: see dial/dial.ts. */
 export interface DialPlan {
   /** How many corners he has here. */
@@ -81,13 +94,20 @@ export interface DialPlan {
  */
 export interface Place extends Record<Depth, Paint> {
   /** Which way it goes by. */
-  wrap: "x" | "y" | null;
+  wrap: Wrap;
+  /** Any sheet that goes by some other way: the edges of what you are looking through can stay where they are. */
+  ways?: Partial<Record<Depth, Wrap>>;
+  /** What is behind all of it, if that isn't a sky with the sun in it. It never moves. */
+  sky?: Paint;
+  /** Where the light is, if it isn't the sun. */
+  light?: Light;
   /** Anything the wind is taking along by itself, in units a second. */
   drift?: Partial<Record<Depth, number>>;
   /** Turned to and fro about the middle (`MIDDLE`), by this much. */
   rock?: Partial<Record<Depth, number>>;
   marks?: readonly Mark[];
-  dial: DialPlan;
+  /** None, where he has never been. */
+  dial: DialPlan | null;
   /** How much light there still is in the air: 1, unless it says. Less at every corner, and it comes back on the way down. */
   air?: number;
   /** What you stand on here is made of this, and not of card. */
@@ -97,7 +117,10 @@ export interface Place extends Record<Depth, Paint> {
 }
 
 /** What the ground of a place is faced with: see world/facing.ts. */
-export type Facing = "stone" | "timber" | "tiles" | "tin";
+export type Facing = "stone" | "timber" | "tiles" | "tin" | "card" | "flutes" | "cloth" | "graph" | "wet" | "manila";
+
+/** Which way this sheet of it goes by. */
+export const wayOf = (place: Place, depth: Depth): Wrap => (place.ways && depth in place.ways ? place.ways[depth]! : place.wrap);
 
 /** A sheet with nothing on it, which costs nothing. */
 export const blank: Paint = () => {};

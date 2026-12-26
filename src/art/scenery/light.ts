@@ -3,6 +3,7 @@
 import { halo } from "@/art/paper/halo";
 import { disc, type Ctx } from "@/art/paper/pen";
 import type { Viewpoint } from "./parallax";
+import { PLACES } from "./places";
 import { isDay, sunOf } from "./tones";
 import { clamp } from "@/engine/math";
 import { wander } from "@/engine/noise";
@@ -11,22 +12,29 @@ import { BONE, css, mix, type RGB, type Theme } from "@/game/palette";
 import { SUN } from "@/game/tuning";
 
 const SUNLIT: RGB = [255, 251, 242];
+/** The sun's: which way each goes, and half of how wide it is. */
+const SUNBEAMS = Array.from({ length: 5 }, (_, i) => [0.34 + i * 0.27, 0.035 + 0.03 * ((i * 7) % 3)] as const);
 
 /** Light from it, falling across everything that isn't close. */
 export function shafts(ctx: Ctx, g: Game, th: Theme): void {
   const day = isDay(th);
-  const strength = (day ? 0.2 : 0.1) * clamp(g.backdrop.sun / 120 + 0.25);
+  const { light } = PLACES.get(th)!;
+  const strength = (day ? 0.2 : light ? 0.085 : 0.1) * (light ? light.strength : clamp(g.backdrop.sun / 120 + 0.25));
+  const all = light?.shafts ?? SUNBEAMS;
+  // From a long way off they hardly swing, or they would sweep the whole room.
+  const swing = light ? 0.012 : 0.04;
+  const long = 1500 + (light ? Math.hypot(...light.at) : 0);
   ctx.save();
-  ctx.translate(SUN.x, SUN.y);
+  if (light) ctx.translate(...light.at);
+  else ctx.translate(SUN.x, SUN.y);
   const color = day ? SUNLIT : sunOf(th);
-  for (let i = 0; i < 5; i++) {
-    const a = 0.34 + i * 0.27 + Math.sin(g.time * 0.11 + i * 2.2) * 0.04;
-    const w = 0.035 + 0.03 * ((i * 7) % 3);
+  for (const [i, [way, w]] of all.entries()) {
+    const a = way + Math.sin(g.time * 0.11 + i * 2.2) * swing;
     ctx.fillStyle = css(color, strength * (0.7 + 0.3 * Math.sin(g.time * 0.5 + i * 1.9)));
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a - w) * 1500, Math.sin(a - w) * 1500);
-    ctx.lineTo(Math.cos(a + w) * 1500, Math.sin(a + w) * 1500);
+    ctx.lineTo(Math.cos(a - w) * long, Math.sin(a - w) * long);
+    ctx.lineTo(Math.cos(a + w) * long, Math.sin(a + w) * long);
     ctx.fill();
   }
   ctx.restore();

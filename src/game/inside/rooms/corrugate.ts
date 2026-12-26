@@ -8,7 +8,7 @@ import { Wheel } from "../things/wheel";
  * Corrugate: caves of card. All there is to know in here is that a wall may only be there on one side; and then the same of
  * what you stand on, what you strike, and what would like to cut you in half.
  */
-const common = { theme: INSIDE.corrugate, mood: "up" } as const;
+const common = { theme: INSIDE.corrugate, mood: "corrugate" } as const;
 
 /** Walls. One of them, one the other way about, four in a row, and then with nothing under them. */
 const first: RoomPlan = {
@@ -202,7 +202,7 @@ export const corrugate: Face = {
   den: {
     ...common,
     id: "punch",
-    mood: "one",
+    mood: "punch",
     exits: {},
     who: (g, room) => new Punch(g, room),
     map: [

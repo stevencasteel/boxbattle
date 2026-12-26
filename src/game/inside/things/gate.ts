@@ -39,7 +39,7 @@ export class Gate implements Thing {
     if (this.news && this.t < PAUSE) return;
     if (!this.open) {
       this.g.inside.page.drop(this.leaf);
-      audio.inside.heavy((this.exit.x0 + this.exit.x1) / 2 - this.g.cam.x, 0.6);
+      audio.inside.land((this.exit.x0 + this.exit.x1) / 2 - this.g.cam.x, 0.6);
       this.g.fx.shake(5);
     }
     this.open = Math.min(1, this.open + dt / 0.5);

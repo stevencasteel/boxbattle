@@ -9,10 +9,10 @@ import type { Game } from "@/game/game";
 import type { Spines } from "@/game/inside/room";
 import { on, other, type Side } from "@/game/inside/side";
 import { RED, css, mix, type Theme } from "@/game/palette";
-import { SIZE, THROUGH } from "@/game/tuning";
+import { BRAD, SIZE, THROUGH } from "@/game/tuning";
 import { THORN } from "@/game/world/thorns";
 import { boss } from "./bosses/cast";
-import { brad } from "./brad";
+import { brad, bradOutline } from "./brad";
 import { card } from "./card";
 import { cutline } from "./cutline";
 import { omens } from "./omens";
@@ -71,8 +71,9 @@ function side(ctx: Ctx, g: Game, v: View, alpha: number, s: Side): void {
   }
   for (const q of page.brads) {
     if (!seen(v, q.x - 40, q.y - 40, 80, 80)) continue;
-    if (on(q.side, s)) brad(ctx, th, q);
-    else cutline(ctx, () => ctx.arc(q.x, q.y, q.r, 0, 7), th, th.text, 0.55);
+    if (on(q.side, s))
+      brad(ctx, { x: q.x + q.dx, y: q.y + q.dy, spin: q.a, struck: q.struck, spent: q.rest / BRAD.rest, back: s === "back" }, th);
+    else bradOutline(ctx, q.x, q.y, th);
   }
   if (b) boss(ctx, b, g.time, th, on(b.pose.side, s), lerp(b.px, b.x, alpha), lerp(b.py, b.y, alpha));
 }

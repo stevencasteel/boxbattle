@@ -268,7 +268,7 @@ export class Punch extends Boss<PunchPose> {
     g.fx.shake(12 * hard, 0, 1);
     for (const d of [-1, 1]) g.dust(this.x + d * 60, FLOOR_Y, Math.round(6 * hard));
     g.wind.push(this.x, FLOOR_Y - 20, 0, -400 * hard, 260);
-    audio.inside.heavy(this.x, hard);
+    audio.inside.land(this.x, hard);
   }
 
   private clack(): void {

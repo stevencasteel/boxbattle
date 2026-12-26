@@ -1,3 +1,4 @@
+import { mendedYou } from "@/art/inside/mendedYou";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
 import type { Ctx } from "@/art/paper/pen";
@@ -261,7 +262,9 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   ctx.rect(-24, -24, 48, 48);
   ctx.rect(-23 + bend.tipX, -23 + bend.tipY, 46, 46);
   ctx.fill();
-  square(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40, bend);
+  // Behind the page it is the back of you.
+  const you = g.inside.on && g.inside.page.side === "back" ? mendedYou : square;
+  you(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40, bend);
   const [ex, ey] = [-pose.curlX * 0.35, -pose.curlY * 0.35];
   if (pose.wince > 0) squeezed(ctx, ex, ey);
   else if (pose.glad > 0) pleased(ctx, ex + pose.lookX * 4, ey + pose.lookY * 3);

@@ -57,9 +57,9 @@ export function behind(ctx: Ctx, g: Game, th: Theme, from: Viewpoint): void {
   const { dial } = PLACES.get(th)!;
   const sheet = (depth: Depth) => {
     drawSheet(ctx, th, depth, v);
-    if (dial.on === depth) drawDial(ctx, g, th, dial, v);
+    if (dial?.on === depth) drawDial(ctx, g, th, dial, v);
   };
-  if (dial.on === "sky") drawDial(ctx, g, th, dial, v);
+  if (dial?.on === "sky") drawDial(ctx, g, th, dial, v);
   sheet("deep");
   sheet("far");
   drawHanging(ctx, g, th, "far", v);
@@ -83,6 +83,8 @@ export function inFront(ctx: Ctx, g: Game, th: Theme, from: Viewpoint): void {
 
 /** What fills up as you play. On the road it is a part of the distance, and goes by as slowly as that does. */
 function instruments(ctx: Ctx, g: Game, th: Theme, v: Viewpoint, far: boolean): void {
+  // Not where he has never been: there are no bells there to fill it.
+  if (!PLACES.get(th)!.dial) return;
   for (const o of [g.instruments.old, g.instruments.now]) {
     if (!o || o.far !== far) continue;
     const [x, y] = [snap((o.home.x - v.x) * FAR), snap((o.home.y - v.y) * FAR)];

@@ -1,12 +1,13 @@
 /**
  * What the ground of a place is made of, and how each of them takes the light: stone is dull and chipped, timber has
  * a sheen along its grain, tiles each catch it on the top edge, and tin throws it back at you in one place, which
- * moves when you do.
+ * moves when you do. What there is inside the box is in faced.ts.
  */
 
 import { gouge } from "@/art/paper/edges";
 import type { Ctx } from "@/art/paper/pen";
 import type { Facing } from "@/art/scenery/place";
+import { faced, type Faced } from "./faced";
 import { hash } from "@/engine/noise";
 import { BONE, INK, css, mix, type Theme } from "@/game/palette";
 import type { Slab } from "@/game/world/ground";
@@ -96,8 +97,11 @@ function marksOf(kind: keyof typeof LAID, w: number): Marks {
   return m;
 }
 
+const isLaid = (kind: Facing): kind is keyof typeof LAID => kind in LAID;
+
 /** The front of solid ground whose top is at `y`. */
-export function front(ctx: Ctx, th: Theme, kind: keyof typeof LAID, s: Slab, y: number): void {
+export function front(ctx: Ctx, th: Theme, kind: keyof typeof LAID | Faced, s: Slab, y: number): void {
+  if (!isLaid(kind)) return faced(ctx, th, kind, s.x, y, s.w, s.h);
   const { dark, light, odd, pale } = marksOf(kind, s.w);
   ctx.save();
   ctx.translate(s.x, y);
@@ -121,6 +125,7 @@ export function front(ctx: Ctx, th: Theme, kind: keyof typeof LAID, s: Slab, y: 
 /** The edge of something thin. `from` is where it is looked at from: tin shines somewhere else when that moves. */
 export function edge(ctx: Ctx, th: Theme, facing: Facing, s: Slab, y: number, from: number): void {
   const [x, h] = [s.x, s.h];
+  if (facing !== "tin" && !isLaid(facing)) return faced(ctx, th, facing, x, y, s.w, h, true);
   if (facing !== "tin") {
     ctx.fillStyle = css(mix(th.slab, BONE, 0.4), 0.6);
     ctx.beginPath();

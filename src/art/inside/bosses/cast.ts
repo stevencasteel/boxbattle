@@ -1,34 +1,32 @@
-import { ink } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
-import type { Boss } from "@/game/inside/bosses/boss";
+import type { Ctx } from "@/art/paper/pen";
+import type { Boss, BossId } from "@/game/inside/bosses/boss";
 import type { Figure } from "@/game/inside/bosses/poses";
-import { BONE, INK, RED, css, mix, type Theme } from "@/game/palette";
-import { cutline } from "../cutline";
+import type { Theme } from "@/game/palette";
+import { blot, blotOutline } from "./blot";
+import { compass, compassOutline } from "./compass";
+import { hand, handOutline } from "./hand";
+import { punch, punchOutline } from "./punch";
+import { shears, shearsOutline } from "./shears";
+import { stamp, stampOutline } from "./stamp";
 
-/** Who draws whom. */
-type Drawn = (ctx: Ctx, pose: Figure, time: number, th: Theme) => void;
+/** Who draws whom: on your side of the page, and on the other. Each only knows its own pose, and the boss is who knows which that is. */
+interface Drawn {
+  it: (ctx: Ctx, pose: never, time: number, th: Theme) => void;
+  outline: (ctx: Ctx, pose: never, th: Theme) => void;
+}
 
-/** Somebody nobody has drawn yet. */
-const standIn: Drawn = (ctx, p) => {
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(p.tilt);
-  ctx.scale(p.sx, p.sy);
-  ctx.globalAlpha = 1 - p.gone;
-  disc(ctx, 0, 0, 78);
-  ink(ctx, mix([130, 140, 150], BONE, p.hurt), 0.4);
-  ctx.fillStyle = css(RED);
-  ctx.fillRect(-20, 60, 40, 40);
-  disc(ctx, p.lookX * 20, -20 + p.lookY * 16, 20);
-  ink(ctx, BONE, 0.1);
-  disc(ctx, p.lookX * 28, -20 + p.lookY * 22, 9);
-  ctx.fillStyle = css(INK);
-  ctx.fill();
-  ctx.restore();
+const CAST: Record<BossId, Drawn> = {
+  punch: { it: punch, outline: punchOutline },
+  shears: { it: shears, outline: shearsOutline },
+  compass: { it: compass, outline: compassOutline },
+  blot: { it: blot, outline: blotOutline },
+  stamp: { it: stamp, outline: stampOutline },
+  hand: { it: hand, outline: handOutline },
 };
 
+/** `x, y` is where they are between ticks. */
 export function boss(ctx: Ctx, b: Boss, time: number, th: Theme, here: boolean, x: number, y: number): void {
-  const pose = { ...b.pose, x, y };
-  if (here) standIn(ctx, pose, time, th);
-  else cutline(ctx, () => disc(ctx, x, y, 78), th, th.text, 0.6);
+  const pose = { ...(b.pose as Figure), x, y } as never;
+  if (here) CAST[b.id].it(ctx, pose, time, th);
+  else CAST[b.id].outline(ctx, pose, th);
 }

@@ -8,7 +8,7 @@ import { clamp, overshoot } from "@/engine/math";
 import type { Theme } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 import { DEPTHS, type Depth } from "./depths";
-import { MIDDLE, blank, type Place } from "./place";
+import { MIDDLE, blank, wayOf, type Place } from "./place";
 import { PLACES } from "./places";
 import { BLEED, wraps } from "./printing";
 import { isExact, printOf, snap, type Print } from "./prints";
@@ -100,9 +100,9 @@ function layTurned(ctx: Ctx, { img, width, left, top, tiles }: Print): void {
 const wrapped = (o: number): number => -(snap(((-o % SIZE) + SIZE) % SIZE) % SIZE);
 /** How far it has gone by. */
 export function scrolled(th: Theme, depth: Depth, v: Viewpoint): [x: number, y: number] {
-  const { wrap } = PLACES.get(th)!;
+  const way = wayOf(PLACES.get(th)!, depth);
   const { speed } = DEPTHS[depth];
-  return [wrap === "x" ? wrapped(-(v.x + v.pastX) * speed) : 0, wrap === "y" ? wrapped(-(v.y + v.pastY) * speed) : 0];
+  return [way?.includes("x") ? wrapped(-(v.x + v.pastX) * speed) : 0, way?.includes("y") ? wrapped(-(v.y + v.pastY) * speed) : 0];
 }
 
 /** One sheet of a place, wherever it has got to. */

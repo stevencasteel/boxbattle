@@ -113,12 +113,13 @@ export class Inside {
   through(): void {
     const { g, page } = this;
     if (!page.turn()) {
-      audio.inside.knock();
+      audio.inside.knock(g.player.x - g.cam.x);
       g.fx.shake(3);
       g.player.pose.wince = 0.1;
       return;
     }
     audio.inside.through(page.side === "back");
+    audio.band.turn(page.side === "back");
   }
 
   /** How much of the band is playing. */
@@ -148,6 +149,7 @@ export class Inside {
     yield* g.falls.shut(true, 0.13);
     page.rewind();
     page.show(home.side);
+    audio.band.turn(home.side === "back");
     page.since = 99;
     g.fx.clear();
     g.player.renew(home.x, home.y);
@@ -178,7 +180,7 @@ export class Inside {
   *gain(id: BossId): Script {
     const face = FACES.find((f) => f.boss === id)!;
     progress.win(face.id);
-    audio.inside.face();
+    audio.inside.face(progress.now.won.length);
     yield* wait(1.4);
     yield* this.changeRooms("bottom", face.id);
   }

@@ -14,9 +14,9 @@ export type Trace = Path2D | ((ctx: Ctx) => void);
 /** What it is ruled in: bone, or ink where the page is pale. */
 const ruled = (th: Theme): RGB => (th.edge === INK ? mix(INK, th.slab, 0.25) : BONE);
 
-export function cutline(ctx: Ctx, trace: Trace, th: Theme, color: RGB = ruled(th)): void {
+export function cutline(ctx: Ctx, trace: Trace, th: Theme, color: RGB = ruled(th), alpha = FAINT): void {
   ctx.save();
-  ctx.strokeStyle = css(color, FAINT);
+  ctx.strokeStyle = css(color, alpha);
   ctx.lineWidth = WIDE;
   ctx.lineCap = "butt";
   ctx.lineJoin = "round";

@@ -9,13 +9,23 @@ import type { Leaf } from "@/game/inside/room";
 import type { Side } from "@/game/inside/side";
 import { on } from "@/game/inside/side";
 import { BONE, INK, css, mix, type RGB, type Theme } from "@/game/palette";
-import { cutline, ruled } from "./cutline";
+import { cutline } from "./cutline";
 
 /** What a room is made of: card, cut right through, or only out of one side of the page. */
 
 /** What is only on one side is printed a little towards one of the two inks, so that you know which without counting. */
 export const sheetTone = (th: Theme, side: Leaf["side"]): RGB =>
   side === "both" ? th.slab : side === "front" ? mix(th.slab, BONE, 0.16) : mix(th.slab, th.tint, 0.42);
+
+/** Round it with a rule and a knife. */
+function ruled(ctx: Ctx, x: number, y: number, w: number, h: number): void {
+  const e = (k: number) => wander(x * 0.013 + y * 0.017 + k * 9.1) * 1.6;
+  ctx.moveTo(x + e(1), y + e(2));
+  ctx.lineTo(x + w + e(3), y + e(4));
+  ctx.lineTo(x + w + e(5), y + h + e(6));
+  ctx.lineTo(x + e(7), y + h + e(8));
+  ctx.closePath();
+}
 
 /** Along the edge with a knife. It wavers with the place and not with the piece. */
 function edged(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, amp: number): void {
@@ -98,8 +108,8 @@ export function card(ctx: Ctx, th: Theme, leaves: readonly Leaf[], side: Side, v
       lip(ctx, th.edge, s.x, y, s.w);
       continue;
     }
+    if (facing && facing !== "tin") front(ctx, th, facing, s, y);
     for (const [a, b] of openTops(s, here)) {
-      if (b - a > 60 && s.h >= 30 && facing && facing !== "tin") front(ctx, th, facing, { ...s, x: a, w: b - a }, y);
       ctx.fillStyle = css(mix(sheetTone(th, s.side), INK, 0.4), 0.35);
       ctx.fillRect(a, y + 5, b - a, 5);
       lip(ctx, th.edge, a, y, b - a);

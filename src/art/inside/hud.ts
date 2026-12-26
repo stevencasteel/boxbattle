@@ -1,5 +1,6 @@
 import { square } from "@/art/characters/player";
 import { ink } from "@/art/paper/ink";
+import { mendedYou } from "./mendedYou";
 import type { Ctx } from "@/art/paper/pen";
 import { clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
@@ -32,7 +33,7 @@ function yours(ctx: Ctx, g: Game): void {
   ctx.save();
   hang(ctx, g, margin + size / 2, size);
   ctx.rotate(p.invuln > 0.6 && p.invuln < 9 ? Math.sin(g.time * 22) * 0.16 : Math.sin(g.time * 1.1) * 0.02);
-  square(ctx, p.edges, p.mend, th.player, th.playerEdge, size);
+  (g.inside.page.side === "back" ? mendedYou : square)(ctx, p.edges, p.mend, th.player, th.playerEdge, size);
   ctx.restore();
 }
 

@@ -1,5 +1,6 @@
 /** One whole frame, from the sky forward. This is the order everything goes on in; what each thing looks like is elsewhere. */
 
+import { lookAhead } from "@/art/inside/ahead";
 import { companions } from "@/art/characters/companions";
 import { freed } from "@/art/characters/freed";
 import { minions } from "@/art/characters/minions/minions";
@@ -42,6 +43,7 @@ export function draw(ctx: Ctx, g: Game, scale: number, alpha: number): void {
   const { fx } = g;
   const { theme } = g.backdrop;
   fitPrints(scale, theme);
+  lookAhead(g);
   printAhead(g);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = 1;

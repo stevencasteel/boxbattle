@@ -6,7 +6,7 @@
 import type { Ctx } from "@/art/paper/pen";
 import { DEPTHS } from "@/art/scenery/depths";
 import { moveToSheet, scrolled, type Viewpoint } from "@/art/scenery/parallax";
-import type { Hanging, Layer, Wind } from "@/art/scenery/place";
+import { wayOf, type Hanging, type Layer, type Wind } from "@/art/scenery/place";
 import { PLACES } from "@/art/scenery/places";
 import { tones } from "@/art/scenery/tones";
 import { DT } from "@/engine/time";
@@ -54,30 +54,35 @@ function step(g: Game, th: Theme, v: Viewpoint): Hanging[] {
   return rig.things;
 }
 
+/** Nothing reaches this far from where it is tied. */
+const out = (v: number): boolean => v < -450 || v > SIZE + 450;
+
 /** What hangs from one sheet. Called straight after that sheet is laid. */
 export function drawHanging(ctx: Ctx, g: Game, th: Theme, depth: Layer, v: Viewpoint): void {
   const things = step(g, th, v);
   if (!things.some((t) => t.depth === depth)) return;
   const c = tones(th, depth);
-  const { wrap } = PLACES.get(th)!;
+  const way = wayOf(PLACES.get(th)!, depth);
   const [x, y] = scrolled(th, depth, v);
   ctx.save();
   ctx.lineCap = "round";
   if (moveToSheet(ctx, th, depth, v)) {
     for (const t of things) {
       if (t.depth !== depth) continue;
-      if (t.loose || !wrap) {
+      if (t.loose || !way) {
         t.draw(ctx, c);
         continue;
       }
-      for (const o of [-SIZE, 0, SIZE]) {
-        const [dx, dy] = wrap === "x" ? [x + o, 0] : [0, y + o];
-        const from = wrap === "x" ? t.at[0] + dx : t.at[1] + dy;
-        if (from < -450 || from > SIZE + 450) continue;
-        ctx.save();
-        ctx.translate(dx, dy);
-        t.draw(ctx, c);
-        ctx.restore();
+      // Wherever it comes round again, if that is near enough to the window to be seen in it.
+      for (const dx of way.includes("x") ? [x - SIZE, x, x + SIZE] : [0]) {
+        if (dx && out(t.at[0] + dx)) continue;
+        for (const dy of way.includes("y") ? [y - SIZE, y, y + SIZE] : [0]) {
+          if (dy && out(t.at[1] + dy)) continue;
+          ctx.save();
+          ctx.translate(dx, dy);
+          t.draw(ctx, c);
+          ctx.restore();
+        }
       }
     }
   }

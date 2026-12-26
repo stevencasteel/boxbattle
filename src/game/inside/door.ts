@@ -99,7 +99,7 @@ export class Door {
     him.lookX = 0;
     him.blink = 0;
     carton.jog(-4);
-    audio.inside.heavy(carton.x, 0.4);
+    audio.inside.land(carton.x, 0.4);
     yield* wait(0.3);
     // Down, and down, and down.
     him.want = -3;
@@ -145,7 +145,7 @@ export class Door {
     carton.you.in = false;
     carton.cover = 1;
     yield* wait(0.45);
-    audio.inside.heavy(x, 0.7);
+    audio.inside.land(x, 0.7);
     carton.jog(4);
     g.fx.shake(5, 0, 1);
     yield* wait(0.35);
