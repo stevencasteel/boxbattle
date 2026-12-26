@@ -34,6 +34,12 @@ export class Door {
     this.gone = !progress.fresh;
     carton.deep = this.gone ? 1 : 0;
     this.light = 0.25;
+    if (progress.has("lid")) {
+      // He lives there.
+      Object.assign(carton.him, { in: true, x: 0, to: 0, up: 0.85, want: 0.85 });
+      this.doing = this.home();
+      return;
+    }
     if (this.gone) return;
     Object.assign(carton.him, { in: true, x: 0, to: 0, up: 0, want: 0 });
     this.doing = this.peep();
@@ -110,6 +116,20 @@ export class Door {
     him.in = false;
   }
 
+  /** Looking out, at you or at nothing much, and glad when you come near. */
+  private *home(): Script {
+    const { g } = this;
+    const { him } = g.companions.carton;
+    for (let was = false, t = 0; ; t += DT) {
+      const far = g.player.x - g.companions.carton.x;
+      const near = Math.abs(far) < 330;
+      him.lookX = near ? Math.max(-1, Math.min(1, far / 200)) : Math.sin(t * 0.5);
+      if (near && !was) him.v = 6;
+      was = near;
+      yield;
+    }
+  }
+
   /** In you go. */
   enter(): void {
     const { g } = this;
@@ -121,7 +141,9 @@ export class Door {
     const { player: p, companions, falls } = g;
     const { carton } = companions;
     this.gone = true;
-    carton.him.in = false;
+    this.doing = null;
+    // Whoever is in it goes first.
+    Object.assign(carton.him, { want: -3, v: -14 });
     p.vx = p.vy = 0;
     p.ground = null;
     p.invuln = 9;
@@ -131,6 +153,7 @@ export class Door {
       audio.player.jump(true);
       yield* leap(p, x, y - 10, 0.4, 110);
     }
+    carton.him.in = false;
     carton.receive(carton.you);
     Object.assign(carton.you, { x: 0, to: 0, up: 0.8, want: 0.8, lookY: 1 });
     p.dead = true;
