@@ -266,9 +266,9 @@ const fourth: RoomPlan = {
     new Hung(r.g, r, { as: "reel", x: 12 * C, y: 82 * C, w: 4 * C, h: 4 * C, by: [to(14, 78), to(8.4, 78), to(8.4, 95)] }),
     new Lift(r.g, {
       pan: { x: 12 * C, y: 85 * C, w: 4 * C },
-      weight: { x: 3 * C, y: 71 * C, w: 3 * C, h: 3 * C },
-      over: [to(14, 66.4), to(4.5, 66.4)],
-      held: [to(6, 72.4), to(17.3, 68.6), to(17.3, 86.6), to(18.1, 87.2)],
+      weight: { x: 9.2 * C, y: 70 * C, w: 2.6 * C, h: 3 * C },
+      over: [to(14, 66.4), to(10.5, 66.4)],
+      held: [to(11.8, 71.4), to(17.3, 68.6), to(17.3, 86.6), to(18.1, 87.2)],
       rise: 11 * C,
     }),
     // It is in the gap, with its pins down, until you want to come up through there.

@@ -79,7 +79,7 @@ function halves(pts: readonly Spot[], x: number, y: number): [Spot[], Spot[]] {
 }
 
 /** The end of it that was tied to something, dropping in a heap; and the other, whipping back over the pulley. */
-function slack(ctx: Ctx, th: Theme, pts: readonly Spot[], x: number, y: number, since: number, here: boolean): void {
+function slack(ctx: Ctx, pts: readonly Spot[], x: number, y: number, since: number, here: boolean): void {
   const u = clamp(since / SLACK);
   if (u >= 1) return;
   const [held, tied] = halves(pts, x, y);
@@ -104,14 +104,13 @@ function slack(ctx: Ctx, th: Theme, pts: readonly Spot[], x: number, y: number, 
   ctx.lineWidth = here ? 5 : 2.6;
   ctx.lineJoin = "round";
   ctx.strokeStyle = css(BONE, (here ? 1 : 0.5) * (1 - u * u));
-  for (const run of [pull([...held].reverse().slice(0, -1), 0), pull(held.slice(1), 1 - u), pull([...tied].reverse(), 1 - u * u)]) {
+  for (const run of [pull(held.slice(1), 1 - u), pull([...tied].reverse(), 1 - u * u)]) {
     if (run.length < 2) continue;
     ctx.beginPath();
     for (const [a, b] of run) ctx.lineTo(a, b);
     ctx.stroke();
   }
   ctx.restore();
-  void th;
 }
 
 /** Where it is tied: a peg, with a few turns round it. */
@@ -313,7 +312,7 @@ draws<Hung>("hung", (h, { ctx, th, time, alpha, side }) => {
   const near = on(h.threadSide, side);
   const pulleys = plan.by.slice(0, -1);
   if (h.whole) thread(ctx, th, line, near, time);
-  else slack(ctx, th, [{ x: h.x, y: plan.y }, ...plan.by], h.cutX, h.cutY, h.since, near);
+  else slack(ctx, [{ x: h.x, y: plan.y }, ...plan.by], h.cutX, h.cutY, h.since, near);
   pulleys.forEach((p, i) => pulley(ctx, th, p, (i % 2 ? 1 : -1) * (h.y - plan.y) * 0.05));
   tied(ctx, th, plan.by[plan.by.length - 1], near);
   if (plan.as === "strip") {
@@ -416,7 +415,7 @@ draws<Lift>("lift", (l, { ctx, th, time, alpha, side }) => {
   ink(ctx, mix(th.tint, th.wall, 0.2), 0.4);
   thimble(ctx, w.x + shiver, w.y + s, w.w, w.h);
   if (l.whole) thread(ctx, th, held, near, time);
-  else slack(ctx, th, held, l.cutX, l.cutY, l.since, near);
+  else slack(ctx, held, l.cutX, l.cutY, l.since, near);
   // Whatever it goes round on the way.
   held.slice(1, -1).forEach((p) => {
     disc(ctx, p.x, p.y, 7);

@@ -43,7 +43,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
   readonly id = "shears";
   readonly name = "THE SHEARS";
   readonly bars = 4;
-  readonly each = 18;
+  readonly each = 20;
   private one = new Blade(0, 330, STANDS);
   private two = new Blade(1, 670, STANDS);
   readonly pose: Figure & ShearsPose = { ...FIGURE, side: "both", blades: [this.one.pose, this.two.pose], joined: null };
