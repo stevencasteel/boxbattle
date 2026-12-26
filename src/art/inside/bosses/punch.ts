@@ -159,7 +159,9 @@ function pieces(p: PunchPose, time: number): { all: Piece[]; eye: Piece } {
           rivet(ctx, 0, 0, 13, STEEL, light);
         },
         // What he does about anybody who thinks that it is a seat.
-        ...(p.buck > 0.05 && { red: (ctx: Ctx) => redEdge(ctx, [-34, -78], [124, -97], { teeth: 7, deep: 30 * p.buck, rough: 0.12 }, 4, 8) }),
+        ...(p.buck > 0.05 && {
+          red: (ctx: Ctx) => redEdge(ctx, [-34, -78], [124, -97], { teeth: 7, deep: 30 * p.buck, rough: 0.12 }, 4, 8),
+        }),
       },
     ],
     eye: {
