@@ -4,6 +4,7 @@ import type { FaceId } from "../faces";
 import { progress } from "../progress";
 import type { RoomPlan } from "../room";
 import { Friend } from "../things/friend";
+import { Net } from "../things/net";
 import { Pile } from "../things/pile";
 import { Pinned } from "../things/pinned";
 
@@ -35,6 +36,7 @@ export const bottom: RoomPlan = {
     });
     const pile = progress.has("lid") ? [new Pile(g, { x: 560, y: friend.y + 20 })] : [];
     return [
+      new Net(g, { x: 180, y: friend.y + 20 }),
       ...pins,
       ...pile,
       new Friend(g, { x: friend.x, y: down }, { x: wall.x + 20, y: down }, !progress.now.won.length && progress.fresh),

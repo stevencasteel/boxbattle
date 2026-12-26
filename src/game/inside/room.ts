@@ -9,6 +9,7 @@ import type { Sided, Where } from "./side";
 import { FACES, type FaceId } from "./faces";
 import { progress } from "./progress";
 import { Gate } from "./things/gate";
+import { Offcut } from "./things/offcut";
 import type { Thing } from "./things/thing";
 
 /**
@@ -19,6 +20,7 @@ import type { Thing } from "./things/thing";
  *   x  thorns, growing out of whatever solid is next to them, and on the side of the page that is on
  *   o  a brad, both sides       p  front      q  back
  *   a  somewhere to be put back to, on the ground under it
+ *   c  an offcut, a little off the way through
  *   S  where you come in, which is one of those as well
  *   1-9  the way out to somewhere else, by the number it has in `exits`
  *
@@ -70,7 +72,7 @@ export interface Exit {
 const SOLID: Readonly<Record<string, Where>> = { "#": "both", F: "front", B: "back" };
 const LEDGE: Readonly<Record<string, Where>> = { "=": "both", f: "front", b: "back" };
 const BRAD: Readonly<Record<string, Where>> = { o: "both", p: "front", q: "back" };
-const KNOWN = new Set([..." .xaS123456789", ...Object.keys(SOLID), ...Object.keys(LEDGE), ...Object.keys(BRAD)]);
+const KNOWN = new Set([..." .xacS123456789", ...Object.keys(SOLID), ...Object.keys(LEDGE), ...Object.keys(BRAD)]);
 
 /** A room that has been read, and everything in it as it is when you come in. */
 export class Room {
@@ -99,7 +101,8 @@ export class Room {
       if (c === "a" || c === "S") this.anchors.push({ x, y: y + CELL / 2 - PLAYER.half, n: this.anchors.length });
     });
     this.readExits();
-    this.things = [...this.gates(), ...(plan.things?.(this) ?? [])];
+    const cuts = this.at("c").map((p, i) => new Offcut(g, `${plan.id}.${i}`, p));
+    this.things = [...this.gates(), ...(plan.things?.(this) ?? []), ...cuts];
     for (const t of this.things) this.leaves.push(...(t.leaves ?? []));
   }
 

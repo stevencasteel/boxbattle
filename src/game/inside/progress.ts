@@ -3,7 +3,16 @@ import { FACES, isRoom, type FaceId } from "./faces";
 
 /** How far you have got inside the box, and which of its ways are open to you because of it. It is written down as it happens. */
 
-const fresh = (): Boxed => ({ won: [], worn: { front: null, back: null }, room: null, time: 0, falls: 0, stack: null, seam: null });
+const fresh = (): Boxed => ({
+  won: [],
+  worn: { front: null, back: null },
+  cuts: [],
+  room: null,
+  time: 0,
+  falls: 0,
+  stack: null,
+  seam: null,
+});
 
 /** Seconds and falls that haven't been written down yet. */
 let owed = 0;

@@ -39,7 +39,7 @@ function sides(up: readonly number[]): Side[] {
   ];
 }
 
-export function carton(ctx: Ctx, g: Game, c: Carton): void {
+export function carton(ctx: Ctx, g: Game, c: Carton, floor: number = FLOOR): void {
   if (!c.here) return;
   const S = c.size;
   // Flat out it has to lie a little farther back, to be on the floor at all.
@@ -53,7 +53,7 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
   const all = sides(c.up);
 
   ctx.save();
-  ctx.translate(c.x, FLOOR);
+  ctx.translate(c.x, floor);
   const quad = (pts: readonly V3[]) => {
     ctx.beginPath();
     for (const p of pts) ctx.lineTo(...to(p));
@@ -104,7 +104,7 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
     leaf(
       ctx,
       lerp(s.from[0], c.x + x, k),
-      lerp(s.from[1], FLOOR + y, k) - Math.sin(u * Math.PI) * 150,
+      lerp(s.from[1], floor + y, k) - Math.sin(u * Math.PI) * 150,
       12,
       wander(i * 3 + g.time * 2) * 1.2 * (1 - u),
       u * 9 + i,

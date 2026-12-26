@@ -1,5 +1,6 @@
 import type { Game } from "@/game/game";
 import { FACES, everyRoom } from "@/game/inside/faces";
+import { progress } from "@/game/inside/progress";
 import { ACTIONS, type Action } from "@/game/save";
 import { debugFight, debugInside, debugRoad } from "./debug";
 
@@ -18,6 +19,7 @@ export function exposeForTests(game: Game): void {
     /** Everything there is in the box. */
     faces: FACES,
     rooms: everyRoom,
+    progress,
     /** Run `ticks` steps with exactly these buttons held, honouring hit-stop, then draw. */
     step(ticks: number, held: readonly Action[] = [], paint = true): void {
       game.manual = true;

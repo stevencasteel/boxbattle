@@ -29,6 +29,8 @@ export interface Boxed {
   won: string[];
   /** Which of those is on each side of them. */
   worn: { front: string | null; back: string | null };
+  /** Every offcut they have brought back, by the room it was in. */
+  cuts: string[];
   /** The room they were last in, or null if they have never been. */
   room: string | null;
   time: number;
@@ -138,6 +140,7 @@ function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
   return {
     won: [...new Set(won)],
     worn: { front: on(k.worn?.front), back: on(k.worn?.back) },
+    cuts: Array.isArray(k.cuts) ? [...new Set(k.cuts.filter((c): c is string => typeof c === "string"))] : [],
     room: typeof k.room === "string" ? k.room : null,
     time: amount(k.time),
     falls: Math.round(amount(k.falls)),

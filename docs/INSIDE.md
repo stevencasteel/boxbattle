@@ -60,7 +60,7 @@ In the climbs a mistake puts you back at the last solid ground, a second later. 
 
 Each one you beat becomes one of your faces. With all six you are a box.
 
-Afterwards, in the bottom of the box, there is **the stack**: all of them, one after another, on four edges. And behind a wall that nobody mentions there is **the seam**, a climb for people who like that kind of thing.
+Afterwards, in the bottom of the box, there is **the stack**: all of them, one after another, on four edges. And there is **the seam**, a climb for people who like that kind of thing.
 
 ### What you wear
 
@@ -75,6 +75,12 @@ You wear two of the faces you have won, one on each side of you. Each is somethi
 | THE STAMP | Down is heavier: it hurts more, and you come off it higher      |
 | THE HAND  | Hold the jump, and you come down as slowly as paper does        |
 
+### What there is to find
+
+There are two **offcuts** in every face, a corner of card each, a little off the way through and always in sight of it. One comes along behind you, and it is yours once you have stood somewhere with it. The small red square puts them up on his wall at the bottom of the box: six sides, two halves to a side. With all twelve he has a box of his own, and it hasn't got a bottom either. That is the way into the seam.
+
+The **stack** is a pile of six cards beside him, once you have all six faces. Strike it, and it is dealt.
+
 ## How to make a face
 
 Everything about a face is in files of its own, and nothing else has to change except the list in `src/game/inside/faces.ts`.
@@ -85,6 +91,7 @@ Everything about a face is in files of its own, and nothing else has to change e
 - An `a` every one or two windows, always on flat ground that is there on both sides. Nobody should ever do more than about ten seconds again.
 - Nothing off the window ever hurts anybody. The next thing to stand on or to strike is always in sight from the last.
 - What is on the other side is always drawn, so a dash is never a guess.
+- Two `c`s to a face, not in the same room: an offcut each, off the way through and seen from it. Getting there and back again is the hardest thing in the room, and it is never needed.
 
 **Things** are whatever does something: `src/game/inside/things/`, one class to a file, each an implementation of `Thing` in `thing.ts`. They go by the time they are given, never by chance, so that the bots can look ahead. What can be stood on is a `Leaf` in `leaves`, moved with `carry`. A solid one pushes you, and if there is nowhere to go it breaks an edge: `Page.squeeze` does that. Setting `dx` on a leaf without moving it carries whoever is on it, which is a belt. How each is drawn is registered by its `kind`, in `src/art/inside/things/<face>.ts`.
 
