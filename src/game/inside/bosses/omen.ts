@@ -13,7 +13,14 @@ export interface Omen {
 
 export type OmenShape =
   /** Along here, this wide. */
-  | { kind: "way"; pts: readonly (readonly [number, number])[]; w: number }
+  | {
+      kind: "way";
+      pts: readonly (readonly [number, number])[];
+      w: number;
+      /** Somebody is coming along it already, so it is plainest where they are; and this is somewhere that they will come through the page. */
+      trail?: true;
+      through?: boolean;
+    }
   | { kind: "disc"; x: number; y: number; r: number }
   | { kind: "box"; x: number; y: number; w: number; h: number }
   /** Round a middle, from one angle to another, and from this far out to that. */

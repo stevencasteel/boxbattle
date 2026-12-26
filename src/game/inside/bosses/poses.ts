@@ -69,7 +69,8 @@ export interface CompassPose extends Figure {
   planted: boolean;
 }
 
-export type BlotShape = "drop" | "moth" | "stag" | "skull" | "dogs" | "you";
+/** `puddle` is what is left of any of them when it lets go. `reach` and `gather` are a dog again, and the two ends of its stride. */
+export type BlotShape = "drop" | "puddle" | "moth" | "stag" | "skull" | "dogs" | "reach" | "gather" | "you";
 
 /** About 260 across, and the same on both sides of its middle. */
 export interface BlotPose extends Figure {

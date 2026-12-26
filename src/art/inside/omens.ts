@@ -14,6 +14,10 @@ export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side): vo
       cutline(ctx, () => trace(ctx, o.shape, 1), th, AMBER, 0.55);
       continue;
     }
+    if (o.shape.kind === "way" && o.shape.trail) {
+      trail(ctx, o.shape, o.t);
+      continue;
+    }
     ctx.beginPath();
     trace(ctx, o.shape, 1);
     ctx.fillStyle = css(AMBER, 0.16);
@@ -27,6 +31,35 @@ export function omens(ctx: Ctx, th: Theme, all: readonly Omen[], side: Side): vo
     ctx.fill();
     inkOver(ctx, "shade", 0.25);
   }
+}
+
+/** Where somebody is going to go who is on the way already: all one piece, however it doubles back, and plainest where they are. */
+function trail(ctx: Ctx, { pts, w, through }: Extract<Omen["shape"], { kind: "way" }>, t: number): void {
+  const [[x, y]] = pts;
+  const far = pts.reduce((d, [u, v]) => Math.max(d, Math.hypot(u - x, v - y)), w);
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (const [u, v] of pts) ctx.lineTo(u, v);
+  if (pts.length < 2) ctx.lineTo(x + 0.1, y);
+  for (const [wide, a] of [
+    [w, 0.3],
+    [w - 9, 0.34],
+  ]) {
+    const g = ctx.createRadialGradient(x, y, w * 0.3, x, y, far + 1);
+    g.addColorStop(0, css(AMBER, a * t));
+    g.addColorStop(1, css(AMBER, a * 0.36 * t));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = wide;
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (!through) return;
+  // It hasn't got here yet, and this is where it will come out.
+  disc(ctx, x, y, 21);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = css(AMBER, 0.95 * t);
+  ctx.stroke();
 }
 
 /** The outline of one, this much of the way full. */

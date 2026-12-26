@@ -9,6 +9,9 @@ const NEAR = 0.92;
 /** How long it remembers for, in ticks, and how close to you the amber stops. */
 const KEPT = 130;
 const SHORT = 15;
+/** How near to it you have to have stayed for it to have caught you, and the farthest behind that it can fall. */
+const STAYED = 46;
+const LOST = 1.9;
 /** How far out its red sides are, how far up and down they go, and how wide that is all the way along. */
 const OUT = 48;
 const HIGH = 25;
@@ -66,25 +69,32 @@ export class Shadow {
     return [-1, 1].map((d) => ({ x: x + d * OUT, y: y - HIGH, x2: x + d * OUT, y2: y + HIGH, r: 9 }));
   }
 
-  /** Where it is going to be, which is where you have been; on both sides of the page, each the other way about. */
+  /** You haven't gone anywhere since you were where it is now, so it has got you. */
+  get caught(): boolean {
+    const from = this.steps[this.n];
+    return this.steps.slice(this.n).every((s) => s.side === from.side && Math.hypot(s.x - from.x, s.y - from.y) < STAYED);
+  }
+
+  /** It is busy, and you are getting away. */
+  lose(dt: number): void {
+    this.lag = Math.min(LOST, this.lag + dt);
+  }
+
+  /**
+   * Where it is going to be, which is where you have been: what there is of that on your side of the page. Whenever you went
+   * through, the one that you are next to has to begin again from the other side of the fold.
+   */
   trail(t: number): Omen[] {
-    const all = this.steps.slice(this.n, Math.max(this.n, this.steps.length - SHORT));
+    const { side } = this.g.inside.page;
     const runs: Step[][] = [];
-    for (const s of all) {
+    for (const s of this.steps.slice(this.n, Math.max(this.n + 1, this.steps.length - SHORT))) {
       const run = runs[runs.length - 1];
       if (run && run[0].side === s.side) run.push(s);
       else runs.push([s]);
     }
-    return runs.flatMap((run) => {
-      const pts = thinned(run);
-      if (pts.length < 2) return [];
-      const other: Side = run[0].side === "front" ? "back" : "front";
-      const way = (side: Side, turn: boolean): Omen => ({
-        side,
-        t: 0.12 * t,
-        shape: { kind: "way", pts: turn ? pts.map(([x, y]) => [SIZE - x, y] as const) : pts, w: WIDE },
-      });
-      return [way(run[0].side, false), way(other, true)];
+    return runs.map((run, i): Omen => {
+      const pts = thinned(run).map(([x, y]) => [run[0].side === side ? x : SIZE - x, y] as const);
+      return { side, t, shape: { kind: "way", pts, w: WIDE, trail: true, through: i > 0 } };
     });
   }
 }

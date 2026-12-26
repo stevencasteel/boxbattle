@@ -91,6 +91,8 @@ Everything about a face is in files of its own, and nothing else has to change e
 - An `a` every one or two windows, always on flat ground that is there on both sides. Nobody should ever do more than about ten seconds again.
 - Nothing off the window ever hurts anybody. The next thing to stand on or to strike is always in sight from the last.
 - What is on the other side is always drawn, so a dash is never a guess.
+- If a room is about something, it can't be done without it. `npm run qa:inside -- --face <face> --without` takes out everything that moves, and then nothing should get through. A wall with thorns on it can't be kicked off, and only thorns that point up can be bounced on.
+- What is under ink is blunt. A room that is `folded` is only a picture of the front: what is on the left there is on the right behind.
 - Two `c`s to a face, not in the same room: an offcut each, off the way through and seen from it. Getting there and back again is the hardest thing in the room, and it is never needed.
 
 **Things** are whatever does something: `src/game/inside/things/`, one class to a file, each an implementation of `Thing` in `thing.ts`. They go by the time they are given, never by chance, so that the bots can look ahead. What can be stood on is a `Leaf` in `leaves`, moved with `carry`. A solid one pushes you, and if there is nowhere to go it breaks an edge: `Page.squeeze` does that. Setting `dx` on a leaf without moving it carries whoever is on it, which is a belt. How each is drawn is registered by its `kind`, in `src/art/inside/things/<face>.ts`.
@@ -100,7 +102,7 @@ Everything about a face is in files of its own, and nothing else has to change e
 - `mind` is a script: warn, do it, and a moment when they can be got at. `this.warn` puts up amber, of exactly the shape and on exactly the side that the blow will be, and fills it. `edges` is what hurts and `body` is what can be struck, both by side.
 - Three or four attacks. Each has to be got out of by something different. Each section they lose changes something about all of it, and not only the speed.
 - They can always be bounced on. The window doesn't move, and there is always somewhere to stand on one side or the other.
-- About a minute for somebody good, and two for somebody who isn't.
+- About a minute for somebody good, and two for somebody who isn't. Nobody should be beaten by standing still and swinging: `bouts.mjs --idle` is somebody who does.
 
 **The bots** say whether it can be done: `npm run qa:inside -- --face <face> --slow` finds a way through each room, and `node scripts/qa/bouts.mjs --who <who>` fights. `node scripts/qa/inside-look.mjs --room <room>` and `node scripts/qa/inside-bout.mjs --who <who>` take pictures, into `shots/inside/`. They all look at `dist`, so `npx vite build` first, and take `--port`.
 
