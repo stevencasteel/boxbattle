@@ -14,8 +14,8 @@ import { Out } from "./out";
 import { Page } from "./page";
 import type { Boxed } from "@/game/save";
 import { progress } from "./progress";
-import { Room, type Exit } from "./room";
-import type { Side } from "./side";
+import { Room, type Exit, type Spot } from "./room";
+import { on, type Side } from "./side";
 import { Stack } from "./stack";
 import { Prize } from "./things/prize";
 import { biteBack, biteInside, turnAside } from "./strike";
@@ -91,6 +91,7 @@ export class Inside {
     this.on = true;
     this.bout.clear();
     this.sung = this.slips = 0;
+    this.foot = null;
     const room = (this.room = new Room(plan, g, from));
     this.page.open(room);
     g.arena.bells = [];
@@ -99,8 +100,8 @@ export class Inside {
     g.fx.clear();
     g.lights.clear();
     g.backdrop.set(plan.theme);
-    // Rooms may have changed since that was written down.
-    const stood = at && room.anchors.find((a) => Math.hypot(a.x - at[0], a.y - at[1]) < 6);
+    // Rooms may have changed since that was written down, so there has to be something there to stand on.
+    const stood = at && (room.anchors.find((a) => Math.hypot(a.x - at[0], a.y - at[1]) < 6) ?? this.floorAt(at));
     this.home = stood ? { x: stood.x, y: stood.y, side: at[2] } : { ...room.start(from), side: "front" };
     if (this.home.side === "back") this.page.show("back");
     g.player.renew(this.home.x, this.home.y);
@@ -125,6 +126,15 @@ export class Inside {
     audio.band.enter(plan.mood);
     g.go("inside");
   }
+
+  /** Is there still a floor there? Only card that stays where it is counts. */
+  private floorAt([x, y, side]: NonNullable<Boxed["at"]>): Spot | null {
+    const { things, leaves } = this.page;
+    const under = leaves.some((s) => on(s.side, side) && x > s.x && x < s.x + s.w && Math.abs(s.y - y - PLAYER.half) < 3);
+    return under && !things.some((t) => t.leaves?.some((s) => x > s.x && x < s.x + s.w && Math.abs(s.y - y) < 40)) ? { x, y } : null;
+  }
+  /** The last place that you had your feet on, for as long as you are in this room. */
+  private foot: Boxed["at"] = null;
 
   /** The seam is timed from the bottom of it, whether or not all of it is climbed at one sitting. */
   private timeSeam(id: string, from?: string): void {
@@ -201,6 +211,8 @@ export class Inside {
     this.crossing = false;
     this.shut();
     const { x, y } = g.player;
+    // They don't open while they are being thrown about: again before they have, and it is as long again.
+    if (this.bites && this.carried.chew) this.carried.chew = WORN.chew;
     if (!page.turn()) {
       audio.inside.knock(g.player.x - g.cam.x);
       g.fx.shake(3);
@@ -456,10 +468,12 @@ export class Inside {
       }
     }
     const out = room.exits.find((e) => p.x > e.x0 && p.x < e.x1 && p.y > e.y0 && p.y < e.y1);
+    if (!out && p.ground) this.foot = [Math.round(p.x), Math.round(p.y), this.page.side];
     if (!out || !this.lets(out)) return;
     // Out of the door with it is as good as anywhere.
     for (const t of this.page.things) t.keep?.();
     if (room.plan.id !== "bottom") {
+      if (this.foot && this.floorAt(this.foot)) progress.outside(out.to, this.foot);
       this.leave(out.to);
       return;
     }

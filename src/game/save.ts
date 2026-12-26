@@ -47,7 +47,7 @@ export interface Boxed {
   room: string | null;
   at: [number, number, "front" | "back"] | null;
   /** The same for each of the faces that they haven't won yet: as far as they have got in it. */
-  places: Record<string, { room: string; at: [number, number, "front" | "back"] | null }>;
+  places: Record<string, { room: string; at: [number, number, "front" | "back"] | null; door?: boolean }>;
   /** They have been all the way out of it, and seen how it ends. */
   out: boolean;
   time: number;
@@ -190,7 +190,7 @@ function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
     places: Object.fromEntries(
       table<Boxed["places"][string]>(k.places)
         .filter(([, p]) => typeof p.room === "string")
-        .map(([f, p]) => [f, { room: p.room!, at: spot(p.at) }])
+        .map(([f, p]) => [f, { room: p.room!, at: spot(p.at), door: p.door === true }])
     ),
     // From before it was written down, anybody who had won had been.
     out: typeof k.out === "boolean" ? k.out : won.includes("lid"),

@@ -79,11 +79,13 @@ export const WORN = {
   /** Half of how far it reaches when it goes all the way round. */
   round: 90,
   /** What a blow from above does, how much higher it sends you, and how far you have to have come down for it. */
-  heavy: 5,
+  heavy: 6,
   spring: 1.1,
   drop: 190,
+  /** What is left of a stroke that has had to go through the page to get to them. */
+  thick: 0.5,
   /** What a bite does, and what there is of it in the next stroke. */
-  bite: 5,
+  bite: 8,
   nibble: 1,
   /** Seconds before there can be another, whether it got anybody or only shut on nothing. A brad is no mouthful. */
   chew: 3,
@@ -92,7 +94,7 @@ export const WORN = {
   short: 0.7,
   /** Seconds the blade has to have been still for, to turn a blow aside; and what that does to whoever it came from. */
   still: 0.55,
-  aside: 3,
+  aside: 6,
   /** Units a second, coming down; and in the middle of a stroke. */
   drift: 180,
   hang: 30,

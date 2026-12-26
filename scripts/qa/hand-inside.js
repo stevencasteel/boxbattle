@@ -2,14 +2,18 @@
  * Somebody fighting in the box. Runs in the page against `window.__BOX__` and returns, each tick, the buttons it would hold.
  * It keeps out from under anything amber on its side of the page, going through if that is nearer, and goes for them when it can.
  *
+ * What it has on it knows how to use, more or less: it leaves late with PUNCH's, keeps its blade still for a blow with COMPASS's, stands
+ * off with the SHEARS', comes down from high up with the STAMP's, hangs in the air with the HAND's, and with BLOT's it strikes from
+ * whichever side of the page it happens to be on.
+ *
  * `skill` is how long ago everything it can see really was, and how well it aims: 0.5 has the hang of it, 1 is comfortable, 2 is good.
  */
 window.makeHand = (skill = 1) => {
-  const { game: g } = window.__BOX__;
+  const { game: g, progress } = window.__BOX__;
   const LATE = { 0.25: 22, 0.5: 16, 1: 11, 2: 6 }[skill] ?? 11;
   const OFF = { 0.25: 44, 0.5: 30, 1: 18, 2: 8 }[skill] ?? 18;
   const seen = [];
-  let [swing, jump, dash, aim] = [0, 0, 0, 0];
+  let [swing, jump, dash, aim, tried] = [0, 0, 0, 0, 0];
 
   /** How far inside one of these somebody here would be; less than nothing is that far outside. */
   const into = (s, x, y) => {
@@ -81,7 +85,47 @@ window.makeHand = (skill = 1) => {
     const here = danger(p.x + p.vx * 0.08, p.y, page.side);
     const there = danger(p.x, p.y, mine ? "front" : "back");
     const [body] = now.body[mine];
-    const reach = on(now.side, page.side) && body;
+    const worn = progress.worn[page.side];
+    const { carried } = inside;
+    /** How long there is before the worst of what is here comes down, from 1 to 0, as far as it can see. */
+    const due = Math.max(0, ...now.omens.filter((o) => on(o.side, page.side) && into(o.shape, p.x, p.y) > 0).map((o) => o.t));
+    if (here > 0 && due > 0) {
+      const LAST = 0.62;
+      // Stand there until it is nearly on you, and then not.
+      if (worn === "corrugate" && !carried.chew && p.dash.ready && there <= 0) return due > LAST ? ["dash"] : [];
+      if (worn === "board" && p.blade.still > 0.4) {
+        const from = now.body[mine][0] ?? now;
+        return due > LAST ? [from.x > p.x ? "right" : "left", "slash"] : [];
+      }
+    }
+    const through = worn === "spill" ? now.body[1 - mine][0] : null;
+    const target = (on(now.side, page.side) && body) || through;
+    if (here > 0 && worn === "lid") jump = Math.min(jump, 0);
+    // Somebody who is too high up to get on top of has to be gone for like anybody else.
+    if (here <= 0 && target && (worn === "lid" || (worn === "post" && target.y > 470 && tried++ % 300 < 170))) {
+      const dx = target.x - p.x;
+      const held = [];
+      const near = worn === "post" ? 12 : target.r + 40;
+      if (Math.abs(dx) > near) held.push(dx > 0 ? "right" : "left");
+      const free = danger(p.x + Math.sign(dx) * 70, p.y, page.side) <= 0;
+      if (!free) held.length = 0;
+      const d = Math.hypot(dx, target.y - p.y);
+      if (worn === "post" && Math.abs(dx) < 260) {
+        // Up, up again, and then down on to them.
+        if (p.ground || (p.hasDouble && p.vy > -60 && p.y > target.y - 330)) jump = jump > 0 ? jump : 14;
+        if (!p.ground && p.vy > 0 && p.y < target.y - 30) held.push("down", ...(d < target.r + 96 && swing <= 0 ? ["slash"] : []));
+      } else if (worn === "lid" && Math.abs(dx) < 260) {
+        if (p.ground && target.y < p.y - 20) jump = 16;
+        if (!p.ground && p.vy > 0) jump = d < target.r + 110 ? 2 : 0;
+        if (d < target.r + 92 && swing <= 0) held.push(dx > 0 ? "right" : "left", "slash");
+      } else if (d < target.r + 92 && swing <= 0) held.push(dx > 0 ? "right" : "left", "slash");
+      if (held.includes("slash")) swing = Math.round(16 + 10 / skill);
+      if (p.y > 850 && !p.ground && jump <= 0) jump = 14;
+      if (jump > 0) held.push("jump");
+      return held;
+    }
+    const reach = target;
+    const long = worn === "workbasket" ? 34 : 0;
     if (here > 0) {
       const left = danger(p.x - 150, p.y, page.side);
       const right = danger(p.x + 150, p.y, page.side);
@@ -93,13 +137,13 @@ window.makeHand = (skill = 1) => {
       if (left > 0 && right > 0 && jump <= 0) jump = 16;
     } else if (reach) {
       if (swing === -1 || Math.random() < 0.02) aim = (Math.random() + Math.random() - 1) * OFF;
-      const dx = body.x + aim - p.x;
-      const gap = body.r + 26;
+      const dx = target.x + aim - p.x;
+      const gap = target.r + 26 + long * 1.7;
       if (Math.abs(dx) > gap && danger(p.x + Math.sign(dx) * 90, p.y, page.side) <= 0) held.push(dx > 0 ? "right" : "left");
-      if (body.y < p.y - 120 && Math.abs(dx) < 220 && jump <= 0) jump = 18;
-      if (swing <= 0 && Math.hypot(dx, body.y - p.y) < body.r + 92) {
-        if (body.y < p.y - 70) held.push("up");
-        else if (body.y > p.y + 60) held.push("down");
+      if (target.y < p.y - 120 && Math.abs(dx) < 220 && jump <= 0) jump = 18;
+      if (swing <= 0 && Math.hypot(dx, target.y - p.y) < target.r + 92 + long) {
+        if (target.y < p.y - 70) held.push("up");
+        else if (target.y > p.y + 60) held.push("down");
         else if (Math.abs(dx) > 8 && !held.includes("left") && !held.includes("right")) held.push(dx > 0 ? "right" : "left");
         held.push("slash");
         swing = Math.round(16 + 10 / skill);

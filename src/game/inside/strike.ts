@@ -73,6 +73,8 @@ export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
     !!struck && dir === "side" && has(g, "workbasket") && !both.some((s) => boss!.inReach(nearer(box, has(g, "board") ? 0 : p.face), s));
   // They are on both sides of the page, and so is the blade.
   const twice = !!struck && both.length > 1 && both.every((s) => boss!.inReach(box, s));
+  // And if they are only round the other side, it has come to them through a sheet of card.
+  const thick = !!struck && !boss!.inReach(box, page.side);
   const bitten = !!struck && inside.carried.face === "corrugate" && !inside.carried.chew;
   p.recoilFrom(dir, !!struck, heavy ? give * WORN.spring : give);
   if (heavy) {
@@ -97,7 +99,7 @@ export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
   if (brought && inside.carried.face) for (let i = 0; i < 5; i++) fx.scrap(cx, cy, out + Math.PI + (i - 2) * 0.5, 460, 14, STUFF[brought]);
   inside.carried.take(null);
   if (struck) {
-    const n = heavy ? WORN.heavy : flying ? FIGHT.air : FIGHT.ground;
+    const n = heavy ? WORN.heavy : thick ? WORN.thick : flying ? FIGHT.air : FIGHT.ground;
     if (tip && !inside.carried.blunt && boss!.cutShort(WORN.short)) {
       inside.carried.blunt = WORN.blunt;
       audio.inside.stagger(x);

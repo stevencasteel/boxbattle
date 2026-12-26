@@ -3,6 +3,7 @@
  * them ought to be worth so much that a fight is over before it has begun, and all of them ought to be worth the trouble.
  *
  *   npm run build && node scripts/qa/worn.mjs --who punch
+ *   node scripts/qa/worn.mjs --who punch --both        (each by itself, on both sides at once: which of them is best against whom)
  *   node scripts/qa/worn.mjs --who punch --mash        (somebody who only ever dashes, bounces, or stands there. They ought to lose)
  */
 import path from "path";
@@ -31,7 +32,9 @@ const who = arg("who", "punch");
 const some = Number(arg("seeds", mash ? 3 : 4));
 const queue = mash
   ? [...MASHES]
-  : [[null, null], ...ALL.map((f) => [f, null]), ...ALL.map((f) => [null, f]), ...PAIRS].map(([a, b]) => ["hand", a, b]);
+  : process.argv.includes("--both")
+    ? [null, ...ALL].map((f) => ["hand", f, f])
+    : [[null, null], ...ALL.map((f) => [f, null]), ...ALL.map((f) => [null, f]), ...PAIRS].map(([a, b]) => ["hand", a, b]);
 const rows = [];
 try {
   await Promise.all(

@@ -104,6 +104,17 @@ const ofLoss = ({ who }: Told): Remark | null =>
     ["pencil", (progress.now.lost[who] ?? 0) >= LOTS, "I need a new pencil."],
   ]);
 
+/** And when all of that has been said, he still likes to be asked. These come round again. */
+const STILL = [
+  "Still here.",
+  "It’s quiet, now.",
+  "I had a sleep.",
+  "Listen to it creak.",
+  "You’ve grown, I think.",
+  "Mind the curly bits.",
+];
+let nth = 0;
+
 /** The first of these that is so, and that he hasn't said. */
 export function remark(news: News | null, cuts: number): Remark | null {
   const { now, worn } = progress;
@@ -132,7 +143,8 @@ export function remark(news: News | null, cuts: number): Remark | null {
       ["hour", now.time > 3600, "That’s an hour. I don’t mind."],
       ["more", now.falls >= MANY * 3, "I’ve run out of wall."],
       ["idle", now.out, "I was going to try the wall."],
-    ])
+    ]) ??
+    (now.out ? { text: STILL[nth++ % STILL.length] } : null)
   );
 }
 

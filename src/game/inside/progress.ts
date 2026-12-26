@@ -82,7 +82,16 @@ export const progress = {
     if (!face || this.has(face.id)) return;
     const far = (id: string) => (id === face.den.id ? face.rooms.length : face.rooms.findIndex((r) => r.id === id));
     const been = places[face.id];
-    if (!been || far(room) >= far(been.room)) places[face.id] = { room, at };
+    // Outside their door is as far as there is.
+    if (!been || (!been.door && far(room) >= far(been.room))) places[face.id] = { room, at };
+  },
+
+  /** You are on your way in to whoever is at the end of it, from here: and here is where you will be put down, the next time. */
+  outside(den: string, at: Boxed["at"]): void {
+    const face = FACES.find((f) => f.den.id === den);
+    if (!face || this.has(face.id)) return;
+    this.now.places[face.id] = { room: face.rooms[face.rooms.length - 1].id, at, door: true };
+    this.write();
   },
 
   /**
