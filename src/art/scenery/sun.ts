@@ -7,7 +7,7 @@ import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { layDial } from "./dial/engraving";
 import { PLACES } from "./places";
 import { printOf } from "./prints";
-import { isDay } from "./tones";
+import { airOf, isDay, sunOf } from "./tones";
 import { BONE, mix, type RGB, type Theme } from "@/game/palette";
 import { SIZE, SUN } from "@/game/tuning";
 
@@ -15,7 +15,7 @@ import { SIZE, SUN } from "@/game/tuning";
 function sun(ctx: Ctx, th: Theme, r: number): void {
   // By day it is paper; by night it is only a paler piece of the dark.
   const day = isDay(th);
-  const glow: RGB = day ? [255, 251, 242] : mix(mix(th.slab, th.haze, 0.5), BONE, 0.2);
+  const glow: RGB = day ? [255, 251, 242] : mix(th.haze, sunOf(th), 0.5 + 0.3 * Math.min(1, airOf(th)));
   halo(ctx, SUN.x, SUN.y, r * 2.4 + 120, glow, day ? 0.8 : 0.5);
   ctx.beginPath();
   blob(ctx, SUN.x, SUN.y, r, 2.4, 2);

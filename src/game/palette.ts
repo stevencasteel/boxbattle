@@ -40,6 +40,11 @@ export interface Theme {
   /** The air around the sun, and a second ink for the scenery. */
   haze: RGB;
   tint: RGB;
+  /**
+   * What colour the light is, if it isn't only a paler piece of the haze. Never the colour of the shadows, or a place is all one
+   * colour; and never one of the four words.
+   */
+  sun?: RGB;
 }
 
 const LIGHT: Theme = {
@@ -58,7 +63,7 @@ const LIGHT: Theme = {
   tint: hex("#b9cbd8"),
 };
 
-const dark = (wall: string, field: string, pipe: string, slab: string, spike: string, haze: string, tint: string): Theme => ({
+const dark = (wall: string, field: string, pipe: string, slab: string, spike: string, haze: string, tint: string, sun?: string): Theme => ({
   wall: hex(wall),
   field: hex(field),
   pipe: hex(pipe),
@@ -72,6 +77,7 @@ const dark = (wall: string, field: string, pipe: string, slab: string, spike: st
   lit: GREEN,
   haze: hex(haze),
   tint: hex(tint),
+  ...(sun ? { sun: hex(sun) } : {}),
 });
 
 /**
@@ -80,19 +86,19 @@ const dark = (wall: string, field: string, pipe: string, slab: string, spike: st
  */
 export const THEMES = {
   light: LIGHT,
-  one: dark("#12142a", "#212546", "#30365f", "#474e7e", "#5b2136", "#56609a", "#7d6f9f"),
-  up: dark("#0f1d38", "#1a3359", "#27477a", "#416797", "#5b2136", "#4f7fb4", "#9a92c4"),
-  upB: dark("#0d1838", "#19295f", "#263c80", "#4059a5", "#5b2140", "#4d6cc0", "#9d86cf"),
-  upC: dark("#141438", "#23255f", "#34377e", "#5054a6", "#5b2143", "#5f61b8", "#b087c8"),
-  two: dark("#150e24", "#2a1c40", "#3f2c5c", "#59427a", "#5f1d33", "#6c4a94", "#5a7f9c"),
-  twoB: dark("#200f27", "#3b1c44", "#562e60", "#72477f", "#66203b", "#8a4f8f", "#6b7fb0"),
-  right: dark("#1b1825", "#352f43", "#4c455d", "#6c647d", "#642638", "#827798", "#6f8ba6"),
-  rightB: dark("#171526", "#2c2846", "#423d64", "#605b88", "#642638", "#746ca6", "#6f93b4"),
-  three: dark("#0b0712", "#1a1224", "#2b2038", "#44324f", "#7a1c2e", "#4d3966", "#3f5f78"),
-  threeB: dark("#060913", "#0f1729", "#1c2942", "#354566", "#7a1c2e", "#33507a", "#5c5a92"),
-  threeC: dark("#050407", "#0d0a13", "#1c1724", "#352e42", "#7a1c2e", "#2c2440", "#4a5a86"),
-  down: dark("#1a1530", "#30284e", "#463c6a", "#645a8c", "#7a1c2e", "#8877b4", "#b98fae"),
-  downB: dark("#3a3356", "#5b5080", "#73689a", "#968bbd", "#7a1c34", "#c0a6cf", "#e0a9b4"),
+  one: dark("#12142a", "#212546", "#30365f", "#474e7e", "#5b2136", "#56609a", "#7d6f9f", "#f2d0c4"),
+  up: dark("#0f1d38", "#1a3359", "#27477a", "#416797", "#5b2136", "#4f7fb4", "#9a92c4", "#f3d3cc"),
+  upB: dark("#0d1838", "#19295f", "#263c80", "#4059a5", "#5b2140", "#4d6cc0", "#9d86cf", "#e3c4ee"),
+  upC: dark("#141438", "#23255f", "#34377e", "#5054a6", "#5b2143", "#5f61b8", "#b087c8", "#efb6d6"),
+  two: dark("#150e24", "#2a1c40", "#3f2c5c", "#59427a", "#5f1d33", "#6c4a94", "#5a7f9c", "#a9c4f2"),
+  twoB: dark("#200f27", "#3b1c44", "#562e60", "#72477f", "#66203b", "#8a4f8f", "#6b7fb0", "#f3bccb"),
+  right: dark("#1b1825", "#352f43", "#4c455d", "#6c647d", "#642638", "#827798", "#6f8ba6", "#ecd6cc"),
+  rightB: dark("#171526", "#2c2846", "#423d64", "#605b88", "#642638", "#746ca6", "#6f93b4", "#c5cdf2"),
+  three: dark("#0b0712", "#1a1224", "#2b2038", "#44324f", "#7a1c2e", "#4d3966", "#3f5f78", "#a3bfe0"),
+  threeB: dark("#060913", "#0f1729", "#1c2942", "#354566", "#7a1c2e", "#33507a", "#5c5a92", "#c9b4e6"),
+  threeC: dark("#050407", "#0d0a13", "#1c1724", "#352e42", "#7a1c2e", "#2c2440", "#4a5a86", "#c3d0ff"),
+  down: dark("#1a1530", "#30284e", "#463c6a", "#645a8c", "#7a1c2e", "#8877b4", "#b98fae", "#f0bfc6"),
+  downB: dark("#3a3356", "#5b5080", "#73689a", "#968bbd", "#7a1c34", "#c0a6cf", "#e0a9b4", "#ffe2d6"),
   /** The first light, with thorns still in it. */
   morning: {
     ...LIGHT,

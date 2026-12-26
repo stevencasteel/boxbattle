@@ -10,6 +10,8 @@ export const isDay = (th: Theme): boolean => th.field[1] > 170;
 export const BLACK: RGB = [0, 0, 0];
 /** How much light there still is in the air of a place. */
 export const airOf = (th: Theme): number => PLACES.get(th)?.air ?? 1;
+/** What colour the light is. It is never the colour of the shadows, and that is most of what makes a place look deep. */
+export const sunOf = (th: Theme): RGB => th.sun ?? mix(th.haze, BONE, isDay(th) ? 0 : 0.3);
 
 /** How far each sheet has gone from one colour towards another. */
 type Share = Record<Depth, number>;

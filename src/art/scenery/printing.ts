@@ -14,7 +14,7 @@ import { DEPTHS, type Depth } from "./depths";
 import { layDial } from "./dial/engraving";
 import { type Mark, type Place } from "./place";
 import { PLACES } from "./places";
-import { BLACK, airOf, isDay, tones } from "./tones";
+import { BLACK, airOf, isDay, sunOf, tones } from "./tones";
 import { TAU } from "@/engine/math";
 import { rng } from "@/engine/noise";
 import { BONE, css, mix, type Theme } from "@/game/palette";
@@ -36,7 +36,7 @@ export function printSky(th: Theme, scale: number): HTMLCanvasElement {
   for (let i = 0; i < rings; i++) {
     const u = i / (rings - 1);
     const R = 1120 * (1 - u) ** 1.25 + 214;
-    const tone = mix(deep, day ? th.haze : mix(th.haze, BONE, 0.24 * airOf(th)), u ** 1.3);
+    const tone = mix(deep, day ? th.haze : mix(th.haze, sunOf(th), 0.62 * Math.min(1, airOf(th))), u ** 1.5);
     q.save();
     q.shadowColor = `rgb(0 0 0 / ${day ? 0.1 : 0.24})`;
     q.shadowBlur = 22 * scale;
@@ -93,7 +93,7 @@ function catchLight(c: HTMLCanvasElement, q: Ctx, th: Theme, depth: Depth, k: nu
   e.globalCompositeOperation = "source-in";
   const [sx, sy] = [(SUN.x * k) / 2, (SUN.y * k) / 2];
   const g = e.createRadialGradient(sx, sy, 0, sx, sy, 550 * k);
-  const color = isDay(th) ? BONE : mix(th.haze, BONE, 0.45);
+  const color = isDay(th) ? BONE : mix(th.haze, sunOf(th), 0.75);
   g.addColorStop(0, css(color));
   g.addColorStop(1, css(color, PLACES.get(th)!.wrap ? 0.7 : 0.25));
   e.fillStyle = g;

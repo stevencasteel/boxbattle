@@ -3,7 +3,7 @@
 import { halo } from "@/art/paper/halo";
 import { disc, type Ctx } from "@/art/paper/pen";
 import type { Viewpoint } from "./parallax";
-import { isDay } from "./tones";
+import { isDay, sunOf } from "./tones";
 import { clamp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import type { Game } from "@/game/game";
@@ -15,10 +15,10 @@ const SUNLIT: RGB = [255, 251, 242];
 /** Light from it, falling across everything that isn't close. */
 export function shafts(ctx: Ctx, g: Game, th: Theme): void {
   const day = isDay(th);
-  const strength = (day ? 0.2 : 0.085) * clamp(g.backdrop.sun / 120 + 0.25);
+  const strength = (day ? 0.2 : 0.1) * clamp(g.backdrop.sun / 120 + 0.25);
   ctx.save();
   ctx.translate(SUN.x, SUN.y);
-  const color = day ? SUNLIT : mix(th.haze, BONE, 0.3);
+  const color = day ? SUNLIT : sunOf(th);
   for (let i = 0; i < 5; i++) {
     const a = 0.34 + i * 0.27 + Math.sin(g.time * 0.11 + i * 2.2) * 0.04;
     const w = 0.035 + 0.03 * ((i * 7) % 3);
