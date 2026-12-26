@@ -4,18 +4,11 @@
 
 import type { Ctx, Pt } from "@/art/paper/pen";
 import type { Rand } from "@/art/scenery/place";
+import { comingRound } from "./sides";
 import { inkOver } from "@/art/paper/ink";
 import { TAU } from "@/engine/math";
-import { wander } from "@/engine/noise";
 import { css, mix, type RGB } from "@/game/palette";
-
-/** From -1 to 1, once round, with `n` hills and hollows in it, and back to where it began. */
-function round(u: number, n: number, seed: number): number {
-  const i = Math.floor(u * n);
-  const f = u * n - i;
-  const [a, b] = [i, i + 1].map((k) => wander(seed * 31 + n * 7 + (k % n)));
-  return a + (b - a) * f * f * (3 - 2 * f);
-}
+import { SIZE } from "@/game/tuning";
 
 /**
  * Its edge, which is all soft lobes with a crease between them, like a cauliflower: nothing about it is sharp, because
@@ -27,9 +20,12 @@ export function blot(q: Ctx, x: number, y: number, rx: number, ry: number, seed:
   const small = Math.min(rx, ry) * lobes;
   for (let i = 0; i <= n; i++) {
     const u = (i % n) / n;
-    const k = 0.74 + round(u, 5, seed) * 0.13;
+    const k = 0.74 + comingRound(u, 5, seed) * 0.13;
     const out =
-      small * (Math.abs(round(u, 11, seed + 1)) * 0.3 + Math.abs(round(u, 31, seed + 2)) * 0.12 + Math.abs(round(u, 83, seed + 3)) * 0.04);
+      small *
+      (Math.abs(comingRound(u, 11, seed + 1)) * 0.3 +
+        Math.abs(comingRound(u, 31, seed + 2)) * 0.12 +
+        Math.abs(comingRound(u, 83, seed + 3)) * 0.04);
     const [px, py] = [x + Math.cos(u * TAU) * (rx * k + out), y + Math.sin(u * TAU) * (ry * k + out)];
     if (i) q.lineTo(px, py);
     else q.moveTo(px, py);
@@ -65,27 +61,20 @@ export function pour(q: Ctx, color: RGB, ...shapes: readonly (() => void)[]): vo
   }
 }
 
-/** Whatever is on one side of the fold, and then the same on the other, which didn't take quite as well. */
+/** Whatever is on the left of the fold at `x`, and then the same on the right of it, which didn't take quite as well. */
 export function folded(q: Ctx, x: number, work: () => void, faint = 0.9): void {
-  q.save();
-  work();
-  q.restore();
-  q.save();
-  q.translate(x * 2, 0);
-  q.scale(-1, 1);
-  q.globalAlpha = faint;
-  work();
-  q.restore();
-}
-
-/** A long pool of it from `x0` to `x1`, lying along `y`: thick in some places and thin in others. Both ends are as thick as each other. */
-export function crease(q: Ctx, x0: number, x1: number, y: number, thick: number): void {
-  const edge = (u: number, seed: number) => thick * (0.55 + Math.abs(round(u, 7, seed)) * 0.55 + Math.abs(round(u, 23, seed + 1)) * 0.2);
-  const n = Math.round((x1 - x0) / 4);
-  q.moveTo(x0, y);
-  for (let i = 0; i <= n; i++) q.lineTo(x0 + (i / n) * (x1 - x0), y - edge((i % n) / n, 21));
-  for (let i = n; i >= 0; i--) q.lineTo(x0 + (i / n) * (x1 - x0), y + edge((i % n) / n, 34));
-  q.closePath();
+  for (const way of [1, -1]) {
+    q.save();
+    q.translate(x, 0);
+    q.scale(way, 1);
+    q.beginPath();
+    q.rect(-SIZE, 0, SIZE + 0.4, SIZE);
+    q.clip();
+    q.translate(-x, 0);
+    if (way < 0) q.globalAlpha = faint;
+    work();
+    q.restore();
+  }
 }
 
 /** Running down from (x, y), or up if `long` is less than nothing: wide where it began, with a bead on the end. */

@@ -3,11 +3,11 @@
  * off, you see the ribs.
  */
 
-import { box, cut } from "@/art/paper/edges";
 import { inkOver } from "@/art/paper/ink";
 import type { Ctx, Pt } from "@/art/paper/pen";
-import { ALONG, card, gougeMarks, inside, scale } from "./card";
-import type { Rand, Tones } from "@/art/scenery/place";
+import { card, inside, scale } from "./card";
+import { REACH_IN, comingRound, down, type Inward } from "./sides";
+import type { Tones } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { BLACK } from "@/art/scenery/tones";
@@ -17,58 +17,115 @@ import { SIZE } from "@/game/tuning";
 /** From one rib to the next. Goes into a sheet a whole number of times, so that it meets itself. */
 export const RIB = SIZE / 64;
 
-/** One board seen from the edge, lying flat with its top left corner at (x, y), `t` thick. */
-export function boardEdge(q: Ctx, c: Tones, x: number, y: number, w: number, t: number, lift = 8): void {
-  const shape = () => cut(q, box(x, y, w, t), 1.3, x + y);
+/**
+ * One board standing on end and seen from the edge, `t` thick, from the top of a sheet to the foot of it. The wave goes
+ * up it. Boards that lie flat are for standing on, and there are none of those in the scenery.
+ */
+export function onEnd(q: Ctx, c: Tones, x: number, t: number, lift = 10): void {
+  // A whole number of waves, so that it meets itself.
+  const pitch = SIZE / Math.round(SIZE / (t * 1.3));
+  const lean = (y: number) => x + Math.sin((y / SIZE) * TAU + x) * t * 0.1;
+  const band = (from: number, to: number) => {
+    for (let y = -60; y <= SIZE + 60; y += 20) q.lineTo(lean(y) + from, y);
+    for (let y = SIZE + 60; y >= -60; y -= 20) q.lineTo(lean(y) + to, y);
+    q.closePath();
+  };
+  const shape = () => band(0, t);
   card(q, shape, mix(c.dim, BLACK, 0.3), lift, 0.2);
   inside(q, shape, () => {
-    // The wave starts wherever this board happened to be cut.
-    const pitch = t * 1.3;
-    const from = x - pitch + ((x * 7 + y) % pitch);
     q.lineJoin = "round";
-    for (const [dy, color, wide] of [
+    for (const [dx, color, wide] of [
       [t * 0.07, mix(c.dim, BLACK, 0.55), t * 0.16],
-      [0, mix(c.body, c.lit, 0.7), t * 0.15],
+      [0, mix(c.body, c.lit, 0.55), t * 0.14],
     ] as const) {
       q.beginPath();
-      for (let px = from; px < x + w + pitch; px += pitch / 10)
-        q.lineTo(px, y + t / 2 + dy + Math.sin((px / pitch) * TAU) * t * 0.3 + wander(px / 23) * 0.8);
+      for (let y = -60; y < SIZE + 60; y += pitch / 10) q.lineTo(lean(y) + t / 2 + dx + Math.sin((y / pitch) * TAU + x) * t * 0.28, y);
       q.strokeStyle = css(color);
       q.lineWidth = wide;
       q.stroke();
     }
-    // The two flat sheets, the top one in the light.
-    q.fillStyle = css(mix(c.body, c.lit, 0.9));
-    q.fillRect(x - 2, y - 2, w + 4, 2 + t * 0.17);
-    q.fillStyle = css(mix(c.body, c.dim, 0.2));
-    q.fillRect(x - 2, y + t * 0.84, w + 4, t * 0.2);
+    // The two flat sheets, the one on the left in the light.
+    for (const [from, to, tone] of [
+      [-2, t * 0.15, mix(c.body, c.lit, 0.75)],
+      [t * 0.86, t + 2, mix(c.body, c.dim, 0.2)],
+    ] as const) {
+      q.beginPath();
+      band(from, to);
+      q.fillStyle = css(tone);
+      q.fill();
+    }
   });
 }
 
-/** A heap of offcuts, one on another, all the way from `y` down to `y + h`. `at` is how far out each side of it goes at a height. */
-export function strata(
-  q: Ctx,
-  r: Rand,
-  c: Tones,
-  y: number,
-  h: number,
-  thick: number,
-  at: (u: number) => readonly [left: number, right: number]
-): void {
-  const n = Math.max(1, Math.round(h / thick));
-  const t = h / n;
-  // From the bottom, so that each throws its shadow on the one it lies on.
-  for (let i = n - 1; i >= 0; i--) {
-    const [x0, x1] = at((i + 0.5) / n);
-    const [a, b] = [x0 + (r() - 0.5) * t * 1.1, x1 + (r() - 0.5) * t * 1.1];
-    if (b - a < t) continue;
-    if (r() > 0.76) {
-      // Now and then one lies the other way round, and there is only the flat of it.
-      const slip = () => cut(q, box(a, y + i * t, b - a, t + 1), 1.4, i * 3 + y);
-      card(q, slip, mix(c.body, c.dim, 0.35), 8);
-      inside(q, slip, () => gougeMarks(q, r, [a, y + i * t, b - a, t], (b - a) / 20, c.dim, 0.5, ALONG, 40, 2));
-    } else boardEdge(q, c, a, y + i * t, b - a, t + 1);
+/** The cut edge of a board that goes from `a` to `b`, `t` thick. */
+export function cutEdge(q: Ctx, c: Tones, [x0, y0]: Pt, [x1, y1]: Pt, t: number): void {
+  const long = Math.hypot(x1 - x0, y1 - y0);
+  q.save();
+  q.translate(x0, y0);
+  q.rotate(Math.atan2(y1 - y0, x1 - x0));
+  const edge = () => q.rect(0, 0, long, t);
+  card(q, edge, mix(c.dim, BLACK, 0.25), 6, 0.2);
+  inside(q, edge, () => {
+    q.strokeStyle = css(mix(c.body, c.lit, 0.7));
+    q.lineWidth = t * 0.17;
+    q.beginPath();
+    for (let x = 0; x <= long; x += t / 7) q.lineTo(x, t / 2 + Math.sin((x / t) * 4.8) * t * 0.26);
+    q.stroke();
+    q.fillStyle = css(mix(c.body, c.lit, 0.9));
+    q.fillRect(0, 0, long, t * 0.16);
+    q.fillStyle = css(mix(c.body, c.lit, 0.3));
+    q.fillRect(0, t * 0.85, long, t * 0.15);
+  });
+  q.restore();
+}
+
+/** Where the flat sheet has been pulled off, and it is only ribs. */
+export function peeled(q: Ctx, c: Tones, t: Tear): void {
+  const shape = () => round(q, t, () => 0, 3);
+  q.beginPath();
+  round(q, t, () => 6, 5);
+  q.fillStyle = css(mix(c.body, c.lit, 0.8));
+  q.fill();
+  inside(q, shape, () => {
+    const [[x, y], [w, h]] = [t.at, t.size];
+    ribs(q, c, x - w * 1.6, y - h * 1.6, x + w * 1.6, y + h * 1.6);
+  });
+}
+
+/** Ribs, over everything there is from `x0` to `x1`. */
+function ribs(q: Ctx, c: Tones, x0: number, y0: number, x1: number, y1: number): void {
+  q.fillStyle = css(mix(c.body, c.dim, 0.75));
+  q.fillRect(x0, y0, x1 - x0, y1 - y0);
+  for (const [at, wide, tone] of [
+    [0.12, 0.34, mix(c.body, c.lit, 0.55)],
+    [0.64, 0.36, mix(c.dim, BLACK, 0.45)],
+  ] as const) {
+    q.fillStyle = css(tone);
+    for (let x = Math.floor(x0 / RIB) * RIB; x < x1; x += RIB) q.fillRect(x + RIB * at, y0, RIB * wide, y1 - y0);
   }
+  q.beginPath();
+  q.rect(x0, y0, x1 - x0, y1 - y0);
+  inkOver(q, "worn", 0.5);
+}
+
+/** A wall down one side that has been torn off, as far in as `inward`, with `bare` of the ribs showing along the tear. */
+export function tornSide(q: Ctx, c: Tones, way: 1 | -1, inward: Inward, bare: Inward, seed: number, lift = 22): void {
+  const rag = (u: number, k: number) => comingRound(u, 60, seed + k) * 4 + comingRound(u, 170, seed + k * 2) * 3;
+  const edge = (u: number) => inward(u) + rag(u, 1);
+  const flat = (u: number) => inward(u) - Math.max(6, bare(u)) + rag(u, 5) * 1.5;
+  const wall = () => down(q, way, edge, 3);
+  card(q, wall, mix(c.body, c.dim, 0.75), lift, 0.2);
+  inside(q, wall, () => {
+    ribs(q, c, way > 0 ? -100 : SIZE - REACH_IN - 60, -80, way > 0 ? REACH_IN + 60 : SIZE + 100, SIZE + 80);
+    // The flat sheet, and the torn edge of it, which is pale and has fibres.
+    card(q, () => down(q, way, (u) => flat(u) + 8 + rag(u, 9), 3), mix(c.body, c.lit, 0.9), 10, 0.2);
+    const top = () => down(q, way, flat, 3);
+    card(q, top, c.body, 0, 0.3);
+    inside(q, top, () => {
+      q.fillStyle = css(c.dim, 0.16);
+      for (let x = way > 0 ? 0 : SIZE - RIB * 16; x < (way > 0 ? RIB * 16 : SIZE); x += RIB) q.fillRect(x, -80, RIB * 0.36, SIZE + 160);
+    });
+  });
 }
 
 /** Somewhere the card has been torn right through. */
@@ -96,8 +153,18 @@ function round(q: Ctx, { at: [x, y], size: [w, h], seed }: Tear, out: (a: number
   q.closePath();
 }
 
-/** The whole of a sheet, with holes torn in it, the ribs showing round each. None of them may reach the edge of it. */
-export function tornSheet(q: Ctx, c: Tones, tears: readonly Tear[], lift = 26): void {
+/**
+ * The whole of a sheet, with holes torn in it, the ribs showing round each. None of them may reach the edge of it. If
+ * you will only see it through a hole in the next one, say so with `seen`, and the rest of it isn't printed.
+ */
+export function tornSheet(q: Ctx, c: Tones, tears: readonly Tear[], lift = 26, seen?: Tear): void {
+  q.save();
+  if (seen) {
+    const [[x, y], [w, h]] = [seen.at, seen.size];
+    q.beginPath();
+    q.rect(x - w * 1.3 - 12, y - h * 1.3 - 12, w * 2.6 + 24, h * 2.6 + 24);
+    q.clip();
+  }
   const hole = (t: Tear) => round(q, t, () => 0, 5);
   const all = () => {
     q.rect(-1, -1, SIZE + 2, SIZE + 2);
@@ -125,6 +192,7 @@ export function tornSheet(q: Ctx, c: Tones, tears: readonly Tear[], lift = 26): 
     for (let x = 0; x < SIZE; x += RIB) q.fillRect(x, 0, RIB * 0.36, SIZE);
   });
   for (const t of tears) bared(q, c, t, hole);
+  q.restore();
 }
 
 /** Where the flat sheet has come away. */
@@ -144,17 +212,7 @@ function bared(q: Ctx, c: Tones, t: Tear, hole: (t: Tear) => void): void {
   q.fillStyle = css(mix(c.body, c.lit, 0.95));
   q.fill("evenodd");
   inside(q, strip(0, 6), () => {
-    q.fillStyle = css(mix(c.body, c.dim, 0.75));
-    q.fillRect(at[0] - w, at[1] - h, w * 2, h * 2);
-    for (let x = Math.floor((at[0] - w) / RIB) * RIB; x < at[0] + w; x += RIB) {
-      q.fillStyle = css(mix(c.body, c.lit, 0.55));
-      q.fillRect(x + RIB * 0.12, at[1] - h, RIB * 0.34, h * 2);
-      q.fillStyle = css(mix(c.dim, BLACK, 0.45));
-      q.fillRect(x + RIB * 0.64, at[1] - h, RIB * 0.36, h * 2);
-    }
-    q.beginPath();
-    q.rect(at[0] - w, at[1] - h, w * 2, h * 2);
-    inkOver(q, "worn", 0.5);
+    ribs(q, c, at[0] - w, at[1] - h, at[0] + w, at[1] + h);
     // It is a little way down from the flat sheet, which throws a shadow on it.
     q.shadowColor = "rgb(0 0 0 / 0.6)";
     q.shadowBlur = 9 * scale;

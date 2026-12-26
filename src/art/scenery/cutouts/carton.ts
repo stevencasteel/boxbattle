@@ -5,7 +5,7 @@ import type { Ctx, Pt } from "@/art/paper/pen";
 import { DOWN, card, gougeMarks, inside, scale } from "./card";
 import type { Rand, Tones } from "@/art/scenery/place";
 import { BLACK } from "@/art/scenery/tones";
-import { TAU } from "@/engine/math";
+import { TAU, clamp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix, type RGB } from "@/game/palette";
 
@@ -113,32 +113,43 @@ export function makersMark(q: Ctx, x: number, y: number, R: number, color: RGB, 
 
 /** Shredded paper, in a heap from `x` to `x + w` along `y`, as high as `h` in the middle. */
 export function shreds(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number, n: number): void {
+  const high = (u: number) => Math.sin(clamp(u) * Math.PI) * h * (0.72 + wander(u * 5 + x) * 0.2);
   const heap = () => {
-    q.moveTo(x - 150, y + 260);
-    for (let i = 0; i <= 24; i++) q.lineTo(x + (i / 24) * w, y - Math.sin((i / 24) * Math.PI) * h * (0.62 + wander(i + x) * 0.12));
-    q.lineTo(x + w + 150, y + 260);
+    q.moveTo(x - 60, y + 260);
+    for (let i = 0; i <= 24; i++) q.lineTo(x + (i / 24) * w, y - high(i / 24) * 0.8);
+    q.lineTo(x + w + 60, y + 260);
     q.closePath();
   };
-  card(q, heap, mix(c.body, c.dim, 0.5), 12);
+  card(q, heap, mix(c.body, c.dim, 0.6), 12);
   for (let i = 0; i < n; i++) {
+    // The ones at the back first, and the ones on top last.
     const u = r();
-    const top = Math.sin(u * Math.PI) * h;
-    const [px, py] = [x + u * w, y + 14 - r() * top];
-    const [s, a, wide] = [26 + r() * 46, r() * TAU, 8 + r() * 7];
-    // Each has been through a machine, and has a curl in it.
-    const curl = () => {
-      const m = 9;
-      const at = (k: number, d: number): Pt => {
-        const t = a + (k / m) * (2.4 + (i % 3));
-        const R = s * (0.35 + 0.1 * (k / m));
-        return [px + Math.cos(t) * (R + d) + (k / m) * s * 0.7, py + Math.sin(t) * (R + d) * 0.5];
+    const up = (0.25 + r() * 0.75) * (0.4 + (0.6 * i) / n);
+    const [px, py] = [x + u * w, y + 24 - up * high(u) * 1.1];
+    // Each came through the machine a different length, and sprang back as much as it wanted to: some hardly at all.
+    const long = 40 + r() ** 2 * 170;
+    const curl = r() < 0.3 ? 0 : 12 + r() * 18;
+    const [turns, a, from, wide] = [0.8 + long / 80, (r() - 0.5) * 1.5 + (r() < 0.5 ? Math.PI : 0), r() * TAU, 7 + r() * 6];
+    const bend = (r() - 0.5) * long * 0.7;
+    const at = (k: number): Pt => {
+      const t = from + k * turns * TAU;
+      const [ax, ay] = [(k - 0.5) * long + Math.cos(t) * curl, Math.sin(t) * curl * 0.8 + (k - 0.5) ** 2 * bend];
+      return [px + ax * Math.cos(a) - ay * Math.sin(a), py + ax * Math.sin(a) + ay * Math.cos(a) + (k - 0.5) ** 2 * 24];
+    };
+    // A strip that turns edge on to you, and face on again, as it goes round.
+    const strip = () => {
+      const m = Math.round(8 + turns * 9);
+      const side = (k: number, way: number): Pt => {
+        const t = from + k * turns * TAU;
+        const half = (curl ? wide * (0.32 + 0.68 * Math.abs(Math.sin(t * 0.5))) : wide) / 2;
+        const [ax, ay] = at(k);
+        return [ax + way * half * 0.5, ay + way * half];
       };
-      for (let k = 0; k <= m; k++) q.lineTo(...at(k, 0));
-      for (let k = m; k >= 0; k--) q.lineTo(...at(k, wide));
+      for (let k = 0; k <= m; k++) q.lineTo(...side(k / m, -1));
+      for (let k = m; k >= 0; k--) q.lineTo(...side(k / m, 1));
       q.closePath();
     };
-    // The ones on top are in the light.
-    const high = 0.1 + 0.5 * ((y - py) / h) + r() * 0.3;
-    card(q, curl, mix(c.body, i % 7 ? c.th.haze : c.tint, Math.max(0.06, i % 7 ? high : high * 0.6)), 3, 0.2);
+    const light = 0.12 + 0.4 * up + r() ** 3 * 0.45;
+    card(q, strip, mix(c.body, i % 6 ? c.th.haze : c.tint, light), 3, 0.2);
   }
 }

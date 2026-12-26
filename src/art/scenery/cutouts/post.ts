@@ -1,12 +1,13 @@
 /** What goes through a post room: pigeonholes, letters, parcels, labels, and a great deal of string. Nothing on any of it can be read. */
 
 import { box, cut, gouge } from "@/art/paper/edges";
-import type { Ctx } from "@/art/paper/pen";
+import type { Ctx, Pt } from "@/art/paper/pen";
 import { DOWN, card, gougeMarks, inside } from "./card";
 import type { Rand, Tones } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
+import { SIZE } from "@/game/tuning";
 
 /** Somebody's address, from a long way off. */
 function scribble(q: Ctx, color: RGB, alpha: number, x: number, y: number, w: number, rows: number, gap: number): void {
@@ -57,92 +58,176 @@ export function parcel(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: numbe
   q.restore();
 }
 
-/** What is in one of them. */
-function contents(q: Ctx, r: Rand, c: Tones, x: number, y: number, s: number, kind: number): void {
-  const paper = mix(c.body, c.lit, 0.62);
-  if (kind < 0.36) {
-    // Letters, on edge, leaning on one another.
-    const n = 3 + Math.floor(r() * 5);
-    const lean = 0.06 + r() * 0.24;
-    for (let i = 0; i < n; i++) {
-      const [ex, tall] = [x + s * (0.1 + i * 0.085), s * (0.5 + r() * 0.22)];
-      card(
-        q,
-        () =>
-          cut(
-            q,
-            [
-              [ex + tall * lean, y + s - tall],
-              [ex + tall * lean + s * 0.05, y + s - tall],
-              [ex + s * 0.05, y + s],
-              [ex, y + s],
-            ],
-            0.6,
-            ex
-          ),
-        mix(paper, i % 3 ? c.body : c.tint, 0.2 + (i % 2) * 0.2),
-        3,
-        0.2
-      );
-    }
-  } else if (kind < 0.52) parcel(q, r, c, x + s * 0.16, y + s, s * 0.62, s * (0.4 + r() * 0.2), mix(c.body, c.lit, 0.3));
-  else if (kind < 0.62) {
-    // Rolled up, end on.
-    for (const [dx, dy] of [
-      [0.24, 0.16],
-      [0.54, 0.16],
-      [0.39, 0.42],
-    ]) {
-      card(q, () => q.arc(x + s * dx, y + s * (1 - dy), s * 0.145, 0, TAU), paper, 3, 0.2);
-      q.strokeStyle = css(c.dim, 0.8);
-      q.lineWidth = 1.6;
+/** How far away a wall of pigeonholes begins, how far off it stops, and how many holes there are between. */
+const [HERE, THERE, COLUMNS] = [1.08, 2.8, 7] as const;
+/** From one shelf to the next, on the nearest of them. */
+const SHELF = 158;
+
+/** An aisle with a wall of pigeonholes on either side of it, going away to `eye`. `wide` is half of how wide it is where you are. */
+export interface Aisle {
+  eye: Pt;
+  wide: number;
+  /** Is the sun on this one? */
+  sunny: (way: number, column: number, row: number) => boolean;
+  /** What the air does to things a long way down it. */
+  air: RGB;
+}
+
+/** Half as wide as the far end of it looks. */
+export const farEnd = ({ wide }: Aisle): number => wide / THERE;
+
+/** The two walls of it. They go on for ever up and down, and there are a great many letters in them. */
+export function aisle(q: Ctx, r: Rand, c: Tones, a: Aisle): void {
+  for (const way of [-1, 1]) {
+    // A place on the wall: so many columns along, and so many shelves down.
+    const at = (col: number, row: number): Pt => {
+      const z = HERE + ((THERE - HERE) * col) / COLUMNS;
+      return [a.eye[0] + (way * a.wide) / z, a.eye[1] + (row * SHELF) / z];
+    };
+    const quad = (c0: number, c1: number, r0: number, r1: number) => {
+      for (const p of [at(c0, r0), at(c1, r0), at(c1, r1), at(c0, r1)]) q.lineTo(...p);
+      q.closePath();
+    };
+    const fill = (tone: RGB, alpha: number, trace: () => void) => {
+      q.fillStyle = css(tone, alpha);
       q.beginPath();
-      for (let t = 0; t < 40; t++)
-        q.lineTo(x + s * dx + Math.cos(t * 0.4) * s * 0.0034 * t, y + s * (1 - dy) + Math.sin(t * 0.4) * s * 0.0034 * t);
-      q.stroke();
-    }
+      trace();
+      q.fill();
+    };
+    const rows = Math.ceil((SIZE * THERE) / SHELF);
+    // The wood of it, a strip for every column, and paler all the way down.
+    for (let i = 0; i < COLUMNS; i++)
+      fill(mix(mix(c.body, c.dim, 0.35), a.air, (i / COLUMNS) * 0.62), 1, () => quad(i - 0.01, i + 1.01, -rows, rows));
+    for (let j = -rows; j < rows; j++)
+      for (let i = 0; i < COLUMNS; i++) {
+        const [y0, y1] = [at(i, j)[1], at(i, j + 1)[1]];
+        const [kind, tall, lean] = [r(), 0.42 + r() * 0.3, r() * 0.12];
+        if (y1 < -90 || y0 > SIZE + 90) continue;
+        const air = (i / COLUMNS) * 0.62;
+        const sun = a.sunny(way, i, j);
+        const tone = (color: RGB) => mix(color, a.air, air);
+        const wood = mix(c.body, c.dim, sun ? 0 : 0.55);
+        if (sun) fill(tone(mix(c.body, c.th.haze, 0.72)), 1, () => quad(i, i + 1, j, j + 1));
+        // In the dark; and the board at the far side of it, which is turned to you.
+        fill(tone(mix(c.dim, INK, sun ? 0.18 : 0.34)), 1, () => quad(i + 0.08, i + 0.94, j + 0.08, j + 0.88));
+        fill(tone(mix(wood, c.dim, 0.3)), 1, () => quad(i + 0.74, i + 0.94, j + 0.14, j + 0.88));
+        // One in six is empty, and now and then two of them are one.
+        const paper = tone(mix(c.body, c.lit, sun ? 1.5 : 0.45));
+        if (kind < 0.55) {
+          const n = 2 + Math.floor(r() * 4);
+          for (let k = 0; k < n; k++)
+            fill(k % 2 ? paper : mix(paper, c.dim, 0.14), 1, () => {
+              const x = i + 0.14 + k * 0.12;
+              for (const p of [at(x + lean, j + 0.88 - tall), at(x + lean + 0.1, j + 0.88 - tall), at(x + 0.1, j + 0.88), at(x, j + 0.88)])
+                q.lineTo(...p);
+            });
+        } else if (kind < 0.83) {
+          fill(mix(paper, wood, 0.4), 1, () => quad(i + 0.16, i + 0.7, j + 0.88 - tall, j + 0.88));
+          fill(tone(mix(c.dim, INK, 0.3)), 0.7, () => {
+            quad(i + 0.4, i + 0.43, j + 0.88 - tall, j + 0.88);
+            quad(i + 0.16, i + 0.7, j + 0.9 - tall * 0.6, j + 0.92 - tall * 0.6);
+          });
+        }
+        // The edge of the shelf, and whose it is.
+        fill(tone(mix(wood, c.lit, sun ? 1 : 0.45)), 1, () => quad(i + 0.04, i + 0.96, j + 0.88, j + 0.91));
+        fill(tone(mix(wood, c.lit, 0.9)), 1, () => quad(i + 0.34, i + 0.62, j + 0.93, j + 1.03));
+      }
   }
 }
 
-/** A wall of pigeonholes, `cols` by `rows`, each `s` from the next. `full` is how many of them have anything in. */
-export function pigeonholes(q: Ctx, r: Rand, c: Tones, x: number, y: number, cols: number, rows: number, s: number, full: number): void {
-  const wood = s * 0.1;
-  const deep = mix(c.body, c.dim, 0.95);
-  q.fillStyle = css(c.body);
-  q.fillRect(x - 0.6, y - 0.6, cols * s + 1.2, rows * s + 1.2);
-  for (let j = 0; j < rows; j++)
-    for (let i = 0; i < cols; i++) {
-      const [hx, hy, w] = [x + i * s + wood, y + j * s + wood * 0.8, s - wood];
-      const h = s - wood * 2.4;
-      const hole = () => cut(q, box(hx, hy, w - wood * 0.4, h), 1, i * 5 + j * 11);
+/** A window as tall as the room, round at the top, with its foot at `y1`: nothing to be seen out of it but the day. */
+export function tallWindow(q: Ctx, r: Rand, x: number, half: number, y0: number, y1: number, day: RGB, bar: RGB): void {
+  const arch = (d: number) => {
+    q.moveTo(x - half + d, y1);
+    q.lineTo(x - half + d, y0 + half);
+    q.arc(x, y0 + half, half - d, Math.PI, TAU);
+    q.lineTo(x + half - d, y1);
+    q.closePath();
+  };
+  card(q, () => arch(-16), bar, 0, 0.3);
+  q.fillStyle = css(day);
+  q.beginPath();
+  arch(0);
+  q.fill();
+  inside(
+    q,
+    () => arch(0),
+    () => {
+      gougeMarks(q, r, [x - half, y0, half * 2, y1 - y0], 60, bar, 0.12, DOWN, 90, 3);
+      // Lead, or string: there are no straight ones going across, because they would look like shelves.
+      q.strokeStyle = css(bar, 0.7);
+      q.lineWidth = 6;
       q.beginPath();
-      hole();
-      q.fillStyle = css(deep);
-      q.fill();
-      inside(q, hole, () => {
-        // The light gets as far as the right side of it, and the floor.
-        q.fillStyle = css(mix(c.body, c.lit, 0.16));
-        q.beginPath();
-        q.moveTo(hx + w, hy);
-        q.lineTo(hx + w * 0.82, hy + h * 0.16);
-        q.lineTo(hx + w * 0.82, hy + h * 0.86);
-        q.lineTo(hx, hy + h * 0.86);
-        q.lineTo(hx, hy + h);
-        q.lineTo(hx + w, hy + h);
-        q.fill();
-        if (r() < full) contents(q, r, c, hx, hy, h, r() * 0.62);
-        // And the top and the left of it throw a shadow on whatever is inside.
-        q.fillStyle = css(mix(c.dim, INK, 0.3), 0.3);
-        q.fillRect(hx, hy, w, h * 0.13);
-        q.fillRect(hx, hy, w * 0.08, h);
-      });
-      // The front edge of the shelf, in the light, and whose it is.
-      q.fillStyle = css(mix(c.body, c.lit, 0.75));
-      q.fillRect(hx, hy + h, w - wood * 0.4, 2.4);
-      const label = () => cut(q, box(hx + w * 0.3, hy + h + wood * 0.34, w * 0.36, wood * 0.9), 0.5, i + j * 3);
-      card(q, label, mix(c.body, c.lit, 0.95), 2, 0.2);
-      scribble(q, c.dim, 0.8, hx + w * 0.35, hy + h + wood * 0.82, w * 0.24, 1, 4);
+      for (const u of [-0.34, 0.34]) {
+        q.moveTo(x + u * half, y0 - 10);
+        q.lineTo(x + u * half + wander(u * 9) * 2, y1);
+      }
+      for (let k = 1; k < 6; k++) {
+        const y = y0 + half * 1.1 + k * half * 1.05;
+        q.moveTo(x - half, y);
+        q.quadraticCurveTo(x, y - half * 0.62, x + half, y);
+      }
+      q.stroke();
     }
+  );
+}
+
+/** A mail sack, full, hanging by its neck from (x, y). */
+export function sack(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h: number, color: RGB): void {
+  const shape = () => {
+    q.moveTo(x - w * 0.13, y);
+    q.bezierCurveTo(x - w * 0.16, y + h * 0.16, x - w * 0.62, y + h * 0.3, x - w * 0.5, y + h * 0.78);
+    q.bezierCurveTo(x - w * 0.44, y + h * 1.03, x + w * 0.42, y + h * 1.05, x + w * 0.5, y + h * 0.8);
+    q.bezierCurveTo(x + w * 0.6, y + h * 0.34, x + w * 0.15, y + h * 0.18, x + w * 0.13, y);
+    q.closePath();
+  };
+  // What sticks up out of the neck of it.
+  card(q, () => cut(q, [[x - w * 0.12, y + 6], [x - w * 0.24, y - h * 0.1], [x - w * 0.04, y - h * 0.06], [x + w * 0.1, y - h * 0.12], [x + w * 0.23, y - h * 0.08], [x + w * 0.12, y + 6]], 1.4, x), mix(color, c.lit, 0.2), 6); // prettier-ignore
+  card(q, shape, color, 18, 0.4);
+  inside(q, shape, () => {
+    // It bulges, and is pulled into creases at the top.
+    q.fillStyle = css(mix(color, INK, 0.4), 0.4);
+    q.beginPath();
+    q.ellipse(x + w * 0.5, y + h * 0.7, w * 0.42, h * 0.6, 0.2, 0, TAU);
+    q.fill();
+    q.fillStyle = css(mix(color, INK, 0.45), 0.7);
+    q.beginPath();
+    for (const [u, a] of [
+      [-0.09, 2.05],
+      [-0.03, 1.72],
+      [0.03, 1.44],
+      [0.09, 1.1],
+    ] as const)
+      gouge(q, x + w * u, y + h * 0.02, a, h * 0.42, 6, u * 60);
+    q.fill();
+    gougeMarks(q, r, [x - w * 0.5, y + h * 0.3, w * 0.4, h * 0.6], 16, c.lit, 0.4, DOWN, 60, 3);
+    const patch = () => cut(q, box(x - w * 0.24, y + h * 0.52, w * 0.36, h * 0.2), 1.2, y);
+    card(q, patch, mix(color, BONE, 0.42), 3);
+    scribble(q, mix(color, INK, 0.5), 0.8, x - w * 0.2, y + h * 0.58, w * 0.28, 3, h * 0.045);
+  });
+  q.strokeStyle = css(mix(color, INK, 0.45));
+  q.lineWidth = Math.max(3, w * 0.035);
+  q.beginPath();
+  q.ellipse(x, y + 3, w * 0.135, h * 0.018, 0, 0, TAU);
+  q.stroke();
+}
+
+/** A letter, turning over as it comes down. (x, y) is the middle of it. */
+export function letter(q: Ctx, c: Tones, x: number, y: number, w: number, a: number, color: RGB): void {
+  const h = w * 0.62;
+  q.save();
+  q.translate(x, y);
+  q.rotate(a);
+  const sheet = () => cut(q, box(-w / 2, -h / 2, w, h), 1, x);
+  card(q, sheet, color, 9, 0.24);
+  q.strokeStyle = css(mix(color, c.dim, 0.7), 0.8);
+  q.lineWidth = 1.8;
+  q.beginPath();
+  q.moveTo(-w / 2, -h / 2);
+  q.lineTo(0, h * 0.12);
+  q.lineTo(w / 2, -h / 2);
+  q.stroke();
+  q.restore();
 }
 
 /** A luggage label, hanging by its string from (0, 0). */

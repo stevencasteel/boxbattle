@@ -9,7 +9,7 @@ import { newCanvas, type Ctx } from "@/art/paper/pen";
 import type { Facing } from "@/art/scenery/place";
 import { isDay } from "@/art/scenery/tones";
 import { TAU } from "@/engine/math";
-import { hash, wander } from "@/engine/noise";
+import { hash } from "@/engine/noise";
 import { BONE, INK, css, mix, type Theme } from "@/game/palette";
 
 export type Faced = Exclude<Facing, "stone" | "timber" | "tiles" | "tin">;
@@ -208,9 +208,9 @@ export function faced(ctx: Ctx, th: Theme, kind: Faced, x: number, y: number, w:
   // A tile is printed finer than it is seen.
   const p = tile(ctx, th, kind, edge ? Math.max(4, Math.round(h)) : TALL, edge);
   p.setTransform(new DOMMatrix().scale(1 / FINE));
+  if (kind === "wet" && edge) hangingDrips(ctx, th, x, w, h);
   ctx.fillStyle = p;
   ctx.beginPath();
-  if (kind === "wet" && edge) hangingDrips(ctx, x, w, h);
   ctx.rect(1, 1, w - 2, h - 2);
   ctx.fill();
   if (!edge && kind === "cloth") hem(ctx, th, w);
@@ -231,14 +231,26 @@ function hem(ctx: Ctx, th: Theme, w: number): void {
   ctx.setLineDash([]);
 }
 
-/** It has run a little way down off the edge, and stopped. */
-function hangingDrips(ctx: Ctx, seed: number, w: number, h: number): void {
-  for (let i = 0; i < w / 60; i++) {
-    const x = 12 + hash(i * 3.1 + seed) * (w - 24);
-    const [half, long] = [3 + hash(i + seed) * 2.5, 6 + Math.abs(wander(i * 4.7 + seed)) * 16];
-    ctx.moveTo(x - half * 2, h - 2);
-    ctx.quadraticCurveTo(x - half, h, x - half * 0.8, h + long);
-    ctx.quadraticCurveTo(x, h + long + half * 2, x + half * 0.8, h + long);
-    ctx.quadraticCurveTo(x + half, h, x + half * 2, h - 2);
+/** It has run a little way down off the edge, and stopped. A bead on the end of each, with the light down one side of it. */
+function hangingDrips(ctx: Ctx, th: Theme, seed: number, w: number, h: number): void {
+  const n = Math.max(1, Math.round(w / 64));
+  const all = Array.from({ length: n }, (_, i) => ({
+    x: 14 + ((i + 0.2 + hash(i * 3.1 + seed) * 0.6) / n) * (w - 28),
+    half: 2.4 + hash(i + seed) * 1.8,
+    long: 7 + hash(i * 4.7 + seed) ** 2 * 24,
+  }));
+  ctx.fillStyle = css(mix(th.slab, INK, 0.3));
+  ctx.beginPath();
+  for (const { x, half, long } of all) {
+    ctx.moveTo(x - half * 3, h - 2);
+    ctx.quadraticCurveTo(x - half * 0.7, h, x - half * 0.7, h + long * 0.6);
+    ctx.quadraticCurveTo(x - half * 1.3, h + long + half, x, h + long + half * 1.4);
+    ctx.quadraticCurveTo(x + half * 1.3, h + long + half, x + half * 0.7, h + long * 0.6);
+    ctx.quadraticCurveTo(x + half * 0.7, h, x + half * 3, h - 2);
   }
+  ctx.fill();
+  ctx.fillStyle = css(mix(th.slab, th.haze, 0.6), 0.8);
+  ctx.beginPath();
+  for (const { x, half, long } of all) gouge(ctx, x - half * 0.3, h + 2, Math.PI / 2, long, 0.8);
+  ctx.fill();
 }

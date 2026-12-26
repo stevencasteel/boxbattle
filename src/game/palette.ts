@@ -122,7 +122,7 @@ export const INSIDE = {
   bottom: dark("#17120f", "#2b221c", "#40332a", "#6d5847", "#5b2136", "#8b715a", "#6f7f9c"),
   corrugate: dark("#1d1512", "#3a2b23", "#54402f", "#8a6c50", "#66203b", "#a88460", "#7c6a62"),
   workbasket: dark("#0e1d27", "#1a3442", "#284c5e", "#4a7488", "#5b2136", "#6d99aa", "#b79c86"),
-  board: dark("#0a1a47", "#13307e", "#1e46a4", "#4a73d2", "#5b2140", "#5f8cea", "#cdd8f2"),
+  board: dark("#0a1640", "#13307e", "#1e46a4", "#587ace", "#5b2140", "#5f8cea", "#cdd8f2"),
   spill: dark("#090a10", "#4c5365", "#363c4b", "#2a2e3c", "#7a1c2e", "#a3acbf", "#7d879d"),
   /** The post room is in daylight. */
   post: {

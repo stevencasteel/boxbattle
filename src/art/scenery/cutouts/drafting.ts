@@ -1,13 +1,13 @@
-/** What is on a draughtsman's board: set squares, a protractor, the long rule, and what has been drawn so far. */
+/** What is on a draughtsman's board: set squares, a protractor, a pencil, and what has been drawn so far. */
 
-import { box, cut } from "@/art/paper/edges";
+import { cut } from "@/art/paper/edges";
 import type { Ctx, Pt } from "@/art/paper/pen";
 import { card, gougeMarks, inside } from "./card";
 import type { Rand, Tones } from "@/art/scenery/place";
 import { BLACK } from "@/art/scenery/tones";
 import { TAU } from "@/engine/math";
 import { hash, wander } from "@/engine/noise";
-import { css, mix } from "@/game/palette";
+import { css, mix, type RGB } from "@/game/palette";
 
 /** White pencil: over it twice, not quite in the same place. */
 export function pencil(q: Ctx, c: Tones, alpha: number, wide: number, trace: () => void): void {
@@ -170,34 +170,35 @@ export function protractor(q: Ctx, r: Rand, c: Tones, x: number, y: number, R: n
   q.restore();
 }
 
-/** The rule that goes right across the board and up and down on two cords. As long as a sheet, so that it never ends. */
-export function parallelRule(q: Ctx, r: Rand, c: Tones, y: number, tall: number, long: number): void {
-  q.strokeStyle = css(mix(c.body, c.lit, 0.5));
-  q.lineWidth = 3;
-  q.beginPath();
-  for (const u of [0.14, 0.86]) {
-    q.moveTo(long * u, y - long);
-    q.lineTo(long * u, y + long);
-  }
-  q.stroke();
-  const bar = () => q.rect(-1, y, long + 2, tall);
+/** A pencil, standing on its point at (x, y), and very long. `lead` is what it writes in. */
+export function pencilStick(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, long: number, a: number, lead: RGB): void {
   q.save();
-  q.beginPath();
-  q.rect(-1, y - 40, long + 2, tall + 90);
-  q.clip();
-  q.fillStyle = "rgb(0 0 0 / 0.2)";
-  q.fillRect(-1, y + 8, long + 2, tall + 10);
-  q.fillRect(-1, y + 8, long + 2, tall + 5);
-  q.restore();
-  card(q, bar, mix(c.body, c.lit, 0.1), 0);
-  inside(q, bar, () => {
-    q.fillStyle = css(mix(c.body, c.lit, 0.62));
-    q.fillRect(-1, y, long + 2, tall * 0.1);
-    q.fillStyle = css(c.dim, 0.7);
-    q.fillRect(-1, y + tall * 0.62, long + 2, tall * 0.05);
-    gougeMarks(q, r, [0, y + tall * 0.2, long - 90, tall * 0.8], 26, c.lit, 0.2, () => 0, 90, 2);
-    q.translate(0, y + tall * 0.1);
-    graduated(q, c, long + 1, long / 80, tall * 0.36, 1);
+  q.translate(x, y);
+  q.rotate(a);
+  const [tip, neck] = [w * 0.34, w * 1.9];
+  const whole = () => cut(q, [[-w * 0.11, -tip], [0, 0], [w * 0.11, -tip], [w / 2, -neck], [w / 2, -long], [-w / 2, -long], [-w / 2, -neck]], 0.8, x); // prettier-ignore
+  const wood = mix(c.body, c.tint, 0.5);
+  card(q, whole, wood, 18, 0.24);
+  inside(q, whole, () => {
+    q.fillStyle = css(lead);
+    q.fillRect(-w, -tip - w * 0.16, w * 2, tip + w);
+    // Six sides, of which you see three; and the paint ends in a scallop on each, where it was sharpened.
+    for (const [i, tone] of [mix(c.body, c.lit, 0.95), mix(c.body, c.lit, 0.5), mix(c.body, BLACK, 0.12)].entries()) {
+      const [x0, x1] = [-w * 0.5 + [0, 0.24, 0.72][i] * w, -w * 0.5 + [0.24, 0.72, 1][i] * w];
+      q.fillStyle = css(tone);
+      q.beginPath();
+      q.moveTo(x0, -long - 4);
+      q.lineTo(x0, -neck - w * 0.05);
+      q.quadraticCurveTo((x0 + x1) / 2, -neck + w * 0.42, x1, -neck - w * 0.05);
+      q.lineTo(x1, -long - 4);
+      q.fill();
+    }
+    gougeMarks(q, r, [-w * 0.42, -long, w * 0.8, long - neck], long / 26, c.lit, 0.3, () => TAU / 4, 60, 1.8);
+    // The end that was dipped, and the band under it.
+    q.fillStyle = css(mix(c.dim, BLACK, 0.2));
+    q.fillRect(-w, -long, w * 2, w * 0.9);
+    q.fillStyle = css(lead, 0.8);
+    q.fillRect(-w, -long + w * 0.98, w * 2, w * 0.16);
   });
-  for (const u of [0.14, 0.86]) card(q, () => cut(q, box(long * u - 16, y + tall * 0.2, 32, tall * 0.6), 1, u), mix(c.body, c.lit, 0.4), 6);
+  q.restore();
 }

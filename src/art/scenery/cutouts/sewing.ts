@@ -1,13 +1,14 @@
 /** What is kept in a workbasket, very big: bobbins, buttons, a pin cushion, hanks of thread, needles, and the basket. */
 
 import { blob, box, cut, gouge } from "@/art/paper/edges";
-import type { Ctx } from "@/art/paper/pen";
+import type { Ctx, Pt } from "@/art/paper/pen";
 import { DOWN, card, gougeMarks, inside } from "./card";
 import type { Rand, Tones } from "@/art/scenery/place";
 import { BLACK } from "@/art/scenery/tones";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix, type RGB } from "@/game/palette";
+import { SIZE } from "@/game/tuning";
 
 /** Standing on (x, y), `w` across its ends and `h` tall, with `thread` round it. */
 export function bobbin(q: Ctx, c: Tones, x: number, y: number, w: number, h: number, thread: RGB): void {
@@ -63,7 +64,7 @@ export function bobbin(q: Ctx, c: Tones, x: number, y: number, w: number, h: num
         1.6,
         x + ey
       );
-    const wood = mix(c.body, c.lit, 0.3);
+    const wood = mix(c.body, c.lit, 0.5);
     card(q, disc, wood, 10);
     inside(q, disc, () => {
       q.fillStyle = css(mix(wood, c.lit, 0.7));
@@ -137,34 +138,120 @@ export function button(
   q.restore();
 }
 
-/** Stuffed, in segments, with pins in it. */
-export function pinCushion(q: Ctx, r: Rand, c: Tones, x: number, y: number, R: number, pins: number): void {
-  for (let i = 0; i < pins; i++) {
-    const a = -Math.PI / 2 + (i - (pins - 1) / 2) * 0.36 + wander(i * 5 + x) * 0.12;
-    const [from, long] = [R * 0.5, R * (0.95 + r() * 0.45)];
-    const [x0, y0, x1, y1] = [
-      x + Math.cos(a) * from,
-      y - R * 0.5 + Math.sin(a) * from * 0.6,
-      x + Math.cos(a) * long,
-      y - R * 0.5 + Math.sin(a) * long,
-    ];
-    q.strokeStyle = css(mix(c.lit, c.glow, 0.25));
-    q.lineWidth = Math.max(2.4, R * 0.022);
+/**
+ * Fat and round, and pulled in by its thread to a button on the top, with leaves cut out of felt round that. `y` is the
+ * foot of it. It is made of `cloth`.
+ */
+export function pinCushion(q: Ctx, r: Rand, c: Tones, x: number, y: number, R: number, cloth: RGB): void {
+  const [cy, ry] = [y - R * 0.78, R * 0.78];
+  const top: Pt = [x, cy - ry * 0.62];
+  // Pins go in behind the button, and lean every way.
+  for (const [i, a] of [-0.62, -0.3, 0.16, 0.5].entries()) {
+    const long = R * (0.72 + r() * 0.3);
+    const [px, py] = [top[0] + Math.sin(a) * long * 1.2, top[1] - Math.cos(a) * long];
+    q.strokeStyle = css(mix(c.lit, c.glow, 0.2));
+    q.lineWidth = Math.max(2.4, R * 0.02);
     q.beginPath();
-    q.moveTo(x0, y0);
-    q.lineTo(x1, y1);
+    q.moveTo(top[0] + Math.sin(a) * R * 0.5, top[1] + R * 0.02);
+    q.lineTo(px, py);
     q.stroke();
-    card(q, () => blob(q, x1, y1, R * 0.075, 0.6, i), mix(i % 2 ? c.tint : c.lit, c.body, 0.25), 5);
+    card(q, () => blob(q, px, py, R * 0.07, 0.6, i), mix(i % 2 ? c.tint : c.lit, c.body, 0.2), 5);
   }
-  const lumps = 5;
-  for (const i of [0, 4, 1, 3, 2]) {
-    const u = (i - (lumps - 1) / 2) / (lumps / 2);
-    const segment = () =>
-      q.ellipse(x + u * R * 0.66, y - R * 0.5, R * (0.42 - Math.abs(u) * 0.09), R * (0.54 - Math.abs(u) * 0.08), u * 0.3, 0, TAU);
-    const tone = mix(mix(c.body, c.lit, 0.3), u < 0 ? c.lit : c.dim, Math.abs(u) * 0.4 + 0.1);
-    card(q, segment, tone, 8);
-    inside(q, segment, () => gougeMarks(q, r, [x + u * R * 0.66 - R * 0.4, y - R, R * 0.26, R], 9, c.lit, 0.4, DOWN, R * 0.3, 2.4));
+  // Every seam pulls it in a little where it goes over the edge.
+  const round = () => {
+    for (let i = 0; i <= 120; i++) {
+      const a = (i / 120) * TAU;
+      const k = 0.955 + Math.abs(Math.sin(a * 4 + 0.5)) * 0.05;
+      q.lineTo(x + Math.cos(a) * R * k, cy + Math.sin(a) * ry * k);
+    }
+    q.closePath();
+  };
+  const [pale, dark] = [mix(cloth, c.lit, 0.55), mix(cloth, BLACK, 0.45)];
+  card(q, round, cloth, 18, 0.36);
+  inside(q, round, () => {
+    // Round, so one side of it is in the dark.
+    for (const [dx, tone, alpha] of [
+      [0.24, dark, 0.4],
+      [0.5, dark, 0.4],
+    ] as const) {
+      q.fillStyle = css(tone, alpha);
+      q.beginPath();
+      q.rect(x - R * 2, cy - R * 2, R * 4, R * 4);
+      q.ellipse(x - R * dx, cy - ry * dx * 0.8, R * 1.04, ry * 1.12, 0, 0, TAU);
+      q.fill("evenodd");
+    }
+    q.lineCap = "round";
+    for (const k of [-1.15, -0.72, -0.24, 0.24, 0.72, 1.15]) {
+      for (const [d, tone, wide, dash] of [
+        [0, dark, R * 0.06, []],
+        [R * 0.045, pale, R * 0.026, []],
+        [-R * 0.06, pale, R * 0.018, [R * 0.05, R * 0.06]],
+      ] as const) {
+        q.strokeStyle = css(tone, 0.8);
+        q.lineWidth = wide;
+        q.setLineDash([...dash]);
+        q.beginPath();
+        q.moveTo(...top);
+        q.bezierCurveTo(x + k * R * 0.9 + d, cy - ry * 0.9, x + k * R * 1.12 + d, cy + ry * 0.2, x + k * R * 0.55 + d, cy + ry * 1.04);
+        q.stroke();
+      }
+    }
+    q.setLineDash([]);
+    gougeMarks(q, r, [x - R * 0.85, cy - ry * 0.7, R * 0.9, ry], R / 7, pale, 0.4, DOWN, R * 0.2, 2.2);
+  });
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + 0.5;
+    q.save();
+    q.translate(...top);
+    q.scale(1, 0.62);
+    q.rotate(a);
+    card(
+      q,
+      () => {
+        q.moveTo(0, -R * 0.05);
+        q.quadraticCurveTo(R * 0.28, -R * 0.2, R * 0.46, 0);
+        q.quadraticCurveTo(R * 0.28, R * 0.2, 0, R * 0.05);
+        q.closePath();
+      },
+      mix(c.body, c.lit, a > 2 && a < 5 ? 0.75 : 0.35),
+      5
+    );
+    q.restore();
   }
+  button(q, r, c, top[0], top[1], R * 0.17, 0, 0.62, 2, mix(c.body, c.lit, 0.9));
+}
+
+/** A pocket sewn on to the lining, against the side of the window: whatever is in it is drawn first. Its mouth sags. */
+export function pocket(q: Ctx, r: Rand, c: Tones, way: 1 | -1, y: number, w: number, h: number, color: RGB): void {
+  const x = way > 0 ? 0 : SIZE;
+  const mouth = (d: number, over: number) => {
+    q.moveTo(x - way * 40, y + d);
+    q.quadraticCurveTo(x + way * w * 0.5, y + h * 0.2 + d, x + way * (w - over), y - h * 0.12 + d);
+  };
+  const shape = () => {
+    mouth(0, 0);
+    q.quadraticCurveTo(x + way * (w + 10), y + h * 0.7, x + way * w * 0.62, y + h * 0.94);
+    q.quadraticCurveTo(x + way * w * 0.3, y + h * 1.04, x - way * 40, y + h);
+    q.closePath();
+  };
+  card(q, shape, color, 18, 0.34);
+  inside(q, shape, () => {
+    gougeMarks(q, r, [Math.min(x, x + way * w), y, w, h], h / 7, c.dim, 0.5, () => -0.8, 40, 2.4);
+    q.lineCap = "round";
+    for (const [d, tone, wide, dash] of [
+      [5, mix(color, c.lit, 0.8), 5, []],
+      [17, c.dim, 3.6, [11, 8]],
+      [15.6, mix(color, c.lit, 1.2), 2.8, [11, 8]],
+    ] as const) {
+      q.strokeStyle = css(tone, 0.9);
+      q.lineWidth = wide;
+      q.setLineDash([...dash]);
+      q.beginPath();
+      mouth(d, 0);
+      q.stroke();
+    }
+    q.setLineDash([]);
+  });
 }
 
 /** A hank of thread, twisted once and hung up by one end. */

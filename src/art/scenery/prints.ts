@@ -165,9 +165,19 @@ export function printNext(themes: readonly Theme[]): void {
 
 /** When there is something else to look at, or nothing going on. Anywhere else a sheet waits until the world holds its breath. */
 const QUIET: readonly string[] = ["title", "intro", "turn", "dead", "ending", "home", "done"];
+/** Inside the box you may stop and look for as long as you like. Frames of standing still before it is taken as quiet. */
+const STOPPED = 45;
+let still = 0;
+let [stoodX, stoodY] = [0, 0];
+function standing({ scene, player: p }: Game): boolean {
+  still = scene === "inside" && p.x === stoodX && p.y === stoodY ? still + 1 : 0;
+  [stoodX, stoodY] = [p.x, p.y];
+  return still > STOPPED;
+}
 
-/** Called every frame: at most one sheet is printed, and in the middle of anything, only while the world holds its breath. */
+/** Called every frame: at most one sheet is printed, and in the middle of anything, only while the world holds its breath or you have stopped. */
 export function printAhead(g: Game): void {
+  const stopped = standing(g);
   if (g.backdrop.theme !== queuedFor) {
     queuedFor = g.backdrop.theme;
     const next = asked.length ? asked.filter((th) => th !== queuedFor) : after(queuedFor);
@@ -185,7 +195,7 @@ export function printAhead(g: Game): void {
     queuedFor = null;
     return;
   }
-  if (QUIET.includes(g.scene) ? frames % 4 : !g.clock.held) return;
+  if (stopped || QUIET.includes(g.scene) ? frames % 4 : !g.clock.held) return;
   const job = queue.shift();
   if (job) printOf(...job);
 }

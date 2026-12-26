@@ -1,13 +1,14 @@
 /** The second face: a workbasket, from the bottom of it. The lid is off, and it is a long way up to the handle. */
 
 import { blob, gouge } from "@/art/paper/edges";
+import type { Ctx } from "@/art/paper/pen";
 import { plain, pool, printed } from "@/art/scenery/cutouts/backing";
 import { card } from "@/art/scenery/cutouts/card";
-import { basket, bobbin, button, hank, needle, pinCushion } from "@/art/scenery/cutouts/sewing";
+import { basket, bobbin, button, hank, needle, pinCushion, pocket } from "@/art/scenery/cutouts/sewing";
 import { darkCorner } from "@/art/scenery/cutouts/weather";
 import { hung } from "@/art/scenery/hanging/onStrings";
 import { piece, type Body } from "@/art/scenery/hanging/shapes";
-import { blank, type Place } from "@/art/scenery/place";
+import { blank, type Place, type Tones } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { BONE, css, mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
@@ -35,11 +36,24 @@ const loose =
     ctx.fill();
   };
 
+/** Where the thread that one of them is on comes away from the rest. */
+const LOOSE = [166, 300] as const;
+
+/** What something hangs by, from there up to `top`, which is behind the next thing. */
+function line(q: Ctx, c: Tones, x: number, y: number, top: number): void {
+  q.strokeStyle = css(mix(c.body, c.lit, 0.5));
+  q.lineWidth = 2.6;
+  q.beginPath();
+  q.moveTo(x, y + 6);
+  q.lineTo(x, top);
+  q.stroke();
+}
+
 export const workbasket: Place = {
   dial: null,
   facing: "cloth",
   wrap: "xy",
-  ways: { front: "y", close: null },
+  ways: { mid: "y", near: "y", front: "y", close: null },
   light: {
     at: [300, -900],
     shafts: [
@@ -96,34 +110,46 @@ export const workbasket: Place = {
   },
   deep: blank,
   far(q, c, r) {
-    const thread = mix(c.body, c.tint, 0.46);
-    hank(q, c, 850, 120, 120, 330, thread);
-    q.strokeStyle = css(mix(c.body, c.lit, 0.5));
-    q.lineWidth = 3;
+    // Threads that go all the way up, and a button or two that never got sewn on.
+    q.strokeStyle = css(mix(c.body, c.lit, 0.42));
+    q.lineWidth = 2.4;
     q.beginPath();
-    q.moveTo(850, -40);
-    q.lineTo(850, 122);
-    // And the end of a thread, going from here to there.
-    q.moveTo(270, 640);
-    q.bezierCurveTo(420, 760, 520, 560, 850, 470);
+    for (const x of [286, 716]) {
+      q.moveTo(x, 0);
+      q.lineTo(x, SIZE);
+    }
     q.stroke();
-    bobbin(q, c, 190, 960, 230, 390, thread);
-    button(q, r, c, 560, 850, 88, 0.3, 0.9, 4);
+    const pale = mix(c.body, c.lit, 0.24);
+    button(q, r, c, 286, 610, 30, 0.2, 0.92, 4, pale);
+    button(q, r, c, 716, 190, 24, -0.3, 0.92, 2, pale);
+    button(q, r, c, 716, 800, 34, 0.5, 0.88, 4, pale);
   },
   mid(q, c, r) {
-    bobbin(q, c, 90, 420, 190, 330, mix(c.body, c.tint, 0.4));
-    pinCushion(q, r, { ...c, body: mix(c.body, c.tint, 0.22) }, 800, 840, 150, 5);
-    button(q, r, c, 300, 905, 64, -0.4, 0.8, 2);
+    const thread = mix(c.body, c.tint, 0.6);
+    line(q, c, 96, 60, -100);
+    hank(q, c, 96, 60, 110, 270, mix(c.body, c.lit, 0.55));
+    bobbin(q, c, 84, 800, 184, 330, thread);
+    pocket(q, r, c, 1, 690, 188, 220, mix(c.body, c.lit, 0.24));
+    line(q, c, ...LOOSE, -164);
+    // One thread: off the bobbin, across, and through the eye of the needle, which is where it belongs.
+    line(q, c, 934, 640, -156);
+    pinCushion(q, r, c, 934, 850, 160, mix(c.body, c.tint, 0.52));
+    needle(q, { ...c, body: mix(c.body, c.th.haze, 0.55), lit: c.th.haze }, 742, 520, 190, 0.82);
+    q.strokeStyle = css(mix(thread, c.lit, 0.55));
+    q.lineWidth = 3.2;
+    q.lineCap = "round";
+    q.beginPath();
+    q.moveTo(154, 560);
+    q.bezierCurveTo(330, 900, 560, 760, 738, 540);
+    q.bezierCurveTo(748, 524, 762, 520, 752, 538);
+    q.bezierCurveTo(730, 580, 700, 600, 706, 660);
+    q.stroke();
   },
   near(q, c, r) {
-    button(q, r, c, 960, 220, 150, 0.5, 0.92, 4, mix(c.body, c.lit, 0.16));
-    needle(q, { ...c, body: mix(c.body, c.th.haze, 0.45), lit: c.th.haze }, 330, 760, 420, 0.42);
-    q.strokeStyle = css(mix(c.body, c.lit, 0.4));
-    q.lineWidth = 3;
-    q.beginPath();
-    q.moveTo(348, 768);
-    q.bezierCurveTo(200, 640, 150, 900, 20, 780);
-    q.stroke();
+    line(q, c, 984, 60, -706);
+    button(q, r, c, 984, 180, 128, 0.5, 0.92, 4, mix(c.body, c.lit, 0.3));
+    line(q, c, 12, 330, -496);
+    button(q, r, c, 12, 420, 92, -0.3, 0.9, 2, mix(c.body, c.lit, 0.22));
   },
   front(q, c) {
     // Selvedge down both sides, and stitches in it.
@@ -155,9 +181,5 @@ export const workbasket: Place = {
     darkCorner(q, c, 0, 0, 190, 200);
     darkCorner(q, c, 1000, 0, -160, 260);
   },
-  hanging: () => [
-    hung("mid", 420, 0, 210, loose(26, 4), 2.4),
-    hung("mid", 560, 460, 150, loose(18, 2), 2.4),
-    hung("near", 610, 0, 260, loose(34, 4), 3),
-  ],
+  hanging: () => [hung("mid", LOOSE[0], LOOSE[1], 80, loose(20, 4), 2.6)],
 };
