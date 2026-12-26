@@ -1,5 +1,5 @@
 import type { Game } from "@/game/game";
-import { L, LANE_W, LANES, laneMid, laneX } from "@/game/tuning";
+import { L, LANE_W, LANES, PLAYER, laneMid, laneX } from "@/game/tuning";
 import { slab } from "@/game/world/ground";
 import type { Brad } from "../../brads";
 import type { Leaf } from "../../room";
@@ -50,7 +50,7 @@ export class Plates {
       mended = true;
       t.leaf.dipV = -160;
     }
-    if (mended) this.lay();
+    if (mended) this.back();
     for (const e of this.eaten) {
       e.gone -= dt;
       if (e.gone > 0) continue;
@@ -66,6 +66,18 @@ export class Plates {
     const { page } = this.g.inside;
     page.leaves = [...page.leaves.filter((s) => s.id !== "tile"), ...this.tiles.filter((t) => !t.gone).map((t) => t.leaf)];
     page.refresh();
+  }
+
+  /** Some of it is back; and if that is where you are, it comes up under you. */
+  private back(): void {
+    this.lay();
+    const { player: p, inside } = this.g;
+    const h = PLAYER.half;
+    const under = (t: Tile) =>
+      t.side === inside.page.side && !t.gone && p.x + h > t.leaf.x && p.x - h < t.leaf.x + LANE_W && p.y + h > FLOOR_Y + 6;
+    if (p.dead || p.y - h > FLOOR_Y + THICK || !this.tiles.some(under)) return;
+    p.y = FLOOR_Y - h;
+    p.vy = Math.min(p.vy, 0);
   }
 
   /** One piece of it, gone; and the disc of it that he missed, going up in the air. */
@@ -135,7 +147,7 @@ export class Plates {
       else if (t.lane === lane && t.side === side && t.gone) {
         t.gone = 0;
         t.leaf.dipV = -160;
-        this.lay();
+        this.back();
       }
     }
   }

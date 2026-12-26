@@ -736,22 +736,30 @@ export class Punch extends Boss<PunchPose> {
     if (p.ground) this.seat = 0;
     if (!this.live || this.reeling) return;
     this.shove(dt);
-    if (this.seat >= SEAT && !this.bucked && !this.bucking && !this.pose.wind && this.red === "none" && this.y > STANDS - 60) this.instead(this.buck());
+    if (this.seat >= SEAT && !this.bucked && !this.bucking && !this.pose.wind && this.red === "none" && this.y > STANDS - 60)
+      this.instead(this.buck());
     else if (!this.caught && !pose.wind && this.red === "none" && pose.foot < 0.2 && !shape.foot) this.turn();
   }
 
   /** There isn't room for two where he is: you are put gently out at whichever end of him you are nearer. */
   private shove(dt: number): void {
-    const { player: p, inside } = this.g;
+    const { player: p, inside, arena } = this.g;
+    // What he is about to do, he is about to do to you there.
+    if (this.pose.wind || this.red !== "none") return;
     if (!on(this.pose.side, inside.page.side) || p.dashing || p.dead) return;
     const off = p.x - this.x;
-    const wide = 78;
-    if (Math.abs(off) > wide || Math.abs(p.y - this.y) > 96) return;
-    // Not into the wall.
-    const way = p.x < L + 70 ? 1 : p.x > R - 70 ? -1 : Math.sign(off) || -this.pose.face;
-    const by = way * Math.min(260 * dt, Math.abs(way * wide - off));
-    const { half } = PLAYER;
-    if (p.x + by < L + half || p.x + by > R - half) return;
+    const wide = 104;
+    if (Math.abs(off) > wide || Math.abs(p.y - this.y) > 90) return;
+    const [least, most] = [L + PLAYER.half, R - PLAYER.half];
+    let way = Math.sign(off) || -this.pose.face;
+    const end = this.x + way * wide;
+    // Not into the wall, if there is only half of you to go.
+    if (Math.abs(off) < 50 && (end < least || end > most)) way *= -1;
+    const to = Math.max(least, Math.min(most, this.x + way * wide));
+    // Harder the farther in you are, and hardly at all at the edge of him, or you would shake.
+    const by = Math.sign(to - p.x) * Math.min(Math.abs(to - p.x) * 14, 620) * dt;
+    // And not off the end of the floor.
+    if (p.ground && !arena.slabs.some((q) => p.x + by > q.x && p.x + by < q.x + q.w && Math.abs(q.y - p.ground!.y) < 6)) return;
     p.x += by;
   }
 
