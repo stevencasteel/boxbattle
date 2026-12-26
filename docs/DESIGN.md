@@ -1,5 +1,7 @@
 # Design
 
+This is about the first game, the way round the square. What is in the carton afterwards has an idea of its own, and [INSIDE.md](INSIDE.md) is about that.
+
 ## One idea
 
 Every bell you ring is the next note of the tune. Touch the floor and the music stops.

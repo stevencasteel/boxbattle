@@ -36,12 +36,21 @@ Everything so far has been tested by bots and measured in Chromium on a computer
 - [ ] Update the itch.io page. Astra has the pictures, trailer and words; they are also in `raw_assets/itch`, and `HANDOFF.md` there says what goes where. The ones in `raw_assets/branding` are of the game before it was rebuilt.
 - [ ] When his planks and the last stretch of the first road are published, make the trailer, `2-the-road-up.png` and `he_tries_one_on.gif` again.
 
+## Inside the box
+
+The second half is being built on a branch, and none of it is published. [INSIDE.md](INSIDE.md) says what it is.
+
+- [ ] The six faces: rooms, and somebody at the end of each. Corrugate and PUNCH are done, and THE HAND and the way out. The rest are being made.
+- [ ] The rooms of the Lid, with everything from the other five in them.
+- [ ] Two offcuts in every face.
+- [ ] A person has to play it. How hard it is has only been measured by bots.
+
 ## Steam, later
 
-A suggestion, and nothing has been started.
+A suggestion, and nothing has been started but the second half.
 
-1. Polish what is here into the free demo. Don't stretch it.
-2. Watch strangers play it before building any more.
-3. More worlds, each with its own idea for the bells, its own minion and its own hazard.
+1. What was there before is the free demo, and it ends where the box shuts. Don't stretch it.
+2. Watch strangers play both halves.
+3. A program to install, with a window of its own, and Steam's own saves, achievements and gamepad pictures. The game itself needs nothing new for any of that.
 4. Time trials, and a harder second run.
-5. A proper save file. The run you are on and _Once more, then?_ are kept in the browser now.
+5. A proper save file. Everything is kept in the browser now.

@@ -1,6 +1,6 @@
 # For anyone, or anything, working on this
 
-Box Battle is a finished small game by Steven Casteel. Read this first, then [docs/DESIGN.md](docs/DESIGN.md) (why it is the way it is, and where things are) and, for sound, [docs/MUSIC.md](docs/MUSIC.md). What is left to do is in [docs/TODO.md](docs/TODO.md).
+Box Battle is a finished small game by Steven Casteel. Read this first, then [docs/DESIGN.md](docs/DESIGN.md) (why it is the way it is, and where things are), [docs/INSIDE.md](docs/INSIDE.md) (the second half, inside the box, and how to make more of it) and, for sound, [docs/MUSIC.md](docs/MUSIC.md). What is left to do is in [docs/TODO.md](docs/TODO.md).
 
 ## Pushing to `main` makes it public
 
@@ -46,6 +46,8 @@ Before calling it done, run `npm run build`, and then what fits the change. Thes
 | Bells or music            | `npm run qa:scales`, and listen with `npm run qa:listen` |
 | A menu, a button, a style | `npm run qa:layout`                                      |
 | How anything looks        | `npm run qa:paint`, then `npm run qa:capture`, and look  |
+| A room inside the box     | `npm run qa:inside`                                      |
+| A fight inside the box    | `npm run qa:bouts`                                       |
 | What is kept, or options  | `npm run qa:keep`                                        |
 
 [docs/AI_INSTRUCTIONS.txt](docs/AI_INSTRUCTIONS.txt) has Steven's preferences for commands to paste into a terminal on a Mac.
