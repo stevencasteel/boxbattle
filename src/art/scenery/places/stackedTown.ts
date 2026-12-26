@@ -1,15 +1,15 @@
 /** The first road: a town built on top of itself, with weather in it. */
 
-import { box, cut } from "@/art/paper/edges";
+import { cut } from "@/art/paper/edges";
 import { balcony, tower } from "@/art/scenery/cutouts/buildings";
-import { card, inside, shadedRound } from "@/art/scenery/cutouts/card";
-import { crown, squareHole } from "@/art/scenery/cutouts/signs";
+import { card } from "@/art/scenery/cutouts/card";
+import { squareHole } from "@/art/scenery/cutouts/signs";
 import { HIGH_CLOUDS, CLOSE_PUFFS, CORNER_WISPS, cloudBanks, paler } from "@/art/scenery/cutouts/weather";
 import { birds, sit } from "@/art/scenery/hanging/flying";
 import { hung, strung } from "@/art/scenery/hanging/onStrings";
 import { lamp } from "@/art/scenery/hanging/shapes";
 import { type Place } from "@/art/scenery/place";
-import { css, mix } from "@/game/palette";
+import { mix } from "@/game/palette";
 import { SIZE } from "@/game/tuning";
 
 export const stackedTown: Place = {
@@ -102,67 +102,6 @@ export const stackedTown: Place = {
   },
   front: CORNER_WISPS,
   close: CLOSE_PUFFS,
-  marks: [
-    {
-      // Somebody up here sells crowns. They come with as many points as you like.
-      depth: "far",
-      at: 0.24,
-      x: 250,
-      y: 330,
-      w: 300,
-      h: 300,
-      paint(q, c, r) {
-        const shop = () => cut(q, box(46, 80, 208, 190), 2, 3);
-        card(q, shop, mix(c.body, c.dim, 0.35), 14);
-        inside(q, shop, () => shadedRound(q, r, c, 46, 80, 208, 190));
-        card(
-          q,
-          () =>
-            cut(
-              q,
-              [
-                [30, 84],
-                [60, 30],
-                [240, 30],
-                [270, 84],
-              ],
-              2,
-              6
-            ),
-          c.dim,
-          8
-        );
-        q.fillStyle = css(c.glow, 0.34);
-        q.fillRect(66, 132, 116, 78);
-        q.fillStyle = css(c.dim);
-        for (const [i, n] of [3, 5, 7].entries()) {
-          q.beginPath();
-          crown(q, 88 + i * 36, 208, 26, n);
-          q.fill();
-        }
-        q.fillRect(200, 142, 36, 128);
-        for (let i = 0; i < 7; i++)
-          card(
-            q,
-            () =>
-              cut(
-                q,
-                [
-                  [56 + i * 27, 100],
-                  [83 + i * 27, 100],
-                  [83 + i * 27, 122],
-                  [69 + i * 27, 130],
-                  [56 + i * 27, 122],
-                ],
-                0.8,
-                i
-              ),
-            i % 2 ? c.lit : c.body,
-            4
-          );
-      },
-    },
-  ],
   hanging: () => [
     strung("far", [194, 640], [544, 610], 1.03, ["shirt", "square", "square", "shirt"], 38),
     strung("far", [626, 212], [806, 236], 1.05, ["square", "shirt"], 34),

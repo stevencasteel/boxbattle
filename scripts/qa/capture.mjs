@@ -256,7 +256,7 @@ const SCENES = {
   // With the page between them: half of what they are about to cut is on your side of it, and half isn't.
   "32-shears": () => window.qa.bout("shears", "bite", [540, 800], (b) => b.omens[0]?.t > 0.86, { hurt: 2, args: [0.8] }),
   "32b-shears-behind": () => {
-    window.qa.bout("shears", "round", [610, 850], (b) => b.omens[0]?.t > 0.8);
+    window.qa.bout("shears", "bite", [540, 800], (b) => b.omens[0]?.t > 0.86, { hurt: 2, args: [0.8] });
     window.qa.behind();
   },
   "33-compass": () => window.qa.bout("compass", "whirl", [860, 700], (b) => b.pose.skirt >= 1 && b.x > 440 && b.x < 560),

@@ -104,7 +104,7 @@ Everything about a face is in files of its own, and nothing else has to change e
 - They can always be bounced on. The window doesn't move, and there is always somewhere to stand on one side or the other.
 - About a minute for somebody good, and two for somebody who isn't. Nobody should be beaten by standing still and swinging: `bouts.mjs --idle` is somebody who does.
 
-**The bots** say whether it can be done: `npm run qa:inside -- --face <face> --slow` finds a way through each room, and `node scripts/qa/bouts.mjs --who <who>` fights. `node scripts/qa/inside-look.mjs --room <room>` and `node scripts/qa/inside-bout.mjs --who <who>` take pictures, into `shots/inside/`. They all look at `dist`, so `npx vite build` first, and take `--port`.
+**The bots** say whether it can be done: `npm run qa:inside -- --face <face> --slow` finds a way through each room, and `node scripts/qa/bouts.mjs --who <who>` fights. `node scripts/qa/inside-look.mjs --room <room>` and `node scripts/qa/inside-bout.mjs --who <who>` take pictures, into `shots/inside/`. `npm run qa:capture` has a room of every face, from both sides of the page, and everybody in it doing the best thing they do; they are numbered from 22, and 28 and 35 are kept for the post room. They all look at `dist`, so `npx vite build` first, and take `--port`.
 
 ## Where it is
 

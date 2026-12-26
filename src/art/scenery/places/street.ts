@@ -116,7 +116,7 @@ export const street: Place = {
       // The only one with anything in the window.
       depth: "mid",
       at: 0.7,
-      x: 120,
+      x: 250,
       y: 360,
       w: SHOP[0],
       h: SHOP[1],

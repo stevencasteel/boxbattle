@@ -135,7 +135,7 @@ export function hush(ctx: Ctx, g: Game): void {
   if (t === null || t > 60) return;
   ctx.fillStyle = css(mix(g.backdrop.theme.wall, INK, 0.4), 0.5 * clamp(t * 14 + 0.3));
   ctx.fillRect(-30, -30, SIZE + 60, SIZE + 60);
-  if (!g.road && !isDay(g.backdrop.theme))
+  if (!g.road && !g.inside.on && !isDay(g.backdrop.theme))
     lampOn(ctx, g.backdrop.theme, g.player.x - g.cam.x, g.player.y - g.cam.y, 0.72 * overshoot(clamp(t * 5)), clamp(t * 6));
 }
 
