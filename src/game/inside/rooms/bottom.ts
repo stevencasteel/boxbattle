@@ -4,6 +4,7 @@ import type { FaceId } from "../faces";
 import { progress } from "../progress";
 import type { RoomPlan } from "../room";
 import { Friend } from "../things/friend";
+import { Pile } from "../things/pile";
 import { Pinned } from "../things/pinned";
 
 /** Where each face goes in the cross that a box makes when it is opened out, the middle being this one. */
@@ -32,7 +33,12 @@ export const bottom: RoomPlan = {
       const [i, j] = CROSS[f as FaceId];
       return new Pinned(g, f as FaceId, { x: 500 + i * 96, y: 2600 + j * 88 });
     });
-    return [...pins, new Friend(g, { x: friend.x, y: down }, { x: wall.x + 20, y: down }, !progress.now.won.length && progress.fresh)];
+    const pile = progress.has("lid") ? [new Pile(g, { x: 560, y: friend.y + 20 })] : [];
+    return [
+      ...pins,
+      ...pile,
+      new Friend(g, { x: friend.x, y: down }, { x: wall.x + 20, y: down }, !progress.now.won.length && progress.fresh),
+    ];
   },
   map: [
     "#########6666666#########",

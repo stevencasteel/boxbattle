@@ -4,6 +4,7 @@ import { disc } from "@/art/paper/pen";
 import { TAU, lerp } from "@/engine/math";
 import type { Friend } from "@/game/inside/things/friend";
 import type { Gate } from "@/game/inside/things/gate";
+import type { Pile } from "@/game/inside/things/pile";
 import type { Pinned } from "@/game/inside/things/pinned";
 import type { Wheel } from "@/game/inside/things/wheel";
 import { BLOOD, BONE, RED, css, mix } from "@/game/palette";
@@ -81,6 +82,34 @@ draws<Pinned>("pinned", (p, { ctx, th }) => {
     disc(ctx, 0, 6, 4);
     ctx.fillStyle = css(mix(th.wall, [0, 0, 0], 0.4));
     ctx.fill();
+  }
+  ctx.restore();
+});
+
+/** Six of them, not quite square to one another. */
+draws<Pile>("pile", (p, { ctx, th }) => {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.fillStyle = "rgb(0 0 0 / 0.26)";
+  ctx.fillRect(-34, -12, 84, 14);
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = [Math.sin(i * 2.4) * 5 + p.a * i * 16, -7 - i * 8.4];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(i * 1.7) * 0.03 + p.a * 0.12 * i);
+    // The edge of each, and a little of the top of it.
+    ctx.beginPath();
+    ctx.moveTo(-33, 4);
+    ctx.lineTo(33, 4);
+    ctx.lineTo(33, -2);
+    ctx.lineTo(23, -9);
+    ctx.lineTo(-24, -9);
+    ctx.lineTo(-33, -2);
+    ctx.closePath();
+    ink(ctx, mix(BONE, th.slab, i === 5 ? 0.06 : 0.2), 0.3);
+    ctx.fillStyle = css(mix(BONE, th.slab, 0.55));
+    ctx.fillRect(-33, -2, 66, 6);
+    ctx.restore();
   }
   ctx.restore();
 });

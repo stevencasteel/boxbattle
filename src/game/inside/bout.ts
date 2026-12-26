@@ -87,7 +87,7 @@ export class Bout {
     this.inside.tidy();
     yield* boss.fall();
     yield* wait(0.5);
-    while (this.g.player.heal()) yield* wait(0.16);
+    if (!this.inside.stack.on) while (this.g.player.heal()) yield* wait(0.16);
     const { then } = this;
     if (!then && boss.after) {
       yield* boss.after();
@@ -100,12 +100,12 @@ export class Bout {
 
   /** You have no edges left. The shutters fall, and it begins again. */
   fallen(): void {
-    const { g, boss } = this;
+    const { g, inside, boss } = this;
     boss?.quiet();
     this.falls++;
     g.falls.shatter(false);
     audio.band.still();
-    g.play("dead", this.again());
+    g.play("dead", inside.stack.on ? inside.stack.over() : this.again());
   }
 
   private *again(): Script {

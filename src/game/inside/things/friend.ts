@@ -98,6 +98,19 @@ export class Friend implements Thing {
     yield* wait(0.7);
     yield* this.hop(this.x, 52);
     yield* this.hop(this.x, 34);
+    const { news } = this.g.inside.stack;
+    if (news) {
+      // He timed it.
+      this.g.inside.stack.news = null;
+      yield* wait(0.4);
+      this.g.speech.say(
+        `All of them, in ${Math.floor(news.time / 60)}:${String(Math.floor(news.time % 60)).padStart(2, "0")}.`,
+        2.8,
+        48,
+        260
+      );
+      if (news.best) for (let i = 0; i < 3; i++) yield* this.hop(this.x, 60);
+    }
     if (progress.news) {
       yield* wait(0.5);
       this.g.speech.say(`${NUMBER[n]}.`, 1.6, 56, 260);

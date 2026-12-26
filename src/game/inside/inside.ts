@@ -14,6 +14,7 @@ import { Page } from "./page";
 import { progress } from "./progress";
 import { Room, type Exit } from "./room";
 import type { Side } from "./side";
+import { Stack } from "./stack";
 import { biteInside } from "./strike";
 import { wearing } from "./worn";
 
@@ -35,6 +36,8 @@ export class Inside {
   readonly bout: Bout;
   /** The way in. */
   readonly door: Door;
+  /** All of them, one after another. */
+  readonly stack: Stack;
   /** And the way out. */
   readonly out: Out;
   home: Home = { x: 500, y: 500, side: "front" };
@@ -48,6 +51,7 @@ export class Inside {
     this.bout = new Bout(g, this);
     this.door = new Door(g);
     this.out = new Out(g);
+    this.stack = new Stack(g);
   }
 
   get boss(): Boss | null {
@@ -62,6 +66,7 @@ export class Inside {
     this.bout.clear();
     this.door.clear();
     this.out.clear();
+    this.stack.clear();
   }
 
   // --- getting about ----------------------------------------------------------------------------------------------
@@ -86,12 +91,16 @@ export class Inside {
     g.input.carryOver();
     g.cam.foot = this.home.y;
     g.cam.jump();
-    progress.reach(id);
+    if (!this.stack.on) progress.reach(id);
     progress.news = false;
     if ("who" in plan) {
       const boss = (plan as DenPlan).who(g, room);
       audio.band.still();
       g.play("turn", this.bout.begin(boss));
+      if (this.stack.on) {
+        this.stack.carryIn();
+        this.bout.then = () => this.stack.next();
+      }
       return;
     }
     audio.band.enter(plan.mood);
@@ -214,6 +223,7 @@ export class Inside {
     const crushed = page.squeeze();
     if (scene === "inside" || scene === "bout") {
       progress.spend(DT);
+      if (this.stack.on) this.stack.time += DT;
       if (crushed) p.hurt(p.x, p.y - 40);
       this.contacts();
     }
