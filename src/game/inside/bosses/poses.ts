@@ -45,6 +45,8 @@ export interface BladePose extends Figure {
   a: number;
   /** Which of the two it is. They are a pair and not twins. */
   which: 0 | 1;
+  /** How far the red is out along the edge of him: 0 to 1, and 1 if you don't say. At 0 you can stand next to him. */
+  sharp?: number;
 }
 
 /** When there is only one left it carries both. */

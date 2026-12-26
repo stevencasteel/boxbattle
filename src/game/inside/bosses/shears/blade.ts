@@ -24,6 +24,8 @@ export class Blade {
   readonly pose: BladePose;
   /** The edge of him is out, and coming. */
   sharp = false;
+  /** Winding up for something that this much of him won't do: the red stays in. */
+  blunt = false;
   /** Still shaking, from having gone into something: 1, and then less. */
   quiver = 0;
   /** Which way he points, before any of the shaking. */
@@ -36,7 +38,7 @@ export class Blade {
     public x: number,
     public y: number
   ) {
-    this.pose = { ...FIGURE, which, a: DOWN, x, y, side: which ? "back" : "front" };
+    this.pose = { ...FIGURE, which, sharp: 0, a: DOWN, x, y, side: which ? "back" : "front" };
   }
 
   get side(): Where {
@@ -87,6 +89,8 @@ export class Blade {
     pose.sx += (1 - pose.sx) * k;
     pose.sy += (1 - pose.sy) * k;
     pose.open += ((this.out ? 0 : 1) - pose.open) * k;
+    const out = this.sharp || (pose.wind > 0 && !this.blunt) ? 1 : 0;
+    pose.sharp = (pose.sharp ?? 0) + (out - (pose.sharp ?? 0)) * (1 - Math.exp(-26 * dt));
     pose.a = this.a + Math.sin(this.shake * 58) * 0.13 * this.quiver;
     pose.tilt = 0;
     [pose.x, pose.y] = [this.x, this.y];

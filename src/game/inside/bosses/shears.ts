@@ -57,6 +57,8 @@ export class Shears extends Boss<Figure & ShearsPose> {
   private closing = false;
   /** The leg that is coming down: where. */
   private foot: number | null = null;
+  /** On their points. */
+  private walking = false;
   private strips: Hung[] = [];
   private last = "";
 
@@ -160,7 +162,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
     this.two.side = "back";
     this.lead = this.struck = this.one;
     this.pose.joined = this.foot = null;
-    this.closing = false;
+    this.closing = this.walking = false;
     this.openTo = 0;
     this.last = "";
   }
@@ -575,6 +577,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
     yield* lead.to(planted - way * half, FLOOR_Y - tall, DOWN, 0.5 / this.tempo);
     this.pose.joined = spread;
     this.step(lead.x);
+    this.walking = true;
     let turned = false;
     let heading = way;
     for (let i = 0; i < (this.stage > 2 ? 7 : 5); i++) {
@@ -618,6 +621,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
       second = !second;
     }
     // Which is as far as he goes before lunch.
+    this.walking = false;
     yield* this.rest(0.2);
     yield* over(0.24, (u) => (this.pose.joined = this.openTo = (this.pose.joined ?? 0) * (1 - u * 0.2)));
     yield* this.rest(1);
@@ -654,7 +658,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
 
   protected *sag(s: number): Script {
     const { one, two } = this;
-    this.closing = false;
+    this.closing = this.walking = false;
     this.foot = null;
     this.g.inside.page.leaves = this.g.inside.page.leaves.filter((q) => q.id !== "spine");
     this.g.inside.page.refresh();
@@ -707,7 +711,7 @@ export class Shears extends Boss<Figure & ShearsPose> {
   *fall(): Script {
     const { lead } = this;
     const him = this.not(lead);
-    this.closing = lead.sharp = him.sharp = false;
+    this.closing = this.walking = lead.sharp = him.sharp = false;
     this.foot = null;
     this.windUp(0);
     const x = within(lead.x, 330, 670);
@@ -729,10 +733,13 @@ export class Shears extends Boss<Figure & ShearsPose> {
   protected hold(dt: number): void {
     const { one, two, pose, lead } = this;
     const { player: p } = this.g;
+    // On a walk, the red is only out for as long as a foot is coming down.
+    lead.blunt = this.walking && this.foot === null;
     for (const b of [one, two]) b.hold(dt, [p.x, p.y]);
     if (this.pair) {
       const him = this.not(lead);
       Object.assign(him, { x: lead.x, y: lead.y, a: lead.a });
+      him.pose.sharp = lead.pose.sharp;
       lead.pose.face = him.pose.face = 1;
       pose.joined! += (this.openTo - pose.joined!) * (1 - Math.exp(-24 * dt));
     }

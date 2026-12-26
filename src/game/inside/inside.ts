@@ -16,7 +16,6 @@ import { progress } from "./progress";
 import { Room, type Exit } from "./room";
 import type { Side } from "./side";
 import { Stack } from "./stack";
-import { Offcut } from "./things/offcut";
 import { biteInside } from "./strike";
 import { wearing } from "./worn";
 
@@ -284,11 +283,10 @@ export class Inside {
     const room = this.room!;
     if (p.ground) {
       const a = room.anchors.find((q) => Math.abs(q.x - p.x) < 60 && Math.abs(q.y - p.y) < 24);
-      if (a) for (const t of this.page.things) if (t instanceof Offcut) t.keep();
+      if (a) for (const t of this.page.things) t.keep?.();
       if (a && (a.x !== this.home.x || a.y !== this.home.y)) {
         this.home = { x: a.x, y: a.y, side: this.page.side };
         this.slips = 0;
-        for (const t of this.page.things) t.keep?.();
       }
     }
     const out = room.exits.find((e) => p.x > e.x0 && p.x < e.x1 && p.y > e.y0 && p.y < e.y1);

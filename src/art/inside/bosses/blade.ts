@@ -189,7 +189,10 @@ export function bladePieces(p: BladePose, a: number, time: number, riveted?: Riv
           if (back) splayed(ctx, 0, 0, 10, light);
           else rivet(ctx, 0, 0, 11.5, STEEL, light);
         },
-        red: (ctx) => redEdge(ctx, k.edge[0], k.edge[1], { teeth: k.teeth, deep: 8.5, rough: 0.1 }, 4 + p.which, 7),
+        red: (ctx) => {
+          const out = p.sharp ?? 1;
+          if (out > 0.03) redEdge(ctx, k.edge[0], k.edge[1], { teeth: k.teeth, deep: 8.5 * out, rough: 0.1 }, 4 + p.which, 7 * out);
+        },
       },
       {
         rim: tieRim,
