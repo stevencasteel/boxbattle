@@ -14,6 +14,9 @@ const OUT = 48;
 const HIGH = 25;
 const WIDE = 100;
 
+/** It is larger than you, and stands on the same floor. */
+const TALLER = 23;
+
 interface Step {
   x: number;
   y: number;
@@ -38,7 +41,7 @@ export class Shadow {
 
   remember(): void {
     const { player: p, inside } = this.g;
-    this.steps.push({ x: p.x, y: p.y, side: inside.page.side });
+    this.steps.push({ x: p.x, y: p.y - TALLER, side: inside.page.side });
     if (this.steps.length > KEPT) this.steps.shift();
   }
 
