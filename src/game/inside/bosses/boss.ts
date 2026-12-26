@@ -69,6 +69,8 @@ export abstract class Boss<P extends Figure = Figure> {
   omens: Omen[] = [];
   /** How quickly they go about it. Less, for somebody who keeps falling. */
   tempo = 1;
+  /** And how quick they are to begin with, beside the others. */
+  readonly pace: number = 1;
 
   private doing: Script | null = null;
   private svx = 0;
@@ -122,7 +124,7 @@ export abstract class Boss<P extends Figure = Figure> {
   begin(tempo: number): void {
     this.hp = this.hpMax = this.hpWas = this.bars * this.each;
     this.snapped = 99;
-    this.tempo = tempo;
+    this.tempo = tempo * this.pace;
     this.omens = [];
     this.reeling = false;
     Object.assign(this.pose, { gone: 0, hurt: 0, wind: 0, sx: 1, sy: 1, tilt: 0 });

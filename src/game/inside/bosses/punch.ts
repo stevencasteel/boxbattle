@@ -57,6 +57,8 @@ export class Punch extends Boss<PunchPose> {
   readonly name = "PUNCH";
   readonly bars = 3;
   readonly each = 12;
+  /** Most people meet him first. */
+  readonly pace = 0.86;
   readonly pose: PunchPose = { ...FIGURE, jaw: 0, foot: 0, drill: 0, buck: 0, fed: 0 };
   private readonly plates = new Plates(this.g);
   /** What of him is red: under his mouth, in front of it, all round it, inside it, or on top of him. */
