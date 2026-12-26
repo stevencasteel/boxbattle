@@ -64,7 +64,7 @@ export function cloud(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number
         q.stroke();
       }
     }
-    gougeMarks(q, r, [x, y + h * 0.04, w, h * 0.3], w / 12, c.dim, 0.4, ALONG, 44, 3);
+    gougeMarks(q, r, [x, y + h * 0.04, w, h * 0.3], w / 12, c.dim, c.day ? 0.12 : 0.34, ALONG, 44, 3);
     q.restore();
   };
   piece(row(0.62, 0.72, Math.max(2, n - 1)), mix(c.body, c.sun, c.day ? 0.5 : 0.24), -h * 0.08, 1);

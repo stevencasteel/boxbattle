@@ -34,7 +34,7 @@ const PLINTH = 360;
 
 export const ruins: Place = {
   dial: { corners: 7, on: "sky" },
-  air: 0.62,
+  air: 0.9,
   wrap: "x",
   drift: { deep: 4 },
   deep: HIGH_CLOUDS,

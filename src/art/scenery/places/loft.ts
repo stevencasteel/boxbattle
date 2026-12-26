@@ -9,15 +9,34 @@ import { HIGH_CLOUDS, darkCorner } from "@/art/scenery/cutouts/weather";
 import { hung, mobile, nailed } from "@/art/scenery/hanging/onStrings";
 import { framed, hangingShears } from "@/art/scenery/hanging/shapes";
 import { wheel } from "@/art/scenery/hanging/turning";
-import { type Place } from "@/art/scenery/place";
+import type { Ctx } from "@/art/paper/pen";
+import { type Place, type Rand, type Tones } from "@/art/scenery/place";
 import { TAU } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import { css, mix } from "@/game/palette";
 
+/** Where they used to swing the sacks in. It is the only light there is to work by. */
+const HATCH = { x: 60, y: 56, w: 352, h: 352 } as const;
+
+/** Four timbers round it, a bar across, and the hook. */
+function hatch(q: Ctx, c: Tones, r: Rand): void {
+  const { x, y, w, h } = HATCH;
+  const lit = { ...c, body: mix(c.body, c.dim, 0.35) };
+  beam(q, r, lit, x + w * 0.5, y, x + w * 0.5, y + h, 12);
+  beam(q, r, lit, x, y + h * 0.5, x + w, y + h * 0.5, 12);
+  for (const [x0, y0, x1, y1] of [
+    [x, y - 12, x, y + h + 12],
+    [x + w, y - 12, x + w, y + h + 12],
+    [x - 22, y, x + w + 22, y],
+    [x - 30, y + h, x + w + 30, y + h],
+  ] as const)
+    beam(q, r, lit, x0, y0, x1, y1, 24);
+}
+
 export const loft: Place = {
-  dial: { corners: 7, on: "far" },
+  dial: { corners: 7, on: "sky" },
   facing: "timber",
-  air: 0.7,
+  air: 0.95,
   wrap: null,
   drift: { deep: 3 },
   deep: HIGH_CLOUDS,
@@ -26,13 +45,22 @@ export const loft: Place = {
     for (let i = 0; i < 15; i++) {
       const x = -10 + i * 70;
       const gap = 6 + (i % 3) * 3;
-      const board = () => cut(q, box(x, -30, 70 - gap, 1090), 1.8, i * 7);
+      const board = () => {
+        const w = 70 - gap;
+        // Above the hatch and below it, if that is where it goes.
+        if (x + w < HATCH.x || x > HATCH.x + HATCH.w) cut(q, box(x, -30, w, 1090), 1.8, i * 7);
+        else {
+          cut(q, box(x, -30, w, HATCH.y + 30), 1.8, i * 7);
+          cut(q, box(x, HATCH.y + HATCH.h, w, 1090 - HATCH.y - HATCH.h), 1.8, i * 7 + 3);
+        }
+      };
       card(q, board, mix(c.body, c.dim, (i % 4) * 0.1), 8);
       inside(q, board, () => {
         gougeMarks(q, r, [x, 0, 66, 1000], 26, c.dim, 0.4, DOWN, 90, 2.4);
         gougeMarks(q, r, [x, 0, 14, 1000], 12, c.lit, 0.4, DOWN, 80, 2);
       });
     }
+    hatch(q, c, r);
     // What he has in mind, pinned up in order.
     for (const i of [0, 1, 2, 3]) {
       const [x, y] = [206 + i * 196, 440 + wander(i * 4) * 16];

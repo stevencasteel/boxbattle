@@ -13,7 +13,7 @@ import { css, mix } from "@/game/palette";
 export const street: Place = {
   ...ruins,
   dial: { corners: 7, on: "sky" },
-  air: 0.6,
+  air: 0.86,
   mid(q, c, r) {
     const f = ridge(q, r, c, 800, 24, 1.1, 14);
     // They were all home once.

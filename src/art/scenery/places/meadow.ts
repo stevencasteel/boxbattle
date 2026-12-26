@@ -1,6 +1,6 @@
 /** Where it starts and where it ends. Hills, and houses with four sides, and trees that match. */
 
-import { box, cut, gouge } from "@/art/paper/edges";
+import { box, cut } from "@/art/paper/edges";
 import type { Ctx, Pt } from "@/art/paper/pen";
 import { house } from "@/art/scenery/cutouts/buildings";
 import { ALONG, card, gougeMarks, inside } from "@/art/scenery/cutouts/card";
@@ -90,7 +90,7 @@ function hungCloud(q: Ctx, r: Rand, c: Tones, x: number, y: number, w: number, h
     q.lineTo(x + w * u, -20);
   }
   q.stroke();
-  cloud(q, r, { ...c, body: mix(c.body, c.sun, 0.62) }, x, y, w, h);
+  cloud(q, r, { ...c, body: mix(c.body, c.sun, 0.8) }, x, y, w, h);
 }
 
 /** What you are looking out from under: two boughs of something, with square leaves like everything else that grows here. */
@@ -100,22 +100,22 @@ function boughs(q: Ctx, r: Rand, c: Tones): void {
     [-30, 1],
     [1030, -1],
   ] as const) {
-    const at = (t: number): Pt => [from + way * t * 330, 34 + Math.sin(t * 2.2) * 46 - t * t * 58];
+    const at = (t: number): Pt => [from + way * t * 330, 56 + Math.sin(t * 2.2) * 44 - t * t * 62];
     q.strokeStyle = css(mix(shade, INK, 0.4));
     q.lineWidth = 9;
     q.beginPath();
     for (let i = 0; i <= 10; i++) q.lineTo(...at(i / 10));
     q.stroke();
-    // From the tip back, each lying over the one before, like slates.
-    for (let i = 26; i >= 0; i--) {
-      const t = i / 26;
+    // From the tip back, on both sides of it, no two hanging quite the same way.
+    for (let i = 30; i >= 0; i--) {
+      const t = i / 30;
       const [x, y] = at(t);
-      const s = 40 - t * 18 + r() * 8;
-      const side = i % 2 ? 1 : -1;
-      const turn = 0.78 + way * side * 0.34 + (r() - 0.5) * 0.24;
+      const s = 36 - t * 14 + r() * 10;
+      const side = i % 3 ? 1 : -1;
+      const turn = way * side * 0.3 + (r() - 0.5) * 0.9;
       const leaf = () => cut(q, box(-s / 2, -s / 2, s, s), 1.1, i + from);
       q.save();
-      q.translate(x, y + side * s * 0.42);
+      q.translate(x + (r() - 0.5) * 14, y + side * s * (0.36 + r() * 0.5));
       q.rotate(turn);
       card(q, leaf, mix(shade, i % 3 ? INK : c.tint, i % 3 ? r() * 0.3 : 0.3), 9, 0.2);
       // Folded down the middle: one half of it has the light.

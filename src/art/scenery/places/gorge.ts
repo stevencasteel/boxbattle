@@ -42,7 +42,7 @@ function cliffs(q: Ctx, c: Tones, r: Rand, reaches: readonly (readonly [number, 
 export const gorge: Place = {
   dial: { corners: 11, on: "far" },
   facing: "tin",
-  air: 0.7,
+  air: 0.9,
   wrap: null,
   deep(q, c, r) {
     cliffs(q, c, r, [[400, 1.3]], 0);
