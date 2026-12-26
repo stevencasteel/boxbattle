@@ -47,7 +47,7 @@ export const CLOTH = 74;
 export const SNAP = 80;
 
 /** How much of him anybody can have in one go, before he has his teeth out. */
-export const ENOUGH = 6;
+export const ENOUGH = 8;
 /** Bounces on his head before he does something about it. */
 export const SEAT = 2;
 /** Seconds that you can keep off the floor for before he comes up for you. */

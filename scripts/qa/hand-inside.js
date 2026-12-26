@@ -179,3 +179,9 @@ window.makePercher = (how) => {
     return held;
   };
 };
+
+/** And one who plays as well as anybody, and has never found out what a dash does in here. */
+window.makeStayer = (skill) => {
+  const hand = window.makeHand(skill);
+  return () => hand().filter((k) => k !== "dash");
+};

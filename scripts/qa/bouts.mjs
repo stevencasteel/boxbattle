@@ -36,8 +36,8 @@ try {
             for (let seed = 1; seed <= 4; seed++) {
               g.reseed(seed);
               g.debugInside(den);
-              const hand = idle ? window.makeIdler(skill) : perch ? window.makePercher(skill) : window.makeHand(skill);
-              if (flat) g.inside.page.turn = () => false;
+              const hand = idle ? window.makeIdler(skill) : perch ? window.makePercher(skill) : flat ? window.makeStayer(skill) : window.makeHand(skill);
+              
               let ticks = 0;
               let lost = 0;
               let was = 4;
