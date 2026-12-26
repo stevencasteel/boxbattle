@@ -6,7 +6,7 @@ import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { BOUT } from "@/game/tuning";
 import type { Room } from "../room";
-import { on, type Side } from "../side";
+import type { Side } from "../side";
 import type { Bite, Met } from "../things/thing";
 import type { Omen } from "./omen";
 import { nearest, partIn, type Part } from "./parts";
@@ -78,7 +78,7 @@ export abstract class Boss<P extends Figure = Figure> {
     protected readonly room: Room
   ) {}
 
-  /** What of them can be struck, on the side you are on. */
+  /** What of them can be struck, on this side of the page: nothing, if they aren't there. */
   abstract body(side: Side): Part[];
   /** What of them hurts at this moment: the red of them. */
   abstract edges(side: Side): Part[];
@@ -188,11 +188,11 @@ export abstract class Boss<P extends Figure = Figure> {
   }
 
   inReach(b: Box, side: Side): boolean {
-    return this.live && on(this.pose.side, side) && this.body(side).some((p) => partIn(p, b));
+    return this.live && this.body(side).some((p) => partIn(p, b));
   }
 
   strike(b: Box, side: Side): Met | null {
-    if (!this.live || !on(this.pose.side, side)) return null;
+    if (!this.live) return null;
     const it = this.body(side).find((p) => partIn(p, b));
     return it ? { ...nearest(it, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2), give: 1, sound: "king" } : null;
   }

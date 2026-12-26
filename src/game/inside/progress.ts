@@ -3,7 +3,7 @@ import { FACES, isRoom, type FaceId } from "./faces";
 
 /** How far you have got inside the box, and which of its ways are open to you because of it. It is written down as it happens. */
 
-const fresh = (): Boxed => ({ won: [], room: null, time: 0, falls: 0, stack: null, seam: null });
+const fresh = (): Boxed => ({ won: [], worn: { front: null, back: null }, room: null, time: 0, falls: 0, stack: null, seam: null });
 
 /** Seconds and falls that haven't been written down yet. */
 let owed = 0;
@@ -16,6 +16,11 @@ export const progress = {
   /** They have never been in. */
   get fresh(): boolean {
     return !save.inside?.room;
+  },
+
+  /** What is on each side of you. */
+  get worn(): { front: FaceId | null; back: FaceId | null } {
+    return this.now.worn as { front: FaceId | null; back: FaceId | null };
   },
 
   /** The last one was won a moment ago, and nobody has said anything about it yet. */
@@ -42,7 +47,13 @@ export const progress = {
 
   win(face: FaceId): void {
     this.news = !this.has(face);
-    if (this.news) this.now.won.push(face);
+    if (this.news) {
+      this.now.won.push(face);
+      // Straight on to you, if there is a side of you with nothing on it.
+      const { worn } = this;
+      if (!worn.front) worn.front = face;
+      else if (!worn.back) worn.back = face;
+    }
     this.now.room = "bottom";
     this.write();
   },

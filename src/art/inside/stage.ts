@@ -16,7 +16,7 @@ import { brad, bradOutline } from "./brad";
 import { card } from "./card";
 import { cutline } from "./cutline";
 import { omens } from "./omens";
-import { drawThing } from "./things";
+import { drawThing } from "./things/index";
 
 /**
  * Everything in a room, inside the box, from the page forward. Going through turns the picture over from where you are,

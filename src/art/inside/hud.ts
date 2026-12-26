@@ -6,6 +6,7 @@ import { clamp } from "@/engine/math";
 import type { Game } from "@/game/game";
 import { FACES } from "@/game/inside/faces";
 import { progress } from "@/game/inside/progress";
+import { CROSS } from "@/game/inside/rooms/bottom";
 import { BONE, RED, css, mix } from "@/game/palette";
 import { LANE_W, SIZE, laneX } from "@/game/tuning";
 
@@ -36,16 +37,6 @@ function yours(ctx: Ctx, g: Game): void {
   (g.inside.page.side === "back" ? mendedYou : square)(ctx, p.edges, p.mend, th.player, th.playerEdge, size);
   ctx.restore();
 }
-
-/** Where each face is in the cross that a box makes when it is opened out, the middle being the bottom of it. */
-const CROSS: Readonly<Record<string, readonly [number, number]>> = {
-  corrugate: [1, 0],
-  workbasket: [0, -1],
-  board: [-1, 0],
-  spill: [0, 1],
-  post: [0, 2],
-  lid: [2, 0],
-};
 
 /** The map: one square for each face, and the ones you have are filled in. */
 function net(ctx: Ctx, g: Game): void {

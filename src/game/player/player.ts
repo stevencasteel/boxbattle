@@ -1,5 +1,6 @@
 import { audio } from "@/audio/audio";
 import type { Game } from "@/game/game";
+import { WORN, wearing } from "@/game/inside/worn";
 import { save } from "@/game/save";
 import { climbOut } from "@/game/story/carton";
 import { BOUNCE, FLOAT, PLAYER as P, SPIKE_Y } from "@/game/tuning";
@@ -115,6 +116,7 @@ export class Player extends Body {
 
   /** How fast you can fall here. On the way down there is time to look around. */
   get maxFall(): number {
+    if (this.g.input.held.jump && wearing(this.g) === "lid") return WORN.drift;
     return this.g.road?.side === 2 ? 520 : P.maxFall;
   }
 

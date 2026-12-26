@@ -1,32 +1,17 @@
 import { square } from "@/art/king/core";
 import { ink } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
+import { disc } from "@/art/paper/pen";
 import { TAU, lerp } from "@/engine/math";
 import type { Friend } from "@/game/inside/things/friend";
 import type { Gate } from "@/game/inside/things/gate";
-import type { Thing } from "@/game/inside/things/thing";
+import type { Pinned } from "@/game/inside/things/pinned";
 import type { Wheel } from "@/game/inside/things/wheel";
-import { BLOOD, BONE, RED, css, mix, type Theme } from "@/game/palette";
-import { cutline } from "./cutline";
+import { BLOOD, BONE, RED, css, mix } from "@/game/palette";
+import { cutline } from "../cutline";
+import { mark } from "../mark";
+import { draws } from "./draws";
 
-/**
- * How each kind of thing in a room is drawn. `here` is whether it is on your side of the page: if it isn't, only the line round
- * it is wanted. Whatever can be stood on is drawn with the rest of the card, so a thing that is only that needs nothing here.
- */
-export interface Look {
-  ctx: Ctx;
-  th: Theme;
-  time: number;
-  /** How far between ticks this is. */
-  alpha: number;
-  here: boolean;
-}
-export type Draw<T extends Thing = Thing> = (thing: T, look: Look) => void;
-
-const DRAWN: Record<string, Draw> = {};
-/** Say how one is drawn. */
-export const draws = <T extends Thing>(kind: string, how: Draw<T>): void => void (DRAWN[kind] = how as unknown as Draw);
-export const drawThing = (t: Thing, look: Look): void => DRAWN[t.kind]?.(t, look);
+/** What there may be in any of the rooms. */
 
 const TEETH = 13;
 
@@ -77,6 +62,29 @@ draws<Wheel>("wheel", (w, { ctx, th, alpha, here }) => {
 
 draws<Friend>("friend", (f, { ctx, th, alpha }) => square(ctx, { ...f, x: f.x, y: f.y, size: 40, calm: 0 }, th.field, alpha));
 
+/** Up on the wall by a pin, or only the place where it goes, if you have it on. */
+draws<Pinned>("pinned", (p, { ctx, th }) => {
+  ctx.save();
+  ctx.translate(p.x, p.y - 30);
+  ctx.rotate(p.a);
+  const h = 32;
+  if (p.on) {
+    cutline(ctx, () => ctx.rect(-h, 30 - h, h * 2, h * 2), th);
+    mark(ctx, p.face, 0, 30, 16, th.text, 0.22);
+  } else {
+    ctx.fillStyle = "rgb(0 0 0 / 0.3)";
+    ctx.fillRect(-h + 6, 39 - h, h * 2, h * 2);
+    ctx.beginPath();
+    ctx.rect(-h, 30 - h, h * 2, h * 2);
+    ink(ctx, mix(BONE, th.slab, 0.12), 0.34);
+    mark(ctx, p.face, 0, 32, 17, mix(th.wall, [0, 0, 0], 0.2), 0.9);
+    disc(ctx, 0, 6, 4);
+    ctx.fillStyle = css(mix(th.wall, [0, 0, 0], 0.4));
+    ctx.fill();
+  }
+  ctx.restore();
+});
+
 /** A flap, hinged along whichever edge of it is farthest from you. */
 draws<Gate>("gate", (gate, { ctx, th }) => {
   const { x0, y0, x1, y1 } = gate.exit;
@@ -97,6 +105,7 @@ draws<Gate>("gate", (gate, { ctx, th }) => {
     ctx.strokeStyle = css(mix(th.slab, [0, 0, 0], 0.5), 0.8);
     ctx.lineWidth = 2;
     ctx.stroke();
+    mark(ctx, gate.face, 0, 0, Math.min(17, Math.min(w, h) * 0.36), mix(th.slab, [0, 0, 0], 0.6), 0.75);
   }
   ctx.restore();
 });

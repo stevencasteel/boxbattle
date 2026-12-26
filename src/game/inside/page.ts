@@ -2,6 +2,7 @@ import type { Box } from "@/engine/shapes";
 import { overlap } from "@/engine/shapes";
 import type { Game } from "@/game/game";
 import { PLAYER, THROUGH } from "@/game/tuning";
+import type { Slab } from "@/game/world/ground";
 import { moveBrad, type Brad } from "./brads";
 import type { Leaf, Room, Spines } from "./room";
 import { on, other, type Side } from "./side";
@@ -32,6 +33,7 @@ export class Page {
     this.spines = room.spines;
     this.brads = room.brads;
     this.things = room.things;
+    this.was = [];
     this.t = 0;
     this.since = 99;
     this.show("front");
@@ -42,6 +44,7 @@ export class Page {
     this.spines = [];
     this.brads = [];
     this.things = [];
+    this.was = [];
     this.side = "front";
     this.since = 99;
   }
@@ -108,10 +111,38 @@ export class Page {
       s.dipV += (-420 * s.dip - 22 * s.dipV) * dt;
       s.dip += s.dipV * dt;
     }
+    this.was = this.things.flatMap((t) => t.leaves ?? []).map((s) => [s, s.x, s.y] as const);
     for (const t of this.things) t.update(dt * pace, this.t);
     for (const s of this.leaves) s.loaded = false;
     this.brads.forEach(moveBrad);
   }
+
+  /**
+   * Anything solid that has moved into you takes you with it. If there is no room for you on the other side, that is that, and
+   * it returns true.
+   */
+  squeeze(): boolean {
+    const { player: p, arena } = this.g;
+    if (p.dead) return false;
+    const h = PLAYER.half - 2;
+    const into = (s: Leaf | Slab, less = 0) =>
+      p.x + h - less > s.x && p.x - h + less < s.x + s.w && p.y + h - less > s.y && p.y - h + less < s.y + s.h;
+    for (const [s, x, y] of this.was) {
+      const [dx, dy] = [s.x - x, s.y - y];
+      if (!s.solid || (!dx && !dy) || !on(s.side, this.side) || !into(s)) continue;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        p.y = dy < 0 ? s.y - PLAYER.half : s.y + s.h + PLAYER.half;
+        p.vy = dy < 0 ? Math.min(p.vy, 0) : Math.max(p.vy, 0);
+      } else p.x = dx < 0 ? s.x - PLAYER.half : s.x + s.w + PLAYER.half;
+      if (!arena.slabs.some((q) => q !== s && q.solid && into(q, 6))) continue;
+      // Out at whichever side is nearer.
+      p.x = p.x < s.x + s.w / 2 ? s.x - PLAYER.half : s.x + s.w + PLAYER.half;
+      return true;
+    }
+    return false;
+  }
+  /** Where everything that moves was, a tick ago. */
+  private was: (readonly [Leaf, number, number])[] = [];
 
   /** As it was when you set out. */
   rewind(): void {

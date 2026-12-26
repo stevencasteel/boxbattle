@@ -1,3 +1,5 @@
+import { mark } from "@/art/inside/mark";
+import { WORN, wearing } from "@/game/inside/worn";
 import { mendedYou } from "@/art/inside/mendedYou";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
@@ -265,6 +267,8 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   // Behind the page it is the back of you.
   const you = g.inside.on && g.inside.page.side === "back" ? mendedYou : square;
   you(ctx, p.edges, p.mend, p.dashing ? mix(th.player, BONE, 0.45) : th.player, th.playerEdge, 40, bend);
+  const worn = wearing(g);
+  if (worn) mark(ctx, worn, 11 - pose.curlX * 0.35, 12 - pose.curlY * 0.35, 5.2, mix(th.player, INK, 0.72), 0.9);
   const [ex, ey] = [-pose.curlX * 0.35, -pose.curlY * 0.35];
   if (pose.wince > 0) squeezed(ctx, ex, ey);
   else if (pose.glad > 0) pleased(ctx, ex + pose.lookX * 4, ey + pose.lookY * 3);
@@ -319,12 +323,13 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   if (t >= 1) return;
   const base = s.dir === "up" ? -Math.PI / 2 : s.dir === "down" ? Math.PI / 2 : s.face > 0 ? 0 : Math.PI;
   const way = s.flip ? 1 : -1;
-  const from = -1.35;
-  const to = 1.25;
+  const worn = wearing(g);
+  // All the way round, with COMPASS's face on.
+  const [from, to] = worn === "board" ? [-3.3, 3] : [-1.35, 1.25];
   const head = base + way * lerp(from, to, easeOut(t));
   const tail = base + way * lerp(from, to, clamp(t * 1.5 - 0.5) ** 1.5);
   const power = g.melody.shown / g.melody.ward.n;
-  const r = 98 + power * 14;
+  const r = (98 + power * 14) * (worn === "workbasket" ? WORN.long : 1);
   const crescent = (color: RGB, thick: number, reach: number) => {
     ctx.fillStyle = css(color);
     ctx.beginPath();

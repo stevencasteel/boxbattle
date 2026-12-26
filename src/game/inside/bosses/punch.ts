@@ -4,7 +4,7 @@ import { BONE } from "@/game/palette";
 import { L, LANE_W, LANES, R, laneMid, laneX } from "@/game/tuning";
 import { slab } from "@/game/world/ground";
 import type { Leaf } from "../room";
-import { other, type Side } from "../side";
+import { on, other, type Side } from "../side";
 import { Boss, FIGURE } from "./boss";
 import { drop, glide, leap, over } from "./moves";
 import type { Part } from "./parts";
@@ -50,8 +50,9 @@ export class Punch extends Boss<PunchPose> {
     return this.pose.side === "back" ? "back" : "front";
   }
 
-  body(): Part[] {
+  body(side: Side): Part[] {
     const { x, y } = this;
+    if (!on(this.pose.side, side)) return [];
     return [{ x, y, r: 78 }];
   }
 

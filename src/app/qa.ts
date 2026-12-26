@@ -12,7 +12,7 @@ export function exposeForTests(game: Game): void {
   const box = {
     game: Object.assign(game, {
       debugFight: (i: number) => debugFight(game, i),
-      debugInside: (room: string) => debugInside(game, room),
+      debugInside: (room: string, won?: string[], worn?: [string | null, string | null]) => debugInside(game, room, won, worn),
       debugRoad: (side: number, leg?: number) => debugRoad(game, side, leg),
     }),
     /** Everything there is in the box. */

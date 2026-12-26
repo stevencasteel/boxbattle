@@ -13,6 +13,8 @@ import { Page } from "./page";
 import { progress } from "./progress";
 import { Room, type Exit } from "./room";
 import type { Side } from "./side";
+import { biteInside } from "./strike";
+import { wearing } from "./worn";
 
 /** Where somebody is put back to. */
 interface Home {
@@ -109,9 +111,13 @@ export class Inside {
   /** Seconds left of the shutters going up, while something else is already happening. */
   private opening = 0;
 
+  /** This dash bites, and hasn't yet. */
+  private bites = false;
+
   /** Through the page, because you have dashed. */
   through(): void {
     const { g, page } = this;
+    this.bites = wearing(g) === "corrugate";
     if (!page.turn()) {
       audio.inside.knock(g.player.x - g.cam.x);
       g.fx.shake(3);
@@ -198,8 +204,12 @@ export class Inside {
     this.boss?.update(DT);
     p.update(DT);
     if (p.dashing && !p.dead) g.fx.ghosts.push({ x: p.x, y: p.y, sx: p.pose.sx, sy: p.pose.sy, life: 1 });
+    if (!p.dashing) this.bites = false;
+    else if (this.bites && scene !== "dead" && biteInside(g)) this.bites = false;
+    const crushed = page.squeeze();
     if (scene === "inside" || scene === "bout") {
       progress.spend(DT);
+      if (crushed) p.hurt(p.x, p.y - 40);
       this.contacts();
     }
     if (g.scene === "inside") this.look();

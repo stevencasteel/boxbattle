@@ -27,6 +27,8 @@ export interface Kept {
 export interface Boxed {
   /** The faces that are theirs. */
   won: string[];
+  /** Which of those is on each side of them. */
+  worn: { front: string | null; back: string | null };
   /** The room they were last in, or null if they have never been. */
   room: string | null;
   time: number;
@@ -132,8 +134,10 @@ function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
   const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
   const best = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
   const won = Array.isArray(k.won) ? k.won.filter((f): f is string => typeof f === "string") : [];
+  const on = (f: unknown) => (typeof f === "string" && won.includes(f) ? f : null);
   return {
     won: [...new Set(won)],
+    worn: { front: on(k.worn?.front), back: on(k.worn?.back) },
     room: typeof k.room === "string" ? k.room : null,
     time: amount(k.time),
     falls: Math.round(amount(k.falls)),

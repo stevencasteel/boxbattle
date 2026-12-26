@@ -5,20 +5,25 @@ import { BLOOD } from "@/game/palette";
 import type { Dir } from "@/game/player/blade";
 import { FIGHT, PHRASE } from "@/game/tuning";
 import { knockBrad, type Brad } from "./brads";
-import { on } from "./side";
+import { on, other, type Side } from "./side";
 import type { Met } from "./things/thing";
+import { WORN, wearing } from "./worn";
 
 /** What a swing of the blade does, inside the box. Only what is on your side of the page is there to be hit. */
 
-const bradsIn = (g: Game, b: Box): Brad[] => {
-  const { brads, side } = g.inside.page;
-  return brads.filter((q) => on(q.side, side) && inBox(q.x, q.y, q.r + 4, b));
+const bradsIn = (g: Game, b: Box): Brad[] =>
+  g.inside.page.brads.filter((q) => sides(g).some((s) => on(q.side, s)) && inBox(q.x, q.y, q.r + 4, b));
+
+/** Which sides of the page the blade is on: this one, unless you have BLOT's face on. */
+const sides = (g: Game): Side[] => {
+  const { side } = g.inside.page;
+  return wearing(g) === "spill" ? [side, other(side)] : [side];
 };
 
 /** Is there anything here to strike? */
 export function reachInside(g: Game, b: Box): boolean {
   const { page, boss } = g.inside;
-  return bradsIn(g, b).length > 0 || !!boss?.inReach(b, page.side) || page.things.some((t) => t.inReach?.(b, page.side));
+  return bradsIn(g, b).length > 0 || sides(g).some((s) => boss?.inReach(b, s) || page.things.some((t) => t.inReach?.(b, s)));
 }
 
 const outOf = (dir: Dir, face: number): number => (dir === "down" ? Math.PI / 2 : dir === "up" ? -Math.PI / 2 : face > 0 ? 0 : Math.PI);
@@ -32,8 +37,11 @@ export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
   const [ox, oy] = [Math.cos(out), Math.sin(out)];
   const flying = p.airborne;
   const brads = bradsIn(g, box);
-  const struck = boss?.strike(box, page.side) ?? null;
-  const things = page.things.map((t) => t.strike?.(box, dir, page.side)).filter((m): m is Met => !!m);
+  const both = sides(g);
+  const struck = both.map((s) => boss?.strike(box, s)).find((m) => m) ?? null;
+  const things = page.things
+    .map((t) => both.reduce<Met | null>((m, s) => m ?? t.strike?.(box, dir, s) ?? null, null))
+    .filter((m): m is Met => !!m);
   if (!brads.length && !struck && !things.length) return offThorns(g, box, dir);
 
   if (flying) melody.chain++;
@@ -59,11 +67,40 @@ export function strikeInside(g: Game, box: Box, dir: Dir): boolean {
     fx.shake(2, ox, oy);
     g.run.notes++;
   }
-  p.recoilFrom(dir, !!struck, give);
+  const heavy = dir === "down" && wearing(g) === "post";
+  p.recoilFrom(dir, !!struck, heavy ? give * WORN.spring : give);
+  if (heavy) {
+    fx.shake(6, 0, 1);
+    fx.ring(cx, cy, 12, 120, theme.text, 9, 0.24);
+  }
   cam.foot = at.y - 60;
   clock.freeze(struck ? 0.07 : things.length ? 0.045 : 0.03);
   inside.stir();
-  if (struck) inside.bout.wound(flying ? FIGHT.air : FIGHT.ground, ox, oy);
+  if (struck) inside.bout.wound(heavy ? WORN.heavy : flying ? FIGHT.air : FIGHT.ground, ox, oy);
+  return true;
+}
+
+/** With PUNCH's face on, a dash bites whatever it goes past. Once, and it doesn't stop you. Returns whether it has. */
+export function biteInside(g: Game): boolean {
+  const { player: p, fx, clock, inside, cam } = g;
+  const box = { x0: p.x - 40, x1: p.x + 40, y0: p.y - 34, y1: p.y + 34 };
+  const { boss, page } = inside;
+  const out = p.vx > 0 ? 0 : Math.PI;
+  // It is on both sides at once while it goes through.
+  const struck = boss?.strike(box, page.side) ?? boss?.strike(box, other(page.side));
+  const brads = struck ? [] : page.brads.filter((q) => inBox(q.x, q.y, q.r + 4, box));
+  if (!struck && !brads.length) return false;
+  const at = struck ?? brads[0];
+  fx.burst(at.x, at.y, 10, g.backdrop.theme.text, 560, out + Math.PI, 0.8);
+  for (let i = 0; i < 3; i++) fx.scrap(at.x, at.y, out + Math.PI + (Math.random() - 0.5), 500, 16, g.backdrop.theme.player);
+  audio.inside.land(at.x - cam.x, 0.5);
+  clock.freeze(0.05);
+  p.dash.ready = true;
+  for (const b of brads) knockBrad(b, Math.cos(out), 0);
+  if (struck) {
+    audio.inside.bossHurt(at.x - cam.x);
+    inside.bout.wound(WORN.bite, Math.cos(out), 0);
+  }
   return true;
 }
 
