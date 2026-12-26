@@ -6,6 +6,11 @@
  *   npm run qa:listen                            all of them, to ./listen
  *   npm run qa:listen -- --only one,home --out /tmp/music
  *   npm run qa:listen -- --only journey,ending   a minute that goes through the whole game, and how it ends
+ *   npm run qa:listen -- --only punch --side back   one side of the page all the way through; both, turning over, if it isn't said
+ *   npm run qa:listen -- --only within,effects   the same minute for the inside of the box, and everything that makes a noise in there
+ *   npm run qa:listen -- --only bottom,punch --brads   strikes brads in both sides of those places and says how far each stands out
+ *
+ * With `--brads` there is no mp3: it fails if they aren't BRAD_OVER decibels over the band at their own pitch.
  */
 import fs from "fs";
 import path from "path";
@@ -17,6 +22,11 @@ import { arg, launch } from "./browser.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const out = path.resolve(arg("out", "listen"));
 const RATE = 44100;
+/**
+ * How far over the band, in decibels at its own pitch, a brad has to be: usually, and at the very worst, which is when whoever has the
+ * tune is on that note at that moment.
+ */
+const BRAD_OVER = { middle: 20, worst: 4 };
 
 /** How many bells there are, about, in each place; and what is pressing on you there. */
 const PLACES = {
@@ -32,6 +42,99 @@ const PLACES = {
   down: { n: 7 },
   home: { n: 0 },
 };
+
+/** The places inside the box, with how long to stay, and when each part of whoever is there breaks. */
+const INSIDE = {
+  bottom: { secs: 58 },
+  corrugate: { secs: 46 },
+  punch: { secs: 112, breaks: [44, 82] },
+  workbasket: { secs: 58 },
+  shears: { secs: 104, breaks: [37, 74] },
+  board: { secs: 78 },
+  compass: { secs: 100, breaks: [34, 72] },
+  spill: { secs: 50 },
+  blot: { secs: 104, breaks: [40, 80] },
+  post: { secs: 50 },
+  stamp: { secs: 104, breaks: [36, 74] },
+  lid: { secs: 64 },
+  hand: { secs: 138, breaks: [48, 78, 106] },
+};
+const SIDE = arg("side", null);
+
+/** Inside, you go through the page every few seconds, and now and then three times in one; and strike what there is to strike. */
+function within(mood) {
+  const { secs, breaks = [] } = INSIDE[mood];
+  const cues = [
+    [0, "band.enter", mood],
+    [0, "band.turn", SIDE === "back"],
+  ];
+  if (SIDE) return { secs, cues: [...cues, ...breaks.map((t, i) => [t, "band.press", i + 1])] };
+  let back = false;
+  const turn = (t) => cues.push([t, "band.turn", (back = !back)], [t, "inside.through", back]);
+  for (let t = 5; t < secs - 2; t += 7.3) {
+    turn(t);
+    if (Math.round(t) % 3 === 0) for (const d of [0.33, 0.66]) turn(t + d);
+    for (let k = 0; k < 4; k++) cues.push([t + 1.6 + k * 0.5, "inside.brad", k, 350 + k * 90]);
+  }
+  breaks.forEach((t, i) => cues.push([t, "inside.breakSection", 500], [t, "band.press", i + 1]));
+  for (const t of breaks.length ? [12, 13, 14, 30, 31] : []) cues.push([t, "inside.bossHurt", 600]);
+  return { secs, cues };
+}
+
+/** The whole of the inside, seven seconds of each, over and back. */
+function tour() {
+  const cues = [];
+  let t = 0;
+  for (const mood of Object.keys(INSIDE)) {
+    const { breaks } = INSIDE[mood];
+    cues.push([t, "band.enter", mood], [t, "band.turn", false]);
+    if (breaks) cues.push([t + 0.02, "band.press", 2]);
+    const at = breaks ? 5.5 : 4.5;
+    cues.push([t + at, "band.turn", true], [t + at, "inside.through", true]);
+    t += breaks ? 10 : 8;
+  }
+  return { secs: t, cues };
+}
+
+/** Everything that makes a noise in there, one after another, with the band playing quietly enough to be in tune with. */
+function effects() {
+  const list = [
+    ["through", true],
+    ["through", false],
+    ["knock", 500],
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => ["brad", k, 500]),
+    ["snip", 500],
+    ["thread", 500],
+    ["land", 500, 0.4],
+    ["land", 500, 1],
+    ["print", 500],
+    ["press", 500],
+    ["bossHurt", 500],
+    ["bossHurt", 500],
+    ["stagger", 500],
+    ["punchChomp", 500],
+    ["bladeSweep", 500],
+    ["compassTurn", 500],
+    ["blotSplash", 500],
+    ["stampSlam", 500],
+    ["handSlap", 500],
+    ["handFlick", 500],
+    ["ink", 500],
+    ["belt", 500],
+    ["breakSection", 500],
+    ["bossDown", 500],
+    ["face", 1],
+    ["face", 6],
+    ["lid"],
+  ];
+  const cues = [];
+  let t = 0.5;
+  for (const [name, ...rest] of list) {
+    cues.push([t, `inside.${name}`, ...rest]);
+    t += name === "brad" ? 0.45 : ["bossDown", "face", "lid"].includes(name) ? 3.4 : 1.2;
+  }
+  return { secs: t, cues };
+}
 
 /** Bells `gap` seconds apart from `from`, all the way up, and what the chain does as they are rung. */
 const bells = (from, n, gap) =>
@@ -96,7 +199,13 @@ const ending = () => ({
   ],
 });
 
-const MADE_UP = { journey, ending };
+const MADE_UP = {
+  journey,
+  ending,
+  within: tour,
+  effects,
+  ...Object.fromEntries(Object.keys(INSIDE).map((mood) => [mood, () => within(mood)])),
+};
 
 /** Runs in the page. Plays the cues on a context that isn't in any hurry, and gives back what came out of it. */
 async function render({ secs, cues, rate, only }) {
@@ -148,6 +257,34 @@ const ffmpeg = (...args) => {
   return stderr;
 };
 
+/** Sixteen brads in a row in the middle of the band at its fullest, on each side: how far each is over what is playing anyway. */
+async function bradsIn(mood, render) {
+  const row = {};
+  const notes = await browser.newPage();
+  await notes.addScriptTag({ content: output[0].code });
+  for (const side of ["front", "back"]) {
+    const { breaks } = INSIDE[mood];
+    const cues = [
+      [0, "band.enter", mood],
+      [0, "band.turn", side === "back"],
+    ];
+    if (breaks) cues.push([0.02, "band.press", 2]);
+    const struck = Array.from({ length: 16 }, (_, k) => [5 + k * 0.47, "inside.brad", k, 500]);
+    const [all, alone] = [await render(14, [...cues, ...struck]), await render(14, cues)];
+    const over = [];
+    for (const [t, , k] of struck) {
+      const freq = await notes.evaluate(([mood, k]) => window.Listen.bellAt(mood, k % 8, 8), [mood, k]);
+      const [from, long] = [Math.floor((t + 0.03) * RATE), Math.floor(0.25 * RATE)];
+      over.push(db(tone(all, from, long, freq) / Math.max(1e-6, tone(alone, from, long, freq))));
+    }
+    over.sort((a, b) => a - b);
+    row[`${side}, worst`] = +over[0].toFixed(1);
+    row[`${side}, middle`] = +over[8].toFixed(1);
+  }
+  await notes.close();
+  return row;
+}
+
 /** Loudness by the broadcaster's measure, true peak, and how many samples are right against the end stop. */
 function measure(wav, samples) {
   const said = ffmpeg("-nostats", "-i", wav, "-af", "ebur128=peak=true", "-f", "null", "-");
@@ -182,15 +319,22 @@ const browser = await launch();
 fs.mkdirSync(out, { recursive: true });
 const wanted = arg("only", [...Object.keys(PLACES), ...Object.keys(MADE_UP)].join(",")).split(",");
 const rows = {};
+/** What comes out of `secs` of these cues, in a page of its own. */
+async function hear(secs, cues, only) {
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: output[0].code });
+  const raw = Buffer.from(await page.evaluate(render, { secs, cues, rate: RATE, only }), "base64");
+  await page.close();
+  return new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
+}
+const BRADS = process.argv.includes("--brads");
 for (const name of wanted) {
+  if (BRADS) {
+    if (INSIDE[name]) rows[name] = await bradsIn(name, hear);
+    continue;
+  }
   const { secs, cues } = MADE_UP[name]?.() ?? script(name);
-  const play = async (only) => {
-    const page = await browser.newPage();
-    await page.addScriptTag({ content: output[0].code });
-    const raw = Buffer.from(await page.evaluate(render, { secs, cues, rate: RATE, only }), "base64");
-    await page.close();
-    return new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
-  };
+  const play = (only) => hear(secs, cues, only);
   const samples = await play();
   const wav = path.join(out, `${name}.wav`);
   fs.writeFileSync(`${wav}.raw`, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
@@ -218,4 +362,9 @@ for (const name of wanted) {
 }
 await browser.close();
 console.table(rows);
-if (Object.values(rows).some((r) => r.clipped)) process.exitCode = 1;
+if (
+  Object.values(rows).some(
+    (r) => r.clipped || ["front", "back"].some((side) => ["worst", "middle"].some((how) => r[`${side}, ${how}`] < BRAD_OVER[how]))
+  )
+)
+  process.exitCode = 1;

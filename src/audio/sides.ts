@@ -7,6 +7,8 @@ import type { Mixer } from "./mixer";
 
 /** How long it takes to turn over: the time in which it does most of it, in seconds. All of it is about four of these. */
 const TURN = 0.014;
+/** How far down the rest of them go for a note of yours. The drums stay where they are. */
+const YIELDS = 0.28;
 /** How much of each part the hall gets. */
 const ROOM = { tap: 0.16, chords: 0.22, held: 0.5, drums: 0.08, second: 0.34 };
 
@@ -26,13 +28,14 @@ export class Face {
   readonly hall: GainNode;
   private readonly hands: readonly AudioParam[];
 
-  constructor(mixer: Mixer, lean: AudioNode, duck: AudioNode, open: boolean) {
+  constructor(mixer: Mixer, lean: AudioNode, give: AudioNode, duck: AudioNode, open: boolean) {
     const level = open ? 1 : 0;
-    const all = mixer.fader(level, duck);
+    const all = mixer.fader(level, give);
+    const beat = mixer.fader(level, duck);
     // The tune stands apart, because it leans back when you strike something with a note in it.
     const tune = mixer.fader(level, lean);
     this.hall = mixer.fader(level, mixer.bandHall);
-    this.hands = [all.gain, tune.gain, this.hall.gain];
+    this.hands = [all.gain, beat.gain, tune.gain, this.hall.gain];
     const top = mixer.filter("lowpass", 9000, all);
     top.Q.value = 0.3;
     this.bright = top.frequency;
@@ -45,7 +48,7 @@ export class Face {
       tap: layer("tap", mixer.panner(-0.42, top)),
       chords: layer("chords", mixer.panner(0.3, top)),
       held: layer("held", top),
-      drums: layer("drums", all),
+      drums: layer("drums", beat),
       second: layer("second", mixer.panner(0.34, top)),
       tune: layer("tune", tune),
     };
@@ -67,11 +70,25 @@ export class Face {
 export class Page {
   readonly front: Face;
   readonly back: Face;
+  /** Everybody with a note in them, and whoever has the tune, who leans back once already for anything you strike. */
+  private readonly give: readonly AudioParam[];
 
   constructor(mixer: Mixer, back: boolean) {
     const { duckIn, leanIn } = mixer;
-    this.front = new Face(mixer, leanIn, duckIn, !back);
-    this.back = new Face(mixer, leanIn, duckIn, back);
+    const give = mixer.fader(1, duckIn);
+    const lead = mixer.fader(1, leanIn);
+    this.give = [give.gain, lead.gain];
+    this.front = new Face(mixer, lead, give, duckIn, !back);
+    this.back = new Face(mixer, lead, give, duckIn, back);
+  }
+
+  /** You struck something with a note in it. They make a little room for it, and only then. */
+  yield(t: number): void {
+    for (const give of this.give) {
+      give.cancelScheduledValues(t);
+      give.setTargetAtTime(YIELDS, t, 0.012);
+      give.setTargetAtTime(1, t + 0.2, 0.16);
+    }
   }
 
   /** The other way up. */

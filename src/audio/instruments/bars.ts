@@ -1,4 +1,7 @@
-/** Bars that are struck and have a tune in them: the steel tines of a thumb piano, and a marimba with a cardboard box under it. Only inside the box. */
+/**
+ * Bars that are struck and have a tune in them: the steel tines of a thumb piano, a marimba with a cardboard box under it, and
+ * a steel one with felt on the hammer, which nobody in the band has: it is what brads are on the back of the page. Only inside the box.
+ */
 import { hz } from "../harmony";
 import type { Mixer } from "../mixer";
 import { damper, signIn, type Cue } from "./cue";
@@ -6,7 +9,7 @@ import { damper, signIn, type Cue } from "./cue";
 const { sin, exp, PI, min } = Math;
 const wave = (f: number, t: number) => sin(2 * PI * f * t);
 /** The note each was worked out on: the C above middle C, and middle C. The rest are the same bar, longer or shorter. */
-const STRUCK = { tine: 72, wood: 60 } as const;
+const STRUCK = { tine: 72, wood: 60, felt: 72 } as const;
 export type Bars = keyof typeof STRUCK;
 
 /**
@@ -31,6 +34,12 @@ const SOUNDS: Record<Bars, { secs: number; at: (t: number, f: number, n: number)
         0.3 * wave(f * 4, t) * exp(-19 * t) +
         0.05 * wave(f * 9.9, t) * exp(-60 * t) +
         n * 0.16 * exp(-120 * t)),
+  },
+  felt: {
+    secs: 1.3,
+    at: (t, f, n) =>
+      min(1, t / 0.005) *
+      (wave(f, t) * exp(-2.6 * t) + 0.34 * wave(f * 2, t) * exp(-6 * t) + 0.16 * wave(f * 3, t) * exp(-13 * t) + n * 0.14 * exp(-60 * t)),
   },
 };
 

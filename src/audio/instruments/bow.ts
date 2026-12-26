@@ -1,4 +1,4 @@
-/** Strings that are bowed: a fiddle, and a cello, which is the same one an octave down and slower to speak. Only inside the box. */
+/** What is bowed: a fiddle; a cello, which is the same one an octave down and slower to speak; and a carpenter's saw, which is hardly anything but the note. Only inside the box. */
 import { hz } from "../harmony";
 import { damper, hold, signIn, type Cue } from "./cue";
 import { hiss } from "./tones";
@@ -7,9 +7,10 @@ import { hiss } from "./tones";
 const BODY = {
   fiddle: [0.8, 0.62, 0.5, 0.2, 0.26, 0.2, 0.08, 0.1, 0.05, 0.03],
   cello: [0.85, 0.7, 0.36, 0.34, 0.16, 0.17, 0.1, 0.06, 0.07, 0.04, 0.02],
+  saw: [1, 0.1, 0.05, 0.012],
 };
 /** How long the bow takes to catch, and how far a finger rocks on a long note, in hundredths of a semitone. */
-const HAND = { fiddle: { catches: 0.022, rocks: 15 }, cello: { catches: 0.036, rocks: 11 } };
+const HAND = { fiddle: { catches: 0.022, rocks: 15 }, cello: { catches: 0.036, rocks: 11 }, saw: { catches: 0.04, rocks: 24 } };
 export type Bowed = keyof typeof BODY;
 
 const bodies: Partial<Record<Bowed, PeriodicWave>> = {};

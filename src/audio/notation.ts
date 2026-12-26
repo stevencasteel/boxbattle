@@ -69,6 +69,8 @@ export interface Section {
   back?: Side;
   /** Inside the box: how hard pressed you have to be for this to be played, from and to. Anybody at all, if it doesn't say. */
   press?: readonly [from: number, to: number];
+  /** Inside the box: bars in which there is nobody but the tune, whoever answers it, and your four. */
+  bare?: readonly number[];
   /** Inside the box: whoever isn't in their usual place for this. */
   with?: { front?: Partial<Cast>; back?: Partial<Cast> };
 }
@@ -77,7 +79,21 @@ export interface Section {
 export type Side = Pick<Section, "tune" | "second" | "tap" | "weave" | "kit" | "fill">;
 
 /** Whoever can be given a line of their own. */
-export type Voice = "guitar" | "harp" | "tine" | "wood" | "fiddle" | "cello" | "reed" | "tube" | "pipes" | "choir";
+export type Voice =
+  | "guitar"
+  | "harp"
+  | "quill"
+  | "tine"
+  | "wood"
+  | "fiddle"
+  | "cello"
+  | "saw"
+  | "reed"
+  | "tube"
+  | "pipes"
+  | "horn"
+  | "comb"
+  | "choir";
 
 /** Who plays what on one side of the page. */
 export interface Cast {
@@ -87,11 +103,15 @@ export interface Cast {
   /** The shape in eighths. */
   tap: Voice | "mute";
   /** The chord at the top of the bar: struck and let ring, or held. */
-  chords: "strum" | "roll" | "choir" | "bows";
+  chords: "strum" | "roll" | "pizz" | "chime" | "choir" | "bows" | "wheeze";
+  /** Whoever leads does it an octave lower than it is written. */
+  deep?: boolean;
   /** What keeps time, if anything does. */
   time?: "hat" | "ride" | "shaker" | "brush";
   /** How much of the top is let through, in hertz. */
   bright: number;
+  /** All of them together, so that neither side of a page is louder than the other. As it is, if it doesn't say. */
+  loud?: number;
 }
 
 export interface Zone {

@@ -71,7 +71,8 @@ export class Dash {
     fx.streaks.push({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, life: 1, color: backdrop.theme.player });
     clock.freeze(0.035);
     wind.push(p.x - dx * 40, p.y - dy * 40, dx * 900, dy * 900, 200);
-    audio.player.dash();
+    // Inside the box it is the page that makes the noise.
+    if (!this.g.inside.on) audio.player.dash();
     return true;
   }
 

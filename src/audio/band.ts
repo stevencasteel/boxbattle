@@ -15,6 +15,9 @@ import { barLength, cycleLength, type Section, type Zone } from "./notation";
 import { SCORE, climb, phrase, type Mood } from "./score";
 import { Page } from "./sides";
 
+/** How far down the band goes while something winds itself up. */
+const ATTENDING = 0.55;
+
 export class Band {
   private mixer: Mixer | null = null;
   private mood: Mood = "title";
@@ -43,6 +46,8 @@ export class Band {
   private page: Page | null = null;
   private back = false;
   private pressed = 0;
+  /** Until when they have been told to be quiet. */
+  private hushed = 0;
   /** What chord we are on, and what chord we will be on shortly. */
   private bars: { t: number; bar: Bar }[] = [{ t: 0, bar: SCORE.title.form[0].bars[0] }];
 
@@ -118,11 +123,13 @@ export class Band {
    * off where they are, on the beat, there is a bar with no drums in it, and then it is the next part of the music. Going back
    * to 0 starts the fight's music again from the top. Two is the most, except for THE HAND, where 3 is when it opens.
    */
-  press(level: number): void {
+  press(hard: number): void {
+    const { form } = SCORE[this.mood];
+    // No harder than there is anything written for.
+    const level = Math.min(hard, Math.max(...form.map((part) => part.press?.[0] ?? 0)));
     if (level === this.pressed) return;
     this.pressed = level;
     this.stirred = true;
-    const { form } = SCORE[this.mood];
     const first = form.findIndex((part) => (part.press?.[0] ?? 0) === level);
     if (first < 0 || !this.mixer) return;
     this.cued = { place: first, t: this.mixer.ctx.currentTime };
@@ -176,6 +183,21 @@ export class Band {
     return next + Math.ceil((least - next) / long) * long;
   }
 
+  /**
+   * Seconds to the next hole in the bar that is at least `least` away, for whoever it was left for: THE STAMP comes down in his. Where there isn't
+   * one, or nobody is playing, it is the next steady beat.
+   */
+  untilGap(least: number): number {
+    const zone: Zone = SCORE[this.mood];
+    const t = this.mixer?.now ?? null;
+    if (!zone.gap || t === null || !this.playing) return this.untilBeat(least);
+    const len = barLength(zone);
+    const into = (((zone.gap[0] - (this.step - this.from)) % len) + len) % len;
+    const next = this.nextStep + into * this.sixteenth - t;
+    const long = len * this.sixteenth;
+    return next + Math.ceil((least - next) / long) * long;
+  }
+
   // --- what the effects ask and tell it ------------------------------------------------------------------
 
   /** The chord that is sounding at `t`. */
@@ -216,6 +238,7 @@ export class Band {
     fader.cancelScheduledValues(ctx.currentTime);
     fader.setTargetAtTime(0.42, ctx.currentTime, 0.012);
     fader.setTargetAtTime(1, ctx.currentTime + 0.22, 0.2);
+    if (SCORE[this.mood].sides) this.page?.yield(ctx.currentTime);
   }
 
   /** Down `to` so much, all of them at once, and back up by the end of `secs`. */
@@ -223,10 +246,25 @@ export class Band {
     if (!this.mixer) return;
     const { duck, ctx } = this.mixer;
     const t = ctx.currentTime;
+    this.hushed = t + secs;
     duck.cancelScheduledValues(t);
     duck.setValueAtTime(to, t);
     duck.setValueAtTime(to, t + secs * 0.6);
     duck.linearRampToValueAtTime(1, t + secs);
+  }
+
+  /**
+   * Down a little for `secs`, and up again, both of them gently: something is coming, and it has to be heard over the drums. If they
+   * are already down for something bigger, they stay there.
+   */
+  attend(secs: number): void {
+    if (!this.mixer) return;
+    const { duck, ctx } = this.mixer;
+    const t = ctx.currentTime;
+    if (t < this.hushed) return;
+    duck.cancelScheduledValues(t);
+    duck.setTargetAtTime(ATTENDING, t, 0.03);
+    duck.setTargetAtTime(1, t + secs, 0.05);
   }
 
   /** Whoever is holding a long note lets go of it. */
@@ -384,9 +422,11 @@ export class Band {
   /** The same for both sides of the page. Being hard pressed counts for as much as having stayed up a long time. */
   private setPage(set: (part: GainNode, level: number, secs: number) => void, up: number): void {
     if (!this.page) return;
-    const on = +!!SCORE[this.mood].sides;
+    const { sides } = SCORE[this.mood];
     const c = Math.max(0.4 + 0.3 * this.pressed, Math.min(8, this.chain) / 8);
-    for (const { layers } of [this.page.front, this.page.back]) {
+    for (const side of ["front", "back"] as const) {
+      const { layers } = this.page[side];
+      const on = sides ? (sides[side].loud ?? 1) : 0;
       set(layers.tap, on * (0.26 + 0.2 * c), up);
       set(layers.chords, on * (0.3 + 0.12 * c), 0.1);
       set(layers.held, on * 0.5, 0.2);
