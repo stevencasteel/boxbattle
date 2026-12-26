@@ -23,6 +23,7 @@ import { workshop } from "./effects/workshop";
 import { BASS, RHYTHM } from "./harmony";
 import { choirOf } from "./instruments/choir";
 import { DRUMS, drumOf } from "./instruments/drumkit";
+import { barOf } from "./instruments/bars";
 import { stringOf } from "./instruments/strings";
 import { buildMixer, openMixer, type Mixer } from "./mixer";
 
@@ -35,6 +36,8 @@ function tuneUp(mixer: Mixer): void {
   [
     ...DRUMS.map((name) => () => drumOf(mixer, name)),
     () => choirOf(mixer),
+    () => barOf(mixer, "tine"),
+    () => barOf(mixer, "wood"),
     ...strings(72, BASS, "pick"),
     ...strings(36, RHYTHM, "mute"),
     ...strings(36, RHYTHM, "harp"),

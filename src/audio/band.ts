@@ -3,13 +3,17 @@
  * time, handing each one to arrangement.ts to be played, and it listens: the longer you stay up, the more of it plays. Land, and it closes back
  * down. Anything it does about you it does on the next beat. The game calls it through `audio.band`, and the
  * effects ask it what chord it is on, so that they are in tune with it.
+ *
+ * Inside the box there are two sides to everything, and to the band as well: `turn` says which of them is up.
  */
 import type { Bar } from "./harmony";
-import { letGo } from "./instruments/cue";
+import { letGo, seatBoth } from "./instruments/cue";
 import type { Mixer } from "./mixer";
 import { play, type Step } from "./arrangement";
+import { playInside } from "./arrangementInside";
 import { barLength, cycleLength, type Section, type Zone } from "./notation";
 import { SCORE, climb, phrase, type Mood } from "./score";
+import { Page } from "./sides";
 
 export class Band {
   private mixer: Mixer | null = null;
@@ -35,6 +39,10 @@ export class Band {
   private hole = 0;
   /** He is down to his last. */
   private last = false;
+  /** The two sides of the page, once there has been a place that has them; which is up; and how hard pressed you are. */
+  private page: Page | null = null;
+  private back = false;
+  private pressed = 0;
   /** What chord we are on, and what chord we will be on shortly. */
   private bars: { t: number; bar: Bar }[] = [{ t: 0, bar: SCORE.title.form[0].bars[0] }];
 
@@ -59,10 +67,18 @@ export class Band {
     this.place = this.pass = -1;
     this.cued = null;
     this.last = false;
+    this.pressed = 0;
     // Always the top of the page, and not one of the last place's.
     this.section = SCORE[mood].form[0];
-    this.turn(SCORE[mood], true);
+    this.moveOn(SCORE[mood], true);
+    const { sides } = SCORE[mood];
+    seatBoth(!!sides);
     if (!this.mixer) return;
+    if (sides) {
+      this.page ??= new Page(this.mixer, this.back);
+      this.page.front.bright.value = sides.front.bright;
+      this.page.back.bright.value = sides.back.bright;
+    }
     const { ctx, echoTime } = this.mixer;
     const t = ctx.currentTime + 0.06;
     this.nextStep = t;
@@ -85,6 +101,32 @@ export class Band {
     if (!on || !this.mixer) return;
     this.cued = { place: 0, t: this.mixer.ctx.currentTime + 0.25 };
     this.hole = 0;
+  }
+
+  /**
+   * Through the page, and you are on its other side. Both of them have been playing all the time, so nothing starts or stops:
+   * one is let up as the other is let down, in about a twentieth of a second, and it can be called as often as you like.
+   */
+  turn(back: boolean): void {
+    if (back === this.back) return;
+    this.back = back;
+    if (this.page && this.mixer) this.page.turn(back, this.mixer.ctx.currentTime);
+  }
+
+  /**
+   * How hard pressed you are, from 0, in a fight inside the box. It goes up as each section of whoever it is breaks: they break
+   * off where they are, on the beat, there is a bar with no drums in it, and then it is the next part of the music. Going back
+   * to 0 starts the fight's music again from the top. Two is the most, except for THE HAND, where 3 is when it opens.
+   */
+  press(level: number): void {
+    if (level === this.pressed) return;
+    this.pressed = level;
+    this.stirred = true;
+    const { form } = SCORE[this.mood];
+    const first = form.findIndex((part) => (part.press?.[0] ?? 0) === level);
+    if (first < 0 || !this.mixer) return;
+    this.cued = { place: first, t: this.mixer.ctx.currentTime };
+    this.hole = level ? 2 : 0;
   }
 
   /** The band opens up as the chain climbs, to eight, and closes when it breaks. */
@@ -114,9 +156,9 @@ export class Band {
   }
 
   /** How many even beats he counts to a cycle here. You always have four. */
-  get corners(): 4 | 5 | 7 | 11 {
+  get corners(): number {
     const zone = SCORE[this.mood];
-    return (cycleLength(zone) / zone.foot) as 4 | 5 | 7 | 11;
+    return cycleLength(zone) / zone.foot;
   }
 
   /** Seconds from one steady beat to the next in here, whether or not anybody can hear it. */
@@ -155,6 +197,11 @@ export class Band {
   /** Note `k` of the theme as this place has it, round and round. */
   theme(k: number): number {
     return phrase(this.mood, k % 8, 8);
+  }
+
+  /** Whether it is the back of the page that is up. */
+  get reversed(): boolean {
+    return this.back;
   }
 
   /** The walk home, which sounds as it always did. */
@@ -205,13 +252,16 @@ export class Band {
   private keepUp(): void {
     const { mixer } = this;
     if (!mixer || mixer.now === null || !this.playing) return;
-    const zone = SCORE[this.mood];
+    const zone: Zone = SCORE[this.mood];
     if (this.nextStep < mixer.now - 0.2) this.nextStep = mixer.now + 0.05;
     while (this.nextStep < mixer.now + 0.12) {
       // Told to go somewhere else, they stop dead until there is a beat to go on. The gap is a real one.
       if (!this.cued || (this.nextStep >= this.cued.t && this.step % zone.foot === 0)) {
         const step = this.count(mixer, zone, this.nextStep);
-        if (mixer.hasMusic) play(step);
+        if (mixer.hasMusic) {
+          if (this.page && zone.sides) playInside(step, this.page, this.back, this.pressed);
+          else play(step);
+        }
       }
       this.step++;
       this.nextStep += this.sixteenth;
@@ -219,26 +269,37 @@ export class Band {
   }
 
   /** On to the next eight bars or so: what comes next, or where it has been told to go, or somewhere to wait. */
-  private turn(zone: Zone, idle: boolean): void {
+  private moveOn(zone: Zone, idle: boolean): void {
     this.from = this.step;
     if (this.cued) this.place = this.cued.place;
     else if (zone.calm && idle && this.section !== zone.calm) {
       this.section = zone.calm;
       return;
-    } else this.place = (this.place + 1) % zone.form.length;
+    } else this.place = this.after(zone, this.place);
     if (this.place === 0 && !this.cued) this.pass++;
     this.cued = null;
     this.section = zone.form[this.place];
+  }
+
+  /** Which part of the form comes after that one, leaving out those that are for when you are pressed harder, or less hard. */
+  private after(zone: Zone, place: number): number {
+    const { form } = zone;
+    for (let i = 1; i <= form.length; i++) {
+      const next = (place + i) % form.length;
+      const { press: [from, to] = [0, Infinity] } = form[next];
+      if (from <= this.pressed && this.pressed <= to) return next;
+    }
+    return 0;
   }
 
   /** Works out where we are, whether or not anybody is going to hear it, and changes whatever changes there. */
   private count(mixer: Mixer, zone: Zone, t: number): Step {
     const len = barLength(zone);
     const since = this.step - this.from;
-    if (this.cued) this.turn(zone, false);
+    if (this.cued) this.moveOn(zone, false);
     else if (since % len === 0) {
       const over = since >= len * this.section.bars.length;
-      if (over || (this.section === zone.calm && this.chain > 2)) this.turn(zone, over && this.chain < 2 && !this.let);
+      if (over || (this.section === zone.calm && this.chain > 2)) this.moveOn(zone, over && this.chain < 2 && !this.let);
     }
     const { section } = this;
     const { bars } = section;
@@ -263,7 +324,7 @@ export class Band {
     const late = group === zone.groups.length - 1;
     if (accent && this.stirred) this.setFaders(t);
     // Everybody stops, just before it comes round again, and the drums fall through the hole.
-    const stop = late && n === bars.length - 1 && this.place === zone.form.length - 1 && !calm && !!section.fill;
+    const stop = late && n === bars.length - 1 && this.after(zone, this.place) <= this.place && !calm && !!section.fill;
     // Your four, across all of his: whatever he counts, the first of yours is on the first of his. They needn't fall on a sixteenth.
     const long = cycleLength(zone);
     const beat = Math.ceil(((count % long) * 4) / long);
@@ -291,7 +352,7 @@ export class Band {
       fill: section.fill?.[Math.max(0, this.pass) % section.fill.length],
       hole: this.hole,
       chain: this.chain,
-      high: this.chain >= 4 || this.last,
+      high: this.chain >= 4 || this.last || this.pressed > 0,
       fills: this.mood !== "home",
     };
   }
@@ -316,7 +377,23 @@ export class Band {
     set(layers.chords, quiet ? 0.42 : 0.3 + 0.14 * c, 0.1);
     set(layers.pad, quiet ? 0 : 0.5, 0.2);
     set(layers.tune, 1, 0.05);
+    this.setPage(set, up);
     bandTone.setTargetAtTime(quiet ? 3200 : 2200 + 7000 * c * c, t, up);
+  }
+
+  /** The same for both sides of the page. Being hard pressed counts for as much as having stayed up a long time. */
+  private setPage(set: (part: GainNode, level: number, secs: number) => void, up: number): void {
+    if (!this.page) return;
+    const on = +!!SCORE[this.mood].sides;
+    const c = Math.max(0.4 + 0.3 * this.pressed, Math.min(8, this.chain) / 8);
+    for (const { layers } of [this.page.front, this.page.back]) {
+      set(layers.tap, on * (0.26 + 0.2 * c), up);
+      set(layers.chords, on * (0.3 + 0.12 * c), 0.1);
+      set(layers.held, on * 0.5, 0.2);
+      set(layers.drums, on * (0.24 + 0.2 * c), 0.08);
+      set(layers.second, on * 0.72, 0.08);
+      set(layers.tune, on, 0.05);
+    }
   }
 }
 

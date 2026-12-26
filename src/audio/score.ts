@@ -31,23 +31,11 @@
  * Whatever is lighting up behind you, its pieces stand as high as the notes of the tune.
  * Where the ideas came from is in docs/MUSIC.md.
  */
+import { INSIDE, INSIDE_SAID } from "./inside";
+import { aeolian, dorian, harmonicMinor, hollow, hollowLydian, ionian, lydian, mixolydian, mixolydianFlat6, phrygian } from "./modes";
 import { bars, tune, type Zone } from "./notation";
 
 const [D, E, F, G, A] = [2, 4, 5, 7, 9];
-
-// Each of these is the one before it with one note let down, and that is always the next one round the circle of fifths.
-const lydian = [0, 2, 4, 6, 7, 9, 11];
-const ionian = [0, 2, 4, 5, 7, 9, 11];
-const mixolydian = [0, 2, 4, 5, 7, 9, 10];
-const dorian = [0, 2, 3, 5, 7, 9, 10];
-const aeolian = [0, 2, 3, 5, 7, 8, 10];
-const phrygian = [0, 1, 3, 5, 7, 8, 10];
-// Those with something borrowed.
-const mixolydianFlat6 = [0, 2, 4, 5, 7, 8, 10];
-const harmonicMinor = [0, 2, 3, 5, 7, 8, 11];
-// And those with a hole in them, where the note that says "home, and happy" would be. Whoever reaches for it gets its neighbour.
-const hollow = [0, 2, 5, 5, 7, 9, 11];
-const hollowLydian = [0, 2, 2, 6, 7, 9, 11];
 
 const _ = null;
 /** Eight notes. The rest are the same eight, turned over, turned round, and both, as you would turn a square of card. */
@@ -783,6 +771,7 @@ export const SCORE = {
   threeC: THREE_C,
   down: DOWN,
   home: HOME,
+  ...INSIDE,
 } as const;
 
 /** A place, by its music. */
@@ -805,6 +794,7 @@ const SAID = {
   threeC: [10, 7, 14, 11, 7, 4, 10, 11],
   down: [14, 11, 8, 5, 11, 8, 4, 5],
   home: THEME,
+  ...INSIDE_SAID,
 } as const satisfies Record<Mood, readonly number[]>;
 
 /** Note `k` of that, cut to `n`: how it begins, and how it ends. With more than eight, the end of the first half leads in. */
