@@ -99,6 +99,9 @@ export abstract class Boss<P extends Figure = Figure> {
     this.pose.gone = 1;
   }
 
+  /** What comes of having beaten them, if it isn't only their face. */
+  after?(): Script;
+
   protected get dice(): Dice {
     return this.g.dice;
   }

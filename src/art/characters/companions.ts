@@ -11,6 +11,7 @@ export function companions(ctx: Ctx, g: Game): void {
   const { theme: th } = g.backdrop;
   scraps(ctx, g);
   carton(ctx, g, f.carton);
+  carton(ctx, g, g.inside.out.box);
   const { tail } = f;
   if (f.n && f.slack < 2) {
     ctx.save();

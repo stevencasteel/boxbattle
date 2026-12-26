@@ -69,7 +69,7 @@ export class Speech {
     const { scene } = this.g;
     this.word = this.strip(text, 500, y, size, life, (Math.random() < 0.5 ? -1 : 1) * 0.35, title);
     // His name, and everything from the ending on, are as they are.
-    if (!title && scene !== "ending" && scene !== "home") {
+    if (!title && scene !== "ending" && scene !== "home" && !this.g.inside.out.on) {
       const shown = this.enlarged(this.word);
       const { hw, hh } = shown;
       const { glass } = this;

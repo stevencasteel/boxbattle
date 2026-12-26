@@ -11,7 +11,7 @@ import { arg, open } from "./browser.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const who = arg("who", "punch");
 const [from, every, count, stage] = [Number(arg("from", 0)), Number(arg("every", 20)), Number(arg("count", 24)), Number(arg("stage", 0))];
-fs.mkdirSync(`shots/inside/${who}`, { recursive: true });
+fs.mkdirSync(`shots/inside/${who}-${stage}`, { recursive: true });
 const { page, errors, close } = await open();
 try {
   const p = await page({ viewport: { width: 760, height: 760 } });
@@ -37,7 +37,7 @@ try {
       for (let i = 0; i < every; i++) step(1, g.scene === "bout" ? window.hand() : [], false);
       g.redraw();
     }, every);
-    await p.screenshot({ path: `shots/inside/${who}/${String(n).padStart(2, "0")}.png` });
+    await p.screenshot({ path: `shots/inside/${who}-${stage}/${String(n).padStart(2, "0")}.png` });
   }
 } finally {
   await close();

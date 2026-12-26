@@ -261,6 +261,7 @@ export class Game {
       this.sleeper.update();
       this.inside.door.update();
     }
+    this.inside.out.update();
     // A dash draws its line behind you for as long as it lasts.
     const { x, y, dashing } = this.player;
     if (dashing) for (const s of this.fx.streaks) Object.assign(s, { x1: x, y1: y, life: 1 });
@@ -372,6 +373,10 @@ export class Game {
   /** The eye is struck, and he wakes up. Every time. */
   begin(): void {
     if (this.scene !== "title" && this.scene !== "done") return;
+    if (this.result?.inside) {
+      this.toTitle();
+      return;
+    }
     // Where you left off, if you did.
     if (this.scene === "title") catchUp();
     if (this.scene === "title" && save.kept) {

@@ -88,8 +88,12 @@ export class Bout {
     yield* boss.fall();
     yield* wait(0.5);
     while (this.g.player.heal()) yield* wait(0.16);
-    this.boss = null;
     const { then } = this;
+    if (!then && boss.after) {
+      yield* boss.after();
+      return;
+    }
+    this.boss = null;
     if (then) then();
     else yield* this.inside.gain(boss.id);
   }

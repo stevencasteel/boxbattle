@@ -9,6 +9,8 @@ export interface Result {
   best: number | null;
   record: boolean;
   first: boolean;
+  /** Of the inside of the box, and not of the way round. */
+  inside?: boolean;
 }
 
 /** Once round, from waking him to the last word: what is counted on the way. */

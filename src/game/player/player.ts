@@ -135,6 +135,10 @@ export class Player extends Body {
     if (this.tucked) {
       const { jump, slash, dash, left, right } = this.g.input.held;
       if (!(jump || slash || dash || left || right)) return;
+      if (this.g.inside.out.on) {
+        this.g.inside.out.hop();
+        return;
+      }
       climbOut(this.g);
     }
     this.pose.update(dt);

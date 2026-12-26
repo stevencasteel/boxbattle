@@ -76,10 +76,10 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
     const side = all[i];
     const t = s ? s.t - FLIGHT : OPENING;
     if (t < 0) return;
-    const lit = shade(side, inside(side));
+    const lit = shade(side, inside(side), c.yours ? g.backdrop.theme.player : undefined);
     // With no bottom to it there is only the dark, and what light there is on the lid.
     const color = inside(side) && i !== 5 ? mix(lit, i ? [44, 34, 40] : [20, 15, 20], c.deep) : lit;
-    opening(ctx, (a, b, h) => to(on(side, a, b, h)), clamp(t / OPENING), color, i);
+    opening(ctx, (a, b, h) => to(on(side, a, b, h)), clamp(t / OPENING), color, i, c.yours ? INK : RED);
   };
   const order = [0, 3, 1, 2, 4, 5];
   for (const i of order) if (inside(all[i])) panel(i);
@@ -89,6 +89,11 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
   ] as const)
     if (q.in) head(ctx, g, c, q, mine);
   for (const i of order) if (!inside(all[i])) panel(i);
+  if (c.awake) {
+    // It has a front, and that is where you are looking out of it.
+    const [x, y] = to(on(all[4], 0.54, 0.5));
+    eyes(ctx, x, y, S / 46, c.you.lookX, 0, c.you.blink < 0 ? 0.1 : c.awake, INK);
+  }
   ctx.restore();
 
   for (const [i, s] of c.sheets.entries()) {
@@ -109,9 +114,10 @@ export function carton(ctx: Ctx, g: Game, c: Carton): void {
 }
 
 /** Paper, in this light: paler on top, darker down the side, and darker again indoors. */
-function shade({ n }: Side, inner: boolean): RGB {
+function shade({ n }: Side, inner: boolean, of?: RGB): RGB {
   const out: V3 = inner ? n : [-n[0], -n[1], -n[2]];
   const lit = out[1] * 0.75 - out[0] * 0.5 - out[2] * 0.25;
+  if (of) return mix(mix(of, BONE, clamp(lit) * 0.34), INK, clamp(0.3 - lit * 0.42) + (inner ? 0.34 : 0));
   return mix(mix(BONE, [255, 252, 244], clamp(lit) * 0.6), [150, 128, 118], clamp(0.32 - lit * 0.42) + (inner ? 0.1 * (1 - n[1]) : 0));
 }
 
@@ -119,7 +125,14 @@ function shade({ n }: Side, inner: boolean): RGB {
  * It was folded small, three times each way. It comes undone a fold at a time, and every fold leaves a line. `t`
  * is how far along that is.
  */
-function opening(ctx: Ctx, at: (a: number, b: number, h: number) => [number, number], t: number, color: RGB, seed: number): void {
+function opening(
+  ctx: Ctx,
+  at: (a: number, b: number, h: number) => [number, number],
+  t: number,
+  color: RGB,
+  seed: number,
+  crease: RGB
+): void {
   const step = t * 6;
   const done = Math.min(6, Math.floor(step));
   const long = 0.125 * 2 ** Math.ceil(done / 2);
@@ -147,7 +160,7 @@ function opening(ctx: Ctx, at: (a: number, b: number, h: number) => [number, num
       ctx.lineTo(...at(long, q + wander(seed * 3 + q * 9) * 0.01, 0));
     }
   }
-  ctx.strokeStyle = css(RED, 0.26);
+  ctx.strokeStyle = css(crease, 0.26);
   ctx.lineWidth = 1.3;
   ctx.stroke();
   if (done === 6) return;

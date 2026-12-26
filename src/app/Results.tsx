@@ -36,7 +36,7 @@ export function Results({ result: r, under, onAgain, onTitle }: Props) {
       <header>
         <h1>{clock(r.time)}</h1>
         <p>
-          {r.notes} notes. {falls}.
+          {r.inside ? "Six faces" : `${r.notes} notes`}. {falls}.
           {!r.first && r.best !== null && (
             <>
               <br />
@@ -46,10 +46,14 @@ export function Results({ result: r, under, onAgain, onTitle }: Props) {
         </p>
       </header>
       <div className="row">
-        <button ref={first} onClick={onAgain}>
-          Again
+        {!r.inside && (
+          <button ref={first} onClick={onAgain}>
+            Again
+          </button>
+        )}
+        <button ref={r.inside ? first : undefined} onClick={onTitle}>
+          Title
         </button>
-        <button onClick={onTitle}>Title</button>
       </div>
     </section>
   );

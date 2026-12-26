@@ -49,6 +49,9 @@ export class Carton {
   cover = 1;
   /** How far down it goes: 0 is as far as it looks, and 1 is a good deal farther than that. */
   deep = 0;
+  /** Made of you, and not of paper; and how wide awake it is. */
+  yours = false;
+  awake = 0;
   /** Squashed by whoever has just landed in it, or on the floor beside it. */
   sq = 0;
   sqV = 0;

@@ -1,5 +1,6 @@
 import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
+import { progress } from "../progress";
 import { on, other, type Side } from "../side";
 import { Fold } from "../things/fold";
 import { Boss } from "./boss";
@@ -338,8 +339,8 @@ export class Hand extends Boss<HandsPose> {
     Object.assign(two, { here: true, x: 760, y: -420, grip: "limp", lift: 0.5, liftTo: 0.5 });
     two.on("both");
     this.pose.two = two.pose;
-    one.home = { x: 300, y: 240 };
-    two.home = { x: 700, y: 240 };
+    one.home = { x: 290, y: 120 };
+    two.home = { x: 710, y: 90 };
     one.on("both");
     const a = one.to(300, 240, DOWN, 0.9);
     const b = two.to(700, 240, DOWN, 1.1);
@@ -349,7 +350,8 @@ export class Hand extends Boss<HandsPose> {
     yield* wait(0.25);
     audio.inside.knock(500);
     one.grip = two.grip = "open";
-    yield* wait(0.4);
+    yield* wait(0.3);
+    yield* this.apart();
   }
 
   /** One from the left in front, and one from the right behind, and then the other way about. */
@@ -461,9 +463,11 @@ export class Hand extends Boss<HandsPose> {
     this.pose.two = null;
   }
 
-  /** The one that is left, for whatever is to be done with it at the end. */
-  get open(): Glove {
-    return this.one;
+  /** The last of your faces, and the way out. */
+  after(): Script {
+    progress.win("lid");
+    audio.inside.face(6);
+    return this.g.inside.out.lifted(this.one);
   }
 
   protected hold(dt: number): void {

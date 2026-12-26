@@ -9,6 +9,7 @@ import { Bout } from "./bout";
 import type { Boss, BossId } from "./bosses/boss";
 import { FACES, roomPlan, type DenPlan } from "./faces";
 import { Door } from "./door";
+import { Out } from "./out";
 import { Page } from "./page";
 import { progress } from "./progress";
 import { Room, type Exit } from "./room";
@@ -34,6 +35,8 @@ export class Inside {
   readonly bout: Bout;
   /** The way in. */
   readonly door: Door;
+  /** And the way out. */
+  readonly out: Out;
   home: Home = { x: 500, y: 500, side: "front" };
   /** How many brads have been given a note. */
   sung = 0;
@@ -44,6 +47,7 @@ export class Inside {
     this.page = new Page(g);
     this.bout = new Bout(g, this);
     this.door = new Door(g);
+    this.out = new Out(g);
   }
 
   get boss(): Boss | null {
@@ -57,6 +61,7 @@ export class Inside {
     this.page.clear();
     this.bout.clear();
     this.door.clear();
+    this.out.clear();
   }
 
   // --- getting about ----------------------------------------------------------------------------------------------
