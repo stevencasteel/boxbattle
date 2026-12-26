@@ -1,13 +1,14 @@
 import { sheetTone } from "@/art/inside/card";
 import { ink } from "@/art/paper/ink";
 import { fillPoints } from "@/art/king/cutting";
-import type { Ctx } from "@/art/paper/pen";
+import { newCanvas, type Ctx } from "@/art/paper/pen";
 import { wander } from "@/engine/noise";
 import type { Crease } from "@/game/inside/things/crease";
 import type { Turncoat } from "@/game/inside/things/turncoat";
 import { other, type Side } from "@/game/inside/side";
 import type { Leaf } from "@/game/inside/room";
 import { BONE, INK, css, mix, type Theme } from "@/game/palette";
+import { SIZE } from "@/game/tuning";
 import { draws } from "./draws";
 
 /** What there is on the way up the seam, and nowhere else. */
@@ -76,27 +77,35 @@ function loose(ctx: Ctx, th: Theme, s: Leaf, time: number, u: number): void {
   }
 }
 
-/** A fold on its way up the page: the light catches the top of it, and it is dark underneath. */
-draws<Crease>("crease", (it, { ctx }) => {
-  for (const y of it.ys) {
-    const line = (d: number) => {
-      ctx.beginPath();
-      for (let x = -20; x <= 1020; x += 40) ctx.lineTo(x, y + d + wander(x * 0.011 + 4) * 7);
-    };
-    ctx.save();
-    for (const [d, wide, c, a] of [
-      [34, 66, INK, 0.13],
-      [18, 34, INK, 0.2],
-      [-22, 40, BONE, 0.07],
-      [-9, 16, BONE, 0.14],
-      [2, 7, INK, 0.5],
-      [-2, 3, BONE, 0.7],
-    ] as const) {
-      line(d);
-      ctx.strokeStyle = css(c, a);
-      ctx.lineWidth = wide;
-      ctx.stroke();
-    }
-    ctx.restore();
+/** A fold on its way up the page: the light catches the top of it, and it is dark underneath. Painted once, for each size of window. */
+let fold: { scale: number; pic: HTMLCanvasElement } | null = null;
+const [ACROSS, OVER, UNDER] = [1040, 60, 84];
+
+function folded(scale: number): HTMLCanvasElement {
+  if (fold?.scale === scale) return fold.pic;
+  const [pic, q] = newCanvas(ACROSS * scale, (OVER + UNDER) * scale);
+  q.scale(scale, scale);
+  q.translate(20, OVER);
+  for (const [d, wide, c, a] of [
+    [34, 66, INK, 0.13],
+    [18, 34, INK, 0.2],
+    [-22, 40, BONE, 0.07],
+    [-9, 16, BONE, 0.14],
+    [2, 7, INK, 0.5],
+    [-2, 3, BONE, 0.7],
+  ] as const) {
+    q.beginPath();
+    for (let x = -60; x <= 1060; x += 40) q.lineTo(x, d + wander(x * 0.011 + 4) * 7);
+    q.strokeStyle = css(c, a);
+    q.lineWidth = wide;
+    q.stroke();
   }
+  fold = { scale, pic };
+  return pic;
+}
+
+draws<Crease>("crease", (it, { ctx }) => {
+  const { cam } = it.g;
+  const pic = folded(Math.min(1.5, Math.max(0.4, ctx.getTransform().a)));
+  for (const y of it.ys) if (y > cam.y - UNDER && y < cam.y + SIZE + OVER) ctx.drawImage(pic, -20, y - OVER, ACROSS, OVER + UNDER);
 });

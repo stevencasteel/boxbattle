@@ -16,7 +16,7 @@ export class Crease implements Thing {
   private was: number;
 
   constructor(
-    private readonly g: Game,
+    readonly g: Game,
     private readonly high: number,
     /** How fast they come, and how far apart. */
     private readonly pace = 230,
