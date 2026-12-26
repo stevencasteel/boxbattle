@@ -22,7 +22,9 @@ const towards = (a: Spot, b: Spot): number => Math.atan2(b.y - a.y, b.x - a.x);
 /** With one point here and the other there, and the hinge over both. */
 export function feet(needle: Spot, pencil: Spot): Stance {
   const [dx, dy] = [pencil.x - needle.x, pencil.y - needle.y];
-  const d = Math.min(LEG * 1.98, Math.hypot(dx, dy)) || 1;
+  const d = Math.min(LEG * 1.98, Math.hypot(dx, dy));
+  // Both of them in the same place: straight up over it.
+  if (d < 1) return onToe(needle.x, needle.y, DOWN);
   const up = Math.sqrt(LEG ** 2 - (d / 2) ** 2);
   // Whichever way over them is up.
   const s = dx < 0 ? -1 : 1;
@@ -51,3 +53,13 @@ export const headOf = (p: Pick<CompassPose, "x" | "y" | "tilt">): Spot => ({
   x: p.x + Math.sin(p.tilt) * HEAD,
   y: p.y - Math.cos(p.tilt) * HEAD,
 });
+
+/**
+ * What there is of her skirt, when she spins: how far below the hinge each tier of it is, how far out it goes to either side, and
+ * half of how deep it is.
+ */
+export const SKIRT = [
+  { down: 176, out: 150, r: 32 },
+  { down: 114, out: 84, r: 32 },
+  { down: 60, out: 40, r: 27 },
+] as const;

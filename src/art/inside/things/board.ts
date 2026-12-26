@@ -207,6 +207,51 @@ function hoop(ctx: Ctx, th: Theme, m: Arm, body: RGB): void {
   ctx.restore();
 }
 
+/**
+ * What there is to stand on, on a line of hers: a flap of the page that has been cut along it and folded up level. Under it is the
+ * crease, and the hole that it came out of.
+ */
+function tab(ctx: Ctx, th: Theme, o: Ring, x: number, y: number, w: number, faint: number): void {
+  const { x: cx, y: cy } = o.plan;
+  const a = Math.atan2(y - cy, x - cx);
+  const long = Math.min(0.5, 58 / o.r);
+  // Along the line below it, on whichever side is down.
+  const way = Math.cos(a) >= 0 ? 1 : -1;
+  const line: Pt[] = [0, 0.33, 0.66, 1].map((k) => {
+    const b = a + way * long * k;
+    return [cx + Math.cos(b) * o.r, cy + Math.sin(b) * o.r];
+  });
+  const [, , , end] = line;
+  ctx.save();
+  ctx.globalAlpha = faint;
+  ctx.beginPath();
+  for (const p of line) ctx.lineTo(...p);
+  ctx.lineTo(end[0] - way * 30, end[1] - 4);
+  ctx.lineTo(x - way * 30, y + 8);
+  ctx.closePath();
+  ctx.fillStyle = css(mix(th.wall, INK, 0.5), 0.75);
+  ctx.fill();
+  // Two struts of it, folded down to the line.
+  for (const d of [-1, 1]) {
+    const foot = line[d === way ? 2 : 1];
+    ctx.beginPath();
+    cut(
+      ctx,
+      [
+        [x + d * w * 0.4, y + 10],
+        [x + d * w * 0.14, y + 10],
+        [foot[0] - 3, foot[1]],
+        [foot[0] + 3, foot[1]],
+      ],
+      0.8,
+      Math.round(x + d),
+      20
+    );
+    ink(ctx, mix(th.slab, th.wall, d > 0 ? 0.25 : 0.45), 0.4);
+  }
+  ctx.restore();
+}
+
 /** What she has drawn; and while she is still drawing it, the end of it that isn't dry. */
 draws<Ring>("ring", (o, { ctx, th, here }) => {
   const { x, y, r0, r1, from } = o.plan;
@@ -225,6 +270,7 @@ draws<Ring>("ring", (o, { ctx, th, here }) => {
         ctx.lineTo(x + Math.cos(a + 0.04) * q1, y + Math.sin(a + 0.04) * q1);
       }
     });
+  if (here) for (const s of o.leaves) tab(ctx, th, o, s.x + s.w / 2, s.y + s.dip, s.w, faint);
   if (!o.hot || !o.drawn) return;
   const way = Math.sign(o.plan.turn);
   // It comes to a point behind her, and is cut into points all along the edge that comes first.

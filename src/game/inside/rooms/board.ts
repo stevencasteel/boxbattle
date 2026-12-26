@@ -252,8 +252,8 @@ const fourth: RoomPlan = {
     new Wheel({ ...mark("C"), round: 100, lap: BAR, side: "front", drawn: true }),
     // Two of them, one on the end of the other, and what they draw between them is a flower.
     new Arm({ ...mark("D"), r: 130, lap: -PETALS / 3, from: 0.25, ends: 1, on: { r: 230, lap: PETALS, from: 0.25 }, waits: PETALS / 2 }),
-    new Wheel({ ...mark("G"), round: 70, lap: BAR, side: "front", drawn: true }),
-    new Wheel({ ...mark("G"), round: 70, lap: -BAR, from: 0.5, side: "back", drawn: true }),
+    new Wheel({ ...mark("G"), round: 50, lap: BAR, side: "front", drawn: true }),
+    new Wheel({ ...mark("G"), round: 50, lap: -BAR, from: 0.5, side: "back", drawn: true }),
   ],
   map: [
     "###########################################################################",
@@ -280,8 +280,8 @@ const fourth: RoomPlan = {
     "#                                                                         #",
     "#                                                                         #",
     "#                                                                         #",
-    "#                                                                         #",
     "#                                             G                           #",
+    "#                                                                         #",
     "#                                                                         #",
     "#                                                                         #",
     "#                                    a                                    #",

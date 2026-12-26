@@ -4,6 +4,7 @@
  * towards the foot that is about to move; a pleated ruff, which hides the hinge. One foot is a needle, and the other a pencil.
  */
 
+import { skirt, skirtOutline } from "./compassSkirt";
 import { gaze } from "./gaze";
 import { BOARD, BRASS, CREAM, HOLE, JAPAN, STEEL, WOOD } from "./materials";
 import { NOWHERE, clockwise, keptRim, through, type Knot } from "./outline";
@@ -109,6 +110,7 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
   const back = p.side === "back";
   const { upper, lower } = legOf(p, p[which], which === "needle" ? p.kneeNeedle : p.kneePencil);
   const n = which === "needle" ? 0 : 1;
+  const sharp = n ? p.sharpPencil : p.sharpNeedle;
   const way = n ? 1 : -1;
   const upperRim = keptRim(`compass/upper`, time, (seed) => [through(UPPER, 0.7, seed)]);
   const lowerRim = keptRim(`compass/lower`, time, (seed) => [through(LOWER, 0.7, seed)]);
@@ -119,7 +121,7 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
       rim: footRim,
       at: loose(p, lower, 4 + n, way * 210, -10),
       paint: (ctx, light) => (n ? pencil : needle)(ctx, light, back),
-      red: (ctx, light) => (n ? lead : point)(ctx, light, p.sharp),
+      red: (ctx, light) => (n ? lead : point)(ctx, light, Math.min(1, sharp)),
     },
     {
       rim: lowerRim,
@@ -129,6 +131,7 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
         else card(ctx, lowerRim, STEEL, light, { deep: 4, wear: 0.3, on: () => shank(ctx, light, way, 12, HELD) });
         if (!back) collar(ctx, light, (n ? CLASP : HELD) - 4, n ? 1.25 : 0.8);
       },
+      red: (ctx) => keen(ctx, sharp, 8, HELD + 12, 12, 9),
     },
     {
       rim: upperRim,
@@ -142,8 +145,17 @@ function legPieces(p: CompassPose, time: number, which: "needle" | "pencil"): Pi
         if (back) splayed(ctx, THIGH, 0, 8, light, 1.2);
         else rivet(ctx, THIGH, 0, 10.5, BRASS, light);
       },
+      red: (ctx) => keen(ctx, sharp, 34, THIGH - 10, 19, 14),
     },
   ];
+}
+
+/** When she steps on you all of it hurts, and so all of it is red: teeth down both edges, from here to there along it. */
+function keen(ctx: Ctx, sharp: number, from: number, to: number, w0: number, w1: number): void {
+  if (sharp < 1.5) return;
+  const edge = { teeth: 6, deep: 9, rough: 0.12 };
+  redEdge(ctx, [from, -w0], [to, -w1], edge, 5, 9);
+  redEdge(ctx, [to, w1], [from, w0], edge, 11, 9);
 }
 
 /** Down the middle of it, folded: bright steel on the one side, and blacked on the inside, so that he is never lost in the light. */
@@ -484,9 +496,11 @@ export function compassTips(p: CompassPose): { needle: Pt; pencil: Pt } {
 export function compass(ctx: Ctx, p: CompassPose, time: number, th: Theme): void {
   const { all, eye } = pieces(p, time, th);
   puppet(ctx, p, th, all, [eye]);
+  skirt(ctx, p);
 }
 
 /** Only where he would be cut out, for when he is on the other side of the page. */
 export function compassOutline(ctx: Ctx, p: CompassPose, th: Theme): void {
   puppetOutline(ctx, p, th, pieces(p, 0, th).all);
+  skirtOutline(ctx, p, th);
 }

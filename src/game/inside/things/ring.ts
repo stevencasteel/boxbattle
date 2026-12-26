@@ -80,22 +80,23 @@ export class Ring implements Thing {
     });
   }
 
-  /** Done. These are the heights at which there is somewhere to stand on it, on both sides of its middle. */
-  finish(heights: readonly number[], wide: number): void {
+  /**
+   * Done. At each of these, in radians below the level of its middle, a tab of the page is folded up along the line on either
+   * side, this wide, and can be stood on.
+   */
+  finish(folds: readonly number[], wide: number): void {
     this.hot = false;
     this.drawn = 1;
     const { page } = this.g.inside;
-    const { x } = this.plan;
-    for (const h of heights) {
-      const far = this.r ** 2 - (h - this.plan.y) ** 2;
-      if (far <= 0) continue;
-      for (const d of [-1, 1]) {
-        const at = x + d * Math.sqrt(far);
-        // Not in the wall, and not where there is one.
-        if (at < 90 || at > 910 || page.leaves.some((s) => s.y === h && s.side === this.side && Math.abs(s.x + s.w / 2 - at) < wide))
-          continue;
+    const { x, y } = this.plan;
+    for (const a of folds) {
+      const [out, h] = [Math.cos(a) * this.r, y + Math.sin(a) * this.r];
+      // Not where there is one already, on either side: it is always the same on both.
+      const near = (at: number) =>
+        page.leaves.some((s) => !s.solid && s.side === this.side && Math.abs(s.y - h) < 50 && Math.abs(s.x + s.w / 2 - at) < wide);
+      if (near(x - out) || near(x + out)) continue;
+      for (const at of [x - out, x + out])
         this.leaves.push({ ...slab("ring", "here", false, at - wide / 2, h, wide, LEDGE_H), side: this.side, dipV: -200 });
-      }
     }
     page.leaves = [...page.leaves, ...this.leaves];
     page.refresh();
