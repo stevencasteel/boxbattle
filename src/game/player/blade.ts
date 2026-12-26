@@ -2,7 +2,8 @@ import { audio } from "@/audio/audio";
 import type { Box } from "@/engine/shapes";
 import { anythingIn, strike } from "@/game/bells/strike";
 import type { Game } from "@/game/game";
-import { WORN, has } from "@/game/inside/worn";
+import type { FaceId } from "@/game/inside/faces";
+import { WORN, has, wearing } from "@/game/inside/worn";
 import { PLAYER } from "@/game/tuning";
 import { shudder } from "@/game/world/breaking";
 import type { Player } from "./player";
@@ -20,6 +21,11 @@ export interface Swing {
   hit: boolean;
   /** Every other one goes the other way round. */
   flip: boolean;
+  /** It had been still for a while before this, and hasn't turned anything aside yet. For COMPASS's face, in the box. */
+  fresh: boolean;
+  /** Which faces are in it, there; and which of those has only been brought through for this one. */
+  faces: readonly FaceId[];
+  brought: FaceId | null;
 }
 
 /** Seconds a swing can be seen for. It only bites for the first part of that. */
@@ -31,6 +37,8 @@ export class Blade {
   /** Seconds before the next. */
   cooldown = 0;
   private flip = false;
+  /** Seconds since the last of them was over. */
+  still = 9;
 
   constructor(
     private readonly g: Game,
@@ -40,11 +48,16 @@ export class Blade {
   reset(): void {
     this.swing = null;
     this.cooldown = 0;
+    this.still = 9;
   }
 
   update(dt: number): void {
     this.cooldown = Math.max(0, this.cooldown - dt);
-    if (!this.swing) return;
+    if (!this.swing) {
+      this.still += dt;
+      return;
+    }
+    this.still = 0;
     this.swing.t += dt;
     if (this.swing.t > SHOWN) this.swing = null;
   }
@@ -55,7 +68,7 @@ export class Blade {
       const dir = this.aim();
       this.flip = !this.flip;
       const { down } = this.g.input.held;
-      this.swing = { dir, down, face: this.p.face, t: 0, hit: false, flip: this.flip };
+      this.swing = { dir, down, face: this.p.face, t: 0, hit: false, flip: this.flip, fresh: this.still >= WORN.still, ...this.dressed() };
       this.cooldown = PLAYER.swingCooldown;
       if (dir === "side") this.p.pose.squash(1.2, 0.86);
       else this.p.pose.squash(0.86, 1.2);
@@ -67,6 +80,12 @@ export class Blade {
       // Down, at the floor you are standing on: one that can be broken gives a little, and wants it from higher up.
       if (!swing.hit && !swing.t && swing.down) shudder(this.g);
     }
+  }
+
+  private dressed(): Pick<Swing, "faces" | "brought"> {
+    const { carried } = this.g.inside;
+    const worn = wearing(this.g);
+    return { faces: [worn, carried.face].filter((f) => f !== null), brought: carried.face === worn ? null : carried.face };
   }
 
   /**

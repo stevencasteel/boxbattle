@@ -4,11 +4,11 @@ import type { Box } from "@/engine/shapes";
 import { DT } from "@/engine/time";
 import type { Game } from "@/game/game";
 import { INSIDE } from "@/game/palette";
-import { PLAYER, SIZE } from "@/game/tuning";
+import { PLAYER, SIZE, THROUGH } from "@/game/tuning";
 import { pace } from "@/game/world/clock";
 import { Bout } from "./bout";
 import type { Boss, BossId } from "./bosses/boss";
-import { FACES, roomPlan, type DenPlan } from "./faces";
+import { FACES, roomPlan, type DenPlan, type FaceId } from "./faces";
 import { Door } from "./door";
 import { Out } from "./out";
 import { Page } from "./page";
@@ -18,8 +18,8 @@ import { Room, type Exit } from "./room";
 import type { Side } from "./side";
 import { Stack } from "./stack";
 import { Prize } from "./things/prize";
-import { biteInside } from "./strike";
-import { Carried, wearing } from "./worn";
+import { biteBack, biteInside, turnAside } from "./strike";
+import { Carried, WORN, wearing } from "./worn";
 
 /** Where somebody is put back to. */
 interface Home {
@@ -50,6 +50,8 @@ export class Inside {
   readonly carried = new Carried();
   /** Falls since you last got somewhere new. */
   slips = 0;
+  /** What you had to take off, to put on what you have just won. It goes back up on the wall when you get there. */
+  shed: FaceId | null = null;
 
   constructor(private readonly g: Game) {
     this.page = new Page(g);
@@ -65,10 +67,11 @@ export class Inside {
 
   clear(): void {
     this.on = false;
-    this.room = null;
+    this.room = this.shed = null;
     this.sung = this.slips = 0;
     this.carried.take(null);
     this.crossing = false;
+    this.was = null;
     this.page.clear();
     this.bout.clear();
     this.door.clear();
@@ -103,6 +106,7 @@ export class Inside {
     g.player.renew(this.home.x, this.home.y);
     g.input.carryOver();
     this.carried.take(null);
+    this.was = null;
     g.cam.foot = this.home.y;
     g.cam.jump();
     this.timeSeam(id, from);
@@ -164,15 +168,15 @@ export class Inside {
   }
 
   /** Off to another room, behind the shutters. */
-  leave(to: string, from = this.room?.plan.id): void {
+  leave(to: string, from = this.room?.plan.id, at: Boxed["at"] = null): void {
     const { g } = this;
-    g.play("turn", this.changeRooms(to, from));
+    g.play("turn", this.changeRooms(to, from, at));
   }
 
-  private *changeRooms(to: string, from?: string): Script {
+  private *changeRooms(to: string, from?: string, at: Boxed["at"] = null): Script {
     const { falls } = this.g;
-    yield* falls.shut(true, 0.22);
-    this.arrive(to, from);
+    if (falls.shutter < 1) yield* falls.shut(true, 0.22);
+    this.arrive(to, from, at);
     // `arrive` may have begun something of its own, and that goes on instead of this.
     this.opening = 0.24;
   }
@@ -185,6 +189,8 @@ export class Inside {
   /** This one has gone through, and nothing has come of it yet; and which side that was from. */
   private crossing = false;
   left: Side = "front";
+  /** Where you were when you went, for as long as you would still have been there, and whether there are teeth in it. */
+  private was: { x: number; y: number; t: number; teeth: boolean } | null = null;
 
   /** Through the page, because you have dashed. */
   through(): void {
@@ -193,6 +199,8 @@ export class Inside {
     this.left = page.side;
     this.bites = had === "corrugate";
     this.crossing = false;
+    this.shut();
+    const { x, y } = g.player;
     if (!page.turn()) {
       audio.inside.knock(g.player.x - g.cam.x);
       g.fx.shake(3);
@@ -200,6 +208,8 @@ export class Inside {
       return;
     }
     this.crossing = true;
+    this.was = { x, y, t: 0, teeth: this.bites && !this.carried.chew && g.scene === "bout" };
+    if (g.scene === "bout") this.bout.through++;
     this.carried.take(had);
     g.player.pose.turnOver();
     audio.inside.through(page.side === "back");
@@ -217,13 +227,51 @@ export class Inside {
     const b: Box = { x0: p.x - h, x1: p.x + h, y0: p.y - h, y1: p.y + h };
     const wall = page.within(p.x, p.y, left, h);
     if (!wall && !boss?.touch(b, left)) return;
-    this.crossing = false;
     page.mark("you", p.x, p.y, p.pose.lean);
-    g.clock.freeze(0.05);
     fx.shake(2.4, Math.sign(p.vx), 0);
     const { theme } = g.backdrop;
     for (let i = 0; i < 4; i++) fx.scrap(p.x, p.y, (i / 4) * 6.3 + 0.8, 300, 11, wall ? theme.slab : theme.text);
-    audio.inside.slip(p.x - g.cam.x, left === "front");
+    this.slipped(p.x, p.y, !wall);
+  }
+
+  /**
+   * And somebody who saw it coming, and went a little before it came. It lands where they were, on a shape of them that isn't there
+   * any more: which is the same thing, only better.
+   */
+  private missed(): void {
+    const { g, was, boss, left } = this;
+    if (!was || !boss) return;
+    was.t += DT;
+    const h = PLAYER.hurtHalf;
+    const { x, y } = was;
+    const it = g.scene === "bout" ? boss.touch({ x0: x - h, x1: x + h, y0: y - h, y1: y + h }, left) : null;
+    if (!it) {
+      if (was.t > THROUGH.ago) this.shut();
+      return;
+    }
+    const a = Math.hypot(x - it.x, y - it.y) > 4 ? Math.atan2(y - it.y, x - it.x) : Math.PI / 2;
+    this.page.mark("halves", x, y, a);
+    g.fx.shake(4, Math.cos(a), Math.sin(a));
+    for (const d of [-1, 1]) g.fx.scrap(x, y, a + (d * Math.PI) / 2, 340, 13, g.backdrop.theme.player);
+    this.slipped(x, y, true);
+  }
+
+  /** The moment itself. There is one to a crossing. */
+  private slipped(x: number, y: number, blow: boolean): void {
+    const { g, was, carried } = this;
+    this.crossing = false;
+    this.was = null;
+    g.clock.freeze(0.05);
+    audio.inside.slip(g.player.x - g.cam.x, this.left === "front");
+    if (!was?.teeth) return;
+    carried.chew = WORN.chew;
+    if (blow) biteBack(g, x, y);
+  }
+
+  /** Nothing came of it. If there were teeth in it, they have shut on nothing. */
+  private shut(): void {
+    if (this.was?.teeth) this.carried.chew = WORN.chew;
+    this.was = null;
   }
 
   /** How much of the band is playing. */
@@ -286,7 +334,7 @@ export class Inside {
     const prize = new Prize(this.g, face.id, x, y);
     this.page.things = [prize];
     yield* prize.come();
-    progress.putOn(face.id);
+    this.shed = progress.putOn(face.id, this.page.side);
     audio.inside.face(progress.now.won.length);
     yield* wait(1.5);
     // The lid has only just come loose, and that is a long way up: somebody ought to see it.
@@ -302,9 +350,12 @@ export class Inside {
     // Everything else is folded up while the cards are being dealt.
     if (this.stack.table) {
       this.stack.table.update();
-      g.fx.update(DT);
-      g.backdrop.update();
-      return;
+      // The next of them comes in while the room is still opening out.
+      if (this.stack.table && !this.stack.table.opening) {
+        g.fx.update(DT);
+        g.backdrop.update();
+        return;
+      }
     }
     this.carried.update();
     if (this.opening > 0) {
@@ -319,6 +370,7 @@ export class Inside {
     if (p.dashing && !p.dead) g.fx.ghosts.push({ x: p.x, y: p.y, sx: p.pose.sx, sy: p.pose.sy, life: 1 });
     if (!p.dashing) this.crossing = false;
     else if (this.crossing && scene !== "dead") this.slip();
+    this.missed();
     if (!p.dashing) this.bites = false;
     else if (this.bites && scene !== "dead" && biteInside(g)) this.bites = false;
     if (scene === "inside" || scene === "bout") {
@@ -354,6 +406,7 @@ export class Inside {
       if (p.vx * x + p.vy * y <= 0 && p.hurt(p.x - x * 40, p.y - y * 60)) return;
     }
     const bite = boss?.touch(b, page.side);
+    if (bite && !p.invuln && !p.dashing && turnAside(g, bite)) return;
     if (bite && p.hurt(bite.x, bite.y)) return;
     for (const t of page.things) {
       const it = t.touch?.(b, page.side);
@@ -397,7 +450,12 @@ export class Inside {
     if (!out || !this.lets(out)) return;
     // Out of the door with it is as good as anywhere.
     for (const t of this.page.things) t.keep?.();
-    this.leave(out.to);
+    if (room.plan.id !== "bottom") {
+      this.leave(out.to);
+      return;
+    }
+    const { room: to, from, at } = progress.into(out.to);
+    this.leave(to, from, at);
   }
 
   /** Is that way open yet? */

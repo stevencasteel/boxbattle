@@ -1,4 +1,3 @@
-import { audio } from "@/audio/audio";
 import { wait, type Script } from "@/engine/script";
 import type { Game } from "@/game/game";
 import { FACES } from "./faces";
@@ -37,6 +36,18 @@ export class Stack {
   table: Table | null = null;
   private edges: boolean[] = [];
 
+  /** Whatever it is, a little quicker than usual; and a good deal quicker, for somebody who is holding something down. */
+  *hurried(s: Script, rate: number): Script {
+    for (let owed = 0; ; yield)
+      for (owed += this.eager ? rate * 2.2 : rate; owed >= 1; owed--) if (s.next().done) return;
+  }
+
+  /** They would like to get on. */
+  get eager(): boolean {
+    const { held } = this.g.input;
+    return held.jump || held.slash || held.dash;
+  }
+
   constructor(private readonly g: Game) {}
 
   clear(): void {
@@ -68,10 +79,12 @@ export class Stack {
     this.g.player.edges.forEach((_, i, all) => (all[i] = this.edges[i]));
   }
 
-  /** The next card. It is the room when it has been turned over, and has opened out. */
+  /** The next card. It is the room when it has been turned over, and has opened out. After the last there is something else to do with them. */
   private deal(): void {
     const { g } = this;
-    this.table = new Table(g, this.at, this.edges, this.bare, () => g.inside.arrive(FACES[this.at].den.id));
+    this.table = new Table(g, this.at, this.edges, this.bare, this.time, () =>
+      this.at < FACES.length ? g.inside.arrive(FACES[this.at].den.id) : g.play("turn", this.home(0))
+    );
     // Nobody is doing anything until then.
     g.play("turn", wait(0));
   }
@@ -81,10 +94,8 @@ export class Stack {
     const { g } = this;
     this.edges = [...g.player.edges];
     this.at++;
-    if (this.at < FACES.length) {
-      this.deal();
-      return;
-    }
+    this.deal();
+    if (this.at < FACES.length) return;
     const { now } = progress;
     const which = this.bare ? "bare" : "stack";
     const was = now[which];
@@ -92,9 +103,6 @@ export class Stack {
     if (best) now[which] = this.time;
     this.news = { got: this.at, all: true, time: this.time, best, was, bare: this.bare };
     progress.write();
-    audio.inside.face(6);
-    g.player.pose.cheer();
-    g.play("turn", this.home(1.5));
   }
 
   /** That was the last edge. Back to where you began. */
@@ -105,6 +113,8 @@ export class Stack {
 
   private *home(s: number): Script {
     yield* wait(s);
+    // There is a table to be put away as well, or there may be.
+    if (this.table) yield* this.g.falls.shut(true, 0.3);
     this.clear();
     this.g.inside.leave("bottom", "again");
   }

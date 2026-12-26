@@ -23,6 +23,18 @@ export interface Kept {
   spared: boolean;
 }
 
+/** What came of the last fight they were in, for somebody who would like to say something about it. */
+export interface Told {
+  who: string;
+  won: boolean;
+  /** How many times they had been beaten by them, before this. */
+  goes: number;
+  /** What they had left at the end of it, how often they had gone through, and what they had on. */
+  edges: number;
+  through: number;
+  worn: string[];
+}
+
 /** How far somebody has got inside the box. */
 export interface Boxed {
   /** The faces that are theirs. */
@@ -34,6 +46,10 @@ export interface Boxed {
   /** The room they were last in, or null if they have never been; and where in it they would be put back to. */
   room: string | null;
   at: [number, number, "front" | "back"] | null;
+  /** The same for each of the faces that they haven't won yet: as far as they have got in it. */
+  places: Record<string, { room: string; at: [number, number, "front" | "back"] | null }>;
+  /** They have been all the way out of it, and seen how it ends. */
+  out: boolean;
   time: number;
   falls: number;
   /** The quickest they have been through the stack; the same on one edge, with nothing on; and the seam. */
@@ -44,6 +60,7 @@ export interface Boxed {
   climb: number | null;
   /** How many times each of the bosses has beaten them. */
   lost: Record<string, number>;
+  last: Told | null;
   /** What the small red square has said to them, so that he only says it once; and how many faces he has counted. */
   told: string[];
   counted: number;
@@ -142,12 +159,26 @@ function sound(k: Partial<Kept> | null | undefined): Kept | null {
   return { kind, i, leg, time, falls, notes, saved, here, hp, spared: !!spared } as Kept;
 }
 
+/** Or there is nothing to say about it. */
+function told(k: Partial<Told> | null | undefined): Told | null {
+  if (!k || typeof k !== "object" || typeof k.who !== "string") return null;
+  const count = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : 0);
+  const worn = Array.isArray(k.worn) ? k.worn.filter((f): f is string => typeof f === "string") : [];
+  return { who: k.who, won: !!k.won, goes: count(k.goes), edges: count(k.edges), through: count(k.through), worn };
+}
+
 /** The same for this: what can't be read is left out, and the rest of it kept, because it took somebody a good deal longer. */
 function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
   if (!k || typeof k !== "object") return null;
   const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
   const best = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
-  const { at } = k;
+  type At = Boxed["at"];
+  const spot = (v: unknown): At => {
+    const [x, y, side] = Array.isArray(v) ? (v as unknown[]) : [];
+    return Number.isFinite(x) && Number.isFinite(y) ? [x as number, y as number, side === "back" ? "back" : "front"] : null;
+  };
+  const table = <T>(v: unknown): [string, Partial<T>][] =>
+    v && typeof v === "object" ? Object.entries(v).filter((e): e is [string, Partial<T>] => !!e[1] && typeof e[1] === "object") : [];
   const won = Array.isArray(k.won) ? k.won.filter((f): f is string => typeof f === "string") : [];
   const on = (f: unknown) => (typeof f === "string" && won.includes(f) ? f : null);
   return {
@@ -155,7 +186,14 @@ function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
     worn: { front: on(k.worn?.front), back: on(k.worn?.back) },
     cuts: Array.isArray(k.cuts) ? [...new Set(k.cuts.filter((c): c is string => typeof c === "string"))] : [],
     room: typeof k.room === "string" ? k.room : null,
-    at: Array.isArray(at) && Number.isFinite(at[0]) && Number.isFinite(at[1]) ? [at[0], at[1], at[2] === "back" ? "back" : "front"] : null,
+    at: spot(k.at),
+    places: Object.fromEntries(
+      table<Boxed["places"][string]>(k.places)
+        .filter(([, p]) => typeof p.room === "string")
+        .map(([f, p]) => [f, { room: p.room!, at: spot(p.at) }])
+    ),
+    // From before it was written down, anybody who had won had been.
+    out: typeof k.out === "boolean" ? k.out : won.includes("lid"),
     time: amount(k.time),
     falls: Math.round(amount(k.falls)),
     stack: best(k.stack),
@@ -163,6 +201,7 @@ function boxed(k: Partial<Boxed> | null | undefined): Boxed | null {
     seam: best(k.seam),
     climb: best(k.climb),
     lost: Object.fromEntries(Object.entries(k.lost && typeof k.lost === "object" ? k.lost : {}).map(([who, n]) => [who, amount(n)])),
+    last: told(k.last),
     told: Array.isArray(k.told) ? k.told.filter((t): t is string => typeof t === "string") : [],
     // From before he counted, he has nothing to say about it.
     counted: typeof k.counted === "number" ? amount(k.counted) : won.length,

@@ -162,6 +162,8 @@ export const THROUGH = {
   nudge: 14,
   /** Units a second that the picture turns over at, outwards from you. Only to look at: what counts is at once. */
   ripple: 3400,
+  /** Seconds after you have gone that a blow can still come down where you were, and be one that you got away from. */
+  ago: 0.42,
 } as const;
 
 /** What you strike in there to stay up. */

@@ -37,7 +37,7 @@ export class Door {
     this.gone = !progress.fresh;
     carton.deep = this.gone ? 1 : 0;
     this.light = 0.25;
-    if (progress.has("lid")) {
+    if (progress.now.out) {
       // It is the one that you were, and he lives there.
       carton.yours = true;
       Object.assign(carton.him, { in: true, x: 0, to: 0, up: 0.85, want: 0.85 });
@@ -186,7 +186,12 @@ export class Door {
   /** Straight to wherever you had got to. */
   go(): void {
     const { g } = this;
-    const { room, at } = progress.now;
+    const { room, at, out } = progress.now;
+    // The end of it is still to come.
+    if (progress.has("lid") && !out) {
+      g.inside.out.again();
+      return;
+    }
     g.reset();
     g.inside.arrive(room ?? "bottom", room === "bottom" ? "again" : undefined, room === "bottom" ? null : at);
     g.falls.shutter = 0;

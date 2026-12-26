@@ -76,10 +76,10 @@ export function carton(ctx: Ctx, g: Game, c: Carton, floor: number = FLOOR): voi
     const side = all[i];
     const t = s ? s.t - FLIGHT : OPENING;
     if (t < 0) return;
-    const lit = shade(side, inside(side), c.yours ? g.backdrop.theme.player : undefined);
+    const lit = shade(side, inside(side), c.yours ? g.backdrop.theme.player : (c.card ?? undefined));
     // With no bottom to it there is only the dark, and what light there is on the lid.
     const color = inside(side) && i !== 5 ? mix(lit, i ? [44, 34, 40] : [20, 15, 20], c.deep) : lit;
-    opening(ctx, (a, b, h) => to(on(side, a, b, h)), clamp(t / OPENING), color, i, c.yours ? INK : RED);
+    opening(ctx, (a, b, h) => to(on(side, a, b, h)), clamp(t / OPENING), color, i, c.yours || c.card ? INK : RED);
   };
   const order = [0, 3, 1, 2, 4, 5];
   for (const i of order) if (inside(all[i])) panel(i);

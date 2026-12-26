@@ -225,6 +225,17 @@ export abstract class Boss<P extends Figure = Figure> {
     this.doing = this.reel();
   }
 
+  /** Struck in the middle of getting ready, by something that puts them off it. Returns whether it has: they have to have been getting ready. */
+  cutShort(s: number): boolean {
+    if (!this.live || this.reeling || !this.omens.length) return false;
+    this.omens = [];
+    this.pose.wind = 0;
+    const { doing } = this;
+    this.doing = this.reel(s);
+    doing?.return?.();
+    return true;
+  }
+
   /** Never mind whatever they were doing: this, and then go on. */
   protected instead(s: Script): void {
     this.omens = [];
@@ -239,9 +250,9 @@ export abstract class Boss<P extends Figure = Figure> {
     doing?.return?.();
   }
 
-  private *reel(): Script {
+  private *reel(s: number = BOUT.reel): Script {
     this.reeling = true;
-    yield* this.sag(BOUT.reel);
+    yield* this.sag(s);
     this.reeling = false;
     this.doing = this.mind();
   }

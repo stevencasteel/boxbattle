@@ -1,6 +1,6 @@
 import { persist, save, type Boxed } from "@/game/save";
 import { FACES, isRoom, type FaceId } from "./faces";
-import type { Side } from "./side";
+import { other, type Side } from "./side";
 
 /** How far you have got inside the box, and which of its ways are open to you because of it. It is written down as it happens. */
 
@@ -10,6 +10,8 @@ const fresh = (): Boxed => ({
   cuts: [],
   room: null,
   at: null,
+  places: {},
+  out: false,
   time: 0,
   falls: 0,
   stack: null,
@@ -17,6 +19,7 @@ const fresh = (): Boxed => ({
   seam: null,
   climb: null,
   lost: {},
+  last: null,
   told: [],
   counted: 0,
   hung: 0,
@@ -68,7 +71,30 @@ export const progress = {
   reach(room: string, { x, y, side }: Place): void {
     this.now.room = room;
     this.now.at = [x, y, side];
+    this.mark(room);
     this.write();
+  },
+
+  /** As far as you have got in the face that this room is in, for the next time you go into it. Going back for something changes nothing. */
+  mark(room: string): void {
+    const { places, at } = this.now;
+    const face = FACES.find((f) => f.den.id === room || f.rooms.some((r) => r.id === room));
+    if (!face || this.has(face.id)) return;
+    const far = (id: string) => (id === face.den.id ? face.rooms.length : face.rooms.findIndex((r) => r.id === id));
+    const been = places[face.id];
+    if (!been || far(room) >= far(been.room)) places[face.id] = { room, at };
+  },
+
+  /**
+   * Where you come in, going into a face from the bottom of the box: where you had got to in it. If that was as far as whoever is
+   * at the end of it, you are put down outside their door. Once it is won it begins at the beginning.
+   */
+  into(to: string): { room: string; from?: string; at: Boxed["at"] } {
+    const face = FACES.find((f) => f.rooms[0].id === to);
+    const been = face && this.now.places[face.id];
+    if (!face || !been || !isRoom(been.room)) return { room: to, from: "bottom", at: null };
+    if (been.room === face.den.id) return { room: face.rooms[face.rooms.length - 1].id, from: face.den.id, at: null };
+    return { room: been.room, at: been.at };
   },
 
   /** All the way up the seam, in this long. */
@@ -91,16 +117,22 @@ export const progress = {
     if (this.news) this.now.won.push(face);
     this.now.room = "bottom";
     this.now.at = null;
+    delete this.now.places[face];
     this.write();
   },
 
-  /** Straight on to you, if there is a side of you with nothing on it. */
-  putOn(face: FaceId): void {
+  /**
+   * Straight on to you: on whichever side of you has nothing on it, or else on this one, and what was there has to go. Returns
+   * what that was.
+   */
+  putOn(face: FaceId, side: Side): FaceId | null {
     const { worn } = this;
-    if (worn.front === face || worn.back === face) return;
-    if (!worn.front) worn.front = face;
-    else if (!worn.back) worn.back = face;
+    if (worn.front === face || worn.back === face) return null;
+    const free = !worn[side] ? side : !worn[other(side)] ? other(side) : side;
+    const was = worn[free];
+    worn[free] = face;
     this.write();
+    return was;
   },
 
   fell(who?: string): void {

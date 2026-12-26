@@ -12,6 +12,15 @@ import type { Met, Thing } from "./thing";
 const STANDS = 3.5;
 const SOON = 0.3;
 
+/** One of the times on the wall. */
+export interface Time {
+  text: string;
+  /** On one edge, with nothing on. */
+  bare: boolean;
+  /** What it was before, if that was only just now. */
+  was: string | null;
+}
+
 /**
  * Six cards in a pile on the floor, once you have all of them. Strike it, and the top one stands up to see who that was. Strike it
  * again, and they are dealt. Nobody has ever done that by accident.
@@ -24,8 +33,11 @@ export class Pile implements Thing {
   /** Knocked, and settling again. */
   a = 0;
   av = 0;
-  /** What he has written on the wall over it: the quickest, and the quickest on one edge; and the last one, crossed out. */
-  readonly times: { text: string; out: boolean }[];
+  /** What he has written on the wall beside it: the quickest, and the quickest on one edge; and what either was until just now. */
+  readonly times: Time[];
+  /** Which of those he hasn't written yet, and how much of it he has. */
+  readonly owed: Time | null;
+  wrote = 0;
   private dealt = false;
   /** Seconds left of standing up, and how far up it is. */
   private stands = 0;
@@ -38,11 +50,16 @@ export class Pile implements Thing {
     [this.x, this.y] = [at.x, at.y];
     const { stack, bare } = progress.now;
     const { news } = g.inside.stack;
-    const line = (t: number | null, mine: boolean) => [
-      ...(t === null ? [] : [{ text: clock(t), out: false }]),
-      ...(mine && news?.best && news.was !== null ? [{ text: clock(news.was), out: true }] : []),
-    ];
-    this.times = [...line(stack, !news?.bare), ...line(bare, !!news?.bare)];
+    const mine = (of: boolean) => !!news?.best && news.bare === of;
+    const line = (t: number | null, of: boolean): Time[] =>
+      t === null ? [] : [{ text: clock(t), bare: of, was: mine(of) && news!.was !== null ? clock(news!.was) : null }];
+    this.times = [...line(stack, false), ...line(bare, true)];
+    this.owed = this.times.find((t) => mine(t.bare)) ?? null;
+  }
+
+  /** Where one of them goes. */
+  line(t: Time): Spot {
+    return { x: this.x + 122, y: this.y - 74 - (t.bare ? 0 : 38) };
   }
 
   /** They are the other way up, for somebody who has come with nothing on. */
@@ -80,6 +97,6 @@ export class Pile implements Thing {
   }
 
   bounds(): Box {
-    return { x0: this.x - 60, x1: this.x + 60, y0: this.y - 90, y1: this.y + 20 };
+    return { x0: this.x - 60, x1: this.x + 250, y0: this.y - 150, y1: this.y + 20 };
   }
 }

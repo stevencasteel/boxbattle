@@ -18,13 +18,18 @@ export class Pinned implements Thing {
   /** Swinging, from having been struck. */
   a = 0;
   av = 0;
+  /** You have only just taken it off, to put something else on: how far it has got on its way back up here. */
+  back = 1;
 
   constructor(
-    private readonly g: Game,
+    readonly g: Game,
     readonly face: FaceId,
     at: Spot
   ) {
     [this.x, this.y] = [at.x, at.y];
+    if (g.inside.shed !== face) return;
+    g.inside.shed = null;
+    this.back = 0;
   }
 
   /** Which side of you it is on, if it is on you and not up here. */
@@ -34,6 +39,15 @@ export class Pinned implements Thing {
   }
 
   update(dt: number): void {
+    // Not until you are down here to see it go.
+    if (this.back < 1 && (this.back || this.g.player.ground)) {
+      if (!this.back) audio.paper.turnPage(this.g.player.x);
+      this.back = Math.min(1, this.back + dt / 0.7);
+      if (this.back === 1) {
+        this.av = 9;
+        audio.paper.stitch(this.x);
+      }
+    }
     this.av += (-60 * this.a - 5 * this.av) * dt;
     this.a += this.av * dt;
   }

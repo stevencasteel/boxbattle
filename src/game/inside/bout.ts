@@ -13,6 +13,8 @@ export class Bout {
   boss: Boss | null = null;
   /** How many times you have fallen in this one. */
   falls = 0;
+  /** And how many times you have gone through. */
+  through = 0;
   /** What there is to do once it is won, if it isn't one of the ordinary ones. */
   then: (() => void) | null = null;
 
@@ -23,7 +25,7 @@ export class Bout {
 
   clear(): void {
     this.boss = this.then = null;
-    this.falls = 0;
+    this.falls = this.through = 0;
   }
 
   /** They come in, and are announced. Not the second time. */
@@ -39,6 +41,14 @@ export class Bout {
 
   private *opening(boss: Boss, coming: Script): Script {
     const { g } = this;
+    const { stack } = this.inside;
+    if (stack.on) {
+      // The card has said who it is, and they come in as it opens.
+      yield* stack.hurried(coming, 1.5);
+      while (stack.table) yield;
+      this.engage();
+      return;
+    }
     yield* wait(0.5);
     yield* coming;
     // As large as will go across the window.
@@ -89,10 +99,15 @@ export class Bout {
     audio.band.still();
     this.inside.tidy();
     // From this moment, whatever happens to the page. Whoever has something more to come sees to it themselves.
-    if (!this.inside.stack.on && !boss.after) progress.win(FACES.find((f) => f.boss === boss.id)!.id);
-    yield* boss.fall();
-    yield* wait(0.5);
-    if (!this.inside.stack.on) while (this.g.player.heal()) yield* wait(0.16);
+    const { stack } = this.inside;
+    if (stack.on) yield* stack.hurried(boss.fall(), 1.5);
+    else {
+      this.note(boss, true);
+      if (!boss.after) progress.win(FACES.find((f) => f.boss === boss.id)!.id);
+      yield* boss.fall();
+    }
+    yield* wait(stack.on ? 0.15 : 0.5);
+    if (!stack.on) while (this.g.player.heal()) yield* wait(0.16);
     const { then } = this;
     if (!then && boss.after) {
       yield* boss.after();
@@ -103,12 +118,26 @@ export class Bout {
     else yield* this.inside.gain(boss.id, boss.x, boss.y);
   }
 
+  /** How it went, for somebody at the bottom of the box who would like to know. */
+  private note(boss: Boss, won: boolean): void {
+    const { front, back } = progress.worn;
+    progress.now.last = {
+      who: boss.id,
+      won,
+      goes: progress.now.lost[boss.id] ?? 0,
+      edges: this.g.player.edgeCount,
+      through: this.through,
+      worn: [front, back].filter((f) => f !== null),
+    };
+  }
+
   /** You have no edges left. The shutters fall, and it begins again. */
   fallen(): void {
     const { g, inside, boss } = this;
     boss?.quiet();
     this.falls++;
     progress.fell(boss?.id);
+    if (boss && !inside.stack.on) this.note(boss, false);
     g.falls.shatter(false);
     audio.band.still();
     g.play("dead", inside.stack.on ? inside.stack.over() : this.again(this.falls > 1 ? 0.35 : 0.7));
@@ -127,6 +156,7 @@ export class Bout {
     yield* wait(after);
     yield* g.falls.shut(true, 0.28);
     g.fx.clear();
+    this.through = 0;
     inside.renew();
     // A little slower every time. Nobody says so.
     boss!.begin(Math.max(MERCY_FLOOR, 1 - this.falls * MERCY_STEP));

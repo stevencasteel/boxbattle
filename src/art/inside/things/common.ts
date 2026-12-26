@@ -2,6 +2,7 @@ import { square } from "@/art/king/core";
 import { ink } from "@/art/paper/ink";
 import { disc, type Ctx } from "@/art/paper/pen";
 import { TAU, lerp } from "@/engine/math";
+import type { Spot } from "@/game/inside/room";
 import type { Friend, Piece } from "@/game/inside/things/friend";
 import type { Gate } from "@/game/inside/things/gate";
 import type { Pile } from "@/game/inside/things/pile";
@@ -64,7 +65,9 @@ draws<Wheel>("wheel", (w, { ctx, th, alpha, here }) => {
 });
 
 draws<Friend>("friend", (f, { ctx, th, alpha }) => {
-  const { piece } = f;
+  const { piece, tally } = f;
+  // Whoever is only sitting on something hasn't got a wall.
+  for (let i = 0; i < (tally ?? 0); i++) stroke(ctx, th, f.mark(i), i, Math.min(1, tally - i));
   if (!f.in) square(ctx, { ...f, x: f.x, y: f.y, size: 40, calm: 0 }, th.field, alpha);
   else {
     // As much of him as is still here, and only the line of the rest.
@@ -79,6 +82,25 @@ draws<Friend>("friend", (f, { ctx, th, alpha }) => {
   }
   if (piece) offcutPiece(ctx, piece);
 });
+
+/** One more, in chalk. The fifth goes across the other four, as they do, and the sixth begins again. */
+function stroke(ctx: Ctx, th: Theme, at: Spot, i: number, u: number): void {
+  const across = i === 4;
+  const [x0, y0] = across ? [at.x - 78, at.y + 3] : [at.x, at.y - 14 + ((i * 7) % 5)];
+  const [x1, y1] = across ? [at.x - 6, at.y + 22] : [x0 + ((i * 5) % 7) - 3, y0 + 38];
+  ctx.lineCap = "round";
+  for (const [d, wide, a] of [
+    [0, 4.4, 0.62],
+    [1.8, 2.2, 0.4],
+  ]) {
+    ctx.strokeStyle = css(mix(th.text, BONE, 0.5), a);
+    ctx.lineWidth = wide;
+    ctx.beginPath();
+    ctx.moveTo(x0 + d, y0);
+    ctx.quadraticCurveTo((x0 + x1) / 2 + 2 + d, (y0 + y1) / 2, lerp(x0, x1, u) + d, lerp(y0, y1, u));
+    ctx.stroke();
+  }
+}
 
 /** One of what somebody once cut off something, over his head. */
 function offcutPiece(ctx: Ctx, { x, y, a, size }: Piece): void {
@@ -118,16 +140,16 @@ export function cardsPile(ctx: Ctx, th: Theme, n: number, color: RGB, a = 0): vo
 }
 
 /** Something written on the wall in pencil, by somebody small; and crossed out again, if he has thought better of it. */
-export function pencilled(ctx: Ctx, th: Theme, text: string, x: number, y: number, out = false): void {
+export function pencilled(ctx: Ctx, th: Theme, text: string, x: number, y: number, out = false, u = 1, plain = false): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-0.05);
   ctx.font = '500 21px "Jost Variable", Futura, sans-serif';
   ctx.textAlign = "center";
-  ctx.fillStyle = css(th.text, out ? 0.34 : 0.62);
+  ctx.fillStyle = css(plain ? mix(th.text, BONE, 0.7) : th.text, out ? 0.34 : plain ? 0.92 : 0.62);
   let at = -ctx.measureText(text).width / 2;
   ctx.textAlign = "left";
-  for (const [i, c] of [...text].entries()) {
+  for (const [i, c] of [...text.slice(0, Math.ceil(text.length * u))].entries()) {
     ctx.fillText(c, at, Math.sin(i * 2.3 + x) * 1.6);
     at += ctx.measureText(c).width;
   }
@@ -158,7 +180,13 @@ draws<Prize>("prize", (p, { ctx, th, alpha }) => {
 /** Up on the wall by a pin, or only the place where it goes, if you have it on. */
 draws<Pinned>("pinned", (p, { ctx, th }) => {
   ctx.save();
-  ctx.translate(p.x, p.y - 30);
+  if (p.back < 1) {
+    // Off you, over and over, and up to where it goes.
+    const { x, y } = p.g.player;
+    const k = p.back * p.back * (3 - 2 * p.back);
+    ctx.translate(lerp(x, p.x, k), lerp(y, p.y, k) - Math.sin(k * Math.PI) * 90 - 30);
+    ctx.scale(Math.max(0.08, Math.abs(Math.cos(k * TAU))), 1);
+  } else ctx.translate(p.x, p.y - 30);
   ctx.rotate(p.a);
   const h = 32;
   if (p.on) {
@@ -204,7 +232,24 @@ draws<Pile>("pile", (p, { ctx, th }) => {
     mark(ctx, "corrugate", 0, 0, 17, p.bare ? BONE : mix(th.wall, INK, 0.2), 0.9);
   }
   ctx.restore();
-  p.times.forEach((t, i) => pencilled(ctx, th, t.text, p.x + 4, p.y - 150 - i * 26, t.out));
+  for (const t of p.times) {
+    const { x, y } = p.line(t);
+    const u = t === p.owed ? p.wrote : 1;
+    // Which way up the cards were, that time.
+    ctx.save();
+    ctx.translate(x - 42, y - 8);
+    ctx.rotate(t.bare ? 0.07 : -0.05);
+    ctx.globalAlpha = Math.min(1, u * 4);
+    ctx.beginPath();
+    ctx.rect(-11, -13, 22, 26);
+    ink(ctx, t.bare ? mix(th.wall, INK, 0.45) : mix(BONE, th.slab, 0.08), 0.3);
+    ctx.strokeStyle = css(t.bare ? th.text : mix(th.wall, INK, 0.3), 0.75);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+    if (t.was) pencilled(ctx, th, t.was, x + 74, y, true, 1);
+    if (u) pencilled(ctx, th, t.text, x + 6, y, false, u, true);
+  }
 });
 
 /** A flap, hinged along whichever edge of it is farthest from you. */

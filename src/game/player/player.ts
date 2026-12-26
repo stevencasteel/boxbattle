@@ -126,7 +126,7 @@ export class Player extends Body {
 
   /** How fast you can fall here. On the way down there is time to look around. */
   get maxFall(): number {
-    if (this.drifting) return WORN.drift;
+    if (this.drifting) return this.blade.swing ? WORN.hang : WORN.drift;
     return this.g.road?.side === 2 ? 520 : P.maxFall;
   }
 
@@ -343,7 +343,8 @@ export class Player extends Body {
       const lift = FLOAT[Math.min(this.floats, FLOAT.length - 1)];
       this.vy = Math.min(this.vy, -lift);
       this.bounced = this.hang = true;
-      this.floats++;
+      // With the HAND's face on, and the jump held, one is as good as the last.
+      if (!(this.g.input.held.jump && has(this.g, "lid"))) this.floats++;
     }
     if (dir === "side") {
       this.vx = -this.face * (heavy ? 230 : 150);

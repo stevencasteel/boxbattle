@@ -1,6 +1,7 @@
 import { cutline } from "@/art/inside/cutline";
+import { heldBlade } from "@/art/inside/heldBlade";
 import { wornYou } from "@/art/inside/wornYou";
-import { WORN, has, wearing } from "@/game/inside/worn";
+import { STUFF, WORN, wearing } from "@/game/inside/worn";
 import { mendedYou } from "@/art/inside/mendedYou";
 import { halo } from "@/art/paper/halo";
 import { ink, inkOver } from "@/art/paper/ink";
@@ -273,14 +274,15 @@ export function player(ctx: Ctx, g: Game, alpha: number): void {
   const { carried } = g.inside;
   const worn = wearing(g);
   const look = { you: th.player, behind: mix(th.field, th.wall, 0.4), lift: clamp(p.vy / WORN.drift) * (p.drifting ? 1 : 0.35) };
-  if (worn) wornYou(ctx, worn, 40, { ...look, full: carried.chew / WORN.chew }, bend);
+  if (worn) wornYou(ctx, worn, 40, { ...look, full: carried.chew / WORN.chew, still: clamp(p.blade.still / WORN.still) }, bend);
   // And what you have brought through with you, for as long as you have it.
-  if (carried.face && carried.face !== worn) wornYou(ctx, carried.face, 40, look, bend, clamp(carried.left / WORN.carry + 0.25));
   const [ex, ey] = [-pose.curlX * 0.35, -pose.curlY * 0.35];
   if (pose.wince > 0) squeezed(ctx, ex, ey);
   else if (pose.glad > 0) pleased(ctx, ex + pose.lookX * 4, ey + pose.lookY * 3);
   else eyes(ctx, ex, ey, 1, pose.lookX, pose.lookY, pose.open, INK, pose.feeling);
   ctx.restore();
+  // And what you have brought through with you, on the blade, held out and ready until it has been used.
+  if (carried.face && carried.face !== worn && !p.blade.swing) heldBlade(ctx, carried.face, x, y, p.face, carried.left);
 }
 
 /** The blade, thrown up from behind it and caught there again. A sliver, no longer than its own side: nobody could be hurt with that. */
@@ -339,12 +341,12 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   const base = s.dir === "up" ? -Math.PI / 2 : s.dir === "down" ? Math.PI / 2 : s.face > 0 ? 0 : Math.PI;
   const way = s.flip ? 1 : -1;
   // All the way round, with COMPASS's face on.
-  const round = has(g, "board");
+  const round = s.faces.includes("board");
   const [from, to] = round ? [-3.3, 3] : [-1.35, 1.25];
   const head = base + way * lerp(from, to, easeOut(t));
   const tail = base + way * lerp(from, to, clamp(t * 1.5 - 0.5) ** 1.5);
   const power = g.melody.shown / g.melody.ward.n;
-  const r = ((round ? WORN.round : 98) + power * 14) * (has(g, "workbasket") ? WORN.long : 1);
+  const r = ((round ? WORN.round : 98) + power * 14) * (s.faces.includes("workbasket") ? WORN.long : 1);
   const crescent = (color: RGB, thick: number, reach: number) => {
     ctx.fillStyle = css(color);
     ctx.beginPath();
@@ -369,7 +371,9 @@ export function slash(ctx: Ctx, g: Game, alpha: number): void {
   ctx.translate(lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
   if (power > 0) crescent(mix(g.backdrop.theme.lit, g.melody.ward.hue, power), 44 + power * 16, r + 5);
   crescent(g.backdrop.theme.text, 34 + power * 8, r);
-  if (has(g, "spill")) {
+  // All but the edge of it is whatever it has been brought through as.
+  if (s.brought) crescent(STUFF[s.brought], 30, r - 6);
+  if (s.faces.includes("spill")) {
     // The same again, on the other side of the page.
     const arc = (reach: number, a: number, b: number, back = false) => ctx.arc(0, 0, reach, a, b, back);
     const [a, b] = head > tail ? [tail, head] : [head, tail];

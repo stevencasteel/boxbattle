@@ -15,6 +15,42 @@ const DRAWS: Readonly<Record<Mark["kind"], (ctx: Ctx, th: Theme, t: number) => v
     ctx.fillRect(-h, -h, h * 2, h * 2);
     cutline(ctx, () => ctx.rect(-h, -h, h * 2, h * 2), th, th.player, 1);
   },
+  /** And with a blow through the middle of it, along the way that it is lying. */
+  halves: (ctx, th, t) => {
+    const open = 5 + 34 * (1 - (1 - t) ** 3);
+    for (const d of [-1, 1]) {
+      ctx.save();
+      ctx.translate(t * 10, d * open);
+      ctx.rotate(d * t * 0.5);
+      const half = () => {
+        ctx.moveTo(-23, 0);
+        for (const [i, x] of [-12, 0, 12, 23].entries()) ctx.lineTo(x, d * (i % 2 ? -3 : 4));
+        ctx.lineTo(23, d * 23);
+        ctx.lineTo(-23, d * 23);
+        ctx.closePath();
+      };
+      ctx.beginPath();
+      half();
+      ctx.fillStyle = css(th.wall, 0.6);
+      ctx.fill();
+      cutline(ctx, half, th, th.player, 1);
+      ctx.restore();
+    }
+  },
+  /** Something came at you from over there, and went off again. */
+  aside: (ctx, th, t) => {
+    ctx.strokeStyle = css(th.player);
+    ctx.lineCap = "butt";
+    for (const [r, wide, a] of [
+      [92, 15, 0.95],
+      [118, 6, 0.6],
+    ]) {
+      ctx.lineWidth = wide * (1 - t * 0.7);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + t * 46, -a, a);
+      ctx.stroke();
+    }
+  },
   /** The round piece that has come out of them. */
   bite: (ctx, th, t) => {
     ctx.translate(40 + 130 * (1 - (1 - t) ** 2), 0);

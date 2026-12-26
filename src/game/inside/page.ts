@@ -10,8 +10,11 @@ import type { Thing } from "./things/thing";
 
 /** What going through it, or striking somebody with a face on, leaves on it for a moment. Only to look at. */
 export interface Mark {
-  /** The shape of you, where you slipped through something; a round hole; a square print; two cuts. */
-  kind: "you" | "bite" | "stamp" | "snip";
+  /**
+   * The shape of you, where you slipped through something, or cut in two by what came down where you had been; a round hole; a
+   * square print; two cuts; and a blow turned aside.
+   */
+  kind: "you" | "halves" | "bite" | "stamp" | "snip" | "aside";
   x: number;
   y: number;
   a: number;

@@ -40,8 +40,14 @@ export class Out {
 
   // --- inside -------------------------------------------------------------------------------------------------------
 
+  /** Only this part of it, for somebody who was called away in the middle, and has come back in to see. */
+  again(): void {
+    this.outside();
+  }
+
   *lifted(h: Glove): Script {
     const { g } = this;
+    progress.putOn("lid", g.inside.page.side);
     const { page } = g.inside;
     const { player: p } = g;
     yield* h.to(360, -460, Math.PI, 1.2);
@@ -209,6 +215,8 @@ export class Out {
   private done(): void {
     const { g } = this;
     const { time, falls } = progress.now;
+    progress.now.out = true;
+    progress.write();
     g.result = { time, deaths: falls, notes: 0, best: null, record: false, first: true, inside: true };
     g.gaze = null;
     g.player.invuln = 0;

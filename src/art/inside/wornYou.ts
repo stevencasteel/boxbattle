@@ -1,9 +1,11 @@
 import type { Bend } from "@/art/characters/player";
 import { fillPoints } from "@/art/king/cutting";
 import { inkOver } from "@/art/paper/ink";
-import { disc, type Ctx } from "@/art/paper/pen";
+import { disc, type Ctx, type Pt } from "@/art/paper/pen";
+import { lerp } from "@/engine/math";
 import { wander } from "@/engine/noise";
 import type { FaceId } from "@/game/inside/faces";
+import { STUFF } from "@/game/inside/worn";
 import { BONE, INK, css, mix, type RGB } from "@/game/palette";
 import { BRASS, GLOVE, WOOD } from "./bosses/materials";
 import { mark } from "./mark";
@@ -20,6 +22,8 @@ interface Look {
   lift: number;
   /** How much of the last mouthful is still in it. */
   full?: number;
+  /** How ready it is, if it is one that has to be kept still. */
+  still?: number;
 }
 
 const HERE: Readonly<Record<FaceId, (ctx: Ctx, look: Look) => void>> = {
@@ -38,50 +42,60 @@ const HERE: Readonly<Record<FaceId, (ctx: Ctx, look: Look) => void>> = {
       ctx.fill();
     }
   },
-  /** Sewn, down one side, and the end of the thread left hanging. */
+  /** A corner of you that isn't yours: blue cloth, sewn on in a hurry, and the end of the thread left hanging. */
   workbasket: (ctx, { you }) => {
-    const x = -13.4;
-    const cross = () => {
-      ctx.beginPath();
-      for (const y of [-9.6, -0.8, 8]) {
-        ctx.moveTo(x - 3.4, y - 3);
-        ctx.lineTo(x + 3.2, y + 3.4);
-        ctx.moveTo(x + 3.4, y - 3.2);
-        ctx.lineTo(x - 3.2, y + 3);
-      }
-      ctx.moveTo(x + 3, 11);
-      ctx.quadraticCurveTo(x + 9, 11.5, x + 7, 17);
-      ctx.quadraticCurveTo(x + 6, 21, x + 11, 23);
-      ctx.stroke();
-    };
+    const seam: Pt[] = [
+      [-15.4, -1.5],
+      [2.5, 15.4],
+    ];
+    fillPoints(ctx, [seam[0], [-15.4, 15.4], seam[1]], css(STUFF.workbasket));
+    inkOver(ctx, "shade", 0.4);
     ctx.lineCap = "round";
-    ctx.save();
-    ctx.translate(0.9, 1.3);
-    ctx.strokeStyle = css(mix(you, INK, 0.6), 0.8);
-    ctx.lineWidth = 2;
-    cross();
-    ctx.restore();
-    ctx.strokeStyle = css(BONE);
-    cross();
-  },
-  /** A brad, and what has been drawn round it. */
-  board: (ctx, { you }) => {
-    ctx.strokeStyle = css(BONE, 0.92);
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.arc(0, 10.6, 11.6, Math.PI * 1.02, Math.PI * 1.98);
+    const stitches = () => {
+      ctx.beginPath();
+      for (const u of [0.1, 0.36, 0.62, 0.88]) {
+        const [x, y] = [lerp(seam[0][0], seam[1][0], u), lerp(seam[0][1], seam[1][1], u)];
+        ctx.moveTo(x - 2.7, y + 2.7);
+        ctx.lineTo(x + 2.7, y - 2.7);
+      }
+      ctx.moveTo(-14.6, -1.5);
+      ctx.bezierCurveTo(-23, -4, -26, 2, -23, 7);
+      ctx.quadraticCurveTo(-21, 12, -26, 16);
+    };
+    stitches();
+    ctx.strokeStyle = css(mix(you, INK, 0.86));
+    ctx.lineWidth = 3.6;
     ctx.stroke();
-    disc(ctx, 0.7, 11.6, 3.7);
+    stitches();
+    ctx.strokeStyle = css(BONE);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  },
+  /** A brad in one corner, and what has been swung from it, right across you. It is only all there once the blade has been still. */
+  board: (ctx, { you, still = 1 }) => {
+    const [x, y] = [-11.6, -11.6];
+    ctx.lineCap = "round";
+    for (const [r, wide, a] of [
+      [27.6, 2.5, 1],
+      [21.8, 1.1, 0.5],
+    ]) {
+      ctx.strokeStyle = css(BONE, a * (0.4 + 0.6 * still));
+      ctx.lineWidth = wide;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0.02, 0.02 + 1.53 * still);
+      ctx.stroke();
+    }
+    disc(ctx, x + 0.8, y + 1.2, 4.3);
     ctx.fillStyle = css(mix(you, INK, 0.65));
     ctx.fill();
-    disc(ctx, 0, 10.6, 3.6);
+    disc(ctx, x, y, 4.1);
     ctx.fillStyle = css(BRASS.hi);
     ctx.fill();
     ctx.strokeStyle = css(BRASS.lo);
-    ctx.lineWidth = 1.3;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(-2, 11.4);
-    ctx.lineTo(2, 9.8);
+    ctx.moveTo(x - 2.3, y + 0.8);
+    ctx.lineTo(x + 2.3, y - 0.8);
     ctx.stroke();
   },
   /** Dipped in it, and it has run. */
