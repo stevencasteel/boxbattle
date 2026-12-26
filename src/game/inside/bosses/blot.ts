@@ -39,7 +39,7 @@ export class Blot extends Boss<BlotsPose> {
   readonly id = "blot";
   readonly name = "BLOT";
   readonly bars = 4;
-  readonly each = 18;
+  readonly each = 14;
   readonly pose: BlotsPose = { ...FIGURE, side: "both", from: "drop", to: "drop", morph: 1, apart: 0, size: 1, pack: null };
   private readonly shadow = new Shadow(this.g);
   /** Seconds it takes to turn into what it is turning into. */

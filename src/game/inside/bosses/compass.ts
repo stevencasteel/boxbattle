@@ -55,7 +55,7 @@ export class Compass extends Boss<CompassPose> {
   readonly id = "compass";
   readonly name = "COMPASS";
   readonly bars = 4;
-  readonly each = 14;
+  readonly each = 12;
   readonly pose: CompassPose = {
     ...FIGURE,
     needle: DOWN,
